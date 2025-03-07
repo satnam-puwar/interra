@@ -1,5 +1,5 @@
 import Fastify from 'fastify';
-import { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { Type } from '@sinclair/typebox';
 
 const fastify = Fastify({
@@ -34,9 +34,9 @@ fastify.get('/',
     }
   },
   async (request, reply) => {
-    reply.type('application/json').code(200)
-    fastify.log.info(request.query)
-    return { hello: '123h' }
+    reply.type('application/json').code(200);
+    fastify.log.info(request.query);
+    return { hello: '123h' };
   });
 
 await fastify.ready();
@@ -46,4 +46,4 @@ fastify.listen({ port: 3000 }, (err, address) => {
   if (err) throw err;
 
   fastify.log.info(`Server is now listening on ${address}`);
-})
+});

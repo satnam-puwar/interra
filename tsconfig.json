@@ -1,0 +1,38 @@
+{
+  "extends": "@tsconfig/node22/tsconfig.json",
+  "compilerOptions": {
+    "lib": [
+      "ESNext",
+      "DOM"
+    ],
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "baseUrl": ".",
+    "outDir": "dist/",
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "exactOptionalPropertyTypes": true,
+    "paths": {
+      "@intterra/domain/*": [
+        "src/domain/*"
+      ],
+      "@intterra/infrastructure/*": [
+        "./src/infrastructure/*"
+      ],
+      "@intterra/application/*": [
+        "./src/application/*"
+      ],
+    }
+  },
+  "include": [
+    "src",
+    "eslint.config.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+  ]
+}

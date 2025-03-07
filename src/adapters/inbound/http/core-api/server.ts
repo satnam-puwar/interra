@@ -1,0 +1,33 @@
+import type { FastifyInstance } from 'fastify';
+import Fastify from 'fastify';
+import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import userRoutes from './routes/userRoutes';
+
+export async function buildServer(): Promise<FastifyInstance> {
+  const fastify = Fastify({ logger: true }).withTypeProvider<TypeBoxTypeProvider>();
+
+  // Register Swagger and Swagger-UI
+  await fastify.register(import('@fastify/swagger'), {
+    openapi: {
+      openapi: '3.1.0',
+      info: {
+        title: 'Horizon Core API',
+        version: '1.0.0'
+      }
+    }
+  });
+
+  await fastify.register(import('@fastify/swagger-ui'), {
+    routePrefix: '/documentation',
+    uiConfig: {
+      docExpansion: 'full',
+      deepLinking: false
+    }
+  });
+
+  // Register routes
+  fastify.register(userRoutes, { prefix: '/users' });
+
+  // Return the configured server instance
+  return fastify;
+}
