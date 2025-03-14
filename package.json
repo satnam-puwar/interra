@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "serve": "tsx src/main.ts"
+    "serve": "tsx watch src/adapters/inbound/core-api/main.ts"
   },
   "keywords": [],
   "author": "",
@@ -35,6 +35,7 @@
     "@fastify/swagger-ui": "^5.2.2",
     "@fastify/type-provider-typebox": "^5.1.0",
     "@sinclair/typebox": "^0.34.30",
-    "fastify": "^5.2.1"
+    "fastify": "^5.2.1",
+    "tsx": "^4.19.3"
   }
 }

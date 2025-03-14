@@ -1,10 +1,8 @@
-import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
-import type { Static } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import { UserService } from '@intterra/application/services'; // Import the user service
+import { UserService } from '@intterra/application/services';
 import { MockUserRepository } from '@intterra/infrastructure/repositories';
-
-// TODO: This was only to get a working example. DO NOT USE
+import type { Static } from '@sinclair/typebox';
 
 // Define the User schema.
 const userSchema = Type.Object({
@@ -16,42 +14,23 @@ const userSchema = Type.Object({
 const createUserBody = Type.Object({
   name: Type.String(),
 });
-type CreateUserBodyType = Static<typeof createUserBody>;
 
-// Schema for GET /users response.
-const getUsersSchema = {
-  response: {
-    200: Type.Array(userSchema),
-  },
-};
-
-// Schema for POST /users.
-const createUserSchema = {
-  body: createUserBody,
-  response: {
-    201: userSchema,
-  },
-};
-
-// Schema for GET /users/:id.
-const getUserByIdSchema = {
-  params: Type.Object({
-    id: Type.String(),
-  }),
-  response: {
-    200: userSchema,
-  },
-};
-
-// eslint-disable-next-line @typescript-eslint/require-await
-const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
+const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Get the user service instance
   const userService = new UserService(new MockUserRepository());
 
   // GET /users - Retrieve all users.
   fastify.get(
     '/',
-    { schema: getUsersSchema },
+    {
+      schema: {
+        response: {
+          200: Type.Array(userSchema),
+        },
+        tags: ['Users'],
+        summary: 'Retrieve all users'
+      }
+    },
     async () => {
       const users = await userService.getAllUsers();
 
@@ -62,9 +41,18 @@ const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // POST /users - Create a new user.
   fastify.post(
     '/',
-    { schema: createUserSchema },
-    async (request, reply) => {
-      const payload = request.body as CreateUserBodyType;
+    {
+      schema: {
+        body: createUserBody,
+        response: {
+          201: userSchema,
+        },
+        tags: ['Users'],
+        summary: 'Create a new user'
+      }
+    },
+    async (request: FastifyRequest<{ Body: Static<typeof createUserBody> }>, reply) => {
+      const payload = request.body;
       const newUser = await userService.createUser({ ...payload, id: crypto.randomUUID() });
       reply.code(201);
       return newUser;
@@ -74,7 +62,18 @@ const userRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   // GET /users/:id - Retrieve a user by their ID.
   fastify.get(
     '/:id',
-    { schema: getUserByIdSchema },
+    {
+      schema: {
+        params: Type.Object({
+          id: Type.String(),
+        }),
+        response: {
+          200: userSchema,
+        },
+        tags: ['Users'],
+        summary: 'Retrieve a user by ID'
+      }
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       try {

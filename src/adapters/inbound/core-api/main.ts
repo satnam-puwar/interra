@@ -1,6 +1,5 @@
-import { buildServer } from './adapters/inbound/http/core-api/server';
+import { buildServer } from './server';
 
-// TODO: This was only to get a working example. DO NOT USE
 try {
   const fastify = await buildServer();
 

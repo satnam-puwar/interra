@@ -13,7 +13,7 @@ export async function buildServer(): Promise<FastifyInstance> {
       info: {
         title: 'Horizon Core API',
         version: '1.0.0'
-      }
+      },
     }
   });
 
