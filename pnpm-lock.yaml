@@ -23,9 +23,6 @@ importers:
       fastify:
         specifier: ^5.2.1
         version: 5.2.1
-      tsx:
-        specifier: ^4.19.3
-        version: 4.19.3
     devDependencies:
       '@eslint/js':
         specifier: ^9.22.0
@@ -54,12 +51,17 @@ importers:
       jiti:
         specifier: ^2.4.2
         version: 2.4.2
+      tsx:
+        specifier: ^4.19.3
+        version: 4.19.3
       typescript:
         specifier: ^5.8.2
         version: 5.8.2
       vitest:
         specifier: ^3.0.8
         version: 3.0.8(@types/node@22.13.10)(jiti@2.4.2)(tsx@4.19.3)(yaml@2.7.0)
+
+  src/adapters/inbound/core-api: {}
 
 packages:
 
