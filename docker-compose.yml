@@ -1,0 +1,36 @@
+networks:
+  horizon:
+    driver: bridge
+    name: horizon
+
+services:
+  postgres:
+    container_name: project-horizon-pg
+    image: postgres:17-alpine
+    restart: unless-stopped
+    ports:
+      - 5432:5432
+    environment:
+      POSTGRES_USER: local-admin
+      POSTGRES_PASSWORD: local-dev
+      POSTGRES_DB: core
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    networks:
+      - horizon
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "core"]
+      interval: 1s
+      timeout: 1s
+      retries: 60
+
+  migrate:
+    image: flyway/flyway
+    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://postgres:5432/core -user=local-admin -password=local-dev migrate
+    volumes:
+      - ./src/infrastructure/database/migrations:/flyway/sql
+    networks:
+      - horizon
+    depends_on:
+      postgres:
+        condition: service_healthy
