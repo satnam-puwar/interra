@@ -3,6 +3,7 @@ import { Type } from '@sinclair/typebox';
 import { UserService } from '@intterra/application/services';
 import { MockUserRepository } from '@intterra/infrastructure/repositories';
 import type { Static } from '@sinclair/typebox';
+import { UUID } from '@intterra/domain/value-objects';
 
 // Define the User schema.
 const userSchema = Type.Object({
@@ -13,6 +14,11 @@ const userSchema = Type.Object({
 // Define schema for creating a new user.
 const createUserBody = Type.Object({
   name: Type.String(),
+  email: Type.String({ format: 'email' }),
+});
+
+const getUserByIdParams = Type.Object({
+  id: Type.String({ format: 'uuid' }),
 });
 
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -53,7 +59,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request: FastifyRequest<{ Body: Static<typeof createUserBody> }>, reply) => {
       const payload = request.body;
-      const newUser = await userService.createUser({ ...payload, id: crypto.randomUUID() });
+      const newUser = await userService.createUser(payload);
       reply.code(201);
       return newUser;
     }
@@ -64,9 +70,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
-        params: Type.Object({
-          id: Type.String(),
-        }),
+        params: getUserByIdParams,
         response: {
           200: userSchema,
         },
@@ -74,10 +78,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Retrieve a user by ID'
       }
     },
-    async (request, reply) => {
-      const { id } = request.params as { id: string };
+    async (request: FastifyRequest<{ Params: Static<typeof getUserByIdParams> }>, reply) => {
+      const { id } = request.params;
       try {
-        const user = await userService.getUserById(id);
+        const user = await userService.getUserById(new UUID(id));
         return user;
       } catch {
         reply.code(404);

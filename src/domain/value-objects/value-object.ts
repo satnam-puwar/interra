@@ -1,12 +1,12 @@
-interface ValueObjectProps {
+interface ValueObjectAttributes {
   [index: string]: any;
 }
 
-export abstract class ValueObject<T extends ValueObjectProps> {
-  public readonly props: T;
+export abstract class ValueObject<T extends ValueObjectAttributes> {
+  public readonly attributes: T;
 
   constructor(props: T) {
-    this.props = Object.freeze(props);
+    this.attributes = Object.freeze(props);
   }
 
   // TODO: have not validated this. Wrote it quickly just to have an example
@@ -14,19 +14,19 @@ export abstract class ValueObject<T extends ValueObjectProps> {
     if (vo === null || vo === undefined) {
       return false;
     }
-    if (vo.props === undefined) {
+    if (vo.attributes === undefined) {
       return false;
     }
 
     // Implement shallow equality check
-    for (const key in this.props) {
-      if (this.props[key] !== vo.props[key]) {
+    for (const key in this.attributes) {
+      if (this.attributes[key] !== vo.attributes[key]) {
         return false;
       }
     }
 
-    for (const key in vo.props) {
-      if (!(key in this.props)) {
+    for (const key in vo.attributes) {
+      if (!(key in this.attributes)) {
         return false;
       }
     }

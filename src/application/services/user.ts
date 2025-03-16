@@ -1,9 +1,15 @@
-import type { User } from '@intterra/domain/entities';
-import type { UserRepository } from '@intterra/domain/interfaces';
+import { User } from '@intterra/domain/entities';
+import type { UUID } from '@intterra/domain/value-objects';
+import type { UserRepository } from '@intterra/infrastructure/repositories';
+
+interface CreateUserPayload {
+  name: string;
+  email: string;
+}
 
 interface IUserService {
-  createUser(user: User): Promise<User>;
-  getUserById(id: string): Promise<User | null>;
+  createUser(user: CreateUserPayload): Promise<User>;
+  getUserById(id: UUID): Promise<User | null>;
   getAllUsers(): Promise<User[]>;
 }
 
@@ -14,7 +20,7 @@ export class UserService implements IUserService {
     this.userRepo = userRepo;
   }
 
-  async getUserById(id: string): Promise<User | null> {
+  async getUserById(id: UUID): Promise<User | null> {
     return this.userRepo.getById(id);
   }
 
@@ -22,8 +28,8 @@ export class UserService implements IUserService {
     return this.userRepo.getAll();
   }
 
-  async createUser(user: User): Promise<User> {
-    const newUser = await this.userRepo.add(user);
+  async createUser(user: CreateUserPayload): Promise<User> {
+    const newUser = await this.userRepo.add(new User(user));
 
     return newUser;
   }

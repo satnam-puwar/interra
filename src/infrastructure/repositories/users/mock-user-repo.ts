@@ -1,5 +1,6 @@
 import type { User } from '@intterra/domain/entities';
-import type { UserRepository } from '@intterra/domain/interfaces';
+import type { UserRepository } from './interface';
+import type { UUID } from '@intterra/domain/value-objects';
 
 export class MockUserRepository implements UserRepository {
   private readonly users: User[] = [];
@@ -13,7 +14,7 @@ export class MockUserRepository implements UserRepository {
     return Promise.resolve(this.users);
   }
 
-  async getById(id: string): Promise<User | null> {
+  async getById(id: UUID): Promise<User | null> {
     return Promise.resolve(this.users.find((user) => user.id === id) ?? null);
   }
 }

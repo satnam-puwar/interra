@@ -1,6 +1,6 @@
 import { ValueObject } from './value-object';
 
-interface CoordinateProps {
+interface CoordinateAttributes {
   x: number;
   y: number;
   lat: number;
@@ -11,37 +11,37 @@ type CoordinateInput =
   | { x: number; y: number }
   | { lat: number; lon: number };
 
-export class Coordinate extends ValueObject<CoordinateProps> {
+export class Coordinate extends ValueObject<CoordinateAttributes> {
   get x(): number {
-    return this.props.x;
+    return this.attributes.x;
   }
 
   get y(): number {
-    return this.props.y;
+    return this.attributes.y;
   }
 
   // Alias for x
   get lat(): number {
-    return this.props.lat;
+    return this.attributes.lat;
   }
 
   // Alias for y
   get lon(): number {
-    return this.props.lon;
+    return this.attributes.lon;
   }
 
   constructor(input: CoordinateInput) {
-    let props: CoordinateProps;
+    let attributes: CoordinateAttributes;
 
     if ('x' in input && 'y' in input) {
-      props = {
+      attributes = {
         x: input.x,
         y: input.y,
         lat: input.x, // TODO: Convert x to lat
         lon: input.y, // TODO: Convert y to lon
       };
     } else if ('lat' in input && 'lon' in input) {
-      props = {
+      attributes = {
         x: input.lat, // TODO: Convert lat to x
         y: input.lon, // TODO: Convert lon to y
         lat: input.lat,
@@ -51,6 +51,6 @@ export class Coordinate extends ValueObject<CoordinateProps> {
       throw new Error('Invalid coordinate input. Provide either { x, y } or { lat, lon }.');
     }
 
-    super(props);
+    super(attributes);
   }
 }
