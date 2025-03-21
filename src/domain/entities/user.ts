@@ -6,11 +6,11 @@ interface UserAttributes {
 }
 
 export class User extends Entity<UserAttributes> {
-  public getName(): string {
+  get name(): string {
     return this.attributes.name;
   }
 
-  public getEmail(): string {
+  get email(): string {
     return this.attributes.email;
   }
 }
