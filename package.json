@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "serve": "tsx watch src/adapters/inbound/core-api/main.ts"
+    "serve": "tsx watch src/adapters/core-api/main.ts"
   },
   "keywords": [],
   "author": "",

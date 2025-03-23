@@ -3,10 +3,6 @@ import { buildServer } from './server';
 try {
   const fastify = await buildServer();
 
-  // Ensure all plugins are loaded
-  await fastify.ready();
-  fastify.swagger();
-
   // Start listening for incoming requests
   fastify.listen({ port: 3000 }, (err, address) => {
     if (err) {

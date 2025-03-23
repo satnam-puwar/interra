@@ -20,13 +20,17 @@ export async function buildServer(): Promise<FastifyInstance> {
   await fastify.register(import('@fastify/swagger-ui'), {
     routePrefix: '/documentation',
     uiConfig: {
-      docExpansion: 'full',
+      docExpansion: 'none',
       deepLinking: false
     }
   });
 
   // Register routes
   fastify.register(userRoutes, { prefix: '/users' });
+
+  // Ensure all plugins are loaded
+  await fastify.ready();
+  fastify.swagger();
 
   // Return the configured server instance
   return fastify;
