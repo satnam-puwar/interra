@@ -26,11 +26,11 @@ services:
 
   migrate-core:
     image: flyway/flyway
-    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://postgres:5432/core -user=local-admin -password=local-dev migrate
+    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://postgres-core:5432/core -user=local-admin -password=local-dev migrate
     volumes:
       - ./src/infrastructure/database/core/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:
-      postgres:
+      postgres-core:
         condition: service_healthy

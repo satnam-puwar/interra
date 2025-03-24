@@ -158,6 +158,6 @@ export default [
   },
   //globally applied file and ignore rules
   {
-    ignores: ['node_modules/', '.git', 'dist/', 'build/', 'coverage/', '**/cdk.out/', 'vitest.config.ts', 'eslint.config.ts'],
+    ignores: ['node_modules/', '.git', 'dist/', 'build/', 'coverage/', '**/cdk.out/', 'vitest.config.ts', 'eslint.config.ts', '*.sql'],
   },
 ];

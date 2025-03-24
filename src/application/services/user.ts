@@ -1,9 +1,8 @@
-import { User } from '@intterra/domain/entities';
+import type { User } from '@intterra/domain/entities';
 import type { UUID } from '@intterra/domain/value-objects';
 import type { UserRepository } from '@intterra/infrastructure/repositories';
 
 interface CreateUserPayload {
-  name: string;
   email: string;
 }
 
@@ -29,7 +28,7 @@ export class UserService implements IUserService {
   }
 
   async createUser(user: CreateUserPayload): Promise<User> {
-    const newUser = await this.userRepo.add(new User(user));
+    const newUser = await this.userRepo.add(user);
 
     return newUser;
   }

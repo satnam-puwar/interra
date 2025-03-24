@@ -1,19 +1,23 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { UserService } from '@intterra/application/services';
-import { MockUserRepository } from '@intterra/infrastructure/repositories';
 import type { Static } from '@sinclair/typebox';
 import { UUID } from '@intterra/domain/value-objects';
+import { PgUserRepo } from '@intterra/infrastructure/repositories/users/pg-user-repo';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
+import type { CoreDB } from '@intterra/infrastructure/database/core/database';
 
 // Define the User schema.
 const userSchema = Type.Object({
   id: Type.String(),
-  name: Type.String(),
+  email: Type.String({ format: 'email' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
 });
 
 // Define schema for creating a new user.
 const createUserBody = Type.Object({
-  name: Type.String(),
   email: Type.String({ format: 'email' }),
 });
 
@@ -23,7 +27,22 @@ const getUserByIdParams = Type.Object({
 
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Get the user service instance
-  const userService = new UserService(new MockUserRepository());
+  const userService = new UserService(new PgUserRepo(
+    new Kysely<CoreDB>({
+      dialect: new PostgresDialect({
+        pool: new pg.Pool({
+          database: 'core',
+          user: 'local-admin',
+          password: 'local-dev',
+          host: 'localhost',
+          port: 5432,
+        }),
+      }),
+      plugins: [
+        new CamelCasePlugin()
+      ],
+    })
+  ));
 
   // GET /users - Retrieve all users.
   fastify.get(
@@ -78,15 +97,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Retrieve a user by ID'
       }
     },
-    async (request: FastifyRequest<{ Params: Static<typeof getUserByIdParams> }>, reply) => {
+    async (request: FastifyRequest<{ Params: Static<typeof getUserByIdParams> }>) => {
       const { id } = request.params;
-      try {
-        const user = await userService.getUserById(new UUID(id));
-        return user;
-      } catch {
-        reply.code(404);
-        return { error: 'User not found' };
-      }
+      const user = await userService.getUserById(new UUID(id));
+      return user;
     }
   );
 };
