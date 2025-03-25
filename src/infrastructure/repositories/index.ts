@@ -1,1 +1,1 @@
-export * from './users';
+export * from './pg-user-repo';

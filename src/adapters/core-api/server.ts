@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import userRoutes from './routes/userRoutes';
+import { createCoreAPIContainer } from '@intterra/config/core-api-container';
 
 export async function buildServer(): Promise<FastifyInstance> {
   const fastify = Fastify({ logger: true }).withTypeProvider<TypeBoxTypeProvider>();
@@ -23,6 +24,19 @@ export async function buildServer(): Promise<FastifyInstance> {
       docExpansion: 'none',
       deepLinking: false
     }
+  });
+
+  // Create DI container
+  const diContainer = createCoreAPIContainer();
+
+  // Decorate fastify instance with DI container
+  fastify.decorate('coreAPIDIContainer', {
+    getter: () => diContainer
+  });
+
+  // Decorate request with DI container
+  fastify.decorateRequest('coreAPIDIContainer', {
+    getter: () => diContainer
   });
 
   // Register routes

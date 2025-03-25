@@ -8,7 +8,7 @@
     "test:unit": "vitest --config vitest.config.ts --run",
     "test:unit:watch": "vitest --config vitest.config.ts --watch",
     "test:unit:coverage": "vitest --config vitest.config.ts --coverage",
-    "serve": "tsx watch src/adapters/core-api/main.ts"
+    "serve": "tsx watch src/config/core-api.ts"
   },
   "keywords": [],
   "author": "",

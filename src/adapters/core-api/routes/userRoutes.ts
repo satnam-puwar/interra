@@ -1,12 +1,7 @@
-import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import { UserService } from '@intterra/application/services';
 import type { Static } from '@sinclair/typebox';
 import { UUID } from '@intterra/domain/value-objects';
-import { PgUserRepo } from '@intterra/infrastructure/repositories/users/pg-user-repo';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import pg from 'pg';
-import type { CoreDB } from '@intterra/infrastructure/database/core/database';
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
 // Define the User schema.
 const userSchema = Type.Object({
@@ -26,23 +21,8 @@ const getUserByIdParams = Type.Object({
 });
 
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  // Get the user service instance
-  const userService = new UserService(new PgUserRepo(
-    new Kysely<CoreDB>({
-      dialect: new PostgresDialect({
-        pool: new pg.Pool({
-          database: 'core',
-          user: 'local-admin',
-          password: 'local-dev',
-          host: 'localhost',
-          port: 5432,
-        }),
-      }),
-      plugins: [
-        new CamelCasePlugin()
-      ],
-    })
-  ));
+  // Get the user service instance from DI container
+  const { userService } = fastify.coreAPIDIContainer;
 
   // GET /users - Retrieve all users.
   fastify.get(
@@ -58,13 +38,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async () => {
       const users = await userService.getAllUsers();
-
       return users;
     }
   );
 
   // POST /users - Create a new user.
-  fastify.post(
+  fastify.post<{ Body: Static<typeof createUserBody> }>(
     '/',
     {
       schema: {
@@ -76,7 +55,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Create a new user'
       }
     },
-    async (request: FastifyRequest<{ Body: Static<typeof createUserBody> }>, reply) => {
+    async (request, reply) => {
       const payload = request.body;
       const newUser = await userService.createUser(payload);
       reply.code(201);
@@ -85,7 +64,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   );
 
   // GET /users/:id - Retrieve a user by their ID.
-  fastify.get(
+  fastify.get<{ Params: Static<typeof getUserByIdParams> }>(
     '/:id',
     {
       schema: {
@@ -97,7 +76,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Retrieve a user by ID'
       }
     },
-    async (request: FastifyRequest<{ Params: Static<typeof getUserByIdParams> }>) => {
+    async (request) => {
       const { id } = request.params;
       const user = await userService.getUserById(new UUID(id));
       return user;

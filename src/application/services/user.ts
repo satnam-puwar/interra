@@ -1,12 +1,12 @@
 import type { User } from '@intterra/domain/entities';
+import type { UserRepository } from '@intterra/domain/interfaces';
 import type { UUID } from '@intterra/domain/value-objects';
-import type { UserRepository } from '@intterra/infrastructure/repositories';
 
 interface CreateUserPayload {
   email: string;
 }
 
-interface IUserService {
+export interface IUserService {
   createUser(user: CreateUserPayload): Promise<User>;
   getUserById(id: UUID): Promise<User | null>;
   getAllUsers(): Promise<User[]>;

@@ -25,6 +25,9 @@
       "@intterra/application/*": [
         "./src/application/*"
       ],
+      "@intterra/config/*": [
+        "./src/config/*"
+      ],
     }
   },
   "include": [

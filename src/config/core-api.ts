@@ -1,4 +1,4 @@
-import { buildServer } from './server';
+import { buildServer } from '../adapters/core-api/server';
 
 try {
   const fastify = await buildServer();
