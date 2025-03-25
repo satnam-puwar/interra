@@ -18,7 +18,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   await fastify.register(import('@fastify/swagger-ui'), {
-    routePrefix: '/documentation',
+    routePrefix: '/docs',
     uiConfig: {
       docExpansion: 'none',
       deepLinking: false
