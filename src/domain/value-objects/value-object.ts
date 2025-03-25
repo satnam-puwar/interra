@@ -11,26 +11,26 @@ export abstract class ValueObject<T extends ValueObjectAttributes> {
 
   // TODO: have not validated this. Wrote it quickly just to have an example
   public equals(vo?: ValueObject<T>): boolean {
-    if (vo === null || vo === undefined) {
-      return false;
-    }
-    if (vo.attributes === undefined) {
-      return false;
-    }
+    if (vo === null || vo === undefined) return false;
+    // Check if same instance
+    if (this === vo) return true;
 
-    // Implement shallow equality check
-    for (const key in this.attributes) {
-      if (this.attributes[key] !== vo.attributes[key]) {
-        return false;
-      }
-    }
+    const thisKeys = Object.keys(this.attributes);
+    const voKeys = Object.keys(vo.attributes);
 
-    for (const key in vo.attributes) {
-      if (!(key in this.attributes)) {
-        return false;
-      }
-    }
+    // Quick length check before comparing properties
+    if (thisKeys.length !== voKeys.length) return false;
 
-    return true;
+    // Compare all attribute values
+    return thisKeys.every(key => {
+      if (!Object.prototype.hasOwnProperty.call(vo.attributes, key)) return false;
+
+      const thisVal = this.attributes[key];
+      const voVal = vo.attributes[key];
+
+      if (thisVal === voVal) return true;
+
+      return JSON.stringify(thisVal) === JSON.stringify(voVal);
+    });
   }
 }

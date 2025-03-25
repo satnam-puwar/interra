@@ -16,12 +16,4 @@ export class UUID extends ValueObject<UUIDProps> {
     if (!validateUuid(value)) throw new Error(`Invalid UUID: ${value}`);
     super({ value });
   }
-
-  /**
-   * Returns the string representation of the UUID
-   * @returns The UUID as a string
-   */
-  public toString(): string {
-    return this.attributes.value;
-  }
 }
