@@ -1,6 +1,5 @@
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { UUID } from '@intterra/domain/value-objects';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
 // Define the User schema.
@@ -78,7 +77,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request) => {
       const { id } = request.params;
-      const user = await userService.getUserById(new UUID(id));
+      const user = await userService.getUserById(id);
       return user;
     }
   );
