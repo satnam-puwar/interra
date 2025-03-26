@@ -18,7 +18,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     }
   });
 
-  await fastify.register(import('@fastify/swagger-ui'), {
+  process.env.NODE_ENV !== 'production' && await fastify.register(import('@fastify/swagger-ui'), {
     routePrefix: '/docs',
     uiConfig: {
       docExpansion: 'none',

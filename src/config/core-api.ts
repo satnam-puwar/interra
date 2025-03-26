@@ -1,17 +1,22 @@
 import { buildServer } from '../adapters/core-api/server';
 
-try {
-  const fastify = await buildServer();
+async function startServer(): Promise<any> {
+  try {
+    const fastify = await buildServer();
 
-  // Start listening for incoming requests
-  fastify.listen({ port: 3000 }, (err, address) => {
-    if (err) {
-      fastify.log.error(err);
-      process.exit(1);
-    }
-    fastify.log.info(`Server is now listening on ${address}`);
-  });
-} catch (error) {
-  console.error('Error starting server:', error);
-  process.exit(1);
+    // Start listening for incoming requests
+    fastify.listen({ port: 3000 }, (err, address) => {
+      if (err) {
+        fastify.log.error(err);
+        process.exit(1);
+      }
+      fastify.log.info(`Server is now listening on ${address}`);
+    });
+  } catch (error) {
+    console.error('Error starting server:', error);
+    process.exit(1);
+  }
 }
+
+// Execute the async function
+void startServer();

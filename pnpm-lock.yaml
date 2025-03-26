@@ -57,6 +57,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 3.0.8
         version: 3.0.8(vitest@3.0.8(@types/node@22.13.10)(jiti@2.4.2)(tsx@4.19.3)(yaml@2.7.0))
+      esbuild:
+        specifier: ^0.25.1
+        version: 0.25.1
       eslint:
         specifier: ^9.22.0
         version: 9.22.0(jiti@2.4.2)
