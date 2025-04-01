@@ -1,9 +1,9 @@
-import type { IUserService } from '@intterra/application/services';
-import { UserService } from '@intterra/application/services';
-import { PgUserRepo } from '@intterra/infrastructure/repositories';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import type { IUserService } from './application/services';
+import { UserService } from './application/services';
+import type { CoreDB } from './infrastructure/database';
+import { PgUserRepo } from './infrastructure/repositories';
 import pg from 'pg';
-import type { CoreDB } from '@intterra/infrastructure/database/core/database';
 
 export interface CoreAPIDIContainer {
   userService: IUserService;

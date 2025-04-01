@@ -1,5 +1,5 @@
 import type { User, UserAttributes } from '../entities';
-import type { UUID } from '../value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface UserRepository {
   add(user: UserAttributes): Promise<User>;

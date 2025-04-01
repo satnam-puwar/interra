@@ -1,4 +1,4 @@
-import type { Coordinate } from '../value-objects/coordinate';
+import type { Coordinate } from '@intterra/shared-domain/value-objects/coordinate';
 
 // TODO: example of a domain service. don't use. not validated
 export class DistanceCalculator {

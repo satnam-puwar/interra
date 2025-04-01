@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: local-dev
       POSTGRES_DB: core
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      - ./data/core/postgres:/var/lib/postgresql/data
     networks:
       - horizon
     healthcheck:
@@ -28,7 +28,7 @@ services:
     image: flyway/flyway
     command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://postgres-core:5432/core -user=local-admin -password=local-dev migrate
     volumes:
-      - ./src/infrastructure/database/core/migrations:/flyway/sql
+      - ./src/core/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:

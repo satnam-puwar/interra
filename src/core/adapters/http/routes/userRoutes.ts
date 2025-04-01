@@ -21,7 +21,7 @@ const getUserByIdParams = Type.Object({
 
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Get the user service instance from DI container
-  const { userService } = fastify.coreAPIDIContainer;
+  const { userService } = fastify.diContainer;
 
   // GET /users - Retrieve all users.
   fastify.get(

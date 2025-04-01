@@ -1,4 +1,4 @@
-import { Entity } from './entity';
+import { Entity } from '@intterra/shared-domain/entities';
 
 export interface UserAttributes {
   email: string;

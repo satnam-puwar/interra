@@ -1,4 +1,5 @@
-import { buildServer } from '../adapters/core-api/server';
+import { buildServer } from './adapters/http/server';
+
 
 async function startServer(): Promise<any> {
   try {
@@ -6,7 +7,7 @@ async function startServer(): Promise<any> {
 
     // Start listening for incoming requests
     fastify.listen({ port: 3000 }, (err, address) => {
-      if (err) {
+      if (err != null) {
         fastify.log.error(err);
         process.exit(1);
       }

@@ -1,9 +1,10 @@
+import type { UserRepository } from '@intterra/domain/interfaces';
+import type { Kysely } from 'kysely';
+import type { CoreDB } from '../database';
 import type { UserAttributes } from '@intterra/domain/entities';
 import { User } from '@intterra/domain/entities';
-import { UUID } from '@intterra/domain/value-objects';
-import type { Kysely } from 'kysely';
-import type { CoreDB } from '@intterra/infrastructure/database/core/database';
-import type { UserRepository } from '@intterra/domain/interfaces';
+import { UUID } from '@intterra/shared-domain/value-objects';
+
 
 export class PgUserRepo implements UserRepository {
   private readonly _client: Kysely<CoreDB>;
