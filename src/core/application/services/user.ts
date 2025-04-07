@@ -7,15 +7,18 @@ interface CreateUserPayload {
   email: string;
 }
 
+type CreateOrUpdateUserPayload = CreateUserPayload;
+
 interface UpdateUserPayload {
   email?: string;
 }
 
 export interface IUserService {
-  createUser(user: CreateUserPayload): Promise<UserDTO>;
   getUserById(id: string): Promise<UserDTO | null>;
   getAllUsers(): Promise<UserDTO[]>;
+  createUser(user: CreateUserPayload): Promise<UserDTO>;
   updateUser(id: string, userData: UpdateUserPayload): Promise<UserDTO>;
+  upsertUser(id: string, userData: CreateOrUpdateUserPayload): Promise<UserDTO>;
   deleteUser(id: string): Promise<void>;
 }
 
@@ -71,6 +74,15 @@ export class UserService implements IUserService {
       createdAt: updatedUser.createdAt,
       updatedAt: updatedUser.updatedAt
     };
+  }
+
+  async upsertUser(id: string, userData: CreateOrUpdateUserPayload): Promise<UserDTO> {
+    const uuid = new UUID(id);
+    const user = await this.userRepo.getById(uuid);
+
+    if (user === null) return this.createUser(userData);
+
+    return this.updateUser(id, userData);
   }
 
   async deleteUser(id: string): Promise<void> {

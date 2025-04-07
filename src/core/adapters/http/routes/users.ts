@@ -119,7 +119,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = request.body;
 
       // Let the error handler handle any errors
-      const updatedUser = await userService.updateUser(id, payload);
+      const updatedUser = await userService.upsertUser(id, payload);
       return updatedUser;
     }
   );

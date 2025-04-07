@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import userRoutes from './routes/userRoutes';
+import userRoutes from './routes/users';
 import { createCoreAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 
