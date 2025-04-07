@@ -1,7 +1,6 @@
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
-import { NotFoundError } from '@intterra/errors';
 
 // Define the User schema.
 const userSchema = Type.Object({
@@ -86,11 +85,15 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Retrieve a user by ID'
       }
     },
-    async (request, reply) => {
+    async (request) => {
       const { id } = request.params;
       const user = await userService.getUserById(id);
 
-      if (user === null) return reply.code(404).send({ message: 'User not found' });
+      // If user is null, the service should throw a NotFoundError
+      // which will be handled by the global error handler
+      if (user === null) {
+        throw new Error(`User with ID ${id} not found`);
+      }
 
       return user;
     }
@@ -113,19 +116,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Update a user (complete replacement)'
       }
     },
-    async (request, reply) => {
+    async (request) => {
       const { id } = request.params;
       const payload = request.body;
 
-      try {
-        const updatedUser = await userService.updateUser(id, payload);
-        return updatedUser;
-      } catch (error) {
-        if (error instanceof NotFoundError) {
-          return reply.code(404).send({ error: error.message });
-        }
-        throw error;
-      }
+      // Let the error handler handle any errors
+      const updatedUser = await userService.updateUser(id, payload);
+      return updatedUser;
     }
   );
 
@@ -146,19 +143,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Partially update a user'
       }
     },
-    async (request, reply) => {
+    async (request) => {
       const { id } = request.params;
       const payload = request.body;
 
-      try {
-        const patchedUser = await userService.updateUser(id, payload);
-        return patchedUser;
-      } catch (error) {
-        if (error instanceof NotFoundError) {
-          return reply.code(404).send({ error: error.message });
-        }
-        throw error;
-      }
+      // Let the error handler handle any errors
+      const patchedUser = await userService.updateUser(id, payload);
+      return patchedUser;
     }
   );
 
@@ -178,15 +169,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { id } = request.params;
 
-      try {
-        await userService.deleteUser(id);
-        return reply.code(204).send();
-      } catch (error) {
-        if (error instanceof NotFoundError) {
-          return reply.code(404).send({ error: error.message });
-        }
-        throw error;
-      }
+      // Let the error handler handle any errors
+      await userService.deleteUser(id);
+      return reply.code(204).send();
     }
   );
 };

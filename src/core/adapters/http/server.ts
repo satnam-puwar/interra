@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import userRoutes from './routes/userRoutes';
 import { createCoreAPIContainer } from '../../di';
+import { errorHandlerPlugin } from '@intterra/http';
 
 export async function buildServer(): Promise<FastifyInstance> {
   const fastify = Fastify({ logger: true }).withTypeProvider<TypeBoxTypeProvider>();
@@ -38,6 +39,9 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.decorateRequest('diContainer', {
     getter: () => diContainer
   });
+
+  // Register global error handler plugin
+  fastify.register(errorHandlerPlugin);
 
   // Register routes
   fastify.register(userRoutes, { prefix: '/users' });

@@ -84,6 +84,15 @@ importers:
 
   lib/errors: {}
 
+  lib/http:
+    dependencies:
+      '@intterra/errors':
+        specifier: workspace:*
+        version: link:../errors
+      fastify:
+        specifier: ^5.2.2
+        version: 5.2.2
+
   lib/shared-domain: {}
 
   src/core:
@@ -91,6 +100,9 @@ importers:
       '@intterra/errors':
         specifier: workspace:*
         version: link:../../lib/errors
+      '@intterra/http':
+        specifier: workspace:*
+        version: link:../../lib/http
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain

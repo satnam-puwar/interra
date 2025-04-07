@@ -1,0 +1,10 @@
+{
+  "name": "@intterra/http",
+  "version": "1.0.0",
+  "description": "HTTP utilities and middleware for Horizon Platform",
+  "main": "index.js",
+  "dependencies": {
+    "@intterra/errors": "workspace:*",
+    "fastify": "^5.2.2"
+  }
+}
