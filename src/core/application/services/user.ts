@@ -1,6 +1,7 @@
 import type { UserRepository } from '@domain/interfaces';
 import type { UserDTO } from '../dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { User } from '@domain/entities';
 
 interface CreateUserPayload {
   email: string;
@@ -41,7 +42,7 @@ export class UserService implements IUserService {
 
   async getAllUsers(): Promise<UserDTO[]> {
     const users = await this.userRepo.getAll();
-    return users.map(user => ({
+    return users.map((user: User) => ({
       id: user.id.attributes.value,
       email: user.email,
       createdAt: user.createdAt,

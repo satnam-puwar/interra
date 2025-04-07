@@ -1,4 +1,4 @@
-import type { FastifyError, FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { NotFoundError } from '@intterra/errors';
 
 interface ErrorResponse {
@@ -34,7 +34,7 @@ function mapErrorToResponse(error: Error): ErrorResponse {
 /**
  * Error handler middleware for Fastify
  */
-function errorHandler(
+export function errorHandlerPlugin(
   error: FastifyError,
   request: FastifyRequest,
   reply: FastifyReply
@@ -63,10 +63,3 @@ function errorHandler(
   const errorResponse = mapErrorToResponse(error);
   return reply.status(errorResponse.statusCode).send(errorResponse);
 }
-
-/**
- * A Fastify plugin that registers the error handler
- */
-export const errorHandlerPlugin: FastifyPluginCallback = (fastify) => {
-  fastify.setErrorHandler(errorHandler);
-};

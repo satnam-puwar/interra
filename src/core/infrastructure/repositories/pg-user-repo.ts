@@ -80,6 +80,7 @@ export class PgUserRepo implements UserRepository {
     await this._client
       .deleteFrom('core.users')
       .where('id', '=', id.attributes.value)
+      .returning('core.users.id')
       .executeTakeFirstOrThrow()
       .catch((error: unknown) => {
         if (!(error instanceof Error)) throw new Error('Failed to delete user for unknown reason');

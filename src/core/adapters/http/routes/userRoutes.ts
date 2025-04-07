@@ -167,7 +167,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { id } = request.params;
 
-      // Let the error handler handle any errors
       await userService.deleteUser(id);
       return reply.code(204).send();
     }

@@ -41,7 +41,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   // Register global error handler plugin
-  fastify.register(errorHandlerPlugin);
+  fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register routes
   fastify.register(userRoutes, { prefix: '/users' });
