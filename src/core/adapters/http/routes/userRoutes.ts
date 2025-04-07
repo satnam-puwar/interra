@@ -85,15 +85,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Retrieve a user by ID'
       }
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params;
       const user = await userService.getUserById(id);
 
       // If user is null, the service should throw a NotFoundError
       // which will be handled by the global error handler
-      if (user === null) {
-        throw new Error(`User with ID ${id} not found`);
-      }
+      if (user === null) return reply.code(404).send({ message: 'User not found' });
 
       return user;
     }

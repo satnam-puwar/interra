@@ -1,6 +1,5 @@
 import type { FastifyError, FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import { NotFoundError } from '@intterra/errors';
-import fastifyPlugin from 'fastify-plugin';
 
 interface ErrorResponse {
   statusCode: number;
@@ -71,5 +70,3 @@ function errorHandler(
 export const errorHandlerPlugin: FastifyPluginCallback = (fastify) => {
   fastify.setErrorHandler(errorHandler);
 };
-
-// export default fastifyPlugin(errorHandlerPlugin, { name: 'error-handler' });
