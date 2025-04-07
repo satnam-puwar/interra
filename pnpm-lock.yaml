@@ -82,10 +82,15 @@ importers:
         specifier: ^3.1.1
         version: 3.1.1(@types/node@22.13.14)(jiti@2.4.2)(tsx@4.19.3)(yaml@2.7.1)
 
+  lib/errors: {}
+
   lib/shared-domain: {}
 
   src/core:
     dependencies:
+      '@intterra/errors':
+        specifier: workspace:*
+        version: link:../../lib/errors
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain

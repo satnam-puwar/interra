@@ -4,3 +4,11 @@ export interface UserDTO {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface PatchUserDTO {
+  email?: string;
+}
+
+export interface UpdateUserDTO {
+  email: string;
+}

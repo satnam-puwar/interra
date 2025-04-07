@@ -1,4 +1,4 @@
-import type { UserRepository } from '@intterra/domain/interfaces';
+import type { UserRepository } from '@domain/interfaces';
 import type { UserDTO } from '../dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -6,10 +6,16 @@ interface CreateUserPayload {
   email: string;
 }
 
+interface UpdateUserPayload {
+  email?: string;
+}
+
 export interface IUserService {
   createUser(user: CreateUserPayload): Promise<UserDTO>;
   getUserById(id: string): Promise<UserDTO | null>;
   getAllUsers(): Promise<UserDTO[]>;
+  updateUser(id: string, userData: UpdateUserPayload): Promise<UserDTO>;
+  deleteUser(id: string): Promise<void>;
 }
 
 export class UserService implements IUserService {
@@ -23,12 +29,14 @@ export class UserService implements IUserService {
     const uuid = new UUID(id);
     const user = await this.userRepo.getById(uuid);
 
-    return user ? {
+    if (user === null) return null;
+
+    return {
       id: user.id.attributes.value,
       email: user.email,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt
-    } : null;
+    };
   }
 
   async getAllUsers(): Promise<UserDTO[]> {
@@ -50,5 +58,22 @@ export class UserService implements IUserService {
       createdAt: newUser.createdAt,
       updatedAt: newUser.updatedAt
     };
+  }
+
+  async updateUser(id: string, userData: UpdateUserPayload): Promise<UserDTO> {
+    const uuid = new UUID(id);
+    const updatedUser = await this.userRepo.update(uuid, userData);
+
+    return {
+      id: updatedUser.id.attributes.value,
+      email: updatedUser.email,
+      createdAt: updatedUser.createdAt,
+      updatedAt: updatedUser.updatedAt
+    };
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    const uuid = new UUID(id);
+    await this.userRepo.delete(uuid);
   }
 }

@@ -4,15 +4,12 @@
     "composite": true,
     "baseUrl": ".",
     "paths": {
-      "@intterra/domain/*": [
-        "./domain/*"
+      "@domain/*": [
+        "domain/*"
       ],
-      "@intterra/infrastructure/*": [
-        "./infrastructure/*"
+      "@infrastructure/*": [
+        "infrastructure/*"
       ],
-      "@intterra/application/*": [
-        "./application/*"
-      ]
     }
   },
   "include": [
