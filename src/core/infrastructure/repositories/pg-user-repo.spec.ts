@@ -4,8 +4,9 @@ import { Pool } from 'pg';
 import type { CoreDB } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { User } from '@domain/entities';
-import { setupDatabaseSnapshot } from './setup-database-snapshot';
+import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from '@infrastructure/repositories';
+import { NotFoundError } from '@intterra/errors';
 
 describe('PgUserRepo', async () => {
   let db: Kysely<CoreDB>;
@@ -108,7 +109,7 @@ describe('PgUserRepo', async () => {
 
     // Act & Assert
     await expect(userRepo.update(nonExistentId, { email: 'new@example.com' }))
-      .rejects.toThrow(/not found/i);
+      .rejects.toThrow(NotFoundError);
   });
 
   it('should delete a user', async () => {
@@ -129,6 +130,6 @@ describe('PgUserRepo', async () => {
 
     // Act & Assert
     await expect(userRepo.delete(nonExistentId))
-      .rejects.toThrow(/not found/i);
+      .rejects.toThrow(NotFoundError);
   });
 });

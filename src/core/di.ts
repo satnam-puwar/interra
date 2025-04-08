@@ -1,8 +1,8 @@
+import type { IUserService } from '@domain/services';
+import { UserService } from '@domain/services';
+import type { CoreDB } from '@infrastructure/database';
+import { PgUserRepo } from '@infrastructure/repositories';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import type { IUserService } from './application/services';
-import { UserService } from './application/services';
-import type { CoreDB } from './infrastructure/database';
-import { PgUserRepo } from './infrastructure/repositories';
 import pg from 'pg';
 
 export interface CoreAPIDIContainer {

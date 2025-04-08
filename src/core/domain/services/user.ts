@@ -1,7 +1,7 @@
-import type { UserRepository } from '@domain/interfaces';
 import type { UserDTO } from '../dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { User } from '@domain/entities';
+import type { UserRepository } from '@domain/interfaces';
 
 interface CreateUserPayload {
   email: string;

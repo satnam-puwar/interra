@@ -1,3 +1,8 @@
-# `/src/domain/services`
+# `/src/application/services`
 
-Domain services contain complex business logic that spans multiple entities or doesn't naturally fit within a single entity. They focus on the core business rules rather than application-level concerns like transactions or orchestration.
+Application services (also called use-case services or orchestrators) define how each use case is executed:
+
+- Retrieving domain entities from repositories.
+- Invoking domain services or domain logic.
+- Managing transactions and committing changes.
+- Coordinating with outbound adapters if necessary.

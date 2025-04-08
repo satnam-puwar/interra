@@ -5,9 +5,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test:unit": "vitest --config vitest.config.ts --run",
-    "test:unit:watch": "vitest --config vitest.config.ts --watch",
-    "test:unit:coverage": "vitest --config vitest.config.ts --coverage",
+    "test": "vitest --config vitest.config.ts --run",
+    "test:watch": "vitest --config vitest.config.ts --watch",
+    "test:coverage": "vitest --config vitest.config.ts --coverage",
     "serve": "tsx watch --tsconfig ./src/core/tsconfig.json src/core/main.ts",
     "build": "esbuild src/core/main.ts --bundle --platform=node --outfile=dist/core-api.cjs"
   },
