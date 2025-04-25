@@ -15,24 +15,24 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@eslint/js": "^9.23.0",
+    "@eslint/js": "^9.25.1",
     "@stylistic/eslint-plugin-js": "^4.2.0",
-    "@testcontainers/postgresql": "^10.24.0",
+    "@testcontainers/postgresql": "^10.24.2",
     "@tsconfig/node22": "^22.0.1",
-    "@types/node": "^22.13.14",
-    "@types/pg": "^8.11.11",
-    "@typescript-eslint/eslint-plugin": "^8.29.0",
-    "@typescript-eslint/parser": "^8.29.0",
-    "@vitest/coverage-v8": "3.1.1",
-    "esbuild": "^0.25.2",
-    "eslint": "^9.23.0",
-    "eslint-plugin-check-file": "^3.1.0",
+    "@types/node": "^22.15.2",
+    "@types/pg": "^8.11.14",
+    "@typescript-eslint/eslint-plugin": "^8.31.0",
+    "@typescript-eslint/parser": "^8.31.0",
+    "@vitest/coverage-v8": "3.1.2",
+    "esbuild": "^0.25.3",
+    "eslint": "^9.25.1",
+    "eslint-plugin-check-file": "^3.2.0",
     "jiti": "^2.4.2",
-    "testcontainers": "^10.24.0",
+    "testcontainers": "^10.24.2",
     "tsx": "^4.19.3",
-    "typescript": "^5.8.2",
+    "typescript": "^5.8.3",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.1.1"
+    "vitest": "^3.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -40,14 +40,14 @@
     ]
   },
   "dependencies": {
-    "@fastify/swagger": "^9.4.2",
+    "@fastify/swagger": "^9.5.0",
     "@fastify/swagger-ui": "^5.2.2",
     "@fastify/type-provider-typebox": "^5.1.0",
     "@intterra/shared-domain": "workspace:*",
-    "@sinclair/typebox": "^0.34.31",
-    "fastify": "^5.2.2",
-    "kysely": "^0.27.6",
-    "pg": "^8.14.1",
+    "@sinclair/typebox": "^0.34.33",
+    "fastify": "^5.3.2",
+    "kysely": "^0.28.2",
+    "pg": "^8.15.5",
     "uuid": "^11.1.0"
   }
 }
