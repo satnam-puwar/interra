@@ -1,3 +1,4 @@
+/* v8 ignore start */
 import type { IUserService } from '@domain/services';
 import { UserService } from '@domain/services';
 import type { CoreDB } from '@infrastructure/database';

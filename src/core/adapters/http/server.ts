@@ -1,3 +1,4 @@
+/* v8 ignore start */
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';

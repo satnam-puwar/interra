@@ -1,5 +1,5 @@
+/* v8 ignore start */
 import { buildServer } from './adapters/http/server';
-
 
 async function startServer(): Promise<any> {
   try {

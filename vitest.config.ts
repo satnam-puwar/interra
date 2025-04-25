@@ -9,7 +9,13 @@ export default defineConfig({
     globals: true,
     coverage: {
       provider: 'v8',
-      reporter: ['lcov', 'text']
+      reporter: ['lcov', 'text'],
+      thresholds: {
+        statements: 40,
+        branches: 85,
+        functions: 85,
+        lines: 40
+      }
     },
   },
   plugins: [tsconfigPaths()],
