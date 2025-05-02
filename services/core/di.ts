@@ -1,6 +1,6 @@
 /* v8 ignore start */
-import type { IUserService } from '@domain/services';
-import { UserService } from '@domain/services';
+import type { IUserService } from '@domain/interfaces';
+import { UserService } from '@app/services';
 import type { CoreDB } from '@infrastructure/database';
 import { PgUserRepo } from '@infrastructure/repositories';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';

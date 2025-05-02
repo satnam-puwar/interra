@@ -20,13 +20,15 @@ export async function buildServer(): Promise<FastifyInstance> {
     }
   });
 
-  process.env.NODE_ENV !== 'production' && await fastify.register(import('@fastify/swagger-ui'), {
-    routePrefix: '/docs',
-    uiConfig: {
-      docExpansion: 'none',
-      deepLinking: false
-    }
-  });
+  if (process.env.NODE_ENV !== 'production') {
+    await fastify.register(import('@fastify/swagger-ui'), {
+      routePrefix: '/docs',
+      uiConfig: {
+        docExpansion: 'none',
+        deepLinking: false
+      }
+    });
+  }
 
   // Create DI container
   const diContainer = createCoreAPIContainer();

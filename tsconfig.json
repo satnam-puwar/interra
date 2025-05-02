@@ -10,14 +10,12 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "baseUrl": ".",
-    // "noEmit": true,
     "strictNullChecks": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "exactOptionalPropertyTypes": true
   },
   "include": [
-    // "src",
     "lib",
     "eslint.config.ts"
   ],
@@ -27,7 +25,7 @@
   ],
   "references": [
     {
-      "path": "src/core/tsconfig.json"
+      "path": "services/core/tsconfig.json"
     }
   ]
 }

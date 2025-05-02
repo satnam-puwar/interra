@@ -25,10 +25,10 @@ services:
       retries: 60
 
   migrate-core:
-    image: flyway/flyway
+    image: flyway/flyway:latest-alpine
     command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://postgres-core:5432/core -user=local-admin -password=local-dev migrate
     volumes:
-      - ./src/core/infrastructure/database/migrations:/flyway/sql
+      - ./services/core/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:

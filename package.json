@@ -8,8 +8,8 @@
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
-    "serve": "tsx watch --tsconfig ./src/core/tsconfig.json src/core/main.ts",
-    "build": "esbuild src/core/main.ts --bundle --platform=node --outfile=dist/core-api.cjs",
+    "serve": "tsx watch --tsconfig ./services/core/tsconfig.json services/core/main.ts",
+    "build": "esbuild services/core/main.ts --bundle --platform=node --outfile=dist/core-api.cjs",
     "lint": "eslint . && tsc --noEmit"
   },
   "keywords": [],
@@ -37,7 +37,10 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild"
+      "esbuild",
+      "cpu-features",
+      "protobufjs",
+      "ssh2"
     ]
   },
   "dependencies": {
