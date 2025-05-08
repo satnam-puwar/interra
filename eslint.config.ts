@@ -5,9 +5,10 @@ import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin-js';
 
 export default [
+  { ignores: ['**/node_modules/', '.git', './data'] },
   {
     files: ['**/*.ts'],
-    ignores: ['**/node_modules/', '.git'],
+    ignores: ['**/node_modules/', '.git', './data'],
     linterOptions: {
       reportUnusedDisableDirectives: 'error'
     },
