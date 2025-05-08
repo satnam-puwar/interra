@@ -4,8 +4,8 @@ networks:
     name: horizon
 
 services:
-  postgres-core:
-    container_name: project-horizon-pg
+  core-pg:
+    container_name: project-horizon-core-pg
     image: postgres:17-alpine
     restart: unless-stopped
     ports:
@@ -24,13 +24,14 @@ services:
       timeout: 1s
       retries: 60
 
-  migrate-core:
+  core-migrate:
+    container_name: project-horizon-core-migrate
     image: flyway/flyway:latest-alpine
-    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://postgres-core:5432/core -user=local-admin -password=local-dev migrate
+    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://core-pg:5432/core -user=local-admin -password=local-dev migrate
     volumes:
       - ./services/core/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:
-      postgres-core:
+      core-pg:
         condition: service_healthy

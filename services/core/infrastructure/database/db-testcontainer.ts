@@ -22,7 +22,7 @@ export async function setupDatabaseSnapshot() {
     database: pgContainer.getDatabase(),
   };
 
-  const migrationsDir = path.resolve(process.cwd(), 'services/core/infrastructure/database/migrations');
+  const migrationsDir = path.resolve(__dirname, 'migrations');
   const flywayContainer = await new GenericContainer('flyway/flyway')
     .withNetwork(network)
     .withCommand([
