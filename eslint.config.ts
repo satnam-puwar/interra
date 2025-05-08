@@ -1,26 +1,23 @@
-import typescriptParser from '@typescript-eslint/parser';
-import typescriptPlugin from '@typescript-eslint/eslint-plugin';
-// @ts-ignore
+import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin-js';
 
 export default [
-  { ignores: ['**/node_modules/', '.git', './data'] },
+  { ignores: ['**/node_modules/', '.git', './data', './coverage', '.github', '.vscode', 'pnpm*'] },
   {
-    files: ['**/*.ts'],
-    ignores: ['**/node_modules/', '.git', './data'],
+    files: ['services/**/*.ts', 'lib/**/*.ts'],
     linterOptions: {
       reportUnusedDisableDirectives: 'error'
     },
     languageOptions: {
-      parser: typescriptParser,
+      parser: tseslint.parser,
       parserOptions: {
         projectService: './tsconfig.json',
         sourceType: 'module',
       },
     },
     plugins: {
-      '@typescript-eslint': typescriptPlugin,
+      '@typescript-eslint': tseslint.plugin,
       'check-file': checkFile,
       '@stylistic/js': stylisticJs
     },
@@ -156,9 +153,5 @@ export default [
         }
       ]
     },
-  },
-  //globally applied file and ignore rules
-  {
-    ignores: ['node_modules/', '.git', 'dist/', 'build/', 'coverage/', '**/cdk.out/', 'vitest.config.ts', 'eslint.config.ts', '*.sql'],
-  },
+  }
 ];
