@@ -18,7 +18,7 @@ export async function createCoreAPIContainer(): Promise<CoreAPIDIContainer> {
         database: 'core',
         user: 'local-admin',
         password: 'local-dev',
-        host: 'localhost',
+        host: 'core-pg',
         port: 5432,
       }),
     }),

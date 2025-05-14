@@ -35,3 +35,20 @@ services:
     depends_on:
       core-pg:
         condition: service_healthy
+
+  core-api:
+    container_name: project-horizon-core-api
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm serve"
+    ports:
+      - 3000:3000
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./:/app
+    networks:
+      - horizon
+    depends_on:
+      core-pg:
+        condition: service_healthy
