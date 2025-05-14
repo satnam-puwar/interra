@@ -14,13 +14,7 @@ export async function createCoreAPIContainer(): Promise<CoreAPIDIContainer> {
   // Create database connection
   const db = new Kysely<CoreDB>({
     dialect: new PostgresDialect({
-      pool: new pg.Pool({
-        database: 'core',
-        user: 'local-admin',
-        password: 'local-dev',
-        host: 'core-pg',
-        port: 5432,
-      }),
+      pool: new pg.Pool({ connectionString: process.env.PG_CONNECTION_STRING }),
     }),
     plugins: [
       new CamelCasePlugin()
