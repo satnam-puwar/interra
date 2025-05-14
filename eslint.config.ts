@@ -3,7 +3,7 @@ import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin-js';
 
 export default [
-  { ignores: ['**/node_modules/', '.git', './data', './coverage', '.github', '.vscode', 'pnpm*'] },
+  { ignores: ['**/node_modules/', '.git', './data', './coverage', '.github', '.vscode', 'pnpm*', './dist'] },
   {
     files: ['services/**/*.ts', 'lib/**/*.ts'],
     linterOptions: {
