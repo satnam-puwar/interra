@@ -10,7 +10,7 @@ export interface CoreAPIDIContainer {
   userService: IUserService;
 }
 
-export function createCoreAPIContainer(): CoreAPIDIContainer {
+export async function createCoreAPIContainer(): Promise<CoreAPIDIContainer> {
   // Create database connection
   const db = new Kysely<CoreDB>({
     dialect: new PostgresDialect({
@@ -26,6 +26,8 @@ export function createCoreAPIContainer(): CoreAPIDIContainer {
       new CamelCasePlugin()
     ],
   });
+
+  await db.selectFrom('core.users').selectAll().limit(1).execute();
 
   // Create repositories
   const userRepo = new PgUserRepo(db);

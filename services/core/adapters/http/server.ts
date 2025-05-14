@@ -31,7 +31,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   }
 
   // Create DI container
-  const diContainer = createCoreAPIContainer();
+  const diContainer = await createCoreAPIContainer();
 
   // Decorate fastify instance with DI container
   fastify.decorate('diContainer', {
