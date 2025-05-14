@@ -5,6 +5,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import userRoutes from './routes/users';
 import { createCoreAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
+import healthRoutes from './routes/health';
 
 export async function buildServer(): Promise<FastifyInstance> {
   const fastify = Fastify({ logger: true }).withTypeProvider<TypeBoxTypeProvider>();
@@ -47,6 +48,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register routes
+  fastify.register(healthRoutes, { prefix: '/health' });
   fastify.register(userRoutes, { prefix: '/users' });
 
   // Ensure all plugins are loaded
