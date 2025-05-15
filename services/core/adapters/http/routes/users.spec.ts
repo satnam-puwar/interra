@@ -1,8 +1,8 @@
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import userRoutes from '../routes/users';
+import userRoutes from './users';
 import type { FastifyInstance } from 'fastify';
 import { User } from '@domain/entities';
-import { buildFastifyTestServer } from './server-factory';
+import { buildFastifyTestServer } from '../tests/server-factory';
 
 // Helper to create a mock user entity
 function createMockUser(overrides: Partial<User> = {}): User {
