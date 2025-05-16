@@ -1,27 +1,17 @@
 import type { UserDTO } from '@app/dtos';
 import type { User } from '@domain/entities';
 import { NotFoundError } from '@intterra/errors';
+import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
+const userAttributes = Type.Object({
+  email: Type.String({ format: 'email' }),
+});
+
 // Define the User schema.
-const userSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  email: Type.String({ format: 'email' }),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-});
-
-// Define schema for creating a new user.
-const createUserBody = Type.Object({
-  email: Type.String({ format: 'email' }),
-});
-
-// Define schema for updating a user (full replacement).
-const updateUserBody = Type.Object({
-  email: Type.String({ format: 'email' }),
-});
+const userSchema = createEntitySchema(userAttributes);
 
 // Define schema for patching a user (partial update).
 const patchUserBody = Type.Object({
@@ -34,7 +24,9 @@ const getUserByIdParams = Type.Object({
 
 const toUserDto = (user: User): UserDTO => ({
   id: user.id.attributes.value,
-  email: user.email,
+  attributes: {
+    email: user.email,
+  },
   createdAt: user.createdAt.toISOString(),
   updatedAt: user.updatedAt.toISOString(),
 });
@@ -65,13 +57,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   // POST /users - Create a new user.
   fastify.post<{
-    Body: Static<typeof createUserBody>
+    Body: Static<typeof userAttributes>
     Reply: Static<typeof userSchema>
   }>(
     '/',
     {
       schema: {
-        body: createUserBody,
+        body: userAttributes,
         response: {
           201: userSchema,
         },
@@ -117,14 +109,14 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // PUT /users/:id - Update a user (complete replacement).
   fastify.put<{
     Params: Static<typeof getUserByIdParams>
-    Body: Static<typeof updateUserBody>
+    Body: Static<typeof userAttributes>
     Reply: Static<typeof userSchema>
   }>(
     '/:id',
     {
       schema: {
         params: getUserByIdParams,
-        body: updateUserBody,
+        body: userAttributes,
         response: {
           200: userSchema,
         },

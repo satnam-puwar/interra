@@ -1,6 +1,8 @@
 export interface UserDTO {
   id: string;
-  email: string;
+  attributes: {
+    email: string;
+  }
   createdAt: string;
   updatedAt: string;
 }

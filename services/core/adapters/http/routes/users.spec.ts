@@ -1,18 +1,22 @@
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import userRoutes from './users';
 import type { FastifyInstance } from 'fastify';
+import type { UserAttributes } from '@domain/entities';
 import { User } from '@domain/entities';
 import { buildFastifyTestServer } from '../tests/server-factory';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper to create a mock user entity
-function createMockUser(overrides: Partial<User> = {}): User {
-  return new User({
-    id: '11111111-1111-1111-1111-111111111111',
-    email: 'test@example.com',
-    createdAt: new Date('2024-01-01T00:00:00.000Z'),
-    updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-    ...overrides,
-  });
+function createMockUser(overrides: Partial<UserAttributes> = {}): User {
+  return new User(
+    {
+      email: 'test@example.com',
+      ...overrides,
+    },
+    new UUID(),
+    new Date('2024-01-01T00:00:00.000Z'),
+    new Date('2024-01-01T00:00:00.000Z')
+  );
 }
 
 interface MockUserService {
@@ -58,7 +62,9 @@ describe('users routes', () => {
     expect(JSON.parse(res.body)).toEqual([
       {
         id: users[0].id.attributes.value,
-        email: users[0].email,
+        attributes: {
+          email: users[0].email,
+        },
         createdAt: users[0].createdAt.toISOString(),
         updatedAt: users[0].updatedAt.toISOString(),
       },
@@ -76,7 +82,9 @@ describe('users routes', () => {
     expect(res.statusCode).toBe(201);
     expect(JSON.parse(res.body)).toEqual({
       id: user.id.attributes.value,
-      email: user.email,
+      attributes: {
+        email: user.email,
+      },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     });
@@ -92,7 +100,9 @@ describe('users routes', () => {
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({
       id: user.id.attributes.value,
-      email: user.email,
+      attributes: {
+        email: user.email,
+      },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     });
@@ -119,7 +129,9 @@ describe('users routes', () => {
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({
       id: user.id.attributes.value,
-      email: user.email,
+      attributes: {
+        email: user.email,
+      },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     });
@@ -136,7 +148,9 @@ describe('users routes', () => {
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({
       id: user.id.attributes.value,
-      email: user.email,
+      attributes: {
+        email: user.email,
+      },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     });

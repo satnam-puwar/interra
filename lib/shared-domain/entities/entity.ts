@@ -4,7 +4,7 @@ export abstract class Entity<TAttributes = {}> {
   public readonly id: UUID;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
-  protected readonly attributes: TAttributes;
+  public readonly attributes: TAttributes;
 
   constructor(attributes: TAttributes, id?: UUID, createdAt?: Date, updatedAt?: Date) {
     this.id = id ?? new UUID();
