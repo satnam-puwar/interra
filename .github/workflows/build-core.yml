@@ -28,9 +28,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    strategy:
-      matrix:
-        node-version: [22]
 
     steps:
       - name: Checkout repository
@@ -47,7 +44,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/core-service
+          images: ghcr.io/intterra-io/core-service
 
       - name: Build and push Core Service Docker image
         uses: docker/build-push-action@v6
