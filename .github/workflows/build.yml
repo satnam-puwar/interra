@@ -8,14 +8,14 @@ on:
     tags:
       - 'v*'
     paths-ignore:
-      - '!services/core/**'
       - 'services/**'
+      - '!services/core/**'
   pull_request:
     branches:
       - 'main'
     paths-ignore:
-      - '!services/core/**'
       - 'services/**'
+      - '!services/core/**'
 
 env:
   REGISTRY: ghcr.io
