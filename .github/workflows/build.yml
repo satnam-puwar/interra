@@ -1,4 +1,4 @@
-name: Build
+name: Core Service Build
 
 on:
   workflow_dispatch:
@@ -7,14 +7,23 @@ on:
       - 'main'
     tags:
       - 'v*'
+    paths-ignore:
+      - '!services/core/**'
+      - 'services/**'
+  pull_request:
+    branches:
+      - 'main'
+    paths-ignore:
+      - '!services/core/**'
+      - 'services/**'
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  IMAGE_NAME: core-service
 
 jobs:
   build:
-    name: Service Container
+    name: Core Service Container
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -38,9 +47,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ env.IMAGE_NAME }}
+          images: ghcr.io/core-service
 
-      - name: Build and push Docker image
+      - name: Build and push Core Service Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
