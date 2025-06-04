@@ -1,6 +1,6 @@
 import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
-import stylisticJs from '@stylistic/eslint-plugin-js';
+import stylisticJs from '@stylistic/eslint-plugin';
 
 export default [
   { ignores: ['**/node_modules/', '.git', './data', './coverage', '.github', '.vscode', 'pnpm*', './dist'] },
@@ -19,7 +19,7 @@ export default [
     plugins: {
       '@typescript-eslint': tseslint.plugin,
       'check-file': checkFile,
-      '@stylistic/js': stylisticJs
+      '@stylistic': stylisticJs
     },
     rules: {
       /**
@@ -109,12 +109,12 @@ export default [
       /**
        * The rules for stylistic linting can be found here https://eslint.style/packages/default
        */
-      '@stylistic/js/indent': [
+      '@stylistic/indent': [
         'error',
         2,
         { "SwitchCase": 1 }
       ],
-      '@stylistic/js/max-len': [
+      '@stylistic/max-len': [
         'error',
         {
           code: 120,
@@ -123,26 +123,26 @@ export default [
           ignoreStrings: true,
           ignoreRegExpLiterals: true,
         }],
-      '@stylistic/js/wrap-regex': 'error',
-      '@stylistic/js/array-bracket-spacing': 'error',
-      '@stylistic/js/arrow-spacing': 'error',
-      '@stylistic/js/block-spacing': 'error',
-      '@stylistic/js/comma-spacing': 'error',
-      '@stylistic/js/function-call-spacing': 'error',
-      '@stylistic/js/key-spacing': 'error',
-      '@stylistic/js/keyword-spacing': 'error',
-      '@stylistic/js/no-mixed-spaces-and-tabs': 'error',
-      '@stylistic/js/no-multi-spaces': 'error',
-      '@stylistic/js/no-trailing-spaces': 'error',
-      '@stylistic/js/no-whitespace-before-property': 'error',
-      '@stylistic/js/rest-spread-spacing': 'error',
-      '@stylistic/js/semi-spacing': 'error',
-      '@stylistic/js/space-before-blocks': 'error',
-      '@stylistic/js/space-in-parens': 'error',
-      '@stylistic/js/space-infix-ops': 'error',
-      '@stylistic/js/space-unary-ops': 'error',
-      '@stylistic/js/switch-colon-spacing': 'error',
-      '@stylistic/js/nonblock-statement-body-position': 'error',
+      '@stylistic/wrap-regex': 'error',
+      '@stylistic/array-bracket-spacing': 'error',
+      '@stylistic/arrow-spacing': 'error',
+      '@stylistic/block-spacing': 'error',
+      '@stylistic/comma-spacing': 'error',
+      '@stylistic/function-call-spacing': 'error',
+      '@stylistic/key-spacing': 'error',
+      '@stylistic/keyword-spacing': 'error',
+      '@stylistic/no-mixed-spaces-and-tabs': 'error',
+      '@stylistic/no-multi-spaces': 'error',
+      '@stylistic/no-trailing-spaces': 'error',
+      '@stylistic/no-whitespace-before-property': 'error',
+      '@stylistic/rest-spread-spacing': 'error',
+      '@stylistic/semi-spacing': 'error',
+      '@stylistic/space-before-blocks': 'error',
+      '@stylistic/space-in-parens': 'error',
+      '@stylistic/space-infix-ops': 'error',
+      '@stylistic/space-unary-ops': 'error',
+      '@stylistic/switch-colon-spacing': 'error',
+      '@stylistic/nonblock-statement-body-position': 'error',
       /**
        * File naming conventions
        */
