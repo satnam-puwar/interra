@@ -2,15 +2,15 @@ import { Entity } from '@intterra/shared-domain/entities';
 
 // UserAttributes: Defines the attributes for a user entity.
 export interface IntterraAdminUserAttributes {
-    adminId: string
-    fusionAuthUserId: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    adminLevel: string;
-    active: boolean
-    createdBy: string | null;
-    notes: string | null;
+  adminId: string
+  fusionAuthUserId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  adminLevel: string;
+  active: boolean
+  createdBy: string | null;
+  notes: string | null;
 }
 
 // User: Represents the user entity, extending the base Entity class.

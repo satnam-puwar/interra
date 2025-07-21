@@ -1,9 +1,9 @@
 export interface FusionauthConfig {
-    baseUrl: string;
-    clientId: string;
-    clientSecret: string;
-    redirectUri?: string;
-    apiKey?: string;
+  baseUrl: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri?: string;
+  apiKey?: string;
 }
 
 

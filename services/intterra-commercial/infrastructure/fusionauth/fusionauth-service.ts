@@ -5,7 +5,7 @@ import type { FusionAuthResponse, IFusionAuthService, AuthUrlResponse, FusionAut
 import jwt from 'jsonwebtoken';
 
 export class FusionAuthService implements IFusionAuthService {
-  private readonly config : FusionauthConfig;
+  private readonly config: FusionauthConfig;
 
   constructor() {
     this.config = getFusionauthConfig();

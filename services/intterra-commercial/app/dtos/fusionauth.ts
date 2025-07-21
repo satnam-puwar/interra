@@ -1,22 +1,22 @@
 
 
 export interface UserInfoDTO {
-    code: string;
+  code: string;
 }
 
 export interface UserInfoResponseDTO {
-    fusionAuthId: string;
-    phoneNumber: string;
-    email: string;
-    userName: string;
+  fusionAuthId: string;
+  phoneNumber: string;
+  email: string;
+  userName: string;
 }
 
 export interface AuthUrlDTO {
-    authUrl: string;
+  authUrl: string;
 }
 
 export interface ExchangeCodeResponseDTO {
-    accessToken: string;
-    email: string;
-    userId: string;
+  accessToken: string;
+  email: string;
+  userId: string;
 }

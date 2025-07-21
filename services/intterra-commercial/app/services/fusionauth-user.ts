@@ -16,7 +16,7 @@ import { NotFoundError, UnauthorizedError } from '@intterra/errors';
 export class FusionAuthUserService implements IFusionAuthUserService {
 
   private readonly authService: IFusionAuthService;
-  private readonly intterraAdminRepo : IntterraAdminRepository;
+  private readonly intterraAdminRepo: IntterraAdminRepository;
   private readonly jwtSecret: string;
 
 

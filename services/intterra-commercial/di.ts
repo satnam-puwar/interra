@@ -11,8 +11,8 @@ import pg from 'pg';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IntterraCommercialAPIDIContainer {
-    fusionUserService : IFusionAuthUserService;
-    fusionAuthServices : IFusionAuthService;
+  fusionUserService: IFusionAuthUserService;
+  fusionAuthServices: IFusionAuthService;
 
 }
 

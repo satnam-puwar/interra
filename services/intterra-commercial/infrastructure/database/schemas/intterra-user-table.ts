@@ -6,9 +6,9 @@ export interface IntterraUserTable extends EntityTable {
   userId: Generated<string>;
   fusionAuthUserId: string;
   primaryTenantId: string;
-  email:string;
-  firstName:string;
-  lastName:string
+  email: string;
+  firstName: string;
+  lastName: string
   userType: UserTypeEnum;
   title: string | null;
   agency: string | null;
