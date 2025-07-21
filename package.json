@@ -11,7 +11,20 @@
     "serve": "tsx watch --tsconfig ./services/core/tsconfig.json services/core/main.ts",
     "build": "esbuild services/core/main.ts --bundle --platform=node --outfile=dist/core-api.cjs",
     "lint": "eslint . && tsc --noEmit",
-    "prepare": "husky"
+    "prepare": "husky",
+
+    "migrate": "echo \"Please specify which service to migrate: npm run migrate:intterra-commercial\"",
+    "migrate:advanced": "echo \"Please specify which service to migrate: npm run migrate:intterra-commercial:advanced\"",
+    "migrate:up": "echo \"Please specify which service to migrate: npm run migrate:intterra-commercial:up\"",
+    "migrate:down": "echo \"Please specify which service to migrate: npm run migrate:intterra-commercial:down\"",
+    "migrate:status": "echo \"Please specify which service to migrate: npm run migrate:intterra-commercial:status\"",
+
+    "serve:intterra-commercial": "tsx watch --tsconfig ./services/intterra-commercial/tsconfig.json services/intterra-commercial/main.ts",
+    "migrate:intterra-commercial": "tsx --tsconfig ./services/intterra-commercial/tsconfig.json ./services/intterra-commercial/infrastructure/database/migrations/migrate.ts",
+    "migrate:intterra-commercial:advanced": "tsx --tsconfig ./services/intterra-commercial/tsconfig.json ./services/intterra-commercial/infrastructure/database/migrations/cli.ts",
+    "migrate:intterra-commercial:up": "npm run migrate:intterra-commercial:advanced up",
+    "migrate:intterra-commercial:down": "npm run migrate:intterra-commercial:advanced down",
+    "migrate:intterra-commercial:status": "npm run migrate:intterra-commercial:advanced status"
   },
   "keywords": [],
   "author": "",
@@ -28,6 +41,7 @@
     "@types/node": "^22.15.29",
     "@types/pg": "^8.15.4",
     "@vitest/coverage-v8": "3.2.1",
+    "dotenv": "^16.5.0",
     "esbuild": "^0.25.5",
     "eslint": "^9.28.0",
     "eslint-plugin-check-file": "^3.2.0",

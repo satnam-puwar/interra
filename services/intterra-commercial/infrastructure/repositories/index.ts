@@ -1,0 +1,1 @@
+export * from './pg-intterra-admin-repo';

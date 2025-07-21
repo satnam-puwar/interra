@@ -1,0 +1,7 @@
+import type { Generated } from 'kysely';
+
+// EntityTable: Represents the base schema for database entities.
+export interface EntityTable {
+    createdAt: Generated<Date>; // Timestamp indicating when the entity was created, generated automatically.
+    updatedAt: Generated<Date>; // Timestamp indicating when the entity was last updated, generated automatically.
+}
