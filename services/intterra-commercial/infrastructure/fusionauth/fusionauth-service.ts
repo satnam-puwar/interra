@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type {FusionauthConfig} from './fusionauth-config';
 import { getFusionauthConfig } from './fusionauth-config';
-import type { FusionAuthResponse, IFusionAuthService, AuthUrlResponse, FusionAuthUserData, ExchangeCodeResponse} from '@domain/interfaces';
+import type { FusionAuthResponse, IFusionAuthService, AuthUrlResponse, FusionAuthUserData, ExchangeCodeResponse, FusionAuthUserCreatePayload, FusionAuthUserCreateResponse} from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 
 export class FusionAuthService implements IFusionAuthService {
@@ -97,6 +97,47 @@ export class FusionAuthService implements IFusionAuthService {
     } catch (error) {
       console.error('Error decoding ID token:', error);
       throw new Error('Invalid ID token');
+    }
+  }
+
+  async createIntteraUser(payload :FusionAuthUserCreatePayload): Promise<FusionAuthUserCreateResponse> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new Error('FusionAuth API key is not configured.');
+    }
+    try {
+
+      const userData = {
+        user: {
+          email: payload.email,
+          password: payload.password,
+          firstName: payload.firstName,
+          lastName: payload.lastName,
+          passwordChangeRequired: true,
+        },
+        registration: {
+          applicationId: this.config.clientId,
+          verified: true,
+        },
+        sendSetPasswordEmail: false,
+      };
+
+      console.log("userData===>", userData);
+      const response = await axios(`${this.config.baseUrl}/api/user`, {
+        method: 'POST',
+        headers: {
+          'Authorization': this.config.apiKey,
+        },
+        data: userData,
+      });
+      console.log("response===>", response.data);
+      // return response.data.user;
+      return {
+        fusionAuthId: response.data.user.id,
+        email: payload.email
+      };
+    } catch (error) {
+      console.error('Error retrieving user info:', error);
+      throw new Error('Failed to retrieve user information');
     }
   }
 

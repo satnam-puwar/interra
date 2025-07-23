@@ -38,12 +38,25 @@ export interface FusionAuthIntterraUserData {
   aud: string;
 }
 
+export interface FusionAuthUserCreatePayloadData {
+  email: string,
+  password: string,
+  firstName: string,
+  lastName: string
+}
+
+export interface FusionAuthUserCreateResponseData {
+  fusionAuthId: string;
+  email: string;
+}
+
 export interface IFusionAuthService {
 
   getUserInfo(accessToken : any): Promise<FusionAuthResponse>;
   getAuthUrl(state : any): Promise<AuthUrlResponse>
   exchangeCodeForTokens(code : any): Promise<ExchangeCodeResponse>;
-  decodeIdToken(idToken :any): Promise <FusionAuthIntterraUserData>
+  decodeIdToken(idToken :any): Promise <FusionAuthIntterraUserData>;
+  createIntteraUser(payload : FusionAuthUserCreatePayloadData) :Promise <FusionAuthUserCreateResponseData>;
 
 }
 

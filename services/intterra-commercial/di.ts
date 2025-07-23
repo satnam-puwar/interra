@@ -2,6 +2,14 @@
 import type { IFusionAuthService, IFusionAuthUserService } from '@domain/interfaces';
 import { FusionAuthUserService } from '@app/services/fusionauth-user';
 import { FusionAuthService } from '@infrastructure/fusionauth/fusionauth-service';
+import type { ITenantService } from '@domain/interfaces';
+import { PgIntterraTenantRepo } from '@infrastructure/repositories/pg-intterra-tenant-repo';
+import { IntterraTenantAppService } from '@app/services/intterra-tenant-app-service';
+
+import type { IIntterraUserService } from '@domain/interfaces/intterra-user-service';
+import { PgIntterraUserRepo } from '@infrastructure/repositories/pg-intterra-user-repo';
+import { IntterraUserAppService } from '@app/services/intterra-user-app-service';
+
 import type { IntterraCommercialDB } from '@infrastructure/database/database';
 import { PgIntterraAdminRepo } from '@infrastructure/repositories';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
@@ -13,6 +21,8 @@ import pg from 'pg';
 export interface IntterraCommercialAPIDIContainer {
   fusionUserService: IFusionAuthUserService;
   fusionAuthServices: IFusionAuthService;
+  tenantService: ITenantService;
+  intterraUserService: IIntterraUserService;
 
 }
 
@@ -54,17 +64,24 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
   // Initialize the user repository using the database connection.
 
   const intterraAdminRepo = new PgIntterraAdminRepo(db);
+  const intterraTenantRepo = new PgIntterraTenantRepo(db);
+  const intterraUserRepo = new PgIntterraUserRepo(db);
 
   // Create services
   // Initialize the authentication service and user service.
 
   const fusionAuthServices = new FusionAuthService();
-  const fusionUserService = new FusionAuthUserService(fusionAuthServices, intterraAdminRepo);
+  const fusionUserService = new FusionAuthUserService(fusionAuthServices, intterraAdminRepo, intterraUserRepo);
+  const intterraUserService = new IntterraUserAppService(intterraUserRepo);
+  const tenantService = new IntterraTenantAppService(intterraTenantRepo, intterraUserRepo, fusionAuthServices);
+
 
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
     fusionUserService,
-    fusionAuthServices
+    fusionAuthServices,
+    tenantService,
+    intterraUserService
   };
 }

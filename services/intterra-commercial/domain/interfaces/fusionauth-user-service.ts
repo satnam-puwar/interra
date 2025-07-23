@@ -47,9 +47,22 @@ export interface ExchangeCodeResponseData {
   userId: string;
 }
 
+export interface FusionAuthUserCreatePayload {
+  email: string,
+  password: string,
+  firstName: string,
+  lastName: string
+}
+
+export interface FusionAuthUserCreateResponse {
+  fusionAuthId: string;
+  email: string;
+}
+
 
 export interface IFusionAuthUserService {
   fusionAuthUser(payload: CodePayload): Promise<FusionAuthUserResponse>;
   fusionAuthUrl(): Promise<AuthUrlResponseData>
   handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData>;
+  fusionAuthUserCreate(payload: FusionAuthUserCreatePayload): Promise<FusionAuthUserCreateResponse>;
 }

@@ -6,7 +6,10 @@ import type {
   IFusionAuthService,
   AuthUrlResponseData,
   IntterraAdminRepository,
-  ExchangeCodeResponseData
+  IntterraUserRepository,
+  ExchangeCodeResponseData,
+  FusionAuthUserCreatePayload,
+  FusionAuthUserCreateResponse
 } from '@domain/interfaces';
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
@@ -17,12 +20,15 @@ export class FusionAuthUserService implements IFusionAuthUserService {
 
   private readonly authService: IFusionAuthService;
   private readonly intterraAdminRepo: IntterraAdminRepository;
+  private readonly intterraUserRepository: IntterraUserRepository;
   private readonly jwtSecret: string;
 
 
-  constructor(authService: IFusionAuthService, intterraAdminRepo : IntterraAdminRepository) {
+  constructor(authService: IFusionAuthService, intterraAdminRepo : IntterraAdminRepository,
+    intterraUserRepository:IntterraUserRepository) {
     this.authService = authService;
     this.intterraAdminRepo = intterraAdminRepo;
+    this.intterraUserRepository = intterraUserRepository;
     this.jwtSecret = process.env.JWT_SECRET ?? '';
   }
 
@@ -69,17 +75,29 @@ export class FusionAuthUserService implements IFusionAuthUserService {
 
 
       const fusionAuthUser = await this.authService.decodeIdToken(fusionauthResponse.idToken);
+      let user :any;
+      const userAdmin = await this.intterraAdminRepo.getByFusionAuthUserId(fusionAuthUser.sub);
+      if (userAdmin) {
+        if (!userAdmin.active) {
+          throw new UnauthorizedError('Account is deactivated');
+        }
 
-      const user = await this.intterraAdminRepo.getByFusionAuthUserId(fusionAuthUser.sub);
+        user = userAdmin;
+      }
+      const userIntterra = await this.intterraUserRepository.getByFusionAuthUserId(fusionAuthUser.sub);
+      if (userIntterra) {
+        if (!userIntterra.active) {
+          throw new UnauthorizedError('Account is deactivated');
+        }
 
-      if (!user) {
+        user = userIntterra;
+      }
+
+      if (!userAdmin && !userIntterra) {
         throw new NotFoundError('User profile not found');
       }
+      console.log("user=====>", user);
 
-      // Check if the user's account is active.
-      if (!user.active) {
-        throw new UnauthorizedError('Account is deactivated');
-      }
 
       // Create session
       const sessionId = uuidv4();
@@ -97,6 +115,21 @@ export class FusionAuthUserService implements IFusionAuthUserService {
         accessToken: appToken,
         email: user.email,
         userId: user.id.attributes.value
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async fusionAuthUserCreate(payload: FusionAuthUserCreatePayload): Promise<FusionAuthUserCreateResponse> {
+    try {
+
+      const fusionauthResponse = await this.authService.createIntteraUser(payload);
+
+
+      return {
+        fusionAuthId: fusionauthResponse.fusionAuthId,
+        email: fusionauthResponse.email,
       };
     } catch (error) {
       throw error;

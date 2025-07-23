@@ -25,6 +25,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .values({
       name: 'Intterra Platform Administration',
       description: 'Internal tenant for platform administration and management',
+      adminEmail: 'intterraplatform@yopmail.com',
       domain: 'platform.intterra.com',
       active: true,
       createdByAdmin: superAdmin.adminId,
