@@ -81,8 +81,6 @@ const fusionAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }, async (request, _reply) => {
     const user = getAuthenticatedUser(request);
     console.log("user=====>", user);
-
-    // Your business logic here
     return { message: 'Users retrieved successfully' };
   });
 
