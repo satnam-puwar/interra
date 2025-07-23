@@ -88,5 +88,4 @@ const fusionAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
 };
 
-// Export the authentication routes for use in the Fastify server.
 export default fusionAuthRoutes;
