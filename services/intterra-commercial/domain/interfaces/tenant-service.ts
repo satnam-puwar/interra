@@ -1,0 +1,42 @@
+import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
+
+export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
+
+export interface TenantPayload {
+  tenantName: string;
+  contactEmail: string;
+  modules: string[];
+  address?: string;
+  phoneNumber?: string;
+  defaultRegion?: string;
+  storageLocation?: string;
+  initialAdmin?: {
+    email: string;
+    temporaryPassword: string;
+    userName: string;
+    firstName?: string;
+    lastName?: string;
+  };
+  createdBy: string
+}
+
+export type UpdateTenantPayload = Partial<TenantAttributes>;
+
+export interface ITenantService {
+  createTenant(payload: TenantPayload): Promise<Tenant>;
+  getTenantById(id: string): Promise<Tenant | null>;
+  updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
+  activateTenant(id: string): Promise<Tenant>;
+  deactivateTenant(id: string): Promise<Tenant>;
+  getModulesForTenant(
+    tenantId: string
+  ): Promise<
+    Array<{
+      id: string;
+      name: string;
+      description: string | null;
+      isCoreModule: boolean;
+      isActive: boolean;
+    }>
+  >;
+}
