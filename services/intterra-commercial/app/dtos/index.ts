@@ -1,2 +1,2 @@
-export type * from './fusionauth';
-export type * from './intterra-tenant';
+export type * from './oauth2';
+export type * from './tenant';

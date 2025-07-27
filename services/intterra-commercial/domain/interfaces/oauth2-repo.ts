@@ -1,0 +1,62 @@
+
+export interface AuthUser {
+  authId: string;
+  email: string;
+  phoneNumber: string;
+  username: string;
+}
+
+export interface AuthResponse {
+  sub: string;
+  email: string;
+  phone_number: string;
+  preferred_username: string;
+}
+
+export interface AuthUrlResponse {
+  authUrl: string;
+}
+
+export interface ExchangeCodeResponse {
+  accessToken: string;
+  idToken: string;
+  userId: string;
+  scope: string;
+  tokenType: string;
+}
+
+export interface AuthUserData {
+  sub: string;
+  email: string;
+  emailVerified: boolean;
+  giveName?: string;
+  familyName?: string;
+  preferredUsername?: string;
+  iat: number;
+  exp: number;
+  iss: string;
+  aud: string;
+}
+
+export interface AuthUserCreatePayloadData {
+  email: string,
+  password: string,
+  firstName: string,
+  lastName: string
+}
+
+export interface Oauth2CreateResponseData {
+  authId: string;
+  email: string;
+}
+
+export interface IOauth2Repository {
+
+
+  getAuthUrl(state : any): Promise<AuthUrlResponse>
+  exchangeCodeForTokens(code : any): Promise<ExchangeCodeResponse>;
+  decodeIdToken(idToken :any): Promise <AuthUserData>;
+  createAuthExternalUser(payload : AuthUserCreatePayloadData) :Promise <Oauth2CreateResponseData>;
+
+}
+
