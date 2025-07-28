@@ -10,6 +10,8 @@ import pg from 'pg';
 import { ExternalAuthService } from '@app/services/external-auth.service'; // Adjust path
 import type { IGoogleAuthService, IExternalAuthService } from '@domain/interfaces';
 import { GoogleAuthService } from '@app/services';
+import { PoliciesService } from '@app/services/policies.service';
+import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 
 
 // Define the DI container interface
@@ -19,6 +21,8 @@ export interface PublicUsersAPIDIContainer {
   authService: IAuthService;
   googleAuthService: IGoogleAuthService; // New service
   externalAuthService: IExternalAuthService; // New service
+  policiesService: PoliciesService; // <-- Add this line
+
 
 }
 
@@ -59,6 +63,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Create repositories
   // Initialize the user repository using the database connection.
   const userRepo = new PgUserRepo(db);
+  const policiesRepo = new PoliciesRepository(db); // <-- Add this line
 
   // Create services
   // Initialize the authentication service and user service.
@@ -66,7 +71,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const userService = new UserService(userRepo, authService);
   const googleAuthService = new GoogleAuthService();
   const externalAuthService = new ExternalAuthService(userRepo, googleAuthService);
-  // <---
+  const policiesService = new PoliciesService(policiesRepo);
 
 
   // Return configured container
@@ -76,6 +81,8 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     authService,
     googleAuthService, // Provide new service
     externalAuthService, // Provide new service
+    policiesService, // <-- Add this line
+
 
   };
 }
