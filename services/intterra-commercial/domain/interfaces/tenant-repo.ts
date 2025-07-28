@@ -26,4 +26,26 @@ export interface ITenantRepository {
       isActive: boolean;
     }>
   >;
+
+  activeModuleById(tenantId:string, moduleId:string, status:boolean):Promise<void>
+  ;
+
+  deactivateModuleById(tenantId:string, moduleId:string, status:boolean):Promise<void
+  >;
+
+  searchTenantsWithModules(searchText: string): Promise<
+    Array<{
+      tenantId: string;
+      tenantName: string;
+      modules: Array<{
+        moduleId: string;
+        name: string;
+        description: string | null;
+        isCoreModule: boolean;
+        isActive: boolean;
+      }>
+    }>
+  >;
+
+
 }
