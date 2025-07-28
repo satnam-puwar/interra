@@ -5,6 +5,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import authRoutes from './routes/auth';
 import { createPublicUsersAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
+import externalAuthRoutes from './routes/external-auth';
 
 
 // Function to build and configure the Fastify server
@@ -42,6 +43,8 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register authentication routes with the '/auth' prefix
   fastify.register(authRoutes, { prefix: '/auth' });
+  fastify.register(externalAuthRoutes, { prefix: '/auth' }); // ---> Register new routes
+
 
 
   // Ensure the server is fully ready before returning

@@ -7,12 +7,19 @@ import { PgUserRepo } from '@infrastructure/repositories';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { runMigrations } from '@infrastructure/database/migrations/migrate';
 import pg from 'pg';
+import { ExternalAuthService } from '@app/services/external-auth.service'; // Adjust path
+import type { IGoogleAuthService, IExternalAuthService } from '@domain/interfaces';
+import { GoogleAuthService } from '@app/services';
+
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface PublicUsersAPIDIContainer {
   userService: IUserService;
   authService: IAuthService;
+  googleAuthService: IGoogleAuthService; // New service
+  externalAuthService: IExternalAuthService; // New service
+
 }
 
 // Create and configure the DI container
@@ -57,11 +64,18 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Initialize the authentication service and user service.
   const authService = new CognitoAuthService();
   const userService = new UserService(userRepo, authService);
+  const googleAuthService = new GoogleAuthService();
+  const externalAuthService = new ExternalAuthService(userRepo, googleAuthService);
+  // <---
+
 
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
     userService,
-    authService
+    authService,
+    googleAuthService, // Provide new service
+    externalAuthService, // Provide new service
+
   };
 }

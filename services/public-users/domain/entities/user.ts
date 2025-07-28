@@ -8,6 +8,7 @@ export interface UserAttributes {
   lastName: string; // User's last name.
   isActive: boolean; // Indicates whether the user's account is active.
   lastLoginAt?: Date | null; // Optional timestamp of the user's last login.
+  picture?: string | null; // Optional URL of the user's profile picture.
 }
 
 // User: Represents the user entity, extending the base Entity class.

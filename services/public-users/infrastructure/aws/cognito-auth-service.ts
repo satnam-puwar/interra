@@ -49,7 +49,7 @@ export class CognitoAuthService implements IAuthService {
     userName: string,
     address: string,
     gender: string,
-    agencies: string,
+    agencies: string[],
   ): Promise<{ cognitoId: string; requiresVerification: boolean }> {
     try {
       const nameFormatted = `${firstName} ${lastName}`;
@@ -65,7 +65,7 @@ export class CognitoAuthService implements IAuthService {
           { Name: 'address', Value: address },
           { Name: 'gender', Value: gender },
           { Name: 'name', Value: nameFormatted },
-          { Name: 'custom:agencies', Value: agencies },
+          { Name: 'custom:agencies', Value: agencies.join(',') },
         ],
       });
 
