@@ -15,6 +15,7 @@ import { CommonError } from '@intterra/errors';
 import { getUUIDValue } from '@intterra/shared-domain/value-objects';
 // import { generateMfaCode, sendMfaEmail, sendMfaSms } from '@infrastructure/communication/mfa-utils';
 
+import { getUUIDValue } from '@intterra/shared-domain/value-objects';
 
 
 export class ExternalAuthUserService implements IOauth2Service {

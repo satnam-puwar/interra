@@ -3,6 +3,7 @@ import type { TenantDTO } from '@app/dtos/tenant';
 import type {
   TenantWithModulesDTO
 } from '@app/dtos';
+import type { TenantDTO } from '@app/dtos/tenant';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
 
