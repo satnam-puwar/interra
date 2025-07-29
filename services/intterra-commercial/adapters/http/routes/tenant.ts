@@ -112,6 +112,29 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }, async (request) => {
     return tenantService.deactivateTenant(request.params.tenantId);
   });
+
+  fastify.put<{
+    Params: { tenantId: string, moduleId: string };
+  }>('/:tenantId/activate/:moduleId', {
+  }, async (request) => {
+    return tenantService.activateTenantModule(request.params.tenantId, request.params.moduleId);
+  });
+
+  // === Deactivate Tenant ===
+  fastify.put<{
+    Params: { tenantId: string, moduleId: string };
+  }>('/:tenantId/deactivate/:moduleId', {
+  }, async (request) => {
+    return tenantService.deactivateTenantModule(request.params.tenantId, request.params.moduleId);
+  });
+
+  fastify.get<{
+    Querystring: { search?: string };
+  }>('/', async (req, _reply) => {
+    const tenants = await tenantService.searchTenantsWithModules(req.query.search ?? '');
+    return tenants;
+  });
+
 };
 
 export default tenantRoutes;

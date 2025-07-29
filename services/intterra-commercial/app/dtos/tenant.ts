@@ -49,3 +49,28 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
     createdBy: tenant.attributes.createdBy as string,
   };
 }
+export interface TenantWithModulesDTO {
+  tenantId: string;
+  tenantName: string;
+  modules: Array<{
+    moduleId: string;
+    name: string;
+    description: string | null;
+    isCoreModule: boolean;
+    isActive: boolean;
+  }> };
+
+export interface TenantDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  tenantName: string;
+  contactEmail: string;
+  address: string | null;
+  phoneNumber: string | null;
+  defaultRegion: string | null;
+  storageLocation: string | null;
+  isActive: boolean;
+  createdBy: string;
+}
+

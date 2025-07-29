@@ -1,5 +1,8 @@
 import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
 import type { TenantDTO } from '@app/dtos/tenant';
+import type {
+  TenantWithModulesDTO
+} from '@app/dtos';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
 
@@ -29,6 +32,24 @@ export interface ITenantService {
   updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   activateTenant(id: string): Promise<Tenant>;
   deactivateTenant(id: string): Promise<Tenant>;
+  activateTenantModule(tenantId: string, moduleId:string): Promise<
+    Array<{
+      id: string;
+      name: string;
+      description: string | null;
+      isCoreModule: boolean;
+      isActive: boolean;
+    }>
+  >;
+  deactivateTenantModule(tenantId: string, moduleId:string): Promise<
+    Array<{
+      id: string;
+      name: string;
+      description: string | null;
+      isCoreModule: boolean;
+      isActive: boolean;
+    }>
+  >;
   getModulesForTenant(
     tenantId: string
   ): Promise<
@@ -40,4 +61,6 @@ export interface ITenantService {
       isActive: boolean;
     }>
   >;
+
+  searchTenantsWithModules(query: string): Promise<TenantWithModulesDTO[]>;
 }

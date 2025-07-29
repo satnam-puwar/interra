@@ -107,14 +107,115 @@ export class PgTenantRepo implements ITenantRepository {
         'module.name',
         'module.description',
         'module.isCoreModule',
-        'module.isActive',
+        'tenant_module_mapping.isActive',
       ])
       .where('tenant_module_mapping.tenantId', '=', tenantId)
-      .where('tenant_module_mapping.isActive', '=', true)
       .execute();
+
 
     return modules;
   }
+
+  async activeModuleById(
+    tenantId : string,
+    moduleId: string,
+    isActive: boolean
+  ): Promise<void> {
+    await this._client
+      .updateTable('tenant_module_mapping')
+      .set({
+        isActive: isActive,
+      })
+      .where('tenantId', '=', tenantId)
+      .where('moduleId', '=', moduleId)
+      .execute();
+  }
+
+  async deactivateModuleById(
+    tenantId : string,
+    moduleId: string,
+    isActive: boolean
+  ): Promise<void> {
+
+    await this._client
+      .updateTable('tenant_module_mapping')
+      .set({
+        isActive: isActive,
+      })
+      .where('tenantId', '=', tenantId)
+      .where('moduleId', '=', moduleId)
+      .execute();
+  }
+
+  async searchTenantsWithModules(searchText: string): Promise<
+    Array<{
+      tenantId: string;
+      tenantName: string;
+      modules: Array<{
+        moduleId: string;
+        name: string;
+        description: string | null;
+        isCoreModule: boolean;
+        isActive: boolean;
+      }>
+    }>
+  > {
+    const rows = await this._client
+      .selectFrom('tenant')
+      .leftJoin('tenant_module_mapping', 'tenant.id', 'tenant_module_mapping.tenantId')
+      .leftJoin('module', 'tenant_module_mapping.moduleId', 'module.id')
+      .select([
+        'tenant.id as tenantId',
+        'tenant.tenantName',
+        'module.id as moduleId',
+        'module.name',
+        'module.description',
+        'module.isCoreModule',
+        'tenant_module_mapping.isActive',
+      ])
+      .where((eb) =>
+        eb.or([
+          eb('tenant.tenantName', 'ilike', `%${searchText}%`),
+          eb('tenant.contactEmail', 'ilike', `%${searchText}%`)
+        ])
+      )
+      .execute();
+
+    const grouped = new Map<string, {
+      tenantId: string;
+      tenantName: string;
+      modules: Array<{
+        moduleId: string;
+        name: string;
+        description: string | null;
+        isCoreModule: boolean;
+        isActive: boolean;
+      }>
+    }>();
+
+    for (const row of rows) {
+      if (!grouped.has(row.tenantId)) {
+        grouped.set(row.tenantId, {
+          tenantId: row.tenantId,
+          tenantName: row.tenantName,
+          modules: [],
+        });
+      }
+
+      if (row.moduleId !== null && row.moduleId !== undefined && row.moduleId !== '') {
+        grouped.get(row.tenantId)!.modules.push({
+          moduleId: row.moduleId,
+          name: row.name ?? '',
+          description: row.description,
+          isCoreModule: row.isCoreModule ?? false,
+          isActive: row.isActive ?? false,
+        });
+      }
+    }
+
+    return Array.from(grouped.values());
+  }
+
 
   private static mapToEntity(row: any): Tenant {
     return new Tenant(

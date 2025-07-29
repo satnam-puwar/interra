@@ -71,6 +71,26 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     }
   );
 
+  // fastify.post<{
+  //   Body: { userId: string; code: string };
+  // }>(
+  //   '/verify-mfa',
+  //   {
+  //     config: { skipAuth: true },
+  //     schema: {
+  //       body: Type.Object({
+  //         userId: Type.String(),
+  //         code: Type.String(),
+  //       }),
+  //     },
+  //   },
+  //   async (request, _reply) => {
+  //     const { userId, code } = request.body;
+  //     const result = await externalUserService.verifyMfaCode(userId, code);
+  //     return result;
+  //   }
+  // );
+
 
 };
 

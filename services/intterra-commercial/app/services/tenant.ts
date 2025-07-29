@@ -8,7 +8,34 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
 
+import type {
+  TenantWithModulesDTO
+} from '@app/dtos';
 
+
+export function transformToDTO(input: {
+  tenantId: string;
+  tenantName: string;
+  modules: Array<{
+    moduleId: string;
+    name: string;
+    description: string | null;
+    isCoreModule: boolean;
+    isActive: boolean;
+  }>
+}): TenantWithModulesDTO {
+  return {
+    tenantId: input.tenantId,
+    tenantName: input.tenantName,
+    modules: input.modules.map((module) => ({
+      moduleId: module.moduleId,
+      name: module.name ?? '',
+      description: module.description,
+      isCoreModule: module.isCoreModule ?? false,
+      isActive: module.isActive ?? false,
+    })),
+  };
+}
 
 export class TenantService implements ITenantService {
   private readonly tenantRepository: ITenantRepository;
@@ -142,4 +169,35 @@ export class TenantService implements ITenantService {
   async deactivateTenant(id: string): Promise<Tenant> {
     return this.tenantRepository.updateById(id, { isActive: false });
   }
+
+  async activateTenantModule(tenantId: string, moduleId:string): Promise< Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    isCoreModule: boolean;
+    isActive: boolean;
+  }>> {
+    const status = true;
+    await this.tenantRepository.activeModuleById(tenantId, moduleId, status);
+    return await this.tenantRepository.getModulesForTenant(tenantId);
+  }
+
+  async deactivateTenantModule(tenantId: string, moduleId:string): Promise<Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    isCoreModule: boolean;
+    isActive: boolean;
+  }>> {
+    const status = false;
+    await this.tenantRepository.deactivateModuleById(tenantId, moduleId, status);
+    return await this.tenantRepository.getModulesForTenant(tenantId);
+  }
+
+  async searchTenantsWithModules(query: string): Promise<TenantWithModulesDTO[]> {
+    const data = await this.tenantRepository.searchTenantsWithModules(query);
+    return data.map(transformToDTO);
+  }
+
+
 }
