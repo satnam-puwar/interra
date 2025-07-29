@@ -1,12 +1,13 @@
 // Import necessary modules and types
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
-import { globalAuthMiddleware } from './middleware/auth-middleware';
+import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import oauth2Routes from './routes/oauth2';
 import intterraTenantRoutes from './routes/tenant';
 import { createIntterraCommercialAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
+import userRoutes from './routes/user';
 
 
 // Function to build and configure the Fastify server
@@ -52,6 +53,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   // });
   fastify.register(oauth2Routes, { prefix: '/api/auth' });
   fastify.register(intterraTenantRoutes, { prefix: '/api/intterra/tenant' });
+  fastify.register(userRoutes, { prefix: '/api/intterra/user' });
 
 
 

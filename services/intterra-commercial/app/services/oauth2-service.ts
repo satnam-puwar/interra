@@ -12,6 +12,7 @@ import type {
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
 import { CommonError } from '@intterra/errors';
+import { getUUIDValue } from '@intterra/shared-domain/value-objects';
 
 
 export class ExternalAuthUserService implements IOauth2Service {
@@ -62,6 +63,8 @@ export class ExternalAuthUserService implements IOauth2Service {
       }
       // Create session
       const sessionId = uuidv4();
+
+      const userUUID = getUUIDValue(user.id);
       // Generate app token
       const appToken = this.generateAppToken({
         sessionId,
@@ -74,7 +77,7 @@ export class ExternalAuthUserService implements IOauth2Service {
       return {
         accessToken: appToken,
         email: user.email,
-        userId: user.id
+        userId: userUUID
       };
     } catch (error) {
       throw error;

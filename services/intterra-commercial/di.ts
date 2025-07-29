@@ -66,7 +66,7 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo,);
-  const userService = new UserService(userRepo);
+  const userService = new UserService(userRepo, externalAuthRepository);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository);
 
 

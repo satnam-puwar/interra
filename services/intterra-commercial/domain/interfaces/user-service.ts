@@ -30,4 +30,7 @@ export interface IUserService {
   activateUser(id: string): Promise<User>;
 
   deactivateUser(id: string): Promise<User>;
+
+  createUserWithRolesAndGroups(payload: CreateUserPayload): Promise<User>;
+
 }

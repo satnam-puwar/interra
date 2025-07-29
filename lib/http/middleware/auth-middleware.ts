@@ -1,8 +1,9 @@
 // auth-middleware.ts
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
-import type { AppTokenPayload } from '@domain/interfaces';
+// import type { AppTokenPayload } from '@domain/interfaces';
 import { CommonError } from '@intterra/errors';
+import type { UUID } from 'lib/shared-domain/value-objects';
 
 // ✅ Extend Fastify types
 declare module 'fastify' {
@@ -15,6 +16,15 @@ declare module 'fastify' {
   interface FastifyContextConfig {
     skipAuth?: boolean;
   }
+}
+
+export interface AppTokenPayload {
+  sessionId: string;
+  userId?: UUID;
+  email?: string;
+  externalAuthUserId: string;
+  isSystemApplicationUser: boolean;
+  iat: number;
 }
 
 const jwtSecret =
