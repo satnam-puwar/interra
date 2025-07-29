@@ -11,8 +11,6 @@ import { transformTenantToDTO } from '@app/dtos';
 import type {
   TenantWithModulesDTO
 } from '@app/dtos';
-import type {TenantDTO } from '@app/dtos';
-import { transformTenantToDTO } from '@app/dtos';
 
 
 export function transformToDTO(input: {
