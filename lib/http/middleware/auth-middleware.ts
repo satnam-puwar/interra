@@ -3,7 +3,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 // import type { AppTokenPayload } from '@domain/interfaces';
 import { CommonError } from '@intterra/errors';
-import { UUID } from 'lib/shared-domain/value-objects';
+import type { UUID } from 'lib/shared-domain/value-objects';
 
 // ✅ Extend Fastify types
 declare module 'fastify' {
