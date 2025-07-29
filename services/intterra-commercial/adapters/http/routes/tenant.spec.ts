@@ -175,13 +175,13 @@ describe('tenant routes', () => {
         authorization: `Bearer ${token}`
       }
     });
-    
+
     expect(res.statusCode).toBe(201);
 
   });
 
 
- 
+
 
   // These endpoints are public and don't need authentication
   it('GET /:tenantId returns a tenant', async () => {

@@ -12,7 +12,7 @@
 
 // function generateAuthToken(userId: string) {
 //   return jwt.sign(
-//     { 
+//     {
 //       sessionId: 'test-session',
 //       userId: { attributes: { value: userId } },
 //       externalAuthUserId: 'external-id',
@@ -82,19 +82,19 @@
 //     searchTenantsWithModules: vi.fn()
 //   };
 
-//   fastify.decorate('diContainer', { 
+//   fastify.decorate('diContainer', {
 //     userService,
 //     externalUserService: mockExternalUserService,
 //     externalAuthRepo: mockExternalAuthRepo,
 //     tenantService: mockTenantService
 //   });
-//   fastify.decorateRequest('diContainer', { 
-//     getter: () => ({ 
+//   fastify.decorateRequest('diContainer', {
+//     getter: () => ({
 //       userService,
 //       externalUserService: mockExternalUserService,
 //       externalAuthRepo: mockExternalAuthRepo,
 //       tenantService: mockTenantService
-//     }) 
+//     })
 //   });
 //   fastify.register(userRoutes);
 //   return fastify;
@@ -121,10 +121,10 @@
 //   it('POST / creates a user with roles and groups', async () => {
 //     const user = createMockUser();
 //     userService.createUserWithRolesAndGroups.mockResolvedValue(user);
-    
+
 //     const userId = new UUID().attributes.value;
 //     const token = generateAuthToken(userId);
-    
+
 //     const payload = {
 //       firstName: 'John',
 //       lastName: 'Doe',
@@ -182,7 +182,7 @@
 
 //   it('POST / returns 404 if user ID is missing from token', async () => {
 //     const token = jwt.sign(
-//       { 
+//       {
 //         sessionId: 'test-session',
 //         externalAuthUserId: 'external-id',
 //         isSystemApplicationUser: false,
@@ -298,7 +298,7 @@
 //     const token = generateAuthToken(userId);
 
 //     userService.createUserWithRolesAndGroups.mockRejectedValue(new Error('Service error'));
-    
+
 //     const payload = {
 //       firstName: 'John',
 //       lastName: 'Doe',
