@@ -1,4 +1,4 @@
-import type { UUID } from "@intterra/shared-domain/value-objects";
+// import type { UUID } from "@intterra/shared-domain/value-objects";
 
 
 export interface UserInfoDTO {
@@ -19,5 +19,5 @@ export interface AuthUrlDTO {
 export interface ExchangeCodeResponseDTO {
   accessToken: string;
   email: string;
-  userId: UUID;
+  userId: string;
 }

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import { getAuthenticatedUser } from '../middleware/auth-middleware';
+import { getAuthenticatedUser } from '@intterra/http/middleware/auth-middleware';
 import type { CreateTenantPayload } from '@app/dtos/tenant';
 import { CommonError } from '@intterra/errors';
 
@@ -43,15 +43,16 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }, async (request, reply) => {
     const user = getAuthenticatedUser(request);
 
-    if (typeof user.userId !== 'string') {
+    if (typeof user.userId?.attributes.value !== 'string') {
       throw new CommonError(`UserId not found`, 404);
     }
+
 
     // const createdByAdmin = user.adminId;
 
     const result = await tenantService.createTenant({
       ...request.body,
-      createdBy: user.userId
+      createdBy: user.userId?.attributes.value
     });
 
     return reply.code(201).send(result);

@@ -6,6 +6,7 @@ import { User } from '@domain/entities/user';
 import type { IntterraCommercialDB } from '../database/database';
 import { CommonError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { getUUIDValue } from '@intterra/shared-domain/value-objects';
 
 export class PgUserRepo implements IUserRepository {
   private readonly _client: Kysely<IntterraCommercialDB>;
@@ -110,14 +111,45 @@ export class PgUserRepo implements IUserRepository {
       throw new CommonError(` User ID is required to assign a role`, 400);
     }
 
+    const userUUID = getUUIDValue(userId);
+    const tenantUUID = getUUIDValue(tenantId);
+
+
     await this._client
       .insertInto('user_role_tenant_mapping') // assumes CamelCasePlugin is used
       .values({
-        userId: userId.attributes.value,
+        userId: userUUID,
         roleId,
-        tenantId: tenantId.attributes.value,
+        tenantId: tenantUUID,
         createdBy,
         expireAt: null, // explicitly setting it, or omit if your DB default is null
+      })
+      .execute();
+  }
+
+  async userTenantAssign(
+    userId: UUID,
+    tenantId: UUID,
+    createdBy: string
+  ): Promise<void> {
+    if (userId.attributes.value === null || userId.attributes.value === undefined || userId.attributes.value.trim() === '') {
+      throw new CommonError(` User ID is required to assign a tenant`, 400);
+    }
+
+
+
+    const userUUID = getUUIDValue(userId);
+    const tenantUUID = getUUIDValue(tenantId);
+
+
+    await this._client
+      .insertInto('user_tenant_mapping') // assumes CamelCasePlugin is used
+      .values({
+        userId: userUUID,
+        tenantId: tenantUUID,
+        is_primary_tenant: true,
+        secondary_tenant_id: null,
+        createdBy: createdBy
       })
       .execute();
   }

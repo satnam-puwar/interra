@@ -11,6 +11,7 @@ import type { UserRoleTenantMappingTable } from './schemas/user-role-tenant-mapp
 import type { GroupsRoleMappingTable } from './schemas/groups-role-mapping-table';
 import type { RolePermissionMappingTable } from './schemas/role-permission-mapping-table';
 import type { PolicyTable } from './schemas/policy-table';
+import type { UserTenantMappingTable } from './schemas/user-tenant-mapping-table';
 
 export interface IntterraCommercialDB {
   'user': UserTable;
@@ -26,4 +27,5 @@ export interface IntterraCommercialDB {
   'role_permission_mapping': RolePermissionMappingTable;
   'tenant_module_mapping': TenantModuleMappingTable;
   'session_management': SessionManagementTable;
+  'user_tenant_mapping': UserTenantMappingTable
 }

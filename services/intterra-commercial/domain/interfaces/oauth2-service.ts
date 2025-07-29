@@ -44,7 +44,7 @@ export interface DecodeToken {
 export interface ExchangeCodeResponseData {
   accessToken: string;
   email: string;
-  userId: UUID;
+  userId: string;
 }
 
 export interface Oauth2CreatePayload {

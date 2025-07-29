@@ -20,4 +20,6 @@ export interface IUserRepository {
   userRoleAssign(userId: UUID, tenantId:UUID,
     roleId:string, createdBy:string): Promise <void>
 
+  userTenantAssign(userId: UUID, tenantId:UUID, createdBy:string): Promise <void>
+
 }

@@ -1,4 +1,5 @@
 import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
+import type { TenantDTO } from '@app/dtos/tenant';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
 
@@ -23,7 +24,7 @@ export interface TenantPayload {
 export type UpdateTenantPayload = Partial<TenantAttributes>;
 
 export interface ITenantService {
-  createTenant(payload: TenantPayload): Promise<Tenant>;
+  createTenant(payload: TenantPayload): Promise<TenantDTO>;
   getTenantById(id: string): Promise<Tenant | null>;
   updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   activateTenant(id: string): Promise<Tenant>;

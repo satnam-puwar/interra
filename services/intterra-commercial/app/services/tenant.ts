@@ -5,6 +5,9 @@ import { CommonError } from '@intterra/errors'; // Assuming you're using CommonE
 import type { IUserRepository } from '@domain/interfaces/user-repo'; // Assuming this exists
 import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type {TenantDTO } from '@app/dtos';
+import { transformTenantToDTO } from '@app/dtos';
+
 
 
 export class TenantService implements ITenantService {
@@ -18,7 +21,7 @@ export class TenantService implements ITenantService {
     this.externalAuthRepository = externalAuthRepo;
   }
 
-  async createTenant(payload: TenantPayload): Promise<Tenant> {
+  async createTenant(payload: TenantPayload): Promise<TenantDTO> {
     // 1. Check for duplicate tenant
     const existingTenant = await this.tenantRepository.getByTenantName(payload.tenantName);
     if (existingTenant) {
@@ -93,6 +96,9 @@ export class TenantService implements ITenantService {
 
       createdUserId = createdUser.id;
 
+      await this.userRepository.userTenantAssign(createdUserId, savedTenant.id, payload.createdBy);
+
+
       const TENANT_ADMIN_ROLE_ID = '6950c489-9051-4182-9fcd-fdcc890a9c83'; // currently this is hardcode but replace when role module will integrate
       await this.userRepository.userRoleAssign(
         createdUserId,
@@ -103,7 +109,7 @@ export class TenantService implements ITenantService {
     }
 
 
-    return savedTenant;
+    return transformTenantToDTO(savedTenant);
   }
 
   async getModulesForTenant(
