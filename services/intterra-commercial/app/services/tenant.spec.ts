@@ -87,7 +87,7 @@ function mockUserRepo(): MockedUserRepo {
     updateById: vi.fn(),
     userRoleAssign: vi.fn(),
     userTenantAssign: vi.fn(),
-  } as MockedUserRepo;
+  };
 }
 
 function mockExternalAuthRepo(): MockedAuthRepo {
@@ -115,6 +115,15 @@ describe('TenantService', () => {
   describe('createTenant', () => {
     it('creates a tenant with initial admin user', async () => {
       const tenant = createMockTenant();
+      const mockUser = {
+        id: new UUID(),
+        email: 'admin@newtenant.com',
+        attributes: {
+          email: 'admin@newtenant.com',
+          username: 'admin'
+        }
+      } as User;
+      
       const payload: TenantPayload = {
         tenantName: 'New Tenant',
         contactEmail: 'admin@newtenant.com',
@@ -128,7 +137,8 @@ describe('TenantService', () => {
         },
         createdBy: 'system'
       };
-
+  
+      // Mock repository responses
       tenantRepo.getByTenantName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUserName.mockResolvedValue(null);
@@ -137,12 +147,14 @@ describe('TenantService', () => {
         authId: 'auth123',
         email: payload.initialAdmin!.email
       });
+      userRepo.add.mockResolvedValue(mockUser); // Add this line
       tenantRepo.enableModuleForTenant.mockResolvedValue(undefined);
-
+  
       const result = await service.createTenant(payload);
-
+  
       expect(result).toBeDefined();
       expect(tenantRepo.add).toHaveBeenCalledTimes(1);
+      expect(userRepo.add).toHaveBeenCalledTimes(1);
       expect(tenantRepo.enableModuleForTenant).toHaveBeenCalledTimes(2);
       expect(userRepo.userTenantAssign).toHaveBeenCalledTimes(1);
       expect(userRepo.userRoleAssign).toHaveBeenCalledTimes(1);

@@ -8,8 +8,8 @@ export async function setupDatabaseSnapshot() {
   // Create a shared network for the containers
   const network = await new Network().start();
 
-  const pgContainer = await new PostgreSqlContainer('postgres:17-alpine')
-    .withDatabase('intterra_commercial_db')
+  const pgContainer = await new PostgreSqlContainer('postgres:15-alpine')
+    .withDatabase('core')
     .withNetwork(network)
     .withNetworkAliases('postgres')
     .start();

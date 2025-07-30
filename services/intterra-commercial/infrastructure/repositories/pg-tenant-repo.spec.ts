@@ -7,9 +7,11 @@ import { Tenant } from '@domain/entities/tenant';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgTenantRepo } from './pg-tenant-repo';
 import { CommonError } from '@intterra/errors';
+import { CamelCasePlugin } from 'kysely';
 
 // Helper to create mock tenant attributes
 function createTenantAttributes(overrides: Partial<Tenant['attributes']> = {}) : Tenant['attributes'] {
+  const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   return {
     tenantName: 'Test Tenant',
     contactEmail: 'contact@test.com',
@@ -18,7 +20,7 @@ function createTenantAttributes(overrides: Partial<Tenant['attributes']> = {}) :
     defaultRegion: 'us-east-1',
     storageLocation: 's3://test-bucket',
     isActive: true,
-    createdBy: 'system',
+    createdBy: systemUserId,
     ...overrides,
   };
 }
@@ -28,12 +30,18 @@ describe('PgTenantRepo', async () => {
   let tenantRepo: PgTenantRepo;
   const snapshot = await setupDatabaseSnapshot();
   const { pgContainer } = snapshot;
+  const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 
   afterAll(async () => {
     await pgContainer.stop();
   });
 
   afterEach(async () => {
+    await db.deleteFrom('tenant_module_mapping').execute();
+    await db.deleteFrom('tenant').execute();
+    await db.deleteFrom('module').execute();
+    await db.deleteFrom('user').where('id', '!=', systemUserId).execute();
+    await db.destroy();
     await db.destroy();
   });
 
@@ -43,8 +51,42 @@ describe('PgTenantRepo', async () => {
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
       }),
+        plugins: [new CamelCasePlugin()]
     });
     tenantRepo = new PgTenantRepo(db);
+    await db.insertInto('user')
+    .values({
+      id: systemUserId,
+      authId: systemUserId,
+      firstName: 'System',
+      lastName: 'User',
+      email: 'system@example.com',
+      username: 'system',
+      isSystemApplicationUser: true,
+      isActive: true,
+      createdBy: systemUserId
+    })
+    .execute();
+
+    await db.insertInto('module')
+    .values([
+      {
+        id: 'fc43964a-c783-4d14-b0d8-511f14880995',
+        name: 'Test Module 1',
+        description: 'Test description',
+        isActive: true,
+        createdBy: systemUserId
+      },
+      {
+        id: '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b',
+        name: 'Test Module 2',
+        description: 'Test description',
+        isActive: true,
+        createdBy: systemUserId
+      }
+    ])
+    .onConflict(oc => oc.column('id').doNothing()) // Skip if already exists
+    .execute();
   });
 
   describe('add', () => {
@@ -74,7 +116,7 @@ describe('PgTenantRepo', async () => {
         defaultRegion: null,
         storageLocation: null,
         isActive: true,
-        createdBy: 'system'
+        createdBy: systemUserId
       };
 
       const tenant = await tenantRepo.add(minimalTenantAttrs);
@@ -157,12 +199,12 @@ describe('PgTenantRepo', async () => {
     it('should enable a module for tenant', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const moduleId = new UUID().attributes.value;
+      const moduleId = 'fc43964a-c783-4d14-b0d8-511f14880995'; // Use existing module ID
 
       await expect(tenantRepo.enableModuleForTenant({
         tenantId: addedTenant.id,
         moduleId,
-        enabledBy: 'system'
+        enabledBy: systemUserId
       })).resolves.not.toThrow();
 
       // Verify module was enabled
@@ -177,13 +219,13 @@ describe('PgTenantRepo', async () => {
     it('should get all modules for a tenant', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const moduleId = new UUID().attributes.value;
+      const moduleId = 'fc43964a-c783-4d14-b0d8-511f14880995'; // Use existing module ID
 
       // First enable a module
       await tenantRepo.enableModuleForTenant({
         tenantId: addedTenant.id,
         moduleId,
-        enabledBy: 'system'
+        enabledBy: systemUserId
       });
 
       const modules = await tenantRepo.getModulesForTenant(addedTenant.id.attributes.value);
@@ -205,13 +247,13 @@ describe('PgTenantRepo', async () => {
     it('should activate and deactivate a module', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const moduleId = new UUID().attributes.value;
+      const moduleId = 'fc43964a-c783-4d14-b0d8-511f14880995'; // Use existing module ID
 
       // First enable the module
       await tenantRepo.enableModuleForTenant({
         tenantId: addedTenant.id,
         moduleId,
-        enabledBy: 'system'
+        enabledBy: systemUserId
       });
 
       // Deactivate the module
@@ -240,37 +282,38 @@ describe('PgTenantRepo', async () => {
 
   describe('searchTenantsWithModules', () => {
     it('should search tenants and their modules', async () => {
-      // Create two tenants with different modules
+      // Use the modules that were already created in beforeEach
+      const moduleId1 = 'fc43964a-c783-4d14-b0d8-511f14880995'; 
+      const moduleId2 = '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b';
+  
+      // Create two tenants
       const tenant1 = await tenantRepo.add(createTenantAttributes({
         tenantName: 'SearchTest Tenant 1',
         contactEmail: 'search1@test.com'
       }));
-
+  
       const tenant2 = await tenantRepo.add(createTenantAttributes({
         tenantName: 'SearchTest Tenant 2',
         contactEmail: 'search2@test.com'
       }));
-
-      const moduleId1 = new UUID().attributes.value;
-      const moduleId2 = new UUID().attributes.value;
-
-      // Enable modules for tenants
+  
+      // Enable existing modules for tenants
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant1.id,
         moduleId: moduleId1,
-        enabledBy: 'system'
+        enabledBy: systemUserId
       });
-
+  
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant2.id,
         moduleId: moduleId2,
-        enabledBy: 'system'
+        enabledBy: systemUserId
       });
-
+  
       // Search by tenant name
       const results1 = await tenantRepo.searchTenantsWithModules('SearchTest');
       expect(results1).toHaveLength(2);
-
+  
       // Search by email
       const results2 = await tenantRepo.searchTenantsWithModules('search1@test.com');
       expect(results2).toHaveLength(1);
@@ -278,7 +321,7 @@ describe('PgTenantRepo', async () => {
       expect(results2[0].modules).toHaveLength(1);
       expect(results2[0].modules[0].moduleId).toBe(moduleId1);
     });
-
+  
     it('should return empty array when no tenants match search', async () => {
       const results = await tenantRepo.searchTenantsWithModules('nonexistent');
       expect(results).toHaveLength(0);
