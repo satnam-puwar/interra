@@ -123,7 +123,7 @@ describe('TenantService', () => {
           username: 'admin'
         }
       } as User;
-      
+
       const payload: TenantPayload = {
         tenantName: 'New Tenant',
         contactEmail: 'admin@newtenant.com',
@@ -137,7 +137,7 @@ describe('TenantService', () => {
         },
         createdBy: 'system'
       };
-  
+
       // Mock repository responses
       tenantRepo.getByTenantName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
@@ -149,9 +149,9 @@ describe('TenantService', () => {
       });
       userRepo.add.mockResolvedValue(mockUser); // Add this line
       tenantRepo.enableModuleForTenant.mockResolvedValue(undefined);
-  
+
       const result = await service.createTenant(payload);
-  
+
       expect(result).toBeDefined();
       expect(tenantRepo.add).toHaveBeenCalledTimes(1);
       expect(userRepo.add).toHaveBeenCalledTimes(1);

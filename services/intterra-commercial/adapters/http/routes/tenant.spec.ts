@@ -10,7 +10,8 @@
 // import jwt from 'jsonwebtoken';
 
 // // Mock data and helpers
-// const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
+// const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c
+// 7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
 // // process.env.JWT_SECRET = jwtSecret;
 
 // function generateAuthToken(userId: string): string {
@@ -71,7 +72,7 @@
 
 // function buildFastifyWithTenantService(tenantService: MockTenantService): FastifyInstance {
 //   const fastify = buildFastifyTestServer();
-  
+
 //   // Mock all required services
 //   const mockUserService: IUserService = {
 //     createUser: vi.fn(),

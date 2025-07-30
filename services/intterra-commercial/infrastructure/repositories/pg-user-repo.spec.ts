@@ -155,7 +155,7 @@ describe('PgUserRepo', async () => {
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
-   
+
   });
 
   describe('getByUserName', () => {
@@ -280,7 +280,7 @@ describe('PgUserRepo', async () => {
   //   it('should assign a tenant to a user', async () => {
   //     const userAttrs = createUserAttributes();
   //     const addedUser = await userRepo.add(userAttrs);
-      
+
   //     // Create a tenant first
   //     const tenantId = new UUID().attributes.value;
   //     await db.insertInto('tenant')
@@ -304,7 +304,7 @@ describe('PgUserRepo', async () => {
   //   it('should verify tenant assignment in database', async () => {
   //     const userAttrs = createUserAttributes();
   //     const addedUser = await userRepo.add(userAttrs);
-      
+
   //     // Create a tenant first
   //     const tenantId = new UUID();
   //     await db.insertInto('tenant')
@@ -339,7 +339,7 @@ describe('PgUserRepo', async () => {
 
   //   it('should throw error when assigning tenant to non-existent user', async () => {
   //     const nonExistentId = new UUID();
-      
+
   //     // Create a tenant first
   //     const tenantId = new UUID();
   //     await db.insertInto('tenant')

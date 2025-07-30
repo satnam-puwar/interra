@@ -51,42 +51,42 @@ describe('PgTenantRepo', async () => {
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
       }),
-        plugins: [new CamelCasePlugin()]
+      plugins: [new CamelCasePlugin()]
     });
     tenantRepo = new PgTenantRepo(db);
     await db.insertInto('user')
-    .values({
-      id: systemUserId,
-      authId: systemUserId,
-      firstName: 'System',
-      lastName: 'User',
-      email: 'system@example.com',
-      username: 'system',
-      isSystemApplicationUser: true,
-      isActive: true,
-      createdBy: systemUserId
-    })
-    .execute();
+      .values({
+        id: systemUserId,
+        authId: systemUserId,
+        firstName: 'System',
+        lastName: 'User',
+        email: 'system@example.com',
+        username: 'system',
+        isSystemApplicationUser: true,
+        isActive: true,
+        createdBy: systemUserId
+      })
+      .execute();
 
     await db.insertInto('module')
-    .values([
-      {
-        id: 'fc43964a-c783-4d14-b0d8-511f14880995',
-        name: 'Test Module 1',
-        description: 'Test description',
-        isActive: true,
-        createdBy: systemUserId
-      },
-      {
-        id: '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b',
-        name: 'Test Module 2',
-        description: 'Test description',
-        isActive: true,
-        createdBy: systemUserId
-      }
-    ])
-    .onConflict(oc => oc.column('id').doNothing()) // Skip if already exists
-    .execute();
+      .values([
+        {
+          id: 'fc43964a-c783-4d14-b0d8-511f14880995',
+          name: 'Test Module 1',
+          description: 'Test description',
+          isActive: true,
+          createdBy: systemUserId
+        },
+        {
+          id: '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b',
+          name: 'Test Module 2',
+          description: 'Test description',
+          isActive: true,
+          createdBy: systemUserId
+        }
+      ])
+      .onConflict(oc => oc.column('id').doNothing()) // Skip if already exists
+      .execute();
   });
 
   describe('add', () => {
@@ -283,37 +283,37 @@ describe('PgTenantRepo', async () => {
   describe('searchTenantsWithModules', () => {
     it('should search tenants and their modules', async () => {
       // Use the modules that were already created in beforeEach
-      const moduleId1 = 'fc43964a-c783-4d14-b0d8-511f14880995'; 
+      const moduleId1 = 'fc43964a-c783-4d14-b0d8-511f14880995';
       const moduleId2 = '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b';
-  
+
       // Create two tenants
       const tenant1 = await tenantRepo.add(createTenantAttributes({
         tenantName: 'SearchTest Tenant 1',
         contactEmail: 'search1@test.com'
       }));
-  
+
       const tenant2 = await tenantRepo.add(createTenantAttributes({
         tenantName: 'SearchTest Tenant 2',
         contactEmail: 'search2@test.com'
       }));
-  
+
       // Enable existing modules for tenants
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant1.id,
         moduleId: moduleId1,
         enabledBy: systemUserId
       });
-  
+
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant2.id,
         moduleId: moduleId2,
         enabledBy: systemUserId
       });
-  
+
       // Search by tenant name
       const results1 = await tenantRepo.searchTenantsWithModules('SearchTest');
       expect(results1).toHaveLength(2);
-  
+
       // Search by email
       const results2 = await tenantRepo.searchTenantsWithModules('search1@test.com');
       expect(results2).toHaveLength(1);
@@ -321,7 +321,7 @@ describe('PgTenantRepo', async () => {
       expect(results2[0].modules).toHaveLength(1);
       expect(results2[0].modules[0].moduleId).toBe(moduleId1);
     });
-  
+
     it('should return empty array when no tenants match search', async () => {
       const results = await tenantRepo.searchTenantsWithModules('nonexistent');
       expect(results).toHaveLength(0);
