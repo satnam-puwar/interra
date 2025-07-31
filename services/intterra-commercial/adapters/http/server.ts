@@ -44,16 +44,10 @@ export async function buildServer(): Promise<FastifyInstance> {
     credentials: true, // Enable credentials for CORS
   });
 
-
-  // Register authentication routes with the '/auth' prefix
-  // fastify.register(authRoutes, { prefix: '/auth' });
   fastify.addHook('onRequest', globalAuthMiddleware);
-  // fastify.get('/health', { config: { skipAuth: true } }, async () => {
-  //   return { ok: true };
-  // });
-  fastify.register(oauth2Routes, { prefix: '/api/auth' });
-  fastify.register(intterraTenantRoutes, { prefix: '/api/intterra/tenant' });
-  fastify.register(userRoutes, { prefix: '/api/intterra/user' });
+  fastify.register(oauth2Routes, { prefix: '/oauth2' });
+  fastify.register(intterraTenantRoutes, { prefix: '/tenants' });
+  fastify.register(userRoutes, { prefix: '/users' });
 
 
 
