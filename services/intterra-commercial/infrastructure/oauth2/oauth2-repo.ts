@@ -1,4 +1,3 @@
-import axios from 'axios';
 import type { ExternalauthConfig } from './oauth2-config';
 import { getExternalauthConfig } from './oauth2-config';
 import type { IOauth2Repository, AuthUrlResponse, Oauth2Data, ExchangeCodeResponse, Oauth2CreatePayload, Oauth2CreateResponse } from '@domain/interfaces';
@@ -33,29 +32,37 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async exchangeCodeForTokens(code: any): Promise<ExchangeCodeResponse> {
     try {
+      const body = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        client_id: this.config.clientId,
+        client_secret: this.config.clientSecret,
+        redirect_uri: this.config.redirectUri ?? '',
+      });
 
-      const response = await axios.post(
+      const response = await fetch(
         `${this.config.baseUrl}/oauth2/token`,
         {
-          grant_type: 'authorization_code',
-          code,
-          client_id: this.config.clientId,
-          client_secret: this.config.clientSecret,
-          redirect_uri: this.config.redirectUri,
-        },
-        {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
+          body: body.toString(),
         }
       );
 
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
       return {
-        accessToken: response.data.access_token,
-        idToken: response.data.id_token,
-        scope: response.data.scope,
-        userId: response.data.userId,
-        tokenType: response.data.token_type
+        accessToken: data.access_token,
+        idToken: data.id_token,
+        scope: data.scope,
+        userId: data.userId,
+        tokenType: data.token_type
       };
     } catch (error) {
       console.error('Error retrieving user info:', error);
@@ -101,16 +108,23 @@ export class ExternalAuthRepository implements IOauth2Repository {
         sendSetPasswordEmail: false,
       };
 
-      const response = await axios(`${this.config.baseUrl}/api/user`, {
+      const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
           'Authorization': this.config.apiKey,
+          'Content-Type': 'application/json',
         },
-        data: userData,
+        body: JSON.stringify(userData),
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
       return {
-        authId: response.data.user.id,
+        authId: data.user.id,
         email: payload.email
       };
     } catch (error) {
