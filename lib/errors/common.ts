@@ -3,9 +3,7 @@ export class CommonError extends Error {
 
   constructor(message: string, statusCode: number) {
     super(message);
-    // this.name = this.constructor.name;
+    this.name = this.constructor.name;
     this.statusCode = statusCode;
-
-    Object.setPrototypeOf(this, CommonError.prototype); // For instanceof to work correctly
   }
 }
