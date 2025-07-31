@@ -1,5 +1,5 @@
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import tenantRoutes from './tenant';
+import tenantRoutes from './tenants';
 import type { FastifyInstance } from 'fastify';
 import { Tenant } from '@domain/entities/tenant';
 import { UUID } from '@intterra/shared-domain/value-objects';

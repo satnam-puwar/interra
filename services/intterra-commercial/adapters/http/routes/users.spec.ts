@@ -1,5 +1,5 @@
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import userRoutes from './user';
+import userRoutes from './users';
 import type { FastifyInstance } from 'fastify';
 import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -41,7 +41,8 @@ function createMockUserPayload(): AppTokenPayload {
     externalAuthUserId: 'external-id',
     isSystemApplicationUser: false,
     iat: Math.floor(Date.now() / 1000)
-  }; }
+  };
+}
 
 function generateAuthToken(userId: string): string {
   return jwt.sign(
