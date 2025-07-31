@@ -11,7 +11,8 @@ import type {
 } from '@domain/interfaces';
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
-import { CommonError } from '@intterra/errors';
+import { CommonError, NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthUserService implements IOauth2Service {
 
@@ -46,13 +47,12 @@ export class ExternalAuthUserService implements IOauth2Service {
 
       const externalAuthUser = await this.authRepo.decodeIdToken(externalauthResponse.idToken);
 
-      const user = await this.userRepo.getByAuthId(externalAuthUser.sub);
+      const user = await this.userRepo.getByAuthId(new UUID(externalAuthUser.sub));
 
       if (!user) {
-        // throw new NotFoundError('User profile not found');
-        throw new CommonError(`User profile not found`, 404);
+        throw new NotFoundError(`User profile not found`);
       }
-      if (!user.isActive) {
+      if (!user.attributes.isActive) {
         throw new CommonError(`Account is deactivated`, 403);
       }
 
@@ -65,12 +65,12 @@ export class ExternalAuthUserService implements IOauth2Service {
         userId: user.id,
         externalAuthUserId: externalAuthUser.sub,
         email: externalAuthUser.email,
-        isSystemApplicationUser: user.isSystemApplicationUser,
+        isSystemApplicationUser: user.attributes.isSystemApplicationUser,
         iat: Math.floor(Date.now() / 1000),
       });
       return {
         accessToken: appToken,
-        email: user.email,
+        email: user.attributes.email,
         userId: user.id.attributes.value
       };
     } catch (error) {

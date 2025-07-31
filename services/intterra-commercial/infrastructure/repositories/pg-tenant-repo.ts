@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import type { IntterraCommercialDB } from '../database/database';
 import { NotFoundError } from '@intterra/errors';
@@ -12,16 +13,14 @@ export class PgTenantRepo implements ITenantRepository {
     this._client = client;
   }
 
-  async add(attrs: Tenant['attributes']): Promise<Tenant> {
+  async add(attrs: TenantAttributes): Promise<Tenant> {
     const inserted = await this._client
-      .insertInto('tenant')
+      .insertInto('identity.tenants')
       .values({
         name: attrs.name,
         contactEmail: attrs.contactEmail,
+        contactNumber: attrs.contactNumber,
         address: attrs.address,
-        phoneNumber: attrs.phoneNumber,
-        defaultRegion: attrs.defaultRegion,
-        storageLocation: attrs.storageLocation,
         isActive: attrs.isActive ?? true,
         createdBy: attrs.createdBy
       })
@@ -33,7 +32,7 @@ export class PgTenantRepo implements ITenantRepository {
 
   async getByName(name: string): Promise<Tenant | null> {
     const tenant = await this._client
-      .selectFrom('tenant')
+      .selectFrom('identity.tenants')
       .where('name', '=', name)
       .selectAll()
       .executeTakeFirst();
@@ -43,7 +42,7 @@ export class PgTenantRepo implements ITenantRepository {
 
   async getById(id: UUID): Promise<Tenant | null> {
     const tenant = await this._client
-      .selectFrom('tenant')
+      .selectFrom('identity.tenants')
       .where('id', '=', id.attributes.value)
       .selectAll()
       .executeTakeFirst();
@@ -51,9 +50,9 @@ export class PgTenantRepo implements ITenantRepository {
     return tenant ? PgTenantRepo.mapToEntity(tenant) : null;
   }
 
-  async update(id: UUID, updates: Partial<Tenant['attributes']>): Promise<Tenant> {
+  async update(id: UUID, updates: Partial<TenantAttributes>): Promise<Tenant> {
     const updated = await this._client
-      .updateTable('tenant')
+      .updateTable('identity.tenants')
       .set(updates)
       .where('id', '=', id.attributes.value)
       .returningAll()
@@ -73,7 +72,7 @@ export class PgTenantRepo implements ITenantRepository {
     enabledBy: string | null;
   }): Promise<void> {
     await this._client
-      .insertInto('tenant_module_mapping') // assuming table is camelCase due to CamelCasePlugin
+      .insertInto('identity.tenant_module_mapping') // assuming table is camelCase due to CamelCasePlugin
       .values({
         tenantId: input.tenantId.attributes.value,
         moduleId: input.moduleId.attributes.value,
@@ -92,16 +91,16 @@ export class PgTenantRepo implements ITenantRepository {
     }>
   > {
     const modules = await this._client
-      .selectFrom('tenant_module_mapping')
-      .innerJoin('module', 'tenant_module_mapping.moduleId', 'module.id')
+      .selectFrom('identity.tenant_module_mapping')
+      .innerJoin('identity.modules', 'identity.tenant_module_mapping.moduleId', 'identity.modules.id')
       .select([
-        'module.id as id',
-        'module.name',
-        'module.description',
-        'module.isCoreModule',
-        'tenant_module_mapping.isActive',
+        'identity.modules.id as id',
+        'identity.modules.name',
+        'identity.modules.description',
+        'identity.modules.isCoreModule',
+        'identity.tenant_module_mapping.isActive',
       ])
-      .where('tenant_module_mapping.tenantId', '=', id.attributes.value)
+      .where('identity.tenant_module_mapping.tenantId', '=', id.attributes.value)
       .execute();
 
     return modules.map((module) => ({ ...module, id: new UUID(module.id) }));
@@ -113,7 +112,7 @@ export class PgTenantRepo implements ITenantRepository {
     isActive: boolean
   ): Promise<void> {
     await this._client
-      .updateTable('tenant_module_mapping')
+      .updateTable('identity.tenant_module_mapping')
       .set({
         isActive: isActive,
       })
@@ -129,7 +128,7 @@ export class PgTenantRepo implements ITenantRepository {
   ): Promise<void> {
 
     await this._client
-      .updateTable('tenant_module_mapping')
+      .updateTable('identity.tenant_module_mapping')
       .set({
         isActive: isActive,
       })
@@ -152,22 +151,22 @@ export class PgTenantRepo implements ITenantRepository {
     }>
   > {
     const rows = await this._client
-      .selectFrom('tenant')
-      .leftJoin('tenant_module_mapping', 'tenant.id', 'tenant_module_mapping.tenantId')
-      .leftJoin('module', 'tenant_module_mapping.moduleId', 'module.id')
+      .selectFrom('identity.tenants')
+      .leftJoin('identity.tenant_module_mapping', 'identity.tenants.id', 'identity.tenant_module_mapping.tenantId')
+      .leftJoin('identity.modules', 'identity.tenant_module_mapping.moduleId', 'identity.modules.id')
       .select([
-        'tenant.id as tenantId',
-        'tenant.name as tenantName',
-        'module.id as moduleId',
-        'module.name as moduleName',
-        'module.description',
-        'module.isCoreModule',
-        'tenant_module_mapping.isActive',
+        'identity.tenants.id as tenantId',
+        'identity.tenants.name as tenantName',
+        'identity.modules.id as moduleId',
+        'identity.modules.name as moduleName',
+        'identity.modules.description',
+        'identity.modules.isCoreModule',
+        'identity.tenant_module_mapping.isActive',
       ])
       .where((eb) =>
         eb.or([
-          eb('tenant.name', 'ilike', `%${searchText}%`),
-          eb('tenant.contactEmail', 'ilike', `%${searchText}%`)
+          eb('identity.tenants.name', 'ilike', `%${searchText}%`),
+          eb('identity.tenants.contactEmail', 'ilike', `%${searchText}%`)
         ])
       )
       .execute();
@@ -214,9 +213,7 @@ export class PgTenantRepo implements ITenantRepository {
         name: row.name,
         contactEmail: row.contactEmail,
         address: row.address,
-        phoneNumber: row.phoneNumber,
-        defaultRegion: row.defaultRegion,
-        storageLocation: row.storageLocation,
+        contactNumber: row.contactNumber,
         isActive: row.isActive,
         createdBy: row.createdBy,
       },

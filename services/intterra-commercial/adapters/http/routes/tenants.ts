@@ -2,26 +2,22 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { getAuthenticatedUser } from '@intterra/http/middleware/auth-middleware';
 import type { CreateTenantPayload } from '@app/dtos/tenant';
-import { CommonError, NotFoundError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 
 // === SCHEMAS ===
 const createTenantSchema = Type.Object({
   name: Type.String(),
   contactEmail: Type.String({ format: 'email' }),
+  contactNumber: Type.Optional(Type.String()),
   address: Type.Optional(Type.String()),
-  phoneNumber: Type.Optional(Type.String()),
-  defaultRegion: Type.Optional(Type.String()),
-  storageLocation: Type.Optional(Type.String()),
   modules: Type.Array(Type.String()),
-  initialAdmin: Type.Optional(
-    Type.Object({
-      email: Type.String({ format: 'email' }),
-      temporaryPassword: Type.String(),
-      userName: Type.String(),
-      firstName: Type.Optional(Type.String()),
-      lastName: Type.Optional(Type.String())
-    })
-  )
+  initialAdmin: Type.Object({
+    email: Type.String({ format: 'email' }),
+    temporaryPassword: Type.String(),
+    username: Type.String(),
+    firstName: Type.String(),
+    lastName: Type.String()
+  })
 });
 
 // const updateTenantSchema = Type.Partial(createTenantSchema);
@@ -43,16 +39,9 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }, async (request, reply) => {
     const userPayload = getAuthenticatedUser(request);
 
-    if (typeof userPayload.userId?.attributes.value !== 'string') {
-      throw new CommonError(`UserId not found`, 404);
-    }
-
-
-    // const createdByAdmin = user.adminId;
-
     const result = await tenantService.createTenant({
       ...request.body,
-      createdBy: userPayload.userId?.attributes.value
+      createdBy: userPayload.username
     });
 
     return reply.code(201).send(result);

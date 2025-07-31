@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import { getAuthenticatedUser } from '@intterra/http/middleware/auth-middleware';
-import { CommonError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 
 // === SCHEMAS ===
@@ -47,22 +47,20 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     const userPayload = getAuthenticatedUser(req);
 
-    if (typeof userPayload.userId?.attributes.value !== 'string') {
-      throw new CommonError(`UserId not found`, 404);
-    }
-
     const userData = await userService.createUserWithRolesAndGroups({
       ...payload,
-      authId: '',
-      createdBy: userPayload.userId?.attributes.value
+      authId: new UUID().attributes.value,
+      createdBy: userPayload.username,
+      isActive: true,
+      isSystemApplicationUser: false,
     });
 
     return reply.status(201).send({
       id: userData.id.attributes.value,
-      email: userData.email,
-      username: userData.username,
-      firstName: userData.firstName,
-      lastName: userData.lastName,
+      email: userData.attributes.email,
+      username: userData.attributes.username,
+      firstName: userData.attributes.firstName,
+      lastName: userData.attributes.lastName,
     });
   });
 };

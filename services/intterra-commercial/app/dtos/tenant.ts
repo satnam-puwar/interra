@@ -1,20 +1,19 @@
 import type { Tenant } from '@domain/entities/tenant';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 
 export interface CreateTenantPayload {
   name: string;
   contactEmail: string;
+  contactNumber?: string;
   modules: string[];
   address?: string;
-  phoneNumber?: string;
-  defaultRegion?: string;
-  storageLocation?: string;
-  initialAdmin?: {
+  initialAdmin: {
     email: string;
     temporaryPassword: string;
-    userName: string;
-    firstName?: string;
-    lastName?: string;
+    username: string;
+    firstName: string;
+    lastName: string;
   };
 }
 
@@ -24,10 +23,8 @@ export interface TenantDTO {
   updatedAt: string;
   name: string;
   contactEmail: string;
+  contactNumber: string | null;
   address: string | null;
-  phoneNumber: string | null;
-  defaultRegion: string | null;
-  storageLocation: string | null;
   isActive: boolean;
   createdBy: string;
 }
@@ -39,19 +36,17 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
     updatedAt: tenant.updatedAt.toISOString(),
     name: tenant.attributes.name,
     contactEmail: tenant.attributes.contactEmail as string,
+    contactNumber: tenant.attributes.contactNumber as string | null,
     address: tenant.attributes.address as string | null,
-    phoneNumber: tenant.attributes.phoneNumber as string | null,
-    defaultRegion: tenant.attributes.defaultRegion as string | null,
-    storageLocation: tenant.attributes.storageLocation as string | null,
     isActive: tenant.attributes.isActive ?? true,
     createdBy: tenant.attributes.createdBy as string,
   };
 }
 export interface TenantWithModulesDTO {
-  id: string;
+  id: UUID;
   name: string;
   modules: Array<{
-    id: string;
+    id: UUID;
     name: string;
     description: string | null;
     isCoreModule: boolean;
@@ -65,10 +60,8 @@ export interface TenantDTO {
   updatedAt: string;
   name: string;
   contactEmail: string;
+  contactNumber: string | null;
   address: string | null;
-  phoneNumber: string | null;
-  defaultRegion: string | null;
-  storageLocation: string | null;
   isActive: boolean;
   createdBy: string;
 }

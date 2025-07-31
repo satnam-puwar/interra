@@ -3,23 +3,22 @@ import type { TenantDTO } from '@app/dtos/tenant';
 import type {
   TenantWithModulesDTO
 } from '@app/dtos';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
 
 export interface TenantPayload {
   name: string;
   contactEmail: string;
+  contactNumber?: string;
   modules: string[];
   address?: string;
-  phoneNumber?: string;
-  defaultRegion?: string;
-  storageLocation?: string;
-  initialAdmin?: {
+  initialAdmin: {
     email: string;
     temporaryPassword: string;
-    userName: string;
-    firstName?: string;
-    lastName?: string;
+    username: string;
+    firstName: string;
+    lastName: string;
   };
   createdBy: string
 }
@@ -34,7 +33,7 @@ export interface ITenantService {
   deactivateTenant(id: string): Promise<Tenant>;
   activateTenantModule(tenantId: string, moduleId: string): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
       isCoreModule: boolean;
@@ -43,7 +42,7 @@ export interface ITenantService {
   >;
   deactivateTenantModule(tenantId: string, moduleId: string): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
       isCoreModule: boolean;
@@ -54,7 +53,7 @@ export interface ITenantService {
     tenantId: string
   ): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
       isCoreModule: boolean;

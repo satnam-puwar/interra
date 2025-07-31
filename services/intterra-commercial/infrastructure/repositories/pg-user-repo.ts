@@ -2,6 +2,7 @@
 
 import type { Kysely } from 'kysely';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
+import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import type { IntterraCommercialDB } from '../database/database';
 import { CommonError, NotFoundError } from '@intterra/errors';
@@ -14,18 +15,19 @@ export class PgUserRepo implements IUserRepository {
     this._client = client;
   }
 
-  async add(attrs: User['attributes']): Promise<User> {
+  async add(attrs: UserAttributes): Promise<User> {
     const insertedUser = await this._client
-      .insertInto('user')
+      .insertInto('identity.users')
       .values({
-        authId: attrs.authId,
+        authId: attrs.authId.attributes.value,
+        tenantId: attrs.tenantId.attributes.value,
         firstName: attrs.firstName,
         middleName: attrs.middleName,
         lastName: attrs.lastName,
         email: attrs.email,
         username: attrs.username,
         mfaName: attrs.mfaName,
-        mfaEnable: attrs.mfaEnable ?? false,
+        mfaEnabled: attrs.mfaEnabled ?? false,
         isSystemApplicationUser: attrs.isSystemApplicationUser ?? false,
         isActive: attrs.isActive ?? true,
         createdBy: attrs.createdBy
@@ -38,7 +40,7 @@ export class PgUserRepo implements IUserRepository {
 
   async getById(id: UUID): Promise<User | null> {
     const user = await this._client
-      .selectFrom('user')
+      .selectFrom('identity.users')
       .where('id', '=', id.attributes.value)
       .selectAll()
       .executeTakeFirst();
@@ -46,11 +48,11 @@ export class PgUserRepo implements IUserRepository {
     return user ? PgUserRepo.mapToEntity(user) : null;
   }
 
-  async getByAuthId(id: string): Promise<User | null> {
+  async getByAuthId(id: UUID): Promise<User | null> {
 
     const user = await this._client
-      .selectFrom('user')
-      .where('authId', '=', id)
+      .selectFrom('identity.users')
+      .where('authId', '=', id.attributes.value)
       .selectAll()
       .executeTakeFirst();
 
@@ -59,7 +61,7 @@ export class PgUserRepo implements IUserRepository {
 
   async getByEmail(email: string): Promise<User | null> {
     const user = await this._client
-      .selectFrom('user')
+      .selectFrom('identity.users')
       .where('email', '=', email)
       .selectAll()
       .executeTakeFirst();
@@ -69,7 +71,7 @@ export class PgUserRepo implements IUserRepository {
 
   async getByUsername(username: string): Promise<User | null> {
     const user = await this._client
-      .selectFrom('user')
+      .selectFrom('identity.users')
       .where('username', '=', username)
       .selectAll()
       .executeTakeFirst();
@@ -77,10 +79,14 @@ export class PgUserRepo implements IUserRepository {
     return user ? PgUserRepo.mapToEntity(user) : null;
   }
 
-  async update(id: UUID, updates: Partial<User['attributes']>): Promise<User> {
+  async update(id: UUID, updates: Partial<UserAttributes>): Promise<User> {
     const updated = await this._client
-      .updateTable('user')
-      .set(updates)
+      .updateTable('identity.users')
+      .set({
+        ...updates,
+        tenantId: updates.tenantId?.attributes.value,
+        authId: updates.authId?.attributes.value,
+      })
       .where('id', '=', id.attributes.value)
       .returningAll()
       .executeTakeFirstOrThrow()
@@ -101,7 +107,7 @@ export class PgUserRepo implements IUserRepository {
   ): Promise<void> {
 
     await this._client
-      .insertInto('user_role_tenant_mapping') // assumes CamelCasePlugin is used
+      .insertInto('identity.user_role_tenant_mapping') // assumes CamelCasePlugin is used
       .values({
         userId: userId.attributes.value,
         roleId: roleId.attributes.value,
@@ -122,7 +128,7 @@ export class PgUserRepo implements IUserRepository {
       throw new CommonError(` User ID is required to assign a tenant`, 400);
     }
     await this._client
-      .insertInto('user_tenant_mapping') // assumes CamelCasePlugin is used
+      .insertInto('identity.user_tenant_mapping') // assumes CamelCasePlugin is used
       .values({
         userId: userId.attributes.value,
         tenantId: tenantId.attributes.value,
@@ -137,13 +143,14 @@ export class PgUserRepo implements IUserRepository {
     return new User(
       {
         authId: row.authId,
+        tenantId: new UUID(row.tenantId),
         firstName: row.firstName,
         middleName: row.middleName,
         lastName: row.lastName,
         email: row.email,
         username: row.username,
         mfaName: row.mfaName,
-        mfaEnable: row.mfaEnable,
+        mfaEnabled: row.mfaEnabled,
         isSystemApplicationUser: row.isSystemApplicationUser,
         isActive: row.isActive,
         createdBy: row.createdBy,

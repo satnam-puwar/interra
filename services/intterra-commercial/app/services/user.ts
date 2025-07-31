@@ -5,7 +5,6 @@ import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { CreateUserPayload, UpdateUserPayload } from '@domain/interfaces/user-service';
 import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
-import { CommonError } from '@intterra/errors';
 import type { CreateUserPayloadData } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -14,7 +13,11 @@ export class UserService implements IUserService {
     private readonly externalAuthRepository: ExternalAuthRepository) { }
 
   async createUser(payload: CreateUserPayload): Promise<User> {
-    return this.userRepo.add(payload);
+    return this.userRepo.add({
+      ...payload,
+      authId: new UUID(payload.authId),
+      tenantId: new UUID(payload.tenantId),
+    });
   }
 
   async getUserById(id: string): Promise<User | null> {
@@ -51,16 +54,6 @@ export class UserService implements IUserService {
     const tenantId = new UUID(tenantIdStr);
     const roleIds = roleIdStrs.map(rid => new UUID(rid));
 
-    // TODO: this should be throwing an error from the repository for duplicate unique fields
-    const existing = await this.userRepo.getByEmail(payload.email);
-    if (existing) {
-      throw new CommonError('Email already exists', 409);
-    }
-    const usernameTaken = await this.userRepo.getByUserName(payload.username);
-    if (usernameTaken) {
-      throw new CommonError('Username already exists', 409);
-    }
-
     const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
       email: payload.email ?? '',
       password: payload.password ?? '',
@@ -72,14 +65,15 @@ export class UserService implements IUserService {
     const createdUser = await this.userRepo.add({
       email: payload.email,
       username: payload.username,
-      firstName: payload.firstName ?? null,
-      lastName: payload.lastName ?? null,
+      firstName: payload.firstName,
+      lastName: payload.lastName,
       middleName: payload.middleName ?? null,
-      mfaEnable: payload.mfaEnable ?? false,
+      mfaEnabled: payload.mfaEnabled ?? false,
       mfaName: payload.mfaName ?? null,
       isActive: true,
       isSystemApplicationUser: false,
-      authId: externalauthUser.authId,
+      authId: new UUID(externalauthUser.authId),
+      tenantId: tenantId,
       createdBy: payload.createdBy
     });
 
@@ -94,7 +88,7 @@ export class UserService implements IUserService {
     if (roleIds.length > 0) {
       await Promise.all(
         roleIds.map(async roleId =>
-          this.userRepo.userRoleAssign(
+          this.userRepo.assignRole(
             createdUserId,
             tenantId,
             roleId,

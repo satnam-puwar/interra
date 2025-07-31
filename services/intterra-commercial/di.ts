@@ -48,7 +48,7 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
 
   // Test database connection
   try {
-    await db.selectFrom('user').selectAll().limit(1).execute();
+    await db.selectFrom('identity.users').selectAll().limit(1).execute();
     console.log('✅ Database connection successful');
   } catch (error) {
     console.error('❌ Database connection failed:', error);
@@ -65,7 +65,7 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
   // Initialize the authentication service and user service.
 
   const externalAuthRepository = new ExternalAuthRepository();
-  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo,);
+  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
   const userService = new UserService(userRepo, externalAuthRepository);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository);
 

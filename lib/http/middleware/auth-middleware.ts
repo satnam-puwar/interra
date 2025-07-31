@@ -20,6 +20,7 @@ declare module 'fastify' {
 
 export interface AppTokenPayload {
   sessionId: string;
+  username: string;
   userId?: UUID;
   email?: string;
   externalAuthUserId: string;
@@ -56,7 +57,7 @@ export async function globalAuthMiddleware(
   try {
     const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
 
-    if (!payload.sessionId || !payload.externalAuthUserId) {
+    if (!payload.sessionId || !payload.externalAuthUserId || !payload.username) {
       throw new CommonError('Invalid token payload', 401);
     }
 

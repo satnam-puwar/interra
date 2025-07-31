@@ -2,14 +2,15 @@ import type { Generated } from 'kysely';
 import type { EntityTable } from './entity-table';
 
 export interface UserTable extends EntityTable {
+  tenantId: string;
   authId: string;
-  firstName: string | null;
+  firstName: string;
   middleName: string | null;
-  lastName: string | null;
+  lastName: string;
   email: string;
   username: string;
   mfaName: string | null;
-  mfaEnable: Generated<boolean>;
+  mfaEnabled: Generated<boolean>;
   isSystemApplicationUser: Generated<boolean>;
   isActive: Generated<boolean>;
 }
