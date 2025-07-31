@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { getAuthenticatedUser } from '@intterra/http/middleware/auth-middleware';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { getAuthenticatedUser } from '@intterra/http';
 
 
 // === SCHEMAS ===

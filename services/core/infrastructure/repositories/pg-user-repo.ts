@@ -25,7 +25,12 @@ export class PgUserRepo implements UserRepository {
 
     return new User({
       email: newUser.email,
-    }, new UUID(newUser.id), newUser.createdAt, newUser.updatedAt);
+    }, {
+      id: new UUID(newUser.id),
+      createdAt: newUser.createdAt,
+      updatedAt: newUser.updatedAt,
+      createdBy: new UUID() // TODO: This should come from auth context
+    });
   }
 
   async getAll(): Promise<User[]> {
@@ -37,7 +42,12 @@ export class PgUserRepo implements UserRepository {
     return users.map((user) => {
       return new User({
         email: user.email,
-      }, new UUID(user.id), user.createdAt, user.updatedAt);
+      }, {
+        id: new UUID(user.id),
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        createdBy: new UUID() // TODO: This should come from database
+      });
     });
   }
 
@@ -52,7 +62,12 @@ export class PgUserRepo implements UserRepository {
 
     return new User({
       email: user.email,
-    }, new UUID(user.id), user.createdAt, user.updatedAt);
+    }, {
+      id: new UUID(user.id),
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      createdBy: new UUID() // TODO: This should come from database
+    });
   }
 
   async update(id: UUID, userAttrs: Partial<UserAttributes>): Promise<User> {
@@ -70,9 +85,12 @@ export class PgUserRepo implements UserRepository {
 
     return new User(
       { email: updatedUser.email },
-      new UUID(updatedUser.id),
-      updatedUser.createdAt,
-      updatedUser.updatedAt
+      {
+        id: new UUID(updatedUser.id),
+        createdAt: updatedUser.createdAt,
+        updatedAt: updatedUser.updatedAt,
+        createdBy: new UUID() // TODO: This should come from database
+      }
     );
   }
 

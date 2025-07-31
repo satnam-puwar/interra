@@ -1,4 +1,5 @@
-import { describe, it, beforeEach, expect, vi, type Mock } from 'vitest';
+import type { MockedObject } from 'vitest';
+import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { UserService } from './user';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
@@ -24,34 +25,28 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
 
   return new User(
     attributes,
-    new UUID(),
-    new Date('2024-01-01T00:00:00.000Z'),
-    new Date('2024-01-01T00:00:00.000Z')
+    {
+      id: new UUID(),
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdBy: new UUID() // Representing 'system'
+    }
   );
 }
 
-interface MockedUserRepo extends IUserRepository {
-  add: Mock;
-  getById: Mock;
-  getByAuthId: Mock;
-  getByEmail: Mock;
-  getByUserName: Mock;
-  update: Mock;
-}
-
-function mockUserRepo(): MockedUserRepo {
+function mockUserRepo(): MockedObject<IUserRepository> {
   return {
     add: vi.fn(),
     getById: vi.fn(),
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
-    getByUserName: vi.fn(),
+    getByUsername: vi.fn(),
     update: vi.fn(),
-  } as MockedUserRepo;
+  };
 }
 
 describe('UserService', () => {
-  let userRepo: MockedUserRepo;
+  let userRepo: MockedObject<IUserRepository>;
   let service: UserService;
 
   beforeEach(() => {
@@ -99,7 +94,7 @@ describe('UserService', () => {
       userRepo.getById.mockResolvedValue(inactiveUser);
       userRepo.update.mockResolvedValue(activatedUser);
 
-      const result = await service.activateUser(inactiveUser.id.attributes.value);
+      const result = await service.setUserStatus(inactiveUser.id.attributes.value, true);
 
       expect(result.attributes.isActive).toBe(true);
       expect(userRepo.update).toHaveBeenCalledOnce();
@@ -114,7 +109,7 @@ describe('UserService', () => {
       userRepo.getById.mockResolvedValue(activeUser);
       userRepo.update.mockResolvedValue(deactivatedUser);
 
-      const result = await service.deactivateUser(activeUser.id.attributes.value);
+      const result = await service.setUserStatus(activeUser.id.attributes.value, false);
 
       expect(result.attributes.isActive).toBe(false);
       expect(userRepo.update).toHaveBeenCalledOnce();

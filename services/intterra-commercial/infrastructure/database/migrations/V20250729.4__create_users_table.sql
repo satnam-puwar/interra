@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS "identity"."users" (
     mfa_enabled BOOLEAN DEFAULT FALSE,
     is_system_application_user BOOLEAN DEFAULT FALSE,
     is_active BOOLEAN DEFAULT TRUE,
-    created_by TEXT,
+    created_by UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

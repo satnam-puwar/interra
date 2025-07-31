@@ -15,7 +15,6 @@ export interface UserAttributes {
   mfaEnabled?: boolean;
   isSystemApplicationUser: boolean;
   isActive: boolean;
-  createdBy?: string | null;
 }
 
 export class User extends Entity<UserAttributes> {

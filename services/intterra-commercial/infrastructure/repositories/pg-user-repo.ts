@@ -1,7 +1,7 @@
 // infrastructure/repositories/pg-user-repo.ts
 
 import type { Kysely } from 'kysely';
-import type { IUserRepository } from '@domain/interfaces/user-repo';
+import type { AddUserRequest, IUserRepository } from '@domain/interfaces/user-repo';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import type { IntterraCommercialDB } from '../database/database';
@@ -15,7 +15,7 @@ export class PgUserRepo implements IUserRepository {
     this._client = client;
   }
 
-  async add(attrs: UserAttributes): Promise<User> {
+  async add(attrs: AddUserRequest): Promise<User> {
     const insertedUser = await this._client
       .insertInto('identity.users')
       .values({
@@ -30,7 +30,7 @@ export class PgUserRepo implements IUserRepository {
         mfaEnabled: attrs.mfaEnabled ?? false,
         isSystemApplicationUser: attrs.isSystemApplicationUser ?? false,
         isActive: attrs.isActive ?? true,
-        createdBy: attrs.createdBy
+        createdBy: attrs.createdBy.attributes.value
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -48,11 +48,13 @@ export class PgUserRepo implements IUserRepository {
         mfaEnabled: insertedUser.mfaEnabled,
         isSystemApplicationUser: insertedUser.isSystemApplicationUser,
         isActive: insertedUser.isActive,
-        createdBy: insertedUser.createdBy,
       },
-      new UUID(insertedUser.id),
-      insertedUser.createdAt,
-      insertedUser.updatedAt,
+      {
+        id: new UUID(insertedUser.id),
+        createdAt: insertedUser.createdAt,
+        updatedAt: insertedUser.updatedAt,
+        createdBy: new UUID(insertedUser.createdBy)
+      }
     );
   }
 
@@ -76,11 +78,13 @@ export class PgUserRepo implements IUserRepository {
         mfaEnabled: user.mfaEnabled,
         isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
-        createdBy: user.createdBy,
       },
-      new UUID(user.id),
-      user.createdAt,
-      user.updatedAt,
+      {
+        id: new UUID(user.id),
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        createdBy: new UUID(user.createdBy)
+      }
     ) : null;
   }
 
@@ -105,11 +109,13 @@ export class PgUserRepo implements IUserRepository {
         mfaEnabled: user.mfaEnabled,
         isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
-        createdBy: user.createdBy,
       },
-      new UUID(user.id),
-      user.createdAt,
-      user.updatedAt,
+      {
+        id: new UUID(user.id),
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        createdBy: new UUID(user.createdBy)
+      }
     ) : null;
   }
 
@@ -133,11 +139,13 @@ export class PgUserRepo implements IUserRepository {
         mfaEnabled: user.mfaEnabled,
         isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
-        createdBy: user.createdBy,
       },
-      new UUID(user.id),
-      user.createdAt,
-      user.updatedAt,
+      {
+        id: new UUID(user.id),
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        createdBy: new UUID(user.createdBy)
+      }
     ) : null;
   }
 
@@ -161,21 +169,25 @@ export class PgUserRepo implements IUserRepository {
         mfaEnabled: user.mfaEnabled,
         isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
-        createdBy: user.createdBy,
       },
-      new UUID(user.id),
-      user.createdAt,
-      user.updatedAt,
+      {
+        id: new UUID(user.id),
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        createdBy: new UUID(user.createdBy)
+      }
     ) : null;
   }
 
   async update(id: UUID, updates: Partial<UserAttributes>): Promise<User> {
+    const { tenantId, authId, ...rest } = updates;
+
     const updated = await this._client
       .updateTable('identity.users')
       .set({
-        ...updates,
-        tenantId: updates.tenantId?.attributes.value,
-        authId: updates.authId?.attributes.value,
+        ...rest,
+        ...(tenantId ? { tenantId: tenantId.attributes.value } : {}),
+        ...(authId ? { authId: authId.attributes.value } : {}),
       })
       .where('id', '=', id.attributes.value)
       .returningAll()
@@ -199,11 +211,13 @@ export class PgUserRepo implements IUserRepository {
         mfaEnabled: updated.mfaEnabled,
         isSystemApplicationUser: updated.isSystemApplicationUser,
         isActive: updated.isActive,
-        createdBy: updated.createdBy,
       },
-      new UUID(updated.id),
-      updated.createdAt,
-      updated.updatedAt,
+      {
+        id: new UUID(updated.id),
+        createdAt: updated.createdAt,
+        updatedAt: updated.updatedAt,
+        createdBy: new UUID(updated.createdBy)
+      }
     );
   }
 }

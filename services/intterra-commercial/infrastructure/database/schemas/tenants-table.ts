@@ -4,7 +4,7 @@ import type { Generated } from 'kysely';
 
 export interface TenantsTable extends EntityTable {
   name: string;
-  contactEmail: string | null;
+  contactEmail: string;
   contactNumber: string | null;
   address: string | null;
   isActive: Generated<boolean>;

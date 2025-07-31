@@ -2,8 +2,8 @@ CREATE TABLE IF NOT EXISTS "identity"."tenant_modules" (
     tenant_id UUID NOT NULL REFERENCES "identity"."tenants"(id) ON DELETE CASCADE,
     module_id UUID NOT NULL REFERENCES "identity"."modules"(id) ON DELETE CASCADE,
     is_active BOOLEAN NOT NULL,
-    created_by TEXT,
-    updated_by TEXT,
+    created_by UUID NOT NULL,
+    updated_by UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

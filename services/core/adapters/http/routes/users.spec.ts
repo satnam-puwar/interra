@@ -13,9 +13,12 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       email: 'test@example.com',
       ...overrides,
     },
-    new UUID(),
-    new Date('2024-01-01T00:00:00.000Z'),
-    new Date('2024-01-01T00:00:00.000Z')
+    {
+      id: new UUID(),
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdBy: new UUID() // TODO: Should come from auth context
+    }
   );
 }
 

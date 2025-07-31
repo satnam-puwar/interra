@@ -12,9 +12,9 @@
     },
     {
       "command": "pnpm test",
-      "name": "run test",
+      "name": "Run Tests",
       "request": "launch",
       "type": "node-terminal"
-    },
+    }
   ]
 }

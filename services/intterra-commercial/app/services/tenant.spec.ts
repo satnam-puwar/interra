@@ -1,64 +1,34 @@
-import { describe, it, beforeEach, expect, vi, type Mock } from 'vitest';
+import type { MockedObject } from 'vitest';
+import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { TenantService } from './tenant';
-import type { Tenant } from '@domain/entities';
+import { Tenant, type TenantAttributes } from '@domain/entities';
 import { User } from '@domain/entities';
-import type { ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { TenantPayload } from '@domain/interfaces/tenant-service';
 
-function createMockTenant(overrides: Partial<Tenant> = {}): Tenant {
-  return {
-    id: new UUID(),
+function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
+  const attributes: TenantAttributes = {
     name: 'Test Tenant',
     contactEmail: 'contact@test.com',
     contactNumber: '+1234567890',
     address: '123 Test St',
     isActive: true,
-    createdBy: 'system',
-    createdAt: new Date('2024-01-01T00:00:00.000Z'),
-    updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-    attributes: {
-      name: 'Test Tenant',
-      contactEmail: 'contact@test.com',
-      contactNumber: '+1234567890',
-      address: '123 Test St',
-      isActive: true,
-      createdBy: 'system'
-    },
     ...overrides,
-  } as Tenant;
+  };
+
+  return new Tenant(
+    attributes,
+    {
+      id: new UUID(),
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdBy: new UUID()
+    }
+  );
 }
 
-interface MockedTenantRepo extends ITenantRepository {
-  add: Mock;
-  getById: Mock;
-  getByName: Mock;
-  update: Mock;
-  enableModuleForTenant: Mock;
-  getTenantModules: Mock;
-  activeModuleById: Mock;
-  deactivateModuleById: Mock;
-  searchTenantsWithModules: Mock;
-}
-
-interface MockedUserRepo extends IUserRepository {
-  add: Mock;
-  getById: Mock;
-  getByAuthId: Mock;
-  getByEmail: Mock;
-  getByUsername: Mock;
-  update: Mock;
-}
-
-interface MockedAuthRepo extends ExternalAuthRepository {
-  createAuthExternalUser: Mock;
-  getAuthUrl: Mock;
-  exchangeCodeForTokens: Mock;
-  decodeIdToken: Mock;
-}
-
-function mockTenantRepo(): MockedTenantRepo {
+function mockTenantRepo(): MockedObject<ITenantRepository> {
   return {
     add: vi.fn(),
     getById: vi.fn(),
@@ -66,13 +36,12 @@ function mockTenantRepo(): MockedTenantRepo {
     update: vi.fn(),
     enableModuleForTenant: vi.fn(),
     getTenantModules: vi.fn(),
-    activeModuleById: vi.fn(),
-    deactivateModuleById: vi.fn(),
+    setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn()
-  } as MockedTenantRepo;
+  };
 }
 
-function mockUserRepo(): MockedUserRepo {
+function mockUserRepo(): MockedObject<IUserRepository> {
   return {
     add: vi.fn(),
     getById: vi.fn(),
@@ -83,19 +52,19 @@ function mockUserRepo(): MockedUserRepo {
   };
 }
 
-function mockExternalAuthRepo(): MockedAuthRepo {
+function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
     createAuthExternalUser: vi.fn(),
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
-  } as MockedAuthRepo;
+  };
 }
 
 describe('TenantService', () => {
-  let tenantRepo: MockedTenantRepo;
-  let userRepo: MockedUserRepo;
-  let externalAuthRepo: MockedAuthRepo;
+  let tenantRepo: MockedObject<ITenantRepository>;
+  let userRepo: MockedObject<IUserRepository>;
+  let externalAuthRepo: MockedObject<IOauth2Repository>;
   let service: TenantService;
 
   beforeEach(() => {
@@ -121,11 +90,13 @@ describe('TenantService', () => {
           mfaEnabled: false,
           isSystemApplicationUser: false,
           isActive: true,
-          createdBy: 'system'
         },
-        new UUID(),
-        new Date(),
-        new Date()
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID() // Representing 'system'
+        }
       );
 
       const payload: TenantPayload = {
@@ -139,7 +110,7 @@ describe('TenantService', () => {
           firstName: 'Admin',
           lastName: 'User'
         },
-        createdBy: 'system'
+        createdBy: new UUID().attributes.value
       };
 
       // Mock repository responses
@@ -167,9 +138,8 @@ describe('TenantService', () => {
 
       tenantRepo.update.mockResolvedValue(activatedTenant);
 
-      const result = await service.activateTenant(inactiveTenant.id.attributes.value);
+      await service.setTenantStatus(inactiveTenant.id.attributes.value, true);
 
-      expect(result.isActive).toBe(true);
       expect(tenantRepo.update).toHaveBeenCalledWith(
         inactiveTenant.id,
         { isActive: true }
@@ -184,9 +154,8 @@ describe('TenantService', () => {
 
       tenantRepo.update.mockResolvedValue(deactivatedTenant);
 
-      const result = await service.deactivateTenant(activeTenant.id.attributes.value);
+      await service.setTenantStatus(activeTenant.id.attributes.value, false);
 
-      expect(result.isActive).toBe(false);
       expect(tenantRepo.update).toHaveBeenCalledWith(
         activeTenant.id,
         { isActive: false }
@@ -202,16 +171,16 @@ describe('TenantService', () => {
         { id: moduleId, name: 'Module 1', description: null, isCoreModule: false, isActive: true }
       ];
 
-      tenantRepo.activeModuleById.mockResolvedValue(undefined);
+      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined);
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
-      const result = await service.activateTenantModule(
+      await service.setTenantModuleStatus(
         tenant.id.attributes.value,
-        moduleId.attributes.value
+        moduleId.attributes.value,
+        true
       );
 
-      expect(result).toEqual(modules);
-      expect(tenantRepo.activeModuleById).toHaveBeenCalledWith(
+      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(
         tenant.id,
         moduleId,
         true
@@ -227,16 +196,16 @@ describe('TenantService', () => {
         { id: moduleId, name: 'Module 1', description: null, isCoreModule: false, isActive: false }
       ];
 
-      tenantRepo.deactivateModuleById.mockResolvedValue(undefined);
+      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined);
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
-      const result = await service.deactivateTenantModule(
+      await service.setTenantModuleStatus(
         tenant.id.attributes.value,
-        moduleId.attributes.value
+        moduleId.attributes.value,
+        false
       );
 
-      expect(result).toEqual(modules);
-      expect(tenantRepo.deactivateModuleById).toHaveBeenCalledWith(
+      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(
         tenant.id,
         moduleId,
         false

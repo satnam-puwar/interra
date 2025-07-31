@@ -8,6 +8,7 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from './pg-user-repo';
 import { NotFoundError } from '@intterra/errors';
 import { CamelCasePlugin } from 'kysely';
+import type { AddUserRequest } from '@domain/interfaces/user-repo';
 
 const systemUserId = new UUID();
 const authId = new UUID();
@@ -27,8 +28,15 @@ function createUserAttributes(overrides: Partial<User['attributes']> = {}): User
     mfaEnabled: false,
     isSystemApplicationUser: false,
     isActive: true,
-    createdBy: systemUserId.attributes.value,
     ...overrides,
+  };
+}
+
+// Helper to create AddUserRequest with createdBy
+function createAddUserRequest(overrides: Partial<User['attributes']> = {}): AddUserRequest {
+  return {
+    ...createUserAttributes(overrides),
+    createdBy: systemUserId,
   };
 }
 
@@ -72,7 +80,7 @@ describe('PgUserRepo', async () => {
 
   describe('add', () => {
     it('should add a new user', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const user = await userRepo.add(userAttrs);
 
       expect(user).toBeInstanceOf(User);
@@ -88,7 +96,7 @@ describe('PgUserRepo', async () => {
     });
 
     it('should set default values for optional fields', async () => {
-      const minimalUserAttrs = {
+      const minimalUserAttrs: AddUserRequest = {
         authId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
         tenantId: tenantId,
         email: 'minimal@example.com',
@@ -100,7 +108,7 @@ describe('PgUserRepo', async () => {
         mfaEnabled: false,
         isSystemApplicationUser: false,
         isActive: true,
-        createdBy: systemUserId.attributes.value
+        createdBy: systemUserId
       };
 
       const user = await userRepo.add(minimalUserAttrs);
@@ -115,7 +123,7 @@ describe('PgUserRepo', async () => {
     });
 
     it('should throw error when adding user with duplicate email', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       await userRepo.add(userAttrs);
 
       await expect(userRepo.add(userAttrs))
@@ -127,7 +135,7 @@ describe('PgUserRepo', async () => {
 
   describe('getById', () => {
     it('should get user by id', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const addedUser = await userRepo.add(userAttrs);
       const foundUser = await userRepo.getById(addedUser.id);
 
@@ -144,7 +152,7 @@ describe('PgUserRepo', async () => {
 
   describe('getByEmail', () => {
     it('should get user by email', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const addedUser = await userRepo.add(userAttrs);
       const foundUser = await userRepo.getByEmail(userAttrs.email);
 
@@ -161,7 +169,7 @@ describe('PgUserRepo', async () => {
 
   describe('getByAuthId', () => {
     it('should get user by auth ID', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const addedUser = await userRepo.add(userAttrs);
       const foundUser = await userRepo.getByAuthId(userAttrs.authId);
 
@@ -175,7 +183,7 @@ describe('PgUserRepo', async () => {
 
   describe('getByUsername', () => {
     it('should get user by username', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const addedUser = await userRepo.add(userAttrs);
       const foundUser = await userRepo.getByUsername(userAttrs.username);
 
@@ -192,7 +200,7 @@ describe('PgUserRepo', async () => {
 
   describe('update', () => {
     it('should update a user', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const addedUser = await userRepo.add(userAttrs);
 
       const updates = {
@@ -214,7 +222,7 @@ describe('PgUserRepo', async () => {
     });
 
     it('should update MFA settings', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const addedUser = await userRepo.add(userAttrs);
 
       const updates = {
@@ -234,7 +242,7 @@ describe('PgUserRepo', async () => {
     });
 
     it('should update system application user status', async () => {
-      const userAttrs = createUserAttributes();
+      const userAttrs = createAddUserRequest();
       const addedUser = await userRepo.add(userAttrs);
 
       const updates = {

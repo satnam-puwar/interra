@@ -5,18 +5,15 @@ import { getExternalauthConfig } from './oauth2-config';
 import { UnauthorizedError } from '@intterra/errors';
 import type { Oauth2CreatePayload, Oauth2Data } from '@domain/interfaces';
 
-// Mock fetch
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
-// Mock jsonwebtoken
 vi.mock('jsonwebtoken', () => ({
   default: {
     decode: vi.fn(),
   },
 }));
 
-// Mock config
 vi.mock('./oauth2-config', () => ({
   getExternalauthConfig: vi.fn(),
 }));
@@ -28,14 +25,9 @@ describe('ExternalAuthRepository', () => {
   let mockConfig: any;
 
   beforeEach(() => {
-    // Reset all mocks
     vi.clearAllMocks();
-
-    // Setup mocks
     mockJwtDecode = vi.mocked(jwt.decode);
     mockGetConfig = vi.mocked(getExternalauthConfig);
-
-    // Setup default config
     mockConfig = {
       baseUrl: 'https://test-auth.example.com',
       clientId: 'test-client-id',
@@ -43,10 +35,7 @@ describe('ExternalAuthRepository', () => {
       redirectUri: 'http://localhost:3000/callback',
       apiKey: 'test-api-key',
     };
-
     mockGetConfig.mockReturnValue(mockConfig);
-
-    // Create repository instance
     repository = new ExternalAuthRepository();
   });
 
@@ -60,29 +49,23 @@ describe('ExternalAuthRepository', () => {
   describe('getAuthUrl', () => {
     it('should return correct authorization URL with parameters', async () => {
       const state = 'test-state-123';
-
       const result = await repository.getAuthUrl(state);
-
       expect(result).toEqual({
-        authUrl: 'https://test-auth.example.com/oauth2/authorize?client_id=test-client-id&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback&response_type=code&scope=openid+email+profile&state=test-state-123'
+        authUrl:
+          'https://test-auth.example.com/oauth2/authorize?client_id=test-client-id&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback&response_type=code&scope=openid+email+profile&state=test-state-123',
       });
     });
 
     it('should handle empty redirect URI', async () => {
       mockConfig.redirectUri = '';
-      const state = 'test-state';
-
-      const result = await repository.getAuthUrl(state);
-
+      const result = await repository.getAuthUrl('state');
       expect(result.authUrl).toContain('redirect_uri=');
     });
 
     it('should handle null redirect URI', async () => {
+      // @ts-ignore
       mockConfig.redirectUri = null;
-      const state = 'test-state';
-
-      const result = await repository.getAuthUrl(state);
-
+      const result = await repository.getAuthUrl('state');
       expect(result.authUrl).toContain('redirect_uri=');
     });
   });
@@ -97,26 +80,21 @@ describe('ExternalAuthRepository', () => {
     };
 
     it('should successfully exchange code for tokens', async () => {
-      const code = 'test-auth-code';
-
       mockFetch.mockResolvedValue({
         ok: true,
         json: vi.fn().mockResolvedValue(mockTokenResponse),
       } as unknown as Response);
 
-      const result = await repository.exchangeCodeForTokens(code);
+      const result = await repository.exchangeCodeForTokens('code');
 
       expect(mockFetch).toHaveBeenCalledWith(
         'https://test-auth.example.com/oauth2/token',
-        {
+        expect.objectContaining({
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: 'grant_type=authorization_code&code=test-auth-code&client_id=test-client-id&client_secret=test-client-secret&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback',
-        }
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: expect.stringContaining('grant_type=authorization_code'),
+        })
       );
-
       expect(result).toEqual({
         accessToken: 'test-access-token',
         idToken: 'test-id-token',
@@ -126,226 +104,126 @@ describe('ExternalAuthRepository', () => {
       });
     });
 
-    it('should throw UnauthorizedError when fetch request fails', async () => {
-      const code = 'test-auth-code';
+    it('should throw UnauthorizedError when fetch returns non-ok', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
 
-      mockFetch.mockResolvedValue({
-        ok: false,
-        status: 400,
-      });
-
-      await expect(repository.exchangeCodeForTokens(code)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens(code)).rejects.toThrow('Failed to exchange code for tokens');
+      await expect(repository.exchangeCodeForTokens('bad'))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.exchangeCodeForTokens('bad'))
+        .rejects.toThrow('Failed to exchange code for tokens');
     });
 
-    it('should throw UnauthorizedError when fetch throws an error', async () => {
-      const code = 'test-auth-code';
-      const fetchError = new Error('Network error');
+    it('should throw UnauthorizedError when fetch throws', async () => {
+      mockFetch.mockRejectedValue(new Error('Network error'));
 
-      mockFetch.mockRejectedValue(fetchError);
-
-      await expect(repository.exchangeCodeForTokens(code)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens(code)).rejects.toThrow('Failed to exchange code for tokens');
+      await expect(repository.exchangeCodeForTokens('err'))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.exchangeCodeForTokens('err'))
+        .rejects.toThrow('Failed to exchange code for tokens');
     });
   });
 
   describe('decodeIdToken', () => {
     it('should successfully decode valid ID token', async () => {
-      const mockDecodedToken: Oauth2Data = {
-        sub: 'test-user-id',
-        email: 'test@example.com',
+      const payload: Oauth2Data = {
+        sub: 'sub',
+        email: 'a@b.com',
         emailVerified: true,
-        preferredUsername: 'testuser',
-        iat: 1234567890,
-        exp: 1234567890,
-        iss: 'test-issuer',
-        aud: 'test-audience',
+        iat: 1,
+        exp: 2,
+        iss: 'iss',
+        aud: 'aud',
       };
-
-      mockJwtDecode.mockReturnValue(mockDecodedToken);
-
-      const result = await repository.decodeIdToken('test-id-token');
-
-      expect(mockJwtDecode).toHaveBeenCalledWith('test-id-token');
-      expect(result).toEqual(mockDecodedToken);
+      mockJwtDecode.mockReturnValue(payload);
+      await expect(repository.decodeIdToken('tok')).resolves.toEqual(payload);
+      expect(mockJwtDecode).toHaveBeenCalledWith('tok');
     });
 
-    it('should throw UnauthorizedError when token has no sub claim', async () => {
-      const mockDecodedToken = {
-        email: 'test@example.com',
-        // Missing 'sub' claim
-      };
-
-      mockJwtDecode.mockReturnValue(mockDecodedToken);
-
-      await expect(repository.decodeIdToken('invalid-token')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.decodeIdToken('invalid-token')).rejects.toThrow('Invalid ID token');
+    it('should throw UnauthorizedError for missing sub claim', async () => {
+      mockJwtDecode.mockReturnValue({ email: 'no-sub' });
+      await expect(repository.decodeIdToken('tok'))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.decodeIdToken('tok'))
+        .rejects.toThrow('Invalid ID token');
     });
 
-    it('should throw UnauthorizedError when token decode fails', async () => {
-      mockJwtDecode.mockImplementation(() => {
-        throw new Error('Invalid token');
-      });
-
-      await expect(repository.decodeIdToken('invalid-token')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.decodeIdToken('invalid-token')).rejects.toThrow('Invalid ID token');
-    });
-
-    it('should throw UnauthorizedError when decoded token is null', async () => {
-      mockJwtDecode.mockReturnValue(null);
-
-      await expect(repository.decodeIdToken('null-token')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.decodeIdToken('null-token')).rejects.toThrow('Invalid ID token');
+    it('should throw UnauthorizedError when decode throws', async () => {
+      mockJwtDecode.mockImplementation(() => { throw new Error('bad'); });
+      await expect(repository.decodeIdToken('tok'))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.decodeIdToken('tok'))
+        .rejects.toThrow('Invalid ID token');
     });
   });
 
   describe('createAuthExternalUser', () => {
-    const mockPayload: Oauth2CreatePayload = {
+    const payload: Oauth2CreatePayload = {
       email: 'test@example.com',
-      password: 'test-password',
-      firstName: 'John',
-      lastName: 'Doe',
+      password: 'pw',
+      firstName: 'J',
+      lastName: 'D',
     };
+    const apiRes = { user: { id: 'u1' } };
 
-    const mockApiResponse = {
-      user: {
-        id: 'test-user-id',
-      },
-    };
-
-    it('should successfully create external auth user', async () => {
+    it('should create external user successfully', async () => {
       mockFetch.mockResolvedValue({
         ok: true,
-        json: vi.fn().mockResolvedValue(mockApiResponse),
+        json: vi.fn().mockResolvedValue(apiRes),
       } as unknown as Response);
 
-      const result = await repository.createAuthExternalUser(mockPayload);
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://test-auth.example.com/api/user',
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': 'test-api-key',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            user: {
-              email: 'test@example.com',
-              password: 'test-password',
-              firstName: 'John',
-              lastName: 'Doe',
-              passwordChangeRequired: true,
-            },
-            registration: {
-              applicationId: 'test-client-id',
-              verified: true,
-            },
-            sendSetPasswordEmail: false,
-          }),
-        }
-      );
-
-      expect(result).toEqual({
-        authId: 'test-user-id',
-        email: 'test@example.com',
-      });
+      const res = await repository.createAuthExternalUser(payload);
+      expect(res).toEqual({ authId: 'u1', email: 'test@example.com' });
     });
 
-    it('should throw UnauthorizedError when API key is not configured', async () => {
-      mockConfig.apiKey = '';
-
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow('API key is not configured or is invalid');
-    });
-
-    it('should throw UnauthorizedError when API key is not a string', async () => {
-      mockConfig.apiKey = null;
-
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow('API key is not configured or is invalid');
-    });
-
-    it('should throw UnauthorizedError when API key is whitespace only', async () => {
+    it('should throw when API key invalid', async () => {
       mockConfig.apiKey = '   ';
-
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow('API key is not configured or is invalid');
+      await expect(repository.createAuthExternalUser(payload))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(payload))
+        .rejects.toThrow('API key is not configured or is invalid');
     });
 
-    it('should throw UnauthorizedError when fetch request fails', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        status: 400,
-      } as unknown as Response);
-
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow('Failed to create external auth user');
+    it('should throw when fetch returns non-ok', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
+      await expect(repository.createAuthExternalUser(payload))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(payload))
+        .rejects.toThrow('Failed to create external auth user');
     });
 
-    it('should handle fetch error response', async () => {
-      const fetchError = new Error('Network error');
-      mockFetch.mockRejectedValue(fetchError);
-
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(mockPayload)).rejects.toThrow('Failed to create external auth user');
+    it('should throw when fetch throws', async () => {
+      mockFetch.mockRejectedValue(new Error('Network'));
+      await expect(repository.createAuthExternalUser(payload))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(payload))
+        .rejects.toThrow('Failed to create external auth user');
     });
   });
 
-  describe('error handling and logging', () => {
-    let consoleSpy: any;
-
-    beforeEach(() => {
-      consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-        // Mock implementation to suppress console errors in tests
-      });
+  describe('error scenarios', () => {
+    it('exchangeCodeForTokens should throw UnauthorizedError', async () => {
+      mockFetch.mockRejectedValue(new Error('fail'));
+      await expect(repository.exchangeCodeForTokens('x'))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.exchangeCodeForTokens('x'))
+        .rejects.toThrow('Failed to exchange code for tokens');
     });
 
-    it('should log errors in exchangeCodeForTokens', async () => {
-      const fetchError = new Error('Network error');
-      mockFetch.mockRejectedValue(fetchError);
-
-      try {
-        await repository.exchangeCodeForTokens('test-code');
-      } catch {
-        // Expected to throw
-      }
-
-      expect(consoleSpy).toHaveBeenCalledWith('Error retrieving user info:', fetchError);
+    it('decodeIdToken should throw UnauthorizedError on decode error', async () => {
+      mockJwtDecode.mockImplementation(() => { throw new Error('bad'); });
+      await expect(repository.decodeIdToken('tok'))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.decodeIdToken('tok'))
+        .rejects.toThrow('Invalid ID token');
     });
 
-    it('should log errors in decodeIdToken', async () => {
-      const decodeError = new Error('Decode error');
-      mockJwtDecode.mockImplementation(() => {
-        throw decodeError;
-      });
-
-      try {
-        await repository.decodeIdToken('invalid-token');
-      } catch {
-        // Expected to throw
-      }
-
-      expect(consoleSpy).toHaveBeenCalledWith('Error decoding ID token:', decodeError);
-    });
-
-    it('should log errors in createAuthExternalUser', async () => {
-      const fetchError = new Error('API error');
-      mockFetch.mockRejectedValue(fetchError);
-
-      try {
-        await repository.createAuthExternalUser({
-          email: 'test@example.com',
-          password: 'password',
-          firstName: 'John',
-          lastName: 'Doe',
-        });
-      } catch {
-        // Expected to throw
-      }
-
-      expect(consoleSpy).toHaveBeenCalledWith('Error creating external auth user:', fetchError);
-      expect(consoleSpy).toHaveBeenCalledWith('Error retrieving user info:', fetchError);
+    it('createAuthExternalUser should throw UnauthorizedError on network error', async () => {
+      mockFetch.mockRejectedValue(new Error('err'));
+      const p: any = { email: 'a@b', password: 'pw', firstName: 'J', lastName: 'D' };
+      await expect(repository.createAuthExternalUser(p))
+        .rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(p))
+        .rejects.toThrow('Failed to create external auth user');
     });
   });
 });

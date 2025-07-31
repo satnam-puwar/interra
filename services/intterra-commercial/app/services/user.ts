@@ -14,6 +14,7 @@ export class UserService implements IUserService {
       ...payload,
       authId: new UUID(payload.authId),
       tenantId: new UUID(payload.tenantId),
+      createdBy: new UUID(payload.createdBy)
     });
   }
 
@@ -31,15 +32,8 @@ export class UserService implements IUserService {
     return this.userRepo.update(uuid, updates);
   }
 
-  async activateUser(id: string): Promise<User> {
+  async setUserStatus(id: string, status: boolean): Promise<User> {
     const uuid = new UUID(id);
-
-    return this.userRepo.update(uuid, { isActive: true });
-  }
-
-  async deactivateUser(id: string): Promise<User> {
-    const uuid = new UUID(id);
-
-    return this.userRepo.update(uuid, { isActive: false });
+    return this.userRepo.update(uuid, { isActive: status });
   }
 }

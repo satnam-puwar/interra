@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS "identity"."tenants" (
     contact_number TEXT,
     "address" TEXT,
     is_active BOOLEAN DEFAULT TRUE,
-    created_by TEXT,
+    created_by UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
