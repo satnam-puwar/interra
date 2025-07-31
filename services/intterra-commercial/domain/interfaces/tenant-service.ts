@@ -3,23 +3,22 @@ import type { TenantDTO } from '@app/dtos/tenant';
 import type {
   TenantWithModulesDTO
 } from '@app/dtos';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
 
 export interface TenantPayload {
-  tenantName: string;
+  name: string;
   contactEmail: string;
+  contactNumber?: string;
   modules: string[];
   address?: string;
-  phoneNumber?: string;
-  defaultRegion?: string;
-  storageLocation?: string;
-  initialAdmin?: {
+  initialAdmin: {
     email: string;
     temporaryPassword: string;
-    userName: string;
-    firstName?: string;
-    lastName?: string;
+    username: string;
+    firstName: string;
+    lastName: string;
   };
   createdBy: string
 }
@@ -29,35 +28,32 @@ export type UpdateTenantPayload = Partial<TenantAttributes>;
 export interface ITenantService {
   createTenant(payload: TenantPayload): Promise<TenantDTO>;
   getTenantById(id: string): Promise<Tenant | null>;
-  updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
+  updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   activateTenant(id: string): Promise<Tenant>;
   deactivateTenant(id: string): Promise<Tenant>;
-  activateTenantModule(tenantId: string, moduleId:string): Promise<
+  activateTenantModule(tenantId: string, moduleId: string): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;
-  deactivateTenantModule(tenantId: string, moduleId:string): Promise<
+  deactivateTenantModule(tenantId: string, moduleId: string): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;
-  getModulesForTenant(
+  getTenantModules(
     tenantId: string
   ): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;

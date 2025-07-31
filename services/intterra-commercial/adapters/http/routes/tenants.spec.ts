@@ -1,0 +1,644 @@
+import { describe, it, beforeEach, expect, vi } from 'vitest';
+import tenantRoutes from './tenants';
+import type { FastifyInstance } from 'fastify';
+import { Tenant } from '@domain/entities/tenant';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { ITenantService, IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import jwt from 'jsonwebtoken';
+import { globalAuthMiddleware, type AppTokenPayload } from '@intterra/http';
+
+const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
+
+// Helper to create a mock tenant
+function createMockTenant(overrides: Partial<Tenant['attributes']> = {}): Tenant {
+  return new Tenant(
+    {
+      name: 'Test Tenant',
+      contactEmail: 'admin@testtenant.com',
+      contactNumber: '+1234567890',
+      address: '123 Test Street',
+      isActive: true,
+      createdBy: 'system',
+      ...overrides,
+    },
+    new UUID(),
+    new Date('2024-01-01T00:00:00.000Z'),
+    new Date('2024-01-01T00:00:00.000Z')
+  );
+}
+
+
+function tenantToJsonResponse(tenant: Tenant): any {
+  return {
+    id: {
+      attributes: {
+        value: tenant.id.attributes.value
+      }
+    },
+    attributes: {
+      name: tenant.attributes.name,
+      contactEmail: tenant.attributes.contactEmail,
+      contactNumber: tenant.attributes.contactNumber,
+      address: tenant.attributes.address,
+      isActive: tenant.attributes.isActive,
+      createdBy: tenant.attributes.createdBy
+    },
+    createdAt: tenant.createdAt.toISOString(),
+    updatedAt: tenant.updatedAt.toISOString()
+  };
+}
+
+function createMockUserPayload(): AppTokenPayload {
+  return {
+    sessionId: 'test-session',
+    userId: new UUID().attributes.value,
+    externalAuthUserId: 'external-id',
+    isSystemApplicationUser: false,
+    iat: Math.floor(Date.now() / 1000)
+  };
+}
+
+function generateAuthToken(userId: string): string {
+  return jwt.sign(
+    {
+      sessionId: 'test-session',
+      userId: { attributes: { value: userId } },
+      externalAuthUserId: 'external-id',
+      isSystemApplicationUser: false,
+      iat: Math.floor(Date.now() / 1000)
+    },
+    jwtSecret
+  );
+}
+
+interface MockTenantService extends ITenantService {
+  createTenant: ReturnType<typeof vi.fn>;
+  getTenantById: ReturnType<typeof vi.fn>;
+  updateTenant: ReturnType<typeof vi.fn>;
+  activateTenant: ReturnType<typeof vi.fn>;
+  deactivateTenant: ReturnType<typeof vi.fn>;
+  activateTenantModule: ReturnType<typeof vi.fn>;
+  deactivateTenantModule: ReturnType<typeof vi.fn>;
+  getTenantModules: ReturnType<typeof vi.fn>;
+  searchTenantsWithModules: ReturnType<typeof vi.fn>;
+}
+
+// Helper to create a Fastify instance with mocked services
+function buildFastifyWithTenantService(tenantService: MockTenantService,
+  userPayload: AppTokenPayload): FastifyInstance {
+  const fastify = buildFastifyTestServer();
+  const mockUserService: IUserService = {
+    createUser: vi.fn(),
+    getUserById: vi.fn(),
+    getUserByEmail: vi.fn(),
+    updateUser: vi.fn(),
+    activateUser: vi.fn(),
+    deactivateUser: vi.fn(),
+  };
+  const mockExternalUserService: IOauth2Service = {
+    externalAuthUrl: vi.fn(),
+    handleCallback: vi.fn(),
+    externalAuthUserCreate: vi.fn()
+  };
+  const mockExternalAuthRepo: IOauth2Repository = {
+    getAuthUrl: vi.fn(),
+    exchangeCodeForTokens: vi.fn(),
+    decodeIdToken: vi.fn(),
+    createAuthExternalUser: vi.fn()
+  };
+
+  fastify.decorate('diContainer', {
+    tenantService,
+    userService: mockUserService,
+    externalUserService: mockExternalUserService,
+    externalAuthRepo: mockExternalAuthRepo,
+  });
+  fastify.decorateRequest('diContainer', {
+    getter: () => ({
+      tenantService,
+      userService: mockUserService,
+      externalUserService: mockExternalUserService,
+      externalAuthRepo: mockExternalAuthRepo,
+    })
+  });
+  fastify.decorateRequest('userPayload', {
+    getter: () => userPayload,
+  });
+  fastify.register(tenantRoutes);
+  return fastify;
+}
+
+function buildFastifyWithAuthMiddleware(): FastifyInstance {
+  const fastify = buildFastifyTestServer();
+  const mockTenantService: MockTenantService = {
+    createTenant: vi.fn(),
+    getTenantById: vi.fn(),
+    updateTenant: vi.fn(),
+    activateTenant: vi.fn(),
+    deactivateTenant: vi.fn(),
+    activateTenantModule: vi.fn(),
+    deactivateTenantModule: vi.fn(),
+    getTenantModules: vi.fn(),
+    searchTenantsWithModules: vi.fn(),
+  };
+
+  const mockUserService: IUserService = {
+    createUser: vi.fn(),
+    getUserById: vi.fn(),
+    getUserByEmail: vi.fn(),
+    updateUser: vi.fn(),
+    activateUser: vi.fn(),
+    deactivateUser: vi.fn(),
+  };
+  const mockExternalUserService: IOauth2Service = {
+    externalAuthUrl: vi.fn(),
+    handleCallback: vi.fn(),
+    externalAuthUserCreate: vi.fn()
+  };
+  const mockExternalAuthRepo: IOauth2Repository = {
+    getAuthUrl: vi.fn(),
+    exchangeCodeForTokens: vi.fn(),
+    decodeIdToken: vi.fn(),
+    createAuthExternalUser: vi.fn()
+  };
+
+  fastify.decorateRequest('userPayload', undefined);
+
+  fastify.decorate('diContainer', {
+    tenantService: mockTenantService,
+    userService: mockUserService,
+    externalUserService: mockExternalUserService,
+    externalAuthRepo: mockExternalAuthRepo,
+  });
+  fastify.decorateRequest('diContainer', {
+    getter: () => ({
+      tenantService: mockTenantService,
+      userService: mockUserService,
+      externalUserService: mockExternalUserService,
+      externalAuthRepo: mockExternalAuthRepo,
+    })
+  });
+
+  fastify.addHook('onRequest', globalAuthMiddleware);
+  fastify.register(tenantRoutes);
+  return fastify;
+}
+
+describe('tenant routes', () => {
+  let tenantService: MockTenantService;
+  let fastify: FastifyInstance;
+  let userPayload: AppTokenPayload;
+
+  beforeEach(async () => {
+    tenantService = {
+      createTenant: vi.fn(),
+      getTenantById: vi.fn(),
+      updateTenant: vi.fn(),
+      activateTenant: vi.fn(),
+      deactivateTenant: vi.fn(),
+      activateTenantModule: vi.fn(),
+      deactivateTenantModule: vi.fn(),
+      getTenantModules: vi.fn(),
+      searchTenantsWithModules: vi.fn(),
+    };
+
+    userPayload = createMockUserPayload();
+    fastify = buildFastifyWithTenantService(tenantService, userPayload);
+    await fastify.ready();
+  });
+
+  describe('POST /', () => {
+    it('creates a tenant successfully', async () => {
+      const mockTenantDTO = {
+        id: new UUID().attributes.value,
+        name: 'Test Tenant',
+        contactEmail: 'admin@testtenant.com',
+        isActive: true
+      };
+
+      tenantService.createTenant.mockResolvedValue(mockTenantDTO);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        name: 'Test Tenant',
+        contactEmail: 'admin@testtenant.com',
+        address: '123 Test Street',
+        contactNumber: '+1234567890',
+        modules: ['module1', 'module2'],
+        initialAdmin: {
+          email: 'admin@testtenant.com',
+          temporaryPassword: 'tempPass123',
+          username: 'admin',
+          firstName: 'Admin',
+          lastName: 'User'
+        }
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(tenantService.createTenant).toHaveBeenCalledTimes(1);
+
+      const [[callArgs]] = tenantService.createTenant.mock.calls;
+      expect(callArgs).toEqual(
+        expect.objectContaining({
+          name: 'Test Tenant',
+          contactEmail: 'admin@testtenant.com',
+          address: '123 Test Street',
+          contactNumber: '+1234567890',
+          modules: ['module1', 'module2'],
+          initialAdmin: expect.objectContaining({
+            email: 'admin@testtenant.com',
+            username: 'admin',
+            firstName: 'Admin',
+            lastName: 'User'
+          }),
+          createdBy: userId
+        })
+      );
+    });
+
+    it('creates a tenant without optional fields', async () => {
+      const mockTenantDTO = {
+        id: new UUID().attributes.value,
+        name: 'Minimal Tenant',
+        contactEmail: 'contact@minimal.com',
+        isActive: true
+      };
+
+      tenantService.createTenant.mockResolvedValue(mockTenantDTO);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        name: 'Minimal Tenant',
+        contactEmail: 'contact@minimal.com',
+        modules: [],
+        initialAdmin: {
+          email: 'admin@minimal.com',
+          temporaryPassword: 'tempPass123',
+          username: 'admin',
+          firstName: 'Admin',
+          lastName: 'User'
+        }
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(tenantService.createTenant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Minimal Tenant',
+          contactEmail: 'contact@minimal.com',
+          modules: [],
+          createdBy: userId,
+          initialAdmin: expect.objectContaining({
+            email: 'admin@minimal.com',
+            username: 'admin',
+            firstName: 'Admin',
+            lastName: 'User'
+          })
+        })
+      );
+    });
+
+    it('returns 401 without authentication', async () => {
+      const testFastify = buildFastifyWithAuthMiddleware();
+      await testFastify.ready();
+
+      const payload = {
+        name: 'Test Tenant',
+        contactEmail: 'admin@testtenant.com',
+        modules: []
+      };
+
+      const res = await testFastify.inject({
+        method: 'POST',
+        url: '/',
+        payload
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(JSON.parse(res.body).message).toMatch(/authorization header is missing/i);
+    });
+
+    it('validates required fields', async () => {
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const invalidPayload = {
+        name: 'Test Tenant'
+        // Missing contactEmail and modules
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload: invalidPayload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('validates email format for contactEmail', async () => {
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        name: 'Test Tenant',
+        contactEmail: 'invalid-email',
+        modules: []
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('validates email format for initialAdmin email', async () => {
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        name: 'Test Tenant',
+        contactEmail: 'contact@test.com',
+        modules: [],
+        initialAdmin: {
+          email: 'invalid-email',
+          temporaryPassword: 'tempPass123',
+          userName: 'admin'
+        }
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+  });
+
+  describe('GET /:tenantId', () => {
+    it('returns a tenant by id', async () => {
+      const tenant = createMockTenant();
+      tenantService.getTenantById.mockResolvedValue(tenant);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenant.id.attributes.value}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantById).toHaveBeenCalledWith(tenant.id.attributes.value);
+      expect(JSON.parse(res.body)).toEqual(tenantToJsonResponse(tenant));
+    });
+
+    it('returns 404 if tenant not found', async () => {
+      tenantService.getTenantById.mockResolvedValue(null);
+      const tenantId = new UUID().attributes.value;
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(JSON.parse(res.body).message).toMatch(/not found/i);
+    });
+  });
+
+  describe('GET /:tenantId/modules', () => {
+    it('returns modules for a tenant', async () => {
+      const tenantId = new UUID().attributes.value;
+      const mockModules = [
+        {
+          id: 'module1',
+          name: 'Module 1',
+          description: 'First module',
+          isCoreModule: true,
+          isActive: true
+        },
+        {
+          id: 'module2',
+          name: 'Module 2',
+          description: 'Second module',
+          isCoreModule: false,
+          isActive: false
+        }
+      ];
+
+      tenantService.getTenantModules.mockResolvedValue(mockModules);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}/modules`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantModules).toHaveBeenCalledWith(tenantId);
+      expect(JSON.parse(res.body)).toEqual(mockModules);
+    });
+  });
+
+  describe('PUT /:tenantId/activate', () => {
+    it('activates a tenant', async () => {
+      const tenant = createMockTenant({ isActive: true });
+      tenantService.activateTenant.mockResolvedValue(tenant);
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${tenant.id.attributes.value}/activate`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.activateTenant).toHaveBeenCalledWith(tenant.id.attributes.value);
+      expect(JSON.parse(res.body)).toEqual(tenantToJsonResponse(tenant));
+    });
+  });
+
+  describe('PUT /:tenantId/deactivate', () => {
+    it('deactivates a tenant', async () => {
+      const tenant = createMockTenant({ isActive: false });
+      tenantService.deactivateTenant.mockResolvedValue(tenant);
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${tenant.id.attributes.value}/deactivate`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.deactivateTenant).toHaveBeenCalledWith(tenant.id.attributes.value);
+      expect(JSON.parse(res.body)).toEqual(tenantToJsonResponse(tenant));
+    });
+  });
+
+  describe('PUT /:tenantId/activate/:moduleId', () => {
+    it('activates a tenant module', async () => {
+      const tenantId = new UUID().attributes.value;
+      const moduleId = new UUID().attributes.value;
+      const mockModules = [
+        {
+          id: moduleId,
+          name: 'Module 1',
+          description: 'First module',
+          isActive: true
+        }
+      ];
+
+      tenantService.activateTenantModule.mockResolvedValue(mockModules);
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${tenantId}/activate/${moduleId}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.activateTenantModule).toHaveBeenCalledWith(tenantId, moduleId);
+      expect(JSON.parse(res.body)).toEqual(mockModules);
+    });
+  });
+
+  describe('PUT /:tenantId/deactivate/:moduleId', () => {
+    it('deactivates a tenant module', async () => {
+      const tenantId = new UUID().attributes.value;
+      const moduleId = new UUID().attributes.value;
+      const mockModules = [
+        {
+          id: moduleId,
+          name: 'Module 1',
+          description: 'First module',
+          isCoreModule: true,
+          isActive: false
+        }
+      ];
+
+      tenantService.deactivateTenantModule.mockResolvedValue(mockModules);
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${tenantId}/deactivate/${moduleId}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.deactivateTenantModule).toHaveBeenCalledWith(tenantId, moduleId);
+      expect(JSON.parse(res.body)).toEqual(mockModules);
+    });
+  });
+
+  describe('GET /', () => {
+    it('returns all tenants with modules when no search query provided', async () => {
+      const mockTenants = [
+        {
+          tenantId: new UUID().attributes.value,
+          name: 'Tenant 1',
+          modules: [
+            {
+              moduleId: 'module1',
+              name: 'Module 1',
+              description: 'First module',
+              isCoreModule: true,
+              isActive: true
+            }
+          ]
+        },
+        {
+          tenantId: new UUID().attributes.value,
+          name: 'Tenant 2',
+          modules: [
+            {
+              moduleId: 'module2',
+              name: 'Module 2',
+              description: 'Second module',
+              isCoreModule: false,
+              isActive: false
+            }
+          ]
+        }
+      ];
+
+      tenantService.searchTenantsWithModules.mockResolvedValue(mockTenants);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.searchTenantsWithModules).toHaveBeenCalledWith('');
+      expect(JSON.parse(res.body)).toEqual(mockTenants);
+    });
+
+    it('returns filtered tenants when search query provided', async () => {
+      const searchQuery = 'test';
+      const mockTenants = [
+        {
+          tenantId: new UUID().attributes.value,
+          name: 'Test Tenant',
+          modules: []
+        }
+      ];
+
+      tenantService.searchTenantsWithModules.mockResolvedValue(mockTenants);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/?search=${searchQuery}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.searchTenantsWithModules).toHaveBeenCalledWith(searchQuery);
+      expect(JSON.parse(res.body)).toEqual(mockTenants);
+    });
+
+    it('handles empty search results', async () => {
+      tenantService.searchTenantsWithModules.mockResolvedValue([]);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/?search=nonexistent',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual([]);
+    });
+  });
+});

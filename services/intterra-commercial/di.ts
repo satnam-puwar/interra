@@ -1,6 +1,7 @@
+/* v8 ignore start */
 // Import necessary types and services
 import type { IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
-import { ExternalAuthUserService } from '@app/services/oauth2-service';
+import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
 import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
@@ -48,7 +49,7 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
 
   // Test database connection
   try {
-    await db.selectFrom('user').selectAll().limit(1).execute();
+    await db.selectFrom('identity.users').selectAll().limit(1).execute();
     console.log('✅ Database connection successful');
   } catch (error) {
     console.error('❌ Database connection failed:', error);
@@ -65,8 +66,8 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
   // Initialize the authentication service and user service.
 
   const externalAuthRepository = new ExternalAuthRepository();
-  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo,);
-  const userService = new UserService(userRepo, externalAuthRepository);
+  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
+  const userService = new UserService(userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository);
 
 

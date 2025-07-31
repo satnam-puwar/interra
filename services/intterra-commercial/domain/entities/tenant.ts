@@ -1,12 +1,10 @@
 import { Entity } from '@intterra/shared-domain/entities';
 
 export interface TenantAttributes {
-  tenantName: string;
+  name: string;
   contactEmail: string | null;
+  contactNumber: string | null;
   address: string | null;
-  phoneNumber: string | null;
-  defaultRegion: string | null;
-  storageLocation: string | null;
   isActive: boolean;
   createdBy: string | null;
 }
@@ -14,8 +12,8 @@ export interface TenantAttributes {
 
 export class Tenant extends Entity<TenantAttributes> {
 
-  get tenantName(): string {
-    return this.attributes.tenantName;
+  get name(): string {
+    return this.attributes.name;
   }
 
   get contactEmail(): string | null {
@@ -26,16 +24,8 @@ export class Tenant extends Entity<TenantAttributes> {
     return this.attributes.address;
   }
 
-  get phoneNumber(): string | null {
-    return this.attributes.phoneNumber;
-  }
-
-  get defaultRegion(): string | null {
-    return this.attributes.defaultRegion;
-  }
-
-  get storageLocation(): string | null {
-    return this.attributes.storageLocation;
+  get contactNumber(): string | null {
+    return this.attributes.contactNumber;
   }
 
   get isActive(): boolean {
@@ -51,7 +41,7 @@ export class Tenant extends Entity<TenantAttributes> {
   }
 
   renameTenant(newName: string): void {
-    this.attributes.tenantName = newName;
+    this.attributes.name = newName;
   }
 
   updateContactDetails(
@@ -60,15 +50,7 @@ export class Tenant extends Entity<TenantAttributes> {
     address: string | null
   ): void {
     this.attributes.contactEmail = contactEmail;
-    this.attributes.phoneNumber = phoneNumber;
+    this.attributes.contactNumber = phoneNumber;
     this.attributes.address = address;
-  }
-
-  updateRegionAndStorage(
-    defaultRegion: string | null,
-    storageLocation: string | null
-  ): void {
-    this.attributes.defaultRegion = defaultRegion;
-    this.attributes.storageLocation = storageLocation;
   }
 }

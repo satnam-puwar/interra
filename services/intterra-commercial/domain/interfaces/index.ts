@@ -1,3 +1,4 @@
+/* v8 ignore start */
 export type * from './oauth2-repo';
 export type * from './oauth2-service';
 export type * from './user-service';

@@ -1,9 +1,8 @@
-import axios from 'axios';
-import type {ExternalauthConfig} from './oauth2-config';
+import type { ExternalauthConfig } from './oauth2-config';
 import { getExternalauthConfig } from './oauth2-config';
-import type { IOauth2Repository, AuthUrlResponse, Oauth2Data, ExchangeCodeResponse, Oauth2CreatePayload, Oauth2CreateResponse} from '@domain/interfaces';
+import type { IOauth2Repository, AuthUrlResponse, Oauth2Data, ExchangeCodeResponse, Oauth2CreatePayload, Oauth2CreateResponse } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
-import { CommonError } from '@intterra/errors';
+import { UnauthorizedError } from '@intterra/errors';
 
 export class ExternalAuthRepository implements IOauth2Repository {
   private readonly config: ExternalauthConfig;
@@ -12,9 +11,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     this.config = getExternalauthConfig();
   }
 
-
-
-  async getAuthUrl(state :any): Promise<AuthUrlResponse> {
+  async getAuthUrl(state: any): Promise<AuthUrlResponse> {
     try {
 
       const params = new URLSearchParams({
@@ -25,43 +22,51 @@ export class ExternalAuthRepository implements IOauth2Repository {
         state: state
       });
 
-      return Promise.resolve({ authUrl: `${this.config.baseUrl}/oauth2/authorize?${params.toString()}`});
+      return Promise.resolve({ authUrl: `${this.config.baseUrl}/oauth2/authorize?${params.toString()}` });
 
     } catch (error) {
       console.error('Error retrieving user info:', error);
-      throw new CommonError(` Not found`, 404);
+      throw new UnauthorizedError('Failed to retrieve authorization URL');
     }
   }
 
   async exchangeCodeForTokens(code: any): Promise<ExchangeCodeResponse> {
     try {
+      const body = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        client_id: this.config.clientId,
+        client_secret: this.config.clientSecret,
+        redirect_uri: this.config.redirectUri ?? '',
+      });
 
-      const response = await axios.post(
+      const response = await fetch(
         `${this.config.baseUrl}/oauth2/token`,
         {
-          grant_type: 'authorization_code',
-          code,
-          client_id: this.config.clientId,
-          client_secret: this.config.clientSecret,
-          redirect_uri: this.config.redirectUri,
-        },
-        {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
+          body: body.toString(),
         }
       );
 
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
       return {
-        accessToken: response.data.access_token,
-        idToken: response.data.id_token,
-        scope: response.data.scope,
-        userId: response.data.userId,
-        tokenType: response.data.token_type
+        accessToken: data.access_token,
+        idToken: data.id_token,
+        scope: data.scope,
+        userId: data.userId,
+        tokenType: data.token_type
       };
     } catch (error) {
       console.error('Error retrieving user info:', error);
-      throw new CommonError(`UserId not found`, 404);
+      throw new UnauthorizedError('Failed to exchange code for tokens');
     }
   }
 
@@ -72,20 +77,19 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const decoded = jwt.decode(idToken) as Oauth2Data;
 
       if (!decoded?.sub) {
-        // throw new Error('Invalid ID token');
-        throw new CommonError(`Invalid ID token`, 401);
+        throw new UnauthorizedError('Invalid ID token: missing subject (sub) claim');
       }
 
       return Promise.resolve(decoded);
     } catch (error) {
       console.error('Error decoding ID token:', error);
-      throw new CommonError(`Invalid ID token`, 401);
+      throw new UnauthorizedError('Invalid ID token');
     }
   }
 
-  async createAuthExternalUser(payload :Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
+  async createAuthExternalUser(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
     if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new CommonError(`ExternalAuth API key is not configured`, 401);
+      throw new UnauthorizedError('API key is not configured or is invalid');
     }
     try {
 
@@ -104,26 +108,29 @@ export class ExternalAuthRepository implements IOauth2Repository {
         sendSetPasswordEmail: false,
       };
 
-      const response = await axios(`${this.config.baseUrl}/api/user`, {
+      const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
           'Authorization': this.config.apiKey,
+          'Content-Type': 'application/json',
         },
-        data: userData,
+        body: JSON.stringify(userData),
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
       return {
-        authId: response.data.user.id,
+        authId: data.user.id,
         email: payload.email
       };
     } catch (error) {
       console.error('Error creating external auth user:', error);
       console.error('Error retrieving user info:', error);
-      throw new CommonError(`Failed to retrieve user information`, 404);
-
+      throw new UnauthorizedError('Failed to create external auth user');
     }
   }
-
-
-
 }

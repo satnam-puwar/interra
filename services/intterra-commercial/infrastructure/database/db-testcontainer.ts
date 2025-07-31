@@ -58,5 +58,7 @@ export async function setupDatabaseSnapshot() {
     return { pgContainer, connectionConfig, network };
   }
 
+  console.error('Flyway migration failed. Logs:', logContent);
+
   throw new Error('Flyway migration failed. Check the logs for details.');
 }

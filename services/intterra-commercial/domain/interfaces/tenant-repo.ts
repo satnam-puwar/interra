@@ -6,46 +6,38 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface ITenantRepository {
   add(attrs: TenantAttributes): Promise<Tenant>;
-  getById(id: string): Promise<Tenant | null>;
-  getByTenantName(tenantName: string): Promise<Tenant | null>;
-  updateById(id: string, updates: Partial<TenantAttributes>): Promise<Tenant>;
+  getById(id: UUID): Promise<Tenant | null>;
+  getByName(tenantName: string): Promise<Tenant | null>;
+  update(id: UUID, updates: Partial<TenantAttributes>): Promise<Tenant>;
   enableModuleForTenant(input: {
     tenantId: UUID;
-    moduleId: string;
+    moduleId: UUID;
     enabledBy: string | null;
-  }): Promise <void>;
+  }): Promise<void>;
 
-  getModulesForTenant(
-    tenantId: string
-  ): Promise<
+  getTenantModules(id: UUID): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;
 
-  activeModuleById(tenantId:string, moduleId:string, status:boolean):Promise<void>
-  ;
+  activeModuleById(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
 
-  deactivateModuleById(tenantId:string, moduleId:string, status:boolean):Promise<void
-  >;
+  deactivateModuleById(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
 
   searchTenantsWithModules(searchText: string): Promise<
     Array<{
-      tenantId: string;
-      tenantName: string;
+      id: UUID;
+      name: string;
       modules: Array<{
-        moduleId: string;
+        id: UUID;
         name: string;
         description: string | null;
-        isCoreModule: boolean;
         isActive: boolean;
       }>
     }>
   >;
-
-
 }

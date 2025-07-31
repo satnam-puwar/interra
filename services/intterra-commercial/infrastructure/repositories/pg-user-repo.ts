@@ -2,11 +2,11 @@
 
 import type { Kysely } from 'kysely';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
+import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import type { IntterraCommercialDB } from '../database/database';
-import { CommonError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { getUUIDValue } from '@intterra/shared-domain/value-objects';
 
 export class PgUserRepo implements IUserRepository {
   private readonly _client: Kysely<IntterraCommercialDB>;
@@ -15,18 +15,19 @@ export class PgUserRepo implements IUserRepository {
     this._client = client;
   }
 
-  async add(attrs: User['attributes']): Promise<User> {
+  async add(attrs: UserAttributes): Promise<User> {
     const insertedUser = await this._client
-      .insertInto('user')
+      .insertInto('identity.users')
       .values({
-        authId: attrs.authId,
+        authId: attrs.authId.attributes.value,
+        tenantId: attrs.tenantId.attributes.value,
         firstName: attrs.firstName,
         middleName: attrs.middleName,
         lastName: attrs.lastName,
         email: attrs.email,
         username: attrs.username,
         mfaName: attrs.mfaName,
-        mfaEnable: attrs.mfaEnable ?? false,
+        mfaEnabled: attrs.mfaEnabled ?? false,
         isSystemApplicationUser: attrs.isSystemApplicationUser ?? false,
         isActive: attrs.isActive ?? true,
         createdBy: attrs.createdBy
@@ -34,149 +35,175 @@ export class PgUserRepo implements IUserRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return PgUserRepo.mapToEntity(insertedUser);
+    return new User(
+      {
+        authId: new UUID(insertedUser.authId),
+        tenantId: new UUID(insertedUser.tenantId),
+        firstName: insertedUser.firstName,
+        middleName: insertedUser.middleName,
+        lastName: insertedUser.lastName,
+        email: insertedUser.email,
+        username: insertedUser.username,
+        mfaName: insertedUser.mfaName,
+        mfaEnabled: insertedUser.mfaEnabled,
+        isSystemApplicationUser: insertedUser.isSystemApplicationUser,
+        isActive: insertedUser.isActive,
+        createdBy: insertedUser.createdBy,
+      },
+      new UUID(insertedUser.id),
+      insertedUser.createdAt,
+      insertedUser.updatedAt,
+    );
   }
 
-  async getById(id: string): Promise<User | null> {
+  async getById(id: UUID): Promise<User | null> {
     const user = await this._client
-      .selectFrom('user')
+      .selectFrom('identity.users')
+      .where('id', '=', id.attributes.value)
       .selectAll()
-      .where('id', '=', id)
       .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null;
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
   }
 
-  async getByAuthId(id: string): Promise<User | null> {
+  async getByAuthId(id: UUID): Promise<User | null> {
 
     const user = await this._client
-      .selectFrom('user')
+      .selectFrom('identity.users')
+      .where('authId', '=', id.attributes.value)
       .selectAll()
-      .where('authId', '=', id)
       .executeTakeFirst();
 
-
-
-    return user ? PgUserRepo.mapToEntity(user) : null;
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
   }
 
   async getByEmail(email: string): Promise<User | null> {
     const user = await this._client
-      .selectFrom('user')
-      .selectAll()
+      .selectFrom('identity.users')
       .where('email', '=', email)
-      .executeTakeFirst();
-
-    return user ? PgUserRepo.mapToEntity(user) : null;
-  }
-
-  async getByUserName(username: string): Promise<User | null> {
-    const user = await this._client
-      .selectFrom('user')
       .selectAll()
-      .where('username', '=', username)
       .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null;
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
   }
 
-  async updateById(id: string, updates: Partial<User['attributes']>): Promise<User> {
+  async getByUsername(username: string): Promise<User | null> {
+    const user = await this._client
+      .selectFrom('identity.users')
+      .where('username', '=', username)
+      .selectAll()
+      .executeTakeFirst();
+
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
+  }
+
+  async update(id: UUID, updates: Partial<UserAttributes>): Promise<User> {
     const updated = await this._client
-      .updateTable('user')
+      .updateTable('identity.users')
       .set({
         ...updates,
-        updatedAt: new Date(),
+        tenantId: updates.tenantId?.attributes.value,
+        authId: updates.authId?.attributes.value,
       })
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .returningAll()
-      .executeTakeFirst()
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.message.includes('no result')) {
-          throw new CommonError(` Not found`, 404);
-        }
-        throw err;
+      .executeTakeFirstOrThrow()
+      .catch((error: unknown) => {
+        if (!(error instanceof Error)) throw new Error('Failed to update user for unknown reason');
+        if (error.message === 'no result') throw new NotFoundError(`User with ID ${id.attributes.value} not found`);
+        throw new Error(`Failed to update user`, { cause: error });
       });
 
-    if (!updated) {
-      throw new CommonError(` Not found`, 404);
-    }
-
-    return PgUserRepo.mapToEntity(updated);
-  }
-
-  async userRoleAssign(
-    userId: UUID,
-    tenantId: UUID,
-    roleId: string,
-    createdBy: string
-  ): Promise<void> {
-    if (userId.attributes.value === null || userId.attributes.value === undefined || userId.attributes.value.trim() === '') {
-      throw new CommonError(` User ID is required to assign a role`, 400);
-    }
-
-    const userUUID = getUUIDValue(userId);
-    const tenantUUID = getUUIDValue(tenantId);
-
-
-    await this._client
-      .insertInto('user_role_tenant_mapping') // assumes CamelCasePlugin is used
-      .values({
-        userId: userUUID,
-        roleId,
-        tenantId: tenantUUID,
-        createdBy,
-        expireAt: null, // explicitly setting it, or omit if your DB default is null
-      })
-      .execute();
-  }
-
-  async userTenantAssign(
-    userId: UUID,
-    tenantId: UUID,
-    createdBy: string
-  ): Promise<void> {
-    if (userId.attributes.value === null || userId.attributes.value === undefined || userId.attributes.value.trim() === '') {
-      throw new CommonError(` User ID is required to assign a tenant`, 400);
-    }
-
-
-
-    const userUUID = getUUIDValue(userId);
-    const tenantUUID = getUUIDValue(tenantId);
-
-
-    await this._client
-      .insertInto('user_tenant_mapping') // assumes CamelCasePlugin is used
-      .values({
-        userId: userUUID,
-        tenantId: tenantUUID,
-        is_primary_tenant: true,
-        secondary_tenant_id: null,
-        createdBy: createdBy
-      })
-      .execute();
-  }
-
-
-
-  private static mapToEntity(row: any): User {
     return new User(
       {
-        authId: row.authId,
-        firstName: row.firstName,
-        middleName: row.middleName,
-        lastName: row.lastName,
-        email: row.email,
-        username: row.username,
-        mfaName: row.mfaName,
-        mfaEnable: row.mfaEnable,
-        isSystemApplicationUser: row.isSystemApplicationUser,
-        isActive: row.isActive,
-        createdBy: row.createdBy,
+        authId: new UUID(updated.authId),
+        tenantId: new UUID(updated.tenantId),
+        firstName: updated.firstName,
+        middleName: updated.middleName,
+        lastName: updated.lastName,
+        email: updated.email,
+        username: updated.username,
+        mfaName: updated.mfaName,
+        mfaEnabled: updated.mfaEnabled,
+        isSystemApplicationUser: updated.isSystemApplicationUser,
+        isActive: updated.isActive,
+        createdBy: updated.createdBy,
       },
-      new UUID(row.id),
-      row.createdAt,
-      row.updatedAt,
+      new UUID(updated.id),
+      updated.createdAt,
+      updated.updatedAt,
     );
   }
 }
