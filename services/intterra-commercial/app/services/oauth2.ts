@@ -12,9 +12,6 @@ import type {
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
 import { CommonError } from '@intterra/errors';
-import { getUUIDValue } from '@intterra/shared-domain/value-objects';
-// import { generateMfaCode, sendMfaEmail, sendMfaSms } from '@infrastructure/communication/mfa-utils';
-
 
 export class ExternalAuthUserService implements IOauth2Service {
 
@@ -22,15 +19,11 @@ export class ExternalAuthUserService implements IOauth2Service {
   private readonly userRepo: IUserRepository;
   private readonly jwtSecret: string;
 
-
-  constructor(authRepo: IOauth2Repository, userRepo : IUserRepository) {
+  constructor(authRepo: IOauth2Repository, userRepo: IUserRepository) {
     this.authRepo = authRepo;
     this.userRepo = userRepo;
     this.jwtSecret = process.env.JWT_SECRET ?? '';
   }
-
-
-
 
   async externalAuthUrl(): Promise<AuthUrlResponseData> {
     try {
@@ -63,30 +56,9 @@ export class ExternalAuthUserService implements IOauth2Service {
         throw new CommonError(`Account is deactivated`, 403);
       }
 
-      // mfa is implemented when we get the azure cred than uncomment the code and email and sms.
-      // MFA implemntatn
-      // const mfaCode = generateMfaCode() // 6-digit code
-      // const mfaExpires = Date.now() + 5 * 60 * 1000; // 5 min
-
-      // if(user.mfaEnable){
-      //   if (user.mfaName === 'sms') await sendMfaSms(user.mfaName, mfaCode);
-      //   else if (user.mfaName === 'email') await sendMfaEmail(user.mfaName, mfaCode);
-      //   else throw new CommonError(`No phone or email found for MFA`, 400);
-
-      //   await this.userRepo.storeMfaCode(user.id, mfaCode, mfaExpires);
-      // }
-
-      // return {
-      //   accessToken: '', // wait for verify
-      //   email: user.email,
-      //   userId: user.id,
-      //   mfaRequired: true,
-      // };
-
       // Create session
       const sessionId = uuidv4();
 
-      const userUUID = getUUIDValue(user.id);
       // Generate app token
       const appToken = this.generateAppToken({
         sessionId,
@@ -99,7 +71,7 @@ export class ExternalAuthUserService implements IOauth2Service {
       return {
         accessToken: appToken,
         email: user.email,
-        userId: userUUID
+        userId: user.id.attributes.value
       };
     } catch (error) {
       throw error;
@@ -108,9 +80,7 @@ export class ExternalAuthUserService implements IOauth2Service {
 
   async externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
     try {
-
       const externalauthResponse = await this.authRepo.createAuthExternalUser(payload);
-
 
       return {
         authId: externalauthResponse.authId,
@@ -121,41 +91,8 @@ export class ExternalAuthUserService implements IOauth2Service {
     }
   }
 
-  // async verifyMfaCode(userId: string, code: string): Promise<ExchangeCodeResponseData> {
-  //   const mfaRecord = await this.userRepo.getMfaCode(userId);
-
-  //   if (!mfaRecord || mfaRecord.code !== code || Date.now() > mfaRecord.expiresAt) {
-  //     throw new CommonError('Invalid or expired MFA code', 401);
-  //   }
-
-  //   const user = await this.userRepo.getById(userId);
-  //   if (!user) throw new CommonError(`User profile not found`, 404);
-
-  //   const sessionId = uuidv4();
-  //   const appToken = this.generateAppToken({
-  //     sessionId,
-  //     userId: user.id,
-  //     externalAuthUserId: user.externalAuthId,
-  //     email: user.email,
-  //     isSystemApplicationUser: user.isSystemApplicationUser,
-  //     iat: Math.floor(Date.now() / 1000),
-  //   });
-
-  //   // 🧹 Cleanup MFA code after success
-  //   await this.userRepo.clearMfaCode(userId);
-
-  //   return {
-  //     accessToken: appToken,
-  //     email: user.email,
-  //     userId: user.id,
-  //   };
-  // }
-
   // Generate app token (JWT)
   private generateAppToken(payload: AppTokenPayload): string {
     return jwt.sign(payload, this.jwtSecret, { expiresIn: '8h' });
   }
-
-
-
 }

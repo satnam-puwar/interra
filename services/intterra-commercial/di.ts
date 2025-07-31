@@ -1,6 +1,6 @@
 // Import necessary types and services
 import type { IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
-import { ExternalAuthUserService } from '@app/services/oauth2-service';
+import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
 import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
