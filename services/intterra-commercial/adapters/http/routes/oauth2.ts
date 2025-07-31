@@ -5,8 +5,6 @@ import type {
   ExchangeCodeResponseDTO
 } from '@app/dtos';
 
-
-
 const exchangeCodeResponseSchema = Type.Object({
   accessToken: Type.String(),
   email: Type.String(),
@@ -17,11 +15,9 @@ const authUrlSchemaResponse = Type.Object({
   authUrl: Type.String()
 });
 
-
 const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-
   const { externalUserService } = fastify.diContainer;
-  // login
+
   fastify.get<{
     Reply: AuthUrlDTO;
   }>(
@@ -70,28 +66,6 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return Promise.resolve(result);
     }
   );
-
-  // fastify.post<{
-  //   Body: { userId: string; code: string };
-  // }>(
-  //   '/verify-mfa',
-  //   {
-  //     config: { skipAuth: true },
-  //     schema: {
-  //       body: Type.Object({
-  //         userId: Type.String(),
-  //         code: Type.String(),
-  //       }),
-  //     },
-  //   },
-  //   async (request, _reply) => {
-  //     const { userId, code } = request.body;
-  //     const result = await externalUserService.verifyMfaCode(userId, code);
-  //     return result;
-  //   }
-  // );
-
-
 };
 
 export default oauth2Routes;

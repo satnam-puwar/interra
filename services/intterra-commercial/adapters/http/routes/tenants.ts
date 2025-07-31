@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { getAuthenticatedUser } from '@intterra/http/middleware/auth-middleware';
 import type { CreateTenantPayload } from '@app/dtos/tenant';
-import { CommonError } from '@intterra/errors';
+import { CommonError, NotFoundError } from '@intterra/errors';
 
 // === SCHEMAS ===
 const createTenantSchema = Type.Object({
@@ -60,88 +60,102 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   // === Get Tenant by ID ===
   fastify.get<{
-    Params: { tenantId: string };
-  }>('/:tenantId', {
+    Params: { id: string };
+  }>('/:id', {
     schema: {
       params: Type.Object({
-        tenantId: Type.String()
+        id: Type.String()
       }),
       response: {
         200: Type.Any(),
       }
     }
   }, async (request) => {
-    // return tenantService.getTenantById(request.params.tenantId);
-    const tenant = await tenantService.getTenantById(request.params.tenantId);
+    const { id } = request.params;
+    const tenant = await tenantService.getTenantById(id);
 
-
-    if (!tenant) {
-      throw new CommonError(`Tenant with not found`, 404);
-    }
+    if (tenant === null) throw new NotFoundError(`Tenant with ID ${id} not found`);
 
     return tenant;
-
-  // if (!tenant) {
-  //   return reply.status(404).send({
-  //     statusCode: 404,
-  //     error: 'Not Found',
-  //     message: `Tenant with id ${request.params.tenantId} not found`
-  //   });
-  // }
   });
 
 
-  fastify.get<{ Params: { tenantId: string } }>('/:tenantId/modules', {
+  fastify.get<{ Params: { id: string } }>('/:id/modules', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' })
+      }),
+      response: {
+        200: Type.Any(), // TODO: Replace with DTO schema
+      }
+    }
   }, async (request) => {
-    return tenantService.getModulesForTenant(request.params.tenantId);
+    return tenantService.getModulesForTenant(request.params.id);
   });
-
-  // // === Update Tenant ===
-  // fastify.put<{
-  //   Params: { tenantId: string };
-  //   Body: UpdateTenantPayload;
-  // }>('/tenants/:tenantId', {
-  //   preHandler: authenticate,
-  //   schema: {
-  //     params: Type.Object({ tenantId: Type.String() }),
-  //     body: updateTenantSchema,
-  //     response: {
-  //       200: Type.Any(),
-  //     }
-  //   }
-  // }, async (request) => {
-  //   return tenantService.updateTenantById(request.params.tenantId, request.body);
-  // });
 
   // === Activate Tenant ===
   fastify.put<{
-    Params: { tenantId: string };
-  }>('/:tenantId/activate', {
+    Params: { id: string };
+  }>('/:id/activate', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' })
+      }),
+      response: {
+        200: Type.Any(), // TODO: Replace with DTO schema
+      }
+    }
   }, async (request) => {
-    return tenantService.activateTenant(request.params.tenantId);
+    return tenantService.activateTenant(request.params.id);
   });
 
   // === Deactivate Tenant ===
   fastify.put<{
-    Params: { tenantId: string };
-  }>('/:tenantId/deactivate', {
+    Params: { id: string };
+  }>('/:id/deactivate', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' })
+      }),
+      response: {
+        200: Type.Any(), // TODO: Replace with DTO schema
+      }
+    }
   }, async (request) => {
-    return tenantService.deactivateTenant(request.params.tenantId);
+    return tenantService.deactivateTenant(request.params.id);
   });
 
   fastify.put<{
-    Params: { tenantId: string, moduleId: string };
-  }>('/:tenantId/activate/:moduleId', {
+    Params: { id: string, moduleId: string };
+  }>('/:id/activate/:moduleId', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        moduleId: Type.String({ format: 'uuid' })
+      }),
+      response: {
+        200: Type.Any(), // TODO: Replace with DTO schema
+      }
+    }
   }, async (request) => {
-    return tenantService.activateTenantModule(request.params.tenantId, request.params.moduleId);
+    return tenantService.activateTenantModule(request.params.id, request.params.moduleId);
   });
 
   // === Deactivate Tenant ===
   fastify.put<{
-    Params: { tenantId: string, moduleId: string };
-  }>('/:tenantId/deactivate/:moduleId', {
+    Params: { id: string, moduleId: string };
+  }>('/:id/deactivate/:moduleId', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        moduleId: Type.String({ format: 'uuid' })
+      }),
+      response: {
+        200: Type.Any(), // TODO: Replace with DTO schema
+      }
+    }
   }, async (request) => {
-    return tenantService.deactivateTenantModule(request.params.tenantId, request.params.moduleId);
+    return tenantService.deactivateTenantModule(request.params.id, request.params.moduleId);
   });
 
   fastify.get<{
@@ -150,7 +164,6 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     const tenants = await tenantService.searchTenantsWithModules(req.query.search ?? '');
     return tenants;
   });
-
 };
 
 export default tenantRoutes;

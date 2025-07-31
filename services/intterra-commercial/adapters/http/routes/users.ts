@@ -19,8 +19,13 @@ export const createUserSchema = Type.Object({
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 });
 
-
-// const updateTenantSchema = Type.Partial(createTenantSchema);
+const createUserResponseSchema = Type.Object({
+  id: Type.String(),
+  email: Type.String(),
+  username: Type.String(),
+  firstName: Type.String(),
+  lastName: Type.String(),
+});
 
 
 // === ROUTES ===
@@ -29,23 +34,16 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   fastify.post<{
     Body: Static<typeof createUserSchema>;
+    Reply: Static<typeof createUserResponseSchema>;
   }>('/', {
     schema: {
       body: createUserSchema,
       response: {
-        201: Type.Object({
-          id: Type.String(),
-          email: Type.String(),
-          username: Type.String(),
-          firstName: Type.String(),
-          lastName: Type.String(),
-        }),
+        201: createUserResponseSchema,
       },
     },
   }, async (req, reply) => {
-    const {
-      ...rest
-    } = req.body;
+    const payload = req.body;
 
     const userPayload = getAuthenticatedUser(req);
 
@@ -54,7 +52,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     }
 
     const userData = await userService.createUserWithRolesAndGroups({
-      ...rest,
+      ...payload,
       authId: '',
       createdBy: userPayload.userId?.attributes.value
     });
