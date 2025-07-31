@@ -72,7 +72,7 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
-    const createdUser = await this.userRepository.add({
+    await this.userRepository.add({
       email: payload.initialAdmin.email,
       username: payload.initialAdmin.username,
       firstName: payload.initialAdmin.firstName,
@@ -86,17 +86,6 @@ export class TenantService implements ITenantService {
       authId: new UUID(externalauthUser.authId),
       createdBy: payload.createdBy
     });
-
-    await this.userRepository.userTenantAssign(createdUser.id, savedTenant.id, payload.createdBy);
-
-
-    const TENANT_ADMIN_ROLE_ID = new UUID('fbc77e1d-27a3-44fb-bf88-68954f4dc2a0'); // currently this is hardcode but replace when role module will integrate
-    await this.userRepository.assignRole(
-      createdUser.id,
-      savedTenant.id,
-      TENANT_ADMIN_ROLE_ID,
-      payload.createdBy
-    );
 
     return transformTenantToDTO(savedTenant);
   }

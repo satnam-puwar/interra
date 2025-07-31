@@ -5,7 +5,7 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import type { IntterraCommercialDB } from '../database/database';
-import { CommonError, NotFoundError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgUserRepo implements IUserRepository {
@@ -97,46 +97,6 @@ export class PgUserRepo implements IUserRepository {
       });
 
     return PgUserRepo.mapToEntity(updated);
-  }
-
-  async assignRole(
-    userId: UUID,
-    tenantId: UUID,
-    roleId: UUID,
-    createdBy: string
-  ): Promise<void> {
-
-    await this._client
-      .insertInto('identity.user_role_tenant_mapping') // assumes CamelCasePlugin is used
-      .values({
-        userId: userId.attributes.value,
-        roleId: roleId.attributes.value,
-        tenantId: tenantId.attributes.value,
-        createdBy: createdBy,
-        expireAt: null, // explicitly setting it, or omit if your DB default is null
-      })
-      .execute();
-  }
-
-  // TODO: you shouldn't be able to create a user without assigning a tenant
-  async userTenantAssign(
-    userId: UUID,
-    tenantId: UUID,
-    createdBy: string
-  ): Promise<void> {
-    if (userId.attributes.value === null || userId.attributes.value === undefined || userId.attributes.value.trim() === '') {
-      throw new CommonError(` User ID is required to assign a tenant`, 400);
-    }
-    await this._client
-      .insertInto('identity.user_tenant_mapping') // assumes CamelCasePlugin is used
-      .values({
-        userId: userId.attributes.value,
-        tenantId: tenantId.attributes.value,
-        is_primary_tenant: true,
-        secondary_tenant_id: null,
-        createdBy: createdBy
-      })
-      .execute();
   }
 
   private static mapToEntity(row: any): User {

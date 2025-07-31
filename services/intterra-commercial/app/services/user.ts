@@ -47,12 +47,8 @@ export class UserService implements IUserService {
   }
 
   async createUserWithRolesAndGroups(payload: CreateUserPayloadData): Promise<User> {
-    const {
-      tenantId: tenantIdStr,
-      roleIds: roleIdStrs = []
-    } = payload;
+    const { tenantId: tenantIdStr } = payload;
     const tenantId = new UUID(tenantIdStr);
-    const roleIds = roleIdStrs.map(rid => new UUID(rid));
 
     const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
       email: payload.email ?? '',
@@ -76,27 +72,6 @@ export class UserService implements IUserService {
       tenantId: tenantId,
       createdBy: payload.createdBy
     });
-
-    const createdUserId = createdUser.id;
-
-    /**
-     * TODO: We need to figure out how to handle db transactions.
-     * If role assignment fails, we should rollback user creation.
-     */
-    await this.userRepo.userTenantAssign(createdUserId, tenantId, payload.createdBy);
-
-    if (roleIds.length > 0) {
-      await Promise.all(
-        roleIds.map(async roleId =>
-          this.userRepo.assignRole(
-            createdUserId,
-            tenantId,
-            roleId,
-            payload.createdBy
-          )
-        )
-      );
-    }
 
     return createdUser;
   }

@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 import type { EntityTable } from './entity-table';
 
-export interface UserTable extends EntityTable {
+export interface UsersTable extends EntityTable {
   tenantId: string;
   authId: string;
   firstName: string;

@@ -1,28 +1,29 @@
-
-
-CREATE TABLE module (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR NOT NULL UNIQUE,
-    description TEXT,
+CREATE TABLE "identity"."modules" (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "name" TEXT NOT NULL,
+    "description" TEXT,
     is_core_module BOOLEAN DEFAULT TRUE,
     is_active BOOLEAN DEFAULT TRUE,
-    created_by UUID,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_by TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-ALTER TABLE module 
-ADD CONSTRAINT fk_module_created_by 
-FOREIGN KEY (created_by) REFERENCES "user" (id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX idx_modules_name ON "identity"."modules" (name);
+CREATE INDEX idx_modules_is_active ON "identity"."modules" (is_active);
+CREATE INDEX idx_modules_created_by ON "identity"."modules" (created_by);
+CREATE INDEX idx_modules_created_at ON "identity"."modules" (created_at);
+CREATE INDEX idx_modules_updated_at ON "identity"."modules" (updated_at);
 
-CREATE INDEX idx_module_name ON module (name);
-CREATE INDEX idx_module_is_active ON module (is_active);
-CREATE INDEX idx_module_is_core_module ON module (is_core_module);
-CREATE INDEX idx_module_created_by ON module (created_by);
-CREATE INDEX idx_module_created_at ON module (created_at);
-CREATE INDEX idx_module_updated_at ON module (updated_at);
+CREATE OR REPLACE FUNCTION "identity".trigger_modules_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_module_updated_at
-    BEFORE UPDATE ON module
+CREATE TRIGGER trigger_modules_updated_at
+    BEFORE UPDATE ON "identity"."modules"
     FOR EACH ROW
-    EXECUTE FUNCTION update_updated_at_column();
+    EXECUTE FUNCTION "identity".trigger_modules_updated_at();

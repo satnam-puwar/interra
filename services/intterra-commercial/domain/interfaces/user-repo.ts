@@ -10,6 +10,4 @@ export interface IUserRepository {
   getByEmail(email: string): Promise<User | null>;
   getByUsername(username: string): Promise<User | null>;
   update(id: UUID, updates: Partial<UserAttributes>): Promise<User>;
-  assignRole(userId: UUID, tenantId: UUID, roleId: UUID, createdBy: string): Promise<void>
-  userTenantAssign(userId: UUID, tenantId: UUID, createdBy: string): Promise<void>
 }

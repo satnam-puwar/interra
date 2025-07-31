@@ -2,7 +2,7 @@ import type { EntityTable } from './entity-table';
 import type { Generated } from 'kysely';
 
 
-export interface TenantTable extends EntityTable {
+export interface TenantsTable extends EntityTable {
   name: string;
   contactEmail: string | null;
   contactNumber: string | null;
