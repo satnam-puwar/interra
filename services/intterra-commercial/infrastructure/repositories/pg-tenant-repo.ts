@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
 import type { IntterraCommercialDB } from '../database/database';
-import { CommonError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgTenantRepo implements ITenantRepository {
@@ -16,7 +16,7 @@ export class PgTenantRepo implements ITenantRepository {
     const inserted = await this._client
       .insertInto('tenant')
       .values({
-        tenantName: attrs.tenantName,
+        name: attrs.name,
         contactEmail: attrs.contactEmail,
         address: attrs.address,
         phoneNumber: attrs.phoneNumber,
@@ -31,68 +31,60 @@ export class PgTenantRepo implements ITenantRepository {
     return PgTenantRepo.mapToEntity(inserted);
   }
 
-  async getByTenantName(tenantName: string): Promise<Tenant | null> {
+  async getByName(name: string): Promise<Tenant | null> {
     const tenant = await this._client
       .selectFrom('tenant')
+      .where('name', '=', name)
       .selectAll()
-      .where('tenantName', '=', tenantName)
       .executeTakeFirst();
 
     return tenant ? PgTenantRepo.mapToEntity(tenant) : null;
   }
 
-  async getById(id: string): Promise<Tenant | null> {
+  async getById(id: UUID): Promise<Tenant | null> {
     const tenant = await this._client
       .selectFrom('tenant')
+      .where('id', '=', id.attributes.value)
       .selectAll()
-      .where('id', '=', id)
       .executeTakeFirst();
 
     return tenant ? PgTenantRepo.mapToEntity(tenant) : null;
   }
 
-  async updateById(id: string, updates: Partial<Tenant['attributes']>): Promise<Tenant> {
+  async update(id: UUID, updates: Partial<Tenant['attributes']>): Promise<Tenant> {
     const updated = await this._client
       .updateTable('tenant')
-      .set({
-        ...updates,
-        updatedAt: new Date(),
-      })
-      .where('id', '=', id)
+      .set(updates)
+      .where('id', '=', id.attributes.value)
       .returningAll()
-      .executeTakeFirst()
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.message.includes('no result')) {
-          throw new CommonError(` Not found`, 404);
-        }
-        throw err;
+      .executeTakeFirstOrThrow()
+      .catch((error: unknown) => {
+        if (!(error instanceof Error)) throw new Error('Failed to update tenant for unknown reason');
+        if (error.message === 'no result') throw new NotFoundError(`Tenant with ID ${id.attributes.value} not found`);
+        throw new Error(`Failed to update tenant`, { cause: error });
       });
-
-    if (!updated) {
-      throw new CommonError(` Not found`, 404);
-    }
 
     return PgTenantRepo.mapToEntity(updated);
   }
 
   async enableModuleForTenant(input: {
     tenantId: UUID;
-    moduleId: string;
+    moduleId: UUID;
     enabledBy: string | null;
   }): Promise<void> {
     await this._client
       .insertInto('tenant_module_mapping') // assuming table is camelCase due to CamelCasePlugin
       .values({
         tenantId: input.tenantId.attributes.value,
-        moduleId: input.moduleId,
+        moduleId: input.moduleId.attributes.value,
         enableBy: input.enabledBy,
       })
       .execute();
   }
 
-  async getTenantModules(tenantId: string): Promise<
+  async getTenantModules(id: UUID): Promise<
     Array<{
-      id: string;
+      id: UUID;
       name: string;
       description: string | null;
       isCoreModule: boolean;
@@ -109,16 +101,15 @@ export class PgTenantRepo implements ITenantRepository {
         'module.isCoreModule',
         'tenant_module_mapping.isActive',
       ])
-      .where('tenant_module_mapping.tenantId', '=', tenantId)
+      .where('tenant_module_mapping.tenantId', '=', id.attributes.value)
       .execute();
 
-
-    return modules;
+    return modules.map((module) => ({ ...module, id: new UUID(module.id) }));
   }
 
   async activeModuleById(
-    tenantId: string,
-    moduleId: string,
+    tenantId: UUID,
+    moduleId: UUID,
     isActive: boolean
   ): Promise<void> {
     await this._client
@@ -126,14 +117,14 @@ export class PgTenantRepo implements ITenantRepository {
       .set({
         isActive: isActive,
       })
-      .where('tenantId', '=', tenantId)
-      .where('moduleId', '=', moduleId)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('moduleId', '=', moduleId.attributes.value)
       .execute();
   }
 
   async deactivateModuleById(
-    tenantId: string,
-    moduleId: string,
+    tenantId: UUID,
+    moduleId: UUID,
     isActive: boolean
   ): Promise<void> {
 
@@ -142,17 +133,17 @@ export class PgTenantRepo implements ITenantRepository {
       .set({
         isActive: isActive,
       })
-      .where('tenantId', '=', tenantId)
-      .where('moduleId', '=', moduleId)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('moduleId', '=', moduleId.attributes.value)
       .execute();
   }
 
   async searchTenantsWithModules(searchText: string): Promise<
     Array<{
-      tenantId: string;
-      tenantName: string;
+      id: UUID;
+      name: string;
       modules: Array<{
-        moduleId: string;
+        id: UUID;
         name: string;
         description: string | null;
         isCoreModule: boolean;
@@ -166,26 +157,26 @@ export class PgTenantRepo implements ITenantRepository {
       .leftJoin('module', 'tenant_module_mapping.moduleId', 'module.id')
       .select([
         'tenant.id as tenantId',
-        'tenant.tenantName',
+        'tenant.name as tenantName',
         'module.id as moduleId',
-        'module.name',
+        'module.name as moduleName',
         'module.description',
         'module.isCoreModule',
         'tenant_module_mapping.isActive',
       ])
       .where((eb) =>
         eb.or([
-          eb('tenant.tenantName', 'ilike', `%${searchText}%`),
+          eb('tenant.name', 'ilike', `%${searchText}%`),
           eb('tenant.contactEmail', 'ilike', `%${searchText}%`)
         ])
       )
       .execute();
 
     const grouped = new Map<string, {
-      tenantId: string;
-      tenantName: string;
+      id: UUID;
+      name: string;
       modules: Array<{
-        moduleId: string;
+        id: UUID;
         name: string;
         description: string | null;
         isCoreModule: boolean;
@@ -196,16 +187,16 @@ export class PgTenantRepo implements ITenantRepository {
     for (const row of rows) {
       if (!grouped.has(row.tenantId)) {
         grouped.set(row.tenantId, {
-          tenantId: row.tenantId,
-          tenantName: row.tenantName,
+          id: new UUID(row.tenantId),
+          name: row.tenantName,
           modules: [],
         });
       }
 
       if (row.moduleId !== null && row.moduleId !== undefined && row.moduleId !== '') {
         grouped.get(row.tenantId)!.modules.push({
-          moduleId: row.moduleId,
-          name: row.name ?? '',
+          id: new UUID(row.moduleId),
+          name: row.moduleName ?? '',
           description: row.description,
           isCoreModule: row.isCoreModule ?? false,
           isActive: row.isActive ?? false,
@@ -220,7 +211,7 @@ export class PgTenantRepo implements ITenantRepository {
   private static mapToEntity(row: any): Tenant {
     return new Tenant(
       {
-        tenantName: row.tenantName,
+        name: row.name,
         contactEmail: row.contactEmail,
         address: row.address,
         phoneNumber: row.phoneNumber,

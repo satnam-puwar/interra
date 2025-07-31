@@ -29,7 +29,7 @@ export type UpdateTenantPayload = Partial<TenantAttributes>;
 export interface ITenantService {
   createTenant(payload: TenantPayload): Promise<TenantDTO>;
   getTenantById(id: string): Promise<Tenant | null>;
-  updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
+  updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   activateTenant(id: string): Promise<Tenant>;
   deactivateTenant(id: string): Promise<Tenant>;
   activateTenantModule(tenantId: string, moduleId: string): Promise<

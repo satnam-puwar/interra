@@ -3,7 +3,7 @@ import type { Generated } from 'kysely';
 
 
 export interface TenantTable extends EntityTable {
-  tenantName: string;
+  name: string;
   contactEmail: string | null;
   address: string | null;
   phoneNumber: string | null;

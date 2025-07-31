@@ -51,7 +51,7 @@ export class Tenant extends Entity<TenantAttributes> {
   }
 
   renameTenant(newName: string): void {
-    this.attributes.tenantName = newName;
+    this.attributes.name = newName;
   }
 
   updateContactDetails(

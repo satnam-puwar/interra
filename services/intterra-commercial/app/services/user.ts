@@ -28,28 +28,26 @@ export class UserService implements IUserService {
 
   async updateUser(id: string, updates: UpdateUserPayload): Promise<User> {
     const uuid = new UUID(id);
-    return this.userRepo.updateById(uuid, updates);
+    return this.userRepo.update(uuid, updates);
   }
 
   async activateUser(id: string): Promise<User> {
     const uuid = new UUID(id);
 
-    return this.userRepo.updateById(uuid, { isActive: true });
+    return this.userRepo.update(uuid, { isActive: true });
   }
 
   async deactivateUser(id: string): Promise<User> {
     const uuid = new UUID(id);
 
-    return this.userRepo.updateById(uuid, { isActive: false });
+    return this.userRepo.update(uuid, { isActive: false });
   }
 
   async createUserWithRolesAndGroups(payload: CreateUserPayloadData): Promise<User> {
     const {
-      createdBy: createdByStr,
       tenantId: tenantIdStr,
       roleIds: roleIdStrs = []
     } = payload;
-    const createdBy = new UUID(createdByStr);
     const tenantId = new UUID(tenantIdStr);
     const roleIds = roleIdStrs.map(rid => new UUID(rid));
 
@@ -82,7 +80,7 @@ export class UserService implements IUserService {
       isActive: true,
       isSystemApplicationUser: false,
       authId: externalauthUser.authId,
-      createdBy
+      createdBy: payload.createdBy
     });
 
     const createdUserId = createdUser.id;
@@ -91,7 +89,7 @@ export class UserService implements IUserService {
      * TODO: We need to figure out how to handle db transactions.
      * If role assignment fails, we should rollback user creation.
      */
-    await this.userRepo.userTenantAssign(createdUserId, tenantId, createdBy);
+    await this.userRepo.userTenantAssign(createdUserId, tenantId, payload.createdBy);
 
     if (roleIds.length > 0) {
       await Promise.all(
@@ -100,7 +98,7 @@ export class UserService implements IUserService {
             createdUserId,
             tenantId,
             roleId,
-            createdBy
+            payload.createdBy
           )
         )
       );
