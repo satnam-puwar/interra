@@ -126,7 +126,7 @@ export class TenantService implements ITenantService {
       await this.userRepository.userTenantAssign(createdUserId, savedTenant.id, payload.createdBy);
 
 
-      const TENANT_ADMIN_ROLE_ID = '6950c489-9051-4182-9fcd-fdcc890a9c83'; // currently this is hardcode but replace when role module will integrate
+      const TENANT_ADMIN_ROLE_ID = 'fbc77e1d-27a3-44fb-bf88-68954f4dc2a0'; // currently this is hardcode but replace when role module will integrate
       await this.userRepository.userRoleAssign(
         createdUserId,
         savedTenant.id,
@@ -155,7 +155,14 @@ export class TenantService implements ITenantService {
 
 
   async getTenantById(id: string): Promise<Tenant | null> {
-    return this.tenantRepository.getById(id);
+    // return this.tenantRepository.getById(id);
+    const tenant = await this.tenantRepository.getById(id);
+
+    if (!tenant) {
+      throw new CommonError(`Tenant with id ${id} not found`, 404);
+    }
+
+    return tenant;
   }
 
   async updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant> {

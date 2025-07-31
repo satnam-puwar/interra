@@ -13,7 +13,6 @@
     "lint:fix": "eslint . --fix",
     "lint": "eslint . && tsc --noEmit",
     "prepare": "husky",
-
     "serve:intterra-commercial": "tsx watch --tsconfig ./services/intterra-commercial/tsconfig.json services/intterra-commercial/main.ts"
   },
   "keywords": [],

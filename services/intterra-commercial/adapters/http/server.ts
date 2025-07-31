@@ -22,7 +22,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Create dependency injection container
   const diContainer = await createIntterraCommercialAPIContainer();
 
-
+  fastify.decorateRequest('userPayload', undefined);
 
   // Decorate Fastify instance with DI container (makes it available globally)
   fastify.decorate('diContainer', {

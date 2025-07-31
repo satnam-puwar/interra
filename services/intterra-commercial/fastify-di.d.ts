@@ -1,4 +1,5 @@
 import type { IntterraCommercialAPIDIContainer } from './di';
+import type { AppTokenPayload } from '@intterra/http';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -6,5 +7,6 @@ declare module 'fastify' {
   }
   interface FastifyRequest {
     diContainer: IntterraCommercialAPIDIContainer;
+    userPayload?: AppTokenPayload;
   }
 }

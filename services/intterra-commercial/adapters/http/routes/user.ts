@@ -27,9 +27,6 @@ export const createUserSchema = Type.Object({
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { userService } = fastify.diContainer;
 
-
-
-
   fastify.post<{
     Body: Static<typeof createUserSchema>;
   }>('/', {
@@ -50,22 +47,17 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       ...rest
     } = req.body;
 
+    const userPayload = getAuthenticatedUser(req);
 
-    const user = getAuthenticatedUser(req);
-
-
-
-    if (typeof user.userId?.attributes.value !== 'string') {
+    if (typeof userPayload.userId?.attributes.value !== 'string') {
       throw new CommonError(`UserId not found`, 404);
     }
-
 
     const userData = await userService.createUserWithRolesAndGroups({
       ...rest,
       authId: '',
-      createdBy: user.userId?.attributes.value
+      createdBy: userPayload.userId?.attributes.value
     });
-
 
     return reply.status(201).send({
       id: userData.id.attributes.value,
@@ -75,10 +67,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       lastName: userData.lastName,
     });
   });
-
-
-
-
 };
 
 

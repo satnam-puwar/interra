@@ -53,8 +53,8 @@ export class ExternalAuthUserService implements IOauth2Service {
 
       const externalAuthUser = await this.authRepo.decodeIdToken(externalauthResponse.idToken);
 
-
       const user = await this.userRepo.getByAuthId(externalAuthUser.sub);
+
       if (!user) {
         // throw new NotFoundError('User profile not found');
         throw new CommonError(`User profile not found`, 404);

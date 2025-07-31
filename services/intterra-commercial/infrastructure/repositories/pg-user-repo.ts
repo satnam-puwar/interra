@@ -48,11 +48,14 @@ export class PgUserRepo implements IUserRepository {
   }
 
   async getByAuthId(id: string): Promise<User | null> {
+
     const user = await this._client
       .selectFrom('user')
       .selectAll()
       .where('authId', '=', id)
       .executeTakeFirst();
+
+
 
     return user ? PgUserRepo.mapToEntity(user) : null;
   }

@@ -111,11 +111,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
         },
         data: userData,
       });
+
       return {
         authId: response.data.user.id,
         email: payload.email
       };
     } catch (error) {
+      console.error('Error creating external auth user:', error);
       console.error('Error retrieving user info:', error);
       throw new CommonError(`Failed to retrieve user information`, 404);
 

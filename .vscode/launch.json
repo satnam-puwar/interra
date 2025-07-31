@@ -10,5 +10,11 @@
       "request": "launch",
       "type": "node-terminal"
     },
+    {
+      "command": "pnpm test",
+      "name": "run test",
+      "request": "launch",
+      "type": "node-terminal"
+    },
   ]
 }

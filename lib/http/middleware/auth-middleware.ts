@@ -8,7 +8,7 @@ import type { UUID } from 'lib/shared-domain/value-objects';
 // ✅ Extend Fastify types
 declare module 'fastify' {
   interface FastifyRequest {
-    user?: AppTokenPayload;
+    userPayload?: AppTokenPayload;
   }
   interface FastifyRouteConfig {
     skipAuth?: boolean;
@@ -60,7 +60,7 @@ export async function globalAuthMiddleware(
       throw new CommonError('Invalid token payload', 401);
     }
 
-    request.user = payload;
+    request.userPayload = payload;
     await Promise.resolve();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
@@ -76,8 +76,8 @@ export async function globalAuthMiddleware(
 }
 
 export function getAuthenticatedUser(request: FastifyRequest): AppTokenPayload {
-  if (!request.user) {
+  if (!request.userPayload) {
     throw new CommonError('User not authenticated', 403);
   }
-  return request.user;
+  return request.userPayload;
 }

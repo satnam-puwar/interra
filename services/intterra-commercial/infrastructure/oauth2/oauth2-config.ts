@@ -15,7 +15,7 @@ export function getExternalauthConfig(): ExternalauthConfig {
     clientId: process.env.EXTERNALAUTH_CLIENT_ID ?? 'e68c5482-3ae0-452e-afb9-707e0d1e23e2',
     clientSecret: process.env.EXTERNALAUTH_CLIENT_SECRET ?? 'P0IVn2017f7-dOVBVxEAFMHDCoZMCkp_c5Bki-P1pVg',
     redirectUri: process.env.EXTERNALAUTH_REDIRECT_URI ?? 'http://localhost:3000/api/auth/token',
-    apiKey: process.env.EXTERNALAUTH_API_KEY ?? '',
+    apiKey: process.env.EXTERNALAUTH_API_KEY ?? 'qGTaK5lg7SfSGJki6MyKcQ4yJiA3heB1qupBekoJULRKjYAV4lYIQSz2',
   };
 
 

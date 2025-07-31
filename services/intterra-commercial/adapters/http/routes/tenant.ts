@@ -41,9 +41,9 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     }
   }, async (request, reply) => {
-    const user = getAuthenticatedUser(request);
+    const userPayload = getAuthenticatedUser(request);
 
-    if (typeof user.userId?.attributes.value !== 'string') {
+    if (typeof userPayload.userId?.attributes.value !== 'string') {
       throw new CommonError(`UserId not found`, 404);
     }
 
@@ -52,7 +52,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     const result = await tenantService.createTenant({
       ...request.body,
-      createdBy: user.userId?.attributes.value
+      createdBy: userPayload.userId?.attributes.value
     });
 
     return reply.code(201).send(result);
@@ -71,7 +71,23 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     }
   }, async (request) => {
-    return tenantService.getTenantById(request.params.tenantId);
+    // return tenantService.getTenantById(request.params.tenantId);
+    const tenant = await tenantService.getTenantById(request.params.tenantId);
+
+
+    if (!tenant) {
+      throw new CommonError(`Tenant with not found`, 404);
+    }
+
+    return tenant;
+
+  // if (!tenant) {
+  //   return reply.status(404).send({
+  //     statusCode: 404,
+  //     error: 'Not Found',
+  //     message: `Tenant with id ${request.params.tenantId} not found`
+  //   });
+  // }
   });
 
 
