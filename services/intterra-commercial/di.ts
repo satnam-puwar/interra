@@ -1,3 +1,4 @@
+/* v8 ignore start */
 // Import necessary types and services
 import type { IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';

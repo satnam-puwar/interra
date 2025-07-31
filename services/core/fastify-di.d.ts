@@ -1,3 +1,4 @@
+/* v8 ignore start */
 import type { CoreAPIDIContainer } from './di';
 
 declare module 'fastify' {

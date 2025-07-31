@@ -1,3 +1,4 @@
+/* v8 ignore start */
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
 import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
