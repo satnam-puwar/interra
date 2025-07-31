@@ -104,7 +104,7 @@ function buildFastifyWithUserService(userService: MockUserService, userPayload: 
     deactivateTenant: vi.fn(),
     activateTenantModule: vi.fn(),
     deactivateTenantModule: vi.fn(),
-    getModulesForTenant: vi.fn(),
+    getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn()
   };
 
@@ -160,7 +160,7 @@ function buildFastifyWithAuthMiddleware(): FastifyInstance {
     deactivateTenant: vi.fn(),
     activateTenantModule: vi.fn(),
     deactivateTenantModule: vi.fn(),
-    getModulesForTenant: vi.fn(),
+    getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn()
   };
 

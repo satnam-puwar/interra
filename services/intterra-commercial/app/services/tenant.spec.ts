@@ -39,7 +39,7 @@ interface MockedTenantRepo extends ITenantRepository {
   getByTenantName: Mock;
   updateById: Mock;
   enableModuleForTenant: Mock;
-  getModulesForTenant: Mock;
+  getTenantModules: Mock;
   activeModuleById: Mock;
   deactivateModuleById: Mock;
   searchTenantsWithModules: Mock;
@@ -70,7 +70,7 @@ function mockTenantRepo(): MockedTenantRepo {
     getByTenantName: vi.fn(),
     updateById: vi.fn(),
     enableModuleForTenant: vi.fn(),
-    getModulesForTenant: vi.fn(),
+    getTenantModules: vi.fn(),
     activeModuleById: vi.fn(),
     deactivateModuleById: vi.fn(),
     searchTenantsWithModules: vi.fn()
@@ -253,7 +253,7 @@ describe('TenantService', () => {
       ];
 
       tenantRepo.activeModuleById.mockResolvedValue(undefined);
-      tenantRepo.getModulesForTenant.mockResolvedValue(modules);
+      tenantRepo.getTenantModules.mockResolvedValue(modules);
 
       const result = await service.activateTenantModule(
         tenant.id.attributes.value,
@@ -278,7 +278,7 @@ describe('TenantService', () => {
       ];
 
       tenantRepo.deactivateModuleById.mockResolvedValue(undefined);
-      tenantRepo.getModulesForTenant.mockResolvedValue(modules);
+      tenantRepo.getTenantModules.mockResolvedValue(modules);
 
       const result = await service.deactivateTenantModule(
         tenant.id.attributes.value,

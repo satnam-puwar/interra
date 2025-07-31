@@ -10,7 +10,7 @@ import { CommonError } from '@intterra/errors';
 import { CamelCasePlugin } from 'kysely';
 
 // Helper to create mock tenant attributes
-function createTenantAttributes(overrides: Partial<Tenant['attributes']> = {}) : Tenant['attributes'] {
+function createTenantAttributes(overrides: Partial<Tenant['attributes']> = {}): Tenant['attributes'] {
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   return {
     tenantName: 'Test Tenant',
@@ -208,14 +208,14 @@ describe('PgTenantRepo', async () => {
       })).resolves.not.toThrow();
 
       // Verify module was enabled
-      const modules = await tenantRepo.getModulesForTenant(addedTenant.id.attributes.value);
+      const modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
       const enabledModule = modules.find(m => m.id === moduleId);
       expect(enabledModule).toBeDefined();
       expect(enabledModule?.isActive).toBe(true);
     });
   });
 
-  describe('getModulesForTenant', () => {
+  describe('getTenantModules', () => {
     it('should get all modules for a tenant', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
@@ -228,7 +228,7 @@ describe('PgTenantRepo', async () => {
         enabledBy: systemUserId
       });
 
-      const modules = await tenantRepo.getModulesForTenant(addedTenant.id.attributes.value);
+      const modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
       expect(modules).toHaveLength(1);
       expect(modules[0].id).toBe(moduleId);
       expect(modules[0].isActive).toBe(true);
@@ -238,7 +238,7 @@ describe('PgTenantRepo', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
 
-      const modules = await tenantRepo.getModulesForTenant(addedTenant.id.attributes.value);
+      const modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
       expect(modules).toHaveLength(0);
     });
   });
@@ -264,7 +264,7 @@ describe('PgTenantRepo', async () => {
       );
 
       // Verify module is deactivated
-      let modules = await tenantRepo.getModulesForTenant(addedTenant.id.attributes.value);
+      let modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
       expect(modules[0].isActive).toBe(false);
 
       // Activate the module
@@ -275,7 +275,7 @@ describe('PgTenantRepo', async () => {
       );
 
       // Verify module is activated
-      modules = await tenantRepo.getModulesForTenant(addedTenant.id.attributes.value);
+      modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
       expect(modules[0].isActive).toBe(true);
     });
   });

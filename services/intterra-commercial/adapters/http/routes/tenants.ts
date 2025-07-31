@@ -6,7 +6,7 @@ import { CommonError, NotFoundError } from '@intterra/errors';
 
 // === SCHEMAS ===
 const createTenantSchema = Type.Object({
-  tenantName: Type.String(),
+  name: Type.String(),
   contactEmail: Type.String({ format: 'email' }),
   address: Type.Optional(Type.String()),
   phoneNumber: Type.Optional(Type.String()),
@@ -90,7 +90,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     }
   }, async (request) => {
-    return tenantService.getModulesForTenant(request.params.id);
+    return tenantService.getTenantModules(request.params.id);
   });
 
   // === Activate Tenant ===

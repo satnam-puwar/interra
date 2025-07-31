@@ -2,7 +2,7 @@ import type { Tenant } from '@domain/entities/tenant';
 
 
 export interface CreateTenantPayload {
-  tenantName: string;
+  name: string;
   contactEmail: string;
   modules: string[];
   address?: string;
@@ -22,7 +22,7 @@ export interface TenantDTO {
   id: string;
   createdAt: string;
   updatedAt: string;
-  tenantName: string;
+  name: string;
   contactEmail: string;
   address: string | null;
   phoneNumber: string | null;
@@ -32,14 +32,12 @@ export interface TenantDTO {
   createdBy: string;
 }
 
-
-
 export function transformTenantToDTO(tenant: Tenant): TenantDTO {
   return {
     id: tenant.id.attributes.value,
     createdAt: tenant.createdAt.toISOString(),
     updatedAt: tenant.updatedAt.toISOString(),
-    tenantName: tenant.attributes.tenantName,
+    name: tenant.attributes.name,
     contactEmail: tenant.attributes.contactEmail as string,
     address: tenant.attributes.address as string | null,
     phoneNumber: tenant.attributes.phoneNumber as string | null,
@@ -50,21 +48,22 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
   };
 }
 export interface TenantWithModulesDTO {
-  tenantId: string;
-  tenantName: string;
+  id: string;
+  name: string;
   modules: Array<{
-    moduleId: string;
+    id: string;
     name: string;
     description: string | null;
     isCoreModule: boolean;
     isActive: boolean;
-  }> };
+  }>
+};
 
 export interface TenantDTO {
   id: string;
   createdAt: string;
   updatedAt: string;
-  tenantName: string;
+  name: string;
   contactEmail: string;
   address: string | null;
   phoneNumber: string | null;

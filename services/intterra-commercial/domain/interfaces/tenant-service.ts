@@ -7,7 +7,7 @@ import type {
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
 
 export interface TenantPayload {
-  tenantName: string;
+  name: string;
   contactEmail: string;
   modules: string[];
   address?: string;
@@ -32,7 +32,7 @@ export interface ITenantService {
   updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   activateTenant(id: string): Promise<Tenant>;
   deactivateTenant(id: string): Promise<Tenant>;
-  activateTenantModule(tenantId: string, moduleId:string): Promise<
+  activateTenantModule(tenantId: string, moduleId: string): Promise<
     Array<{
       id: string;
       name: string;
@@ -41,7 +41,7 @@ export interface ITenantService {
       isActive: boolean;
     }>
   >;
-  deactivateTenantModule(tenantId: string, moduleId:string): Promise<
+  deactivateTenantModule(tenantId: string, moduleId: string): Promise<
     Array<{
       id: string;
       name: string;
@@ -50,7 +50,7 @@ export interface ITenantService {
       isActive: boolean;
     }>
   >;
-  getModulesForTenant(
+  getTenantModules(
     tenantId: string
   ): Promise<
     Array<{

@@ -84,7 +84,7 @@ interface MockTenantService extends ITenantService {
   deactivateTenant: ReturnType<typeof vi.fn>;
   activateTenantModule: ReturnType<typeof vi.fn>;
   deactivateTenantModule: ReturnType<typeof vi.fn>;
-  getModulesForTenant: ReturnType<typeof vi.fn>;
+  getTenantModules: ReturnType<typeof vi.fn>;
   searchTenantsWithModules: ReturnType<typeof vi.fn>;
 }
 
@@ -144,7 +144,7 @@ function buildFastifyWithAuthMiddleware(): FastifyInstance {
     deactivateTenant: vi.fn(),
     activateTenantModule: vi.fn(),
     deactivateTenantModule: vi.fn(),
-    getModulesForTenant: vi.fn(),
+    getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn(),
   };
 
@@ -205,7 +205,7 @@ describe('tenant routes', () => {
       deactivateTenant: vi.fn(),
       activateTenantModule: vi.fn(),
       deactivateTenantModule: vi.fn(),
-      getModulesForTenant: vi.fn(),
+      getTenantModules: vi.fn(),
       searchTenantsWithModules: vi.fn(),
     };
 
@@ -521,7 +521,7 @@ describe('tenant routes', () => {
         }
       ];
 
-      tenantService.getModulesForTenant.mockResolvedValue(mockModules);
+      tenantService.getTenantModules.mockResolvedValue(mockModules);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -529,7 +529,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(tenantService.getModulesForTenant).toHaveBeenCalledWith(tenantId);
+      expect(tenantService.getTenantModules).toHaveBeenCalledWith(tenantId);
       expect(JSON.parse(res.body)).toEqual(mockModules);
     });
   });

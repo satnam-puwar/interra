@@ -13,9 +13,9 @@ export interface ITenantRepository {
     tenantId: UUID;
     moduleId: string;
     enabledBy: string | null;
-  }): Promise <void>;
+  }): Promise<void>;
 
-  getModulesForTenant(
+  getTenantModules(
     tenantId: string
   ): Promise<
     Array<{
@@ -27,10 +27,10 @@ export interface ITenantRepository {
     }>
   >;
 
-  activeModuleById(tenantId:string, moduleId:string, status:boolean):Promise<void>
-  ;
+  activeModuleById(tenantId: string, moduleId: string, status: boolean): Promise<void>
+    ;
 
-  deactivateModuleById(tenantId:string, moduleId:string, status:boolean):Promise<void
+  deactivateModuleById(tenantId: string, moduleId: string, status: boolean): Promise<void
   >;
 
   searchTenantsWithModules(searchText: string): Promise<

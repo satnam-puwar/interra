@@ -27,7 +27,8 @@ export class UserService implements IUserService {
   }
 
   async updateUser(id: string, updates: UpdateUserPayload): Promise<User> {
-    return this.userRepo.updateById(id, updates);
+    const uuid = new UUID(id);
+    return this.userRepo.updateById(uuid, updates);
   }
 
   async activateUser(id: string): Promise<User> {

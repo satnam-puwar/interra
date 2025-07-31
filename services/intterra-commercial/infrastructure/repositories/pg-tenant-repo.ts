@@ -90,7 +90,7 @@ export class PgTenantRepo implements ITenantRepository {
       .execute();
   }
 
-  async getModulesForTenant(tenantId: string): Promise<
+  async getTenantModules(tenantId: string): Promise<
     Array<{
       id: string;
       name: string;
@@ -117,7 +117,7 @@ export class PgTenantRepo implements ITenantRepository {
   }
 
   async activeModuleById(
-    tenantId : string,
+    tenantId: string,
     moduleId: string,
     isActive: boolean
   ): Promise<void> {
@@ -132,7 +132,7 @@ export class PgTenantRepo implements ITenantRepository {
   }
 
   async deactivateModuleById(
-    tenantId : string,
+    tenantId: string,
     moduleId: string,
     isActive: boolean
   ): Promise<void> {

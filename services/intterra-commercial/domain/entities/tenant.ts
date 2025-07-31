@@ -1,7 +1,7 @@
 import { Entity } from '@intterra/shared-domain/entities';
 
 export interface TenantAttributes {
-  tenantName: string;
+  name: string;
   contactEmail: string | null;
   address: string | null;
   phoneNumber: string | null;
@@ -14,8 +14,8 @@ export interface TenantAttributes {
 
 export class Tenant extends Entity<TenantAttributes> {
 
-  get tenantName(): string {
-    return this.attributes.tenantName;
+  get name(): string {
+    return this.attributes.name;
   }
 
   get contactEmail(): string | null {

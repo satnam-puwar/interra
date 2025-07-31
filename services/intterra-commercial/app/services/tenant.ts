@@ -4,20 +4,16 @@ import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import { CommonError } from '@intterra/errors'; // Assuming you're using CommonError handling
 import type { IUserRepository } from '@domain/interfaces/user-repo'; // Assuming this exists
 import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import type {TenantDTO } from '@app/dtos';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
-
-import type {
-  TenantWithModulesDTO
-} from '@app/dtos';
-
+import type { TenantWithModulesDTO } from '@app/dtos';
 
 export function transformToDTO(input: {
-  tenantId: string;
-  tenantName: string;
+  id: string;
+  name: string;
   modules: Array<{
-    moduleId: string;
+    id: string;
     name: string;
     description: string | null;
     isCoreModule: boolean;
@@ -25,10 +21,10 @@ export function transformToDTO(input: {
   }>
 }): TenantWithModulesDTO {
   return {
-    tenantId: input.tenantId,
-    tenantName: input.tenantName,
+    id: input.id,
+    name: input.name,
     modules: input.modules.map((module) => ({
-      moduleId: module.moduleId,
+      id: module.id,
       name: module.name ?? '',
       description: module.description,
       isCoreModule: module.isCoreModule ?? false,
@@ -42,17 +38,18 @@ export class TenantService implements ITenantService {
   private readonly userRepository: IUserRepository;
   private readonly externalAuthRepository: ExternalAuthRepository;
 
-  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository, externalAuthRepo:ExternalAuthRepository) {
+  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository, externalAuthRepo: ExternalAuthRepository) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantDTO> {
+    // TODO: this validation needs to happen in the repo layer
     // 1. Check for duplicate tenant
-    const existingTenant = await this.tenantRepository.getByTenantName(payload.tenantName);
+    const existingTenant = await this.tenantRepository.getByTenantName(payload.name);
     if (existingTenant) {
-      throw new CommonError(`Tenant name '${payload.tenantName}' already exists.`, 409);
+      throw new CommonError(`Tenant name '${payload.name}' already exists.`, 409);
     }
 
     // 2. Check for duplicate user (initial admin)
@@ -75,7 +72,7 @@ export class TenantService implements ITenantService {
 
     // 3. Save the tenant
     const savedTenant = await this.tenantRepository.add({
-      tenantName: payload.tenantName,
+      name: payload.name,
       contactEmail: payload.contactEmail,
       phoneNumber: payload.phoneNumber ?? null,
       address: payload.address ?? null,
@@ -135,49 +132,41 @@ export class TenantService implements ITenantService {
       );
     }
 
-
     return transformTenantToDTO(savedTenant);
   }
 
-  async getModulesForTenant(
-    tenantId: string
-  ): Promise<
-      Array<{
-        id: string;
-        name: string;
-        description: string | null;
-        isCoreModule: boolean;
-        isActive: boolean;
-      }>
-    > {
-    return this.tenantRepository.getModulesForTenant(tenantId);
+  async getTenantModules(id: string): Promise<{
+    id: string;
+    name: string;
+    description: string | null;
+    isCoreModule: boolean;
+    isActive: boolean;
+  }[]> {
+    const uuid = new UUID(id);
+    return this.tenantRepository.getTenantModules(uuid);
   }
-
 
   async getTenantById(id: string): Promise<Tenant | null> {
-    // return this.tenantRepository.getById(id);
-    const tenant = await this.tenantRepository.getById(id);
-
-    if (!tenant) {
-      throw new CommonError(`Tenant with id ${id} not found`, 404);
-    }
-
-    return tenant;
+    const uuid = new UUID(id);
+    return await this.tenantRepository.getById(uuid);
   }
 
-  async updateTenantById(id: string, updates: UpdateTenantPayload): Promise<Tenant> {
-    return this.tenantRepository.updateById(id, updates);
+  async updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant> {
+    const uuid = new UUID(id);
+    return this.tenantRepository.updateById(uuid, updates);
   }
 
   async activateTenant(id: string): Promise<Tenant> {
-    return this.tenantRepository.updateById(id, { isActive: true });
+    const uuid = new UUID(id);
+    return this.tenantRepository.updateById(uuid, { isActive: true });
   }
 
   async deactivateTenant(id: string): Promise<Tenant> {
-    return this.tenantRepository.updateById(id, { isActive: false });
+    const uuid = new UUID(id);
+    return this.tenantRepository.updateById(uuid, { isActive: false });
   }
 
-  async activateTenantModule(tenantId: string, moduleId:string): Promise< Array<{
+  async activateTenantModule(tenantId: string, moduleId: string): Promise<Array<{
     id: string;
     name: string;
     description: string | null;
@@ -185,11 +174,13 @@ export class TenantService implements ITenantService {
     isActive: boolean;
   }>> {
     const status = true;
-    await this.tenantRepository.activeModuleById(tenantId, moduleId, status);
-    return await this.tenantRepository.getModulesForTenant(tenantId);
+    const tenantUuid = new UUID(tenantId);
+    const moduleUuid = new UUID(moduleId);
+    await this.tenantRepository.activeModuleById(tenantUuid, moduleUuid, status);
+    return await this.tenantRepository.getTenantModules(tenantUuid);
   }
 
-  async deactivateTenantModule(tenantId: string, moduleId:string): Promise<Array<{
+  async deactivateTenantModule(tenantId: string, moduleId: string): Promise<Array<{
     id: string;
     name: string;
     description: string | null;
@@ -197,14 +188,14 @@ export class TenantService implements ITenantService {
     isActive: boolean;
   }>> {
     const status = false;
-    await this.tenantRepository.deactivateModuleById(tenantId, moduleId, status);
-    return await this.tenantRepository.getModulesForTenant(tenantId);
+    const tenantUuid = new UUID(tenantId);
+    const moduleUuid = new UUID(moduleId);
+    await this.tenantRepository.deactivateModuleById(tenantUuid, moduleUuid, status);
+    return await this.tenantRepository.getTenantModules(tenantUuid);
   }
 
   async searchTenantsWithModules(query: string): Promise<TenantWithModulesDTO[]> {
     const data = await this.tenantRepository.searchTenantsWithModules(query);
     return data.map(transformToDTO);
   }
-
-
 }
