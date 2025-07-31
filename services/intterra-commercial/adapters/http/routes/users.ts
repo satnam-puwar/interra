@@ -14,7 +14,6 @@ export const createUserSchema = Type.Object({
   username: Type.String(),
   password: Type.String({ minLength: 8 }), // optional: enforce tenant password policy
   tenantId: Type.String({ format: 'uuid' }),
-  createdBy: Type.Optional(Type.String({ format: 'uuid' })),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 });
@@ -47,12 +46,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     const userPayload = getAuthenticatedUser(req);
 
-    const userData = await userService.createUserWithRolesAndGroups({
+    const userData = await userService.createUser({
       ...payload,
       authId: new UUID().attributes.value,
-      createdBy: userPayload.username,
+      createdBy: userPayload.userId,
       isActive: true,
-      isSystemApplicationUser: false,
+      isSystemApplicationUser: false
     });
 
     return reply.status(201).send({

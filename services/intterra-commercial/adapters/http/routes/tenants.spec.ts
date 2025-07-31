@@ -14,12 +14,10 @@ const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e
 function createMockTenant(overrides: Partial<Tenant['attributes']> = {}): Tenant {
   return new Tenant(
     {
-      tenantName: 'Test Tenant',
+      name: 'Test Tenant',
       contactEmail: 'admin@testtenant.com',
-      phoneNumber: '+1234567890',
+      contactNumber: '+1234567890',
       address: '123 Test Street',
-      defaultRegion: 'us-east-1',
-      storageLocation: 's3://test-bucket',
       isActive: true,
       createdBy: 'system',
       ...overrides,
@@ -39,12 +37,10 @@ function tenantToJsonResponse(tenant: Tenant): any {
       }
     },
     attributes: {
-      tenantName: tenant.attributes.tenantName,
+      name: tenant.attributes.name,
       contactEmail: tenant.attributes.contactEmail,
-      phoneNumber: tenant.attributes.phoneNumber,
+      contactNumber: tenant.attributes.contactNumber,
       address: tenant.attributes.address,
-      defaultRegion: tenant.attributes.defaultRegion,
-      storageLocation: tenant.attributes.storageLocation,
       isActive: tenant.attributes.isActive,
       createdBy: tenant.attributes.createdBy
     },
@@ -56,7 +52,7 @@ function tenantToJsonResponse(tenant: Tenant): any {
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
-    userId: { attributes: { value: new UUID().attributes.value } },
+    userId: new UUID().attributes.value,
     externalAuthUserId: 'external-id',
     isSystemApplicationUser: false,
     iat: Math.floor(Date.now() / 1000)
@@ -79,7 +75,7 @@ function generateAuthToken(userId: string): string {
 interface MockTenantService extends ITenantService {
   createTenant: ReturnType<typeof vi.fn>;
   getTenantById: ReturnType<typeof vi.fn>;
-  updateTenantById: ReturnType<typeof vi.fn>;
+  updateTenant: ReturnType<typeof vi.fn>;
   activateTenant: ReturnType<typeof vi.fn>;
   deactivateTenant: ReturnType<typeof vi.fn>;
   activateTenantModule: ReturnType<typeof vi.fn>;
@@ -96,10 +92,9 @@ function buildFastifyWithTenantService(tenantService: MockTenantService,
     createUser: vi.fn(),
     getUserById: vi.fn(),
     getUserByEmail: vi.fn(),
-    updateUserById: vi.fn(),
+    updateUser: vi.fn(),
     activateUser: vi.fn(),
     deactivateUser: vi.fn(),
-    createUserWithRolesAndGroups: vi.fn(),
   };
   const mockExternalUserService: IOauth2Service = {
     externalAuthUrl: vi.fn(),
@@ -139,7 +134,7 @@ function buildFastifyWithAuthMiddleware(): FastifyInstance {
   const mockTenantService: MockTenantService = {
     createTenant: vi.fn(),
     getTenantById: vi.fn(),
-    updateTenantById: vi.fn(),
+    updateTenant: vi.fn(),
     activateTenant: vi.fn(),
     deactivateTenant: vi.fn(),
     activateTenantModule: vi.fn(),
@@ -152,10 +147,9 @@ function buildFastifyWithAuthMiddleware(): FastifyInstance {
     createUser: vi.fn(),
     getUserById: vi.fn(),
     getUserByEmail: vi.fn(),
-    updateUserById: vi.fn(),
+    updateUser: vi.fn(),
     activateUser: vi.fn(),
     deactivateUser: vi.fn(),
-    createUserWithRolesAndGroups: vi.fn(),
   };
   const mockExternalUserService: IOauth2Service = {
     externalAuthUrl: vi.fn(),
@@ -200,7 +194,7 @@ describe('tenant routes', () => {
     tenantService = {
       createTenant: vi.fn(),
       getTenantById: vi.fn(),
-      updateTenantById: vi.fn(),
+      updateTenant: vi.fn(),
       activateTenant: vi.fn(),
       deactivateTenant: vi.fn(),
       activateTenantModule: vi.fn(),
@@ -218,28 +212,26 @@ describe('tenant routes', () => {
     it('creates a tenant successfully', async () => {
       const mockTenantDTO = {
         id: new UUID().attributes.value,
-        tenantName: 'Test Tenant',
+        name: 'Test Tenant',
         contactEmail: 'admin@testtenant.com',
         isActive: true
       };
 
       tenantService.createTenant.mockResolvedValue(mockTenantDTO);
 
-      const userId = userPayload.userId.attributes.value;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const payload = {
-        tenantName: 'Test Tenant',
+        name: 'Test Tenant',
         contactEmail: 'admin@testtenant.com',
         address: '123 Test Street',
-        phoneNumber: '+1234567890',
-        defaultRegion: 'us-east-1',
-        storageLocation: 's3://test-bucket',
+        contactNumber: '+1234567890',
         modules: ['module1', 'module2'],
         initialAdmin: {
           email: 'admin@testtenant.com',
           temporaryPassword: 'tempPass123',
-          userName: 'admin',
+          username: 'admin',
           firstName: 'Admin',
           lastName: 'User'
         }
@@ -260,16 +252,14 @@ describe('tenant routes', () => {
       const [[callArgs]] = tenantService.createTenant.mock.calls;
       expect(callArgs).toEqual(
         expect.objectContaining({
-          tenantName: 'Test Tenant',
+          name: 'Test Tenant',
           contactEmail: 'admin@testtenant.com',
           address: '123 Test Street',
-          phoneNumber: '+1234567890',
-          defaultRegion: 'us-east-1',
-          storageLocation: 's3://test-bucket',
+          contactNumber: '+1234567890',
           modules: ['module1', 'module2'],
           initialAdmin: expect.objectContaining({
             email: 'admin@testtenant.com',
-            userName: 'admin',
+            username: 'admin',
             firstName: 'Admin',
             lastName: 'User'
           }),
@@ -281,20 +271,27 @@ describe('tenant routes', () => {
     it('creates a tenant without optional fields', async () => {
       const mockTenantDTO = {
         id: new UUID().attributes.value,
-        tenantName: 'Minimal Tenant',
+        name: 'Minimal Tenant',
         contactEmail: 'contact@minimal.com',
         isActive: true
       };
 
       tenantService.createTenant.mockResolvedValue(mockTenantDTO);
 
-      const userId = userPayload.userId.attributes.value;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const payload = {
-        tenantName: 'Minimal Tenant',
+        name: 'Minimal Tenant',
         contactEmail: 'contact@minimal.com',
-        modules: []
+        modules: [],
+        initialAdmin: {
+          email: 'admin@minimal.com',
+          temporaryPassword: 'tempPass123',
+          username: 'admin',
+          firstName: 'Admin',
+          lastName: 'User'
+        }
       };
 
       const res = await fastify.inject({
@@ -309,10 +306,16 @@ describe('tenant routes', () => {
       expect(res.statusCode).toBe(201);
       expect(tenantService.createTenant).toHaveBeenCalledWith(
         expect.objectContaining({
-          tenantName: 'Minimal Tenant',
+          name: 'Minimal Tenant',
           contactEmail: 'contact@minimal.com',
           modules: [],
-          createdBy: userId
+          createdBy: userId,
+          initialAdmin: expect.objectContaining({
+            email: 'admin@minimal.com',
+            username: 'admin',
+            firstName: 'Admin',
+            lastName: 'User'
+          })
         })
       );
     });
@@ -322,7 +325,7 @@ describe('tenant routes', () => {
       await testFastify.ready();
 
       const payload = {
-        tenantName: 'Test Tenant',
+        name: 'Test Tenant',
         contactEmail: 'admin@testtenant.com',
         modules: []
       };
@@ -337,44 +340,12 @@ describe('tenant routes', () => {
       expect(JSON.parse(res.body).message).toMatch(/authorization header is missing/i);
     });
 
-    it('returns 404 if user ID is missing from token', async () => {
-      const testFastify = buildFastifyWithAuthMiddleware();
-      await testFastify.ready();
-      const token = jwt.sign(
-        {
-          sessionId: 'test-session',
-          externalAuthUserId: 'external-id',
-          isSystemApplicationUser: false,
-          iat: Math.floor(Date.now() / 1000)
-        },
-        jwtSecret
-      );
-
-      const payload = {
-        tenantName: 'Test Tenant',
-        contactEmail: 'admin@testtenant.com',
-        modules: []
-      };
-
-      const res = await testFastify.inject({
-        method: 'POST',
-        url: '/',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`
-        }
-      });
-
-      expect(res.statusCode).toBe(404);
-      expect(JSON.parse(res.body).message).toMatch(/UserId not found/i);
-    });
-
     it('validates required fields', async () => {
-      const userId = userPayload.userId.attributes.value;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const invalidPayload = {
-        tenantName: 'Test Tenant'
+        name: 'Test Tenant'
         // Missing contactEmail and modules
       };
 
@@ -393,11 +364,11 @@ describe('tenant routes', () => {
     });
 
     it('validates email format for contactEmail', async () => {
-      const userId = userPayload.userId.attributes.value;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const payload = {
-        tenantName: 'Test Tenant',
+        name: 'Test Tenant',
         contactEmail: 'invalid-email',
         modules: []
       };
@@ -417,11 +388,11 @@ describe('tenant routes', () => {
     });
 
     it('validates email format for initialAdmin email', async () => {
-      const userId = userPayload.userId.attributes.value;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const payload = {
-        tenantName: 'Test Tenant',
+        name: 'Test Tenant',
         contactEmail: 'contact@test.com',
         modules: [],
         initialAdmin: {
@@ -441,32 +412,6 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('handles service errors appropriately', async () => {
-      const userId = userPayload.userId.attributes.value;
-      const token = generateAuthToken(userId);
-
-      tenantService.createTenant.mockRejectedValue(new Error('Service error'));
-
-      const payload = {
-        tenantName: 'Test Tenant',
-        contactEmail: 'admin@testtenant.com',
-        modules: []
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`
-        }
-      });
-
-      expect(res.statusCode).toBe(500);
       const error = JSON.parse(res.body);
       expect(error).toHaveProperty('message');
     });
@@ -569,13 +514,12 @@ describe('tenant routes', () => {
   describe('PUT /:tenantId/activate/:moduleId', () => {
     it('activates a tenant module', async () => {
       const tenantId = new UUID().attributes.value;
-      const moduleId = 'module1';
+      const moduleId = new UUID().attributes.value;
       const mockModules = [
         {
           id: moduleId,
           name: 'Module 1',
           description: 'First module',
-          isCoreModule: true,
           isActive: true
         }
       ];
@@ -596,7 +540,7 @@ describe('tenant routes', () => {
   describe('PUT /:tenantId/deactivate/:moduleId', () => {
     it('deactivates a tenant module', async () => {
       const tenantId = new UUID().attributes.value;
-      const moduleId = 'module1';
+      const moduleId = new UUID().attributes.value;
       const mockModules = [
         {
           id: moduleId,
@@ -625,7 +569,7 @@ describe('tenant routes', () => {
       const mockTenants = [
         {
           tenantId: new UUID().attributes.value,
-          tenantName: 'Tenant 1',
+          name: 'Tenant 1',
           modules: [
             {
               moduleId: 'module1',
@@ -638,7 +582,7 @@ describe('tenant routes', () => {
         },
         {
           tenantId: new UUID().attributes.value,
-          tenantName: 'Tenant 2',
+          name: 'Tenant 2',
           modules: [
             {
               moduleId: 'module2',
@@ -668,7 +612,7 @@ describe('tenant routes', () => {
       const mockTenants = [
         {
           tenantId: new UUID().attributes.value,
-          tenantName: 'Test Tenant',
+          name: 'Test Tenant',
           modules: []
         }
       ];

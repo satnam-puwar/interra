@@ -27,7 +27,19 @@ export class PgTenantRepo implements ITenantRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return PgTenantRepo.mapToEntity(inserted);
+    return new Tenant(
+      {
+        name: inserted.name,
+        contactEmail: inserted.contactEmail,
+        address: inserted.address,
+        contactNumber: inserted.contactNumber,
+        isActive: inserted.isActive,
+        createdBy: inserted.createdBy,
+      },
+      new UUID(inserted.id),
+      inserted.createdAt,
+      inserted.updatedAt,
+    );
   }
 
   async getByName(name: string): Promise<Tenant | null> {
@@ -37,7 +49,19 @@ export class PgTenantRepo implements ITenantRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return tenant ? PgTenantRepo.mapToEntity(tenant) : null;
+    return tenant ? new Tenant(
+      {
+        name: tenant.name,
+        contactEmail: tenant.contactEmail,
+        address: tenant.address,
+        contactNumber: tenant.contactNumber,
+        isActive: tenant.isActive,
+        createdBy: tenant.createdBy,
+      },
+      new UUID(tenant.id),
+      tenant.createdAt,
+      tenant.updatedAt,
+    ) : null;
   }
 
   async getById(id: UUID): Promise<Tenant | null> {
@@ -47,7 +71,19 @@ export class PgTenantRepo implements ITenantRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return tenant ? PgTenantRepo.mapToEntity(tenant) : null;
+    return tenant ? new Tenant(
+      {
+        name: tenant.name,
+        contactEmail: tenant.contactEmail,
+        address: tenant.address,
+        contactNumber: tenant.contactNumber,
+        isActive: tenant.isActive,
+        createdBy: tenant.createdBy,
+      },
+      new UUID(tenant.id),
+      tenant.createdAt,
+      tenant.updatedAt,
+    ) : null;
   }
 
   async update(id: UUID, updates: Partial<TenantAttributes>): Promise<Tenant> {
@@ -63,7 +99,19 @@ export class PgTenantRepo implements ITenantRepository {
         throw new Error(`Failed to update tenant`, { cause: error });
       });
 
-    return PgTenantRepo.mapToEntity(updated);
+    return new Tenant(
+      {
+        name: updated.name,
+        contactEmail: updated.contactEmail,
+        address: updated.address,
+        contactNumber: updated.contactNumber,
+        isActive: updated.isActive,
+        createdBy: updated.createdBy,
+      },
+      new UUID(updated.id),
+      updated.createdAt,
+      updated.updatedAt,
+    );
   }
 
   async enableModuleForTenant(input: {
@@ -98,7 +146,7 @@ export class PgTenantRepo implements ITenantRepository {
         'identity.modules.id as id',
         'identity.modules.name',
         'identity.modules.description',
-        'identity.modules.isActive'
+        'identity.tenant_modules.isActive'
       ])
       .where('identity.tenant_modules.tenantId', '=', id.attributes.value)
       .execute();
@@ -200,22 +248,5 @@ export class PgTenantRepo implements ITenantRepository {
     }
 
     return Array.from(grouped.values());
-  }
-
-
-  private static mapToEntity(row: any): Tenant {
-    return new Tenant(
-      {
-        name: row.name,
-        contactEmail: row.contactEmail,
-        address: row.address,
-        contactNumber: row.contactNumber,
-        isActive: row.isActive,
-        createdBy: row.createdBy,
-      },
-      new UUID(row.id),
-      row.createdAt,
-      row.updatedAt,
-    );
   }
 }

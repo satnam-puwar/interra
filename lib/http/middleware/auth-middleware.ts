@@ -1,9 +1,6 @@
-// auth-middleware.ts
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
-// import type { AppTokenPayload } from '@domain/interfaces';
-import { CommonError } from '@intterra/errors';
-import type { UUID } from 'lib/shared-domain/value-objects';
+import { ForbiddenError, UnauthorizedError } from '@intterra/errors';
 
 // ✅ Extend Fastify types
 declare module 'fastify' {
@@ -20,8 +17,7 @@ declare module 'fastify' {
 
 export interface AppTokenPayload {
   sessionId: string;
-  username: string;
-  userId?: UUID;
+  userId: string;
   email?: string;
   externalAuthUserId: string;
   isSystemApplicationUser: boolean;
@@ -45,11 +41,11 @@ export async function globalAuthMiddleware(
   const authHeader = request.headers.authorization;
 
   if (authHeader == null) {
-    throw new CommonError('Authorization header is missing', 401);
+    throw new UnauthorizedError('Authorization header is missing');
   }
 
   if (!authHeader.startsWith('Bearer ')) {
-    throw new CommonError('Authorization header must start with Bearer', 401);
+    throw new UnauthorizedError('Authorization header must start with Bearer');
   }
 
   const token = authHeader.slice(7); // Remove 'Bearer ' prefix
@@ -57,28 +53,28 @@ export async function globalAuthMiddleware(
   try {
     const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
 
-    if (!payload.sessionId || !payload.externalAuthUserId || !payload.username) {
-      throw new CommonError('Invalid token payload', 401);
+    if (!payload.sessionId || !payload.externalAuthUserId || payload.userId === undefined) {
+      throw new UnauthorizedError('Invalid token payload');
     }
 
     request.userPayload = payload;
     await Promise.resolve();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
-      throw new CommonError('Access token has expired', 401);
+      throw new UnauthorizedError('Access token has expired');
     }
     if (error instanceof jwt.JsonWebTokenError) {
-      throw new CommonError('Invalid access token', 401);
+      throw new UnauthorizedError('Invalid access token');
     }
 
     console.error('JWT verification error:', error);
-    throw new CommonError('Authentication failed', 401);
+    throw new UnauthorizedError('Authentication failed');
   }
 }
 
 export function getAuthenticatedUser(request: FastifyRequest): AppTokenPayload {
   if (!request.userPayload) {
-    throw new CommonError('User not authenticated', 403);
+    throw new ForbiddenError('User not authenticated');
   }
   return request.userPayload;
 }

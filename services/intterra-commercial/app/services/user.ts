@@ -4,13 +4,10 @@ import type { User } from '@domain/entities/user';
 import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { CreateUserPayload, UpdateUserPayload } from '@domain/interfaces/user-service';
-import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
-import type { CreateUserPayloadData } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class UserService implements IUserService {
-  constructor(private readonly userRepo: IUserRepository,
-    private readonly externalAuthRepository: ExternalAuthRepository) { }
+  constructor(private readonly userRepo: IUserRepository) { }
 
   async createUser(payload: CreateUserPayload): Promise<User> {
     return this.userRepo.add({
@@ -44,35 +41,5 @@ export class UserService implements IUserService {
     const uuid = new UUID(id);
 
     return this.userRepo.update(uuid, { isActive: false });
-  }
-
-  async createUserWithRolesAndGroups(payload: CreateUserPayloadData): Promise<User> {
-    const { tenantId: tenantIdStr } = payload;
-    const tenantId = new UUID(tenantIdStr);
-
-    const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
-      email: payload.email ?? '',
-      password: payload.password ?? '',
-      firstName: payload?.firstName ?? '',
-      lastName: payload?.lastName ?? '',
-    });
-
-    // Remove 'if (payload)' since payload will always exist here
-    const createdUser = await this.userRepo.add({
-      email: payload.email,
-      username: payload.username,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-      middleName: payload.middleName ?? null,
-      mfaEnabled: payload.mfaEnabled ?? false,
-      mfaName: payload.mfaName ?? null,
-      isActive: true,
-      isSystemApplicationUser: false,
-      authId: new UUID(externalauthUser.authId),
-      tenantId: tenantId,
-      createdBy: payload.createdBy
-    });
-
-    return createdUser;
   }
 }

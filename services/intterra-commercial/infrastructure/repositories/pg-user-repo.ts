@@ -35,7 +35,25 @@ export class PgUserRepo implements IUserRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return PgUserRepo.mapToEntity(insertedUser);
+    return new User(
+      {
+        authId: new UUID(insertedUser.authId),
+        tenantId: new UUID(insertedUser.tenantId),
+        firstName: insertedUser.firstName,
+        middleName: insertedUser.middleName,
+        lastName: insertedUser.lastName,
+        email: insertedUser.email,
+        username: insertedUser.username,
+        mfaName: insertedUser.mfaName,
+        mfaEnabled: insertedUser.mfaEnabled,
+        isSystemApplicationUser: insertedUser.isSystemApplicationUser,
+        isActive: insertedUser.isActive,
+        createdBy: insertedUser.createdBy,
+      },
+      new UUID(insertedUser.id),
+      insertedUser.createdAt,
+      insertedUser.updatedAt,
+    );
   }
 
   async getById(id: UUID): Promise<User | null> {
@@ -45,7 +63,25 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null;
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
   }
 
   async getByAuthId(id: UUID): Promise<User | null> {
@@ -56,7 +92,25 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null;
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
   }
 
   async getByEmail(email: string): Promise<User | null> {
@@ -66,7 +120,25 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null;
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
   }
 
   async getByUsername(username: string): Promise<User | null> {
@@ -76,7 +148,25 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null;
+    return user ? new User(
+      {
+        authId: new UUID(user.authId),
+        tenantId: new UUID(user.tenantId),
+        firstName: user.firstName,
+        middleName: user.middleName,
+        lastName: user.lastName,
+        email: user.email,
+        username: user.username,
+        mfaName: user.mfaName,
+        mfaEnabled: user.mfaEnabled,
+        isSystemApplicationUser: user.isSystemApplicationUser,
+        isActive: user.isActive,
+        createdBy: user.createdBy,
+      },
+      new UUID(user.id),
+      user.createdAt,
+      user.updatedAt,
+    ) : null;
   }
 
   async update(id: UUID, updates: Partial<UserAttributes>): Promise<User> {
@@ -96,28 +186,24 @@ export class PgUserRepo implements IUserRepository {
         throw new Error(`Failed to update user`, { cause: error });
       });
 
-    return PgUserRepo.mapToEntity(updated);
-  }
-
-  private static mapToEntity(row: any): User {
     return new User(
       {
-        authId: row.authId,
-        tenantId: new UUID(row.tenantId),
-        firstName: row.firstName,
-        middleName: row.middleName,
-        lastName: row.lastName,
-        email: row.email,
-        username: row.username,
-        mfaName: row.mfaName,
-        mfaEnabled: row.mfaEnabled,
-        isSystemApplicationUser: row.isSystemApplicationUser,
-        isActive: row.isActive,
-        createdBy: row.createdBy,
+        authId: new UUID(updated.authId),
+        tenantId: new UUID(updated.tenantId),
+        firstName: updated.firstName,
+        middleName: updated.middleName,
+        lastName: updated.lastName,
+        email: updated.email,
+        username: updated.username,
+        mfaName: updated.mfaName,
+        mfaEnabled: updated.mfaEnabled,
+        isSystemApplicationUser: updated.isSystemApplicationUser,
+        isActive: updated.isActive,
+        createdBy: updated.createdBy,
       },
-      new UUID(row.id),
-      row.createdAt,
-      row.updatedAt,
+      new UUID(updated.id),
+      updated.createdAt,
+      updated.updatedAt,
     );
   }
 }

@@ -11,7 +11,7 @@ import type {
 } from '@domain/interfaces';
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
-import { CommonError, NotFoundError } from '@intterra/errors';
+import { ForbiddenError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthUserService implements IOauth2Service {
@@ -50,10 +50,10 @@ export class ExternalAuthUserService implements IOauth2Service {
       const user = await this.userRepo.getByAuthId(new UUID(externalAuthUser.sub));
 
       if (!user) {
-        throw new NotFoundError(`User profile not found`);
+        throw new NotFoundError('User profile not found');
       }
       if (!user.attributes.isActive) {
-        throw new CommonError(`Account is deactivated`, 403);
+        throw new ForbiddenError('Account is deactivated');
       }
 
       // Create session

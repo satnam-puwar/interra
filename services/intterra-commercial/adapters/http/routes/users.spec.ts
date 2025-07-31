@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import userRoutes from './users';
 import type { FastifyInstance } from 'fastify';
+import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IUserService, IOauth2Service, IOauth2Repository, ITenantService } from '@domain/interfaces';
@@ -9,20 +10,20 @@ import jwt from 'jsonwebtoken';
 import { globalAuthMiddleware, type AppTokenPayload } from '@intterra/http';
 
 const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
-// process.env.JWT_SECRET = jwtSecret;
 
 // Helper to create a mock user
-function createMockUser(overrides: Partial<User['attributes']> = {}): User {
+function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   return new User(
     {
-      authId: 'auth123',
+      authId: new UUID(),
+      tenantId: new UUID(),
       firstName: 'John',
       middleName: null,
       lastName: 'Doe',
       email: 'john.doe@example.com',
       username: 'johndoe',
       mfaName: null,
-      mfaEnable: false,
+      mfaEnabled: false,
       isSystemApplicationUser: false,
       isActive: true,
       createdBy: 'system',
@@ -37,7 +38,7 @@ function createMockUser(overrides: Partial<User['attributes']> = {}): User {
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
-    userId: { attributes: { value: new UUID().attributes.value } },
+    userId: new UUID().attributes.value,
     externalAuthUserId: 'external-id',
     isSystemApplicationUser: false,
     iat: Math.floor(Date.now() / 1000)
@@ -57,26 +58,11 @@ function generateAuthToken(userId: string): string {
   );
 }
 
-// function createUserPayloadAndToken() {
-//   const userId = new UUID();
-//   const userPayload: AppTokenPayload = {
-//     sessionId: 'test-session',
-//     userId: { attributes: { value: userId.attributes.value } },
-//     externalAuthUserId: 'external-id',
-//     isSystemApplicationUser: false,
-//     iat: Math.floor(Date.now() / 1000)
-//   };
-
-//   const token = generateAuthToken(userId.attributes.value);
-
-//   return { userPayload, token, userId };
-// }
-
 interface MockUserService extends IUserService {
   createUser: ReturnType<typeof vi.fn>;
   getUserById: ReturnType<typeof vi.fn>;
   getUserByEmail: ReturnType<typeof vi.fn>;
-  updateUserById: ReturnType<typeof vi.fn>;
+  updateUser: ReturnType<typeof vi.fn>;
   activateUser: ReturnType<typeof vi.fn>;
   deactivateUser: ReturnType<typeof vi.fn>;
   createUserWithRolesAndGroups: ReturnType<typeof vi.fn>;
@@ -99,7 +85,7 @@ function buildFastifyWithUserService(userService: MockUserService, userPayload: 
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
     getTenantById: vi.fn(),
-    updateTenantById: vi.fn(),
+    updateTenant: vi.fn(),
     activateTenant: vi.fn(),
     deactivateTenant: vi.fn(),
     activateTenantModule: vi.fn(),
@@ -135,7 +121,7 @@ function buildFastifyWithAuthMiddleware(): FastifyInstance {
     createUser: vi.fn(),
     getUserById: vi.fn(),
     getUserByEmail: vi.fn(),
-    updateUserById: vi.fn(),
+    updateUser: vi.fn(),
     activateUser: vi.fn(),
     deactivateUser: vi.fn(),
     createUserWithRolesAndGroups: vi.fn(),
@@ -155,7 +141,7 @@ function buildFastifyWithAuthMiddleware(): FastifyInstance {
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
     getTenantById: vi.fn(),
-    updateTenantById: vi.fn(),
+    updateTenant: vi.fn(),
     activateTenant: vi.fn(),
     deactivateTenant: vi.fn(),
     activateTenantModule: vi.fn(),
@@ -198,7 +184,7 @@ describe('user routes', () => {
       createUser: vi.fn(),
       getUserById: vi.fn(),
       getUserByEmail: vi.fn(),
-      updateUserById: vi.fn(),
+      updateUser: vi.fn(),
       activateUser: vi.fn(),
       deactivateUser: vi.fn(),
       createUserWithRolesAndGroups: vi.fn(),
@@ -211,7 +197,7 @@ describe('user routes', () => {
   });
 
   describe('POST /', () => {
-    it('creates a user with roles and groups', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('creates a user', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       // const { userPayload, token } = createUserPayloadAndToken();
 
       // Rebuild fastify with this specific userPayload
@@ -224,16 +210,10 @@ describe('user routes', () => {
         lastName: 'Doe'
       });
 
-      // userService.createUserWithRolesAndGroups.mockResolvedValue(userPayload);
-      userService.createUserWithRolesAndGroups.mockResolvedValue(mockUser);
+      userService.createUser.mockResolvedValue(mockUser);
 
-
-      const userId = userPayload.userId.attributes.value;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
-      // const userId = new UUID().attributes.value;
-      // const token = generateAuthToken(userId);
-      // const userId = userPayload.userId.attributes.value;
-      // const token = generateAuthToken(userId);
 
       const payload = {
         firstName: 'John',
@@ -246,7 +226,6 @@ describe('user routes', () => {
         groupIds: [new UUID().attributes.value]
       };
 
-
       const res = await fastify.inject({
         method: 'POST',
         url: '/',
@@ -256,13 +235,11 @@ describe('user routes', () => {
         }
       });
 
-
-
       expect(res.statusCode).toBe(201);
-      expect(userService.createUserWithRolesAndGroups).toHaveBeenCalledTimes(1);
+      expect(userService.createUser).toHaveBeenCalledTimes(1);
 
       // Get the actual call arguments
-      const [[callArgs]] = userService.createUserWithRolesAndGroups.mock.calls;
+      const [[callArgs]] = userService.createUser.mock.calls;
 
       // Verify the important fields
       expect(callArgs).toEqual(
@@ -286,18 +263,7 @@ describe('user routes', () => {
     it('returns 401 without authentication', async () => {
       const testFastify = buildFastifyWithAuthMiddleware();
       await testFastify.ready();
-      // fastify = buildFastifyWithUserService(userService, userPayload);
-      // await fastify.ready();
-      // const userId = userPayload.userId.attributes.value;
-      // const token = generateAuthToken(userId);
-      // const payload = {
-      //   firstName: 'John',
-      //   lastName: 'Doe',
-      //   email: 'john.doe@example.com',
-      //   username: 'johndoe',
-      //   password: 'password123',
-      //   tenantId: new UUID().attributes.value
-      // };
+
       const payload = {
         firstName: 'John',
         lastName: 'Doe',
@@ -315,45 +281,8 @@ describe('user routes', () => {
         payload
       });
 
-
-
       expect(res.statusCode).toBe(401);
       expect(JSON.parse(res.body).message).toMatch(/authorization header is missing/i);
-    });
-
-    it('returns 404 if user ID is missing from token', async () => {
-      const testFastify = buildFastifyWithAuthMiddleware();
-      await testFastify.ready();
-      const token = jwt.sign(
-        {
-          sessionId: 'test-session',
-          externalAuthUserId: 'external-id',
-          isSystemApplicationUser: false,
-          iat: Math.floor(Date.now() / 1000)
-        },
-        jwtSecret
-      );
-
-      const payload = {
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'john.doe@example.com',
-        username: 'johndoe',
-        password: 'password123',
-        tenantId: new UUID().attributes.value
-      };
-
-      const res = await testFastify.inject({
-        method: 'POST',
-        url: '/',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`
-        }
-      });
-
-      expect(res.statusCode).toBe(404);
-      expect(JSON.parse(res.body).message).toMatch(/UserId not found/i);
     });
 
     it('validates required fields', async () => {

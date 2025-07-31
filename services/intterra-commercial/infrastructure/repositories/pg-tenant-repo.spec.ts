@@ -3,22 +3,20 @@ import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IntterraCommercialDB } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { Tenant } from '@domain/entities/tenant';
+import { Tenant, type TenantAttributes } from '@domain/entities/tenant';
+import { NotFoundError } from '@intterra/errors';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgTenantRepo } from './pg-tenant-repo';
-import { CommonError } from '@intterra/errors';
 import { CamelCasePlugin } from 'kysely';
 
 // Helper to create mock tenant attributes
-function createTenantAttributes(overrides: Partial<Tenant['attributes']> = {}): Tenant['attributes'] {
+function createTenantAttributes(overrides: Partial<TenantAttributes> = {}): TenantAttributes {
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   return {
-    tenantName: 'Test Tenant',
+    name: 'Test Tenant',
     contactEmail: 'contact@test.com',
     address: '123 Test St',
-    phoneNumber: '1234567890',
-    defaultRegion: 'us-east-1',
-    storageLocation: 's3://test-bucket',
+    contactNumber: '1234567890',
     isActive: true,
     createdBy: systemUserId,
     ...overrides,
@@ -37,11 +35,6 @@ describe('PgTenantRepo', async () => {
   });
 
   afterEach(async () => {
-    await db.deleteFrom('tenant_module_mapping').execute();
-    await db.deleteFrom('tenant').execute();
-    await db.deleteFrom('module').execute();
-    await db.deleteFrom('user').where('id', '!=', systemUserId).execute();
-    await db.destroy();
     await db.destroy();
   });
 
@@ -54,7 +47,22 @@ describe('PgTenantRepo', async () => {
       plugins: [new CamelCasePlugin()]
     });
     tenantRepo = new PgTenantRepo(db);
-    await db.insertInto('user')
+
+    // First create the tenant that will be referenced by the user
+    await db.insertInto('identity.tenants')
+      .values({
+        id: systemUserId,
+        name: 'System Tenant',
+        contactEmail: 'system@example.com',
+        contactNumber: null,
+        address: null,
+        isActive: true,
+        createdBy: systemUserId,
+      })
+      .execute();
+
+    // Then create the system user with the tenant reference
+    await db.insertInto('identity.users')
       .values({
         id: systemUserId,
         authId: systemUserId,
@@ -64,11 +72,12 @@ describe('PgTenantRepo', async () => {
         username: 'system',
         isSystemApplicationUser: true,
         isActive: true,
-        createdBy: systemUserId
+        createdBy: systemUserId,
+        tenantId: systemUserId,
       })
       .execute();
 
-    await db.insertInto('module')
+    await db.insertInto('identity.modules')
       .values([
         {
           id: 'fc43964a-c783-4d14-b0d8-511f14880995',
@@ -95,12 +104,10 @@ describe('PgTenantRepo', async () => {
       const tenant = await tenantRepo.add(tenantAttrs);
 
       expect(tenant).toBeInstanceOf(Tenant);
-      expect(tenant.tenantName).toBe(tenantAttrs.tenantName);
+      expect(tenant.name).toBe(tenantAttrs.name);
       expect(tenant.contactEmail).toBe(tenantAttrs.contactEmail);
       expect(tenant.address).toBe(tenantAttrs.address);
-      expect(tenant.phoneNumber).toBe(tenantAttrs.phoneNumber);
-      expect(tenant.defaultRegion).toBe(tenantAttrs.defaultRegion);
-      expect(tenant.storageLocation).toBe(tenantAttrs.storageLocation);
+      expect(tenant.contactNumber).toBe(tenantAttrs.contactNumber);
       expect(tenant.isActive).toBe(true);
       expect(tenant.id).toBeInstanceOf(UUID);
       expect(tenant.createdAt).toBeInstanceOf(Date);
@@ -108,13 +115,11 @@ describe('PgTenantRepo', async () => {
     });
 
     it('should set default values for optional fields', async () => {
-      const minimalTenantAttrs = {
-        tenantName: 'Minimal Tenant',
+      const minimalTenantAttrs: TenantAttributes = {
+        name: 'Minimal Tenant',
         contactEmail: null,
         address: null,
-        phoneNumber: null,
-        defaultRegion: null,
-        storageLocation: null,
+        contactNumber: null,
         isActive: true,
         createdBy: systemUserId
       };
@@ -123,9 +128,7 @@ describe('PgTenantRepo', async () => {
 
       expect(tenant.contactEmail).toBeNull();
       expect(tenant.address).toBeNull();
-      expect(tenant.phoneNumber).toBeNull();
-      expect(tenant.defaultRegion).toBeNull();
-      expect(tenant.storageLocation).toBeNull();
+      expect(tenant.contactNumber).toBeNull();
       expect(tenant.isActive).toBe(true);
     });
   });
@@ -134,64 +137,64 @@ describe('PgTenantRepo', async () => {
     it('should get tenant by id', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const foundTenant = await tenantRepo.getById(addedTenant.id.attributes.value);
+      const foundTenant = await tenantRepo.getById(addedTenant.id);
 
       expect(foundTenant).not.toBeNull();
-      expect(foundTenant?.tenantName).toBe(tenantAttrs.tenantName);
+      expect(foundTenant?.name).toBe(tenantAttrs.name);
       expect(foundTenant?.id.attributes.value).toBe(addedTenant.id.attributes.value);
     });
 
     it('should return null when getting non-existent tenant', async () => {
-      const nonExistentId = new UUID().attributes.value;
+      const nonExistentId = new UUID();
       const tenant = await tenantRepo.getById(nonExistentId);
       expect(tenant).toBeNull();
     });
   });
 
-  describe('getByTenantName', () => {
+  describe('getByName', () => {
     it('should get tenant by name', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const foundTenant = await tenantRepo.getByTenantName(tenantAttrs.tenantName);
+      const foundTenant = await tenantRepo.getByName(tenantAttrs.name);
 
       expect(foundTenant).not.toBeNull();
-      expect(foundTenant?.tenantName).toBe(tenantAttrs.tenantName);
+      expect(foundTenant?.name).toBe(tenantAttrs.name);
       expect(foundTenant?.id.attributes.value).toBe(addedTenant.id.attributes.value);
     });
 
     it('should return null when getting by non-existent name', async () => {
-      const tenant = await tenantRepo.getByTenantName('nonexistent-tenant');
+      const tenant = await tenantRepo.getByName('nonexistent-tenant');
       expect(tenant).toBeNull();
     });
   });
 
-  describe('updateById', () => {
+  describe('update', () => {
     it('should update a tenant', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
 
       const updates = {
-        tenantName: 'Updated Tenant',
+        name: 'Updated Tenant',
         contactEmail: 'updated@test.com',
         address: 'Updated Address'
       };
 
-      const updatedTenant = await tenantRepo.updateById(addedTenant.id.attributes.value, updates);
+      const updatedTenant = await tenantRepo.update(addedTenant.id, updates);
 
-      expect(updatedTenant.tenantName).toBe(updates.tenantName);
+      expect(updatedTenant.name).toBe(updates.name);
       expect(updatedTenant.contactEmail).toBe(updates.contactEmail);
       expect(updatedTenant.address).toBe(updates.address);
       expect(updatedTenant.id.attributes.value).toBe(addedTenant.id.attributes.value);
 
       // Verify the update persisted
-      const retrievedTenant = await tenantRepo.getById(addedTenant.id.attributes.value);
-      expect(retrievedTenant?.tenantName).toBe(updates.tenantName);
+      const retrievedTenant = await tenantRepo.getById(addedTenant.id);
+      expect(retrievedTenant?.name).toBe(updates.name);
     });
 
     it('should throw error when updating non-existent tenant', async () => {
-      const nonExistentId = new UUID().attributes.value;
-      await expect(tenantRepo.updateById(nonExistentId, { tenantName: 'New Name' }))
-        .rejects.toThrow(CommonError);
+      const nonExistentId = new UUID();
+      await expect(tenantRepo.update(nonExistentId, { name: 'New Name' }))
+        .rejects.toThrow(NotFoundError);
     });
   });
 
@@ -199,7 +202,7 @@ describe('PgTenantRepo', async () => {
     it('should enable a module for tenant', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const moduleId = 'fc43964a-c783-4d14-b0d8-511f14880995'; // Use existing module ID
+      const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
 
       await expect(tenantRepo.enableModuleForTenant({
         tenantId: addedTenant.id,
@@ -208,8 +211,8 @@ describe('PgTenantRepo', async () => {
       })).resolves.not.toThrow();
 
       // Verify module was enabled
-      const modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
-      const enabledModule = modules.find(m => m.id === moduleId);
+      const modules = await tenantRepo.getTenantModules(addedTenant.id);
+      const enabledModule = modules.find(m => m.id.attributes.value === moduleId.attributes.value);
       expect(enabledModule).toBeDefined();
       expect(enabledModule?.isActive).toBe(true);
     });
@@ -219,7 +222,7 @@ describe('PgTenantRepo', async () => {
     it('should get all modules for a tenant', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const moduleId = 'fc43964a-c783-4d14-b0d8-511f14880995'; // Use existing module ID
+      const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
 
       // First enable a module
       await tenantRepo.enableModuleForTenant({
@@ -228,9 +231,9 @@ describe('PgTenantRepo', async () => {
         enabledBy: systemUserId
       });
 
-      const modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
+      const modules = await tenantRepo.getTenantModules(addedTenant.id);
       expect(modules).toHaveLength(1);
-      expect(modules[0].id).toBe(moduleId);
+      expect(modules[0].id.attributes.value).toBe(moduleId.attributes.value);
       expect(modules[0].isActive).toBe(true);
     });
 
@@ -238,7 +241,7 @@ describe('PgTenantRepo', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
 
-      const modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
+      const modules = await tenantRepo.getTenantModules(addedTenant.id);
       expect(modules).toHaveLength(0);
     });
   });
@@ -247,7 +250,7 @@ describe('PgTenantRepo', async () => {
     it('should activate and deactivate a module', async () => {
       const tenantAttrs = createTenantAttributes();
       const addedTenant = await tenantRepo.add(tenantAttrs);
-      const moduleId = 'fc43964a-c783-4d14-b0d8-511f14880995'; // Use existing module ID
+      const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
 
       // First enable the module
       await tenantRepo.enableModuleForTenant({
@@ -258,24 +261,24 @@ describe('PgTenantRepo', async () => {
 
       // Deactivate the module
       await tenantRepo.deactivateModuleById(
-        addedTenant.id.attributes.value,
+        addedTenant.id,
         moduleId,
         false
       );
 
       // Verify module is deactivated
-      let modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
+      let modules = await tenantRepo.getTenantModules(addedTenant.id);
       expect(modules[0].isActive).toBe(false);
 
       // Activate the module
       await tenantRepo.activeModuleById(
-        addedTenant.id.attributes.value,
+        addedTenant.id,
         moduleId,
         true
       );
 
       // Verify module is activated
-      modules = await tenantRepo.getTenantModules(addedTenant.id.attributes.value);
+      modules = await tenantRepo.getTenantModules(addedTenant.id);
       expect(modules[0].isActive).toBe(true);
     });
   });
@@ -283,17 +286,17 @@ describe('PgTenantRepo', async () => {
   describe('searchTenantsWithModules', () => {
     it('should search tenants and their modules', async () => {
       // Use the modules that were already created in beforeEach
-      const moduleId1 = 'fc43964a-c783-4d14-b0d8-511f14880995';
-      const moduleId2 = '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b';
+      const moduleId1 = new UUID('fc43964a-c783-4d14-b0d8-511f14880995');
+      const moduleId2 = new UUID('2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b');
 
       // Create two tenants
       const tenant1 = await tenantRepo.add(createTenantAttributes({
-        tenantName: 'SearchTest Tenant 1',
+        name: 'SearchTest Tenant 1',
         contactEmail: 'search1@test.com'
       }));
 
       const tenant2 = await tenantRepo.add(createTenantAttributes({
-        tenantName: 'SearchTest Tenant 2',
+        name: 'SearchTest Tenant 2',
         contactEmail: 'search2@test.com'
       }));
 
@@ -317,9 +320,9 @@ describe('PgTenantRepo', async () => {
       // Search by email
       const results2 = await tenantRepo.searchTenantsWithModules('search1@test.com');
       expect(results2).toHaveLength(1);
-      expect(results2[0].tenantName).toBe('SearchTest Tenant 1');
+      expect(results2[0].name).toBe('SearchTest Tenant 1');
       expect(results2[0].modules).toHaveLength(1);
-      expect(results2[0].modules[0].moduleId).toBe(moduleId1);
+      expect(results2[0].modules[0].id.attributes.value).toBe(moduleId1.attributes.value);
     });
 
     it('should return empty array when no tenants match search', async () => {
