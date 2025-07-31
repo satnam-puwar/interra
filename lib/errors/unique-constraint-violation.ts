@@ -1,4 +1,4 @@
-export class ConflictError extends Error {
+export class UniqueConstraintViolationError extends Error {
   constructor(message?: string) {
     super(message);
     this.name = this.constructor.name;
