@@ -1,4 +1,3 @@
-// Import necessary modules and types
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
 import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
@@ -8,16 +7,14 @@ import intterraTenantRoutes from './routes/tenants';
 import { createIntterraCommercialAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 import userRoutes from './routes/users';
-
+import { ConfigurationError } from '@intterra/errors';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
-
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
     logger: true // Enable logging for debugging and monitoring
   }).withTypeProvider<TypeBoxTypeProvider>();
-
 
   // Create dependency injection container
   const diContainer = await createIntterraCommercialAPIContainer();
@@ -37,10 +34,11 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Set custom error handler plugin for handling errors
   fastify.setErrorHandler(errorHandlerPlugin);
 
-
   // Register CORS plugin to handle cross-origin requests
+  const corsOrigins = process.env.ALLOWED_ORIGINS?.split(',');
+  if (!Array.isArray(corsOrigins) || corsOrigins.length === 0) throw new ConfigurationError('ALLOWED_ORIGINS must be set');
   await fastify.register(import('@fastify/cors'), {
-    origin: process.env.ALLOWED_ORIGINS?.split(',') ? process.env.ALLOWED_ORIGINS?.split(',') : ['http://localhost:3000'], // Allowed origins for CORS
+    origin: corsOrigins,
     credentials: true, // Enable credentials for CORS
   });
 
@@ -48,8 +46,6 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(oauth2Routes, { prefix: '/oauth2' });
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });
   fastify.register(userRoutes, { prefix: '/users' });
-
-
 
   // Ensure the server is fully ready before returning
   await fastify.ready();
