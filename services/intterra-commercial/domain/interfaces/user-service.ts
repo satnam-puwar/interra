@@ -25,7 +25,7 @@ export interface IUserService {
 
   getUserByEmail(email: string): Promise<User | null>;
 
-  updateUserById(id: string, updates: UpdateUserPayload): Promise<User>;
+  updateUser(id: string, updates: UpdateUserPayload): Promise<User>;
 
   activateUser(id: string): Promise<User>;
 

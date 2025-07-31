@@ -7,56 +7,60 @@ import type { CreateUserPayload, UpdateUserPayload } from '@domain/interfaces/us
 import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import { CommonError } from '@intterra/errors';
 import type { CreateUserPayloadData } from '@app/dtos';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class UserService implements IUserService {
   constructor(private readonly userRepo: IUserRepository,
-    private readonly externalAuthRepository: ExternalAuthRepository) {}
+    private readonly externalAuthRepository: ExternalAuthRepository) { }
 
   async createUser(payload: CreateUserPayload): Promise<User> {
     return this.userRepo.add(payload);
   }
 
   async getUserById(id: string): Promise<User | null> {
-    return this.userRepo.getById(id);
+    const uuid = new UUID(id);
+    return this.userRepo.getById(uuid);
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
     return this.userRepo.getByEmail(email);
   }
 
-  async updateUserById(id: string, updates: UpdateUserPayload): Promise<User> {
+  async updateUser(id: string, updates: UpdateUserPayload): Promise<User> {
     return this.userRepo.updateById(id, updates);
   }
 
   async activateUser(id: string): Promise<User> {
-    const user = await this.userRepo.getById(id);
-    if (!user) throw new CommonError(`UserId not found`, 404);
+    const uuid = new UUID(id);
 
-    user.activate();
-    return this.userRepo.updateById(id, { isActive: true });
+    return this.userRepo.updateById(uuid, { isActive: true });
   }
 
   async deactivateUser(id: string): Promise<User> {
-    const user = await this.userRepo.getById(id);
-    if (!user) throw new CommonError(`UserId not found`, 404);
+    const uuid = new UUID(id);
 
-    user.deactivate();
-    return this.userRepo.updateById(id, { isActive: false });
+    return this.userRepo.updateById(uuid, { isActive: false });
   }
 
   async createUserWithRolesAndGroups(payload: CreateUserPayloadData): Promise<User> {
+    const {
+      createdBy: createdByStr,
+      tenantId: tenantIdStr,
+      roleIds: roleIdStrs = []
+    } = payload;
+    const createdBy = new UUID(createdByStr);
+    const tenantId = new UUID(tenantIdStr);
+    const roleIds = roleIdStrs.map(rid => new UUID(rid));
+
+    // TODO: this should be throwing an error from the repository for duplicate unique fields
     const existing = await this.userRepo.getByEmail(payload.email);
     if (existing) {
       throw new CommonError('Email already exists', 409);
     }
-
     const usernameTaken = await this.userRepo.getByUserName(payload.username);
     if (usernameTaken) {
       throw new CommonError('Username already exists', 409);
     }
-
-    // const  createdUserId;
-
 
     const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
       email: payload.email ?? '',
@@ -77,29 +81,30 @@ export class UserService implements IUserService {
       isActive: true,
       isSystemApplicationUser: false,
       authId: externalauthUser.authId,
-      createdBy: payload.createdBy
+      createdBy
     });
 
     const createdUserId = createdUser.id;
 
-    await this.userRepo.userTenantAssign(createdUserId, payload.tenantId, payload.createdBy);
+    /**
+     * TODO: We need to figure out how to handle db transactions.
+     * If role assignment fails, we should rollback user creation.
+     */
+    await this.userRepo.userTenantAssign(createdUserId, tenantId, createdBy);
 
-    if ((payload.roleIds ?? []).length > 0) {
+    if (roleIds.length > 0) {
       await Promise.all(
-        payload.roleIds!.map(async roleId =>
+        roleIds.map(async roleId =>
           this.userRepo.userRoleAssign(
             createdUserId,
-            payload.tenantId,
+            tenantId,
             roleId,
-            payload.createdBy ?? ''
+            createdBy
           )
         )
       );
     }
 
-
-
     return createdUser;
   }
-
 }

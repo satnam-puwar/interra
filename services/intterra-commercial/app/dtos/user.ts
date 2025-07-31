@@ -1,19 +1,17 @@
-import type { UUID } from "@intterra/shared-domain/value-objects";
-
 export interface CreateUserPayloadData {
   authId: string;
-  firstName?: string | null;
-  middleName?: string | null;
-  lastName?: string | null;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
   password: string;
   email: string;
   username: string;
-  mfaName?: string | null;
+  mfaName?: string;
   mfaEnable?: boolean;
   isSystemApplicationUser?: boolean;
   isActive?: boolean;
   createdBy: string;
-  tenantId: UUID;
+  tenantId: string;
   roleIds?: string[];
   groupIds?: string[];
 }
