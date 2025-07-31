@@ -1,4 +1,4 @@
-CREATE TABLE "identity"."modules" (
+CREATE TABLE IF NOT EXISTS "identity"."modules" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     "name" TEXT NOT NULL,
     "description" TEXT,
