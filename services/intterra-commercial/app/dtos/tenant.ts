@@ -49,7 +49,6 @@ export interface TenantWithModulesDTO {
     id: UUID;
     name: string;
     description: string | null;
-    isCoreModule: boolean;
     isActive: boolean;
   }>
 };

@@ -1,8 +1,8 @@
 import type { Generated } from 'kysely';
 
-export interface EntityTable {
-  id: Generated<string>;
+export interface MappingTable {
   createdAt: Generated<Date>;
   updatedAt: Generated<Date>;
-  createdBy: string | null;
+  createdBy: string;
+  updatedBy: string;
 }

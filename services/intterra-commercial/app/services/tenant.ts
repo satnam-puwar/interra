@@ -15,7 +15,6 @@ export function transformToDTO(input: {
     id: UUID;
     name: string;
     description: string | null;
-    isCoreModule: boolean;
     isActive: boolean;
   }>
 }): TenantWithModulesDTO {
@@ -26,7 +25,6 @@ export function transformToDTO(input: {
       id: module.id,
       name: module.name ?? '',
       description: module.description,
-      isCoreModule: module.isCoreModule ?? false,
       isActive: module.isActive ?? false,
     })),
   };
@@ -94,7 +92,6 @@ export class TenantService implements ITenantService {
     id: UUID;
     name: string;
     description: string | null;
-    isCoreModule: boolean;
     isActive: boolean;
   }[]> {
     const uuid = new UUID(id);
@@ -125,7 +122,6 @@ export class TenantService implements ITenantService {
     id: UUID;
     name: string;
     description: string | null;
-    isCoreModule: boolean;
     isActive: boolean;
   }>> {
     const status = true;
@@ -139,7 +135,6 @@ export class TenantService implements ITenantService {
     id: UUID;
     name: string;
     description: string | null;
-    isCoreModule: boolean;
     isActive: boolean;
   }>> {
     const status = false;

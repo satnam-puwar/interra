@@ -72,11 +72,13 @@ export class PgTenantRepo implements ITenantRepository {
     enabledBy: string | null;
   }): Promise<void> {
     await this._client
-      .insertInto('identity.tenant_module_mapping') // assuming table is camelCase due to CamelCasePlugin
+      .insertInto('identity.tenant_modules') // assuming table is camelCase due to CamelCasePlugin
       .values({
         tenantId: input.tenantId.attributes.value,
         moduleId: input.moduleId.attributes.value,
-        enableBy: input.enabledBy,
+        isActive: true, // assuming this is the correct column name
+        createdBy: input.enabledBy ?? '',
+        updatedBy: input.enabledBy ?? '',
       })
       .execute();
   }
@@ -86,21 +88,19 @@ export class PgTenantRepo implements ITenantRepository {
       id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   > {
     const modules = await this._client
-      .selectFrom('identity.tenant_module_mapping')
-      .innerJoin('identity.modules', 'identity.tenant_module_mapping.moduleId', 'identity.modules.id')
+      .selectFrom('identity.tenant_modules')
+      .innerJoin('identity.modules', 'identity.tenant_modules.moduleId', 'identity.modules.id')
       .select([
         'identity.modules.id as id',
         'identity.modules.name',
         'identity.modules.description',
-        'identity.modules.isCoreModule',
-        'identity.tenant_module_mapping.isActive',
+        'identity.modules.isActive'
       ])
-      .where('identity.tenant_module_mapping.tenantId', '=', id.attributes.value)
+      .where('identity.tenant_modules.tenantId', '=', id.attributes.value)
       .execute();
 
     return modules.map((module) => ({ ...module, id: new UUID(module.id) }));
@@ -112,7 +112,7 @@ export class PgTenantRepo implements ITenantRepository {
     isActive: boolean
   ): Promise<void> {
     await this._client
-      .updateTable('identity.tenant_module_mapping')
+      .updateTable('identity.tenant_modules')
       .set({
         isActive: isActive,
       })
@@ -128,7 +128,7 @@ export class PgTenantRepo implements ITenantRepository {
   ): Promise<void> {
 
     await this._client
-      .updateTable('identity.tenant_module_mapping')
+      .updateTable('identity.tenant_modules')
       .set({
         isActive: isActive,
       })
@@ -145,23 +145,21 @@ export class PgTenantRepo implements ITenantRepository {
         id: UUID;
         name: string;
         description: string | null;
-        isCoreModule: boolean;
         isActive: boolean;
       }>
     }>
   > {
     const rows = await this._client
       .selectFrom('identity.tenants')
-      .leftJoin('identity.tenant_module_mapping', 'identity.tenants.id', 'identity.tenant_module_mapping.tenantId')
-      .leftJoin('identity.modules', 'identity.tenant_module_mapping.moduleId', 'identity.modules.id')
+      .leftJoin('identity.tenant_modules', 'identity.tenants.id', 'identity.tenant_modules.tenantId')
+      .leftJoin('identity.modules', 'identity.tenant_modules.moduleId', 'identity.modules.id')
       .select([
         'identity.tenants.id as tenantId',
         'identity.tenants.name as tenantName',
         'identity.modules.id as moduleId',
         'identity.modules.name as moduleName',
         'identity.modules.description',
-        'identity.modules.isCoreModule',
-        'identity.tenant_module_mapping.isActive',
+        'identity.tenant_modules.isActive',
       ])
       .where((eb) =>
         eb.or([
@@ -178,7 +176,6 @@ export class PgTenantRepo implements ITenantRepository {
         id: UUID;
         name: string;
         description: string | null;
-        isCoreModule: boolean;
         isActive: boolean;
       }>
     }>();
@@ -197,7 +194,6 @@ export class PgTenantRepo implements ITenantRepository {
           id: new UUID(row.moduleId),
           name: row.moduleName ?? '',
           description: row.description,
-          isCoreModule: row.isCoreModule ?? false,
           isActive: row.isActive ?? false,
         });
       }

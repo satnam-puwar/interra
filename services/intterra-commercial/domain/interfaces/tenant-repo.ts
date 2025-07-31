@@ -20,7 +20,6 @@ export interface ITenantRepository {
       id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;
@@ -37,7 +36,6 @@ export interface ITenantRepository {
         id: UUID;
         name: string;
         description: string | null;
-        isCoreModule: boolean;
         isActive: boolean;
       }>
     }>

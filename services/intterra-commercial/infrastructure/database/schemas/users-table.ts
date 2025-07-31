@@ -1,5 +1,5 @@
 import type { Generated } from 'kysely';
-import type { EntityTable } from './entity-table';
+import type { EntityTable } from './base-entity-table';
 
 export interface UsersTable extends EntityTable {
   tenantId: string;

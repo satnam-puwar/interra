@@ -36,7 +36,6 @@ export interface ITenantService {
       id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;
@@ -45,7 +44,6 @@ export interface ITenantService {
       id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;
@@ -56,7 +54,6 @@ export interface ITenantService {
       id: UUID;
       name: string;
       description: string | null;
-      isCoreModule: boolean;
       isActive: boolean;
     }>
   >;

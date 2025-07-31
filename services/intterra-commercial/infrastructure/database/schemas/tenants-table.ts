@@ -1,4 +1,4 @@
-import type { EntityTable } from './entity-table';
+import type { EntityTable } from './base-entity-table';
 import type { Generated } from 'kysely';
 
 
