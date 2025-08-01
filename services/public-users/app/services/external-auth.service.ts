@@ -14,7 +14,7 @@ export class ExternalAuthService implements IExternalAuthService {
       throw new ValidationError('Provider not supported');
     }
 
-    // 1. Verify the external provider token
+    // 1. Verify the external providers token
     const googleProfile = await this.googleAuthService.verifyToken(payload.providerToken);
     console.log(`Google profile verified:`, googleProfile);
 
