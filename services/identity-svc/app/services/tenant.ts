@@ -1,0 +1,123 @@
+import type { Tenant } from '@domain/entities/tenant';
+import type { ITenantService, TenantPayload, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { IUserRepository } from '@domain/interfaces/user-repo';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { TenantDTO } from '@app/dtos';
+import { transformTenantToDTO } from '@app/dtos';
+import type { TenantWithModulesDTO } from '@app/dtos';
+import type { IOauth2Repository } from '@domain/interfaces';
+
+export function transformToDTO(input: {
+  id: UUID;
+  name: string;
+  modules: Array<{
+    id: UUID;
+    name: string;
+    description: string | null;
+    isActive: boolean;
+  }>
+}): TenantWithModulesDTO {
+  return {
+    id: input.id.attributes.value,
+    name: input.name,
+    modules: input.modules.map((module) => ({
+      id: module.id.attributes.value,
+      name: module.name ?? '',
+      description: module.description,
+      isActive: module.isActive ?? false,
+    })),
+  };
+}
+
+export class TenantService implements ITenantService {
+  private readonly tenantRepository: ITenantRepository;
+  private readonly userRepository: IUserRepository;
+  private readonly externalAuthRepository: IOauth2Repository;
+
+  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository, externalAuthRepo: IOauth2Repository) {
+    this.tenantRepository = tenantRepo;
+    this.userRepository = userRepo;
+    this.externalAuthRepository = externalAuthRepo;
+  }
+
+  async createTenant(payload: TenantPayload): Promise<TenantDTO> {
+    const savedTenant = await this.tenantRepository.add({
+      name: payload.name,
+      contactEmail: payload.contactEmail,
+      contactNumber: payload.contactNumber ?? null,
+      address: payload.address ?? null,
+      isActive: true,
+      createdBy: new UUID(payload.createdBy)
+    });
+
+    if (payload.modules?.length > 0) {
+      await Promise.all(
+        payload.modules.map(async moduleId =>
+          this.tenantRepository.enableModuleForTenant({
+            tenantId: savedTenant.id,
+            moduleId: new UUID(moduleId),
+            enabledBy: payload.createdBy,
+          })
+        )
+      );
+    }
+
+    const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
+      email: payload.initialAdmin.email,
+      password: payload.initialAdmin.temporaryPassword,
+      firstName: payload.initialAdmin.firstName,
+      lastName: payload.initialAdmin.lastName,
+    });
+
+    await this.userRepository.add({
+      email: payload.initialAdmin.email,
+      username: payload.initialAdmin.username,
+      firstName: payload.initialAdmin.firstName,
+      lastName: payload.initialAdmin.lastName,
+      tenantId: savedTenant.id,
+      middleName: null,
+      isActive: true,
+      authId: new UUID(externalauthUser.authId),
+      createdBy: new UUID(payload.createdBy)
+    });
+
+    return transformTenantToDTO(savedTenant);
+  }
+
+  async getTenantModules(id: string): Promise<{
+    id: UUID;
+    name: string;
+    description: string | null;
+    isActive: boolean;
+  }[]> {
+    const uuid = new UUID(id);
+    return this.tenantRepository.getTenantModules(uuid);
+  }
+
+  async getTenantById(id: string): Promise<Tenant | null> {
+    const uuid = new UUID(id);
+    return await this.tenantRepository.getById(uuid);
+  }
+
+  async updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant> {
+    const uuid = new UUID(id);
+    return this.tenantRepository.update(uuid, updates);
+  }
+
+  async setTenantStatus(id: string, status: boolean): Promise<void> {
+    const uuid = new UUID(id);
+    await this.tenantRepository.update(uuid, { isActive: status });
+  }
+
+  async setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void> {
+    const tenantUuid = new UUID(tenantId);
+    const moduleUuid = new UUID(moduleId);
+    await this.tenantRepository.setTenantModuleStatus(tenantUuid, moduleUuid, status);
+  }
+
+  async searchTenantsWithModules(query: string): Promise<TenantWithModulesDTO[]> {
+    const data = await this.tenantRepository.searchTenantsWithModules(query);
+    return data.map(transformToDTO);
+  }
+}

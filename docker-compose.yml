@@ -4,59 +4,8 @@ networks:
     name: horizon
 
 services:
-  core-pg:
-    container_name: project-horizon-core-pg
-    image: postgres:15-alpine
-    restart: unless-stopped
-    ports:
-      - 5432:5432
-    environment:
-      POSTGRES_USER: local-admin
-      POSTGRES_PASSWORD: local-dev
-      POSTGRES_DB: core
-    volumes:
-      - ./data/core/postgres:/var/lib/postgresql/data
-    networks:
-      - horizon
-    healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "core"]
-      interval: 1s
-      timeout: 1s
-      retries: 60
-
-  core-migrate:
-    container_name: project-horizon-core-migrate
-    image: flyway/flyway:latest-alpine
-    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://core-pg:5432/core -user=local-admin -password=local-dev migrate
-    volumes:
-      - ./services/core/infrastructure/database/migrations:/flyway/sql
-    networks:
-      - horizon
-    depends_on:
-      core-pg:
-        condition: service_healthy
-
-  core-api:
-    container_name: project-horizon-core-api
-    image: node:22-alpine
-    working_dir: /app
-    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm serve"
-    env_file:
-      - ./services/core/.env
-    ports:
-      - 3000:3000
-    volumes:
-      - ./:/app
-    networks:
-      - horizon
-    depends_on:
-      core-pg:
-        condition: service_healthy
-      core-migrate:
-        condition: service_completed_successfully
-
-  intterra-commercial-pg:
-    container_name: project-horizon-intterra-commercial-pg
+  identity-svc-pg:
+    container_name: project-horizon-identity-svc-pg
     image: postgres:15-alpine
     restart: unless-stopped
     ports:
@@ -64,36 +13,36 @@ services:
     environment:
       POSTGRES_USER: local-admin
       POSTGRES_PASSWORD: local-dev
-      POSTGRES_DB: intterra_commercial
+      POSTGRES_DB: identity
     volumes:
-      - ./data/intterra-commercial/postgres:/var/lib/postgresql/data
+      - ./data/identity/postgres:/var/lib/postgresql/data
     networks:
       - horizon
     healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "intterra_commercial"]
+      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "identity"]
       interval: 1s
       timeout: 1s
       retries: 60
 
-  intterra-commercial-migrate:
-    container_name: project-horizon-intterra-commercial-migrate
+  identity-svc-migrate:
+    container_name: project-horizon-identity-svc-migrate
     image: flyway/flyway:latest-alpine
-    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://intterra-commercial-pg:5432/intterra_commercial -user=local-admin -password=local-dev migrate
+    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://identity-svc-pg:5432/identity -user=local-admin -password=local-dev migrate
     volumes:
-      - ./services/intterra-commercial/infrastructure/database/migrations:/flyway/sql
+      - ./services/identity-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:
-      intterra-commercial-pg:
+      identity-svc-pg:
         condition: service_healthy
 
-  intterra-commercial-api:
-    container_name: project-horizon-intterra-commercial-api
+  identity-svc-api:
+    container_name: project-horizon-identity-svc-api
     image: node:22-alpine
     working_dir: /app
-    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm serve"
+    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm serve:identity-svc"
     env_file:
-      - ./services/intterra-commercial/.env
+      - ./services/identity-svc/.env
     ports:
       - 3001:3000
     volumes:
@@ -101,7 +50,7 @@ services:
     networks:
       - horizon
     depends_on:
-      intterra-commercial-pg:
+      identity-svc-pg:
         condition: service_healthy
-      intterra-commercial-migrate:
+      identity-svc-migrate:
         condition: service_completed_successfully

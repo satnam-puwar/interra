@@ -20,7 +20,6 @@ export interface AppTokenPayload {
   userId: string;
   email?: string;
   externalAuthUserId: string;
-  isSystemApplicationUser: boolean;
   iat: number;
 }
 

@@ -1,0 +1,81 @@
+/* v8 ignore start */
+// Import necessary types and services
+import type { IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
+import { ExternalAuthUserService } from '@app/services/oauth2';
+import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
+import type { ITenantService } from '@domain/interfaces';
+import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
+
+import type { IdentityDatabase } from '@infrastructure/database/database';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
+import { PgUserRepo } from '@infrastructure/repositories';
+import { TenantService, UserService } from '@app/services';
+
+// Define the DI container interface
+// This interface specifies the services that will be available in the DI container.
+export interface IdentityServiceDIContainer {
+  externalUserService: IOauth2Service;
+  externalAuthRepo: IOauth2Repository;
+  tenantService: ITenantService;
+  userService: IUserService
+
+}
+
+// Create and configure the DI container
+// This function initializes the DI container by setting up the database connection,
+// creating repositories, and initializing services.
+export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
+
+  // Run migrations first (optional - you can also run them separately)
+  // if (process.env.AUTO_MIGRATE === 'true') {
+  //   console.log('🔄 Auto-migration enabled, running migrations...');
+  //   await runMigrations();
+  // }
+
+  // Create database connection with PostgreSQL
+  // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
+  const db = new Kysely<IdentityDatabase>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({
+        connectionString: process.env.PG_CONNECTION_STRING
+      }),
+    }),
+    plugins: [
+      new CamelCasePlugin() // Convert snake_case to camelCase automatically
+    ],
+  });
+
+  // Test database connection
+  try {
+    await db.selectFrom('identity.users').selectAll().limit(1).execute();
+    console.log('✅ Database connection successful');
+  } catch (error) {
+    console.error('❌ Database connection failed:', error);
+    throw error;
+  }
+
+  // Create repositories
+  // Initialize the user repository using the database connection.
+
+  const userRepo = new PgUserRepo(db);
+  const tenantRepo = new PgTenantRepo(db);
+
+  // Create services
+  // Initialize the authentication service and user service.
+
+  const externalAuthRepository = new ExternalAuthRepository();
+  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
+  const userService = new UserService(userRepo);
+  const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository);
+
+
+  // Return configured container
+  // Provide the initialized services in the DI container.
+  return {
+    externalUserService,
+    externalAuthRepo: externalAuthRepository,
+    tenantService,
+    userService
+  };
+}
