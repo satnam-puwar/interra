@@ -6,7 +6,7 @@ import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
 import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 
-import type { IntterraCommercialDB } from '@infrastructure/database/database';
+import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgUserRepo } from '@infrastructure/repositories';
@@ -35,7 +35,7 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
 
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
-  const db = new Kysely<IntterraCommercialDB>({
+  const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
         connectionString: process.env.PG_CONNECTION_STRING

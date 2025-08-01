@@ -114,7 +114,7 @@ importers:
 
   lib/shared-domain: {}
 
-  services/core:
+  services/example:
     dependencies:
       '@intterra/errors':
         specifier: workspace:*
@@ -138,7 +138,7 @@ importers:
         specifier: ^8.16.0
         version: 8.16.0
 
-  services/intterra-commercial:
+  services/identity-svc:
     dependencies:
       '@fastify/cors':
         specifier: ^11.0.1

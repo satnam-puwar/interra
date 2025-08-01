@@ -25,7 +25,10 @@
   ],
   "references": [
     {
-      "path": "services/core/tsconfig.json"
+      "path": "services/example-svc/tsconfig.json"
+    },
+    {
+      "path": "services/identity-svc/tsconfig.json"
     }
   ]
 }

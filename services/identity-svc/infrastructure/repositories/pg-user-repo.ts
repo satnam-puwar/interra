@@ -4,14 +4,14 @@ import type { Kysely } from 'kysely';
 import type { AddUserRequest, IUserRepository } from '@domain/interfaces/user-repo';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
-import type { IntterraCommercialDB } from '../database/database';
+import type { IdentityDatabase } from '../database/database';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgUserRepo implements IUserRepository {
-  private readonly _client: Kysely<IntterraCommercialDB>;
+  private readonly _client: Kysely<IdentityDatabase>;
 
-  constructor(client: Kysely<IntterraCommercialDB>) {
+  constructor(client: Kysely<IdentityDatabase>) {
     this._client = client;
   }
 

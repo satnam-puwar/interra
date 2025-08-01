@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
-import type { IntterraCommercialDB } from '@infrastructure/database/database';
+import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Tenant, type TenantAttributes } from '@domain/entities/tenant';
 import { NotFoundError } from '@intterra/errors';
@@ -32,7 +32,7 @@ function createAddTenantRequest(overrides: Partial<TenantAttributes> = {}): AddT
 }
 
 describe('PgTenantRepo', async () => {
-  let db: Kysely<IntterraCommercialDB>;
+  let db: Kysely<IdentityDatabase>;
   let tenantRepo: PgTenantRepo;
   const snapshot = await setupDatabaseSnapshot();
   const { pgContainer } = snapshot;
@@ -48,7 +48,7 @@ describe('PgTenantRepo', async () => {
 
   beforeEach(async () => {
     await pgContainer.restoreSnapshot();
-    db = new Kysely<IntterraCommercialDB>({
+    db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
       }),

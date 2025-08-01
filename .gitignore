@@ -4,4 +4,3 @@ coverage
 dist
 .env
 .env.test
-.env.sample

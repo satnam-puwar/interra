@@ -81,7 +81,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     return transformTenantToDTO(tenant);
   });
 
-
+  // TODO: Make module an entity
   fastify.get<{ Params: { id: string } }>('/:id/modules', {
     schema: {
       params: Type.Object({

@@ -2,14 +2,14 @@ import type { Kysely } from 'kysely';
 import type { AddTenantRequest, ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
-import type { IntterraCommercialDB } from '../database/database';
+import type { IdentityDatabase } from '../database/database';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgTenantRepo implements ITenantRepository {
-  private readonly _client: Kysely<IntterraCommercialDB>;
+  private readonly _client: Kysely<IdentityDatabase>;
 
-  constructor(client: Kysely<IntterraCommercialDB>) {
+  constructor(client: Kysely<IdentityDatabase>) {
     this._client = client;
   }
 
