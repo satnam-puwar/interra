@@ -1,5 +1,11 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
-import { NotFoundError } from '@intterra/errors';
+import {
+  NotFoundError,
+  UnauthorizedError,
+  ForbiddenError,
+  ConfigurationError,
+  UniqueConstraintViolationError
+} from '@intterra/errors';
 
 interface ErrorResponse {
   statusCode: number;
@@ -18,6 +24,40 @@ function mapErrorToResponse(error: Error): ErrorResponse {
       statusCode: 404,
       error: 'Not Found',
       message: error.message || 'Entity not found',
+    };
+  }
+
+  if (error instanceof UnauthorizedError) {
+    return {
+      statusCode: 401,
+      error: 'Unauthorized',
+      message: error.message || 'Authentication required',
+    };
+  }
+
+  if (error instanceof ForbiddenError) {
+    return {
+      statusCode: 403,
+      error: 'Forbidden',
+      message: error.message || 'Access denied',
+    };
+  }
+
+  if (error instanceof UniqueConstraintViolationError) {
+    return {
+      statusCode: 409,
+      error: 'Conflict',
+      message: error.message || 'Resource already exists',
+    };
+  }
+
+  if (error instanceof ConfigurationError) {
+    return {
+      statusCode: 500,
+      error: 'Internal Server Error',
+      message: process.env.NODE_ENV === 'production'
+        ? 'Service configuration error'
+        : error.message || 'Configuration error occurred',
     };
   }
 

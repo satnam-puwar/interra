@@ -3,14 +3,16 @@ import { Type } from '@sinclair/typebox';
 
 export const createEntitySchema = <T extends TObject>(attributes: T): TObject<{
   id: TString;
-  attributes: T;
   createdAt: TString;
   updatedAt: TString;
+  createdBy: TString;
+  attributes: T;
 }> => {
   return Type.Object({
     id: Type.String({ format: 'uuid' }),
-    attributes,
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
+    createdBy: Type.String({ format: 'uuid' }),
+    attributes,
   });
 };

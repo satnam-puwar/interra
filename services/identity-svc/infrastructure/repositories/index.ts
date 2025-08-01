@@ -1,0 +1,3 @@
+/* v8 ignore start */
+export * from './pg-user-repo';
+export * from './pg-tenant-repo';

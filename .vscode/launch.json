@@ -5,10 +5,16 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "command": "pnpm serve",
-      "name": "Server Core API",
+      "command": "pnpm serve:identity-svc",
+      "name": "Serve Identity Service",
       "request": "launch",
       "type": "node-terminal"
     },
+    {
+      "command": "pnpm test",
+      "name": "Run Tests",
+      "request": "launch",
+      "type": "node-terminal"
+    }
   ]
 }
