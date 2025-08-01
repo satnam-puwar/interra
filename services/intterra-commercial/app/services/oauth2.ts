@@ -1,6 +1,5 @@
 import type {
   CodePayload,
-  AppTokenPayload,
   IOauth2Service,
   IOauth2Repository,
   AuthUrlResponseData,
@@ -9,10 +8,10 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponse
 } from '@domain/interfaces';
-import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
-import { ForbiddenError, NotFoundError } from '@intterra/errors';
+import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { AppTokenPayload } from '@intterra/http';
 
 export class ExternalAuthUserService implements IOauth2Service {
 
@@ -23,20 +22,18 @@ export class ExternalAuthUserService implements IOauth2Service {
   constructor(authRepo: IOauth2Repository, userRepo: IUserRepository) {
     this.authRepo = authRepo;
     this.userRepo = userRepo;
-    this.jwtSecret = process.env.JWT_SECRET ?? '';
+    if (process.env.JWT_SECRET === undefined) {
+      throw new ConfigurationError('JWT_SECRET environment variable is not set');
+    }
+    this.jwtSecret = process.env.JWT_SECRET;
   }
 
   async externalAuthUrl(): Promise<AuthUrlResponseData> {
-    try {
-
-      const state = uuidv4();
-      const externalauthResponse = await this.authRepo.getAuthUrl(state);
-      return {
-        authUrl: externalauthResponse.authUrl
-      };
-    } catch (error) {
-      throw error;
-    }
+    const state = new UUID().attributes.value;
+    const externalauthResponse = await this.authRepo.getAuthUrl(state);
+    return {
+      authUrl: externalauthResponse.authUrl
+    };
   }
 
   async handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData> {
@@ -57,12 +54,12 @@ export class ExternalAuthUserService implements IOauth2Service {
       }
 
       // Create session
-      const sessionId = uuidv4();
+      const sessionId = new UUID().attributes.value;
 
       // Generate app token
       const appToken = this.generateAppToken({
         sessionId,
-        userId: user.id,
+        userId: user.id.attributes.value,
         externalAuthUserId: externalAuthUser.sub,
         email: externalAuthUser.email,
         isSystemApplicationUser: user.attributes.isSystemApplicationUser,
@@ -79,16 +76,12 @@ export class ExternalAuthUserService implements IOauth2Service {
   }
 
   async externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
-    try {
-      const externalauthResponse = await this.authRepo.createAuthExternalUser(payload);
+    const externalauthResponse = await this.authRepo.createAuthExternalUser(payload);
 
-      return {
-        authId: externalauthResponse.authId,
-        email: externalauthResponse.email,
-      };
-    } catch (error) {
-      throw error;
-    }
+    return {
+      authId: externalauthResponse.authId,
+      email: externalauthResponse.email,
+    };
   }
 
   // Generate app token (JWT)

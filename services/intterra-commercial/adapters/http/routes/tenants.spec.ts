@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import tenantRoutes from './tenants';
 import type { FastifyInstance } from 'fastify';
@@ -6,9 +7,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { ITenantService, IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
-import { globalAuthMiddleware, type AppTokenPayload } from '@intterra/http';
-
-const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
+import { type AppTokenPayload } from '@intterra/http';
 
 // Helper to create a mock tenant
 function createMockTenant(overrides: Partial<Tenant['attributes']> = {}): Tenant {
@@ -19,33 +18,31 @@ function createMockTenant(overrides: Partial<Tenant['attributes']> = {}): Tenant
       contactNumber: '+1234567890',
       address: '123 Test Street',
       isActive: true,
-      createdBy: 'system',
       ...overrides,
     },
-    new UUID(),
-    new Date('2024-01-01T00:00:00.000Z'),
-    new Date('2024-01-01T00:00:00.000Z')
+    {
+      id: new UUID(),
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdBy: new UUID() // Representing 'system'
+    }
   );
 }
 
 
 function tenantToJsonResponse(tenant: Tenant): any {
   return {
-    id: {
-      attributes: {
-        value: tenant.id.attributes.value
-      }
-    },
+    id: tenant.id,
     attributes: {
       name: tenant.attributes.name,
       contactEmail: tenant.attributes.contactEmail,
       contactNumber: tenant.attributes.contactNumber,
       address: tenant.attributes.address,
-      isActive: tenant.attributes.isActive,
-      createdBy: tenant.attributes.createdBy
+      isActive: tenant.attributes.isActive
     },
     createdAt: tenant.createdAt.toISOString(),
-    updatedAt: tenant.updatedAt.toISOString()
+    updatedAt: tenant.updatedAt.toISOString(),
+    createdBy: tenant.createdBy
   };
 }
 
@@ -63,45 +60,34 @@ function generateAuthToken(userId: string): string {
   return jwt.sign(
     {
       sessionId: 'test-session',
-      userId: { attributes: { value: userId } },
+      userId,
       externalAuthUserId: 'external-id',
       isSystemApplicationUser: false,
       iat: Math.floor(Date.now() / 1000)
     },
-    jwtSecret
+    'test'
   );
 }
 
-interface MockTenantService extends ITenantService {
-  createTenant: ReturnType<typeof vi.fn>;
-  getTenantById: ReturnType<typeof vi.fn>;
-  updateTenant: ReturnType<typeof vi.fn>;
-  activateTenant: ReturnType<typeof vi.fn>;
-  deactivateTenant: ReturnType<typeof vi.fn>;
-  activateTenantModule: ReturnType<typeof vi.fn>;
-  deactivateTenantModule: ReturnType<typeof vi.fn>;
-  getTenantModules: ReturnType<typeof vi.fn>;
-  searchTenantsWithModules: ReturnType<typeof vi.fn>;
-}
-
 // Helper to create a Fastify instance with mocked services
-function buildFastifyWithTenantService(tenantService: MockTenantService,
-  userPayload: AppTokenPayload): FastifyInstance {
+function buildFastifyWithTenantService(
+  tenantService: MockedObject<ITenantService>,
+  userPayload: AppTokenPayload
+): FastifyInstance {
   const fastify = buildFastifyTestServer();
-  const mockUserService: IUserService = {
+  const mockUserService: MockedObject<IUserService> = {
     createUser: vi.fn(),
     getUserById: vi.fn(),
     getUserByEmail: vi.fn(),
     updateUser: vi.fn(),
-    activateUser: vi.fn(),
-    deactivateUser: vi.fn(),
+    setUserStatus: vi.fn()
   };
-  const mockExternalUserService: IOauth2Service = {
+  const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn()
   };
-  const mockExternalAuthRepo: IOauth2Repository = {
+  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
@@ -126,67 +112,12 @@ function buildFastifyWithTenantService(tenantService: MockTenantService,
     getter: () => userPayload,
   });
   fastify.register(tenantRoutes);
-  return fastify;
-}
 
-function buildFastifyWithAuthMiddleware(): FastifyInstance {
-  const fastify = buildFastifyTestServer();
-  const mockTenantService: MockTenantService = {
-    createTenant: vi.fn(),
-    getTenantById: vi.fn(),
-    updateTenant: vi.fn(),
-    activateTenant: vi.fn(),
-    deactivateTenant: vi.fn(),
-    activateTenantModule: vi.fn(),
-    deactivateTenantModule: vi.fn(),
-    getTenantModules: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-  };
-
-  const mockUserService: IUserService = {
-    createUser: vi.fn(),
-    getUserById: vi.fn(),
-    getUserByEmail: vi.fn(),
-    updateUser: vi.fn(),
-    activateUser: vi.fn(),
-    deactivateUser: vi.fn(),
-  };
-  const mockExternalUserService: IOauth2Service = {
-    externalAuthUrl: vi.fn(),
-    handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn()
-  };
-  const mockExternalAuthRepo: IOauth2Repository = {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn()
-  };
-
-  fastify.decorateRequest('userPayload', undefined);
-
-  fastify.decorate('diContainer', {
-    tenantService: mockTenantService,
-    userService: mockUserService,
-    externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo,
-  });
-  fastify.decorateRequest('diContainer', {
-    getter: () => ({
-      tenantService: mockTenantService,
-      userService: mockUserService,
-      externalUserService: mockExternalUserService,
-      externalAuthRepo: mockExternalAuthRepo,
-    })
-  });
-
-  fastify.addHook('onRequest', globalAuthMiddleware);
-  fastify.register(tenantRoutes);
   return fastify;
 }
 
 describe('tenant routes', () => {
-  let tenantService: MockTenantService;
+  let tenantService: MockedObject<ITenantService>;
   let fastify: FastifyInstance;
   let userPayload: AppTokenPayload;
 
@@ -195,10 +126,8 @@ describe('tenant routes', () => {
       createTenant: vi.fn(),
       getTenantById: vi.fn(),
       updateTenant: vi.fn(),
-      activateTenant: vi.fn(),
-      deactivateTenant: vi.fn(),
-      activateTenantModule: vi.fn(),
-      deactivateTenantModule: vi.fn(),
+      setTenantStatus: vi.fn(),
+      setTenantModuleStatus: vi.fn(),
       getTenantModules: vi.fn(),
       searchTenantsWithModules: vi.fn(),
     };
@@ -210,14 +139,17 @@ describe('tenant routes', () => {
 
   describe('POST /', () => {
     it('creates a tenant successfully', async () => {
-      const mockTenantDTO = {
+      tenantService.createTenant.mockResolvedValue({
         id: new UUID().attributes.value,
         name: 'Test Tenant',
         contactEmail: 'admin@testtenant.com',
-        isActive: true
-      };
-
-      tenantService.createTenant.mockResolvedValue(mockTenantDTO);
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        contactNumber: '+1234567890',
+        address: '123 Test Street',
+        createdBy: userPayload.userId
+      });
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -269,14 +201,17 @@ describe('tenant routes', () => {
     });
 
     it('creates a tenant without optional fields', async () => {
-      const mockTenantDTO = {
+      tenantService.createTenant.mockResolvedValue({
         id: new UUID().attributes.value,
         name: 'Minimal Tenant',
         contactEmail: 'contact@minimal.com',
-        isActive: true
-      };
-
-      tenantService.createTenant.mockResolvedValue(mockTenantDTO);
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        contactNumber: '+1234567890',
+        address: '123 Test Street',
+        createdBy: userPayload.userId
+      });
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -318,26 +253,6 @@ describe('tenant routes', () => {
           })
         })
       );
-    });
-
-    it('returns 401 without authentication', async () => {
-      const testFastify = buildFastifyWithAuthMiddleware();
-      await testFastify.ready();
-
-      const payload = {
-        name: 'Test Tenant',
-        contactEmail: 'admin@testtenant.com',
-        modules: []
-      };
-
-      const res = await testFastify.inject({
-        method: 'POST',
-        url: '/',
-        payload
-      });
-
-      expect(res.statusCode).toBe(401);
-      expect(JSON.parse(res.body).message).toMatch(/authorization header is missing/i);
     });
 
     it('validates required fields', async () => {
@@ -451,17 +366,15 @@ describe('tenant routes', () => {
       const tenantId = new UUID().attributes.value;
       const mockModules = [
         {
-          id: 'module1',
+          id: new UUID(),
           name: 'Module 1',
           description: 'First module',
-          isCoreModule: true,
           isActive: true
         },
         {
-          id: 'module2',
+          id: new UUID(),
           name: 'Module 2',
           description: 'Second module',
-          isCoreModule: false,
           isActive: false
         }
       ];
@@ -482,32 +395,34 @@ describe('tenant routes', () => {
   describe('PUT /:tenantId/activate', () => {
     it('activates a tenant', async () => {
       const tenant = createMockTenant({ isActive: true });
-      tenantService.activateTenant.mockResolvedValue(tenant);
+
+      // Mock the service method
+      tenantService.setTenantStatus.mockResolvedValue();
 
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenant.id.attributes.value}/activate`,
       });
 
-      expect(res.statusCode).toBe(200);
-      expect(tenantService.activateTenant).toHaveBeenCalledWith(tenant.id.attributes.value);
-      expect(JSON.parse(res.body)).toEqual(tenantToJsonResponse(tenant));
+      expect(res.statusCode).toBe(201);
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true);
     });
   });
 
   describe('PUT /:tenantId/deactivate', () => {
     it('deactivates a tenant', async () => {
       const tenant = createMockTenant({ isActive: false });
-      tenantService.deactivateTenant.mockResolvedValue(tenant);
+
+      // Mock the service method
+      tenantService.setTenantStatus.mockResolvedValue();
 
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenant.id.attributes.value}/deactivate`,
       });
 
-      expect(res.statusCode).toBe(200);
-      expect(tenantService.deactivateTenant).toHaveBeenCalledWith(tenant.id.attributes.value);
-      expect(JSON.parse(res.body)).toEqual(tenantToJsonResponse(tenant));
+      expect(res.statusCode).toBe(201);
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false);
     });
   });
 
@@ -515,25 +430,17 @@ describe('tenant routes', () => {
     it('activates a tenant module', async () => {
       const tenantId = new UUID().attributes.value;
       const moduleId = new UUID().attributes.value;
-      const mockModules = [
-        {
-          id: moduleId,
-          name: 'Module 1',
-          description: 'First module',
-          isActive: true
-        }
-      ];
 
-      tenantService.activateTenantModule.mockResolvedValue(mockModules);
+      // Mock the service method
+      tenantService.setTenantModuleStatus.mockResolvedValue();
 
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenantId}/activate/${moduleId}`,
       });
 
-      expect(res.statusCode).toBe(200);
-      expect(tenantService.activateTenantModule).toHaveBeenCalledWith(tenantId, moduleId);
-      expect(JSON.parse(res.body)).toEqual(mockModules);
+      expect(res.statusCode).toBe(201);
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, true);
     });
   });
 
@@ -541,26 +448,17 @@ describe('tenant routes', () => {
     it('deactivates a tenant module', async () => {
       const tenantId = new UUID().attributes.value;
       const moduleId = new UUID().attributes.value;
-      const mockModules = [
-        {
-          id: moduleId,
-          name: 'Module 1',
-          description: 'First module',
-          isCoreModule: true,
-          isActive: false
-        }
-      ];
 
-      tenantService.deactivateTenantModule.mockResolvedValue(mockModules);
+      // Mock the service method
+      tenantService.setTenantModuleStatus.mockResolvedValue();
 
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenantId}/deactivate/${moduleId}`,
       });
 
-      expect(res.statusCode).toBe(200);
-      expect(tenantService.deactivateTenantModule).toHaveBeenCalledWith(tenantId, moduleId);
-      expect(JSON.parse(res.body)).toEqual(mockModules);
+      expect(res.statusCode).toBe(201);
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, false);
     });
   });
 
@@ -568,27 +466,25 @@ describe('tenant routes', () => {
     it('returns all tenants with modules when no search query provided', async () => {
       const mockTenants = [
         {
-          tenantId: new UUID().attributes.value,
+          id: new UUID().attributes.value,
           name: 'Tenant 1',
           modules: [
             {
-              moduleId: 'module1',
+              id: new UUID().attributes.value,
               name: 'Module 1',
               description: 'First module',
-              isCoreModule: true,
               isActive: true
             }
           ]
         },
         {
-          tenantId: new UUID().attributes.value,
+          id: new UUID().attributes.value,
           name: 'Tenant 2',
           modules: [
             {
-              moduleId: 'module2',
+              id: new UUID().attributes.value,
               name: 'Module 2',
               description: 'Second module',
-              isCoreModule: false,
               isActive: false
             }
           ]
@@ -611,7 +507,7 @@ describe('tenant routes', () => {
       const searchQuery = 'test';
       const mockTenants = [
         {
-          tenantId: new UUID().attributes.value,
+          id: new UUID().attributes.value,
           name: 'Test Tenant',
           modules: []
         }

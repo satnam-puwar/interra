@@ -1,16 +1,5 @@
-import type { UUID } from "@intterra/shared-domain/value-objects";
-
 export interface CodePayload {
   code: string;
-}
-
-export interface AppTokenPayload {
-  sessionId: string;
-  userId?: UUID;
-  email?: string;
-  externalAuthUserId: string;
-  isSystemApplicationUser: boolean;
-  iat: number;
 }
 
 export interface Oaauth2Response {
@@ -28,7 +17,7 @@ export interface Oauth2Data {
   sub: string;
   email: string;
   emailVerified: boolean;
-  giveName?: string;
+  givenName?: string;
   familyName?: string;
   preferredUsername?: string;
   iat: number;

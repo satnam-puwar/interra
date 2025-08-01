@@ -1,11 +1,12 @@
 import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-// export type UpdateTenantPayload = Partial<Omit<TenantAttributes, 'isActive'>>;
-
+export type AddTenantRequest = TenantAttributes & {
+  createdBy: UUID;
+};
 
 export interface ITenantRepository {
-  add(attrs: TenantAttributes): Promise<Tenant>;
+  add(attrs: AddTenantRequest): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
   getByName(tenantName: string): Promise<Tenant | null>;
   update(id: UUID, updates: Partial<TenantAttributes>): Promise<Tenant>;
@@ -14,7 +15,6 @@ export interface ITenantRepository {
     moduleId: UUID;
     enabledBy: string | null;
   }): Promise<void>;
-
   getTenantModules(id: UUID): Promise<
     Array<{
       id: UUID;
@@ -24,9 +24,7 @@ export interface ITenantRepository {
     }>
   >;
 
-  activeModuleById(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
-
-  deactivateModuleById(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
+  setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>
 
   searchTenantsWithModules(searchText: string): Promise<
     Array<{

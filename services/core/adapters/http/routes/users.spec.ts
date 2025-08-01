@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import userRoutes from './users';
 import type { FastifyInstance } from 'fastify';
@@ -5,6 +6,7 @@ import type { UserAttributes } from '@domain/entities';
 import { User } from '@domain/entities';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IUserService } from '@domain/interfaces';
 
 // Helper to create a mock user entity
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
@@ -13,23 +15,17 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       email: 'test@example.com',
       ...overrides,
     },
-    new UUID(),
-    new Date('2024-01-01T00:00:00.000Z'),
-    new Date('2024-01-01T00:00:00.000Z')
+    {
+      id: new UUID(),
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdBy: new UUID() // TODO: Should come from auth context
+    }
   );
 }
 
-interface MockUserService {
-  getAllUsers: ReturnType<typeof vi.fn>;
-  createUser: ReturnType<typeof vi.fn>;
-  getUserById: ReturnType<typeof vi.fn>;
-  upsertUser: ReturnType<typeof vi.fn>;
-  updateUser: ReturnType<typeof vi.fn>;
-  deleteUser: ReturnType<typeof vi.fn>;
-}
-
 // Helper to create a Fastify instance with mocked DI
-function buildFastifyWithUserService(userService: MockUserService): FastifyInstance {
+function buildFastifyWithUserService(userService: MockedObject<IUserService>): FastifyInstance {
   const fastify = buildFastifyTestServer();
   fastify.decorate('diContainer', { userService });
   fastify.decorateRequest('diContainer', { getter: () => ({ userService }) });
@@ -38,7 +34,7 @@ function buildFastifyWithUserService(userService: MockUserService): FastifyInsta
 }
 
 describe('users routes', () => {
-  let userService: MockUserService;
+  let userService: MockedObject<IUserService>;
   let fastify: FastifyInstance;
 
   beforeEach(async () => {

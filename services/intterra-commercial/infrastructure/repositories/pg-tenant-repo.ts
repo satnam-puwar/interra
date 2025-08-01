@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { AddTenantRequest, ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import type { IntterraCommercialDB } from '../database/database';
@@ -13,16 +13,16 @@ export class PgTenantRepo implements ITenantRepository {
     this._client = client;
   }
 
-  async add(attrs: TenantAttributes): Promise<Tenant> {
+  async add(req: AddTenantRequest): Promise<Tenant> {
     const inserted = await this._client
       .insertInto('identity.tenants')
       .values({
-        name: attrs.name,
-        contactEmail: attrs.contactEmail,
-        contactNumber: attrs.contactNumber,
-        address: attrs.address,
-        isActive: attrs.isActive ?? true,
-        createdBy: attrs.createdBy
+        name: req.name,
+        contactEmail: req.contactEmail,
+        contactNumber: req.contactNumber,
+        address: req.address,
+        isActive: req.isActive ?? true,
+        createdBy: req.createdBy.attributes.value,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -34,11 +34,13 @@ export class PgTenantRepo implements ITenantRepository {
         address: inserted.address,
         contactNumber: inserted.contactNumber,
         isActive: inserted.isActive,
-        createdBy: inserted.createdBy,
       },
-      new UUID(inserted.id),
-      inserted.createdAt,
-      inserted.updatedAt,
+      {
+        id: new UUID(inserted.id),
+        createdAt: inserted.createdAt,
+        updatedAt: inserted.updatedAt,
+        createdBy: new UUID(inserted.createdBy)
+      }
     );
   }
 
@@ -55,12 +57,14 @@ export class PgTenantRepo implements ITenantRepository {
         contactEmail: tenant.contactEmail,
         address: tenant.address,
         contactNumber: tenant.contactNumber,
-        isActive: tenant.isActive,
-        createdBy: tenant.createdBy,
+        isActive: tenant.isActive
       },
-      new UUID(tenant.id),
-      tenant.createdAt,
-      tenant.updatedAt,
+      {
+        id: new UUID(tenant.id),
+        createdAt: tenant.createdAt,
+        updatedAt: tenant.updatedAt,
+        createdBy: new UUID(tenant.createdBy)
+      }
     ) : null;
   }
 
@@ -78,11 +82,13 @@ export class PgTenantRepo implements ITenantRepository {
         address: tenant.address,
         contactNumber: tenant.contactNumber,
         isActive: tenant.isActive,
-        createdBy: tenant.createdBy,
       },
-      new UUID(tenant.id),
-      tenant.createdAt,
-      tenant.updatedAt,
+      {
+        id: new UUID(tenant.id),
+        createdAt: tenant.createdAt,
+        updatedAt: tenant.updatedAt,
+        createdBy: new UUID(tenant.createdBy)
+      }
     ) : null;
   }
 
@@ -106,11 +112,13 @@ export class PgTenantRepo implements ITenantRepository {
         address: updated.address,
         contactNumber: updated.contactNumber,
         isActive: updated.isActive,
-        createdBy: updated.createdBy,
       },
-      new UUID(updated.id),
-      updated.createdAt,
-      updated.updatedAt,
+      {
+        id: new UUID(updated.id),
+        createdAt: updated.createdAt,
+        updatedAt: updated.updatedAt,
+        createdBy: new UUID(updated.createdBy)
+      }
     );
   }
 
@@ -154,32 +162,10 @@ export class PgTenantRepo implements ITenantRepository {
     return modules.map((module) => ({ ...module, id: new UUID(module.id) }));
   }
 
-  async activeModuleById(
-    tenantId: UUID,
-    moduleId: UUID,
-    isActive: boolean
-  ): Promise<void> {
+  async setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void> {
     await this._client
       .updateTable('identity.tenant_modules')
-      .set({
-        isActive: isActive,
-      })
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('moduleId', '=', moduleId.attributes.value)
-      .execute();
-  }
-
-  async deactivateModuleById(
-    tenantId: UUID,
-    moduleId: UUID,
-    isActive: boolean
-  ): Promise<void> {
-
-    await this._client
-      .updateTable('identity.tenant_modules')
-      .set({
-        isActive: isActive,
-      })
+      .set({ isActive: status })
       .where('tenantId', '=', tenantId.attributes.value)
       .where('moduleId', '=', moduleId.attributes.value)
       .execute();

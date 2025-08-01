@@ -3,8 +3,12 @@
 import type { User, UserAttributes } from '@domain/entities/user';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+export type AddUserRequest = UserAttributes & {
+  createdBy: UUID;
+};
+
 export interface IUserRepository {
-  add(user: UserAttributes): Promise<User>;
+  add(user: AddUserRequest): Promise<User>;
   getById(id: UUID): Promise<User | null>;
   getByAuthId(id: UUID): Promise<User | null>;
   getByEmail(email: string): Promise<User | null>;

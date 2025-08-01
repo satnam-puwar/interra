@@ -2,11 +2,11 @@ import type { Tenant } from '@domain/entities/tenant';
 import type { ITenantService, TenantPayload, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
-import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
+import type { IOauth2Repository } from '@domain/interfaces';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -19,10 +19,10 @@ export function transformToDTO(input: {
   }>
 }): TenantWithModulesDTO {
   return {
-    id: input.id,
+    id: input.id.attributes.value,
     name: input.name,
     modules: input.modules.map((module) => ({
-      id: module.id,
+      id: module.id.attributes.value,
       name: module.name ?? '',
       description: module.description,
       isActive: module.isActive ?? false,
@@ -33,9 +33,9 @@ export function transformToDTO(input: {
 export class TenantService implements ITenantService {
   private readonly tenantRepository: ITenantRepository;
   private readonly userRepository: IUserRepository;
-  private readonly externalAuthRepository: ExternalAuthRepository;
+  private readonly externalAuthRepository: IOauth2Repository;
 
-  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository, externalAuthRepo: ExternalAuthRepository) {
+  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository, externalAuthRepo: IOauth2Repository) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
@@ -48,7 +48,7 @@ export class TenantService implements ITenantService {
       contactNumber: payload.contactNumber ?? null,
       address: payload.address ?? null,
       isActive: true,
-      createdBy: payload.createdBy
+      createdBy: new UUID(payload.createdBy)
     });
 
     if (payload.modules?.length > 0) {
@@ -82,7 +82,7 @@ export class TenantService implements ITenantService {
       isActive: true,
       isSystemApplicationUser: false,
       authId: new UUID(externalauthUser.authId),
-      createdBy: payload.createdBy
+      createdBy: new UUID(payload.createdBy)
     });
 
     return transformTenantToDTO(savedTenant);
@@ -108,40 +108,15 @@ export class TenantService implements ITenantService {
     return this.tenantRepository.update(uuid, updates);
   }
 
-  async activateTenant(id: string): Promise<Tenant> {
+  async setTenantStatus(id: string, status: boolean): Promise<void> {
     const uuid = new UUID(id);
-    return this.tenantRepository.update(uuid, { isActive: true });
+    await this.tenantRepository.update(uuid, { isActive: status });
   }
 
-  async deactivateTenant(id: string): Promise<Tenant> {
-    const uuid = new UUID(id);
-    return this.tenantRepository.update(uuid, { isActive: false });
-  }
-
-  async activateTenantModule(tenantId: string, moduleId: string): Promise<Array<{
-    id: UUID;
-    name: string;
-    description: string | null;
-    isActive: boolean;
-  }>> {
-    const status = true;
+  async setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void> {
     const tenantUuid = new UUID(tenantId);
     const moduleUuid = new UUID(moduleId);
-    await this.tenantRepository.activeModuleById(tenantUuid, moduleUuid, status);
-    return await this.tenantRepository.getTenantModules(tenantUuid);
-  }
-
-  async deactivateTenantModule(tenantId: string, moduleId: string): Promise<Array<{
-    id: UUID;
-    name: string;
-    description: string | null;
-    isActive: boolean;
-  }>> {
-    const status = false;
-    const tenantUuid = new UUID(tenantId);
-    const moduleUuid = new UUID(moduleId);
-    await this.tenantRepository.deactivateModuleById(tenantUuid, moduleUuid, status);
-    return await this.tenantRepository.getTenantModules(tenantUuid);
+    await this.tenantRepository.setTenantModuleStatus(tenantUuid, moduleUuid, status);
   }
 
   async searchTenantsWithModules(query: string): Promise<TenantWithModulesDTO[]> {

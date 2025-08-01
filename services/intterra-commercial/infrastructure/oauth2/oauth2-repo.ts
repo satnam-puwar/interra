@@ -24,8 +24,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       return Promise.resolve({ authUrl: `${this.config.baseUrl}/oauth2/authorize?${params.toString()}` });
 
-    } catch (error) {
-      console.error('Error retrieving user info:', error);
+    } catch {
       throw new UnauthorizedError('Failed to retrieve authorization URL');
     }
   }
@@ -64,8 +63,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         userId: data.userId,
         tokenType: data.token_type
       };
-    } catch (error) {
-      console.error('Error retrieving user info:', error);
+    } catch {
       throw new UnauthorizedError('Failed to exchange code for tokens');
     }
   }
@@ -81,8 +79,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       return Promise.resolve(decoded);
-    } catch (error) {
-      console.error('Error decoding ID token:', error);
+    } catch {
       throw new UnauthorizedError('Invalid ID token');
     }
   }
@@ -127,9 +124,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         authId: data.user.id,
         email: payload.email
       };
-    } catch (error) {
-      console.error('Error creating external auth user:', error);
-      console.error('Error retrieving user info:', error);
+    } catch {
       throw new UnauthorizedError('Failed to create external auth user');
     }
   }

@@ -1,3 +1,5 @@
+import { ConfigurationError } from '@intterra/errors';
+
 export interface ExternalauthConfig {
   baseUrl: string;
   clientId: string;
@@ -6,22 +8,18 @@ export interface ExternalauthConfig {
   apiKey?: string;
 }
 
-
 export function getExternalauthConfig(): ExternalauthConfig {
-
+  if (process.env.EXTERNALAUTH_BASE_URL === undefined) throw new ConfigurationError('EXTERNALAUTH_BASE_URL is required');
+  if (process.env.EXTERNALAUTH_CLIENT_ID === undefined) throw new ConfigurationError('EXTERNALAUTH_CLIENT_ID is required');
+  if (process.env.EXTERNALAUTH_CLIENT_SECRET === undefined) throw new ConfigurationError('EXTERNALAUTH_CLIENT_SECRET is required');
+  if (process.env.EXTERNALAUTH_REDIRECT_URI === undefined) throw new ConfigurationError('EXTERNALAUTH_REDIRECT_URI is required');
 
   const externalauthConfig = {
-    baseUrl: process.env.EXTERNALAUTH_BASE_URL ?? 'https://cn-api-sandbox.fusionauth.io',
-    clientId: process.env.EXTERNALAUTH_CLIENT_ID ?? 'e68c5482-3ae0-452e-afb9-707e0d1e23e2',
-    clientSecret: process.env.EXTERNALAUTH_CLIENT_SECRET ?? 'P0IVn2017f7-dOVBVxEAFMHDCoZMCkp_c5Bki-P1pVg',
-    redirectUri: process.env.EXTERNALAUTH_REDIRECT_URI ?? 'http://localhost:3000/api/auth/token',
-    apiKey: process.env.EXTERNALAUTH_API_KEY ?? 'qGTaK5lg7SfSGJki6MyKcQ4yJiA3heB1qupBekoJULRKjYAV4lYIQSz2',
+    baseUrl: process.env.EXTERNALAUTH_BASE_URL,
+    clientId: process.env.EXTERNALAUTH_CLIENT_ID,
+    clientSecret: process.env.EXTERNALAUTH_CLIENT_SECRET,
+    redirectUri: process.env.EXTERNALAUTH_REDIRECT_URI,
   };
 
-
-  if (!externalauthConfig.baseUrl) {
-    throw new Error('baseUrl environment variable is required');
-  }
-
-  return externalauthConfig; // Returns the ExternalauthConfig configuration object.
+  return externalauthConfig;
 }

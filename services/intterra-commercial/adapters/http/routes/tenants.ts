@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import { getAuthenticatedUser } from '@intterra/http/middleware/auth-middleware';
-import type { CreateTenantPayload } from '@app/dtos/tenant';
+import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
 import { NotFoundError } from '@intterra/errors';
+import { getAuthenticatedUser } from '@intterra/http';
 
 // === SCHEMAS ===
 const createTenantSchema = Type.Object({
@@ -28,7 +28,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   // === Create Tenant ===
   fastify.post<{
-    Body: CreateTenantPayload
+    Body: CreateTenantRequestDTO
   }>('/', {
     schema: {
       body: createTenantSchema,
@@ -91,11 +91,12 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         id: Type.String({ format: 'uuid' })
       }),
       response: {
-        200: Type.Any(), // TODO: Replace with DTO schema
+        201: Type.Any(), // TODO: Replace with DTO schema
       }
     }
-  }, async (request) => {
-    return tenantService.activateTenant(request.params.id);
+  }, async (request, reply) => {
+    await tenantService.setTenantStatus(request.params.id, true);
+    return reply.code(201).send();
   });
 
   // === Deactivate Tenant ===
@@ -107,11 +108,12 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         id: Type.String({ format: 'uuid' })
       }),
       response: {
-        200: Type.Any(), // TODO: Replace with DTO schema
+        201: Type.Any(), // TODO: Replace with DTO schema
       }
     }
-  }, async (request) => {
-    return tenantService.deactivateTenant(request.params.id);
+  }, async (request, reply) => {
+    await tenantService.setTenantStatus(request.params.id, false);
+    return reply.code(201).send();
   });
 
   fastify.put<{
@@ -123,11 +125,12 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         moduleId: Type.String({ format: 'uuid' })
       }),
       response: {
-        200: Type.Any(), // TODO: Replace with DTO schema
+        201: Type.Any(), // TODO: Replace with DTO schema
       }
     }
-  }, async (request) => {
-    return tenantService.activateTenantModule(request.params.id, request.params.moduleId);
+  }, async (request, reply) => {
+    await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, true);
+    return reply.code(201).send();
   });
 
   // === Deactivate Tenant ===
@@ -140,11 +143,12 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         moduleId: Type.String({ format: 'uuid' })
       }),
       response: {
-        200: Type.Any(), // TODO: Replace with DTO schema
+        201: Type.Any(), // TODO: Replace with DTO schema
       }
     }
-  }, async (request) => {
-    return tenantService.deactivateTenantModule(request.params.id, request.params.moduleId);
+  }, async (request, reply) => {
+    await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, false);
+    return reply.code(201).send();
   });
 
   fastify.get<{

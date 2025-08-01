@@ -1,6 +1,6 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
-import { ForbiddenError, UnauthorizedError } from '@intterra/errors';
+import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
 
 // ✅ Extend Fastify types
 declare module 'fastify' {
@@ -24,14 +24,13 @@ export interface AppTokenPayload {
   iat: number;
 }
 
-const jwtSecret =
-  process.env.JWT_SECRET ??
-  'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
+const jwtSecret = process.env.JWT_SECRET;
 
 export async function globalAuthMiddleware(
   request: FastifyRequest,
   _reply: FastifyReply
 ): Promise<void> {
+  if (jwtSecret === undefined || jwtSecret === '') throw new ConfigurationError('JWT_SECRET must be set');
   // ✅ Handle nullable boolean explicitly for strict-boolean-expressions
   const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
   if (skipAuth) {
@@ -51,7 +50,8 @@ export async function globalAuthMiddleware(
   const token = authHeader.slice(7); // Remove 'Bearer ' prefix
 
   try {
-    const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
+    // Forcing type safety because we check for undefined above
+    const payload = jwt.verify(token, jwtSecret!) as AppTokenPayload;
 
     if (!payload.sessionId || !payload.externalAuthUserId || payload.userId === undefined) {
       throw new UnauthorizedError('Invalid token payload');

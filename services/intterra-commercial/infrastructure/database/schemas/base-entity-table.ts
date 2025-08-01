@@ -5,5 +5,5 @@ export interface EntityTable {
   createdAt: Generated<Date>;
   // TODO: add updateBy
   updatedAt: Generated<Date>;
-  createdBy: string | null;
+  createdBy: string;
 }

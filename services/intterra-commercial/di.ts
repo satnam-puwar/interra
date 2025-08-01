@@ -39,7 +39,6 @@ export async function createIntterraCommercialAPIContainer(): Promise<IntterraCo
     dialect: new PostgresDialect({
       pool: new pg.Pool({
         connectionString: process.env.PG_CONNECTION_STRING
-        // connectionString:'postgresql://postgres:password@localhost:5432/public_users'
       }),
     }),
     plugins: [
