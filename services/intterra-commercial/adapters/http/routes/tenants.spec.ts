@@ -2,15 +2,17 @@ import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import tenantRoutes from './tenants';
 import type { FastifyInstance } from 'fastify';
+import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { ITenantService, IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import { type AppTokenPayload } from '@intterra/http';
+import { transformTenantToDTO } from '@app/dtos';
 
 // Helper to create a mock tenant
-function createMockTenant(overrides: Partial<Tenant['attributes']> = {}): Tenant {
+function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   return new Tenant(
     {
       name: 'Test Tenant',
@@ -29,29 +31,11 @@ function createMockTenant(overrides: Partial<Tenant['attributes']> = {}): Tenant
   );
 }
 
-
-function tenantToJsonResponse(tenant: Tenant): any {
-  return {
-    id: tenant.id,
-    attributes: {
-      name: tenant.attributes.name,
-      contactEmail: tenant.attributes.contactEmail,
-      contactNumber: tenant.attributes.contactNumber,
-      address: tenant.attributes.address,
-      isActive: tenant.attributes.isActive
-    },
-    createdAt: tenant.createdAt.toISOString(),
-    updatedAt: tenant.updatedAt.toISOString(),
-    createdBy: tenant.createdBy
-  };
-}
-
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
     userId: new UUID().attributes.value,
     externalAuthUserId: 'external-id',
-    isSystemApplicationUser: false,
     iat: Math.floor(Date.now() / 1000)
   };
 }
@@ -62,7 +46,6 @@ function generateAuthToken(userId: string): string {
       sessionId: 'test-session',
       userId,
       externalAuthUserId: 'external-id',
-      isSystemApplicationUser: false,
       iat: Math.floor(Date.now() / 1000)
     },
     'test'
@@ -139,17 +122,13 @@ describe('tenant routes', () => {
 
   describe('POST /', () => {
     it('creates a tenant successfully', async () => {
-      tenantService.createTenant.mockResolvedValue({
-        id: new UUID().attributes.value,
+      tenantService.createTenant.mockResolvedValue(transformTenantToDTO(createMockTenant({
         name: 'Test Tenant',
         contactEmail: 'admin@testtenant.com',
         isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         contactNumber: '+1234567890',
         address: '123 Test Street',
-        createdBy: userPayload.userId
-      });
+      })));
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -159,7 +138,7 @@ describe('tenant routes', () => {
         contactEmail: 'admin@testtenant.com',
         address: '123 Test Street',
         contactNumber: '+1234567890',
-        modules: ['module1', 'module2'],
+        modules: [new UUID().attributes.value, new UUID().attributes.value],
         initialAdmin: {
           email: 'admin@testtenant.com',
           temporaryPassword: 'tempPass123',
@@ -178,40 +157,21 @@ describe('tenant routes', () => {
         }
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(200);
       expect(tenantService.createTenant).toHaveBeenCalledTimes(1);
 
       const [[callArgs]] = tenantService.createTenant.mock.calls;
-      expect(callArgs).toEqual(
-        expect.objectContaining({
-          name: 'Test Tenant',
-          contactEmail: 'admin@testtenant.com',
-          address: '123 Test Street',
-          contactNumber: '+1234567890',
-          modules: ['module1', 'module2'],
-          initialAdmin: expect.objectContaining({
-            email: 'admin@testtenant.com',
-            username: 'admin',
-            firstName: 'Admin',
-            lastName: 'User'
-          }),
-          createdBy: userId
-        })
-      );
+      expect(callArgs).toEqual(expect.objectContaining(payload));
     });
 
     it('creates a tenant without optional fields', async () => {
-      tenantService.createTenant.mockResolvedValue({
-        id: new UUID().attributes.value,
+      tenantService.createTenant.mockResolvedValue(transformTenantToDTO(createMockTenant({
         name: 'Minimal Tenant',
         contactEmail: 'contact@minimal.com',
         isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         contactNumber: '+1234567890',
-        address: '123 Test Street',
-        createdBy: userPayload.userId
-      });
+        address: '123 Test Street'
+      })));
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -238,7 +198,7 @@ describe('tenant routes', () => {
         }
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(200);
       expect(tenantService.createTenant).toHaveBeenCalledWith(
         expect.objectContaining({
           name: 'Minimal Tenant',
@@ -344,7 +304,7 @@ describe('tenant routes', () => {
 
       expect(res.statusCode).toBe(200);
       expect(tenantService.getTenantById).toHaveBeenCalledWith(tenant.id.attributes.value);
-      expect(JSON.parse(res.body)).toEqual(tenantToJsonResponse(tenant));
+      expect(JSON.parse(res.body)).toEqual(transformTenantToDTO(tenant));
     });
 
     it('returns 404 if tenant not found', async () => {
@@ -404,7 +364,7 @@ describe('tenant routes', () => {
         url: `/${tenant.id.attributes.value}/activate`,
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(204);
       expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true);
     });
   });
@@ -421,7 +381,7 @@ describe('tenant routes', () => {
         url: `/${tenant.id.attributes.value}/deactivate`,
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(204);
       expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false);
     });
   });
@@ -439,7 +399,7 @@ describe('tenant routes', () => {
         url: `/${tenantId}/activate/${moduleId}`,
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(204);
       expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, true);
     });
   });
@@ -457,7 +417,7 @@ describe('tenant routes', () => {
         url: `/${tenantId}/deactivate/${moduleId}`,
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(204);
       expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, false);
     });
   });

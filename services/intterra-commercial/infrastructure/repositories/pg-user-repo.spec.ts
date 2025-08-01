@@ -24,9 +24,6 @@ function createUserAttributes(overrides: Partial<User['attributes']> = {}): User
     lastName: 'Doe',
     email: 'john.doe@example.com',
     username: 'johndoe',
-    mfaName: null,
-    mfaEnabled: false,
-    isSystemApplicationUser: false,
     isActive: true,
     ...overrides,
   };
@@ -104,22 +101,16 @@ describe('PgUserRepo', async () => {
         firstName: 'Minimal',
         middleName: null,
         lastName: 'User',
-        mfaName: null,
-        mfaEnabled: false,
-        isSystemApplicationUser: false,
         isActive: true,
         createdBy: systemUserId
       };
 
       const user = await userRepo.add(minimalUserAttrs);
 
-      expect(user.attributes.mfaEnabled).toBe(false);
-      expect(user.attributes.isSystemApplicationUser).toBe(false);
       expect(user.attributes.isActive).toBe(true);
       expect(user.attributes.firstName).toBe('Minimal');
       expect(user.attributes.middleName).toBeNull();
       expect(user.attributes.lastName).toBe('User');
-      expect(user.attributes.mfaName).toBeNull();
     });
 
     it('should throw error when adding user with duplicate email', async () => {
@@ -219,38 +210,6 @@ describe('PgUserRepo', async () => {
       // Verify the update persisted
       const retrievedUser = await userRepo.getById(addedUser.id);
       expect(retrievedUser?.attributes.email).toBe(updates.email);
-    });
-
-    it('should update MFA settings', async () => {
-      const userAttrs = createAddUserRequest();
-      const addedUser = await userRepo.add(userAttrs);
-
-      const updates = {
-        mfaEnabled: true,
-        mfaName: 'google-authenticator'
-      };
-
-      const updatedUser = await userRepo.update(addedUser.id, updates);
-
-      expect(updatedUser.attributes.mfaEnabled).toBe(true);
-      expect(updatedUser.attributes.mfaName).toBe('google-authenticator');
-
-      // Verify the update persisted
-      const retrievedUser = await userRepo.getById(addedUser.id);
-      expect(retrievedUser?.attributes.mfaEnabled).toBe(true);
-      expect(retrievedUser?.attributes.mfaName).toBe('google-authenticator');
-    });
-
-    it('should update system application user status', async () => {
-      const userAttrs = createAddUserRequest();
-      const addedUser = await userRepo.add(userAttrs);
-
-      const updates = {
-        isSystemApplicationUser: true
-      };
-
-      const updatedUser = await userRepo.update(addedUser.id, updates);
-      expect(updatedUser.attributes.isSystemApplicationUser).toBe(true);
     });
 
     it('should throw error when updating non-existent user', async () => {

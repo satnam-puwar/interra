@@ -78,7 +78,6 @@ describe('PgTenantRepo', async () => {
         lastName: 'User',
         email: 'system@example.com',
         username: 'system',
-        isSystemApplicationUser: true,
         isActive: true,
         createdBy: systemUserId,
         tenantId: systemUserId,

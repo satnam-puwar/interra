@@ -62,7 +62,6 @@ export class ExternalAuthUserService implements IOauth2Service {
         userId: user.id.attributes.value,
         externalAuthUserId: externalAuthUser.sub,
         email: externalAuthUser.email,
-        isSystemApplicationUser: user.attributes.isSystemApplicationUser,
         iat: Math.floor(Date.now() / 1000),
       });
       return {

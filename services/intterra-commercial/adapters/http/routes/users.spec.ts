@@ -23,9 +23,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       lastName: 'Doe',
       email: 'john.doe@example.com',
       username: 'johndoe',
-      mfaName: null,
-      mfaEnabled: false,
-      isSystemApplicationUser: false,
       isActive: true,
       ...overrides,
     },
@@ -43,7 +40,6 @@ function createMockUserPayload(): AppTokenPayload {
     sessionId: 'test-session',
     userId: new UUID().attributes.value,
     externalAuthUserId: 'external-id',
-    isSystemApplicationUser: false,
     iat: Math.floor(Date.now() / 1000)
   };
 }
@@ -54,7 +50,6 @@ function generateAuthToken(userId: string): string {
       sessionId: 'test-session',
       userId: { attributes: { value: userId } },
       externalAuthUserId: 'external-id',
-      isSystemApplicationUser: false,
       iat: Math.floor(Date.now() / 1000)
     },
     jwtSecret
@@ -167,7 +162,7 @@ describe('user routes', () => {
         }
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(200);
       expect(userService.createUser).toHaveBeenCalledTimes(1);
 
       // Get the actual call arguments

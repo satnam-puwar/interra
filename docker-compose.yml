@@ -91,7 +91,7 @@ services:
     container_name: project-horizon-intterra-commercial-api
     image: node:22-alpine
     working_dir: /app
-    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm serve"
+    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm serve:intterra-commercial"
     env_file:
       - ./services/intterra-commercial/.env
     ports:

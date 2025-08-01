@@ -1,16 +1,28 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
+import { transformTenantToDTO } from '@app/dtos/tenant';
 import { NotFoundError } from '@intterra/errors';
-import { getAuthenticatedUser } from '@intterra/http';
+import { getAuthenticatedUser, createEntitySchema, errorResponseSchemas } from '@intterra/http';
 
 // === SCHEMAS ===
+const tenantAttributes = Type.Object({
+  name: Type.String(),
+  contactEmail: Type.String({ format: 'email' }),
+  contactNumber: Type.Union([Type.String(), Type.Null()]),
+  address: Type.Union([Type.String(), Type.Null()]),
+  isActive: Type.Boolean(),
+});
+
+// Define the Tenant schema.
+const tenantSchema = createEntitySchema(tenantAttributes);
+
 const createTenantSchema = Type.Object({
   name: Type.String(),
   contactEmail: Type.String({ format: 'email' }),
   contactNumber: Type.Optional(Type.String()),
   address: Type.Optional(Type.String()),
-  modules: Type.Array(Type.String()),
+  modules: Type.Array(Type.String({ format: 'uuid' })),
   initialAdmin: Type.Object({
     email: Type.String({ format: 'email' }),
     temporaryPassword: Type.String(),
@@ -19,8 +31,6 @@ const createTenantSchema = Type.Object({
     lastName: Type.String()
   })
 });
-
-// const updateTenantSchema = Type.Partial(createTenantSchema);
 
 // === ROUTES ===
 const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -33,7 +43,9 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     schema: {
       body: createTenantSchema,
       response: {
-        201: Type.Any(), // TODO: Replace with DTO schema
+        201: tenantSchema,
+        400: errorResponseSchemas[400],
+        409: errorResponseSchemas[409]
       },
     }
   }, async (request, reply) => {
@@ -44,7 +56,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       createdBy: userPayload.userId
     });
 
-    return reply.code(201).send(result);
+    return reply.code(200).send(result);
   });
 
   // === Get Tenant by ID ===
@@ -56,7 +68,8 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         id: Type.String()
       }),
       response: {
-        200: Type.Any(),
+        200: tenantSchema,
+        404: errorResponseSchemas[404]
       }
     }
   }, async (request) => {
@@ -65,7 +78,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     if (tenant === null) throw new NotFoundError(`Tenant with ID ${id} not found`);
 
-    return tenant;
+    return transformTenantToDTO(tenant);
   });
 
 
@@ -76,6 +89,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }),
       response: {
         200: Type.Any(), // TODO: Replace with DTO schema
+        404: errorResponseSchemas[404]
       }
     }
   }, async (request) => {
@@ -91,12 +105,13 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         id: Type.String({ format: 'uuid' })
       }),
       response: {
-        201: Type.Any(), // TODO: Replace with DTO schema
+        204: Type.Null(),
+        404: errorResponseSchemas[404]
       }
     }
   }, async (request, reply) => {
     await tenantService.setTenantStatus(request.params.id, true);
-    return reply.code(201).send();
+    reply.code(204).send();
   });
 
   // === Deactivate Tenant ===
@@ -108,12 +123,13 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         id: Type.String({ format: 'uuid' })
       }),
       response: {
-        201: Type.Any(), // TODO: Replace with DTO schema
+        204: Type.Null(),
+        404: errorResponseSchemas[404]
       }
     }
   }, async (request, reply) => {
     await tenantService.setTenantStatus(request.params.id, false);
-    return reply.code(201).send();
+    return reply.code(204).send();
   });
 
   fastify.put<{
@@ -125,15 +141,16 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         moduleId: Type.String({ format: 'uuid' })
       }),
       response: {
-        201: Type.Any(), // TODO: Replace with DTO schema
+        204: Type.Null(),
+        404: errorResponseSchemas[404]
       }
     }
   }, async (request, reply) => {
     await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, true);
-    return reply.code(201).send();
+    return reply.code(204).send();
   });
 
-  // === Deactivate Tenant ===
+  // === Deactivate Tenant Module ===
   fastify.put<{
     Params: { id: string, moduleId: string };
   }>('/:id/deactivate/:moduleId', {
@@ -143,17 +160,27 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         moduleId: Type.String({ format: 'uuid' })
       }),
       response: {
-        201: Type.Any(), // TODO: Replace with DTO schema
+        204: Type.Null(),
+        404: errorResponseSchemas[404]
       }
     }
   }, async (request, reply) => {
     await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, false);
-    return reply.code(201).send();
+    return reply.code(204).send();
   });
 
   fastify.get<{
     Querystring: { search?: string };
-  }>('/', async (req, _reply) => {
+  }>('/', {
+    schema: {
+      querystring: Type.Object({
+        search: Type.Optional(Type.String())
+      }),
+      response: {
+        200: Type.Array(tenantSchema)
+      }
+    }
+  }, async (req, _reply) => {
     const tenants = await tenantService.searchTenantsWithModules(req.query.search ?? '');
     return tenants;
   });

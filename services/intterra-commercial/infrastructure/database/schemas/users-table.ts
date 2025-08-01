@@ -9,8 +9,5 @@ export interface UsersTable extends EntityTable {
   lastName: string;
   email: string;
   username: string;
-  mfaName: string | null;
-  mfaEnabled: Generated<boolean>;
-  isSystemApplicationUser: Generated<boolean>;
   isActive: Generated<boolean>;
 }

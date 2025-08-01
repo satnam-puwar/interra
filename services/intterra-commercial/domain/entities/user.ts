@@ -11,9 +11,6 @@ export interface UserAttributes {
   lastName: string;
   email: string;
   username: string;
-  mfaName?: string | null;
-  mfaEnabled?: boolean;
-  isSystemApplicationUser: boolean;
   isActive: boolean;
 }
 
@@ -24,16 +21,6 @@ export class User extends Entity<UserAttributes> {
 
   deactivate(): void {
     this.attributes.isActive = false;
-  }
-
-  enableMfa(mfaName: string): void {
-    this.attributes.mfaEnabled = true;
-    this.attributes.mfaName = mfaName;
-  }
-
-  disableMfa(): void {
-    this.attributes.mfaEnabled = false;
-    this.attributes.mfaName = null;
   }
 
   updateName(firstName: string, middleName: string | null, lastName: string): void {

@@ -22,7 +22,6 @@
     "pg": "^8.15.5"
   },
   "devDependencies": {
-    "@types/aws-sdk": "^2.7.4",
     "@types/bcrypt": "^5.0.2",
     "@types/dotenv": "^8.2.3",
     "@types/jsonwebtoken": "^9.0.9",

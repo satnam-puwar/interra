@@ -11,9 +11,6 @@ export interface CreateUserPayload {
   lastName: string;
   email: string;
   username: string;
-  mfaName?: string | null;
-  mfaEnabled?: boolean;
-  isSystemApplicationUser: boolean;
   isActive: boolean;
   createdBy: string;
 }

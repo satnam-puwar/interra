@@ -77,10 +77,7 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
       tenantId: savedTenant.id,
       middleName: null,
-      mfaEnabled: false,
-      mfaName: null,
       isActive: true,
-      isSystemApplicationUser: false,
       authId: new UUID(externalauthUser.authId),
       createdBy: new UUID(payload.createdBy)
     });

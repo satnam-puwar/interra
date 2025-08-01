@@ -1,10 +1,9 @@
-import type { UserDTO } from '@app/dtos';
-import type { User } from '@domain/entities';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import { transformUserToDTO } from '@app/dtos/user';
 
 const userAttributes = Type.Object({
   email: Type.String({ format: 'email' }),
@@ -20,15 +19,6 @@ const patchUserBody = Type.Object({
 
 const getUserByIdParams = Type.Object({
   id: Type.String({ format: 'uuid' }),
-});
-
-const toUserDto = (user: User): UserDTO => ({
-  id: user.id.attributes.value,
-  attributes: {
-    email: user.email,
-  },
-  createdAt: user.createdAt.toISOString(),
-  updatedAt: user.updatedAt.toISOString(),
 });
 
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -51,7 +41,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async () => {
       const users = await userService.getAllUsers();
-      return users.map(toUserDto);
+      return users.map(transformUserToDTO);
     }
   );
 
@@ -75,7 +65,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = request.body;
       const newUser = await userService.createUser(payload);
       reply.code(201);
-      return toUserDto(newUser);
+      return transformUserToDTO(newUser);
     }
   );
 
@@ -102,7 +92,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
 
-      return toUserDto(user);
+      return transformUserToDTO(user);
     }
   );
 
@@ -130,7 +120,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       // Let the error handler handle any errors
       const updatedUser = await userService.upsertUser(id, payload);
-      return toUserDto(updatedUser);
+      return transformUserToDTO(updatedUser);
     }
   );
 
@@ -158,7 +148,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       // Let the error handler handle any errors
       const patchedUser = await userService.updateUser(id, payload);
-      return toUserDto(patchedUser);
+      return transformUserToDTO(patchedUser);
     }
   );
 

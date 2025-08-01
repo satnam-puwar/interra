@@ -15,9 +15,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     username: 'johndoe',
-    mfaName: null,
-    mfaEnabled: false,
-    isSystemApplicationUser: false,
     isActive: true,
     createdBy: 'system',
     ...overrides

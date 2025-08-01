@@ -86,9 +86,6 @@ describe('TenantService', () => {
           lastName: 'User',
           email: 'admin@newtenant.com',
           username: 'admin',
-          mfaName: null,
-          mfaEnabled: false,
-          isSystemApplicationUser: false,
           isActive: true,
         },
         {

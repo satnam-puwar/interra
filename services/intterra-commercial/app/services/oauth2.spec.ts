@@ -38,9 +38,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     username: 'johndoe',
-    mfaName: null,
-    mfaEnabled: false,
-    isSystemApplicationUser: false,
     isActive: true,
     ...overrides
   };
@@ -177,8 +174,7 @@ describe('ExternalAuthUserService', () => {
       const mockUser = createMockUser({
         authId: new UUID(mockAuthUserData.sub),
         email: 'user@example.com',
-        isActive: true,
-        isSystemApplicationUser: false
+        isActive: true
       });
 
       oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
@@ -202,7 +198,6 @@ describe('ExternalAuthUserService', () => {
           userId: mockUser.id.attributes.value,
           externalAuthUserId: mockAuthUserData.sub,
           email: mockAuthUserData.email,
-          isSystemApplicationUser: mockUser.attributes.isSystemApplicationUser,
           iat: expect.any(Number)
         }),
         MOCK_JWT_SECRET,
@@ -231,35 +226,6 @@ describe('ExternalAuthUserService', () => {
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(ForbiddenError);
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('Account is deactivated');
-    });
-
-    it('handles system application users correctly', async () => {
-      const mockSystemUser = createMockUser({
-        authId: new UUID(mockAuthUserData.sub),
-        email: 'system@example.com',
-        isActive: true,
-        isSystemApplicationUser: true
-      });
-
-      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
-      oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
-      userRepo.getByAuthId.mockResolvedValue(mockSystemUser);
-
-      const result = await service.handleCallback(mockCodePayload);
-
-      expect(result).toEqual({
-        accessToken: 'mocked-token',
-        email: mockSystemUser.attributes.email,
-        userId: mockSystemUser.id.attributes.value
-      });
-
-      expect(mockJwt.sign).toHaveBeenCalledWith(
-        expect.objectContaining({
-          isSystemApplicationUser: true
-        }),
-        MOCK_JWT_SECRET,
-        { expiresIn: '8h' }
-      );
     });
 
     it('propagates oauth2 repository errors', async () => {
@@ -322,10 +288,7 @@ describe('ExternalAuthUserService', () => {
 
   describe('generateAppToken (private method)', () => {
     it('generates token with correct payload and options', async () => {
-      const mockUser = createMockUser({
-        isActive: true,
-        isSystemApplicationUser: false
-      });
+      const mockUser = createMockUser({ isActive: true });
 
       const mockAuthUserData: AuthUserData = {
         sub: MOCK_AUTH_USER_ID,
@@ -358,7 +321,6 @@ describe('ExternalAuthUserService', () => {
           userId: mockUser.id.attributes.value,
           externalAuthUserId: mockAuthUserData.sub,
           email: mockAuthUserData.email,
-          isSystemApplicationUser: mockUser.attributes.isSystemApplicationUser,
           iat: expect.any(Number)
         }),
         MOCK_JWT_SECRET,

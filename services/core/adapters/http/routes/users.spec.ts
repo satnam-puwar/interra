@@ -63,6 +63,7 @@ describe('users routes', () => {
         },
         createdAt: users[0].createdAt.toISOString(),
         updatedAt: users[0].updatedAt.toISOString(),
+        createdBy: users[0].createdBy.attributes.value,
       },
     ]);
   });
@@ -83,6 +84,7 @@ describe('users routes', () => {
       },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
+      createdBy: user.createdBy.attributes.value,
     });
   });
 
@@ -101,6 +103,7 @@ describe('users routes', () => {
       },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
+      createdBy: user.createdBy.attributes.value,
     });
   });
 
@@ -130,6 +133,7 @@ describe('users routes', () => {
       },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
+      createdBy: user.createdBy.attributes.value,
     });
   });
 
@@ -149,6 +153,7 @@ describe('users routes', () => {
       },
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
+      createdBy: user.createdBy.attributes.value,
     });
   });
 

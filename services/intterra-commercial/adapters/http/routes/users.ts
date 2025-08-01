@@ -2,7 +2,8 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { getAuthenticatedUser } from '@intterra/http';
+import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
+import { transformUserToDTO } from '@app/dtos';
 
 
 // === SCHEMAS ===
@@ -18,14 +19,17 @@ export const createUserSchema = Type.Object({
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 });
 
-const createUserResponseSchema = Type.Object({
-  id: Type.String(),
-  email: Type.String(),
-  username: Type.String(),
+const userAttributes = Type.Object({
+  authId: Type.String({ format: 'uuid' }),
   firstName: Type.String(),
+  middleName: Type.Union([Type.String(), Type.Null()]),
   lastName: Type.String(),
+  email: Type.String({ format: 'email' }),
+  username: Type.String(),
+  isActive: Type.Boolean(),
+  tenantId: Type.String({ format: 'uuid' }),
 });
-
+const userSchema = createEntitySchema(userAttributes);
 
 // === ROUTES ===
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -33,12 +37,14 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   fastify.post<{
     Body: Static<typeof createUserSchema>;
-    Reply: Static<typeof createUserResponseSchema>;
+    Reply: Static<typeof userSchema>;
   }>('/', {
     schema: {
       body: createUserSchema,
       response: {
-        201: createUserResponseSchema,
+        200: userSchema,
+        400: errorResponseSchemas[400],
+        409: errorResponseSchemas[409]
       },
     },
   }, async (req, reply) => {
@@ -46,21 +52,14 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     const userPayload = getAuthenticatedUser(req);
 
-    const userData = await userService.createUser({
+    const user = await userService.createUser({
       ...payload,
       authId: new UUID().attributes.value,
       createdBy: userPayload.userId,
-      isActive: true,
-      isSystemApplicationUser: false
+      isActive: true
     });
 
-    return reply.status(201).send({
-      id: userData.id.attributes.value,
-      email: userData.attributes.email,
-      username: userData.attributes.username,
-      firstName: userData.attributes.firstName,
-      lastName: userData.attributes.lastName,
-    });
+    return reply.status(200).send(transformUserToDTO(user));
   });
 };
 

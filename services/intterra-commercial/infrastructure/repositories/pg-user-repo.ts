@@ -26,9 +26,6 @@ export class PgUserRepo implements IUserRepository {
         lastName: attrs.lastName,
         email: attrs.email,
         username: attrs.username,
-        mfaName: attrs.mfaName,
-        mfaEnabled: attrs.mfaEnabled ?? false,
-        isSystemApplicationUser: attrs.isSystemApplicationUser ?? false,
         isActive: attrs.isActive ?? true,
         createdBy: attrs.createdBy.attributes.value
       })
@@ -44,9 +41,6 @@ export class PgUserRepo implements IUserRepository {
         lastName: insertedUser.lastName,
         email: insertedUser.email,
         username: insertedUser.username,
-        mfaName: insertedUser.mfaName,
-        mfaEnabled: insertedUser.mfaEnabled,
-        isSystemApplicationUser: insertedUser.isSystemApplicationUser,
         isActive: insertedUser.isActive,
       },
       {
@@ -74,9 +68,6 @@ export class PgUserRepo implements IUserRepository {
         lastName: user.lastName,
         email: user.email,
         username: user.username,
-        mfaName: user.mfaName,
-        mfaEnabled: user.mfaEnabled,
-        isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
       },
       {
@@ -105,9 +96,6 @@ export class PgUserRepo implements IUserRepository {
         lastName: user.lastName,
         email: user.email,
         username: user.username,
-        mfaName: user.mfaName,
-        mfaEnabled: user.mfaEnabled,
-        isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
       },
       {
@@ -135,9 +123,6 @@ export class PgUserRepo implements IUserRepository {
         lastName: user.lastName,
         email: user.email,
         username: user.username,
-        mfaName: user.mfaName,
-        mfaEnabled: user.mfaEnabled,
-        isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
       },
       {
@@ -165,9 +150,6 @@ export class PgUserRepo implements IUserRepository {
         lastName: user.lastName,
         email: user.email,
         username: user.username,
-        mfaName: user.mfaName,
-        mfaEnabled: user.mfaEnabled,
-        isSystemApplicationUser: user.isSystemApplicationUser,
         isActive: user.isActive,
       },
       {
@@ -207,9 +189,6 @@ export class PgUserRepo implements IUserRepository {
         lastName: updated.lastName,
         email: updated.email,
         username: updated.username,
-        mfaName: updated.mfaName,
-        mfaEnabled: updated.mfaEnabled,
-        isSystemApplicationUser: updated.isSystemApplicationUser,
         isActive: updated.isActive,
       },
       {

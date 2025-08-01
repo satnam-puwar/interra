@@ -20,12 +20,14 @@ export interface TenantDTO {
   id: string;
   createdAt: string;
   updatedAt: string;
-  name: string;
-  contactEmail: string;
-  contactNumber: string | null;
-  address: string | null;
-  isActive: boolean;
   createdBy: string;
+  attributes: {
+    name: string;
+    contactEmail: string;
+    contactNumber: string | null;
+    address: string | null;
+    isActive: boolean;
+  };
 }
 
 export function transformTenantToDTO(tenant: Tenant): TenantDTO {
@@ -33,14 +35,17 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
     id: tenant.id.attributes.value,
     createdAt: tenant.createdAt.toISOString(),
     updatedAt: tenant.updatedAt.toISOString(),
-    name: tenant.attributes.name,
-    contactEmail: tenant.attributes.contactEmail,
-    contactNumber: tenant.attributes.contactNumber,
-    address: tenant.attributes.address,
-    isActive: tenant.attributes.isActive,
     createdBy: tenant.createdBy.attributes.value,
+    attributes: {
+      name: tenant.attributes.name,
+      contactEmail: tenant.attributes.contactEmail,
+      contactNumber: tenant.attributes.contactNumber,
+      address: tenant.attributes.address,
+      isActive: tenant.attributes.isActive,
+    },
   };
 }
+
 export interface TenantWithModulesDTO {
   id: string;
   name: string;
