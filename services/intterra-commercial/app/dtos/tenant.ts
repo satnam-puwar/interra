@@ -1,8 +1,7 @@
 import type { Tenant } from '@domain/entities/tenant';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 
 
-export interface CreateTenantPayload {
+export interface CreateTenantRequestDTO {
   name: string;
   contactEmail: string;
   contactNumber?: string;
@@ -38,30 +37,17 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
     contactEmail: tenant.attributes.contactEmail,
     contactNumber: tenant.attributes.contactNumber,
     address: tenant.attributes.address,
-    isActive: tenant.attributes.isActive ?? true,
+    isActive: tenant.attributes.isActive,
     createdBy: tenant.createdBy.attributes.value,
   };
 }
 export interface TenantWithModulesDTO {
-  id: UUID;
+  id: string;
   name: string;
   modules: Array<{
-    id: UUID;
+    id: string;
     name: string;
     description: string | null;
     isActive: boolean;
   }>
 };
-
-export interface TenantDTO {
-  id: string;
-  createdAt: string;
-  updatedAt: string;
-  name: string;
-  contactEmail: string;
-  contactNumber: string | null;
-  address: string | null;
-  isActive: boolean;
-  createdBy: string;
-}
-

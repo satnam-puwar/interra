@@ -254,7 +254,7 @@ describe('PgTenantRepo', async () => {
     });
   });
 
-  describe('activeModuleById and deactivateModuleById', () => {
+  describe('activateModuleById and deactivateModuleById', () => {
     it('should activate and deactivate a module', async () => {
       const tenantAttrs = createAddTenantRequest();
       const addedTenant = await tenantRepo.add(tenantAttrs);

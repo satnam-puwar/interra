@@ -19,10 +19,10 @@ export function transformToDTO(input: {
   }>
 }): TenantWithModulesDTO {
   return {
-    id: input.id,
+    id: input.id.attributes.value,
     name: input.name,
     modules: input.modules.map((module) => ({
-      id: module.id,
+      id: module.id.attributes.value,
       name: module.name ?? '',
       description: module.description,
       isActive: module.isActive ?? false,

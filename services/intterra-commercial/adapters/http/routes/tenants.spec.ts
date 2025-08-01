@@ -466,11 +466,11 @@ describe('tenant routes', () => {
     it('returns all tenants with modules when no search query provided', async () => {
       const mockTenants = [
         {
-          id: new UUID(),
+          id: new UUID().attributes.value,
           name: 'Tenant 1',
           modules: [
             {
-              id: new UUID(),
+              id: new UUID().attributes.value,
               name: 'Module 1',
               description: 'First module',
               isActive: true
@@ -478,11 +478,11 @@ describe('tenant routes', () => {
           ]
         },
         {
-          id: new UUID(),
+          id: new UUID().attributes.value,
           name: 'Tenant 2',
           modules: [
             {
-              id: new UUID(),
+              id: new UUID().attributes.value,
               name: 'Module 2',
               description: 'Second module',
               isActive: false
@@ -507,7 +507,7 @@ describe('tenant routes', () => {
       const searchQuery = 'test';
       const mockTenants = [
         {
-          id: new UUID(),
+          id: new UUID().attributes.value,
           name: 'Test Tenant',
           modules: []
         }

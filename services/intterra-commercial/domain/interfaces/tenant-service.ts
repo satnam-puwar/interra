@@ -1,8 +1,6 @@
 import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
 import type { TenantDTO } from '@app/dtos/tenant';
-import type {
-  TenantWithModulesDTO
-} from '@app/dtos';
+import type { TenantWithModulesDTO } from '@app/dtos';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>

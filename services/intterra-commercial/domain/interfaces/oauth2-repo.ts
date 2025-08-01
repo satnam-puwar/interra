@@ -29,7 +29,7 @@ export interface AuthUserData {
   sub: string;
   email: string;
   emailVerified: boolean;
-  giveName?: string;
+  givenName?: string;
   familyName?: string;
   preferredUsername?: string;
   iat: number;
@@ -53,10 +53,10 @@ export interface Oauth2CreateResponseData {
 export interface IOauth2Repository {
 
 
-  getAuthUrl(state : any): Promise<AuthUrlResponse>
-  exchangeCodeForTokens(code : any): Promise<ExchangeCodeResponse>;
-  decodeIdToken(idToken :any): Promise <AuthUserData>;
-  createAuthExternalUser(payload : AuthUserCreatePayloadData) :Promise <Oauth2CreateResponseData>;
+  getAuthUrl(state: any): Promise<AuthUrlResponse>
+  exchangeCodeForTokens(code: any): Promise<ExchangeCodeResponse>;
+  decodeIdToken(idToken: any): Promise<AuthUserData>;
+  createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
 
 }
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import type { CreateTenantPayload } from '@app/dtos/tenant';
+import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
 import { NotFoundError } from '@intterra/errors';
 import { getAuthenticatedUser } from '@intterra/http';
 
@@ -28,7 +28,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   // === Create Tenant ===
   fastify.post<{
-    Body: CreateTenantPayload
+    Body: CreateTenantRequestDTO
   }>('/', {
     schema: {
       body: createTenantSchema,

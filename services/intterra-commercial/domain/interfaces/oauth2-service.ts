@@ -28,7 +28,7 @@ export interface Oauth2Data {
   sub: string;
   email: string;
   emailVerified: boolean;
-  giveName?: string;
+  givenName?: string;
   familyName?: string;
   preferredUsername?: string;
   iat: number;
