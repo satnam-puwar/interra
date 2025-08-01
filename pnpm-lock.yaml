@@ -26,6 +26,9 @@ importers:
       fastify:
         specifier: ^5.3.3
         version: 5.3.3
+      kysely:
+        specifier: ^0.28.2
+        version: 0.28.2
       pg:
         specifier: ^8.16.0
         version: 8.16.0
