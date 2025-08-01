@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { errorHandlerPlugin } from './error-handler';
-import { NotFoundError } from '@intterra/errors';
+import {
+  NotFoundError,
+  UnauthorizedError,
+  ForbiddenError,
+  ConfigurationError,
+  UniqueConstraintViolationError
+} from '@intterra/errors';
 import type { FastifyError } from 'fastify';
 
 function mockReply(): any {
@@ -79,5 +85,173 @@ describe('errorHandlerPlugin', () => {
         message: expect.stringContaining('Something went wrong'),
       })
     );
+  });
+
+  it('should handle UnauthorizedError as 401', () => {
+    const error = new UnauthorizedError('Authentication required');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(401);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 401,
+        error: 'Unauthorized',
+        message: 'Authentication required',
+      })
+    );
+  });
+
+  it('should handle UnauthorizedError with default message', () => {
+    const error = new UnauthorizedError();
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(401);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 401,
+        error: 'Unauthorized',
+        message: 'Authentication required',
+      })
+    );
+  });
+
+  it('should handle ForbiddenError as 403', () => {
+    const error = new ForbiddenError('Access denied to this resource');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(403);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 403,
+        error: 'Forbidden',
+        message: 'Access denied to this resource',
+      })
+    );
+  });
+
+  it('should handle ForbiddenError with default message', () => {
+    const error = new ForbiddenError();
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(403);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 403,
+        error: 'Forbidden',
+        message: 'Access denied',
+      })
+    );
+  });
+
+  it('should handle UniqueConstraintViolationError as 409', () => {
+    const error = new UniqueConstraintViolationError('Email already exists');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(409);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 409,
+        error: 'Conflict',
+        message: 'Email already exists',
+      })
+    );
+  });
+
+  it('should handle UniqueConstraintViolationError with default message', () => {
+    const error = new UniqueConstraintViolationError();
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(409);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 409,
+        error: 'Conflict',
+        message: 'Resource already exists',
+      })
+    );
+  });
+
+  it('should handle ConfigurationError as 500 in production', () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+
+    const error = new ConfigurationError('Database connection failed');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(500);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        message: 'Service configuration error',
+      })
+    );
+
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  it('should handle ConfigurationError as 500 in development', () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+
+    const error = new ConfigurationError('Database connection failed');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(500);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        message: 'Database connection failed',
+      })
+    );
+
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  it('should handle ConfigurationError with default message', () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+
+    const error = new ConfigurationError();
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(500);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        message: 'Configuration error occurred',
+      })
+    );
+
+    process.env.NODE_ENV = originalEnv;
   });
 });

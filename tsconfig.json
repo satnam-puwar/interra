@@ -22,10 +22,5 @@
   "exclude": [
     "node_modules",
     "dist"
-  ],
-  "references": [
-    {
-      "path": "services/core/tsconfig.json"
-    }
   ]
 }
