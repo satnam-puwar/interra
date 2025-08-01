@@ -17,6 +17,18 @@ const tenantAttributes = Type.Object({
 // Define the Tenant schema.
 const tenantSchema = createEntitySchema(tenantAttributes);
 
+// Define the TenantWithModules schema for search results
+const tenantWithModulesSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  name: Type.String(),
+  modules: Type.Array(Type.Object({
+    id: Type.String({ format: 'uuid' }),
+    name: Type.String(),
+    description: Type.Union([Type.String(), Type.Null()]),
+    isActive: Type.Boolean()
+  }))
+});
+
 const createTenantSchema = Type.Object({
   name: Type.String(),
   contactEmail: Type.String({ format: 'email' }),
@@ -43,7 +55,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     schema: {
       body: createTenantSchema,
       response: {
-        201: tenantSchema,
+        200: tenantSchema,
         400: errorResponseSchemas[400],
         409: errorResponseSchemas[409]
       },
@@ -177,10 +189,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         search: Type.Optional(Type.String())
       }),
       response: {
-        200: Type.Array(tenantSchema)
+        200: Type.Array(tenantWithModulesSchema)
       }
     }
-  }, async (req, _reply) => {
+  }, async (req) => {
     const tenants = await tenantService.searchTenantsWithModules(req.query.search ?? '');
     return tenants;
   });

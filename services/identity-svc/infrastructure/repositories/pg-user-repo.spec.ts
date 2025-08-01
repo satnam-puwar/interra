@@ -169,7 +169,11 @@ describe('PgUserRepo', async () => {
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
-
+    it('should return null when getting by non-existent auth ID', async () => {
+      const nonExistentAuthId = new UUID();
+      const user = await userRepo.getByAuthId(nonExistentAuthId);
+      expect(user).toBeNull();
+    });
   });
 
   describe('getByUsername', () => {

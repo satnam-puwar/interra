@@ -13,7 +13,7 @@ export interface ITenantRepository {
   enableModuleForTenant(input: {
     tenantId: UUID;
     moduleId: UUID;
-    enabledBy: string | null;
+    enabledBy: UUID;
   }): Promise<void>;
   getTenantModules(id: UUID): Promise<
     Array<{
@@ -24,7 +24,7 @@ export interface ITenantRepository {
     }>
   >;
 
-  setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>
+  setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
 
   searchTenantsWithModules(searchText: string): Promise<
     Array<{

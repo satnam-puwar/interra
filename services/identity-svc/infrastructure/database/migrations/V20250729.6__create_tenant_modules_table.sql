@@ -5,10 +5,10 @@ CREATE TABLE IF NOT EXISTS "identity"."tenant_modules" (
     created_by UUID NOT NULL,
     updated_by UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, module_id)
 );
 
-CREATE UNIQUE INDEX idx_tenant_module_tenant_id_module_id ON "identity"."tenant_modules" (tenant_id, module_id);
 CREATE INDEX idx_tenant_module_created_by ON "identity"."tenant_modules" (created_by);
 CREATE INDEX idx_tenant_module_updated_by ON "identity"."tenant_modules" (updated_by);
 CREATE INDEX idx_tenant_module_created_at ON "identity"."tenant_modules" (created_at);

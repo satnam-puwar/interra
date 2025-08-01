@@ -214,7 +214,7 @@ describe('PgTenantRepo', async () => {
       await expect(tenantRepo.enableModuleForTenant({
         tenantId: addedTenant.id,
         moduleId,
-        enabledBy: 'f47ac10b-58cc-4372-a567-0e02b2c3d479'
+        enabledBy: new UUID()
       })).resolves.not.toThrow();
 
       // Verify module was enabled
@@ -235,7 +235,7 @@ describe('PgTenantRepo', async () => {
       await tenantRepo.enableModuleForTenant({
         tenantId: addedTenant.id,
         moduleId,
-        enabledBy: 'f47ac10b-58cc-4372-a567-0e02b2c3d479'
+        enabledBy: new UUID()
       });
 
       const modules = await tenantRepo.getTenantModules(addedTenant.id);
@@ -263,7 +263,7 @@ describe('PgTenantRepo', async () => {
       await tenantRepo.enableModuleForTenant({
         tenantId: addedTenant.id,
         moduleId,
-        enabledBy: 'f47ac10b-58cc-4372-a567-0e02b2c3d479'
+        enabledBy: new UUID()
       });
 
       // Deactivate the module
@@ -311,13 +311,13 @@ describe('PgTenantRepo', async () => {
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant1.id,
         moduleId: moduleId1,
-        enabledBy: 'f47ac10b-58cc-4372-a567-0e02b2c3d479'
+        enabledBy: new UUID()
       });
 
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant2.id,
         moduleId: moduleId2,
-        enabledBy: 'f47ac10b-58cc-4372-a567-0e02b2c3d479'
+        enabledBy: new UUID()
       });
 
       // Search by tenant name

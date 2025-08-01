@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS "identity"."users" (
 );
 
 CREATE UNIQUE INDEX idx_users_auth_id ON "identity"."users" (auth_id);
-CREATE UNIQUE INDEX idx_users_email ON "identity"."users" (email);
-CREATE UNIQUE INDEX idx_users_username ON "identity"."users" (username);
+CREATE UNIQUE INDEX idx_users_email ON "identity"."users" (LOWER(email));
+CREATE UNIQUE INDEX idx_users_username ON "identity"."users" (LOWER(username));
 CREATE INDEX idx_users_is_active ON "identity"."users" (is_active);
 CREATE INDEX idx_users_created_by ON "identity"."users" (created_by);
 CREATE INDEX idx_users_created_at ON "identity"."users" (created_at);

@@ -1,5 +1,3 @@
-// infrastructure/repositories/pg-user-repo.ts
-
 import type { Kysely } from 'kysely';
 import type { AddUserRequest, IUserRepository } from '@domain/interfaces/user-repo';
 import type { UserAttributes } from '@domain/entities/user';
@@ -7,6 +5,40 @@ import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+
+function constructUser(userData: {
+  id: string;
+  authId: string;
+  tenantId: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  email: string;
+  username: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+}): User {
+  return new User(
+    {
+      authId: new UUID(userData.authId),
+      tenantId: new UUID(userData.tenantId),
+      firstName: userData.firstName,
+      middleName: userData.middleName,
+      lastName: userData.lastName,
+      email: userData.email,
+      username: userData.username,
+      isActive: userData.isActive,
+    },
+    {
+      id: new UUID(userData.id),
+      createdAt: userData.createdAt,
+      updatedAt: userData.updatedAt,
+      createdBy: new UUID(userData.createdBy)
+    }
+  );
+}
 
 export class PgUserRepo implements IUserRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -32,24 +64,7 @@ export class PgUserRepo implements IUserRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return new User(
-      {
-        authId: new UUID(insertedUser.authId),
-        tenantId: new UUID(insertedUser.tenantId),
-        firstName: insertedUser.firstName,
-        middleName: insertedUser.middleName,
-        lastName: insertedUser.lastName,
-        email: insertedUser.email,
-        username: insertedUser.username,
-        isActive: insertedUser.isActive,
-      },
-      {
-        id: new UUID(insertedUser.id),
-        createdAt: insertedUser.createdAt,
-        updatedAt: insertedUser.updatedAt,
-        createdBy: new UUID(insertedUser.createdBy)
-      }
-    );
+    return constructUser(insertedUser);
   }
 
   async getById(id: UUID): Promise<User | null> {
@@ -59,24 +74,7 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? new User(
-      {
-        authId: new UUID(user.authId),
-        tenantId: new UUID(user.tenantId),
-        firstName: user.firstName,
-        middleName: user.middleName,
-        lastName: user.lastName,
-        email: user.email,
-        username: user.username,
-        isActive: user.isActive,
-      },
-      {
-        id: new UUID(user.id),
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-        createdBy: new UUID(user.createdBy)
-      }
-    ) : null;
+    return user ? constructUser(user) : null;
   }
 
   async getByAuthId(id: UUID): Promise<User | null> {
@@ -87,24 +85,7 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? new User(
-      {
-        authId: new UUID(user.authId),
-        tenantId: new UUID(user.tenantId),
-        firstName: user.firstName,
-        middleName: user.middleName,
-        lastName: user.lastName,
-        email: user.email,
-        username: user.username,
-        isActive: user.isActive,
-      },
-      {
-        id: new UUID(user.id),
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-        createdBy: new UUID(user.createdBy)
-      }
-    ) : null;
+    return user ? constructUser(user) : null;
   }
 
   async getByEmail(email: string): Promise<User | null> {
@@ -114,24 +95,7 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? new User(
-      {
-        authId: new UUID(user.authId),
-        tenantId: new UUID(user.tenantId),
-        firstName: user.firstName,
-        middleName: user.middleName,
-        lastName: user.lastName,
-        email: user.email,
-        username: user.username,
-        isActive: user.isActive,
-      },
-      {
-        id: new UUID(user.id),
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-        createdBy: new UUID(user.createdBy)
-      }
-    ) : null;
+    return user ? constructUser(user) : null;
   }
 
   async getByUsername(username: string): Promise<User | null> {
@@ -141,24 +105,7 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? new User(
-      {
-        authId: new UUID(user.authId),
-        tenantId: new UUID(user.tenantId),
-        firstName: user.firstName,
-        middleName: user.middleName,
-        lastName: user.lastName,
-        email: user.email,
-        username: user.username,
-        isActive: user.isActive,
-      },
-      {
-        id: new UUID(user.id),
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-        createdBy: new UUID(user.createdBy)
-      }
-    ) : null;
+    return user ? constructUser(user) : null;
   }
 
   async update(id: UUID, updates: Partial<UserAttributes>): Promise<User> {
@@ -180,23 +127,6 @@ export class PgUserRepo implements IUserRepository {
         throw new Error(`Failed to update user`, { cause: error });
       });
 
-    return new User(
-      {
-        authId: new UUID(updated.authId),
-        tenantId: new UUID(updated.tenantId),
-        firstName: updated.firstName,
-        middleName: updated.middleName,
-        lastName: updated.lastName,
-        email: updated.email,
-        username: updated.username,
-        isActive: updated.isActive,
-      },
-      {
-        id: new UUID(updated.id),
-        createdAt: updated.createdAt,
-        updatedAt: updated.updatedAt,
-        createdBy: new UUID(updated.createdBy)
-      }
-    );
+    return constructUser(updated);
   }
 }

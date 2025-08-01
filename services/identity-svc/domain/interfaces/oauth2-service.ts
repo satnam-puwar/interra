@@ -2,13 +2,6 @@ export interface CodePayload {
   code: string;
 }
 
-export interface Oaauth2Response {
-  authId: string;
-  phoneNumber: string;
-  email: string;
-  userName: string;
-}
-
 export interface AuthUrlResponseData {
   authUrl: string
 }
@@ -24,10 +17,6 @@ export interface Oauth2Data {
   exp: number;
   iss: string;
   aud: string;
-}
-
-export interface DecodeToken {
-  idToken: string
 }
 
 export interface ExchangeCodeResponseData {
@@ -48,10 +37,8 @@ export interface Oauth2CreateResponse {
   email: string;
 }
 
-
 export interface IOauth2Service {
   externalAuthUrl(): Promise<AuthUrlResponseData>
   handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData>;
   externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse>;
-  // verifyMfaCode(userId: string, code: string): Promise<ExchangeCodeResponseData>;
 }
