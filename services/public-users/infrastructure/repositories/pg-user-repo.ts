@@ -92,6 +92,11 @@ export class PgUserRepo implements UserRepository {
       lastName: dbUser.lastName, // Last name of the user.
       isActive: dbUser.isActive, // Active status of the user.
       lastLoginAt: dbUser.lastLoginAt, // Last login timestamp of the user.
-    }, new UUID(dbUser.id), dbUser.createdAt, dbUser.updatedAt); // Constructs a User entity with additional metadata.
+    }, {
+      id: new UUID(dbUser.id),
+      createdAt: dbUser.createdAt,
+      updatedAt: dbUser.updatedAt,
+      createdBy: new UUID(dbUser.createdBy),
+    }); // Constructs a User entity with additional metadata.
   }
 }

@@ -124,15 +124,19 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       // Handle user registration logic and return the response.
       const payload = request.body;
+      
+      // First, register the user with Cognito
       const result = await userService.registerUser(payload);
+      
+      // Then, generate and send OTP for additional verification
+      const { otpService } = fastify.diContainer;
+      await otpService.generateAndSendOtp(payload.email);
 
       reply.code(201);
       return {
         user: toUserDto(result.user),
-        requiresVerification: result.requiresVerification,
-        message: result.requiresVerification
-          ? 'Registration successful. Please check your email for verification code.'
-          : 'Registration successful.',
+        requiresVerification: true, // Always require OTP verification
+        message: 'Registration successful. Please check your email for OTP verification code.',
       };
     }
   );
@@ -190,6 +194,72 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       reply.code(200);
       return {
         message: 'User verified successfully',
+        success: true,
+      };
+    }
+  );
+
+  // Define the POST /verify-registration-otp endpoint for OTP verification during registration
+  fastify.post<{
+    Body: { email: string; otp: string };
+    Reply: SuccessResponseDTO;
+  }>(
+    '/verify-registration-otp',
+    {
+      schema: {
+        body: Type.Object({
+          email: Type.String({ format: 'email' }),
+          otp: Type.String({ pattern: '^\\d{6}$' }),
+        }),
+        response: {
+          200: successResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      // Verify the OTP first
+      const { otpService } = fastify.diContainer;
+      const otpResult = await otpService.verifyOtp(request.body);
+      
+      if (!otpResult.isVerified) {
+        reply.code(400);
+        return {
+          message: 'Invalid or expired OTP',
+          success: false,
+        };
+      }
+
+      reply.code(200);
+      return {
+        message: 'Registration completed successfully. You can now login.',
+        success: true,
+      };
+    }
+  );
+
+  // Define the POST /resend-registration-otp endpoint for resending OTP during registration
+  fastify.post<{
+    Body: { email: string };
+    Reply: SuccessResponseDTO;
+  }>(
+    '/resend-registration-otp',
+    {
+      schema: {
+        body: Type.Object({
+          email: Type.String({ format: 'email' }),
+        }),
+        response: {
+          200: successResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { otpService } = fastify.diContainer;
+      await otpService.generateAndSendOtp(request.body.email);
+      
+      reply.code(200);
+      return {
+        message: 'A new OTP has been sent to your email.',
         success: true,
       };
     }

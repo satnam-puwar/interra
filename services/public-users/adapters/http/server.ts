@@ -49,7 +49,6 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(policiesRoutes, { prefix: '/policies' }); // Register policies routes with the '/policies' prefix
 
 
-
   // Ensure the server is fully ready before returning
   await fastify.ready();
 

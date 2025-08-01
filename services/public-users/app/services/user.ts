@@ -46,7 +46,7 @@ export class UserService implements IUserService {
         payload.userName,
         payload.address,
         payload.gender,
-        payload.agencies,
+        Array.isArray(payload.agencies) ? payload.agencies : [payload.agencies],
       );
 
       // Add the new user to the repository and return the user.

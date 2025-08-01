@@ -1,9 +1,11 @@
 // Import necessary types and services
-import type { IUserService, IAuthService } from '@domain/interfaces';
+import type { IUserService, IAuthService, IOtpService } from '@domain/interfaces';
 import { UserService } from '@app/services/user';
+import { OtpService } from '@app/services';
 import { CognitoAuthService } from '@infrastructure/aws/cognito-auth-service';
 import type { PublicUsersDB } from '@infrastructure/database/database';
-import { PgUserRepo } from '@infrastructure/repositories';
+import { PgUserRepo, PgOtpRepository } from '@infrastructure/repositories';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email.service';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { runMigrations } from '@infrastructure/database/migrations/migrate';
 import pg from 'pg';
@@ -19,6 +21,7 @@ import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 export interface PublicUsersAPIDIContainer {
   userService: IUserService;
   authService: IAuthService;
+  otpService: IOtpService;
   googleAuthService: IGoogleAuthService; // New service
   externalAuthService: IExternalAuthService; // New service
   policiesService: PoliciesService; // <-- Add this line
@@ -63,12 +66,15 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Create repositories
   // Initialize the user repository using the database connection.
   const userRepo = new PgUserRepo(db);
+  const otpRepo = new PgOtpRepository(db);
   const policiesRepo = new PoliciesRepository(db); // <-- Add this line
 
   // Create services
   // Initialize the authentication service and user service.
   const authService = new CognitoAuthService();
+  const emailService = new NodemailerEmailService();
   const userService = new UserService(userRepo, authService);
+  const otpService = new OtpService(otpRepo, emailService);
   const googleAuthService = new GoogleAuthService();
   const externalAuthService = new ExternalAuthService(userRepo, googleAuthService);
   const policiesService = new PoliciesService(policiesRepo);
@@ -79,6 +85,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   return {
     userService,
     authService,
+    otpService,
     googleAuthService, // Provide new service
     externalAuthService, // Provide new service
     policiesService, // <-- Add this line
