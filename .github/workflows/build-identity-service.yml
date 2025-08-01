@@ -1,4 +1,4 @@
-name: Core Service Build
+name: Identity Service Build
 
 on:
   workflow_dispatch:
@@ -9,21 +9,21 @@ on:
       - 'v*'
     paths-ignore:
       - 'services/**'
-      - '!services/core/**'
+      - '!services/identity-svc/**'
   pull_request:
     branches:
       - 'main'
     paths-ignore:
       - 'services/**'
-      - '!services/core/**'
+      - '!services/identity-svc/**'
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: core-service
+  IMAGE_NAME: identity-svc
 
 jobs:
   build:
-    name: Core Service Container
+    name: Identity Service Container
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,13 +44,13 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/intterra-io/core-service
+          images: ghcr.io/intterra-io/identity-svc
 
-      - name: Build and push Core Service Docker image
+      - name: Build and push Identity Service Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./services/core/Dockerfile
+          file: ./services/identity-svc/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

@@ -6,7 +6,7 @@ import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware'
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import oauth2Routes from './routes/oauth2';
 import intterraTenantRoutes from './routes/tenants';
-import { createIntterraCommercialAPIContainer } from '../../di';
+import { createIdentityServiceContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
@@ -42,7 +42,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   }
 
   // Create dependency injection container
-  const diContainer = await createIntterraCommercialAPIContainer();
+  const diContainer = await createIdentityServiceContainer();
 
   fastify.decorateRequest('userPayload', undefined);
 

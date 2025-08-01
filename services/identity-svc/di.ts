@@ -14,7 +14,7 @@ import { TenantService, UserService } from '@app/services';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
-export interface IntterraCommercialAPIDIContainer {
+export interface IdentityServiceDIContainer {
   externalUserService: IOauth2Service;
   externalAuthRepo: IOauth2Repository;
   tenantService: ITenantService;
@@ -25,7 +25,7 @@ export interface IntterraCommercialAPIDIContainer {
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
-export async function createIntterraCommercialAPIContainer(): Promise<IntterraCommercialAPIDIContainer> {
+export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
 
   // Run migrations first (optional - you can also run them separately)
   // if (process.env.AUTO_MIGRATE === 'true') {

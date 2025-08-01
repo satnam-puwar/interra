@@ -1,13 +1,13 @@
 /* v8 ignore start */
-import type { IntterraCommercialAPIDIContainer } from './di';
+import type { IdentityServiceDIContainer } from './di';
 import type { AppTokenPayload } from '@intterra/http';
 
 declare module 'fastify' {
   interface FastifyInstance {
-    diContainer: IntterraCommercialAPIDIContainer;
+    diContainer: IdentityServiceDIContainer;
   }
   interface FastifyRequest {
-    diContainer: IntterraCommercialAPIDIContainer;
+    diContainer: IdentityServiceDIContainer;
     userPayload?: AppTokenPayload;
   }
 }
