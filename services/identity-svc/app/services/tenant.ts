@@ -57,12 +57,13 @@ export class TenantService implements ITenantService {
           this.tenantRepository.enableModuleForTenant({
             tenantId: savedTenant.id,
             moduleId: new UUID(moduleId),
-            enabledBy: payload.createdBy,
+            enabledBy: new UUID(payload.createdBy),
           })
         )
       );
     }
 
+    // TODO: add actual validation in this area
     const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
       email: payload.initialAdmin.email,
       password: payload.initialAdmin.temporaryPassword,

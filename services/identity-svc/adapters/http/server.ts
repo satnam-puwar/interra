@@ -1,7 +1,6 @@
 /* v8 ignore start */
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
-import type { AppTokenPayload } from '@intterra/http/middleware/auth-middleware';
 import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import oauth2Routes from './routes/oauth2';
@@ -10,7 +9,6 @@ import { createIdentityServiceContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -69,10 +67,6 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Apply auth middleware to all routes except docs
   fastify.addHook('onRequest', async (request, reply) => {
-    request.userPayload = {
-      userId: new UUID().attributes.value,
-    } as AppTokenPayload;
-    return;
     // Skip auth for docs routes
     if (request.url.startsWith('/docs')) {
       return;

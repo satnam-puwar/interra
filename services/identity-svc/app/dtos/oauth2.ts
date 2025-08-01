@@ -9,7 +9,7 @@ export interface UserInfoResponseDTO {
   authId: string;
   phoneNumber: string;
   email: string;
-  userName: string;
+  username: string;
 }
 
 export interface AuthUrlDTO {

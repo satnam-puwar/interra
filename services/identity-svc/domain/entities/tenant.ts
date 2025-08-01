@@ -24,11 +24,11 @@ export class Tenant extends Entity<TenantAttributes> {
 
   updateContactDetails(
     contactEmail: string,
-    phoneNumber: string | null,
+    contactNumber: string | null,
     address: string | null
   ): void {
     this.attributes.contactEmail = contactEmail;
-    this.attributes.contactNumber = phoneNumber;
+    this.attributes.contactNumber = contactNumber;
     this.attributes.address = address;
   }
 }

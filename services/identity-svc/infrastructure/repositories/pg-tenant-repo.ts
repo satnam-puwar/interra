@@ -6,6 +6,34 @@ import type { IdentityDatabase } from '../database/database';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
+function constructTenant(tenantData: {
+  id: string;
+  name: string;
+  contactEmail: string;
+  contactNumber: string | null;
+  address: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+}): Tenant {
+  return new Tenant(
+    {
+      name: tenantData.name,
+      contactEmail: tenantData.contactEmail,
+      address: tenantData.address,
+      contactNumber: tenantData.contactNumber,
+      isActive: tenantData.isActive,
+    },
+    {
+      id: new UUID(tenantData.id),
+      createdAt: tenantData.createdAt,
+      updatedAt: tenantData.updatedAt,
+      createdBy: new UUID(tenantData.createdBy)
+    }
+  );
+}
+
 export class PgTenantRepo implements ITenantRepository {
   private readonly _client: Kysely<IdentityDatabase>;
 
@@ -27,21 +55,7 @@ export class PgTenantRepo implements ITenantRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return new Tenant(
-      {
-        name: inserted.name,
-        contactEmail: inserted.contactEmail,
-        address: inserted.address,
-        contactNumber: inserted.contactNumber,
-        isActive: inserted.isActive,
-      },
-      {
-        id: new UUID(inserted.id),
-        createdAt: inserted.createdAt,
-        updatedAt: inserted.updatedAt,
-        createdBy: new UUID(inserted.createdBy)
-      }
-    );
+    return constructTenant(inserted);
   }
 
   async getByName(name: string): Promise<Tenant | null> {
@@ -51,21 +65,7 @@ export class PgTenantRepo implements ITenantRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return tenant ? new Tenant(
-      {
-        name: tenant.name,
-        contactEmail: tenant.contactEmail,
-        address: tenant.address,
-        contactNumber: tenant.contactNumber,
-        isActive: tenant.isActive
-      },
-      {
-        id: new UUID(tenant.id),
-        createdAt: tenant.createdAt,
-        updatedAt: tenant.updatedAt,
-        createdBy: new UUID(tenant.createdBy)
-      }
-    ) : null;
+    return tenant ? constructTenant(tenant) : null;
   }
 
   async getById(id: UUID): Promise<Tenant | null> {
@@ -75,21 +75,7 @@ export class PgTenantRepo implements ITenantRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return tenant ? new Tenant(
-      {
-        name: tenant.name,
-        contactEmail: tenant.contactEmail,
-        address: tenant.address,
-        contactNumber: tenant.contactNumber,
-        isActive: tenant.isActive,
-      },
-      {
-        id: new UUID(tenant.id),
-        createdAt: tenant.createdAt,
-        updatedAt: tenant.updatedAt,
-        createdBy: new UUID(tenant.createdBy)
-      }
-    ) : null;
+    return tenant ? constructTenant(tenant) : null;
   }
 
   async update(id: UUID, updates: Partial<TenantAttributes>): Promise<Tenant> {
@@ -105,27 +91,13 @@ export class PgTenantRepo implements ITenantRepository {
         throw new Error(`Failed to update tenant`, { cause: error });
       });
 
-    return new Tenant(
-      {
-        name: updated.name,
-        contactEmail: updated.contactEmail,
-        address: updated.address,
-        contactNumber: updated.contactNumber,
-        isActive: updated.isActive,
-      },
-      {
-        id: new UUID(updated.id),
-        createdAt: updated.createdAt,
-        updatedAt: updated.updatedAt,
-        createdBy: new UUID(updated.createdBy)
-      }
-    );
+    return constructTenant(updated);
   }
 
   async enableModuleForTenant(input: {
     tenantId: UUID;
     moduleId: UUID;
-    enabledBy: string | null;
+    enabledBy: UUID;
   }): Promise<void> {
     await this._client
       .insertInto('identity.tenant_modules') // assuming table is camelCase due to CamelCasePlugin
@@ -133,8 +105,8 @@ export class PgTenantRepo implements ITenantRepository {
         tenantId: input.tenantId.attributes.value,
         moduleId: input.moduleId.attributes.value,
         isActive: true, // assuming this is the correct column name
-        createdBy: input.enabledBy ?? '',
-        updatedBy: input.enabledBy ?? '',
+        createdBy: input.enabledBy.attributes.value,
+        updatedBy: input.enabledBy.attributes.value,
       })
       .execute();
   }

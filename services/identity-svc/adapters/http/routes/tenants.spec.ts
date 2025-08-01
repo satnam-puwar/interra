@@ -273,7 +273,7 @@ describe('tenant routes', () => {
         initialAdmin: {
           email: 'invalid-email',
           temporaryPassword: 'tempPass123',
-          userName: 'admin'
+          username: 'admin'
         }
       };
 
@@ -424,10 +424,13 @@ describe('tenant routes', () => {
 
   describe('GET /', () => {
     it('returns all tenants with modules when no search query provided', async () => {
+      const tenant1 = createMockTenant({ name: 'Tenant 1' });
+      const tenant2 = createMockTenant({ name: 'Tenant 2' });
+
       const mockTenants = [
         {
-          id: new UUID().attributes.value,
-          name: 'Tenant 1',
+          id: tenant1.id.attributes.value,
+          name: tenant1.attributes.name,
           modules: [
             {
               id: new UUID().attributes.value,
@@ -438,8 +441,8 @@ describe('tenant routes', () => {
           ]
         },
         {
-          id: new UUID().attributes.value,
-          name: 'Tenant 2',
+          id: tenant2.id.attributes.value,
+          name: tenant2.attributes.name,
           modules: [
             {
               id: new UUID().attributes.value,
