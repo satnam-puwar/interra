@@ -12,7 +12,6 @@ CREATE TABLE IF NOT EXISTS "identity"."groups" (
 
 CREATE INDEX idx_groups_tenant_id ON "identity"."groups" (tenant_id);
 CREATE INDEX idx_groups_name ON "identity"."groups" (LOWER(name));
-CREATE INDEX idx_groups_description ON "identity"."groups" (LOWER(description));
 CREATE INDEX idx_groups_is_active ON "identity"."groups" (is_active);
 CREATE INDEX idx_groups_created_by ON "identity"."groups" (created_by);
 CREATE INDEX idx_groups_updated_by ON "identity"."groups" (updated_by);
