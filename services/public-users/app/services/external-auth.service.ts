@@ -28,7 +28,8 @@ export class ExternalAuthService implements IExternalAuthService {
       user = await this.userRepo.add({
         // The `id` from Google is stored as the `` for consistency
         // with the existing schema, though it's not from.
-        password: googleProfile?.providerId,
+        providerId: googleProfile?.providerId,
+        password: "",
         email: googleProfile.email,
         firstName: googleProfile.firstName,
         lastName: googleProfile.lastName,
