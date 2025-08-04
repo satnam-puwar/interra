@@ -63,6 +63,7 @@ export class ExternalAuthUserService implements IOauth2Service {
         externalAuthUserId: externalAuthUser.sub,
         email: externalAuthUser.email,
         iat: Math.floor(Date.now() / 1000),
+        tenantId: user.attributes.tenantId.attributes.value
       });
       return {
         accessToken: appToken,

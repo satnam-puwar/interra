@@ -9,5 +9,5 @@ export interface IdentityDatabase {
   'identity.tenants': TenantsTable;
   'identity.modules': ModulesTable;
   'identity.tenant_modules': TenantModulesTable;
-  'itentity.groups': GroupsTable;
+  'identity.groups': GroupsTable;
 }
