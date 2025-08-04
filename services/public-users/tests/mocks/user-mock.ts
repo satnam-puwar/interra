@@ -4,7 +4,7 @@ import type { UserAttributes } from '@domain/entities';
 
 export function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   const defaultAttributes: UserAttributes = {
-    cognitoId: 'test-cognito-id-123',
+    password: 'test-id-123',
     email: 'test@example.com',
     firstName: 'John',
     lastName: 'Doe',
@@ -24,7 +24,6 @@ export function createMockUser(overrides: Partial<UserAttributes> = {}): User {
 export function createMockUserList(count: number = 3): User[] {
   return Array.from({ length: count }, (_, index) =>
     createMockUser({
-      cognitoId: `test-cognito-id-${index}`,
       email: `user${index}@example.com`,
       firstName: `User${index}`,
     })

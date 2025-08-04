@@ -18,14 +18,21 @@ export interface LoginPayload {
   password: string; // User's password.
 }
 
-// CognitoLoginResponse: Represents the response after a user logs in via Cognito.
-export interface CognitoLoginResponse {
+// LoginResponse: Represents the response after a user logs in via .
+export interface LoginResponse {
   user: User; // The logged-in user's details.
   accessToken: string; // Access token for authentication.
-  idToken: string; // ID token for authentication.
   refreshToken: string; // Refresh token for renewing authentication.
 }
+export interface TokenPayload {
+  userId: string;
+  email: string;
+}
 
+export interface Tokens {
+  accessToken: string;
+  refreshToken: string;
+}
 // IUserService: Interface defining methods for user-related operations.
 export interface IUserService {
 
@@ -36,7 +43,7 @@ export interface IUserService {
 
   // loginUser: Authenticates a user.
   // Accepts a payload containing login credentials and returns authentication tokens along with the user details.
-  loginUser(payload: LoginPayload): Promise<CognitoLoginResponse>;
+  loginUser(payload: LoginPayload): Promise<LoginResponse>;
 
   // verifyUser: Verifies a user's account.
   // Accepts the username and confirmation code for verification.

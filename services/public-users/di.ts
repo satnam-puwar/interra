@@ -1,8 +1,7 @@
 // Import necessary types and services
-import type { IUserService, IAuthService, IOtpService } from '@domain/interfaces';
+import type { IUserService, IOtpService } from '@domain/interfaces';
 import { UserService } from '@app/services/user';
 import { OtpService } from '@app/services';
-import { CognitoAuthService } from '@infrastructure/aws/cognito-auth-service';
 import type { PublicUsersDB } from '@infrastructure/database/database';
 import { PgUserRepo, PgOtpRepository } from '@infrastructure/repositories';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email.service';
@@ -20,7 +19,6 @@ import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 // This interface specifies the services that will be available in the DI container.
 export interface PublicUsersAPIDIContainer {
   userService: IUserService;
-  authService: IAuthService;
   otpService: IOtpService;
   googleAuthService: IGoogleAuthService; // New service
   externalAuthService: IExternalAuthService; // New service
@@ -70,10 +68,8 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const policiesRepo = new PoliciesRepository(db); // <-- Add this line
 
   // Create services
-  // Initialize the authentication service and user service.
-  const authService = new CognitoAuthService();
   const emailService = new NodemailerEmailService();
-  const userService = new UserService(userRepo, authService);
+  const userService = new UserService(userRepo);
   const otpService = new OtpService(otpRepo, emailService);
   const googleAuthService = new GoogleAuthService();
   const externalAuthService = new ExternalAuthService(userRepo, googleAuthService);
@@ -84,7 +80,6 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Provide the initialized services in the DI container.
   return {
     userService,
-    authService,
     otpService,
     googleAuthService, // Provide new service
     externalAuthService, // Provide new service

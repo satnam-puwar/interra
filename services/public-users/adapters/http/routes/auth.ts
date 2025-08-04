@@ -43,7 +43,6 @@ const verifyUserSchema = Type.Object({
 // This ensures consistent formatting of user data in API responses.
 const userResponseSchema = Type.Object({
   id: Type.String(),
-  cognitoId: Type.String(),
   email: Type.String(),
   firstName: Type.String(),
   lastName: Type.String(),
@@ -60,7 +59,6 @@ const userResponseSchema = Type.Object({
 const loginResponseSchema = Type.Object({
   user: userResponseSchema,
   accessToken: Type.String(),
-  idToken: Type.String(),
   refreshToken: Type.String(),
   message: Type.String(),
 });
@@ -86,7 +84,6 @@ const registerResponseSchema = Type.Object({
 // This ensures consistent formatting of user data across the application.
 const toUserDto = (user: User): UserDTO => ({
   id: user.id.attributes.value,
-  cognitoId: user.cognitoId,
   email: user.email,
   firstName: user.firstName,
   lastName: user.lastName,
@@ -125,7 +122,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       // Handle user registration logic and return the response.
       const payload = request.body;
       
-      // First, register the user with Cognito
+      // First, register the user with
       const result = await userService.registerUser(payload);
       
       // Then, generate and send OTP for additional verification
@@ -165,7 +162,6 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return {
         user: toUserDto(result.user),
         accessToken: result.accessToken,
-        idToken: result.idToken,
         refreshToken: result.refreshToken,
         message: 'Login successful',
       };

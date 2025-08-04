@@ -3,7 +3,6 @@ import type { FastifyInstance } from 'fastify';
 import authRoutes from './auth';
 import { buildFastifyWithMockDI } from '../tests/server-factory';
 import { createMockUser } from '../../../tests/mocks/user-mock';
-// import { mockCognitoResponses } from '../tests/mocks/cognito-mock';
 
 describe('auth routes', () => {
   let fastify: FastifyInstance;
@@ -71,7 +70,7 @@ describe('auth routes', () => {
       expect(responseBody).toEqual({
         user: {
           id: user.id.attributes.value,
-          cognitoId: user.cognitoId,
+          password: user?.password,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
@@ -201,7 +200,7 @@ describe('auth routes', () => {
       expect(responseBody).toEqual({
         user: {
           id: user.id.attributes.value,
-          cognitoId: user.cognitoId,
+          password: user?.password,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,

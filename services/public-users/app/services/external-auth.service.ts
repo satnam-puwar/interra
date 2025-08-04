@@ -26,9 +26,9 @@ export class ExternalAuthService implements IExternalAuthService {
       // 3. If user does not exist, create a new user account
       console.log(`Creating new user for email: ${googleProfile.email}`);
       user = await this.userRepo.add({
-        // The `id` from Google is stored as the `cognitoId` for consistency
-        // with the existing schema, though it's not from Cognito.
-        cognitoId: googleProfile.providerId,
+        // The `id` from Google is stored as the `` for consistency
+        // with the existing schema, though it's not from.
+        password: googleProfile?.providerId,
         email: googleProfile.email,
         firstName: googleProfile.firstName,
         lastName: googleProfile.lastName,
@@ -39,7 +39,7 @@ export class ExternalAuthService implements IExternalAuthService {
       // 4. If user exists, update their last login time
       console.log(`User with email ${googleProfile.email} already exists. Logging in.`);
       user.updateLastLogin();
-      await this.userRepo.updateByCognitoId(user.cognitoId, {
+      await this.userRepo.updateById(user?.id?.toString(), {
         lastLoginAt: user.attributes.lastLoginAt ?? null,
       });
     }

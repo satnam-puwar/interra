@@ -2,7 +2,8 @@ import { Entity } from '@intterra/shared-domain/entities';
 
 // UserAttributes: Defines the attributes for a user entity.
 export interface UserAttributes {
-  cognitoId: string; // Cognito ID associated with the user.
+  providerId: string; // Password with the user.
+  password: string; // Password with the user.
   email: string; // User's email address.
   firstName: string; // User's first name.
   lastName: string; // User's last name.
@@ -14,9 +15,9 @@ export interface UserAttributes {
 // User: Represents the user entity, extending the base Entity class.
 export class User extends Entity<UserAttributes> {
 
-  // Getter for cognitoId: Returns the Cognito ID of the user.
-  get cognitoId(): string {
-    return this.attributes.cognitoId;
+  // Getter for password: Returns the password of the user.
+  get password(): string {
+    return this.attributes.password;
   }
 
   // Getter for email: Returns the email address of the user.
