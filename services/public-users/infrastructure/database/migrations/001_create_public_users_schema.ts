@@ -33,12 +33,12 @@ CREATE INDEX IF NOT EXISTS idx_users_verification_token ON "public_users"."users
 -- Drop existing table if you haven't populated it yet
 DROP TABLE IF EXISTS "public_users"."users";
 
--- Create updated users table for Cognito integration
+-- Create updated users table for  integration
 CREATE TABLE IF NOT EXISTS "public_users"."users" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    -- Cognito integration
-    cognito_id TEXT NOT NULL UNIQUE,  -- Cognito sub (primary identifier)
+    --  integration
+    _id TEXT NOT NULL UNIQUE,  --  sub (primary identifier)
 
     -- User information
     email TEXT NOT NULL UNIQUE,
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS "public_users"."users" (
 );
 
 -- Indexes for performance
-CREATE INDEX IF NOT EXISTS idx_users_cognito_id ON "public_users"."users"(cognito_id);
+CREATE INDEX IF NOT EXISTS  ON "public_users"."users"();
 CREATE INDEX IF NOT EXISTS idx_users_email ON "public_users"."users"(email);
 CREATE INDEX IF NOT EXISTS idx_users_active ON "public_users"."users"(is_active);
 CREATE INDEX IF NOT EXISTS idx_users_last_login ON "public_users"."users"(last_login_at

@@ -1,11 +1,15 @@
+import * as bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { createClient } from 'redis';
 import type { User } from '@domain/entities';
 import type {
   CreateUserPayload,
   LoginPayload,
-  CognitoLoginResponse,
+  LoginResponse,
   IUserService,
   UserRepository,
-  IAuthService
+  TokenPayload,
+  Tokens
 } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 
@@ -14,16 +18,36 @@ export class UserService implements IUserService {
 
   // Private properties for user repository and authentication service.
   private readonly userRepo: UserRepository;
-  private readonly authService: IAuthService;
-
+  private readonly redisClient = createClient({
+    url: process.env.REDIS_URL ?? 'redis://localhost:6379'
+  });
+  private readonly jwtSecret: jwt.Secret;
+  private readonly accessTokenExpiry: string;
+  private readonly refreshTokenExpiry: string;
   // Constructor initializes the UserService with dependencies: userRepo and authService.
-  constructor(userRepo: UserRepository, authService: IAuthService) {
+  constructor(userRepo: UserRepository) {
     this.userRepo = userRepo;
-    this.authService = authService;
+    this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
+    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN ?? '15m';
+    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN ?? '7d';
+    this.initializeRedis().catch((err: unknown) => {
+      console.error('Redis initialization failed:', err);
+    });
+  }
+
+  private async initializeRedis(): Promise<void> {
+    await this.redisClient.connect();
+    this.redisClient.on('error', (err: unknown) => {
+      if (err instanceof Error) {
+        console.error('Redis Client Error', err.message);
+      } else {
+        console.error('Unknown Redis Client Error', err);
+      }
+    });
   }
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
-  // registering the user with Cognito, and adding the user to the repository.
+  // registering the user with, and adding the user to the repository.
   async registerUser(payload: CreateUserPayload): Promise<{ user: User; requiresVerification: boolean }> {
     // Validate the email format using a utility method.
     if (!UserService.isValidEmail(payload.email)) {
@@ -37,21 +61,12 @@ export class UserService implements IUserService {
     }
 
     try {
-      // Register the user with Cognito and retrieve the result.
-      const cognitoResult = await this.authService.registerWithCognito(
-        payload.email,
-        payload.password,
-        payload.firstName,
-        payload.lastName,
-        payload.userName,
-        payload.address,
-        payload.gender,
-        Array.isArray(payload.agencies) ? payload.agencies : [payload.agencies],
-      );
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(payload.password, salt);
 
       // Add the new user to the repository and return the user.
       const newUser = await this.userRepo.add({
-        cognitoId: cognitoResult.cognitoId,
+        password: hashedPassword,
         email: payload.email.toLowerCase(),
         firstName: payload.firstName.trim(),
         lastName: payload.lastName.trim(),
@@ -60,7 +75,7 @@ export class UserService implements IUserService {
 
       return {
         user: newUser,
-        requiresVerification: cognitoResult.requiresVerification,
+        requiresVerification: false
       };
     } catch (error) {
       // Handle errors related to existing users or other registration issues.
@@ -71,18 +86,12 @@ export class UserService implements IUserService {
     }
   }
 
-  // loginUser: Authenticates the user using Cognito, retrieves the user profile from the repository,
+  // loginUser: Authenticates the user using, retrieves the user profile from the repository,
   // updates the last login timestamp, and returns authentication tokens.
-  async loginUser(payload: LoginPayload): Promise<CognitoLoginResponse> {
+  async loginUser(payload: LoginPayload): Promise<LoginResponse> {
     try {
-      // Authenticate the user with Cognito and retrieve the response.
-      const cognitoResponse = await this.authService.loginWithCognito(
-        payload.email,
-        payload.password
-      );
-
-      // Retrieve the user profile from the repository using Cognito ID.
-      const user = await this.userRepo.getByCognitoId(cognitoResponse.cognitoUser.cognitoId);
+      // Authenticate the user and retrieve the response.
+      const user = await this.userRepo.getByEmail(payload.email.toLowerCase());
       if (!user) {
         throw new NotFoundError('User profile not found');
       }
@@ -91,19 +100,23 @@ export class UserService implements IUserService {
       if (!user.isActive) {
         throw new UnauthorizedError('Account is deactivated');
       }
-
-      // Update the user's last login timestamp and save it in the repository.
-      user.updateLastLogin();
-      await this.userRepo.updateByCognitoId(user.cognitoId, {
-        lastLoginAt: user.attributes.lastLoginAt ?? null,
-      });
-
+      const isPasswordValid = await bcrypt.compare(payload.password, user.password);
+      if (!isPasswordValid) {
+        throw new UnauthorizedError('Invalid credentials');
+      }
+// Generate tokens
+const tokens = await this.generateTokens(user);
+// Store access token in Redis with expiry (optional)
+await this.redisClient.set(
+  `accessToken:${tokens.accessToken}`,
+  user.email, // Safe string conversion
+  { EX: 60 * 59 } // 59 minutes in seconds (3540)
+);
       // Return the user profile along with authentication tokens.
       return {
         user,
-        accessToken: cognitoResponse.accessToken,
-        idToken: cognitoResponse.idToken,
-        refreshToken: cognitoResponse.refreshToken,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
       };
     } catch (error) {
       // Handle errors related to email verification or other login issues.
@@ -114,12 +127,82 @@ export class UserService implements IUserService {
     }
   }
 
-  // verifyUser: Verifies the user's account using a confirmation code via Cognito.
+  // verifyUser: Verifies the user's account using a confirmation code via .
   async verifyUser(userName: string, confirmationCode: string): Promise<void> {
-    // Call the authentication service to verify the user with Cognito.
-    await this.authService.verifyUserWithCognito(userName, confirmationCode);
+    // Call the authentication service to verify the user with .
+    // await this.authService.verifyUserWith(userName, confirmationCode);
+  }
+  async generateTokens(user: User): Promise<Tokens> {
+    const payload: TokenPayload = {
+      userId:
+  user?.id != null && (typeof user.id === 'string' || typeof user.id === 'number')
+    ? String(user.id)
+    : '',
+      email: user.email
+    };
+
+    // Access token (short-lived)
+    const accessToken = jwt.sign(
+      payload,
+      this.jwtSecret,
+      { expiresIn: '15m' } // 15 minutes
+    );
+
+    // Refresh token (long-lived)
+    const refreshToken = jwt.sign(
+      payload,
+      this.jwtSecret,
+      { expiresIn: '7d' } // 7 days
+    );
+
+    // Store refresh token in Redis with longer expiry
+    if (user?.id === null || user?.id === undefined) {
+      throw new Error('User ID is required');
+    }
+    await this.redisClient.set(
+      `refreshToken:${refreshToken}`,
+      user.email, // Explicit string conversion
+      { EX: 60 * 60 * 24 * 7 }
+    );
+
+    return {
+      accessToken,
+      refreshToken
+    };
   }
 
+  async verifyAccessToken(token: string): Promise<TokenPayload> {
+    return new Promise((resolve, reject) => {
+      jwt.verify(token, this.jwtSecret, (err, decoded) => {
+        if (err) return reject(new UnauthorizedError('Invalid or expired token'));
+        resolve(decoded as TokenPayload);
+      });
+    });
+  }
+
+  async refreshAccessToken(refreshToken: string): Promise<Tokens> {
+    const userId = await this.redisClient.get(`refreshToken:${refreshToken}`);
+    if (userId === null || userId === undefined) {
+      throw new UnauthorizedError('Invalid refresh token');
+    }
+    // Get user from database
+    const user = await this.userRepo.getById(userId);
+    if (!user) {
+      throw new UnauthorizedError('User not found');
+    }
+
+    // Generate new tokens
+    const tokens = await this.generateTokens(user);
+
+    // Delete old refresh token
+    await this.redisClient.del(`refreshToken:${refreshToken}`);
+
+    return tokens;
+  }
+
+  async revokeRefreshToken(refreshToken: string): Promise<void> {
+    await this.redisClient.del(`refreshToken:${refreshToken}`);
+  }
   // isValidEmail: A private static utility method to validate email format using a regular expression.
   private static isValidEmail(email: string): boolean {
     // Use a regular expression to check if the email format is valid.

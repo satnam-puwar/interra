@@ -1,7 +1,6 @@
 // UserDTO: Represents the data transfer object for a user.
 export interface UserDTO {
   id: string; // Unique identifier for the user.
-  cognitoId: string; // Cognito ID associated with the user.
   email: string; // User's email address.
   firstName: string; // User's first name.
   lastName: string; // User's last name.

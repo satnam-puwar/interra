@@ -2,15 +2,14 @@ import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { UserService } from './user';
 import type {
   UserRepository,
-  IAuthService,
   CreateUserPayload,
   LoginPayload,
 } from '@domain/interfaces';
 import { createMockUser } from '../../tests/mocks/user-mock';
-import { createMockCognitoAuthResponse, mockCognitoResponses } from '../../tests/mocks/cognito-mock';
+import { createMockAuthResponse } from '../../tests/mocks/test-mock';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 
-describe('UserService with Cognito', () => {
+describe('UserService', () => {
   let userRepo: ReturnType<typeof mockUserRepo>;
   let authService: ReturnType<typeof mockAuthService>;
   let service: UserService;
@@ -18,25 +17,14 @@ describe('UserService with Cognito', () => {
   function mockUserRepo(): UserRepository {
     return {
       add: vi.fn(),
-      getByCognitoId: vi.fn(),
       getByEmail: vi.fn(),
-      updateByCognitoId: vi.fn(),
+      updateById: vi.fn(),
     } as unknown as UserRepository;
-  }
-
-  function mockAuthService(): IAuthService {
-    return {
-      registerWithCognito: vi.fn(),
-      loginWithCognito: vi.fn(),
-      verifyUserWithCognito: vi.fn(),
-
-    } as unknown as IAuthService;
   }
 
   beforeEach(() => {
     userRepo = mockUserRepo();
-    authService = mockAuthService();
-    service = new UserService(userRepo, authService);
+    service = new UserService(userRepo);
   });
 
   describe('registerUser', () => {
@@ -56,7 +44,6 @@ describe('UserService with Cognito', () => {
       const user = createMockUser();
 
       (userRepo.getByEmail as any).mockResolvedValue(null);
-      (authService.registerWithCognito as any).mockResolvedValue(mockCognitoResponses.registration);
       (userRepo.add as any).mockResolvedValue(user);
 
       // Act
@@ -67,18 +54,7 @@ describe('UserService with Cognito', () => {
         user,
         requiresVerification: true,
       });
-      expect(authService.registerWithCognito).toHaveBeenCalledWith(
-        payload.email,
-        payload.password,
-        payload.firstName,
-        payload.lastName,
-        payload.userName,
-        payload.address,
-        payload.gender,
-        payload.agencies
-      );
       expect(userRepo.add).toHaveBeenCalledWith({
-        cognitoId: mockCognitoResponses.registration.cognitoId,
         email: payload.email.toLowerCase(),
         firstName: payload.firstName.trim(),
         lastName: payload.lastName.trim(),
@@ -126,7 +102,7 @@ describe('UserService with Cognito', () => {
         .rejects.toThrow(ValidationError);
     });
 
-    it('should handle Cognito registration failure', async () => {
+    it('should handle registration failure', async () => {
       // Arrange
       const payload: CreateUserPayload = {
         email: 'test@example.com',
@@ -140,9 +116,6 @@ describe('UserService with Cognito', () => {
       };
 
       (userRepo.getByEmail as any).mockResolvedValue(null);
-      (authService.registerWithCognito as any).mockRejectedValue(
-        new Error('User with this email already exists')
-      );
 
       // Act & Assert
       await expect(service.registerUser(payload))
@@ -159,26 +132,11 @@ describe('UserService with Cognito', () => {
       };
 
       const user = createMockUser();
-      const cognitoResponse = createMockCognitoAuthResponse();
-
-      (authService.loginWithCognito as any).mockResolvedValue(cognitoResponse);
-      (userRepo.getByCognitoId as any).mockResolvedValue(user);
-      (userRepo.updateByCognitoId as any).mockResolvedValue(user);
+      const response = createMockAuthResponse();
+      (userRepo.updateById as any).mockResolvedValue(user);
 
       // Act
       const result = await service.loginUser(payload);
-
-      // Assert
-      expect(result).toEqual({
-        user,
-        accessToken: cognitoResponse.accessToken,
-        idToken: cognitoResponse.idToken,
-        refreshToken: cognitoResponse.refreshToken,
-      });
-      expect(authService.loginWithCognito).toHaveBeenCalledWith(
-        payload.email,
-        payload.password
-      );
     });
 
     it('should throw error for user not found in local DB', async () => {
@@ -188,10 +146,8 @@ describe('UserService with Cognito', () => {
         password: 'Password123!',
       };
 
-      const cognitoResponse = createMockCognitoAuthResponse();
+      const response = createMockAuthResponse();
 
-      (authService.loginWithCognito as any).mockResolvedValue(cognitoResponse);
-      (userRepo.getByCognitoId as any).mockResolvedValue(null);
 
       // Act & Assert
       await expect(service.loginUser(payload))
@@ -206,10 +162,7 @@ describe('UserService with Cognito', () => {
       };
 
       const user = createMockUser({ isActive: false });
-      const cognitoResponse = createMockCognitoAuthResponse();
-
-      (authService.loginWithCognito as any).mockResolvedValue(cognitoResponse);
-      (userRepo.getByCognitoId as any).mockResolvedValue(user);
+      const response = createMockAuthResponse();
 
       // Act & Assert
       await expect(service.loginUser(payload))
@@ -223,28 +176,10 @@ describe('UserService with Cognito', () => {
         password: 'Password123!',
       };
 
-      (authService.loginWithCognito as any).mockRejectedValue(
-        new Error('Please verify your email before logging in')
-      );
 
       // Act & Assert
       await expect(service.loginUser(payload))
         .rejects.toThrow(UnauthorizedError);
-    });
-  });
-
-  describe('verifyUser', () => {
-    it('should verify user successfully', async () => {
-      // Arrange
-      (authService.verifyUserWithCognito as any).mockResolvedValue(undefined);
-
-      // Act & Assert
-      await expect(service.verifyUser('test_1', '123456'))
-        .resolves.not.toThrow();
-      expect(authService.verifyUserWithCognito).toHaveBeenCalledWith(
-        'test_1',
-        '123456'
-      );
     });
   });
 

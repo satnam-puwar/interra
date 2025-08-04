@@ -29,7 +29,6 @@ export interface LoginDTO {
 export interface LoginResponseDTO {
   user: UserDTO; // The logged-in user's details.
   accessToken: string; // Access token for authentication.
-  idToken: string; // ID token for authentication.
   refreshToken: string; // Refresh token for renewing authentication.
   message: string; // A message describing the login status.
 }
@@ -64,11 +63,10 @@ export interface SuccessResponseDTO {
   success: boolean; // Indicates if the operation was successful.
 }
 
-// CognitoLoginResponseDTO: Represents the response from Cognito after a user logs in.
-export interface CognitoLoginResponseDTO {
+// LoginResponseDTO: Represents the response from after a user logs in.
+export interface LoginResponseDTO {
   user: UserDTO; // The logged-in user's details.
   accessToken: string; // Access token for authentication.
-  idToken: string; // ID token for authentication.
   refreshToken: string; // Refresh token for renewing authentication.
   message: string; // A message describing the login status.
 }

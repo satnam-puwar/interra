@@ -12,12 +12,12 @@ export interface UserRepository {
   // Returns the User entity if found, or null if no user exists with the given email.
   getByEmail(email: string): Promise<User | null>;
 
-  // getByCognitoId: Retrieves a user from the repository by their Cognito ID.
-  // Returns the User entity if found, or null if no user exists with the given Cognito ID.
-  getByCognitoId(cognitoId: string): Promise<User | null>;
+   // getById: Retrieves a user from the repository by their id address.
+  // Returns the User entity if found, or null if no user exists with the given email.
+  getById(id: string): Promise<User | null>;
 
-  // updateByCognitoId: Updates a user's attributes in the repository using their Cognito ID.
+  // updateById: Updates a user's attributes in the repository using their  ID.
   // Accepts partial user attributes for updating specific fields.
   // Returns the updated User entity.
-  updateByCognitoId(cognitoId: string, user: Partial<UserAttributes>): Promise<User>;
+  updateById(id: string, user: Partial<UserAttributes>): Promise<User>;
 }
