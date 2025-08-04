@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS "identity"."permissions" (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+CREATE UNIQUE INDEX idx_permissions_key_module ON "identity"."permissions" (LOWER(key));
 CREATE INDEX idx_permissions_key ON "identity"."permissions" (LOWER(key));
 CREATE INDEX idx_permissions_name ON "identity"."permissions" (LOWER(name));
 CREATE INDEX idx_permissions_created_by ON "identity"."permissions" (created_by);

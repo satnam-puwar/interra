@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS "identity"."tenant_roles" (
     tenant_id UUID NOT NULL REFERENCES "identity"."tenants"(id) ON DELETE CASCADE,
     role_id UUID NOT NULL REFERENCES "identity"."roles"(id) ON DELETE CASCADE,
-    is_active BOOLEAN NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_by UUID NOT NULL,
     updated_by UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
