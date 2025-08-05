@@ -1,7 +1,10 @@
-name: Build and Push Docker Images to ACR
+name: CI/CD Workflow for DEVELOPMENT
 
 on:
   push:
+    branches:
+      - '**'
+  pull_request:
     branches:
       - dev
 
@@ -20,65 +23,42 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
-            example:
-              - 'services/example-svc/**'
             identity:
               - 'services/identity-svc/**'
 
-  # build-example:
-  #   name: Build & Push example-svc
-  #   needs: detect-changes
-  #   if: needs.detect-changes.outputs.example == 'true'
-  #   runs-on: ubuntu-latest
-  #   env:
-  #     SERVICE_NAME: example-svc
-  #     DOCKERFILE: Dockerfile.example-dev
-  #   steps:
-  #     - uses: actions/checkout@v4
+  lint-check:
+    name: Lint and Test Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-  #     - name: Azure Login
-  #       uses: azure/login@v1
-  #       with:
-  #         creds: |
-  #           {
-  #             "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
-  #             "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
-  #             "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
-  #             "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
-  #           }
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-  #     - name: ACR Login
-  #       run: |
-  #         az acr login --name ${{ secrets.ACR_NAME_EXAMPLE }}
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 10
 
-  #     - name: Build & Push Docker image
-  #       run: |
-  #         IMAGE=${{ secrets.ACR_NAME_EXAMPLE }}:latest
-  #         docker build \
-  #           -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
-  #           --build-arg NODE_ENV=${{ secrets.NODE_ENV_EXAMPLE }} \
-  #           --build-arg PORT=${{ secrets.PORT_EXAMPLE }} \
-  #           --build-arg PG_CONNECTION_STRING=${{ secrets.PG_CONN_EXAMPLE }} \
-  #           -t $IMAGE .
-  #         docker push $IMAGE
+      - name: Install dependencies
+        run: pnpm install
 
-  #     - name: Run Trivy Scan
-  #       uses: aquasecurity/trivy-action@master
-  #       with:
-  #         image-ref: ${{ secrets.ACR_NAME_EXAMPLE }}:latest
-  #         format: 'table'
-  #         exit-code: '1'
-  #         ignore-unfixed: true
+      - name: Run tests with coverage
+        run: pnpm test:coverage
+        env:
+          CI: true
 
-  #     # - name: Run ZAP DAST Scan
-  #     #   uses: zaproxy/action-full-scan@v0.8.0
-  #     #   with:
-  #     #     target: 'http://staging-url-for-${{ env.SERVICE_NAME }}'
+      - name: Run lint
+        run: pnpm lint
+        env:
+          CI: true
 
   build-identity:
     name: Build & Push identity-svc
     needs: detect-changes
-    if: needs.detect-changes.outputs.identity == 'true'
+    if: (github.ref == 'refs/heads/dev' || github.event.pull_request.base.ref == 'dev') && needs.detect-changes.outputs.identity == 'true'
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: identity-svc
@@ -102,8 +82,7 @@ jobs:
           az acr login --name ${{ secrets.ACR_NAME_IDENTITY }}
 
       - name: Build & Push Docker image
-        run: | 
-          # ADDED args with dummy data as we are planning to use DAST 
+        run: |
           IMAGE=${{ secrets.IDENTITY_IMAGE }}:latest
           docker build \
             -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
@@ -127,12 +106,18 @@ jobs:
       - name: Run Trivy Scan
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ secrets.IDENTITY_IMAGE }}:latest
+          image-ref: ${{ secrets.IDENTITY_IMAGE }}:${{ github.sha }}
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true
 
-      # - name: Run ZAP DAST Scan
-      #   uses: zaproxy/action-full-scan@v0.8.0
-      #   with:
-      #     target: 'http://staging-url-for-${{ env.SERVICE_NAME }}'
+  # zap-dast:
+  #   name: Run ZAP DAST Scan
+  #   needs: build-identity
+  #   if: (github.ref == 'refs/heads/dev' || github.event.pull_request.base.ref == 'dev') && success()
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: ZAP Full Scan
+  #       uses: zaproxy/action-full-scan@v0.8.0
+  #       with:
+  #         target: 'http://staging-url-for-identity-svc'
