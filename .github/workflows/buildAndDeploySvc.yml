@@ -1,0 +1,139 @@
+name: Build and Push Docker Images to ACR
+
+on:
+  push:
+    branches:
+      - dev
+
+jobs:
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      example: ${{ steps.filter.outputs.example }}
+      identity: ${{ steps.filter.outputs.identity }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect service folder changes
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            example:
+              - 'services/example-svc/**'
+            identity:
+              - 'services/identity-svc/**'
+
+  build-example:
+    name: Build & Push example-svc
+    needs: detect-changes
+    if: needs.detect-changes.outputs.example == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SERVICE_NAME: example-svc
+      DOCKERFILE: Dockerfile.example-dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: |
+            {
+              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
+              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
+              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
+              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+            }
+
+      - name: ACR Login
+        run: |
+          az acr login --name ${{ secrets.ACR_NAME_EXAMPLE }}
+
+      - name: Build & Push Docker image
+        run: |
+          IMAGE=${{ secrets.ACR_NAME_EXAMPLE }}.azurecr.io/${{ env.SERVICE_NAME }}:latest
+          docker build \
+            -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
+            --build-arg NODE_ENV=${{ secrets.NODE_ENV_EXAMPLE }} \
+            --build-arg PORT=${{ secrets.PORT_EXAMPLE }} \
+            --build-arg PG_CONNECTION_STRING=${{ secrets.PG_CONN_EXAMPLE }} \
+            -t $IMAGE \
+            ./services/${{ env.SERVICE_NAME }}
+          docker push $IMAGE
+
+      - name: Run Trivy Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ secrets.ACR_NAME_EXAMPLE }}.azurecr.io/${{ env.SERVICE_NAME }}:latest
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+
+      # - name: Run ZAP DAST Scan
+      #   uses: zaproxy/action-full-scan@v0.8.0
+      #   with:
+      #     target: 'http://staging-url-for-${{ env.SERVICE_NAME }}'
+
+  build-identity:
+    name: Build & Push identity-svc
+    needs: detect-changes
+    if: needs.detect-changes.outputs.identity == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SERVICE_NAME: identity-svc
+      DOCKERFILE: Dockerfile.identity-dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: |
+            {
+              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
+              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
+              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
+              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+            }
+
+      - name: ACR Login
+        run: |
+          az acr login --name ${{ secrets.ACR_NAME_IDENTITY }}
+
+      - name: Build & Push Docker image
+        run: |
+          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}.azurecr.io/${{ env.SERVICE_NAME }}:latest
+          docker build \
+            -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
+            --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} \
+            --build-arg PORT=${{ secrets.PORT_IDENTITY }} \
+            --build-arg PG_CONNECTION_STRING=${{ secrets.PG_CONN_IDENTITY }} \
+            --build-arg JWT_SECRET=${{ secrets.JWT_SECRET }} \
+            --build-arg JWT_EXPIRES_IN=${{ secrets.JWT_EXPIRES_IN }} \
+            --build-arg ALLOWED_ORIGINS=${{ secrets.ALLOWED_ORIGINS }} \
+            --build-arg EXTERNALAUTH_BASE_URL=${{ secrets.EXTERNALAUTH_BASE_URL }} \
+            --build-arg EXTERNALAUTH_CLIENT_ID=${{ secrets.EXTERNALAUTH_CLIENT_ID }} \
+            --build-arg EXTERNALAUTH_CLIENT_SECRET=${{ secrets.EXTERNALAUTH_CLIENT_SECRET }} \
+            --build-arg EXTERNALAUTH_REDIRECT_URI=${{ secrets.EXTERNALAUTH_REDIRECT_URI }} \
+            --build-arg EXTERNALAUTH_API_KEY=${{ secrets.EXTERNALAUTH_API_KEY }} \
+            --build-arg ACS_CONNECTION_STRING=${{ secrets.ACS_CONNECTION_STRING }} \
+            --build-arg ACS_SMS_SENDER_PHONE=${{ secrets.ACS_SMS_SENDER_PHONE }} \
+            --build-arg ACS_EMAIL_SENDER=${{ secrets.ACS_EMAIL_SENDER }} \
+            -t $IMAGE \
+            ./services/${{ env.SERVICE_NAME }}
+          docker push $IMAGE
+
+      - name: Run Trivy Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ secrets.ACR_NAME_IDENTITY }}.azurecr.io/${{ env.SERVICE_NAME }}:latest
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+
+      # - name: Run ZAP DAST Scan
+      #   uses: zaproxy/action-full-scan@v0.8.0
+      #   with:
+      #     target: 'http://staging-url-for-${{ env.SERVICE_NAME }}'

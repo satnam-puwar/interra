@@ -1,22 +1,22 @@
-name: Identity Service Build
+#name: Identity Service Build
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - 'main'
-      - 'dev'
-    tags:
-      - 'v*'
-    paths-ignore:
-      - 'services/**'
-      - '!services/identity-svc/**'
-  pull_request:
-    branches:
-      - 'main'
-    paths-ignore:
-      - 'services/**'
-      - '!services/identity-svc/**'
+# on:
+#   workflow_dispatch:
+#   push:
+#     branches:
+# #       - 'main'
+# #       - 'dev'
+#     tags:
+#       - 'v*'
+#     paths-ignore:
+#       - 'services/**'
+#       - '!services/identity-svc/**'
+#   pull_request:
+#     branches:
+#       - 'main'
+#     paths-ignore:
+#       - 'services/**'
+#       - '!services/identity-svc/**'
 
 env:
   REGISTRY: ghcr.io
