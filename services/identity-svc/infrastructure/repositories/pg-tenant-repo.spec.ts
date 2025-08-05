@@ -66,7 +66,6 @@ describe('PgTenantRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId,
-        updatedBy: systemUserId
       })
       .execute();
 
@@ -82,7 +81,6 @@ describe('PgTenantRepo', async () => {
         isActive: true,
         createdBy: systemUserId,
         tenantId: systemUserId,
-        updatedBy: systemUserId
       })
       .execute();
 
