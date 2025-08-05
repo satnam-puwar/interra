@@ -121,8 +121,7 @@ jobs:
             --build-arg ACS_CONNECTION_STRING=${{ secrets.ACS_CONNECTION_STRING }} \
             --build-arg ACS_SMS_SENDER_PHONE=${{ secrets.ACS_SMS_SENDER_PHONE }} \
             --build-arg ACS_EMAIL_SENDER=${{ secrets.ACS_EMAIL_SENDER }} \
-            -t $IMAGE \
-            ./services/${{ env.SERVICE_NAME }}
+            -t $IMAGE .
           docker push $IMAGE
 
       - name: Run Trivy Scan

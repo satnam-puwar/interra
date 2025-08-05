@@ -13,6 +13,9 @@ ARG FEATURE_FLAG=""
 ENV NODE_ENV=$NODE_ENV
 ENV FEATURE_FLAG=$FEATURE_FLAG
 
+
+COPY ../../pnpm-workspace.yaml ./
+
 # Copy the entire monorepo
 COPY . .
 
