@@ -103,7 +103,7 @@ jobs:
           az acr login --name ${{ secrets.ACR_NAME_IDENTITY }}
 
       - name: Build & Push Docker image
-        run: |
+        run: | 
           IMAGE=${{ secrets.ACR_NAME_IDENTITY }}.azurecr.io/${{ env.SERVICE_NAME }}:latest
           docker build \
             -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
