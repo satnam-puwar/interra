@@ -104,7 +104,7 @@ jobs:
 
       - name: Build & Push Docker image
         run: | 
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}.azurecr.io/${{ env.SERVICE_NAME }}:latest
+          IMAGE=${{ secrets.IDENTITY_IMAGE }}:latest
           docker build \
             -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
             --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} \
