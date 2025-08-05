@@ -5,8 +5,7 @@ import type {
   LoginDTO,
   LoginResponseDTO,
   SuccessResponseDTO,
-  RegisterUserDTO,
-  VerifyUserDTO
+  RegisterUserDTO
 } from '@app/dtos';
 import type { UserDTO } from '@app/dtos';
 import type { User } from '@domain/entities';
@@ -27,10 +26,6 @@ const loginSchema = Type.Object({
 
 // Define the schema for verifying a user.
 // This validates the username and confirmation code fields.
-const verifyUserSchema = Type.Object({
-  userName: Type.String({ minLength: 1 }),
-  confirmationCode: Type.String({ minLength: 1 }),
-});
 const verifyUserEmailSchema = Type.Object({
   email: Type.String({ format: 'email' }),
   otp: Type.String({ pattern: '^\\d{6}$' }),
@@ -168,7 +163,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/signup/otp',
     {
       schema: {
-        body:verifyUserEmailSchema,
+        body: verifyUserEmailSchema,
         response: {
           200: successResponseSchema,
         },
@@ -189,7 +184,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       reply.code(200);
       return {
-        accessToken:otpResult.accessToken
+        accessToken: otpResult.accessToken
       };
     }
   );

@@ -72,7 +72,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Create services
   const emailService = new NodemailerEmailService();
   const userService = new UserService(userRepo);
-  const otpService = new OtpService(otpRepo, emailService,userRepo);
+  const otpService = new OtpService(otpRepo, emailService, userRepo);
   const googleAuthService = new GoogleAuthService();
   const firebaseAuthService = new FirebaseAuthService();
   const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService);

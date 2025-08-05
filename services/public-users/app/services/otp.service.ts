@@ -1,6 +1,6 @@
-import { User } from '@domain/entities';
-import type { IOtpService, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, TokenPayload,UserRepository } from '@domain/interfaces';
-import { ValidationError,NotFoundError } from '@intterra/errors';
+import type { User } from '@domain/entities';
+import type { IOtpService, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, TokenPayload, UserRepository } from '@domain/interfaces';
+import { ValidationError, NotFoundError } from '@intterra/errors';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { createClient } from 'redis';
@@ -17,7 +17,7 @@ export class OtpService implements IOtpService {
     private readonly otpRepo: OtpRepository,
     private readonly emailService: IEmailService,
     private readonly userRepo: UserRepository,
-    
+
   ) {
     this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
     this.accessTokenExpiry = process.env.JWT_EXPIRES_IN ?? '15m';
@@ -26,6 +26,7 @@ export class OtpService implements IOtpService {
       console.error('Redis initialization failed:', err);
     });
   }
+
   private async initializeRedis(): Promise<void> {
     await this.redisClient.connect();
     this.redisClient.on('error', (err: unknown) => {
@@ -36,6 +37,7 @@ export class OtpService implements IOtpService {
       }
     });
   }
+
   async generateAndSendOtp(email: string): Promise<void> {
     const otpCode = crypto.randomInt(10 ** (this.OTP_LENGTH - 1), 10 ** this.OTP_LENGTH - 1).toString();
     const expiresAt = new Date(Date.now() + this.OTP_EXPIRY_MINUTES * 60 * 1000);
@@ -50,9 +52,9 @@ export class OtpService implements IOtpService {
     if (!email || !otp) {
       throw new ValidationError('Email and OTP are required.');
     }
-    
+
     const user = await this.userRepo.getByEmail(email.toLowerCase());
-    
+
     if (!user) {
       throw new NotFoundError('User profile not found');
     }
@@ -62,23 +64,20 @@ export class OtpService implements IOtpService {
       throw new ValidationError('Invalid or expired OTP.');
     }
     await this.otpRepo.markAsUsed(otpRecord.id);
-// Generate tokens
-const tokens = await this.generateTokens(user);
-// Store access token in Redis with expiry (optional)
-await this.redisClient.set(
-  `accessToken:${tokens.accessToken}`,
-  user.email, // Safe string conversion
-  { EX: 60 * 60 * 24 * 7 } // 59 minutes in seconds (3540)
-);
+    // Generate tokens
+    const tokens = await this.generateTokens(user);
+    // Store access token in Redis with expiry (optional)
+    await this.redisClient.set(
+      `accessToken:${tokens.accessToken}`,
+      user.email, // Safe string conversion
+      { EX: 60 * 60 * 24 * 7 } // 59 minutes in seconds (3540)
+    );
     return {
-      accessToken:tokens.accessToken
+      accessToken: tokens.accessToken
     };
   }
 
   private async sendOtpEmail(email: string, otpCode: string): Promise<void> {
-    if (!this.emailService?.sendEmail) {
-      throw new Error('Email service not properly initialized');
-    }
     const subject = 'Your Intterra Registration OTP';
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto;">
@@ -95,6 +94,7 @@ await this.redisClient.set(
       html: htmlContent,
     });
   }
+
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
       userId:
@@ -125,7 +125,7 @@ await this.redisClient.set(
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
       user.email, // Explicit string conversion
-      { EX: 60 * 60 * 60 *24 * 7 }
+      { EX: 60 * 60 * 60 * 24 * 7 }
     );
 
     return {

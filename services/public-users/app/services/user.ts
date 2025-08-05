@@ -53,11 +53,9 @@ export class UserService implements IUserService {
     if (!UserService.isValidEmail(payload.email)) {
       throw new ValidationError('Invalid email format');
     }
-    let isEmailExist=false;
     // Check if a user with the same email already exists in the repository.
     const existingUser = await this.userRepo.getByEmail(payload.email.toLowerCase());
     if (existingUser) {
-      isEmailExist=true;
       return {
         user: existingUser,
         requiresVerification: false
@@ -68,8 +66,8 @@ export class UserService implements IUserService {
       // Add the new user to the repository and return the user.
       const newUser = await this.userRepo.add({
         providerId: '', // or set to a default/provider value as needed
-        password:'',
-        firstName: '',// User's first name.
+        password: '',
+        firstName: '', // User's first name.
         lastName: '', // User's last name.
         lastLoginAt: null, // Optional timestamp of the user's last login.
         picture: null, // Optional URL of the user's profile picture.
