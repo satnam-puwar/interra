@@ -9,7 +9,6 @@ export class NodemailerEmailService implements IEmailService {
     const service = process.env.NODEMAILER_SERVICE;
     const email = process.env.NODEMAILER_EMAIL;
     const password = process.env.NODEMAILER_PASSWORD;
-    console.log(`Using service: ${service}, email: ${email}`);
     
 
     if (!service || !email || !password) {

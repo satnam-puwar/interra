@@ -6,3 +6,4 @@ export type * from './email-service.interface';
 export type * from './otp-repository.interface';
 export type * from './otp-service.interface';
 export type * from './auth-service';
+export type * from './firebase-auth-service';

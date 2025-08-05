@@ -4,14 +4,16 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { ExternalSignupPayload } from '@domain/interfaces';
 
-// Request schema as per public_portal_api_contract.pdf [cite: 87-116]
+// Request schema supports both Google and Apple authentication
+// Google: Uses Google OAuth tokens directly
+// Apple: Uses Firebase ID tokens (Firebase handles Apple authentication)
 const externalSignupRequestSchema = Type.Object({
   provider: Type.Enum({ google: 'google', apple: 'apple', microsoft: 'microsoft' }),
-  providerToken: Type.String(),
+  providerToken: Type.String(), // Google OAuth token OR Firebase ID token for Apple
   providerUserData: Type.Object({
     email: Type.String({ format: 'email' }),
     name: Type.String(),
-    providerId: Type.String(),
+    providerId: Type.String(), // Google user ID OR Firebase UID for Apple
   }),
 });
 
@@ -38,13 +40,18 @@ const externalAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _op
       },
     },
     async (request, reply) => {
-      console.log('Received external signup request:', request.body);
+      try {
+        
+        const result = await externalAuthService.processExternalSignup(request.body);
 
-      const result = await externalAuthService.processExternalSignup(request.body);
-      reply.code(200).send({
-        accessToken: result.accessToken,
-        redirectUrl: result.redirectUrl,
-      });
+        reply.code(200).send({
+          accessToken: result.accessToken,
+          redirectUrl: result.redirectUrl,
+        });
+      } catch (error) {    
+        // Let the global error handler manage the response
+        throw error;
+      }
     }
   );
 

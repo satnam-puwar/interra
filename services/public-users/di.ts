@@ -1,5 +1,6 @@
 // Import necessary types and services
-import type { IUserService, IOtpService } from '@domain/interfaces';
+// import type { IUserService, IOtpService } from '@domain/interfaces';
+import type { IUserService, IOtpService, IFirebaseAuthService } from '@domain/interfaces';
 import { UserService } from '@app/services/user';
 import { OtpService } from '@app/services';
 import type { PublicUsersDB } from '@infrastructure/database/database';
@@ -10,7 +11,7 @@ import { runMigrations } from '@infrastructure/database/migrations/migrate';
 import pg from 'pg';
 import { ExternalAuthService } from '@app/services/external-auth.service'; // Adjust path
 import type { IGoogleAuthService, IExternalAuthService } from '@domain/interfaces';
-import { GoogleAuthService } from '@app/services';
+import { GoogleAuthService, FirebaseAuthService } from '@app/services';
 import { PoliciesService } from '@app/services/policies.service';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 
@@ -20,8 +21,9 @@ import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 export interface PublicUsersAPIDIContainer {
   userService: IUserService;
   otpService: IOtpService;
-  googleAuthService: IGoogleAuthService; // New service
-  externalAuthService: IExternalAuthService; // New service
+  googleAuthService: IGoogleAuthService; // Google Auth Service
+  firebaseAuthService: IFirebaseAuthService; // Firebase Auth Service (for Apple)
+  externalAuthService: IExternalAuthService; // Updated to support both Google and Apple
   policiesService: PoliciesService; // <-- Add this line
 
 
@@ -72,7 +74,8 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const userService = new UserService(userRepo);
   const otpService = new OtpService(otpRepo, emailService);
   const googleAuthService = new GoogleAuthService();
-  const externalAuthService = new ExternalAuthService(userRepo, googleAuthService);
+  const firebaseAuthService = new FirebaseAuthService();
+  const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService);
   const policiesService = new PoliciesService(policiesRepo);
 
 
@@ -81,8 +84,9 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   return {
     userService,
     otpService,
-    googleAuthService, // Provide new service
-    externalAuthService, // Provide new service
+    googleAuthService, // Provide Google service
+    firebaseAuthService, // Provide Firebase service
+    externalAuthService, // Provide updated external auth service
     policiesService, // <-- Add this line
 
 
