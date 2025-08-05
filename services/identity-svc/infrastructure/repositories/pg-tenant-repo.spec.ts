@@ -66,6 +66,7 @@ describe('PgTenantRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId,
+        updatedBy: systemUserId
       })
       .execute();
 
@@ -81,6 +82,7 @@ describe('PgTenantRepo', async () => {
         isActive: true,
         createdBy: systemUserId,
         tenantId: systemUserId,
+        updatedBy: systemUserId
       })
       .execute();
 
@@ -91,14 +93,16 @@ describe('PgTenantRepo', async () => {
           name: 'Test Module 1',
           description: 'Test description',
           isActive: true,
-          createdBy: systemUserId
+          createdBy: systemUserId,
+          updatedBy: systemUserId
         },
         {
           id: '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b',
           name: 'Test Module 2',
           description: 'Test description',
           isActive: true,
-          createdBy: systemUserId
+          createdBy: systemUserId,
+          updatedBy: systemUserId
         }
       ])
       .onConflict(oc => oc.column('id').doNothing()) // Skip if already exists

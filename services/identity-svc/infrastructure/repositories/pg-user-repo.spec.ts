@@ -71,6 +71,7 @@ describe('PgUserRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value
       })
       .execute();
   });
