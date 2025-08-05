@@ -82,8 +82,9 @@ jobs:
           az acr login --name ${{ secrets.ACR_NAME_IDENTITY }}
 
       - name: Build & Push Docker image
+        id: build_and_push
         run: |
-          IMAGE=${{ secrets.IDENTITY_IMAGE }}:latest
+          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}:latest
           docker build \
             -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
             --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} \
@@ -104,9 +105,10 @@ jobs:
           docker push $IMAGE
 
       - name: Run Trivy Scan
+        if: steps.build_and_push.outcome == 'success'
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ secrets.IDENTITY_IMAGE }}:${{ github.sha }}
+          image-ref: ${{ secrets.ACR_NAME_IDENTITY }}:latest
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true
