@@ -3,13 +3,6 @@ import type { UserDTO } from "./user";
 // RegisterDTO: Represents the payload required for user registration.
 export interface RegisterDTO {
   email: string; // User's email address.
-  password: string; // User's password.
-  firstName: string; // User's first name.
-  lastName: string; // User's last name.
-  userName: string; // User's username.
-  address: string; // User's address.
-  gender: string; // User's gender.
-  agencies: string; // Associated agencies for the user.
 }
 
 // RegisterUserDTO: Represents the response after a user is registered.
@@ -59,8 +52,9 @@ export interface UpdateProfileDTO {
 
 // SuccessResponseDTO: Represents a generic success response.
 export interface SuccessResponseDTO {
-  message: string; // A message describing the success status.
-  success: boolean; // Indicates if the operation was successful.
+  accessToken?: string;
+  message?: string;
+  success?: boolean;
 }
 
 // LoginResponseDTO: Represents the response from after a user logs in.

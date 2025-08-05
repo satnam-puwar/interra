@@ -3,13 +3,6 @@ import type { User } from '@domain/entities';
 // CreateUserPayload: Represents the payload required for creating a new user.
 export interface CreateUserPayload {
   email: string; // User's email address.
-  password: string; // User's password.
-  firstName: string; // User's first name.
-  lastName: string; // User's last name.
-  userName: string; // User's username.
-  address: string; // User's address.
-  gender: string; // User's gender.
-  agencies: string; // Associated agencies for the user.
 }
 
 // LoginPayload: Represents the payload required for user login.

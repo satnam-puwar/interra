@@ -4,8 +4,7 @@ export interface VerifyOtpPayload {
 }
 
 export interface VerifyOtpResponse {
-  message: string;
-  isVerified: boolean;
+  accessToken: string;
 }
 
 export interface IOtpService {

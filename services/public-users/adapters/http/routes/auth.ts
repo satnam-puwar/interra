@@ -14,14 +14,7 @@ import type { User } from '@domain/entities';
 // Define the schema for user registration requests.
 // This includes validation rules for fields like email, password, and user details.
 const registerSchema = Type.Object({
-  email: Type.String({ format: 'email' }),
-  password: Type.String({ minLength: 8 }),
-  firstName: Type.String({ minLength: 1 }),
-  lastName: Type.String({ minLength: 1 }),
-  userName: Type.String({ minLength: 1 }),
-  address: Type.String({ minLength: 1 }),
-  gender: Type.String({ minLength: 1 }),
-  agencies: Type.String({ minLength: 1 }),
+  email: Type.String({ format: 'email' })
 });
 
 // Define the schema for user login requests.
@@ -38,7 +31,10 @@ const verifyUserSchema = Type.Object({
   userName: Type.String({ minLength: 1 }),
   confirmationCode: Type.String({ minLength: 1 }),
 });
-
+const verifyUserEmailSchema = Type.Object({
+  email: Type.String({ format: 'email' }),
+  otp: Type.String({ pattern: '^\\d{6}$' }),
+});
 // Define the schema for the user response object.
 // This ensures consistent formatting of user data in API responses.
 const userResponseSchema = Type.Object({
@@ -66,17 +62,14 @@ const loginResponseSchema = Type.Object({
 // Define the schema for success responses.
 // This is used for endpoints like email verification.
 const successResponseSchema = Type.Object({
-  message: Type.String(),
-  success: Type.Boolean(),
+  accessToken: Type.String()
 });
 
 
 // Define the schema for registration response.
 // This includes user details and a flag indicating if verification is required.
 const registerResponseSchema = Type.Object({
-  user: userResponseSchema,
-  requiresVerification: Type.Boolean(),
-  message: Type.String(),
+  requiresVerification: Type.Boolean()
 });
 
 
@@ -167,46 +160,15 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       };
     }
   );
-
-  // Define the POST /verify-user endpoint for email verification.
-  fastify.post<{
-    Body: VerifyUserDTO;
-    Reply: SuccessResponseDTO;
-  }>(
-    '/verify-user',
-    {
-      schema: {
-        body: verifyUserSchema,
-        response: {
-          200: successResponseSchema,
-        },
-
-      },
-    },
-    async (request, reply) => {
-      // Handle email verification logic and return the response.
-      const { userName, confirmationCode } = request.body;
-      await userService.verifyUser(userName, confirmationCode);
-      reply.code(200);
-      return {
-        message: 'User verified successfully',
-        success: true,
-      };
-    }
-  );
-
-  // Define the POST /verify-registration-otp endpoint for OTP verification during registration
+  // Define the POST /signup/otp endpoint for OTP verification during registration
   fastify.post<{
     Body: { email: string; otp: string };
     Reply: SuccessResponseDTO;
   }>(
-    '/verify-registration-otp',
+    '/signup/otp',
     {
       schema: {
-        body: Type.Object({
-          email: Type.String({ format: 'email' }),
-          otp: Type.String({ pattern: '^\\d{6}$' }),
-        }),
+        body:verifyUserEmailSchema,
         response: {
           200: successResponseSchema,
         },
@@ -217,7 +179,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { otpService } = fastify.diContainer;
       const otpResult = await otpService.verifyOtp(request.body);
 
-      if (!otpResult.isVerified) {
+      if (!otpResult.accessToken) {
         reply.code(400);
         return {
           message: 'Invalid or expired OTP',
@@ -227,8 +189,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       reply.code(200);
       return {
-        message: 'Registration completed successfully. You can now login.',
-        success: true,
+        accessToken:otpResult.accessToken
       };
     }
   );
@@ -238,7 +199,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Body: { email: string };
     Reply: SuccessResponseDTO;
   }>(
-    '/resend-registration-otp',
+    '/signup/otp/resend',
     {
       schema: {
         body: Type.Object({
