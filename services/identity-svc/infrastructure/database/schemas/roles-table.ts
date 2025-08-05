@@ -4,8 +4,6 @@ import type { EntityTable } from './base-entity-table';
 export interface RolesTable extends EntityTable {
   name: string;
   description: string | null;
-  isSystemRole: Generated<boolean>;
-  isDefaultRole: Generated<boolean>;
-  isCustomRole: Generated<boolean>;
+  moduleId: string | null;
   isActive: Generated<boolean>;
 }

@@ -1,10 +1,8 @@
 CREATE TABLE IF NOT EXISTS "identity"."roles" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
-    description TEXT,   
-    is_system_role BOOLEAN DEFAULT FALSE,
-    is_default_role BOOLEAN DEFAULT FALSE,
-    is_custom_role BOOLEAN DEFAULT FALSE,
+    description TEXT, 
+    module_id UUID REFERENCES "identity"."modules"(id) ON DELETE CASCADE,
     is_active BOOLEAN DEFAULT TRUE,
     created_by UUID NOT NULL,
     updated_by UUID NOT NULL,

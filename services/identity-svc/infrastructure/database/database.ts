@@ -5,7 +5,6 @@ import type { TenantModulesTable } from './schemas/tenant-modules-table';
 import type { GroupsTable } from './schemas/groups-table';
 import type { RolesTable } from './schemas/roles-table';
 import type { UserRolesTable } from './schemas/user-roles-table';
-import type { TenantRolesTable } from './schemas/tenant-roles-table';
 import type { PermissionsTable } from './schemas/permissions-table';
 import type { RolePermissionsTable } from './schemas/role-permissions-table';
 
@@ -17,7 +16,6 @@ export interface IdentityDatabase {
   'identity.groups': GroupsTable;
   'identity.roles': RolesTable;
   'identity.user_roles': UserRolesTable;
-  'identity.tenant_roles': TenantRolesTable;
   'identity.permissions': PermissionsTable;
   'identity.role_permissions': RolePermissionsTable;
 }

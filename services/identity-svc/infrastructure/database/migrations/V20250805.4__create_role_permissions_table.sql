@@ -10,8 +10,6 @@ CREATE TABLE IF NOT EXISTS "identity"."role_permissions" (
 );
 
 
-CREATE INDEX idx_role_permission_permission_id ON "identity"."role_permissions" (permission_id);
-CREATE INDEX idx_role_permission_role_id ON "identity"."role_permissions" (role_id);
 CREATE INDEX idx_role_permission_created_by ON "identity"."role_permissions" (created_by);
 CREATE INDEX idx_role_permission_updated_by ON "identity"."role_permissions" (updated_by);
 CREATE INDEX idx_role_permission_created_at ON "identity"."role_permissions" (created_at);
