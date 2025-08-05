@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS "identity"."modules" (
     "description" TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_by UUID NOT NULL,
+    updated_by UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

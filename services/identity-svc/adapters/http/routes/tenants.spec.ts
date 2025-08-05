@@ -36,7 +36,8 @@ function createMockUserPayload(): AppTokenPayload {
     sessionId: 'test-session',
     userId: new UUID().attributes.value,
     externalAuthUserId: 'external-id',
-    iat: Math.floor(Date.now() / 1000)
+    iat: Math.floor(Date.now() / 1000),
+    tenantId: new UUID().attributes.value,
   };
 }
 
