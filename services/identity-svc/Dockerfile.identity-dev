@@ -1,0 +1,61 @@
+# Stage 1: Build
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+# Enable pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Optional build-time ARGs for flexibility (not for secrets)
+ARG NODE_ENV=""
+ARG FEATURE_FLAG=""
+
+ENV NODE_ENV=$NODE_ENV
+ENV FEATURE_FLAG=$FEATURE_FLAG
+
+# Copy only required files for build
+COPY package.json pnpm-lock.yaml ./
+COPY tsconfig.json ./
+COPY src ./src
+
+# Install dependencies and build specific service
+RUN pnpm install --frozen-lockfile && pnpm build:identity-svc
+
+# Stage 2: Production
+FROM node:22-alpine AS runtime
+
+WORKDIR /app
+
+# Copy built files from builder
+COPY --from=builder /app/dist ./dist
+COPY package.json ./
+
+# Optional: remove user creation if not needed
+# RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+# USER appuser
+
+# Placeholder ENV — AKS or Docker will inject actual values
+ENV NODE_ENV=""
+ENV PORT=""
+ENV PG_CONNECTION_STRING=""
+ENV JWT_SECRET=""
+ENV JWT_EXPIRES_IN=""
+
+# CORS
+ENV ALLOWED_ORIGINS=""
+
+# External Auth
+ENV EXTERNALAUTH_BASE_URL=""
+ENV EXTERNALAUTH_CLIENT_ID=""
+ENV EXTERNALAUTH_CLIENT_SECRET=""
+ENV EXTERNALAUTH_REDIRECT_URI=""
+ENV EXTERNALAUTH_API_KEY=""
+
+# Azure Communication Services
+ENV ACS_CONNECTION_STRING=""
+ENV ACS_SMS_SENDER_PHONE=""
+ENV ACS_EMAIL_SENDER=""
+
+EXPOSE 3000
+
+CMD ["node", "dist/core-api.cjs"]
