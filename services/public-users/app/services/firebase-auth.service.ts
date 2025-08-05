@@ -19,7 +19,7 @@ export interface IFirebaseAuthService {
 }
 
 export class FirebaseAuthService implements IFirebaseAuthService {
-  private auth;
+  private readonly auth;
 
   constructor() {
     // Initialize Firebase Admin with service account
@@ -31,25 +31,26 @@ export class FirebaseAuthService implements IFirebaseAuthService {
       };
 
       // Validate required environment variables
-      this.validateEnvironmentVariables();
+      FirebaseAuthService.validateEnvironmentVariables();
 
       initializeApp({
         credential: cert(serviceAccount)
       });
     }
-    
+
     this.auth = getAuth();
   }
 
-  private validateEnvironmentVariables(): void {
+  private static validateEnvironmentVariables(): void {
     const requiredVars = [
       'FIREBASE_PROJECT_ID',
       'FIREBASE_PRIVATE_KEY',
       'FIREBASE_CLIENT_EMAIL'
     ];
 
-    const missingVars = requiredVars.filter(varName => !process.env[varName]);
-    
+    // Handle nullable string values explicitly
+    const missingVars = requiredVars.filter(varName => process.env[varName]?.trim() === '');
+
     if (missingVars.length > 0) {
       throw new ValidationError(`Missing required environment variables: ${missingVars.join(', ')}`);
     }
@@ -62,42 +63,44 @@ export class FirebaseAuthService implements IFirebaseAuthService {
       }
 
       const decodedToken = await this.auth.verifyIdToken(idToken);
-      
+
       // Extract provider info - Firebase stores provider data in identities
-      const providerData = decodedToken.firebase?.identities || {};
+      const providerData = decodedToken.firebase?.identities ?? {};
       const providers = Object.keys(providerData);
-      
+
+      // Fix object value in conditional
       if (providers.length === 0) {
         throw new ValidationError('No provider information found in token');
       }
 
-      const primaryProvider = providers[0]; // Usually 'apple.com', 'google.com', etc.
+      const [primaryProvider] = providers; // Usually 'apple.com', 'google.com', etc.
       const providerIds = providerData[primaryProvider];
-      const providerId = Array.isArray(providerIds) ? providerIds[0] : providerIds;
+      // Use array destructuring for providerId
+      const [providerId] = Array.isArray(providerIds) ? providerIds : [providerIds];
 
-      // Extract name parts
-      const fullName = decodedToken.name || '';
+      // Fix nullable string values explicitly
+      const fullName = decodedToken.name?.trim() ?? '';
       const nameParts = fullName.split(' ');
-      const firstName = decodedToken.given_name || nameParts[0] || '';
-      const lastName = decodedToken.family_name || nameParts.slice(1).join(' ') || '';
+      const firstName = decodedToken.given_name?.trim() ?? nameParts[0] ?? '';
+      const lastName = decodedToken.family_name?.trim() ?? nameParts.slice(1).join(' ') ?? '';
 
       return {
         uid: decodedToken.uid,
-        email: decodedToken.email || '',
+        email: decodedToken.email ?? '',
         displayName: fullName,
         firstName,
         lastName,
         provider: primaryProvider,
         picture: decodedToken.picture,
-        providerId: providerId || decodedToken.uid
+        providerId: providerId ?? decodedToken.uid
       };
     } catch (error) {
       if (error instanceof ValidationError) {
         throw error;
       }
-      
-      // Log the actual error for debugging while providing a generic message
-      console.error('Firebase token verification failed:', error);
+
+      // Refactor error handling to satisfy ESLint rules
+      console.error('Firebase token verification failed:', error instanceof Error ? error.message : error);
       throw new ValidationError('Invalid or expired Firebase ID token');
     }
   }

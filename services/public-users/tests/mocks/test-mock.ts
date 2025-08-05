@@ -1,4 +1,4 @@
-import type {  AuthResponse } from '@domain/interfaces';
+import type { AuthResponse } from '@domain/interfaces';
 
 
 export function createMockAuthResponse(overrides: Partial<AuthResponse> = {}): AuthResponse {

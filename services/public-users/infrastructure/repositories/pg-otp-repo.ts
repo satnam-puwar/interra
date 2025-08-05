@@ -18,7 +18,7 @@ export class PgOtpRepository implements OtpRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return this.mapToOtp(result);
+    return PgOtpRepository.mapToOtp(result);
   }
 
   async findByEmailAndCode(email: string, otpCode: string): Promise<Otp | null> {
@@ -32,7 +32,7 @@ export class PgOtpRepository implements OtpRepository {
       .orderBy('created_at', 'desc')
       .executeTakeFirst();
 
-    return result ? this.mapToOtp(result) : null;
+    return result ? PgOtpRepository.mapToOtp(result) : null;
   }
 
   async markAsUsed(id: string): Promise<void> {
@@ -43,7 +43,7 @@ export class PgOtpRepository implements OtpRepository {
       .execute();
   }
 
-  private mapToOtp(row: any): Otp {
+  private static mapToOtp(row: any): Otp {
     return {
       id: row.id,
       email: row.email,

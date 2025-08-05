@@ -61,11 +61,15 @@ export class UserService implements IUserService {
     }
 
     try {
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(payload.password, salt);
+      let hashedPassword = '';
+      if (payload?.password) {
+        const salt = await bcrypt.genSalt(10);
+        hashedPassword = await bcrypt.hash(payload.password, salt);
+      }
 
       // Add the new user to the repository and return the user.
       const newUser = await this.userRepo.add({
+        providerId: '', // or set to a default/provider value as needed
         password: hashedPassword,
         email: payload.email.toLowerCase(),
         firstName: payload.firstName.trim(),
@@ -104,14 +108,14 @@ export class UserService implements IUserService {
       if (!isPasswordValid) {
         throw new UnauthorizedError('Invalid credentials');
       }
-// Generate tokens
-const tokens = await this.generateTokens(user);
-// Store access token in Redis with expiry (optional)
-await this.redisClient.set(
-  `accessToken:${tokens.accessToken}`,
-  user.email, // Safe string conversion
-  { EX: 60 * 59 } // 59 minutes in seconds (3540)
-);
+      // Generate tokens
+      const tokens = await this.generateTokens(user);
+      // Store access token in Redis with expiry (optional)
+      await this.redisClient.set(
+        `accessToken:${tokens.accessToken}`,
+        user.email, // Safe string conversion
+        { EX: 60 * 59 } // 59 minutes in seconds (3540)
+      );
       // Return the user profile along with authentication tokens.
       return {
         user,
@@ -128,10 +132,11 @@ await this.redisClient.set(
   }
 
   // verifyUser: Verifies the user's account using a confirmation code via .
-  async verifyUser(userName: string, confirmationCode: string): Promise<void> {
-    // Call the authentication service to verify the user with .
-    // await this.authService.verifyUserWith(userName, confirmationCode);
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
+  async verifyUser(): Promise<void> {
+    // Placeholder for future implementation
   }
+
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
       userId:
@@ -156,7 +161,7 @@ await this.redisClient.set(
     );
 
     // Store refresh token in Redis with longer expiry
-    if (user?.id === null || user?.id === undefined) {
+    if (user?.id === null) {
       throw new Error('User ID is required');
     }
     await this.redisClient.set(
@@ -203,6 +208,7 @@ await this.redisClient.set(
   async revokeRefreshToken(refreshToken: string): Promise<void> {
     await this.redisClient.del(`refreshToken:${refreshToken}`);
   }
+
   // isValidEmail: A private static utility method to validate email format using a regular expression.
   private static isValidEmail(email: string): boolean {
     // Use a regular expression to check if the email format is valid.

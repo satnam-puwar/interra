@@ -3,15 +3,15 @@ import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 
 export class NodemailerEmailService implements IEmailService {
-  private transporter: Transporter;
+  private readonly transporter: Transporter;
 
   constructor() {
     const service = process.env.NODEMAILER_SERVICE;
     const email = process.env.NODEMAILER_EMAIL;
     const password = process.env.NODEMAILER_PASSWORD;
-    
 
-    if (!service || !email || !password) {
+
+    if (service == null || service === '' || email == null || email === '' || password == null || password === '') {
       throw new Error('Nodemailer environment variables are not set.');
     }
 

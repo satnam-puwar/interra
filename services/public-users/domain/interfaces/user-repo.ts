@@ -12,7 +12,7 @@ export interface UserRepository {
   // Returns the User entity if found, or null if no user exists with the given email.
   getByEmail(email: string): Promise<User | null>;
 
-   // getById: Retrieves a user from the repository by their id address.
+  // getById: Retrieves a user from the repository by their id address.
   // Returns the User entity if found, or null if no user exists with the given email.
   getById(id: string): Promise<User | null>;
 

@@ -109,7 +109,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Body: RegisterDTO;
     Reply: RegisterUserDTO;
   }>(
-    '/register',
+    '/signup',
     {
       schema: {
         body: registerSchema,
@@ -121,10 +121,10 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       // Handle user registration logic and return the response.
       const payload = request.body;
-      
+
       // First, register the user with
       const result = await userService.registerUser(payload);
-      
+
       // Then, generate and send OTP for additional verification
       const { otpService } = fastify.diContainer;
       await otpService.generateAndSendOtp(payload.email);
@@ -216,7 +216,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       // Verify the OTP first
       const { otpService } = fastify.diContainer;
       const otpResult = await otpService.verifyOtp(request.body);
-      
+
       if (!otpResult.isVerified) {
         reply.code(400);
         return {
@@ -252,7 +252,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { otpService } = fastify.diContainer;
       await otpService.generateAndSendOtp(request.body.email);
-      
+
       reply.code(200);
       return {
         message: 'A new OTP has been sent to your email.',

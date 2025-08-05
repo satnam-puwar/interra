@@ -41,14 +41,14 @@ const externalAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _op
     },
     async (request, reply) => {
       try {
-        
+
         const result = await externalAuthService.processExternalSignup(request.body);
 
         reply.code(200).send({
           accessToken: result.accessToken,
           redirectUrl: result.redirectUrl,
         });
-      } catch (error) {    
+      } catch (error) {
         // Let the global error handler manage the response
         throw error;
       }

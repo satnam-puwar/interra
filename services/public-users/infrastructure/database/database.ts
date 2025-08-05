@@ -2,7 +2,7 @@ import type { UsersTable } from './schemas/users-table';
 
 import type { MigrationsTable } from './schemas/migrations-table';
 import type { PoliciesTable } from './schemas/policies-table';
-import { OtpsTable } from './schemas/otps-table';
+import type { OtpsTable } from './schemas/otps-table';
 
 export interface PublicUsersDB {
   'public_users.users': UsersTable;

@@ -1,2 +1,2 @@
 export * from './user';
-export * from './otp.entity';
+export type * from './otp.entity';
