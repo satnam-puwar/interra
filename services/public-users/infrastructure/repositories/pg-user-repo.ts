@@ -86,6 +86,7 @@ export class PgUserRepo implements UserRepository {
   // Accepts a database row and returns a User entity.
   private static mapToEntity(dbUser: any): User {
     return new User({
+      providerId:dbUser.providerId,
       password: dbUser.password, // password of the user.
       email: dbUser.email, // Email address of the user.
       firstName: dbUser.firstName, // First name of the user.
