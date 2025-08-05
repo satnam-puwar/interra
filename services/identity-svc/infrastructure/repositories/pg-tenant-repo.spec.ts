@@ -60,8 +60,8 @@ describe('PgTenantRepo', async () => {
     await db.insertInto('identity.tenants')
       .values({
         id: systemUserId,
-        name: 'System Tenant',
-        contactEmail: 'system@example.com',
+        name: 'System Tenant1',
+        contactEmail: 'system1@example.com',
         contactNumber: null,
         address: null,
         isActive: true,
