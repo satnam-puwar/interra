@@ -60,8 +60,8 @@ describe('PgTenantRepo', async () => {
     await db.insertInto('identity.tenants')
       .values({
         id: systemUserId,
-        name: 'System Tenant',
-        contactEmail: 'system@example.com',
+        name: 'System Tenant1',
+        contactEmail: 'system1@example.com',
         contactNumber: null,
         address: null,
         isActive: true,
@@ -91,14 +91,16 @@ describe('PgTenantRepo', async () => {
           name: 'Test Module 1',
           description: 'Test description',
           isActive: true,
-          createdBy: systemUserId
+          createdBy: systemUserId,
+          updatedBy: systemUserId
         },
         {
           id: '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b',
           name: 'Test Module 2',
           description: 'Test description',
           isActive: true,
-          createdBy: systemUserId
+          createdBy: systemUserId,
+          updatedBy: systemUserId
         }
       ])
       .onConflict(oc => oc.column('id').doNothing()) // Skip if already exists
