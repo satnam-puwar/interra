@@ -28,7 +28,6 @@ async function startServer(): Promise<void> {
     });
   } catch (error) {
     // Handle unexpected errors during server initialization.
-    console.error('Error starting server:', error); // Log the error to the console.
     process.exit(1); // Exit the process with a failure code.
   }
 }
