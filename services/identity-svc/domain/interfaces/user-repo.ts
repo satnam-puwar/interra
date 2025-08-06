@@ -5,6 +5,7 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type AddUserRequest = UserAttributes & {
   createdBy: UUID;
+  updatedBy: UUID;
 };
 
 export interface IUserRepository {
@@ -14,4 +15,5 @@ export interface IUserRepository {
   getByEmail(email: string): Promise<User | null>;
   getByUsername(username: string): Promise<User | null>;
   update(id: UUID, updates: Partial<UserAttributes>): Promise<User>;
+  addAgencyAdmin(userId:UUID, tenantId:UUID, createdBy:UUID): Promise<void>;
 }

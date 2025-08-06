@@ -16,6 +16,7 @@ function constructTenant(tenantData: {
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
+  updatedBy: string;
 }): Tenant {
   return new Tenant(
     {
@@ -29,7 +30,8 @@ function constructTenant(tenantData: {
       id: new UUID(tenantData.id),
       createdAt: tenantData.createdAt,
       updatedAt: tenantData.updatedAt,
-      createdBy: new UUID(tenantData.createdBy)
+      createdBy: new UUID(tenantData.createdBy),
+      updatedBy: new UUID(tenantData.updatedBy),
     }
   );
 }
@@ -51,6 +53,7 @@ export class PgTenantRepo implements ITenantRepository {
         address: req.address,
         isActive: req.isActive ?? true,
         createdBy: req.createdBy.attributes.value,
+        updatedBy: req.createdBy.attributes.value,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -100,11 +103,11 @@ export class PgTenantRepo implements ITenantRepository {
     enabledBy: UUID;
   }): Promise<void> {
     await this._client
-      .insertInto('identity.tenant_modules') // assuming table is camelCase due to CamelCasePlugin
+      .insertInto('identity.tenant_modules')
       .values({
         tenantId: input.tenantId.attributes.value,
         moduleId: input.moduleId.attributes.value,
-        isActive: true, // assuming this is the correct column name
+        isActive: true,
         createdBy: input.enabledBy.attributes.value,
         updatedBy: input.enabledBy.attributes.value,
       })

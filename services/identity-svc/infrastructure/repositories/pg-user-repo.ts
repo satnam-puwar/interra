@@ -19,6 +19,7 @@ function constructUser(userData: {
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
+  updatedBy: string;
 }): User {
   return new User(
     {
@@ -35,7 +36,8 @@ function constructUser(userData: {
       id: new UUID(userData.id),
       createdAt: userData.createdAt,
       updatedAt: userData.updatedAt,
-      createdBy: new UUID(userData.createdBy)
+      createdBy: new UUID(userData.createdBy),
+      updatedBy: new UUID(userData.updatedBy),
     }
   );
 }
@@ -59,7 +61,8 @@ export class PgUserRepo implements IUserRepository {
         email: attrs.email,
         username: attrs.username,
         isActive: attrs.isActive ?? true,
-        createdBy: attrs.createdBy.attributes.value
+        createdBy: attrs.createdBy.attributes.value,
+        updatedBy: attrs.createdBy.attributes.value,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -129,4 +132,44 @@ export class PgUserRepo implements IUserRepository {
 
     return constructUser(updated);
   }
+
+  async addAgencyAdmin(userId: UUID, tenantId: UUID, createdBy: UUID): Promise<void> {
+
+    const roleList = await this._client
+      .selectFrom('identity.roles')
+      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
+      .select([
+        'identity.roles.id as id',
+        'identity.roles.name as name',
+        'identity.roles.description as description',
+      ])
+      .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
+      .where('identity.roles.isActive', '=', true)
+      .where('identity.tenant_modules.isActive', '=', true)
+      .where('identity.roles.name', 'in', ['User Admin', 'Tenant Admin', 'Role Admin'])
+      .execute();
+    console.log(roleList);
+
+    if (roleList.length === 0 || roleList?.length === undefined) {
+      throw new NotFoundError(`No active roles found for the tenant`);
+    }
+
+    const inserted = roleList.map(role => {
+      this._client
+        .insertInto('identity.user_roles')
+        .values({
+          userId: userId.attributes.value,
+          roleId: role.id,
+          isActive: true,
+          createdBy: createdBy.attributes.value,
+          updatedBy: createdBy.attributes.value,
+        }).execute();
+    });
+    try {
+      await Promise.all(inserted);
+    } catch (error) {
+      throw new Error('Failed to insert user roles', { cause: error });
+    }
+  }
+
 }

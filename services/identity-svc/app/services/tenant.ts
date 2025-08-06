@@ -42,13 +42,16 @@ export class TenantService implements ITenantService {
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantDTO> {
+    // let savedTenant:any
     const savedTenant = await this.tenantRepository.add({
       name: payload.name,
       contactEmail: payload.contactEmail,
       contactNumber: payload.contactNumber ?? null,
       address: payload.address ?? null,
       isActive: true,
-      createdBy: new UUID(payload.createdBy)
+      createdBy: new UUID(payload.createdBy),
+      updatedBy: new UUID(payload.updatedBy),
+
     });
 
     if (payload.modules?.length > 0) {
@@ -71,7 +74,7 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
-    await this.userRepository.add({
+    const user = await this.userRepository.add({
       email: payload.initialAdmin.email,
       username: payload.initialAdmin.username,
       firstName: payload.initialAdmin.firstName,
@@ -80,8 +83,17 @@ export class TenantService implements ITenantService {
       middleName: null,
       isActive: true,
       authId: new UUID(externalauthUser.authId),
-      createdBy: new UUID(payload.createdBy)
+      createdBy: new UUID(payload.createdBy),
+      updatedBy: new UUID(payload.createdBy)
     });
+    console.log('User created:', user);
+    console.log('Tenant created:', savedTenant);
+
+    await this.userRepository.addAgencyAdmin(
+      new UUID(user.id.attributes.value),
+      new UUID(savedTenant.id.attributes.value),
+      new UUID(payload.createdBy)
+    );
 
     return transformTenantToDTO(savedTenant);
   }

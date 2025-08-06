@@ -65,8 +65,11 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     const result = await tenantService.createTenant({
       ...request.body,
-      createdBy: userPayload.userId
+      createdBy: userPayload.userId,
+      updatedBy: userPayload.userId
     });
+
+    console.log('Tenant created:', result);
 
     return reply.code(200).send(result);
   });
