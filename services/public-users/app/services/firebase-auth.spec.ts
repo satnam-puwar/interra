@@ -1,6 +1,6 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { FirebaseAuthService } from './firebase-auth.service';
+import { FirebaseAuthService } from './firebase-auth';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { ValidationError } from '@intterra/errors';
