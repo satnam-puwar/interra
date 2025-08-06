@@ -7,6 +7,7 @@ import type { TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
+import { UniqueConstraintViolationError } from '@intterra/errors';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -42,7 +43,22 @@ export class TenantService implements ITenantService {
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantDTO> {
-    // let savedTenant:any
+    
+    const existTenant = await this.tenantRepository.getByName(payload.name);
+    if (existTenant) {
+      throw new UniqueConstraintViolationError('Tenant name already exists');
+    }
+
+    const existAgencyAdmin = await this.userRepository.getByEmail(payload.initialAdmin.email);
+    if (existAgencyAdmin) {
+      throw new UniqueConstraintViolationError('Agency admin with this email already exists');
+    }
+
+    const existUsername = await this.userRepository.getByUsername(payload.initialAdmin.username);
+    if (existUsername) {
+      throw new UniqueConstraintViolationError('Username already exists');
+    }
+    
     const savedTenant = await this.tenantRepository.add({
       name: payload.name,
       contactEmail: payload.contactEmail,
