@@ -95,6 +95,7 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
+    // TODO: add administrative roles to the user
     const adminUser = User.create(
       {
         authId: new UUID(externalauthUser.authId),
