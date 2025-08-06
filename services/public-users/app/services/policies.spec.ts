@@ -1,4 +1,5 @@
-import { describe, it, beforeEach, expect, vi, MockedObject } from 'vitest';
+import type { MockedObject } from 'vitest';
+import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { PoliciesService } from './policies.service';
 import type { PoliciesRepository, PoliciesTable } from '@infrastructure/repositories/policies-repo';
 
