@@ -80,7 +80,7 @@ describe('PgUserRepo', () => {
   describe('constructor', () => {
     it('should create repository instance with database dependency', () => {
       expect(userRepository).toBeInstanceOf(PgUserRepo);
-      expect(userRepository['_client']).toBe(mockDb);
+      expect(userRepository._client).toBe(mockDb);
     });
   });
 
@@ -434,13 +434,13 @@ describe('PgUserRepo', () => {
 
       // Act - Create user
       const createdUser = await userRepository.add(mockUserAttributes);
-      
+
       // Act - Find by email
       const foundByEmail = await userRepository.getByEmail(mockUserAttributes.email);
-      
+
       // Act - Find by ID
       const foundById = await userRepository.getById(createdUser.id.attributes.value);
-      
+
       // Act - Update user
       const updatedUser = await userRepository.updateById(createdUser.id.attributes.value, { firstName: 'Updated' });
 

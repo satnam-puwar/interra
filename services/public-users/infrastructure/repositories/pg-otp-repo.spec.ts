@@ -385,10 +385,10 @@ describe('PgOtpRepository', () => {
 
       // Act - Create OTP
       const createdOtp = await otpRepository.create(mockCreateOtpData);
-      
+
       // Act - Find OTP
       const foundOtp = await otpRepository.findByEmailAndCode('test@example.com', '123456');
-      
+
       // Act - Mark as used
       await otpRepository.markAsUsed(createdOtp.id);
 
