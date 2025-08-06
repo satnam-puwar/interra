@@ -1,8 +1,7 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import * as bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import { createClient } from 'redis';
+import type { createClient } from 'redis';
 import { UserService } from './user';
 import type { User } from '@domain/entities';
 import type { IUserRepository, CreateUserPayload, LoginPayload, Tokens } from '@domain/interfaces';
@@ -64,8 +63,8 @@ describe('UserService', () => {
   beforeEach(() => {
     userRepo = mockUserRepo();
     service = new UserService(userRepo);
-    redisClient = service['redisClient'] as MockedObject<ReturnType<typeof createClient>>;
-    
+    redisClient = service.redisClient as MockedObject<ReturnType<typeof createClient>>;
+
     // Set default env vars for testing
     process.env.JWT_SECRET = 'test-secret';
     process.env.JWT_EXPIRES_IN = '15m';
@@ -80,7 +79,7 @@ describe('UserService', () => {
     it('should register a new user with valid email', async () => {
       const payload: CreateUserPayload = { email: 'new@example.com' };
       const mockUser = createMockUser({ email: payload.email });
-      
+
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.add.mockResolvedValue(mockUser);
 
@@ -96,7 +95,7 @@ describe('UserService', () => {
     it('should return existing user if email already registered', async () => {
       const payload: CreateUserPayload = { email: 'existing@example.com' };
       const mockUser = createMockUser({ email: payload.email });
-      
+
       userRepo.getByEmail.mockResolvedValue(mockUser);
 
       const result = await service.registerUser(payload);
@@ -108,7 +107,7 @@ describe('UserService', () => {
 
     it('should throw ValidationError for invalid email format', async () => {
       const payload: CreateUserPayload = { email: 'invalid-email' };
-      
+
       await expect(service.registerUser(payload)).rejects.toThrow(ValidationError);
     });
   });
@@ -125,7 +124,7 @@ describe('UserService', () => {
         accessToken: 'access-token',
         refreshToken: 'refresh-token',
       };
-      
+
       userRepo.getByEmail.mockResolvedValue(mockUser);
       vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
       vi.spyOn(service, 'generateTokens').mockResolvedValue(mockTokens);
@@ -140,14 +139,14 @@ describe('UserService', () => {
 
     it('should throw NotFoundError if user not found', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      
+
       await expect(service.loginUser(loginPayload)).rejects.toThrow(NotFoundError);
     });
 
     it('should throw UnauthorizedError for inactive account', async () => {
       const mockUser = createMockUser({ isActive: false });
       userRepo.getByEmail.mockResolvedValue(mockUser);
-      
+
       await expect(service.loginUser(loginPayload)).rejects.toThrow(UnauthorizedError);
     });
 
@@ -155,7 +154,7 @@ describe('UserService', () => {
       const mockUser = createMockUser();
       userRepo.getByEmail.mockResolvedValue(mockUser);
       vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
-      
+
       await expect(service.loginUser(loginPayload)).rejects.toThrow(UnauthorizedError);
     });
   });
