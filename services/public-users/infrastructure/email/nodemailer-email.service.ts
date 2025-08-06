@@ -37,7 +37,7 @@ export class NodemailerEmailService implements IEmailService {
     try {
       await this.transporter.sendMail(mailOptions);
     } catch (error) {
-      throw new Error('Failed to send email.');
+      throw new Error('Failed to send email.', { cause: error });
     }
   }
 }
