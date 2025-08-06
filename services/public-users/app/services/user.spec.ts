@@ -136,7 +136,11 @@ describe('UserService', () => {
       expect(result.refreshToken).toBe(mockTokens.refreshToken);
       expect(redisClient.set).toHaveBeenCalled();
     });
-
+    it('should return false for invalid email format', () => {
+      expect(UserService.isValidEmail('not-an-email')).toBe(false);
+      expect(UserService.isValidEmail('test@com')).toBe(false);
+      expect(UserService.isValidEmail('')).toBe(false);
+    });
     it('should throw NotFoundError if user not found', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
 

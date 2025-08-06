@@ -56,7 +56,17 @@ describe('PoliciesService', () => {
       expect(result).toEqual(mockPolicy);
       expect(policiesRepo.getLatestPolicy).toHaveBeenCalledWith('privacy', 'en');
     });
+    it('should fetch latest policy with default language', async () => {
+      const mockRepo = {
+        getLatestPolicy: vi.fn().mockResolvedValue({ id: '123', type: 'privacy', language: 'en' }),
+        getAllPolicies: vi.fn()
+      };
+      const service = new PoliciesService(mockRepo as any);
+      const result = await service.getLatestPolicy('privacy');
 
+      expect(mockRepo.getLatestPolicy).toHaveBeenCalledWith('privacy', 'en');
+      expect(result?.type).toBe('privacy');
+    });
     it('should use default language when not specified', async () => {
       // Arrange
       policiesRepo.getLatestPolicy.mockResolvedValue(mockPolicy);
@@ -68,7 +78,16 @@ describe('PoliciesService', () => {
       expect(result).toEqual(mockPolicy);
       expect(policiesRepo.getLatestPolicy).toHaveBeenCalledWith('privacy', 'en');
     });
+    it('should return undefined if policy is not found', async () => {
+      const mockRepo = {
+        getLatestPolicy: vi.fn().mockResolvedValue(undefined),
+        getAllPolicies: vi.fn()
+      };
+      const service = new PoliciesService(mockRepo as any);
+      const result = await service.getLatestPolicy('terms', 'es');
 
+      expect(result).toBeUndefined();
+    });
     it('should return undefined when policy not found', async () => {
       // Arrange
       policiesRepo.getLatestPolicy.mockResolvedValue(undefined);
@@ -112,7 +131,21 @@ describe('PoliciesService', () => {
       // Assert
       expect(result).toEqual([]);
     });
+    it('should return all policies', async () => {
+      const samplePolicies = [
+        { id: '1', type: 'privacy', language: 'en' },
+        { id: '2', type: 'terms', language: 'en' }
+      ];
+      const mockRepo = {
+        getAllPolicies: vi.fn().mockResolvedValue(samplePolicies),
+        getLatestPolicy: vi.fn()
+      };
+      const service = new PoliciesService(mockRepo as any);
+      const result = await service.getAllPolicies();
 
+      expect(result).toHaveLength(2);
+      expect(result[0].type).toBe('privacy');
+    });
     it('should handle repository errors', async () => {
       // Arrange
       policiesRepo.getAllPolicies.mockRejectedValue(new Error('Database error'));
