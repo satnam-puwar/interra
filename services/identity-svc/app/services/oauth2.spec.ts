@@ -65,13 +65,12 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
 
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
-    add: vi.fn(),
+    save: vi.fn(),
     getById: vi.fn(),
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
-    update: vi.fn(),
-    addAgencyAdmin: vi.fn(),
+    delete: vi.fn(),
   };
 }
 
