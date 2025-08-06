@@ -23,7 +23,8 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID()
+      createdBy: new UUID(),
+      updatedBy: new UUID()
     }
   );
 }
@@ -92,7 +93,8 @@ describe('TenantService', () => {
           id: new UUID(),
           createdAt: new Date(),
           updatedAt: new Date(),
-          createdBy: new UUID() // Representing 'system'
+          createdBy: new UUID(),
+          updatedBy: new UUID()
         }
       );
 
@@ -107,7 +109,8 @@ describe('TenantService', () => {
           firstName: 'Admin',
           lastName: 'User'
         },
-        createdBy: new UUID().attributes.value
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value
       };
 
       // Mock repository responses

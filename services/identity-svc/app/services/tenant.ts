@@ -8,7 +8,7 @@ import type { TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -53,10 +53,25 @@ export class TenantService implements ITenantService {
         address: payload.address ?? null,
         isActive: true,
       },
-      new UUID(payload.createdBy)
+      new UUID(payload.createdBy),
+      new UUID(payload.updatedBy)
     );
 
-    // SAVE via repository
+    const existTenant = await this.tenantRepository.getByName(tenant.attributes.name);
+    if (existTenant) {
+      throw new UniqueConstraintViolationError('Tenant name already exists');
+    }
+
+    const existAgencyAdmin = await this.userRepository.getByEmail(payload.initialAdmin.email);
+    if (existAgencyAdmin) {
+      throw new UniqueConstraintViolationError('Agency admin with this email already exists');
+    }
+
+    const existUsername = await this.userRepository.getByUsername(payload.initialAdmin.username);
+    if (existUsername) {
+      throw new UniqueConstraintViolationError('Username already exists');
+    }
+
     const savedTenant = await this.tenantRepository.save(tenant);
 
     // Continue with module enabling and user creation logic...
@@ -80,7 +95,6 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
-    // CREATE user entity
     const adminUser = User.create(
       {
         authId: new UUID(externalauthUser.authId),
@@ -92,11 +106,19 @@ export class TenantService implements ITenantService {
         middleName: null,
         isActive: true,
       },
-      new UUID(payload.createdBy)
+      new UUID(payload.createdBy),
+      new UUID(payload.updatedBy)
     );
 
     // SAVE user
     await this.userRepository.save(adminUser);
+
+
+    await this.userRepository.addAgencyAdmin(
+      new UUID(adminUser.id.attributes.value),
+      new UUID(savedTenant.id.attributes.value),
+      new UUID(payload.createdBy)
+    );
 
     return transformTenantToDTO(savedTenant);
   }

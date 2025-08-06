@@ -3,6 +3,7 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructUser(userData: {
@@ -18,6 +19,7 @@ function reconstructUser(userData: {
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
+  updatedBy: string;
 }): User {
   return new User(
     {
@@ -35,6 +37,7 @@ function reconstructUser(userData: {
       createdAt: userData.createdAt,
       updatedAt: userData.updatedAt,
       createdBy: new UUID(userData.createdBy),
+      updatedBy: new UUID(userData.updatedBy),
     }
   );
 }
@@ -66,6 +69,7 @@ export class PgUserRepo implements IUserRepository {
           email: user.attributes.email,
           username: user.attributes.username,
           isActive: user.attributes.isActive,
+          updatedBy: user.updatedBy.attributes.value,
           updatedAt: new Date(),
         })
         .where('id', '=', user.id.attributes.value)
@@ -88,7 +92,7 @@ export class PgUserRepo implements IUserRepository {
           username: user.attributes.username,
           isActive: user.attributes.isActive,
           createdBy: user.createdBy.attributes.value,
-          updatedBy: user.createdBy.attributes.value,
+          updatedBy: user.updatedBy.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -143,4 +147,43 @@ export class PgUserRepo implements IUserRepository {
       .where('id', '=', id.attributes.value)
       .execute();
   }
+
+  async addAgencyAdmin(userId: UUID, tenantId: UUID, createdBy: UUID): Promise<void> {
+
+    const roleList = await this._client
+      .selectFrom('identity.roles')
+      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
+      .select([
+        'identity.roles.id as id',
+        'identity.roles.name as name',
+        'identity.roles.description as description',
+      ])
+      .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
+      .where('identity.roles.isActive', '=', true)
+      .where('identity.tenant_modules.isActive', '=', true)
+      .where('identity.roles.name', 'in', ['User Admin', 'Tenant Admin', 'Role Admin'])
+      .execute();
+
+    if (roleList.length === 0) {
+      throw new NotFoundError(`No active roles found for the tenant`);
+    }
+
+    const userRoleValues = roleList.map(role => ({
+      userId: userId.attributes.value,
+      roleId: role.id,
+      isActive: true,
+      createdBy: createdBy.attributes.value,
+      updatedBy: createdBy.attributes.value,
+    }));
+
+    try {
+      await this._client
+        .insertInto('identity.user_roles')
+        .values(userRoleValues)
+        .execute();
+    } catch (error) {
+      throw new Error('Failed to insert user roles', { cause: error });
+    }
+  }
+
 }

@@ -72,6 +72,7 @@ describe('PgUserRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value
       })
       .execute();
   });
@@ -103,7 +104,8 @@ describe('PgUserRepo', async () => {
         middleName: null,
         lastName: 'User',
         isActive: true,
-        createdBy: systemUserId
+        createdBy: systemUserId,
+        updatedBy: systemUserId
       };
 
       const user = await userRepo.add(minimalUserAttrs);

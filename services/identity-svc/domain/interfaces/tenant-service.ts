@@ -18,7 +18,8 @@ export interface TenantPayload {
     firstName: string;
     lastName: string;
   };
-  createdBy: string
+  createdBy: string;
+  updatedBy: string;
 }
 
 export type UpdateTenantPayload = Partial<TenantAttributes>;

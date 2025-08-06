@@ -26,7 +26,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID() // Representing 'system'
+      createdBy: new UUID(),
+      updatedBy: new UUID()
     }
   );
 }

@@ -29,7 +29,8 @@ function reconstructTenant(tenantData: {
       id: new UUID(tenantData.id),
       createdAt: tenantData.createdAt,
       updatedAt: tenantData.updatedAt,
-      createdBy: new UUID(tenantData.createdBy)
+      createdBy: new UUID(tenantData.createdBy),
+      updatedBy: new UUID(tenantData.updatedBy),
     }
   );
 }
@@ -60,7 +61,7 @@ export class PgTenantRepo implements ITenantRepository {
           contactNumber: tenant.attributes.contactNumber,
           address: tenant.attributes.address,
           isActive: tenant.attributes.isActive,
-          updatedBy: tenant.createdBy.attributes.value,
+          updatedBy: tenant.updatedBy.attributes.value,
           updatedAt: new Date(),
         })
         .where('id', '=', tenant.id.attributes.value)
@@ -80,7 +81,7 @@ export class PgTenantRepo implements ITenantRepository {
           address: tenant.attributes.address,
           isActive: tenant.attributes.isActive,
           createdBy: tenant.createdBy.attributes.value,
-          updatedBy: tenant.createdBy.attributes.value,
+          updatedBy: tenant.updatedBy.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow();

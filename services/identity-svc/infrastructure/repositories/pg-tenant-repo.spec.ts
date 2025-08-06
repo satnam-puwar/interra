@@ -60,6 +60,7 @@ describe('PgTenantRepo', async () => {
         createdBy: systemUserId,
         updatedBy: systemUserId,
         tenantId: systemUserId,
+        updatedBy: systemUserId
       })
       .execute();
 

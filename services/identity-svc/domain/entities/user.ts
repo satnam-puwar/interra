@@ -27,7 +27,8 @@ export class User extends Entity<UserAttributes> {
       username: string;
       isActive?: boolean;
     },
-    createdBy: UUID
+    createdBy: UUID,
+    updatedBy: UUID
   ): User {
     // Domain validation logic here
     if (!attributes.email.includes('@')) {
@@ -51,6 +52,7 @@ export class User extends Entity<UserAttributes> {
       },
       {
         createdBy,
+        updatedBy
         // id, createdAt, updatedAt will be auto-generated
       }
     );

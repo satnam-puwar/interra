@@ -2,7 +2,7 @@ import type { Tenant } from '@domain/entities/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface ITenantRepository {
-  save(tenant: Tenant): Promise<Tenant>; // Save entity (handles both insert and update)
+  save(tenant: Tenant): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
   getByName(tenantName: string): Promise<Tenant | null>;
   enableModuleForTenant(input: {

@@ -29,7 +29,8 @@ export class PgUserRepo implements UserRepository {
       id: new UUID(newUser.id),
       createdAt: newUser.createdAt,
       updatedAt: newUser.updatedAt,
-      createdBy: new UUID() // TODO: This should come from auth context
+      createdBy: new UUID(),
+      updatedBy: new UUID(),
     });
   }
 
@@ -46,7 +47,8 @@ export class PgUserRepo implements UserRepository {
         id: new UUID(user.id),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
-        createdBy: new UUID() // TODO: This should come from database
+        createdBy: new UUID(),
+        updatedBy: new UUID(),
       });
     });
   }
@@ -66,7 +68,8 @@ export class PgUserRepo implements UserRepository {
       id: new UUID(user.id),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
-      createdBy: new UUID() // TODO: This should come from database
+      createdBy: new UUID(),
+      updatedBy: new UUID(),
     });
   }
 
@@ -89,7 +92,8 @@ export class PgUserRepo implements UserRepository {
         id: new UUID(updatedUser.id),
         createdAt: updatedUser.createdAt,
         updatedAt: updatedUser.updatedAt,
-        createdBy: new UUID() // TODO: This should come from database
+        createdBy: new UUID(),
+        updatedBy: new UUID(),
       }
     );
   }

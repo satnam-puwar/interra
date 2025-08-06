@@ -20,7 +20,8 @@ export class Tenant extends Entity<TenantAttributes> {
       address?: string | null;
       isActive?: boolean;
     },
-    createdBy: UUID
+    createdBy: UUID,
+    updatedBy: UUID
   ): Tenant {
     // Domain validation logic here
     if (!attributes.contactEmail.includes('@')) {
@@ -41,6 +42,7 @@ export class Tenant extends Entity<TenantAttributes> {
       },
       {
         createdBy,
+        updatedBy
       }
     );
   }

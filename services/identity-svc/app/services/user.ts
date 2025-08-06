@@ -23,7 +23,8 @@ export class UserService implements IUserService {
         username: payload.username,
         isActive: payload.isActive,
       },
-      new UUID(payload.createdBy)
+      new UUID(payload.createdBy),
+      new UUID(payload.updatedBy)
     );
 
     // SAVE via repository

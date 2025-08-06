@@ -13,6 +13,7 @@ export interface CreateUserPayload {
   username: string;
   isActive: boolean;
   createdBy: string;
+  updatedBy: string;
 }
 
 export type UpdateUserPayload = Partial<Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>>;
