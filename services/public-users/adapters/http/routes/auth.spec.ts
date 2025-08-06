@@ -311,4 +311,75 @@ describe('auth routes', () => {
       });
     });
   });
+  describe('POST /auth/signup/otp/resend', () => {
+    let fastify: FastifyInstance;
+    let mockOtpService: any;
+
+    beforeEach(async () => {
+      // Create mock services
+      mockOtpService = {
+        generateAndSendOtp: vi.fn().mockImplementation(async (email: string) => {
+          // Simulate successful OTP generation
+          console.log(`Mock OTP generated for ${email}`);
+          return Promise.resolve();
+        }),
+      };
+
+      // Build Fastify with proper DI configuration
+      fastify = buildFastifyWithMockDI({
+        otpService: mockOtpService,
+        // Add other required services if needed
+      });
+
+      // Register auth routes
+      await fastify.register(authRoutes, { prefix: '/auth' });
+      await fastify.ready();
+    });
+
+    afterEach(async () => {
+      await fastify.close();
+      vi.clearAllMocks();
+    });
+
+    const validPayload = {
+      email: 'test@example.com'
+    };
+
+    it('should include the exact success message in response', async () => {
+      // Act
+      const response = await fastify.inject({
+        method: 'POST',
+        url: '/auth/signup/otp/resend',
+        payload: validPayload,
+      });
+
+      // Log response for debugging
+      console.log('Test Response:', {
+        status: response.statusCode,
+        body: response.body
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(200);
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody).toEqual({
+        message: 'A new OTP has been sent to your email.',
+        success: true,
+      });
+    });
+
+    // Add this temporary test to check what's actually being returned
+    it('debug - check actual response', async () => {
+      const response = await fastify.inject({
+        method: 'POST',
+        url: '/auth/signup/otp/resend',
+        payload: validPayload,
+      });
+      console.log('DEBUG Response:', {
+        status: response.statusCode,
+        body: response.body
+      });
+      expect(true).toBe(true); // Just to see the console output
+    });
+  });
 });

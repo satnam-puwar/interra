@@ -5,7 +5,8 @@ import type {
   LoginDTO,
   LoginResponseDTO,
   SuccessResponseDTO,
-  RegisterUserDTO
+  RegisterUserDTO,
+  SuccessNewOtpResponseDTO
 } from '@app/dtos';
 import type { UserDTO } from '@app/dtos';
 import type { User } from '@domain/entities';
@@ -58,6 +59,10 @@ const loginResponseSchema = Type.Object({
 // This is used for endpoints like email verification.
 const successResponseSchema = Type.Object({
   accessToken: Type.String()
+});
+const successNewOtpSchema = Type.Object({
+  message: Type.String(),
+  success: Type.Boolean()
 });
 
 
@@ -192,7 +197,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Define the POST /resend-registration-otp endpoint for resending OTP during registration
   fastify.post<{
     Body: { email: string };
-    Reply: SuccessResponseDTO;
+    Reply: SuccessNewOtpResponseDTO;
   }>(
     '/signup/otp/resend',
     {
@@ -201,7 +206,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           email: Type.String({ format: 'email' }),
         }),
         response: {
-          200: successResponseSchema,
+          200: successNewOtpSchema,
         },
       },
     },

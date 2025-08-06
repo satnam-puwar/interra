@@ -54,6 +54,10 @@ export interface SuccessResponseDTO {
   message?: string;
   success?: boolean;
 }
+export interface SuccessNewOtpResponseDTO {
+  message?: string;
+  success?: boolean;
+}
 
 // LoginResponseDTO: Represents the response from after a user logs in.
 export interface LoginResponseDTO {
