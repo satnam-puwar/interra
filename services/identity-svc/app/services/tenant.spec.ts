@@ -30,10 +30,10 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
 
 function mockTenantRepo(): MockedObject<ITenantRepository> {
   return {
-    add: vi.fn(),
+    save: vi.fn(),
     getById: vi.fn(),
     getByName: vi.fn(),
-    update: vi.fn(),
+    delete: vi.fn(),
     enableModuleForTenant: vi.fn(),
     getTenantModules: vi.fn(),
     setTenantModuleStatus: vi.fn(),
@@ -43,12 +43,12 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
 
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
-    add: vi.fn(),
+    save: vi.fn(),
     getById: vi.fn(),
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
-    update: vi.fn(),
+    delete: vi.fn(),
   };
 }
 
@@ -111,19 +111,19 @@ describe('TenantService', () => {
       };
 
       // Mock repository responses
-      tenantRepo.add.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(tenant);
       externalAuthRepo.createAuthExternalUser.mockResolvedValue({
-        authId: new UUID().attributes.value,
-        email: payload.initialAdmin.email
+        authId: mockUser.attributes.authId.attributes.value,
+        email: mockUser.attributes.email
       });
-      userRepo.add.mockResolvedValue(mockUser);
+      userRepo.save.mockResolvedValue(mockUser);
       tenantRepo.enableModuleForTenant.mockResolvedValue(undefined);
 
       const result = await service.createTenant(payload);
 
       expect(result).toBeDefined();
-      expect(tenantRepo.add).toHaveBeenCalledTimes(1);
-      expect(userRepo.add).toHaveBeenCalledTimes(1);
+      expect(tenantRepo.save).toHaveBeenCalledTimes(1);
+      expect(userRepo.save).toHaveBeenCalledTimes(1);
       expect(tenantRepo.enableModuleForTenant).toHaveBeenCalledTimes(2);
     });
   });
@@ -133,14 +133,12 @@ describe('TenantService', () => {
       const inactiveTenant = createMockTenant({ isActive: false });
       const activatedTenant = createMockTenant({ isActive: true });
 
-      tenantRepo.update.mockResolvedValue(activatedTenant);
+      tenantRepo.getById.mockResolvedValue(inactiveTenant);
+      tenantRepo.save.mockResolvedValue(activatedTenant);
 
       await service.setTenantStatus(inactiveTenant.id.attributes.value, true);
 
-      expect(tenantRepo.update).toHaveBeenCalledWith(
-        inactiveTenant.id,
-        { isActive: true }
-      );
+      expect(tenantRepo.save).toHaveBeenCalledWith(inactiveTenant);
     });
   });
 
@@ -149,14 +147,12 @@ describe('TenantService', () => {
       const activeTenant = createMockTenant({ isActive: true });
       const deactivatedTenant = createMockTenant({ isActive: false });
 
-      tenantRepo.update.mockResolvedValue(deactivatedTenant);
+      tenantRepo.getById.mockResolvedValue(activeTenant);
+      tenantRepo.save.mockResolvedValue(deactivatedTenant);
 
       await service.setTenantStatus(activeTenant.id.attributes.value, false);
 
-      expect(tenantRepo.update).toHaveBeenCalledWith(
-        activeTenant.id,
-        { isActive: false }
-      );
+      expect(tenantRepo.save).toHaveBeenCalledWith(activeTenant);
     });
   });
 

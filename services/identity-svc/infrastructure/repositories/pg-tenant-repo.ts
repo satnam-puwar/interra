@@ -1,12 +1,11 @@
 import type { Kysely } from 'kysely';
-import type { AddTenantRequest, ITenantRepository } from '@domain/interfaces/tenant-repo';
-import type { TenantAttributes } from '@domain/entities/tenant';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
 import type { IdentityDatabase } from '../database/database';
-import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-function constructTenant(tenantData: {
+// Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
+function reconstructTenant(tenantData: {
   id: string;
   name: string;
   contactEmail: string;
@@ -16,6 +15,7 @@ function constructTenant(tenantData: {
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
+  updatedBy: string;
 }): Tenant {
   return new Tenant(
     {
@@ -41,21 +41,52 @@ export class PgTenantRepo implements ITenantRepository {
     this._client = client;
   }
 
-  async add(req: AddTenantRequest): Promise<Tenant> {
-    const inserted = await this._client
-      .insertInto('identity.tenants')
-      .values({
-        name: req.name,
-        contactEmail: req.contactEmail,
-        contactNumber: req.contactNumber,
-        address: req.address,
-        isActive: req.isActive ?? true,
-        createdBy: req.createdBy.attributes.value,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+  // Unified save method (handles both insert and update)
+  async save(tenant: Tenant): Promise<Tenant> {
+    // Check if tenant exists
+    const existingTenant = await this._client
+      .selectFrom('identity.tenants')
+      .where('id', '=', tenant.id.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
 
-    return constructTenant(inserted);
+    if (existingTenant) {
+      // UPDATE existing tenant
+      const updated = await this._client
+        .updateTable('identity.tenants')
+        .set({
+          name: tenant.attributes.name,
+          contactEmail: tenant.attributes.contactEmail,
+          contactNumber: tenant.attributes.contactNumber,
+          address: tenant.attributes.address,
+          isActive: tenant.attributes.isActive,
+          updatedBy: tenant.createdBy.attributes.value,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', tenant.id.attributes.value)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return reconstructTenant(updated);
+    } else {
+      // INSERT new tenant
+      const inserted = await this._client
+        .insertInto('identity.tenants')
+        .values({
+          id: tenant.id.attributes.value,
+          name: tenant.attributes.name,
+          contactEmail: tenant.attributes.contactEmail,
+          contactNumber: tenant.attributes.contactNumber,
+          address: tenant.attributes.address,
+          isActive: tenant.attributes.isActive,
+          createdBy: tenant.createdBy.attributes.value,
+          updatedBy: tenant.createdBy.attributes.value,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return reconstructTenant(inserted);
+    }
   }
 
   async getByName(name: string): Promise<Tenant | null> {
@@ -65,7 +96,7 @@ export class PgTenantRepo implements ITenantRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return tenant ? constructTenant(tenant) : null;
+    return tenant ? reconstructTenant(tenant) : null;
   }
 
   async getById(id: UUID): Promise<Tenant | null> {
@@ -75,23 +106,7 @@ export class PgTenantRepo implements ITenantRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return tenant ? constructTenant(tenant) : null;
-  }
-
-  async update(id: UUID, updates: Partial<TenantAttributes>): Promise<Tenant> {
-    const updated = await this._client
-      .updateTable('identity.tenants')
-      .set(updates)
-      .where('id', '=', id.attributes.value)
-      .returningAll()
-      .executeTakeFirstOrThrow()
-      .catch((error: unknown) => {
-        if (!(error instanceof Error)) throw new Error('Failed to update tenant for unknown reason');
-        if (error.message === 'no result') throw new NotFoundError(`Tenant with ID ${id.attributes.value} not found`);
-        throw new Error(`Failed to update tenant`, { cause: error });
-      });
-
-    return constructTenant(updated);
+    return tenant ? reconstructTenant(tenant) : null;
   }
 
   async enableModuleForTenant(input: {
@@ -100,11 +115,11 @@ export class PgTenantRepo implements ITenantRepository {
     enabledBy: UUID;
   }): Promise<void> {
     await this._client
-      .insertInto('identity.tenant_modules') // assuming table is camelCase due to CamelCasePlugin
+      .insertInto('identity.tenant_modules')
       .values({
         tenantId: input.tenantId.attributes.value,
         moduleId: input.moduleId.attributes.value,
-        isActive: true, // assuming this is the correct column name
+        isActive: true,
         createdBy: input.enabledBy.attributes.value,
         updatedBy: input.enabledBy.attributes.value,
       })
@@ -206,5 +221,12 @@ export class PgTenantRepo implements ITenantRepository {
     }
 
     return Array.from(grouped.values());
+  }
+
+  async delete(id: UUID): Promise<void> {
+    await this._client
+      .deleteFrom('identity.tenants')
+      .where('id', '=', id.attributes.value)
+      .execute();
   }
 }

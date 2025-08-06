@@ -34,6 +34,7 @@ function createAddUserRequest(overrides: Partial<User['attributes']> = {}): AddU
   return {
     ...createUserAttributes(overrides),
     createdBy: systemUserId,
+    updatedBy: systemUserId
   };
 }
 

@@ -1,4 +1,5 @@
 import { Entity } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface TenantAttributes {
   name: string;
@@ -10,6 +11,40 @@ export interface TenantAttributes {
 
 
 export class Tenant extends Entity<TenantAttributes> {
+  // Static factory method for creating new tenants
+  static create(
+    attributes: {
+      name: string;
+      contactEmail: string;
+      contactNumber?: string | null;
+      address?: string | null;
+      isActive?: boolean;
+    },
+    createdBy: UUID
+  ): Tenant {
+    // Domain validation logic here
+    if (!attributes.contactEmail.includes('@')) {
+      throw new Error('Invalid contact email format');
+    }
+
+    if (attributes.name.trim().length === 0) {
+      throw new Error('Tenant name cannot be empty');
+    }
+
+    return new Tenant(
+      {
+        name: attributes.name.trim(),
+        contactEmail: attributes.contactEmail.toLowerCase().trim(),
+        contactNumber: attributes.contactNumber != null ? attributes.contactNumber.trim() : null,
+        address: attributes.address != null ? attributes.address.trim() : null,
+        isActive: attributes.isActive ?? true,
+      },
+      {
+        createdBy,
+      }
+    );
+  }
+
   activate(): void {
     this.attributes.isActive = true;
   }

@@ -33,12 +33,12 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
 
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
-    add: vi.fn(),
+    save: vi.fn(),
     getById: vi.fn(),
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
-    update: vi.fn(),
+    delete: vi.fn(),
   };
 }
 
@@ -89,12 +89,12 @@ describe('UserService', () => {
       const activatedUser = createMockUser({ isActive: true });
 
       userRepo.getById.mockResolvedValue(inactiveUser);
-      userRepo.update.mockResolvedValue(activatedUser);
+      userRepo.save.mockResolvedValue(activatedUser);
 
       const result = await service.setUserStatus(inactiveUser.id.attributes.value, true);
 
       expect(result.attributes.isActive).toBe(true);
-      expect(userRepo.update).toHaveBeenCalledOnce();
+      expect(userRepo.save).toHaveBeenCalledOnce();
     });
   });
 
@@ -104,12 +104,12 @@ describe('UserService', () => {
       const deactivatedUser = createMockUser({ isActive: false });
 
       userRepo.getById.mockResolvedValue(activeUser);
-      userRepo.update.mockResolvedValue(deactivatedUser);
+      userRepo.save.mockResolvedValue(deactivatedUser);
 
       const result = await service.setUserStatus(activeUser.id.attributes.value, false);
 
       expect(result.attributes.isActive).toBe(false);
-      expect(userRepo.update).toHaveBeenCalledOnce();
+      expect(userRepo.save).toHaveBeenCalledOnce();
     });
   });
 });
