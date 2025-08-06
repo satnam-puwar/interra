@@ -147,10 +147,7 @@ describe('PoliciesService', () => {
       expect(result[0].type).toBe('privacy');
     });
     it('should handle repository errors', async () => {
-      // Arrange
       policiesRepo.getAllPolicies.mockRejectedValue(new Error('Database error'));
-
-      // Act & Assert
       await expect(service.getAllPolicies()).rejects.toThrow('Database error');
     });
   });
