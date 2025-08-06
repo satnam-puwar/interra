@@ -11,9 +11,9 @@ export interface EntityMetadata {
 export abstract class Entity<TAttributes = {}> {
   public readonly id: UUID;
   public readonly createdAt: Date;
-  public readonly updatedAt: Date;
+  public updatedAt: Date;
   public readonly createdBy: UUID;
-  public readonly updatedBy: UUID;
+  public updatedBy: UUID;
   public readonly attributes: TAttributes;
 
   constructor(attributes: TAttributes, metadata: EntityMetadata) {
@@ -23,5 +23,17 @@ export abstract class Entity<TAttributes = {}> {
     this.createdBy = metadata.createdBy;
     this.updatedBy = metadata.updatedBy;
     this.attributes = attributes;
+  }
+
+  /**
+   * Protected helper to update entity metadata on state changes.
+   * Should be called as the last step of any state-changing method.
+   *
+   * @param actorId - The UUID of the user/actor making the change
+   * @param when - Optional timestamp, defaults to current time
+   */
+  protected touch(actorId: UUID, when?: Date): void {
+    this.updatedBy = actorId;
+    this.updatedAt = when ?? new Date();
   }
 }

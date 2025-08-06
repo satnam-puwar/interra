@@ -135,11 +135,12 @@ describe('TenantService', () => {
     it('activates an inactive tenant', async () => {
       const inactiveTenant = createMockTenant({ isActive: false });
       const activatedTenant = createMockTenant({ isActive: true });
+      const actorId = new UUID().attributes.value;
 
       tenantRepo.getById.mockResolvedValue(inactiveTenant);
       tenantRepo.save.mockResolvedValue(activatedTenant);
 
-      await service.setTenantStatus(inactiveTenant.id.attributes.value, true);
+      await service.setTenantStatus(inactiveTenant.id.attributes.value, true, actorId);
 
       expect(tenantRepo.save).toHaveBeenCalledWith(inactiveTenant);
     });
@@ -149,11 +150,12 @@ describe('TenantService', () => {
     it('deactivates an active tenant', async () => {
       const activeTenant = createMockTenant({ isActive: true });
       const deactivatedTenant = createMockTenant({ isActive: false });
+      const actorId = new UUID().attributes.value;
 
       tenantRepo.getById.mockResolvedValue(activeTenant);
       tenantRepo.save.mockResolvedValue(deactivatedTenant);
 
-      await service.setTenantStatus(activeTenant.id.attributes.value, false);
+      await service.setTenantStatus(activeTenant.id.attributes.value, false, actorId);
 
       expect(tenantRepo.save).toHaveBeenCalledWith(activeTenant);
     });

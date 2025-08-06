@@ -178,11 +178,13 @@ describe('PgTenantRepo', async () => {
       expect(loadedTenant).not.toBeNull();
 
       // Update the tenant using domain methods
-      loadedTenant!.renameTenant('Updated Tenant');
+      const actorId = new UUID();
+      loadedTenant!.renameTenant('Updated Tenant', actorId);
       loadedTenant!.updateContactDetails(
         'updated@test.com',
         '+9876543210',
-        'Updated Address'
+        'Updated Address',
+        actorId
       );
 
       // Save the updated tenant

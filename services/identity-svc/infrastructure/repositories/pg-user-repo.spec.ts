@@ -112,7 +112,7 @@ describe('PgUserRepo', async () => {
         email: 'jane.smith@example.com'
       };
 
-      user.updateName(updates.firstName, null, updates.lastName);
+      user.updateName(updates.firstName, null, updates.lastName, systemUserId);
       user.attributes.email = updates.email;
 
       const updatedUser = await userRepo.save(user);

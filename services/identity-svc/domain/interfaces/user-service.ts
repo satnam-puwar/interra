@@ -23,5 +23,5 @@ export interface IUserService {
   getUserById(id: string): Promise<User | null>;
   getUserByEmail(email: string): Promise<User | null>;
   updateUser(id: string, updates: UpdateUserPayload): Promise<User>;
-  setUserStatus(id: string, status: boolean): Promise<User>;
+  setUserStatus(id: string, status: boolean, actorId: string): Promise<User>;
 }

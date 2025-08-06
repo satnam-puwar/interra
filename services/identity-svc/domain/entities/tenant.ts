@@ -32,7 +32,7 @@ export class Tenant extends Entity<TenantAttributes> {
       throw new Error('Tenant name cannot be empty');
     }
 
-    return new Tenant(
+    const tenant = new Tenant(
       {
         name: attributes.name.trim(),
         contactEmail: attributes.contactEmail.toLowerCase().trim(),
@@ -45,27 +45,36 @@ export class Tenant extends Entity<TenantAttributes> {
         updatedBy
       }
     );
+
+    // Initialize metadata for newly created entity
+    tenant.touch(createdBy);
+    return tenant;
   }
 
-  activate(): void {
+  activate(actorId: UUID): void {
     this.attributes.isActive = true;
+    this.touch(actorId);
   }
 
-  deactivate(): void {
+  deactivate(actorId: UUID): void {
     this.attributes.isActive = false;
+    this.touch(actorId);
   }
 
-  renameTenant(newName: string): void {
+  renameTenant(newName: string, actorId: UUID): void {
     this.attributes.name = newName;
+    this.touch(actorId);
   }
 
   updateContactDetails(
     contactEmail: string,
     contactNumber: string | null,
-    address: string | null
+    address: string | null,
+    actorId: UUID
   ): void {
     this.attributes.contactEmail = contactEmail;
     this.attributes.contactNumber = contactNumber;
     this.attributes.address = address;
+    this.touch(actorId);
   }
 }

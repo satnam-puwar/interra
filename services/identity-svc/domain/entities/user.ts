@@ -58,17 +58,20 @@ export class User extends Entity<UserAttributes> {
     );
   }
 
-  activate(): void {
+  activate(actorId: UUID): void {
     this.attributes.isActive = true;
+    this.touch(actorId);
   }
 
-  deactivate(): void {
+  deactivate(actorId: UUID): void {
     this.attributes.isActive = false;
+    this.touch(actorId);
   }
 
-  updateName(firstName: string, middleName: string | null, lastName: string): void {
+  updateName(firstName: string, middleName: string | null, lastName: string, actorId: UUID): void {
     this.attributes.firstName = firstName;
     this.attributes.middleName = middleName;
     this.attributes.lastName = lastName;
+    this.touch(actorId);
   }
 }

@@ -24,7 +24,7 @@ export class UserService implements IUserService {
         isActive: payload.isActive,
       },
       new UUID(payload.createdBy),
-      new UUID(payload.updatedBy)
+      new UUID(payload.createdBy)
     );
 
     // SAVE via repository
@@ -54,16 +54,17 @@ export class UserService implements IUserService {
       existingUser.updateName(
         updates.firstName ?? existingUser.attributes.firstName,
         updates.middleName !== undefined ? updates.middleName : existingUser.attributes.middleName,
-        updates.lastName ?? existingUser.attributes.lastName
+        updates.lastName ?? existingUser.attributes.lastName,
+        new UUID(updates.updatedBy)
       );
     }
 
-    // SAVE updated entity (same method handles update)
     return this.userRepo.save(existingUser);
   }
 
-  async setUserStatus(id: string, status: boolean): Promise<User> {
+  async setUserStatus(id: string, status: boolean, actorId: string): Promise<User> {
     const uuid = new UUID(id);
+    const actorUuid = new UUID(actorId);
 
     const existingUser = await this.userRepo.getById(uuid);
     if (!existingUser) {
@@ -72,9 +73,9 @@ export class UserService implements IUserService {
 
     // Use domain methods
     if (status) {
-      existingUser.activate();
+      existingUser.activate(actorUuid);
     } else {
-      existingUser.deactivate();
+      existingUser.deactivate(actorUuid);
     }
 
     return this.userRepo.save(existingUser);

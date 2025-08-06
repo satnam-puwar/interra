@@ -54,7 +54,7 @@ export class TenantService implements ITenantService {
         isActive: true,
       },
       new UUID(payload.createdBy),
-      new UUID(payload.updatedBy)
+      new UUID(payload.createdBy)
     );
 
     const existTenant = await this.tenantRepository.getByName(tenant.attributes.name);
@@ -112,13 +112,6 @@ export class TenantService implements ITenantService {
 
     await this.userRepository.save(adminUser);
 
-    // TODO: replace with role assignment
-    // await this.userRepository.addAgencyAdmin(
-    //   new UUID(adminUser.id.attributes.value),
-    //   new UUID(savedTenant.id.attributes.value),
-    //   new UUID(payload.createdBy)
-    // );
-
     return transformTenantToDTO(savedTenant);
   }
 
@@ -139,6 +132,7 @@ export class TenantService implements ITenantService {
 
   async updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant> {
     const uuid = new UUID(id);
+    const actorUuid = new UUID(updates.updatedBy);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
     if (!existingTenant) {
@@ -147,30 +141,32 @@ export class TenantService implements ITenantService {
 
     // Use domain methods for updates
     if (updates.name != null) {
-      existingTenant.renameTenant(updates.name);
+      existingTenant.renameTenant(updates.name, actorUuid);
     }
 
     if (updates.contactEmail != null || updates.contactNumber !== undefined || updates.address !== undefined) {
       existingTenant.updateContactDetails(
         updates.contactEmail ?? existingTenant.attributes.contactEmail,
         updates.contactNumber !== undefined ? updates.contactNumber : existingTenant.attributes.contactNumber,
-        updates.address !== undefined ? updates.address : existingTenant.attributes.address
+        updates.address !== undefined ? updates.address : existingTenant.attributes.address,
+        actorUuid
       );
     }
 
     if (updates.isActive !== undefined) {
       if (updates.isActive) {
-        existingTenant.activate();
+        existingTenant.activate(actorUuid);
       } else {
-        existingTenant.deactivate();
+        existingTenant.deactivate(actorUuid);
       }
     }
 
     return this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantStatus(id: string, status: boolean): Promise<void> {
+  async setTenantStatus(id: string, status: boolean, actorId: string): Promise<void> {
     const uuid = new UUID(id);
+    const actorUuid = new UUID(actorId);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
     if (!existingTenant) {
@@ -178,9 +174,9 @@ export class TenantService implements ITenantService {
     }
 
     if (status) {
-      existingTenant.activate();
+      existingTenant.activate(actorUuid);
     } else {
-      existingTenant.deactivate();
+      existingTenant.deactivate(actorUuid);
     }
 
     await this.tenantRepository.save(existingTenant);

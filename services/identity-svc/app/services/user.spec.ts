@@ -88,11 +88,12 @@ describe('UserService', () => {
     it('activates an inactive user', async () => {
       const inactiveUser = createMockUser({ isActive: false });
       const activatedUser = createMockUser({ isActive: true });
+      const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(inactiveUser);
       userRepo.save.mockResolvedValue(activatedUser);
 
-      const result = await service.setUserStatus(inactiveUser.id.attributes.value, true);
+      const result = await service.setUserStatus(inactiveUser.id.attributes.value, true, actorId);
 
       expect(result.attributes.isActive).toBe(true);
       expect(userRepo.save).toHaveBeenCalledOnce();
@@ -103,11 +104,12 @@ describe('UserService', () => {
     it('deactivates an active user', async () => {
       const activeUser = createMockUser({ isActive: true });
       const deactivatedUser = createMockUser({ isActive: false });
+      const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(activeUser);
       userRepo.save.mockResolvedValue(deactivatedUser);
 
-      const result = await service.setUserStatus(activeUser.id.attributes.value, false);
+      const result = await service.setUserStatus(activeUser.id.attributes.value, false, actorId);
 
       expect(result.attributes.isActive).toBe(false);
       expect(userRepo.save).toHaveBeenCalledOnce();
