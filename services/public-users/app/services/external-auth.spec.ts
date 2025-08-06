@@ -113,5 +113,10 @@ describe('ExternalAuthService', () => {
       ExternalAuthService.generateLocalJWT(mockUser as any)
     ).toThrowError('JWT_SECRET environment variable is not set.');
   });
+  it('should generate JWT with valid secret', () => {
+    process.env.JWT_SECRET = 'secret-key';
 
+    const token = ExternalAuthService.generateLocalJWT({ id: 'user123' });
+    expect(typeof token).toBe('string');
+  });
 });
