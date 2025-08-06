@@ -35,6 +35,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
+
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
