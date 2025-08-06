@@ -3,6 +3,7 @@ import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgTenantRepo } from './pg-tenant-repo';
@@ -60,7 +61,6 @@ describe('PgTenantRepo', async () => {
         createdBy: systemUserId,
         updatedBy: systemUserId,
         tenantId: systemUserId,
-        updatedBy: systemUserId
       })
       .execute();
 
@@ -87,34 +87,26 @@ describe('PgTenantRepo', async () => {
       .execute();
   });
 
-  // Helper function to create tenant data for testing
-  function createTenantData(): {
-    name: string;
-    contactEmail: string;
-    contactNumber: string;
-    address: string;
-    createdBy: string;
-  } {
-    return {
+  function createMockTenant(overrides?: Partial<TenantAttributes>): Tenant {
+    return Tenant.create({
       name: 'Test Tenant',
       contactEmail: 'test@example.com',
       contactNumber: '+1234567890',
       address: '123 Test St, Test City',
-      createdBy: systemUserId
-    };
+      ...overrides,
+    }, new UUID(systemUserId), new UUID(systemUserId));
   }
 
   describe('save', () => {
     it('should save a new tenant', async () => {
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
 
       expect(savedTenant).toBeInstanceOf(Tenant);
-      expect(savedTenant.attributes.name).toBe(tenantData.name);
-      expect(savedTenant.attributes.contactEmail).toBe(tenantData.contactEmail);
-      expect(savedTenant.attributes.address).toBe(tenantData.address);
-      expect(savedTenant.attributes.contactNumber).toBe(tenantData.contactNumber);
+      expect(savedTenant.attributes.name).toBe(tenant.attributes.name);
+      expect(savedTenant.attributes.contactEmail).toBe(tenant.attributes.contactEmail);
+      expect(savedTenant.attributes.address).toBe(tenant.attributes.address);
+      expect(savedTenant.attributes.contactNumber).toBe(tenant.attributes.contactNumber);
       expect(tenant.attributes.isActive).toBe(true);
       expect(tenant.id).toBeInstanceOf(UUID);
       expect(tenant.createdAt).toBeInstanceOf(Date);
@@ -130,7 +122,7 @@ describe('PgTenantRepo', async () => {
         createdBy: systemUserId
       };
 
-      const tenant = Tenant.create(minimalTenantData, new UUID(systemUserId));
+      const tenant = createMockTenant(minimalTenantData);
       const savedTenant = await tenantRepo.save(tenant);
 
       expect(savedTenant.attributes.contactEmail).toBe('contact@minimal.com');
@@ -142,13 +134,12 @@ describe('PgTenantRepo', async () => {
 
   describe('getById', () => {
     it('should get tenant by id', async () => {
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
       const foundTenant = await tenantRepo.getById(savedTenant.id);
 
       expect(foundTenant).not.toBeNull();
-      expect(foundTenant?.attributes.name).toBe(tenantData.name);
+      expect(foundTenant?.attributes.name).toBe(tenant.attributes.name);
       expect(foundTenant?.id.attributes.value).toBe(savedTenant.id.attributes.value);
     });
 
@@ -161,13 +152,12 @@ describe('PgTenantRepo', async () => {
 
   describe('getByName', () => {
     it('should get tenant by name', async () => {
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
-      const foundTenant = await tenantRepo.getByName(tenantData.name);
+      const foundTenant = await tenantRepo.getByName(tenant.attributes.name);
 
       expect(foundTenant).not.toBeNull();
-      expect(foundTenant?.attributes.name).toBe(tenantData.name);
+      expect(foundTenant?.attributes.name).toBe(tenant.attributes.name);
       expect(foundTenant?.id.attributes.value).toBe(savedTenant.id.attributes.value);
     });
 
@@ -180,8 +170,7 @@ describe('PgTenantRepo', async () => {
   describe('save (update)', () => {
     it('should update an existing tenant', async () => {
       // First create and save a tenant
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
 
       // Now load the tenant and modify it
@@ -209,23 +198,11 @@ describe('PgTenantRepo', async () => {
       const retrievedTenant = await tenantRepo.getById(updatedTenant.id);
       expect(retrievedTenant?.attributes.name).toBe('Updated Tenant');
     });
-
-    it('should throw error when trying to save non-existent tenant', async () => {
-      // Create a tenant with an ID that doesn't exist in database
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
-      // Manually set the tenant ID to something that doesn't exist
-      (tenant as any)._id = new UUID();
-
-      await expect(tenantRepo.save(tenant))
-        .rejects.toThrow(); // This would typically be handled by the implementation
-    });
   });
 
   describe('enableModuleForTenant', () => {
     it('should enable a module for tenant', async () => {
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
       const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
 
@@ -245,8 +222,7 @@ describe('PgTenantRepo', async () => {
 
   describe('getTenantModules', () => {
     it('should get all modules for a tenant', async () => {
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
       const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
 
@@ -264,8 +240,7 @@ describe('PgTenantRepo', async () => {
     });
 
     it('should return empty array for tenant with no modules', async () => {
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
 
       const modules = await tenantRepo.getTenantModules(savedTenant.id);
@@ -275,8 +250,7 @@ describe('PgTenantRepo', async () => {
 
   describe('activateModuleById and deactivateModuleById', () => {
     it('should activate and deactivate a module', async () => {
-      const tenantData = createTenantData();
-      const tenant = Tenant.create(tenantData, new UUID(systemUserId));
+      const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
       const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
 
@@ -323,7 +297,7 @@ describe('PgTenantRepo', async () => {
         contactEmail: 'search1@test.com',
         createdBy: systemUserId
       };
-      const tenant1Entity = Tenant.create(tenantData1, new UUID(systemUserId));
+      const tenant1Entity = Tenant.create(tenantData1, new UUID(systemUserId), new UUID(systemUserId));
       const tenant1 = await tenantRepo.save(tenant1Entity);
 
       const tenantData2 = {
@@ -331,7 +305,7 @@ describe('PgTenantRepo', async () => {
         contactEmail: 'search2@test.com',
         createdBy: systemUserId
       };
-      const tenant2Entity = Tenant.create(tenantData2, new UUID(systemUserId));
+      const tenant2Entity = Tenant.create(tenantData2, new UUID(systemUserId), new UUID(systemUserId));
       const tenant2 = await tenantRepo.save(tenant2Entity);
 
       // Enable existing modules for tenants

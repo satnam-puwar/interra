@@ -110,15 +110,14 @@ export class TenantService implements ITenantService {
       new UUID(payload.updatedBy)
     );
 
-    // SAVE user
     await this.userRepository.save(adminUser);
 
-
-    await this.userRepository.addAgencyAdmin(
-      new UUID(adminUser.id.attributes.value),
-      new UUID(savedTenant.id.attributes.value),
-      new UUID(payload.createdBy)
-    );
+    // TODO: replace with role assignment
+    // await this.userRepository.addAgencyAdmin(
+    //   new UUID(adminUser.id.attributes.value),
+    //   new UUID(savedTenant.id.attributes.value),
+    //   new UUID(payload.createdBy)
+    // );
 
     return transformTenantToDTO(savedTenant);
   }
