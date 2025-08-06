@@ -33,7 +33,6 @@ export class ExternalAuthService implements IExternalAuthService {
     if (payload.provider === 'google') {
       // Use existing Google authentication
       const googleProfile = await this.googleAuthService.verifyToken(payload.providerToken);
-      console.log(`Google profile verified:`, googleProfile);
 
       // Use object destructuring for Google profile
 
@@ -49,7 +48,6 @@ export class ExternalAuthService implements IExternalAuthService {
     } else if (payload.provider === 'apple') {
       // For Apple, assume the providerToken is a Firebase ID token
       const firebaseProfile = await this.firebaseAuthService.verifyFirebaseToken(payload.providerToken);
-      console.log(`Firebase Apple profile verified:`, firebaseProfile);
 
       // Validate that it's actually from Apple
       if (firebaseProfile.provider !== 'apple.com') {
@@ -66,8 +64,9 @@ export class ExternalAuthService implements IExternalAuthService {
       } = firebaseProfile;
 
       email = appleEmail;
-      firstName = appleFirstName ?? payload.providerUserData.name.split(' ')[0] ?? '';
-      lastName = appleLastName ?? payload.providerUserData.name.split(' ').slice(1).join(' ') ?? '';
+      firstName = appleFirstName ?? payload.providerUserData?.name?.split(' ')[0] ?? '';
+      lastName = appleLastName ?? payload.providerUserData?.name?.split(' ').slice(1).join(' ') ?? '';
+
       providerId = appleProviderId;
       picture = applePicture ?? null;
     } else {
@@ -79,7 +78,6 @@ export class ExternalAuthService implements IExternalAuthService {
 
     if (!user) {
       // 3. If user does not exist, create a new user account
-      console.log(`Creating new user for email: ${email}`);
       user = await this.userRepo.add({
         providerId: providerId,
         password: "",
@@ -91,7 +89,6 @@ export class ExternalAuthService implements IExternalAuthService {
       });
     } else {
       // 4. If user exists, update their last login time
-      console.log(`User with email ${email} already exists. Logging in.`);
       user.updateLastLogin();
       // Use object destructuring for user attributes
       const { id: userId, attributes: { lastLoginAt } } = user;
