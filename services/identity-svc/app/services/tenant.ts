@@ -43,7 +43,7 @@ export class TenantService implements ITenantService {
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantDTO> {
-    
+
     const existTenant = await this.tenantRepository.getByName(payload.name);
     if (existTenant) {
       throw new UniqueConstraintViolationError('Tenant name already exists');
@@ -58,7 +58,7 @@ export class TenantService implements ITenantService {
     if (existUsername) {
       throw new UniqueConstraintViolationError('Username already exists');
     }
-    
+
     const savedTenant = await this.tenantRepository.add({
       name: payload.name,
       contactEmail: payload.contactEmail,
@@ -102,8 +102,7 @@ export class TenantService implements ITenantService {
       createdBy: new UUID(payload.createdBy),
       updatedBy: new UUID(payload.createdBy)
     });
-    console.log('User created:', user);
-    console.log('Tenant created:', savedTenant);
+
 
     await this.userRepository.addAgencyAdmin(
       new UUID(user.id.attributes.value),

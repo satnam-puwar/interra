@@ -148,25 +148,24 @@ export class PgUserRepo implements IUserRepository {
       .where('identity.tenant_modules.isActive', '=', true)
       .where('identity.roles.name', 'in', ['User Admin', 'Tenant Admin', 'Role Admin'])
       .execute();
-    console.log(roleList);
 
-    if (roleList.length === 0 || roleList?.length === undefined) {
+    if (roleList.length === 0) {
       throw new NotFoundError(`No active roles found for the tenant`);
     }
 
-    const inserted = roleList.map(role => {
-      this._client
-        .insertInto('identity.user_roles')
-        .values({
-          userId: userId.attributes.value,
-          roleId: role.id,
-          isActive: true,
-          createdBy: createdBy.attributes.value,
-          updatedBy: createdBy.attributes.value,
-        }).execute();
-    });
+    const userRoleValues = roleList.map(role => ({
+      userId: userId.attributes.value,
+      roleId: role.id,
+      isActive: true,
+      createdBy: createdBy.attributes.value,
+      updatedBy: createdBy.attributes.value,
+    }));
+
     try {
-      await Promise.all(inserted);
+      await this._client
+        .insertInto('identity.user_roles')
+        .values(userRoleValues)
+        .execute();
     } catch (error) {
       throw new Error('Failed to insert user roles', { cause: error });
     }

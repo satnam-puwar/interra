@@ -14,7 +14,8 @@ export class UserService implements IUserService {
       ...payload,
       authId: new UUID(payload.authId),
       tenantId: new UUID(payload.tenantId),
-      createdBy: new UUID(payload.createdBy)
+      createdBy: new UUID(payload.createdBy),
+      updatedBy: new UUID(payload.createdBy)
     });
   }
 

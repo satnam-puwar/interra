@@ -69,7 +69,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       updatedBy: userPayload.userId
     });
 
-    console.log('Tenant created:===>', result);
+
 
     return reply.code(200).send(result);
   });

@@ -28,6 +28,7 @@ function createAddTenantRequest(overrides: Partial<TenantAttributes> = {}): AddT
   return {
     ...createTenantAttributes(overrides),
     createdBy: systemUserId,
+    updatedBy: systemUserId
   };
 }
 
@@ -66,6 +67,7 @@ describe('PgTenantRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId,
+        updatedBy: systemUserId
       })
       .execute();
 
@@ -81,6 +83,7 @@ describe('PgTenantRepo', async () => {
         isActive: true,
         createdBy: systemUserId,
         tenantId: systemUserId,
+        updatedBy: systemUserId
       })
       .execute();
 
@@ -130,7 +133,8 @@ describe('PgTenantRepo', async () => {
         address: null,
         contactNumber: null,
         isActive: true,
-        createdBy: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479')
+        createdBy: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+        updatedBy: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479')
       };
 
       const tenant = await tenantRepo.add(minimalTenantAttrs);
