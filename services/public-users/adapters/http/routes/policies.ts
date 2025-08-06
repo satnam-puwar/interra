@@ -4,7 +4,9 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 const policiesRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Extract the policiesService from the Fastify DI container.
   const { policiesService } = fastify.diContainer;
-
+  function getValidLanguage(lang: string | null | undefined): string {
+    return (lang === null || lang === 'null' || lang === '') ? 'en' : (lang ?? 'en');
+  }
   // GET /policies/:type?lang=en - fetch a specific policy by type and language
   fastify.get<{
     Params: { type: string };
@@ -13,7 +15,7 @@ const policiesRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/policies/:type',
     async (request, reply) => {
       const { type } = request.params;
-      const language = request.query.lang ?? 'en'; // Use nullish coalescing
+      const language = getValidLanguage(request.query.lang);
       const policy = await policiesService.getLatestPolicy(type, language);
       if (!policy) {
         return reply.code(404).send({ message: 'Policy not found' });
