@@ -1,3 +1,4 @@
+/* v8 ignore start */
 // Import necessary types and services
 // import type { IUserService, IOtpService } from '@domain/interfaces';
 import type { IUserService, IOtpService, IFirebaseAuthService } from '@domain/interfaces';
