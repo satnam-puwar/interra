@@ -37,7 +37,7 @@ export function transformUserToDTO(user: User): UserDTO {
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
     createdBy: user.createdBy.attributes.value,
-    updatedBy: user.createdBy.attributes.value,
+    updatedBy: user.updatedBy.attributes.value,
     attributes: {
       authId: user.attributes.authId.attributes.value,
       firstName: user.attributes.firstName,
