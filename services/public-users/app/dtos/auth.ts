@@ -7,9 +7,7 @@ export interface RegisterDTO {
 
 // RegisterUserDTO: Represents the response after a user is registered.
 export interface RegisterUserDTO {
-  user: UserDTO; // The registered user's details.
   requiresVerification: boolean; // Indicates if email verification is required.
-  message: string; // A message describing the registration status.
 }
 
 // LoginDTO: Represents the payload required for user login.
