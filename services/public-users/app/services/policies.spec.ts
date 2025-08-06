@@ -128,7 +128,7 @@ describe('PoliciesService', () => {
       // Act
       const result = await service.getAllPolicies();
 
-      // Assert
+
       expect(result).toEqual([]);
     });
     it('should return all policies', async () => {
