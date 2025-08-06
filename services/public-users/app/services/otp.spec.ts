@@ -1,6 +1,6 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { OtpService } from './otp.service';
+import { OtpService } from './otp';
 import type {
   VerifyOtpPayload,
   OtpRepository,

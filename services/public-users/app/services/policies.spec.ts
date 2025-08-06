@@ -1,6 +1,6 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { PoliciesService } from './policies.service';
+import { PoliciesService } from './policies';
 import type { PoliciesRepository, PoliciesTable } from '@infrastructure/repositories/policies-repo';
 
 // Mock data

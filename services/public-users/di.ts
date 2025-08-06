@@ -7,12 +7,12 @@ import type { PublicUsersDB } from '@infrastructure/database/database';
 import { PgUserRepo, PgOtpRepository } from '@infrastructure/repositories';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email.service';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import { runMigrations } from '@infrastructure/database/migrations/migrate';
+// Update the import path to match your actual file structure, for example:
 import pg from 'pg';
-import { ExternalAuthService } from '@app/services/external-auth.service'; // Adjust path
+import { ExternalAuthService } from '@app/services/external-auth'; // Adjust path
 import type { IGoogleAuthService, IExternalAuthService } from '@domain/interfaces';
 import { GoogleAuthService, FirebaseAuthService } from '@app/services';
-import { PoliciesService } from '@app/services/policies.service';
+import { PoliciesService } from '@app/services/policies';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 
 
@@ -34,11 +34,7 @@ export interface PublicUsersAPIDIContainer {
 // creating repositories, and initializing services.
 export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIContainer> {
 
-  // Run migrations first (optional - you can also run them separately)
-  if (process.env.AUTO_MIGRATE === 'true') {
-    console.log('🔄 Auto-migration enabled, running migrations...');
-    await runMigrations();
-  }
+
 
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.

@@ -3,8 +3,6 @@ import type { FastifyInstance } from 'fastify';
 import externalAuthRoutes from './external-auth';
 import { buildFastifyWithMockDI } from '../tests/server-factory';
 
-
-
 describe('External Auth Routes', () => {
   let fastify: FastifyInstance;
   let mockExternalAuthService: any;
@@ -25,17 +23,14 @@ describe('External Auth Routes', () => {
   };
 
   beforeEach(async () => {
-    // Create mock service
     mockExternalAuthService = {
       processExternalSignup: vi.fn(),
     };
 
-    // Build Fastify with mocked DI
     fastify = buildFastifyWithMockDI({
       externalAuthService: mockExternalAuthService,
     });
 
-    // Register external auth routes
     await fastify.register(externalAuthRoutes, { prefix: '/api' });
     await fastify.ready();
   });
@@ -47,96 +42,88 @@ describe('External Auth Routes', () => {
 
   describe('POST /api/signup/external', () => {
     it('should successfully process external signup', async () => {
-      // Arrange
       mockExternalAuthService.processExternalSignup.mockResolvedValue(successResponse);
 
-      // Act
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
         payload: validPayload,
       });
 
-      // Assert
       expect(response.statusCode).toBe(200);
       expect(JSON.parse(response.body)).toEqual(successResponse);
       expect(mockExternalAuthService.processExternalSignup).toHaveBeenCalledWith(validPayload);
     });
 
-    it('should validate request payload - missing provider', async () => {
+    it('should return 400 for missing provider', async () => {
+      const invalidPayload = { ...validPayload, provider: undefined };
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
-        payload: {
-          ...validPayload,
-          provider: undefined,
-        },
+        payload: invalidPayload,
       });
 
       expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).message).toBe('Validation error');
     });
 
-    it('should validate request payload - invalid provider', async () => {
+    it('should return 400 for invalid provider', async () => {
+      const invalidPayload = { ...validPayload, provider: 'invalid-provider' };
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
-        payload: {
-          ...validPayload,
-          provider: 'invalid-provider',
-        },
+        payload: invalidPayload,
       });
 
       expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).message).toBe('Validation error');
     });
 
-    it('should validate request payload - missing providerToken', async () => {
+    it('should return 400 for missing providerToken', async () => {
+      const invalidPayload = { ...validPayload, providerToken: undefined };
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
-        payload: {
-          ...validPayload,
-          providerToken: undefined,
-        },
+        payload: invalidPayload,
       });
 
       expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).message).toBe('Validation error');
     });
 
-    it('should validate request payload - invalid email format', async () => {
+    it('should return 400 for invalid email format', async () => {
+      const invalidPayload = {
+        ...validPayload,
+        providerUserData: {
+          ...validPayload.providerUserData,
+          email: 'invalid-email',
+        },
+      };
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
-        payload: {
-          ...validPayload,
-          providerUserData: {
-            ...validPayload.providerUserData,
-            email: 'invalid-email',
-          },
-        },
+        payload: invalidPayload,
       });
 
       expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).message).toBe('Validation error');
     });
 
     it('should handle service errors with 500', async () => {
-      // Arrange
       mockExternalAuthService.processExternalSignup.mockRejectedValue(
         new Error('Database error')
       );
 
-      // Act
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
         payload: validPayload,
       });
 
-      // Assert
       expect(response.statusCode).toBe(500);
     });
 
     it('should support apple provider', async () => {
-      // Arrange
       const applePayload = {
         provider: 'apple',
         providerToken: 'apple-token-123',
@@ -148,20 +135,17 @@ describe('External Auth Routes', () => {
       };
       mockExternalAuthService.processExternalSignup.mockResolvedValue(successResponse);
 
-      // Act
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
         payload: applePayload,
       });
 
-      // Assert
       expect(response.statusCode).toBe(200);
       expect(mockExternalAuthService.processExternalSignup).toHaveBeenCalledWith(applePayload);
     });
 
     it('should support microsoft provider', async () => {
-      // Arrange
       const microsoftPayload = {
         provider: 'microsoft',
         providerToken: 'microsoft-token-123',
@@ -173,14 +157,12 @@ describe('External Auth Routes', () => {
       };
       mockExternalAuthService.processExternalSignup.mockResolvedValue(successResponse);
 
-      // Act
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/signup/external',
         payload: microsoftPayload,
       });
 
-      // Assert
       expect(response.statusCode).toBe(200);
       expect(mockExternalAuthService.processExternalSignup).toHaveBeenCalledWith(microsoftPayload);
     });

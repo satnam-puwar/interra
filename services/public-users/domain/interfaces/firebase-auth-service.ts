@@ -1,4 +1,4 @@
-import type { FirebaseUserProfile } from '@app/services/firebase-auth.service';
+import type { FirebaseUserProfile } from '@app/services/firebase-auth';
 
 export interface IFirebaseAuthService {
   verifyFirebaseToken(idToken: string): Promise<FirebaseUserProfile>;
