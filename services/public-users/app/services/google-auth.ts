@@ -33,19 +33,17 @@ export class GoogleAuthService implements IGoogleAuthService {
 
       const payload = ticket.getPayload();
 
-      // FIX: More explicit check for payload
       if (payload == null) {
         throw new UnauthorizedError('Invalid Google provider token: payload is missing.');
       }
 
-      // FIX: More explicit checks for payload properties
       if (
         payload.sub == null || payload.sub === '' ||
         payload.email == null || payload.email === '' ||
         payload.given_name == null || payload.given_name === '' ||
         payload.family_name == null || payload.family_name === ''
       ) {
-        throw new ValidationError('Google token payload is missing required fields (sub, email, name).');
+        throw new ValidationError('Missing required fields in Google token payload (sub, email, given_name, family_name).');
       }
 
       return {
@@ -58,6 +56,9 @@ export class GoogleAuthService implements IGoogleAuthService {
 
     } catch (error) {
       console.error("Google token verification failed:", error);
+      if (error instanceof UnauthorizedError || error instanceof ValidationError) {
+        throw error;
+      }
       throw new UnauthorizedError('Invalid Google provider token.');
     }
   }
