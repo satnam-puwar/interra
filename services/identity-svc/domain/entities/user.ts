@@ -2,6 +2,7 @@
 
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Role } from './role';
 
 export interface UserAttributes {
   authId: UUID;
@@ -15,6 +16,9 @@ export interface UserAttributes {
 }
 
 export class User extends Entity<UserAttributes> {
+
+  private _roles: Role[] = [];
+
   // Static factory method for creating new users
   static create(
     attributes: {
@@ -27,6 +31,7 @@ export class User extends Entity<UserAttributes> {
       username: string;
       isActive?: boolean;
     },
+    initialRoles: Role[] = [],
     createdBy: UUID,
     updatedBy: UUID
   ): User {
@@ -39,7 +44,7 @@ export class User extends Entity<UserAttributes> {
       throw new Error('First name cannot be empty');
     }
 
-    return new User(
+    const user = new User(
       {
         authId: attributes.authId,
         tenantId: attributes.tenantId,
@@ -56,6 +61,34 @@ export class User extends Entity<UserAttributes> {
         // id, createdAt, updatedAt will be auto-generated
       }
     );
+    if (initialRoles.length > 0) {
+      user._roles = [...initialRoles];
+    }
+
+    return user;
+  }
+
+  assignRoles(roles: Role[]): void {
+
+    for (const role of roles) {
+      if (this._roles.some(r => r.id.equals(role.id))) {
+        throw new Error(`Role ${role.attributes.name} already assigned`);
+      }
+
+      if (!role.attributes.isActive) {
+        throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
+      }
+    }
+
+    this._roles.push(...roles);
+  }
+
+  get roles(): readonly Role[] {
+    return [...this._roles];
+  }
+
+  setRoles(roles: Role[]): void {
+    this._roles = [...roles];
   }
 
   activate(actorId: UUID): void {

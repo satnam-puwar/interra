@@ -9,6 +9,8 @@ import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IUserRoleRepository } from '@domain/interfaces/user-role-repo';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -36,11 +38,17 @@ export class TenantService implements ITenantService {
   private readonly tenantRepository: ITenantRepository;
   private readonly userRepository: IUserRepository;
   private readonly externalAuthRepository: IOauth2Repository;
+  private readonly roleRepository: IRoleRepository;
+  private readonly userRoleRepository: IUserRoleRepository;
 
-  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository, externalAuthRepo: IOauth2Repository) {
+  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository,
+    externalAuthRepo: IOauth2Repository, roleRepo: IRoleRepository,
+    userRoleRepo: IUserRoleRepository,) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
+    this.roleRepository = roleRepo;
+    this.userRoleRepository = userRoleRepo;
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantDTO> {
@@ -95,6 +103,16 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
+    const adminRoles = await this.roleRepository.getRolesByNames(
+      ['User Admin', 'Role Admin', 'Tenant Admin'],
+      savedTenant.id
+    );
+
+    console.log('Admin roles:', adminRoles);
+    if (adminRoles === undefined || adminRoles.length === 0) {
+      throw new Error('Required admin roles not found for tenant');
+    }
+
     // TODO: add administrative roles to the user
     const adminUser = User.create(
       {
@@ -107,11 +125,18 @@ export class TenantService implements ITenantService {
         middleName: null,
         isActive: true,
       },
+      adminRoles,
       new UUID(payload.createdBy),
       new UUID(payload.updatedBy)
     );
 
-    await this.userRepository.save(adminUser);
+    const savedUser = await this.userRepository.save(adminUser);
+
+    await this.userRoleRepository.saveUserRoles(
+      savedUser.id,
+      adminRoles,
+      new UUID(payload.createdBy)
+    );
 
     return transformTenantToDTO(savedTenant);
   }

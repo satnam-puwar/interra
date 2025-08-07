@@ -30,7 +30,7 @@ export class Tenant extends Entity<TenantAttributes> {
 
     if (attributes.name.trim().length === 0) {
       throw new Error('Tenant name cannot be empty');
-    }
+    }Tenant;
 
     const tenant = new Tenant(
       {

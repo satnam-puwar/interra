@@ -26,6 +26,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       isActive: true,
       ...overrides,
     },
+    [],
     systemUserId,
     systemUserId
   );
