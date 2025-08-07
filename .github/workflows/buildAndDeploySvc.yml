@@ -1,6 +1,9 @@
 name: CI/CD Workflow for DEVELOPMENT build and push image
 
 on:
+  push:
+    branches:
+      - dev
   pull_request:
     branches:
       - dev
