@@ -21,9 +21,12 @@ export interface AppTokenPayload {
   email?: string;
   externalAuthUserId: string;
   iat: number;
+  tenantId: string;
 }
 
 const jwtSecret = process.env.JWT_SECRET;
+
+
 
 export async function globalAuthMiddleware(
   request: FastifyRequest,
