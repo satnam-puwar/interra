@@ -1,9 +1,6 @@
-name: CI/CD Workflow for DEVELOPMENT
+name: CI/CD Workflow for DEVELOPMENT build and push image
 
 on:
-  push:
-    branches:
-      - '**'
   pull_request:
     branches:
       - dev
@@ -26,34 +23,6 @@ jobs:
             identity:
               - 'services/identity-svc/**'
 
-  lint-check:
-    name: Lint and Test Coverage
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: 10
-
-      - name: Install dependencies
-        run: pnpm install
-
-      - name: Run tests with coverage
-        run: pnpm test:coverage
-        env:
-          CI: true
-
-      - name: Run lint
-        run: pnpm lint
-        env:
-          CI: true
 
   build-identity:
     name: Build & Push identity-svc
@@ -106,13 +75,4 @@ jobs:
 
       
 
-  # zap-dast:
-  #   name: Run ZAP DAST Scan
-  #   needs: build-identity
-  #   if: (github.ref == 'refs/heads/dev' || github.event.pull_request.base.ref == 'dev') && success()
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: ZAP Full Scan
-  #       uses: zaproxy/action-full-scan@v0.8.0
-  #       with:
-  #         target: 'http://staging-url-for-identity-svc'
+  
