@@ -143,6 +143,7 @@ describe('PgUserRoleRepo', () => {
       expect(mockConflictBuilder.doUpdateSet).toHaveBeenCalledWith({
         isActive: true,
         updatedAt: expect.any(Date),
+        updatedBy: createdBy.attributes.value,
       });
       expect(mockInsertBuilder.execute).toHaveBeenCalled();
     });
@@ -282,12 +283,13 @@ describe('PgUserRoleRepo', () => {
       const userId = new UUID();
       const roleIds = [new UUID(), new UUID()];
 
-      await repo.removeUserRoles(userId, roleIds);
+      await repo.removeUserRoles(userId, roleIds, new UUID());
 
       expect(mockClient.updateTable).toHaveBeenCalledWith('identity.user_roles');
       expect(mockUpdateBuilder.set).toHaveBeenCalledWith({
         isActive: false,
         updatedAt: expect.any(Date),
+        updatedBy: expect.any(String),
       });
       expect(mockUpdateBuilder.where).toHaveBeenCalledWith(
         'userId',
@@ -306,7 +308,7 @@ describe('PgUserRoleRepo', () => {
       const userId = new UUID();
       const roleIds: UUID[] = [];
 
-      await repo.removeUserRoles(userId, roleIds);
+      await repo.removeUserRoles(userId, roleIds, new UUID());
 
       expect(mockClient.updateTable).not.toHaveBeenCalled();
       expect(mockUpdateBuilder.execute).not.toHaveBeenCalled();
@@ -316,7 +318,7 @@ describe('PgUserRoleRepo', () => {
       const userId = new UUID();
       const roleIds = [new UUID()];
 
-      await repo.removeUserRoles(userId, roleIds);
+      await repo.removeUserRoles(userId, roleIds, new UUID());
 
       expect(mockClient.updateTable).toHaveBeenCalledWith('identity.user_roles');
       expect(mockUpdateBuilder.where).toHaveBeenCalledWith(
@@ -334,7 +336,7 @@ describe('PgUserRoleRepo', () => {
 
       mockUpdateBuilder.execute.mockRejectedValue(dbError);
 
-      await expect(repo.removeUserRoles(userId, roleIds)).rejects.toThrow(dbError);
+      await expect(repo.removeUserRoles(userId, roleIds, new UUID())).rejects.toThrow(dbError);
     });
   });
 });

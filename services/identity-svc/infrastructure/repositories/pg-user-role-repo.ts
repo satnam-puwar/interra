@@ -28,7 +28,8 @@ export class PgUserRoleRepo implements IUserRoleRepository {
       .onConflict((oc) =>
         oc.columns(['userId', 'roleId']).doUpdateSet({
           isActive: true,
-          updatedAt: new Date()
+          updatedAt: new Date(),
+          updatedBy: createdBy.attributes.value
         })
       )
       .execute();
@@ -68,12 +69,12 @@ export class PgUserRoleRepo implements IUserRoleRepository {
     }));
   }
 
-  async removeUserRoles(userId: UUID, roleIds: UUID[]): Promise<void> {
+  async removeUserRoles(userId: UUID, roleIds: UUID[], updatedBy: UUID): Promise<void> {
     if (roleIds.length === 0) return;
 
     await this._client
       .updateTable('identity.user_roles')
-      .set({ isActive: false, updatedAt: new Date() })
+      .set({ isActive: false, updatedAt: new Date(), updatedBy: updatedBy.attributes.value })
       .where('userId', '=', userId.attributes.value)
       .where('roleId', 'in', roleIds.map(id => id.attributes.value))
       .execute();

@@ -19,6 +19,39 @@ export class User extends Entity<UserAttributes> {
 
   private _roles: Role[] = [];
 
+  private static readonly EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+
+  private static validateEmail(email: string): void {
+    if (!email || email.trim().length === 0) {
+      throw new Error('Email cannot be empty');
+    }
+
+    if (email.length > 254) {
+      throw new Error('Email address is too long');
+    }
+
+    if (!this.EMAIL_REGEX.test(email)) {
+      throw new Error('Invalid email format');
+    }
+  }
+
+  private static validateRoles(roles: Role[]): void {
+    // Check for duplicates
+    const roleIds = new Set<string>();
+    for (const role of roles) {
+      const roleIdStr = role.id.attributes.value; // Use the UUID's value property
+      if (roleIds.has(roleIdStr)) {
+        throw new Error(`Duplicate role detected: ${role.attributes.name}`);
+      }
+      roleIds.add(roleIdStr);
+
+      // Check if role is active
+      if (!role.attributes.isActive) {
+        throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
+      }
+    }
+  }
+
   // Static factory method for creating new users
   static create(
     attributes: {
@@ -36,9 +69,7 @@ export class User extends Entity<UserAttributes> {
     updatedBy: UUID
   ): User {
     // Domain validation logic here
-    if (!attributes.email.includes('@')) {
-      throw new Error('Invalid email format');
-    }
+    this.validateEmail(attributes.email);
 
     if (attributes.firstName.trim().length === 0) {
       throw new Error('First name cannot be empty');
@@ -62,10 +93,14 @@ export class User extends Entity<UserAttributes> {
       }
     );
     if (initialRoles.length > 0) {
-      user._roles = [...initialRoles];
+      user._setInitialRoles(initialRoles);
     }
 
     return user;
+  }
+
+  private _setInitialRoles(roles: Role[]): void {
+    this._roles = [...roles];
   }
 
   assignRoles(roles: Role[]): void {
@@ -88,6 +123,7 @@ export class User extends Entity<UserAttributes> {
   }
 
   setRoles(roles: Role[]): void {
+    User.validateRoles(roles);
     this._roles = [...roles];
   }
 

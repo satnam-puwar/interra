@@ -30,7 +30,7 @@ export class Tenant extends Entity<TenantAttributes> {
 
     if (attributes.name.trim().length === 0) {
       throw new Error('Tenant name cannot be empty');
-    }Tenant;
+    }
 
     const tenant = new Tenant(
       {
@@ -47,7 +47,7 @@ export class Tenant extends Entity<TenantAttributes> {
     );
 
     // Initialize metadata for newly created entity
-    tenant.touch(createdBy);
+    tenant.touch(updatedBy);
     return tenant;
   }
 

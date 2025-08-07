@@ -108,7 +108,7 @@ export class TenantService implements ITenantService {
       savedTenant.id
     );
 
-    
+
     if (adminRoles === undefined || adminRoles.length === 0) {
       throw new Error('Required admin roles not found for tenant');
     }
