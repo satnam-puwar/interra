@@ -1,9 +1,10 @@
 name: CI/CD Workflow for DEVELOPMENT build and push image
 
 on:
-  pull_request:
+  push:
     branches:
       - dev
+  
 
 jobs:
   detect-changes:
