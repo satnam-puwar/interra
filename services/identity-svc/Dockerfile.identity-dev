@@ -43,8 +43,6 @@ COPY --from=builder /app .
 # Set working directory to the service
 WORKDIR /app/services/identity-svc
 
-# Install dependencies
-RUN pnpm install
 
 # Set placeholder runtime ENV vars (to be injected by GitHub Actions / AKS)
 ENV NODE_ENV=""
@@ -68,3 +66,19 @@ EXPOSE 3000
 # Final working directory (root) and start command
 WORKDIR /app
 CMD ["pnpm", "run", "serve:identity-svc"]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
