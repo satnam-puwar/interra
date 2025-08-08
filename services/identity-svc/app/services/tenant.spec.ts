@@ -241,7 +241,7 @@ describe('TenantService', () => {
         authId: new UUID().attributes.value,
         email: payload.initialAdmin.email
       });
-      roleRepo.getRolesByNames.mockResolvedValue([]); // Undefined roles
+      roleRepo.getRolesByNames.mockResolvedValue(undefined as any);
 
       await expect(service.createTenant(payload)).rejects.toThrow('Required admin roles not found for tenant');
     });

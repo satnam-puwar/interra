@@ -24,7 +24,7 @@ describe('PgRoleRepo', async () => {
   });
 
   afterEach(async () => {
-    await db.destroy();
+    if (db) await db.destroy();
   });
 
   beforeEach(async () => {
