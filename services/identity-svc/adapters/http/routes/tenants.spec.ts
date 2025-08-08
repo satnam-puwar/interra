@@ -26,7 +26,8 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID() // Representing 'system'
+      createdBy: new UUID(),
+      updatedBy: new UUID()
     }
   );
 }
@@ -366,7 +367,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true);
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true, expect.any(String));
     });
   });
 
@@ -383,7 +384,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false);
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false, expect.any(String));
     });
   });
 

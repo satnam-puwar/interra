@@ -15,7 +15,8 @@ FROM node:22-alpine AS production
 
 WORKDIR /app
 
-# Copy built files from builder
+# Copy built files from builder####
+
 COPY --from=builder /app/dist ./
 
 # Create a non-root user and use it
