@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import type { CreateGroupRequestDTO } from '@app/dtos';
+import { transformGroupToDTO, type CreateGroupRequestDTO } from '@app/dtos';
 import { getAuthenticatedUser, createEntitySchema, errorResponseSchemas } from '@intterra/http';
 
 const groupAttributes = Type.Object({
@@ -20,7 +20,7 @@ const createGroupSchema = Type.Object({
 const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { groupService } = fastify.diContainer;
 
-  // === Create Tenant ===
+  // === Create Group ===
   fastify.post<{
     Body: CreateGroupRequestDTO
   }>('/', {
@@ -42,7 +42,28 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       isActive: true,
     });
 
-    return reply.code(200).send(result);
+    return reply.code(200).send(transformGroupToDTO(result));
+  });
+
+
+  // delete group
+  fastify.delete<{ Params: { id: string } }>('/:id', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' }),
+      }),
+      response: {
+        200: groupSchema,
+        400: errorResponseSchemas[400],
+        409: errorResponseSchemas[409]
+      },
+    }
+  }, async (request, reply) => {
+    // const userPayload = getAuthenticatedUser(request);
+
+    const result = await groupService.deleteGroup(request.params.id);
+
+    return reply.code(200).send(transformGroupToDTO(result));
   });
 
 

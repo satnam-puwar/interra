@@ -10,4 +10,5 @@ export interface GroupPayload {
 
 export interface IGroupService {
   createGroup(payload: GroupPayload): Promise<Group>;
+  deleteGroup(id: string): Promise<Group>;
 }

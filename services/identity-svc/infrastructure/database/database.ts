@@ -14,11 +14,8 @@ export interface IdentityDatabase {
   'identity.modules': ModulesTable;
   'identity.tenant_modules': TenantModulesTable;
   'identity.groups': GroupsTable;
-<<<<<<< HEAD
-=======
   'identity.roles': RolesTable;
   'identity.user_roles': UserRolesTable;
   'identity.permissions': PermissionsTable;
   'identity.role_permissions': RolePermissionsTable;
->>>>>>> 0ee498ecab2a88675e480fb67c8262732b2376b8
 }

@@ -1,9 +1,9 @@
-import type { Group } from "@domain/entities";
+import { Group } from "@domain/entities";
 import type { GroupPayload } from "@domain/interfaces/group-service";
 import type { IGroupRepository } from "@domain/interfaces/group-repo";
 import type { IGroupService } from "@domain/interfaces/group-service";
 import { UUID } from "@intterra/shared-domain/value-objects";
-import { UniqueConstraintViolationError } from "@intterra/errors";
+import { NotFoundError, UniqueConstraintViolationError } from "@intterra/errors";
 
 export class GroupService implements IGroupService {
   constructor(private readonly groupRepo: IGroupRepository) {}
@@ -15,10 +15,29 @@ export class GroupService implements IGroupService {
       throw new UniqueConstraintViolationError(`Group with name ${payload.name} already exists in tenant ${payload.tenantId}`);
     }
 
-    return this.groupRepo.add({
-      ...payload,
-      tenantId: new UUID(payload.tenantId),
-      createdBy: new UUID(payload.createdBy),
-    });
+    const group = Group.create(
+      {
+        name: payload.name,
+        description: payload.description ?? null,
+        tenantId: new UUID(payload.tenantId),
+        isActive: true,
+      },
+      new UUID(payload.createdBy),
+      new UUID(payload.createdBy)
+    );
+    return this.groupRepo.save(group);
   }
+
+  async deleteGroup(id: string): Promise<Group> {
+    const group = await this.groupRepo.getById(new UUID(id));
+    if (!group) {
+      throw new NotFoundError(`Group with id ${id} not found`);
+    }
+    if (!group.attributes.isActive) {
+      throw new Error(`Group with id ${id} is already inactive`);
+    }
+    group.deactivate();
+    return await this.groupRepo.save(group);
+  }
+
 }

@@ -10,6 +10,7 @@ import { errorHandlerPlugin } from '@intterra/http';
 import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
 import healthRoutes from './routes/health';
+import groupRoutes from './routes/groups';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -78,6 +79,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(oauth2Routes, { prefix: '/oauth2' });
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });
   fastify.register(userRoutes, { prefix: '/users' });
+  fastify.register(groupRoutes, { prefix: '/groups' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

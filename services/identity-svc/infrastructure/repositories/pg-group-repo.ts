@@ -1,9 +1,36 @@
 import type { Kysely } from "kysely";
-import type { AddGroupRequest, IGroupRepository } from "@domain/interfaces/group-repo";
+import type { IGroupRepository } from "@domain/interfaces/group-repo";
 import { Group } from "@domain/entities/group";
 import type { IdentityDatabase } from "@infrastructure/database/database";
 import { UUID } from "@intterra/shared-domain/value-objects";
 
+function reconstructGroup(groupData: {
+  id: string;
+  name: string;
+  description: string | null;
+  tenantId: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+}): Group {
+  return new Group(
+    {
+      name: groupData.name,
+      description: groupData.description,
+      tenantId: new UUID(groupData.tenantId),
+      isActive: groupData.isActive,
+    },
+    {
+      id: new UUID(groupData.id),
+      createdAt: groupData.createdAt,
+      updatedAt: groupData.updatedAt,
+      createdBy: new UUID(groupData.createdBy),
+      updatedBy: new UUID(groupData.updatedBy),
+    }
+  );
+}
 
 export class PgGroupRepo implements IGroupRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -11,22 +38,50 @@ export class PgGroupRepo implements IGroupRepository {
     this._client = client;
   }
 
-  async add(attrs:AddGroupRequest):Promise<Group> {
-    const insertData = await this._client
-      .insertInto('identity.groups')
-      .values({
-        name: attrs.name,
-        description: attrs.description,
-        tenantId: attrs.tenantId.attributes.value,
-        isActive: attrs.isActive ?? true,
-        createdBy: attrs.createdBy.attributes.value,
-        updatedBy: attrs.createdBy.attributes.value,
+  async save(group: Group):Promise<Group> {
 
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    const existingGroup = await this._client
+      .selectFrom('identity.groups')
+      .where('id', '=', group.id.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
 
-    return mapData(insertData);
+    if (existingGroup) {
+      // UPDATE existing group
+      const updated = await this._client
+        .updateTable('identity.groups')
+        .set({
+          name: group.attributes.name,
+          description: group.attributes.description,
+          tenantId: group.attributes.tenantId.attributes.value,
+          isActive: group.attributes.isActive,
+          updatedBy: group.updatedBy.attributes.value,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', group.id.attributes.value)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return reconstructGroup(updated);
+    } else {
+      // INSERT new group
+      const inserted = await this._client
+        .insertInto('identity.groups')
+        .values({
+          id: group.id.attributes.value,
+          name: group.attributes.name,
+          description: group.attributes.description,
+          tenantId: group.attributes.tenantId.attributes.value,
+          isActive: group.attributes.isActive,
+          createdBy: group.createdBy.attributes.value,
+          createdAt: new Date(),
+          updatedBy: group.updatedBy.attributes.value,
+          updatedAt: new Date(),
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      return reconstructGroup(inserted);
+    }
   }
 
   async getByName(name: string, tenantId: UUID): Promise<Group | null> {
@@ -40,7 +95,19 @@ export class PgGroupRepo implements IGroupRepository {
     return group ? mapData(group) : null;
   }
 
+  async getById(id: UUID): Promise<Group | null> {
+    const group = await this._client
+      .selectFrom('identity.groups')
+      .where('id', '=', id.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+
+    return group ? mapData(group) : null;
+  }
+
 }
+
+
 
 
 
@@ -67,6 +134,7 @@ function mapData(data:{
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
       createdBy: new UUID(data.createdBy),
+      updatedBy: new UUID(data.updatedBy),
     }
   );
 }
