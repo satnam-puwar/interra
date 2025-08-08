@@ -25,4 +25,5 @@ USER appuser
 ENV NODE_ENV=production
 EXPOSE 3000
 
+# added one line to check the changes
 CMD ["node", "/app/core-api.cjs"]
