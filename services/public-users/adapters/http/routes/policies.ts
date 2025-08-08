@@ -12,22 +12,32 @@ const policiesRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Params: { type: string };
     Querystring: { lang?: string | null };
   }>(
-    '/policies/:type',
+    '/:type',
     async (request, reply) => {
       const { type } = request.params;
       const language = getValidLanguage(request.query.lang);
-      const policy = await policiesService.getLatestPolicy(type, language);
-      if (!policy) {
-        return reply.code(404).send({ message: 'Policy not found' });
+      try {
+        const policy = await policiesService.getLatestPolicy(type, language);
+        if (!policy) {
+          return reply.code(404).send({ message: 'Policy not found' });
+        }
+        return reply.code(200).send(policy);
+      } catch (error) {
+        request.log.error(error, 'Error fetching policy');
+        return reply.code(500).send({ message: 'Internal server error' });
       }
-      return reply.code(200).send(policy);
     }
   );
 
-  // GET /policies - fetch all policies
-  fastify.get('/policies', async (_request, reply) => {
-    const policies = await policiesService.getAllPolicies();
-    return reply.code(200).send(policies);
+  // GET /policies - fetch all policies (also add error handling here)
+  fastify.get('/', async (request, reply) => {
+    try {
+      const policies = await policiesService.getAllPolicies();
+      return reply.code(200).send(policies);
+    } catch (error) {
+      request.log.error(error, 'Error fetching all policies');
+      return reply.code(500).send({ message: 'Internal server error' });
+    }
   });
 };
 
