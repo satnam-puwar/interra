@@ -110,5 +110,5 @@ jobs:
 
       - name: Deploy to AKS
         run: |
-          kubectl apply -f ./${{ SERVICE_NAME }}/deployment.yml -n ${{ env.NAMESPACE }}
+          kubectl apply -f ./${{ env.SERVICE_NAME }}/deployment.yml -n ${{ env.NAMESPACE }}
           kubectl rollout status deployment/${{ env.AKS_DEPLOYMENT }} -n ${{ env.NAMESPACE }}
