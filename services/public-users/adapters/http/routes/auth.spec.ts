@@ -70,7 +70,12 @@ describe('auth routes', () => {
         requiresVerification: true
       });
       expect(mockUserService.registerUser).toHaveBeenCalledWith(validPayload);
-      expect(mockOtpService.generateAndSendOtp).toHaveBeenCalledWith(validPayload.email);
+      expect(mockOtpService.generateAndSendOtp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: validPayload.email,
+          requestedBy: expect.any(Object)
+        })
+      );
     });
 
     it('should return 400 for invalid email format', async () => {
@@ -197,7 +202,10 @@ describe('auth routes', () => {
       expect(responseBody).toEqual({
         accessToken: 'valid-access-token'
       });
-      expect(mockOtpService.verifyOtp).toHaveBeenCalledWith(validPayload);
+      expect(mockOtpService.verifyOtp).toHaveBeenCalledWith({
+        email: validPayload.email,
+        otpCode: validPayload.otp
+      });
     });
 
     it('should return 400 for invalid OTP format (not 6 digits)', async () => {
@@ -318,11 +326,7 @@ describe('auth routes', () => {
     beforeEach(async () => {
       // Create mock services
       mockOtpService = {
-        generateAndSendOtp: vi.fn().mockImplementation(async (email: string) => {
-          // Simulate successful OTP generation
-          console.log(`Mock OTP generated for ${email}`);
-          return Promise.resolve();
-        }),
+        generateAndSendOtp: vi.fn().mockResolvedValue(undefined),
       };
 
       // Build Fastify with proper DI configuration
@@ -353,12 +357,6 @@ describe('auth routes', () => {
         payload: validPayload,
       });
 
-      // Log response for debugging
-      console.log('Test Response:', {
-        status: response.statusCode,
-        body: response.body
-      });
-
       // Assert
       expect(response.statusCode).toBe(200);
       const responseBody = JSON.parse(response.body);
@@ -366,20 +364,6 @@ describe('auth routes', () => {
         message: 'A new OTP has been sent to your email.',
         success: true,
       });
-    });
-
-    // Add this temporary test to check what's actually being returned
-    it('debug - check actual response', async () => {
-      const response = await fastify.inject({
-        method: 'POST',
-        url: '/auth/signup/otp/resend',
-        payload: validPayload,
-      });
-      console.log('DEBUG Response:', {
-        status: response.statusCode,
-        body: response.body
-      });
-      expect(true).toBe(true); // Just to see the console output
     });
   });
 });

@@ -20,13 +20,18 @@ vi.mock('redis', () => ({
 }));
 
 // Mock bcrypt
-vi.mock('bcryptjs', () => ({
-  compare: vi.fn(),
-}));
+vi.mock('bcryptjs', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    hash: vi.fn().mockResolvedValue('hashed-password'),
+    compare: vi.fn().mockResolvedValue(true),
+  };
+});
 
 // Mock jwt
 vi.mock('jsonwebtoken', () => ({
-  sign: vi.fn(),
+  sign: vi.fn(() => 'mock-token'),
   verify: vi.fn(),
 }));
 
@@ -37,10 +42,11 @@ function createMockUser(overrides: Partial<User> = {}): User {
     firstName: 'John',
     lastName: 'Doe',
     email: 'john.doe@example.com',
-    password: '$2a$10$hashedpassword', // bcrypt hash
+    password: '$2a$10$hashedpassword',
     isActive: true,
     lastLoginAt: null,
     picture: null,
+    updateLastLogin: vi.fn(), // ✅ Domain method
     ...overrides,
   };
   return baseUser as User;
@@ -52,6 +58,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getById: vi.fn(),
     getByEmail: vi.fn(),
     update: vi.fn(),
+    save: vi.fn(), // ✅ Required for registerUser
   };
 }
 
@@ -65,7 +72,6 @@ describe('UserService', () => {
     service = new UserService(userRepo);
     redisClient = service.redisClient as MockedObject<ReturnType<typeof createClient>>;
 
-    // Set default env vars for testing
     process.env.JWT_SECRET = 'test-secret';
     process.env.JWT_EXPIRES_IN = '15m';
     process.env.REFRESH_EXPIRES_IN = '7d';
@@ -81,13 +87,13 @@ describe('UserService', () => {
       const mockUser = createMockUser({ email: payload.email });
 
       userRepo.getByEmail.mockResolvedValue(null);
-      userRepo.add.mockResolvedValue(mockUser);
+      userRepo.save.mockResolvedValue(mockUser);
 
       const result = await service.registerUser(payload);
 
       expect(result.user).toEqual(mockUser);
       expect(result.requiresVerification).toBe(true);
-      expect(userRepo.add).toHaveBeenCalledWith(expect.objectContaining({
+      expect(userRepo.save).toHaveBeenCalledWith(expect.objectContaining({
         email: payload.email.toLowerCase(),
       }));
     });
@@ -102,7 +108,7 @@ describe('UserService', () => {
 
       expect(result.user).toEqual(mockUser);
       expect(result.requiresVerification).toBe(false);
-      expect(userRepo.add).not.toHaveBeenCalled();
+      expect(userRepo.save).not.toHaveBeenCalled();
     });
 
     it('should throw ValidationError for invalid email format', async () => {
@@ -126,7 +132,7 @@ describe('UserService', () => {
       };
 
       userRepo.getByEmail.mockResolvedValue(mockUser);
-      vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+      vi.mocked(bcrypt.compare).mockResolvedValue(true);
       vi.spyOn(service, 'generateTokens').mockResolvedValue(mockTokens);
 
       const result = await service.loginUser(loginPayload);
@@ -134,13 +140,17 @@ describe('UserService', () => {
       expect(result.user).toEqual(mockUser);
       expect(result.accessToken).toBe(mockTokens.accessToken);
       expect(result.refreshToken).toBe(mockTokens.refreshToken);
+      expect(mockUser.updateLastLogin).toHaveBeenCalled();
+      expect(userRepo.save).toHaveBeenCalledWith(mockUser);
       expect(redisClient.set).toHaveBeenCalled();
     });
+
     it('should return false for invalid email format', () => {
       expect(UserService.isValidEmail('not-an-email')).toBe(false);
       expect(UserService.isValidEmail('test@com')).toBe(false);
       expect(UserService.isValidEmail('')).toBe(false);
     });
+
     it('should throw NotFoundError if user not found', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
 
@@ -157,11 +167,9 @@ describe('UserService', () => {
     it('should throw UnauthorizedError for invalid password', async () => {
       const mockUser = createMockUser();
       userRepo.getByEmail.mockResolvedValue(mockUser);
-      vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
+      vi.mocked(bcrypt.compare).mockResolvedValue(false);
 
       await expect(service.loginUser(loginPayload)).rejects.toThrow(UnauthorizedError);
     });
   });
-
-
 });
