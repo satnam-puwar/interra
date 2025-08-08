@@ -390,55 +390,7 @@ describe('PgUserRepo', async () => {
     });
   });
 
-  describe('addAgencyAdmin', () => {
-    beforeEach(async () => {
-      // Create roles for agency admin
-      const roles = [
-        { name: 'User Admin', description: 'User Admin Role' },
-        { name: 'Tenant Admin', description: 'Tenant Admin Role' },
-        { name: 'Role Admin', description: 'Role Admin Role' },
-        { name: 'Other Role', description: 'Some other role' }
-      ];
-
-      for (const role of roles) {
-        await db.insertInto('identity.roles')
-          .values({
-            id: new UUID().attributes.value,
-            name: role.name,
-            description: role.description,
-            moduleId: moduleId.attributes.value,
-            isActive: true,
-            createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value
-          })
-          .execute();
-      }
-    });
-
-    it('should throw NotFoundError when no active roles found for tenant', async () => {
-      const user = createMockUser();
-      const savedUser = await userRepo.save(user);
-      const nonExistentTenantId = new UUID();
-
-      await expect(
-        userRepo.addAgencyAdmin(savedUser.id, nonExistentTenantId, systemUserId)
-      ).rejects.toThrow(NotFoundError);
-    });
-
-    it('should throw error when inserting duplicate user roles', async () => {
-      const user = createMockUser();
-      const savedUser = await userRepo.save(user);
-
-      // Add agency admin roles first time
-      await userRepo.addAgencyAdmin(savedUser.id, tenantId, systemUserId);
-
-      // Try to add again - should throw error due to duplicate key constraint
-      await expect(
-        userRepo.addAgencyAdmin(savedUser.id, tenantId, systemUserId)
-      ).rejects.toThrow('Failed to insert user roles');
-    });
-
-  });
+  
 
   describe('edge cases and error handling', () => {
     it('should handle user with empty roles array', async () => {

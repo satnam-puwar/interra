@@ -266,7 +266,7 @@ describe('errorHandlerPlugin', () => {
     expect(reply.status).toHaveBeenCalledWith(400);
     expect(reply.send).toHaveBeenCalledWith(
       expect.objectContaining({
-        statusCode: 401,
+        statusCode: 400,
         error: 'Bad Request',
         message: 'Invalid value provided',
       })
@@ -283,7 +283,7 @@ describe('errorHandlerPlugin', () => {
     expect(reply.status).toHaveBeenCalledWith(400);
     expect(reply.send).toHaveBeenCalledWith(
       expect.objectContaining({
-        statusCode: 401,
+        statusCode: 400,
         error: 'Bad Request',
         message: 'Invalid value provided',
       })

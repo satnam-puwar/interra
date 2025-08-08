@@ -260,31 +260,4 @@ describe('PgRoleRepo', async () => {
     });
   });
 
-  describe('getAdminRolesByTenant', () => {
-    beforeEach(async () => {
-      // Insert admin roles
-      const adminRoleData = [
-        { id: new UUID(), name: 'User Admin' },
-        { id: new UUID(), name: 'Role Admin' },
-        { id: new UUID(), name: 'Tenant Admin' },
-        { id: new UUID(), name: 'Other Admin' } // This should not be returned
-      ];
-
-      for (const role of adminRoleData) {
-        await db.insertInto('identity.roles')
-          .values({
-            id: role.id.attributes.value,
-            name: role.name,
-            description: `${role.name} role`,
-            moduleId: moduleId.attributes.value,
-            isActive: true,
-            createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value
-          })
-          .execute();
-      }
-    });
-
-
-  });
 });
