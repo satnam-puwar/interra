@@ -5,6 +5,7 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
+import type { RoleAttributes } from '@domain/entities';
 import { Role } from '@domain/entities';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from './pg-user-repo';
@@ -34,23 +35,34 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   );
 }
 
-function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
-  return new Role(
-    {
-      name,
-      description: `Description for ${name}`,
-      moduleId: moduleId,
-      isActive: true,
-      ...overrides,
-    },
-    {
-      id: new UUID(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      createdBy: systemUserId,
-      updatedBy: systemUserId,
-    }
-  );
+// function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
+//   return new Role(
+//     {
+//       name,
+//       description: `Description for ${name}`,
+//       moduleId: moduleId,
+//       isActive: true,
+//       ...overrides,
+//     },
+//     {
+//       id: new UUID(),
+//       createdAt: new Date(),
+//       updatedAt: new Date(),
+//       createdBy: systemUserId,
+//       updatedBy: systemUserId,
+//     }
+//   );
+// }
+
+function createMockRole(
+  overrides: Partial<RoleAttributes> = {}
+): Role {
+  return Role.create({ // keeps invariants intact
+    name: 'Test Role',
+    moduleId,
+    isActive: true,
+    ...overrides,
+  }, systemUserId, systemUserId);
 }
 
 describe('PgUserRepo', async () => {
@@ -145,8 +157,8 @@ describe('PgUserRepo', async () => {
     });
 
     it('should save a new user with roles', async () => {
-      const role1 = createMockRole('Admin');
-      const role2 = createMockRole('User');
+      const role1 = createMockRole({ name: 'Admin' });
+      const role2 = createMockRole({ name: 'User' });
 
       // Insert roles into database first
       await db.insertInto('identity.roles')
@@ -220,9 +232,9 @@ describe('PgUserRepo', async () => {
     });
 
     it('should update user roles when saving existing user', async () => {
-      const role1 = createMockRole('Role1');
-      const role2 = createMockRole('Role2');
-      const role3 = createMockRole('Role3');
+      const role1 = createMockRole({ name: 'Role1' });
+      const role2 = createMockRole({ name: 'Role2' });
+      const role3 = createMockRole({ name: 'Role3' });
 
       // Insert roles into database
       await db.insertInto('identity.roles')
@@ -351,7 +363,8 @@ describe('PgUserRepo', async () => {
     });
 
     it('should delete user roles when user is deleted', async () => {
-      const role = createMockRole('DeleteTestRole');
+      const role = createMockRole({
+        name: 'DeleteTestRole',});
 
       await db.insertInto('identity.roles')
         .values({

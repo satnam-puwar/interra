@@ -178,7 +178,10 @@ describe('TenantService', () => {
         expect.any(UUID)
       );
       expect(userRepo.save).toHaveBeenCalledTimes(1);
-
+      const savedUser: User = userRepo.save.mock.calls[0][0];
+      expect(savedUser.roles).toHaveLength(3);
+      expect(savedUser.roles.map(r => r.attributes.name))
+        .toEqual(expect.arrayContaining(['User Admin', 'Role Admin', 'Tenant Admin']));
       expect(tenantRepo.enableModuleForTenant).toHaveBeenCalledTimes(2);
     });
 

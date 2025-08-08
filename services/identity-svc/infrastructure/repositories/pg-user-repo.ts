@@ -228,10 +228,10 @@ export class PgUserRepo implements IUserRepository {
       isActive: true
     }, {
       id: new UUID(role.id),
-      createdAt: userData.createdAt,
-      updatedAt: userData.updatedAt,
-      createdBy: new UUID(userData.createdBy),
-      updatedBy: new UUID(userData.updatedBy),
+      createdAt: role.createdAt,
+      updatedAt: role.updatedAt,
+      createdBy: new UUID(role.createdBy),
+      updatedBy: new UUID(role.updatedBy),
     }));
 
     const user = new User({
