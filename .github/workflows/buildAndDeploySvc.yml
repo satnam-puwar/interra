@@ -4,12 +4,6 @@ on:
   push:
     branches:
       - dev
-  workflow_dispatch:
-    inputs:
-      force_run_identity:
-        description: 'Force run identity-svc build and deploy'
-        required: false
-        default: 'false'
 
 jobs:
   detect-changes:
@@ -32,7 +26,7 @@ jobs:
     name: Build & Push identity-svc
     needs: detect-changes
     if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.detect-changes.outputs.identity == 'true') || (github.event_name == 'workflow_dispatch' && github.event.inputs.force_run_identity == 'true')
+      (github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.detect-changes.outputs.identity == 'true')
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: identity-svc
