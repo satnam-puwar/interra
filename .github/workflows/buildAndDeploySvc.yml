@@ -85,15 +85,14 @@ jobs:
           ref: ${{ env.DEPLOY_BRANCH }}
           token: ${{ secrets.GH_PAT }}
 
-      - name: Setup yq
-        uses: mikefarah/yq@v4
-
-      - name: Update image with yq
+      - name: Update image with sed
         run: |
-          yq -i '
-            (.spec.template.spec.containers[] | select(.name == strenv(AKS_SERVICE_NAME)).image) =
-            strenv(ACR_NAME) + "/" + strenv(IMAGE_NAME) + ":" + strenv(TAG)
-          ' platform-identity/deployment.yml
+          #sed -i "s|^\(\s*image:\s*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
+          sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
+
+      - name: debug file output 
+        run: |
+          cat ./${{ env.SERVICE_NAME }}/deployment.yml
 
       - name: Azure Login
         uses: azure/login@v1
