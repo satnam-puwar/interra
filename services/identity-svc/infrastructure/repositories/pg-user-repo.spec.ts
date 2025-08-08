@@ -3,38 +3,66 @@ import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
+import type { RoleAttributes } from '@domain/entities';
+import { Role } from '@domain/entities';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from './pg-user-repo';
-import { NotFoundError } from '@intterra/errors';
 import { CamelCasePlugin } from 'kysely';
-import type { AddUserRequest } from '@domain/interfaces/user-repo';
 
 const systemUserId = new UUID();
 const authId = new UUID();
 const tenantId = new UUID();
+const moduleId = new UUID();
 
-// Helper to create mock user attributes
-function createUserAttributes(overrides: Partial<User['attributes']> = {}): User['attributes'] {
-  return {
-    authId: authId,
-    tenantId: tenantId,
-    firstName: 'John',
-    middleName: null,
-    lastName: 'Doe',
-    email: 'john.doe@example.com',
-    username: 'johndoe',
-    isActive: true,
-    ...overrides,
-  };
+function createMockUser(overrides: Partial<UserAttributes> = {}): User {
+  return User.create(
+    {
+      authId: authId,
+      tenantId: tenantId,
+      firstName: 'John',
+      middleName: null,
+      lastName: 'Doe',
+      email: 'john.doe@example.com',
+      username: 'johndoe',
+      isActive: true,
+      ...overrides,
+    },
+    [],
+    systemUserId,
+    systemUserId
+  );
 }
 
-// Helper to create AddUserRequest with createdBy
-function createAddUserRequest(overrides: Partial<User['attributes']> = {}): AddUserRequest {
-  return {
-    ...createUserAttributes(overrides),
-    createdBy: systemUserId,
-  };
+// function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
+//   return new Role(
+//     {
+//       name,
+//       description: `Description for ${name}`,
+//       moduleId: moduleId,
+//       isActive: true,
+//       ...overrides,
+//     },
+//     {
+//       id: new UUID(),
+//       createdAt: new Date(),
+//       updatedAt: new Date(),
+//       createdBy: systemUserId,
+//       updatedBy: systemUserId,
+//     }
+//   );
+// }
+
+function createMockRole(
+  overrides: Partial<RoleAttributes> = {}
+): Role {
+  return Role.create({ // keeps invariants intact
+    name: 'Test Role',
+    moduleId,
+    isActive: true,
+    ...overrides,
+  }, systemUserId, systemUserId);
 }
 
 describe('PgUserRepo', async () => {
@@ -61,7 +89,12 @@ describe('PgUserRepo', async () => {
     });
     userRepo = new PgUserRepo(db);
 
-    // First create the tenant that will be referenced by users
+    // Setup test data
+    await setupTestData();
+  });
+
+  async function setupTestData(): Promise<void> {
+    // Create tenant
     await db.insertInto('identity.tenants')
       .values({
         id: tenantId.attributes.value,
@@ -71,68 +104,177 @@ describe('PgUserRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value
       })
       .execute();
-  });
 
-  describe('add', () => {
-    it('should add a new user', async () => {
-      const userAttrs = createAddUserRequest();
-      const user = await userRepo.add(userAttrs);
+    // Create module
+    await db.insertInto('identity.modules')
+      .values({
+        id: moduleId.attributes.value,
+        name: 'Test Module',
+        description: 'Test Module Description',
+        isActive: true,
+        createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value
+      })
+      .execute();
 
-      expect(user).toBeInstanceOf(User);
-      expect(user.attributes.email).toBe(userAttrs.email);
-      expect(user.attributes.username).toBe(userAttrs.username);
-      expect(user.attributes.authId).toStrictEqual(userAttrs.authId);
-      expect(user.attributes.firstName).toBe(userAttrs.firstName);
-      expect(user.attributes.lastName).toBe(userAttrs.lastName);
-      expect(user.attributes.isActive).toBe(true);
-      expect(user.id).toBeInstanceOf(UUID);
-      expect(user.createdAt).toBeInstanceOf(Date);
-      expect(user.updatedAt).toBeInstanceOf(Date);
+    // Create tenant-module relationship
+    await db.insertInto('identity.tenant_modules')
+      .values({
+        tenantId: tenantId.attributes.value,
+        moduleId: moduleId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value
+      })
+      .execute();
+  }
+
+  describe('save', () => {
+    it('should save a new user', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      expect(savedUser).toBeInstanceOf(User);
+      expect(savedUser.attributes.email).toBe(user.attributes.email);
+      expect(savedUser.attributes.username).toBe(user.attributes.username);
+      expect(savedUser.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
+      expect(savedUser.attributes.firstName).toBe(user.attributes.firstName);
+      expect(savedUser.attributes.lastName).toBe(user.attributes.lastName);
+      expect(savedUser.attributes.isActive).toBe(true);
+      expect(savedUser.id).toBeInstanceOf(UUID);
+      expect(savedUser.createdAt).toBeInstanceOf(Date);
+      expect(savedUser.updatedAt).toBeInstanceOf(Date);
     });
 
-    it('should set default values for optional fields', async () => {
-      const minimalUserAttrs: AddUserRequest = {
-        authId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
-        tenantId: tenantId,
-        email: 'minimal@example.com',
-        username: 'minimal',
-        firstName: 'Minimal',
-        middleName: null,
-        lastName: 'User',
-        isActive: true,
-        createdBy: systemUserId
-      };
+    it('should save a new user with middle name', async () => {
+      const user = createMockUser({ middleName: 'William' });
+      const savedUser = await userRepo.save(user);
 
-      const user = await userRepo.add(minimalUserAttrs);
+      expect(savedUser.attributes.middleName).toBe('William');
+    });
 
-      expect(user.attributes.isActive).toBe(true);
-      expect(user.attributes.firstName).toBe('Minimal');
-      expect(user.attributes.middleName).toBeNull();
-      expect(user.attributes.lastName).toBe('User');
+    it('should save a new user with roles', async () => {
+      const role1 = createMockRole({ name: 'Admin' });
+      const role2 = createMockRole({ name: 'User' });
+
+      // Insert roles into database first
+      await db.insertInto('identity.roles')
+        .values([
+          {
+            id: role1.id.attributes.value,
+            name: role1.attributes.name,
+            description: role1.attributes.description,
+            moduleId: role1.attributes.moduleId.attributes.value,
+            isActive: role1.attributes.isActive,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value
+          },
+          {
+            id: role2.id.attributes.value,
+            name: role2.attributes.name,
+            description: role2.attributes.description,
+            moduleId: role2.attributes.moduleId.attributes.value,
+            isActive: role2.attributes.isActive,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value
+          }
+        ])
+        .execute();
+
+      const user = createMockUser();
+      user.assignRoles([role1, role2]);
+
+      const savedUser = await userRepo.save(user);
+      expect(savedUser.roles).toHaveLength(2);
+      expect(savedUser.roles.map(r => r.attributes.name)).toContain('Admin');
+      expect(savedUser.roles.map(r => r.attributes.name)).toContain('User');
     });
 
     it('should throw error when adding user with duplicate email', async () => {
-      const userAttrs = createAddUserRequest();
-      await userRepo.add(userAttrs);
+      const user1 = createMockUser();
+      await userRepo.save(user1);
 
-      await expect(userRepo.add(userAttrs))
-        .rejects.toThrow();
+      const user2 = createMockUser({
+        authId: new UUID(),
+        username: 'duplicateUser',
+        email: user1.attributes.email
+      });
+
+      await expect(userRepo.save(user2)).rejects.toThrow();
+    });
+
+    it('should throw error when adding user with duplicate username', async () => {
+      const user1 = createMockUser();
+      await userRepo.save(user1);
+
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'different@example.com',
+        username: user1.attributes.username
+      });
+
+      await expect(userRepo.save(user2)).rejects.toThrow();
     });
 
 
+
+    it('should update user with inactive status', async () => {
+      const user = createMockUser();
+      await userRepo.save(user);
+
+      user.deactivate(systemUserId);
+      const updatedUser = await userRepo.save(user);
+
+      expect(updatedUser.attributes.isActive).toBe(false);
+    });
+
+    it('should update user roles when saving existing user', async () => {
+      const role1 = createMockRole({ name: 'Role1' });
+      const role2 = createMockRole({ name: 'Role2' });
+      const role3 = createMockRole({ name: 'Role3' });
+
+      // Insert roles into database
+      await db.insertInto('identity.roles')
+        .values([role1, role2, role3].map(role => ({
+          id: role.id.attributes.value,
+          name: role.attributes.name,
+          description: role.attributes.description,
+          moduleId: role.attributes.moduleId.attributes.value,
+          isActive: role.attributes.isActive,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value
+        })))
+        .execute();
+
+      // Create user with initial roles
+      const user = createMockUser();
+      user.assignRoles([role1, role2]);
+      await userRepo.save(user);
+
+      // Update roles (remove role1, add role3)
+      user.setRoles([role2, role3]);
+      const updatedUser = await userRepo.save(user);
+
+      expect(updatedUser.roles).toHaveLength(2);
+      expect(updatedUser.roles.map(r => r.attributes.name)).toContain('Role2');
+      expect(updatedUser.roles.map(r => r.attributes.name)).toContain('Role3');
+      expect(updatedUser.roles.map(r => r.attributes.name)).not.toContain('Role1');
+    });
   });
 
   describe('getById', () => {
     it('should get user by id', async () => {
-      const userAttrs = createAddUserRequest();
-      const addedUser = await userRepo.add(userAttrs);
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
       const foundUser = await userRepo.getById(addedUser.id);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.email).toBe(userAttrs.email);
+      expect(foundUser?.attributes.email).toBe(user.attributes.email);
     });
+
 
     it('should return null when getting non-existent user', async () => {
       const nonExistentId = new UUID();
@@ -143,14 +285,16 @@ describe('PgUserRepo', async () => {
 
   describe('getByEmail', () => {
     it('should get user by email', async () => {
-      const userAttrs = createAddUserRequest();
-      const addedUser = await userRepo.add(userAttrs);
-      const foundUser = await userRepo.getByEmail(userAttrs.email);
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+      const foundUser = await userRepo.getByEmail(user.attributes.email);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.email).toBe(userAttrs.email);
+      expect(foundUser?.attributes.email).toBe(user.attributes.email);
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
+
+
 
     it('should return null when getting by non-existent email', async () => {
       const user = await userRepo.getByEmail('nonexistent@example.com');
@@ -160,12 +304,12 @@ describe('PgUserRepo', async () => {
 
   describe('getByAuthId', () => {
     it('should get user by auth ID', async () => {
-      const userAttrs = createAddUserRequest();
-      const addedUser = await userRepo.add(userAttrs);
-      const foundUser = await userRepo.getByAuthId(userAttrs.authId);
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+      const foundUser = await userRepo.getByAuthId(user.attributes.authId);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.authId).toStrictEqual(userAttrs.authId);
+      expect(foundUser?.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
@@ -178,12 +322,12 @@ describe('PgUserRepo', async () => {
 
   describe('getByUsername', () => {
     it('should get user by username', async () => {
-      const userAttrs = createAddUserRequest();
-      const addedUser = await userRepo.add(userAttrs);
-      const foundUser = await userRepo.getByUsername(userAttrs.username);
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+      const foundUser = await userRepo.getByUsername(user.attributes.username);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.username).toBe(userAttrs.username);
+      expect(foundUser?.attributes.username).toBe(user.attributes.username);
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
@@ -191,35 +335,117 @@ describe('PgUserRepo', async () => {
       const user = await userRepo.getByUsername('nonexistent-username');
       expect(user).toBeNull();
     });
+
+    it('should be case-sensitive for username lookup', async () => {
+      const user = createMockUser({ username: 'TestUser' });
+      await userRepo.save(user);
+
+      const foundUser = await userRepo.getByUsername('testuser');
+      expect(foundUser).toBeNull();
+    });
   });
 
-  describe('update', () => {
-    it('should update a user', async () => {
-      const userAttrs = createAddUserRequest();
-      const addedUser = await userRepo.add(userAttrs);
+  describe('delete', () => {
+    it('should delete a user', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
 
-      const updates = {
-        firstName: 'Jane',
-        lastName: 'Smith',
-        email: 'jane.smith@example.com'
-      };
+      await userRepo.delete(savedUser.id);
 
-      const updatedUser = await userRepo.update(addedUser.id, updates);
-
-      expect(updatedUser.attributes.firstName).toBe(updates.firstName);
-      expect(updatedUser.attributes.lastName).toBe(updates.lastName);
-      expect(updatedUser.attributes.email).toBe(updates.email);
-      expect(updatedUser.id.attributes.value).toBe(addedUser.id.attributes.value);
-
-      // Verify the update persisted
-      const retrievedUser = await userRepo.getById(addedUser.id);
-      expect(retrievedUser?.attributes.email).toBe(updates.email);
+      const deletedUser = await userRepo.getById(savedUser.id);
+      expect(deletedUser).toBeNull();
     });
 
-    it('should throw error when updating non-existent user', async () => {
+    it('should not throw error when deleting non-existent user', async () => {
       const nonExistentId = new UUID();
-      await expect(userRepo.update(nonExistentId, { email: 'new@example.com' }))
-        .rejects.toThrow(NotFoundError);
+
+      await expect(userRepo.delete(nonExistentId)).resolves.not.toThrow();
+    });
+
+    it('should delete user roles when user is deleted', async () => {
+      const role = createMockRole({
+        name: 'DeleteTestRole',});
+
+      await db.insertInto('identity.roles')
+        .values({
+          id: role.id.attributes.value,
+          name: role.attributes.name,
+          description: role.attributes.description,
+          moduleId: role.attributes.moduleId.attributes.value,
+          isActive: role.attributes.isActive,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value
+        })
+        .execute();
+
+      const user = createMockUser();
+      user.assignRoles([role]);
+      const savedUser = await userRepo.save(user);
+
+      // Verify role assignment exists
+      const userRolesBefore = await db
+        .selectFrom('identity.user_roles')
+        .where('userId', '=', savedUser.id.attributes.value)
+        .selectAll()
+        .execute();
+      expect(userRolesBefore).toHaveLength(1);
+
+      await userRepo.delete(savedUser.id);
+
+      // Verify user roles are also deleted
+      const userRolesAfter = await db
+        .selectFrom('identity.user_roles')
+        .where('userId', '=', savedUser.id.attributes.value)
+        .selectAll()
+        .execute();
+      expect(userRolesAfter).toHaveLength(0);
+    });
+  });
+
+
+
+  describe('edge cases and error handling', () => {
+    it('should handle user with empty roles array', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      expect(savedUser.roles).toHaveLength(0);
+
+      const retrievedUser = await userRepo.getById(savedUser.id);
+      expect(retrievedUser?.roles).toHaveLength(0);
+    });
+
+    it('should handle user with special characters in name', async () => {
+      const user = createMockUser({
+        firstName: "José",
+        lastName: "O'Connor-Smith",
+        middleName: "María"
+      });
+
+      const savedUser = await userRepo.save(user);
+      expect(savedUser.attributes.firstName).toBe("José");
+      expect(savedUser.attributes.lastName).toBe("O'Connor-Smith");
+      expect(savedUser.attributes.middleName).toBe("María");
+    });
+
+
+
+    it('should preserve user timestamps correctly', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      const originalCreatedAt = savedUser.createdAt;
+      const originalUpdatedAt = savedUser.updatedAt;
+
+      // Wait a bit to ensure timestamp difference
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      // Update the user
+      user.updateName('Updated', null, 'Name', systemUserId);
+      const updatedUser = await userRepo.save(user);
+
+      expect(updatedUser.createdAt).toEqual(originalCreatedAt); // Should not change
+      expect(updatedUser.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime()); // Should be updated
     });
   });
 });

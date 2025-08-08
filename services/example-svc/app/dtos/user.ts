@@ -5,6 +5,7 @@ export interface UserDTO {
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+  updatedBy: string;
   attributes: {
     email: string;
   }
@@ -16,6 +17,7 @@ export function transformUserToDTO(user: User): UserDTO {
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
     createdBy: user.createdBy.attributes.value,
+    updatedBy: user.updatedBy.attributes.value,
     attributes: {
       email: user.attributes.email,
     },

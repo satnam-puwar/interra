@@ -6,6 +6,7 @@ export const createEntitySchema = <T extends TObject>(attributes: T): TObject<{
   createdAt: TString;
   updatedAt: TString;
   createdBy: TString;
+  updatedBy: TString;
   attributes: T;
 }> => {
   return Type.Object({
@@ -13,6 +14,7 @@ export const createEntitySchema = <T extends TObject>(attributes: T): TObject<{
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
     createdBy: Type.String({ format: 'uuid' }),
+    updatedBy: Type.String({ format: 'uuid' }),
     attributes,
   });
 };

@@ -26,19 +26,20 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID() // Representing 'system'
+      createdBy: new UUID(),
+      updatedBy: new UUID()
     }
   );
 }
 
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
-    add: vi.fn(),
+    save: vi.fn(),
     getById: vi.fn(),
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
-    update: vi.fn(),
+    delete: vi.fn(),
   };
 }
 
@@ -87,14 +88,15 @@ describe('UserService', () => {
     it('activates an inactive user', async () => {
       const inactiveUser = createMockUser({ isActive: false });
       const activatedUser = createMockUser({ isActive: true });
+      const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(inactiveUser);
-      userRepo.update.mockResolvedValue(activatedUser);
+      userRepo.save.mockResolvedValue(activatedUser);
 
-      const result = await service.setUserStatus(inactiveUser.id.attributes.value, true);
+      const result = await service.setUserStatus(inactiveUser.id.attributes.value, true, actorId);
 
       expect(result.attributes.isActive).toBe(true);
-      expect(userRepo.update).toHaveBeenCalledOnce();
+      expect(userRepo.save).toHaveBeenCalledOnce();
     });
   });
 
@@ -102,14 +104,15 @@ describe('UserService', () => {
     it('deactivates an active user', async () => {
       const activeUser = createMockUser({ isActive: true });
       const deactivatedUser = createMockUser({ isActive: false });
+      const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(activeUser);
-      userRepo.update.mockResolvedValue(deactivatedUser);
+      userRepo.save.mockResolvedValue(deactivatedUser);
 
-      const result = await service.setUserStatus(activeUser.id.attributes.value, false);
+      const result = await service.setUserStatus(activeUser.id.attributes.value, false, actorId);
 
       expect(result.attributes.isActive).toBe(false);
-      expect(userRepo.update).toHaveBeenCalledOnce();
+      expect(userRepo.save).toHaveBeenCalledOnce();
     });
   });
 });

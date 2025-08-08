@@ -4,7 +4,8 @@ import {
   UnauthorizedError,
   ForbiddenError,
   ConfigurationError,
-  UniqueConstraintViolationError
+  UniqueConstraintViolationError,
+  BadValueError
 } from '@intterra/errors';
 
 interface ErrorResponse {
@@ -58,6 +59,14 @@ function mapErrorToResponse(error: Error): ErrorResponse {
       message: process.env.NODE_ENV === 'production'
         ? 'Service configuration error'
         : error.message || 'Configuration error occurred',
+    };
+  }
+
+  if (error instanceof BadValueError) {
+    return {
+      statusCode: 400,
+      error: 'Bad Request',
+      message: error.message || 'Invalid value provided',
     };
   }
 

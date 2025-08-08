@@ -21,6 +21,7 @@ export interface TenantDTO {
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+  updatedBy: string;
   attributes: {
     name: string;
     contactEmail: string;
@@ -36,6 +37,7 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
     createdAt: tenant.createdAt.toISOString(),
     updatedAt: tenant.updatedAt.toISOString(),
     createdBy: tenant.createdBy.attributes.value,
+    updatedBy: tenant.updatedBy.attributes.value,
     attributes: {
       name: tenant.attributes.name,
       contactEmail: tenant.attributes.contactEmail,

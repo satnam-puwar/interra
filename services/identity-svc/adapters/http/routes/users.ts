@@ -56,6 +56,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       ...payload,
       authId: new UUID().attributes.value,
       createdBy: userPayload.userId,
+      updatedBy: userPayload.userId,
       isActive: true
     });
 
