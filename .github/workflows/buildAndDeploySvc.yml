@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: identity-svc
-      DOCKERFILE: Dockerfile.identity-dev
+      DOCKERFILE: Dockerfile.identity
       IMAGE_NAME: horizon-platform
     outputs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
