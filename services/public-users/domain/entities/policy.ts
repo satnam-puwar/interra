@@ -1,5 +1,5 @@
 import { Entity } from '@intterra/shared-domain/entities';
-import { UUID } from '@intterra/shared-domain/value-objects'; // Change to regular import
+import type { UUID } from '@intterra/shared-domain/value-objects'; // Change to regular import
 
 export interface PolicyAttributes {
   type: string;
@@ -51,9 +51,14 @@ export class Policy extends Entity<PolicyAttributes> {
   }
 
   get type(): string { return this.attributes.type; }
+
   get version(): number { return this.attributes.version; }
+
   get language(): string { return this.attributes.language; }
+
   get title(): string { return this.attributes.title; }
+
   get content(): string { return this.attributes.content; }
+
   get lastUpdatedAt(): Date { return this.attributes.lastUpdatedAt; }
 }

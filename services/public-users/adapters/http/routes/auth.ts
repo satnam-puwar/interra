@@ -120,7 +120,10 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       // Then, generate and send OTP for additional verification
       const { otpService } = fastify.diContainer;
-      await otpService.generateAndSendOtp(payload.email);
+      await otpService.generateAndSendOtp({
+        email: payload.email,
+        requestedBy: result.user.id, // Use the registered user's ID for audit
+      });
 
       reply.code(201);
       return {
@@ -177,7 +180,11 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       // Verify the OTP first
       const { otpService } = fastify.diContainer;
-      const otpResult = await otpService.verifyOtp(request.body);
+      const otpResult = await otpService.verifyOtp({
+        email: request.body.email,
+        otpCode: request.body.otp, // Map 'otp' field to 'otpCode'
+        // requestedBy is optional for verification
+      });
 
       if (!otpResult.accessToken) {
         reply.code(400);
@@ -212,7 +219,10 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { otpService } = fastify.diContainer;
-      await otpService.generateAndSendOtp(request.body.email);
+      await otpService.generateAndSendOtp({
+        email: request.body.email,
+        // requestedBy is optional, so we can omit it for resend requests
+      });
 
       reply.code(200);
       return {

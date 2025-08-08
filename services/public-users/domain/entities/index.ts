@@ -1,3 +1,3 @@
 export * from './user';
-export type * from './otp.entity';
+export * from './otp.entity';
 export * from './policy';

@@ -1,10 +1,42 @@
 import type { UserRepository } from '@domain/interfaces';
 import type { Kysely } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
-import type { UserAttributes } from '@domain/entities';
 import { User } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '../../../../lib/errors';
+import { NotFoundError } from '@intterra/errors';
+
+// Helper function for reconstructing entities from database data (INFRASTRUCTURE LAYER)
+function reconstructUser(userData: {
+  id: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  isActive: boolean;
+  lastLoginAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+}): User {
+  return new User(
+    {
+      providerId: '', // Default value for now since it's not in the current schema
+      password: userData.password,
+      email: userData.email,
+      firstName: userData.firstName,
+      lastName: userData.lastName,
+      isActive: userData.isActive,
+      lastLoginAt: userData.lastLoginAt,
+      picture: null, // Default value for now since it's not in the current schema
+    },
+    {
+      id: new UUID(userData.id),
+      createdAt: userData.createdAt,
+      updatedAt: userData.updatedAt,
+      createdBy: new UUID(userData.createdBy),
+    }
+  );
+}
 
 
 export class PgUserRepo implements UserRepository {
@@ -17,87 +49,94 @@ export class PgUserRepo implements UserRepository {
     this._client = client;
   }
 
-  // add: Inserts a new user into the database.
-  // Accepts user attributes excluding the 'isActive' property.
-  // Returns the created User entity.
-  async add(userAttrs: Omit<UserAttributes, 'isActive'>): Promise<User> {
-    const newUser = await this._client
-      .insertInto('public_users.users') // Specifies the "users" table in the "public_users" schema.
-      .values({
-        password: userAttrs.password, // password of the user.
-        email: userAttrs.email, // Email address of the user.
-        firstName: userAttrs.firstName, // First name of the user.
-        lastName: userAttrs.lastName, // Last name of the user.
-        lastLoginAt: userAttrs.lastLoginAt, // Last login timestamp of the user.
-      })
-      .returningAll() // Returns all columns of the inserted row.
-      .executeTakeFirstOrThrow(); // Executes the query and throws an error if no row is returned.
+  // save: Unified method that handles both insert and update operations for User entities
+  async save(user: User): Promise<User> {
+    // Check if user exists by looking for existing record
+    const existingUser = await this._client
+      .selectFrom('public_users.users')
+      .where('id', '=', user.id.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
 
-    return PgUserRepo.mapToEntity(newUser); // Maps the database row to a User entity.
+    if (existingUser) {
+      // UPDATE existing user
+      const updated = await this._client
+        .updateTable('public_users.users')
+        .set({
+          password: user.attributes.password,
+          firstName: user.attributes.firstName,
+          lastName: user.attributes.lastName,
+          email: user.attributes.email,
+          isActive: user.attributes.isActive,
+          lastLoginAt: user.attributes.lastLoginAt,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', user.id.attributes.value)
+        .returningAll()
+        .executeTakeFirstOrThrow()
+        .catch((error: unknown) => {
+          if (!(error instanceof Error)) throw new Error('Failed to update user for unknown reason');
+          if (error.message === 'no result') throw new NotFoundError(`User with ID ${user.id.attributes.value} not found`);
+          throw new Error(`Failed to update user`, { cause: error });
+        });
+
+      return reconstructUser({
+        ...updated,
+        createdBy: updated.createdBy, // Now available from the database
+      });
+    } else {
+      // INSERT new user
+      const inserted = await this._client
+        .insertInto('public_users.users')
+        .values({
+          id: user.id.attributes.value,
+          password: user.attributes.password,
+          firstName: user.attributes.firstName,
+          lastName: user.attributes.lastName,
+          email: user.attributes.email,
+          isActive: user.attributes.isActive,
+          lastLoginAt: user.attributes.lastLoginAt,
+          createdBy: user.createdBy.attributes.value, // Kysely will map this to created_by
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+        .catch((error: unknown) => {
+          if (!(error instanceof Error)) throw new Error('Failed to create user for unknown reason');
+          console.error('Database error:', error.message); // Log the actual error
+          throw new Error(`Failed to create user: ${error.message}`, { cause: error });
+        });
+
+      return reconstructUser(inserted);
+    }
   }
 
   // getByEmail: Retrieves a user from the database by their email address.
-  // Returns the User entity if found, or null if no user exists with the given email.
   async getByEmail(email: string): Promise<User | null> {
     const user = await this._client
-      .selectFrom('public_users.users') // Specifies the "users" table in the "public_users" schema.
-      .where('email', '=', email.toLowerCase()) // Filters rows where the email matches (case-insensitive).
-      .selectAll() // Selects all columns from the table.
-      .executeTakeFirst(); // Executes the query and returns the first row, or null if no row is found.
+      .selectFrom('public_users.users')
+      .where('email', '=', email.toLowerCase())
+      .selectAll()
+      .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null; // Maps the database row to a User entity if found.
+    return user ? reconstructUser(user) : null;
   }
 
-  // getById: Retrieves a user from the database by their  ID.
-  // Returns the User entity if found, or null if no user exists with the given ID.
-  async getById(id: string): Promise<User | null> {
+  // getById: Retrieves a user from the database by their UUID.
+  async getById(id: UUID): Promise<User | null> {
     const user = await this._client
-      .selectFrom('public_users.users') // Specifies the "users" table in the "public_users" schema.
-      .where('id', '=', id) // Filters rows where the  ID matches.
-      .selectAll() // Selects all columns from the table.
-      .executeTakeFirst(); // Executes the query and returns the first row, or null if no row is found.
+      .selectFrom('public_users.users')
+      .where('id', '=', id.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
 
-    return user ? PgUserRepo.mapToEntity(user) : null; // Maps the database row to a User entity if found.
+    return user ? reconstructUser(user) : null;
   }
 
-  // updateById: Updates a user's attributes in the database using their ID.
-  // Accepts partial user attributes for updating specific fields.
-  // Returns the updated User entity.
-  async updateById(id: string, userAttrs: Partial<UserAttributes>): Promise<User> {
-    const updatedUser = await this._client
-      .updateTable('public_users.users') // Specifies the "users" table in the "public_users" schema.
-      .set({
-        ...userAttrs, // Updates the specified attributes.
-        updatedAt: new Date(), // Sets the updated timestamp to the current date.
-      })
-      .where('id', '=', id) // Filters rows where the ID matches.
-      .returningAll() // Returns all columns of the updated row.
-      .executeTakeFirstOrThrow() // Executes the query and throws an error if no row is returned.
-      .catch((error: unknown) => {
-        if (!(error instanceof Error)) throw new Error('Failed to update user for unknown reason');
-        if (error.message === 'no result') throw new NotFoundError(`User with ID ${id} not found`);
-        throw new Error(`Failed to update user`, { cause: error });
-      });
-
-    return PgUserRepo.mapToEntity(updatedUser); // Maps the database row to a User entity.
-  }
-
-  // mapToEntity: Maps a database row to a User entity.
-  // Accepts a database row and returns a User entity.
-  private static mapToEntity(dbUser: any): User {
-    return new User({
-      providerId: dbUser.providerId,
-      password: dbUser.password, // password of the user.
-      email: dbUser.email, // Email address of the user.
-      firstName: dbUser.firstName, // First name of the user.
-      lastName: dbUser.lastName, // Last name of the user.
-      isActive: dbUser.isActive, // Active status of the user.
-      lastLoginAt: dbUser.lastLoginAt, // Last login timestamp of the user.
-    }, {
-      id: new UUID(dbUser.id),
-      createdAt: dbUser.createdAt,
-      updatedAt: dbUser.updatedAt,
-      createdBy: new UUID(dbUser.createdBy),
-    }); // Constructs a User entity with additional metadata.
+  // delete: Removes a user from the database by their UUID.
+  async delete(id: UUID): Promise<void> {
+    await this._client
+      .deleteFrom('public_users.users')
+      .where('id', '=', id.attributes.value)
+      .executeTakeFirst();
   }
 }

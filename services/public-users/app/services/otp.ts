@@ -1,6 +1,8 @@
 import type { User } from '@domain/entities';
-import type { IOtpService, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, TokenPayload, UserRepository } from '@domain/interfaces';
+import { Otp } from '@domain/entities';
+import type { IOtpService, GenerateOtpPayload, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, TokenPayload, UserRepository } from '@domain/interfaces';
 import { ValidationError, NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { createClient } from 'redis';
@@ -38,18 +40,43 @@ export class OtpService implements IOtpService {
     });
   }
 
-  async generateAndSendOtp(email: string): Promise<void> {
+  async generateAndSendOtp(payload: GenerateOtpPayload): Promise<void> {
     const otpCode = crypto.randomInt(10 ** (this.OTP_LENGTH - 1), 10 ** this.OTP_LENGTH - 1).toString();
     const expiresAt = new Date(Date.now() + this.OTP_EXPIRY_MINUTES * 60 * 1000);
 
-    await this.otpRepo.create({ email, otpCode, expiresAt });
-    await this.sendOtpEmail(email, otpCode);
+    // First, invalidate any existing active OTPs for this email
+    await this.invalidateExistingOtps(payload.email);
+
+    // CREATE entity using domain factory (with validation)
+    const otp = Otp.create(
+      {
+        email: payload.email,
+        otpCode,
+        expiresAt
+      },
+      payload.requestedBy ?? new UUID() // Use provided UUID or generate new one
+    );
+
+    // SAVE via repository
+    await this.otpRepo.save(otp);
+    await this.sendOtpEmail(payload.email, otpCode);
+  }
+
+  private async invalidateExistingOtps(email: string): Promise<void> {
+    // Find all active OTPs for this email
+    const activeOtps = await this.otpRepo.findActiveOtpsByEmail(email);
+
+    // Mark all existing active OTPs as used to invalidate them
+    for (const otp of activeOtps) {
+      otp.markAsUsed();
+      await this.otpRepo.save(otp);
+    }
   }
 
   async verifyOtp(payload: VerifyOtpPayload): Promise<VerifyOtpResponse> {
-    const { email, otp } = payload;
+    const { email, otpCode } = payload;
 
-    if (!email || !otp) {
+    if (!email || !otpCode) {
       throw new ValidationError('Email and OTP are required.');
     }
 
@@ -58,22 +85,35 @@ export class OtpService implements IOtpService {
     if (!user) {
       throw new NotFoundError('User profile not found');
     }
-    const otpRecord = await this.otpRepo.findByEmailAndCode(email, otp);
 
-    if (!otpRecord) {
-      throw new ValidationError('Invalid or expired OTP.');
+    // FIND existing OTP entity
+    const otpRecord = await this.otpRepo.findByEmailAndCode(email, otpCode);
+    console.log('OTP Record:', otpRecord);
+
+    if (!otpRecord?.isValid()) {
+      return {
+        accessToken: '',
+        isValid: false
+      };
     }
-    await this.otpRepo.markAsUsed(otpRecord.id);
+
+    // USE domain method to mark as used
+    otpRecord.markAsUsed();
+
+    // SAVE updated entity
+    await this.otpRepo.save(otpRecord);
+
     // Generate tokens
     const tokens = await this.generateTokens(user);
     // Store access token in Redis with expiry (optional)
     await this.redisClient.set(
       `accessToken:${tokens.accessToken}`,
       user.email, // Safe string conversion
-      { EX: 60 * 60 * 24 * 7 } // 59 minutes in seconds (3540)
+      { EX: 60 * 60 * 24 * 7 } // 7 days in seconds
     );
     return {
-      accessToken: tokens.accessToken
+      accessToken: tokens.accessToken,
+      isValid: true
     };
   }
 

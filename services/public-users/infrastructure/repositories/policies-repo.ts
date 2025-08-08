@@ -6,8 +6,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper function to reconstruct a domain entity from a database row
 function reconstructPolicy(policiesTable: PoliciesTable): Policy {
-  const createdAt = policiesTable.createdAt  ;
-  const updatedAt = policiesTable.updatedAt ;
+  const {createdAt} = policiesTable;
+  const {updatedAt} = policiesTable;
 
   return new Policy(
     {

@@ -1,7 +1,8 @@
 import * as bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { createClient } from 'redis';
-import type { User } from '@domain/entities';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { User } from '@domain/entities';
 import type {
   CreateUserPayload,
   LoginPayload,
@@ -22,14 +23,10 @@ export class UserService implements IUserService {
     url: process.env.REDIS_URL ?? 'redis://localhost:6379'
   });
   private readonly jwtSecret: jwt.Secret;
-  private readonly accessTokenExpiry: string;
-  private readonly refreshTokenExpiry: string;
   // Constructor initializes the UserService with dependencies: userRepo and authService.
   constructor(userRepo: UserRepository) {
     this.userRepo = userRepo;
     this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
-    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN ?? '15m';
-    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN ?? '7d';
     this.initializeRedis().catch((err: unknown) => {
       console.error('Redis initialization failed:', err);
     });
@@ -47,12 +44,13 @@ export class UserService implements IUserService {
   }
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
-  // registering the user with, and adding the user to the repository.
+  // and creating the user using domain entity factory with proper validation.
   async registerUser(payload: CreateUserPayload): Promise<{ user: User; requiresVerification: boolean }> {
     // Validate the email format using a utility method.
     if (!UserService.isValidEmail(payload.email)) {
       throw new ValidationError('Invalid email format');
     }
+
     // Check if a user with the same email already exists in the repository.
     const existingUser = await this.userRepo.getByEmail(payload.email.toLowerCase());
     if (existingUser) {
@@ -63,16 +61,30 @@ export class UserService implements IUserService {
     }
 
     try {
-      // Add the new user to the repository and return the user.
-      const newUser = await this.userRepo.add({
-        providerId: '', // or set to a default/provider value as needed
-        password: '',
-        firstName: '', // User's first name.
-        lastName: '', // User's last name.
-        lastLoginAt: null, // Optional timestamp of the user's last login.
-        picture: null, // Optional URL of the user's profile picture.
-        email: payload.email.toLowerCase(),
-      });
+      // Generate a temporary password for the user (should be updated on first login)
+      const temporaryPassword = Math.random().toString(36).slice(-12) + 'A1!';
+      const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
+
+      // Create the user entity using domain factory with validation
+      // For now, use a placeholder UUID for createdBy - this should come from auth context
+      const systemUserId = new UUID('00000000-0000-0000-0000-000000000000');
+
+      const user = User.create(
+        {
+          providerId: 'email', // Default provider for email-based registration
+          password: hashedPassword,
+          email: payload.email.toLowerCase(),
+          firstName: '', // Will be filled during profile completion
+          lastName: '', // Will be filled during profile completion
+          isActive: true,
+          lastLoginAt: null,
+          picture: null,
+        },
+        systemUserId
+      );
+
+      // Save the user using the repository's unified save method (DDD pattern)
+      const newUser = await this.userRepo.save(user);
 
       return {
         user: newUser,
@@ -88,7 +100,7 @@ export class UserService implements IUserService {
   }
 
   // loginUser: Authenticates the user using, retrieves the user profile from the repository,
-  // updates the last login timestamp, and returns authentication tokens.
+  // updates the last login timestamp using domain methods, and returns authentication tokens.
   async loginUser(payload: LoginPayload): Promise<LoginResponse> {
     try {
       // Authenticate the user and retrieve the response.
@@ -101,18 +113,28 @@ export class UserService implements IUserService {
       if (!user.isActive) {
         throw new UnauthorizedError('Account is deactivated');
       }
+
       const isPasswordValid = await bcrypt.compare(payload.password, user.password);
       if (!isPasswordValid) {
         throw new UnauthorizedError('Invalid credentials');
       }
+
+      // Update last login using domain method
+      user.updateLastLogin();
+
+      // Save the updated user using the repository's unified save method (DDD pattern)
+      await this.userRepo.save(user);
+
       // Generate tokens
       const tokens = await this.generateTokens(user);
+
       // Store access token in Redis with expiry (optional)
       await this.redisClient.set(
         `accessToken:${tokens.accessToken}`,
         user.email, // Safe string conversion
         { EX: 60 * 59 } // 59 minutes in seconds (3540)
       );
+
       // Return the user profile along with authentication tokens.
       return {
         user,
@@ -136,10 +158,7 @@ export class UserService implements IUserService {
 
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
-      userId:
-  user?.id != null && (typeof user.id === 'string' || typeof user.id === 'number')
-    ? String(user.id)
-    : '',
+      userId: user.id.attributes.value, // Use UUID value for token payload
       email: user.email
     };
 
@@ -158,12 +177,12 @@ export class UserService implements IUserService {
     );
 
     // Store refresh token in Redis with longer expiry
-    if (user?.id === null) {
+    if (!user.id) {
       throw new Error('User ID is required');
     }
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
-      user.email, // Explicit string conversion
+      user.id.attributes.value, // Store UUID value as string
       { EX: 60 * 60 * 24 * 7 }
     );
 
@@ -183,10 +202,14 @@ export class UserService implements IUserService {
   }
 
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {
-    const userId = await this.redisClient.get(`refreshToken:${refreshToken}`);
-    if (userId === null || userId === undefined) {
+    const userIdString = await this.redisClient.get(`refreshToken:${refreshToken}`);
+    if (userIdString === null || userIdString === undefined) {
       throw new UnauthorizedError('Invalid refresh token');
     }
+
+    // Convert string ID to UUID for repository call
+    const userId = new UUID(userIdString);
+
     // Get user from database
     const user = await this.userRepo.getById(userId);
     if (!user) {
