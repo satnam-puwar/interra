@@ -89,6 +89,10 @@ jobs:
         run: |
           sed -i "s|^\(\s*image:\s*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
 
+      - name: debug file output 
+        run: |
+          cat ./${{ env.SERVICE_NAME }}/deployment.yml
+
       - name: Azure Login
         uses: azure/login@v1
         with:
