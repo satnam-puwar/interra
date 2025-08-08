@@ -8,7 +8,6 @@ import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@dom
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { TenantPayload } from '@domain/interfaces/tenant-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IUserRoleRepository } from '@domain/interfaces/user-role-repo';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   const attributes: TenantAttributes = {
@@ -65,13 +64,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
   };
 }
 
-function mockUserRoleRepo(): MockedObject<IUserRoleRepository> {
-  return {
-    saveUserRoles: vi.fn(),
-    getUserRoles: vi.fn(),
-    removeUserRoles: vi.fn(),
-  };
-}
+
 
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
@@ -86,7 +79,6 @@ describe('TenantService', () => {
   let tenantRepo: MockedObject<ITenantRepository>;
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
-  let userRoleRepo: MockedObject<IUserRoleRepository>;
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let service: TenantService;
 
@@ -94,9 +86,8 @@ describe('TenantService', () => {
     tenantRepo = mockTenantRepo();
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
-    userRoleRepo = mockUserRoleRepo();
     externalAuthRepo = mockExternalAuthRepo();
-    service = new TenantService(tenantRepo, userRepo, externalAuthRepo, roleRepo, userRoleRepo);
+    service = new TenantService(tenantRepo, userRepo, externalAuthRepo, roleRepo,);
   });
 
   describe('createTenant', () => {
@@ -175,7 +166,6 @@ describe('TenantService', () => {
       });
       roleRepo.getRolesByNames.mockResolvedValue(mockAdminRoles); // Mock the admin roles
       userRepo.save.mockResolvedValue(mockUser);
-      userRoleRepo.saveUserRoles.mockResolvedValue(undefined);
 
       const result = await service.createTenant(payload);
 
@@ -189,11 +179,7 @@ describe('TenantService', () => {
         expect.any(UUID)
       );
       expect(userRepo.save).toHaveBeenCalledTimes(1);
-      expect(userRoleRepo.saveUserRoles).toHaveBeenCalledWith(
-        expect.any(UUID),
-        mockAdminRoles,
-        expect.any(UUID)
-      );
+
       expect(tenantRepo.enableModuleForTenant).toHaveBeenCalledTimes(2);
     });
 

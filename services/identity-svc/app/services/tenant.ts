@@ -10,7 +10,6 @@ import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IUserRoleRepository } from '@domain/interfaces/user-role-repo';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -39,16 +38,14 @@ export class TenantService implements ITenantService {
   private readonly userRepository: IUserRepository;
   private readonly externalAuthRepository: IOauth2Repository;
   private readonly roleRepository: IRoleRepository;
-  private readonly userRoleRepository: IUserRoleRepository;
 
   constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository, roleRepo: IRoleRepository,
-    userRoleRepo: IUserRoleRepository,) {
+  ) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
     this.roleRepository = roleRepo;
-    this.userRoleRepository = userRoleRepo;
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantDTO> {
@@ -130,13 +127,9 @@ export class TenantService implements ITenantService {
       new UUID(payload.updatedBy)
     );
 
-    const savedUser = await this.userRepository.save(adminUser);
+    await this.userRepository.save(adminUser);
 
-    await this.userRoleRepository.saveUserRoles(
-      savedUser.id,
-      adminRoles,
-      new UUID(payload.createdBy)
-    );
+
 
     return transformTenantToDTO(savedTenant);
   }

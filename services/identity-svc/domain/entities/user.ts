@@ -103,19 +103,36 @@ export class User extends Entity<UserAttributes> {
     this._roles = [...roles];
   }
 
-  assignRoles(roles: Role[]): void {
+  // assignRoles(roles: Role[]): void {
 
-    for (const role of roles) {
-      if (this._roles.some(r => r.id.equals(role.id))) {
-        throw new Error(`Role ${role.attributes.name} already assigned`);
-      }
+  //   for (const role of roles) {
+  //     if (this._roles.some(r => r.id.equals(role.id))) {
+  //       throw new Error(`Role ${role.attributes.name} already assigned`);
+  //     }
 
-      if (!role.attributes.isActive) {
-        throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
-      }
+  //     if (!role.attributes.isActive) {
+  //       throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
+  //     }
+  //   }
+
+  //   this._roles.push(...roles);
+  // }
+
+  assignRole(role: Role): void {
+    // Business validation
+    if (this._roles.some(r => r.id.equals(role.id))) {
+      throw new Error(`Role ${role.attributes.name} already assigned`);
     }
 
-    this._roles.push(...roles);
+    if (!role.attributes.isActive) {
+      throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
+    }
+
+    this._roles.push(role);
+  }
+
+  assignRoles(roles: Role[]): void {
+    roles.forEach(role => this.assignRole(role));
   }
 
   get roles(): readonly Role[] {

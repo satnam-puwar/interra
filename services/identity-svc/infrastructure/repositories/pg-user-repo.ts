@@ -4,6 +4,7 @@ import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
+import { Role } from '@domain/entities';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructUser(userData: {
@@ -76,7 +77,9 @@ export class PgUserRepo implements IUserRepository {
         .returningAll()
         .executeTakeFirstOrThrow();
 
-      return reconstructUser(updated);
+      await this.saveUserRoles(user);
+
+      return this.reconstructUserData(updated);
     } else {
       // INSERT new user
       const inserted = await this._client
@@ -97,7 +100,58 @@ export class PgUserRepo implements IUserRepository {
         .returningAll()
         .executeTakeFirstOrThrow();
 
-      return reconstructUser(inserted);
+      await this.saveUserRoles(user);
+
+      return this.reconstructUserData(inserted);
+    }
+  }
+
+  private async saveUserRoles(user: User): Promise<void> {
+    const userId = user.id.attributes.value;
+
+    // Get current roles from database
+    const existingRoles = await this._client
+      .selectFrom('identity.user_roles')
+      .select(['roleId'])
+      .where('userId', '=', userId)
+      .where('isActive', '=', true)
+      .execute();
+
+    const existingRoleIds = existingRoles.map(r => r.roleId);
+    const newRoleIds = user.roles.map(r => r.id.attributes.value);
+
+    // Remove roles that are no longer assigned
+    const rolesToRemove = existingRoleIds.filter(roleId => !newRoleIds.includes(roleId));
+    if (rolesToRemove.length > 0) {
+      await this._client
+        .updateTable('identity.user_roles')
+        .set({ isActive: false, updatedAt: new Date() })
+        .where('userId', '=', userId)
+        .where('roleId', 'in', rolesToRemove)
+        .execute();
+    }
+
+    // Add new roles
+    const rolesToAdd = newRoleIds.filter(roleId => !existingRoleIds.includes(roleId));
+    if (rolesToAdd.length > 0) {
+      const userRoleValues = rolesToAdd.map(roleId => ({
+        userId: userId,
+        roleId: roleId,
+        isActive: true,
+        createdBy: user.createdBy.attributes.value,
+        updatedBy: user.updatedBy.attributes.value,
+      }));
+
+      await this._client
+        .insertInto('identity.user_roles')
+        .values(userRoleValues)
+        .onConflict((oc) =>
+          oc.columns(['userId', 'roleId']).doUpdateSet({
+            isActive: true,
+            updatedAt: new Date()
+          })
+        )
+        .execute();
     }
   }
 
@@ -184,6 +238,59 @@ export class PgUserRepo implements IUserRepository {
     } catch (error) {
       throw new Error('Failed to insert user roles', { cause: error });
     }
+  }
+
+  private async reconstructUserData(userData: any): Promise<User> {
+    const userRoles = await this._client
+      .selectFrom('identity.user_roles')
+      .innerJoin('identity.roles', 'identity.user_roles.roleId', 'identity.roles.id')
+      .select([
+        'identity.roles.id',
+        'identity.roles.name',
+        'identity.roles.description',
+        'identity.roles.moduleId',
+        'identity.roles.createdAt',
+        'identity.roles.updatedAt',
+        'identity.roles.createdBy',
+        'identity.roles.updatedBy'
+      ])
+      .where('identity.user_roles.userId', '=', userData.id)
+      .where('identity.user_roles.isActive', '=', true)
+      .execute();
+
+    const roles = userRoles.map(role => new Role({
+      name: role.name,
+      description: role.description,
+      moduleId: new UUID(role.moduleId ?? ''),
+      isActive: true
+    }, {
+      id: new UUID(role.id),
+      createdAt: userData.createdAt,
+      updatedAt: userData.updatedAt,
+      createdBy: new UUID(userData.createdBy),
+      updatedBy: new UUID(userData.updatedBy),
+    }));
+
+    const user = new User({
+      authId: new UUID(userData.authId),
+      tenantId: new UUID(userData.tenantId),
+      firstName: userData.firstName,
+      middleName: userData.middleName,
+      lastName: userData.lastName,
+      email: userData.email,
+      username: userData.username,
+      isActive: userData.isActive,
+    }, {
+      id: new UUID(userData.id),
+      createdAt: userData.createdAt,
+      updatedAt: userData.updatedAt,
+      createdBy: new UUID(userData.createdBy),
+      updatedBy: new UUID(userData.updatedBy),
+    });
+
+    user.setRoles(roles);
+
+    return user;
   }
 
 }

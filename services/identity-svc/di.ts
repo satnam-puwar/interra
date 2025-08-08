@@ -12,7 +12,6 @@ import pg from 'pg';
 import { PgUserRepo } from '@infrastructure/repositories';
 import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
-import { PgUserRoleRepo } from '@infrastructure/repositories/pg-user-role-repo';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -64,15 +63,14 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userRepo = new PgUserRepo(db);
   const tenantRepo = new PgTenantRepo(db);
   const roleRepo = new PgRoleRepo(db);
-  const userRoleRepo = new PgUserRoleRepo(db);
 
   // Create services
   // Initialize the authentication service and user service.
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
-  const userService = new UserService(userRepo);
-  const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo, userRoleRepo);
+  const userService = new UserService(userRepo, roleRepo);
+  const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
 
 
   // Return configured container

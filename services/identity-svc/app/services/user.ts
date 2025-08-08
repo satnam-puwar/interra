@@ -6,9 +6,13 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { CreateUserPayload, UpdateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
 
 export class UserService implements IUserService {
-  constructor(private readonly userRepo: IUserRepository) { }
+  private readonly roleRepository: IRoleRepository;
+  constructor(private readonly userRepo: IUserRepository, roleRepo: IRoleRepository) {
+    this.roleRepository = roleRepo;
+  }
 
   async createUser(payload: CreateUserPayload): Promise<User> {
     // CREATE entity in domain layer
@@ -80,5 +84,19 @@ export class UserService implements IUserService {
     }
 
     return this.userRepo.save(existingUser);
+  }
+
+  //  assign role to existing user
+  async assignRoleToUser(userId: string, roleName: string,): Promise<User> {
+
+    const user = await this.userRepo.getById(new UUID(userId));
+    if (!user) throw new Error('User not found');
+
+    const role = await this.roleRepository.getByName(roleName);
+    if (!role) throw new Error('Role not found');
+
+    user.assignRole(role);
+
+    return this.userRepo.save(user);
   }
 }
