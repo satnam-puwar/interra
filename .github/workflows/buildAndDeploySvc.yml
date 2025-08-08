@@ -26,7 +26,7 @@ jobs:
     name: Build & Push identity-svc
     needs: detect-changes
     if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.detect-changes.outputs.identity == 'true')
+      ( github.ref == 'refs/heads/dev' && needs.detect-changes.outputs.identity == 'true')
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: identity-svc
