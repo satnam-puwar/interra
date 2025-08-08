@@ -79,7 +79,7 @@ jobs:
           repository: ${{ env.DEPLOY_REPO }}
           ref: ${{ env.DEPLOY_BRANCH }}
           token: ${{ secrets.GH_PAT }}
-          
+
       - name: Install yq
         run: |
           sudo wget -qO /usr/local/bin/yq \
@@ -92,8 +92,8 @@ jobs:
         run: |
           yq -i '
             (.spec.template.spec.containers[] |
-             select(.name == env.SERVICE_NAME).image) =
-             env.ACR_NAME + ":" + env.TAG
+            select(.name == env(SERVICE_NAME)).image) =
+            env(ACR_NAME) + ":" + env(TAG)
           ' platform-identity/deployment.yml
 
       # - name: Update image tag in deployment.yml
