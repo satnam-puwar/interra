@@ -69,9 +69,12 @@ jobs:
     env:
       DEPLOY_REPO: intterra-io/horizon-k8s
       DEPLOY_BRANCH: dev
-      SERVICE_NAME: platform-identity
+      SERVICE_NAME: platform-identity 
+      AKS_SERVICE_NAME: identity-svc
+      AKS_DEPLOYMENT: identity-deployment         
       NAMESPACE: identity-dev
       ACR_NAME: ${{ secrets.ACR_NAME_IDENTITY }}
+      TAG: ${{ needs.build-identity.outputs.image_tag }}   
     steps:
       - name: Checkout Kubernetes repo
         uses: actions/checkout@v4
@@ -80,27 +83,15 @@ jobs:
           ref: ${{ env.DEPLOY_BRANCH }}
           token: ${{ secrets.GH_PAT }}
 
-      - name: Install yq
-        run: |
-          sudo wget -qO /usr/local/bin/yq \
-            https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
-          sudo chmod +x /usr/local/bin/yq
+      - name: Setup yq
+        uses: mikefarah/yq@v4
 
       - name: Update image with yq
-        env:
-          TAG: ${{ needs.build-identity.outputs.image_tag }}
         run: |
           yq -i '
-            (.spec.template.spec.containers[] |
-            select(.name == env(SERVICE_NAME)).image) =
-            env(ACR_NAME) + ":" + env(TAG)
+            (.spec.template.spec.containers[] | select(.name == strenv(AKS_SERVICE_NAME)).image) =
+            strenv(ACR_NAME) + ":" + strenv(TAG)
           ' platform-identity/deployment.yml
-
-      # - name: Update image tag in deployment.yml
-      #   env:
-      #     TAG: ${{ needs.build-identity.outputs.image_tag }}
-      #   run: |
-      #     sed -i "s|\(image: ${{ env.ACR_NAME }}:\).*|\1${TAG}|" platform-identity/deployment.yml
 
       - name: Azure Login
         uses: azure/login@v1
@@ -119,5 +110,5 @@ jobs:
 
       - name: Deploy to AKS
         run: |
-          kubectl apply -f ./${{ env.SERVICE_NAME }}/deployment.yml -n ${{ env.NAMESPACE }}
-          kubectl rollout status deployment/${{ env.SERVICE_NAME }} -n ${{ env.NAMESPACE }}
+          kubectl apply -f ./${{ SERVICE_NAME }}/deployment.yml -n ${{ env.NAMESPACE }}
+          kubectl rollout status deployment/${{ env.AKS_DEPLOYMENT }} -n ${{ env.NAMESPACE }}
