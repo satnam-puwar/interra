@@ -79,12 +79,28 @@ jobs:
           repository: ${{ env.DEPLOY_REPO }}
           ref: ${{ env.DEPLOY_BRANCH }}
           token: ${{ secrets.GH_PAT }}
+          
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq \
+            https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
 
-      - name: Update image tag in deployment.yml
+      - name: Update image with yq
         env:
           TAG: ${{ needs.build-identity.outputs.image_tag }}
         run: |
-          sed -i "s|\(image: ${{ env.ACR_NAME }}:\).*|\1${TAG}|" platform-identity/deployment.yml
+          yq -i '
+            (.spec.template.spec.containers[] |
+             select(.name == env.SERVICE_NAME).image) =
+             env.ACR_NAME + ":" + env.TAG
+          ' platform-identity/deployment.yml
+
+      # - name: Update image tag in deployment.yml
+      #   env:
+      #     TAG: ${{ needs.build-identity.outputs.image_tag }}
+      #   run: |
+      #     sed -i "s|\(image: ${{ env.ACR_NAME }}:\).*|\1${TAG}|" platform-identity/deployment.yml
 
       - name: Azure Login
         uses: azure/login@v1
