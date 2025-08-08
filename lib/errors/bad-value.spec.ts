@@ -1,0 +1,11 @@
+import { describe, it, expect } from 'vitest';
+import { BadValueError } from './bad-value';
+
+describe('BadValueError', () => {
+  it('should be instance of Error', () => {
+    const err = new BadValueError('Bad value');
+    expect(err).toBeInstanceOf(Error);
+    expect(err.name).toBe('BadValueError');
+    expect(err.message).toBe('Bad value');
+  });
+});

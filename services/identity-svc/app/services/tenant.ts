@@ -100,6 +100,8 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
+
+    // TODO: Arup Replace this once we have a way to assign default admin roles without hard coding -> important
     const adminRoles = await this.roleRepository.getRolesByNames(
       ['User Admin', 'Role Admin', 'Tenant Admin'],
       savedTenant.id
@@ -109,7 +111,6 @@ export class TenantService implements ITenantService {
     if (adminRoles === undefined || adminRoles.length === 0) {
       throw new Error('Required admin roles not found for tenant');
     }
-
     // TODO: add administrative roles to the user
     const adminUser = User.create(
       {

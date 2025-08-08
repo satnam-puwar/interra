@@ -59,7 +59,6 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
   return {
     getById: vi.fn(),
     getByName: vi.fn(),
-    getAdminRolesByTenant: vi.fn(),
     getRolesByNames: vi.fn(),
   };
 }

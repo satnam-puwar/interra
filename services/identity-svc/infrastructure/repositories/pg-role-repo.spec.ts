@@ -285,56 +285,6 @@ describe('PgRoleRepo', async () => {
       }
     });
 
-    it('should return all three admin roles for tenant', async () => {
-      const adminRoles = await roleRepo.getAdminRolesByTenant(tenantId);
 
-      expect(adminRoles).toHaveLength(3);
-      expect(adminRoles.map(r => r.attributes.name)).toEqual(
-        expect.arrayContaining(['User Admin', 'Role Admin', 'Tenant Admin'])
-      );
-    });
-
-    it('should not return non-admin roles', async () => {
-      const adminRoles = await roleRepo.getAdminRolesByTenant(tenantId);
-
-      expect(adminRoles.map(r => r.attributes.name)).not.toContain('Other Admin');
-    });
-
-    it('should return empty array when no admin roles exist for tenant', async () => {
-      const differentTenantId = new UUID();
-
-      await db.insertInto('identity.tenants')
-        .values({
-          id: differentTenantId.attributes.value,
-          name: 'Tenant Without Admin Roles',
-          contactEmail: 'noadmin@example.com',
-          contactNumber: null,
-          address: null,
-          isActive: true,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
-        })
-        .execute();
-
-      const adminRoles = await roleRepo.getAdminRolesByTenant(differentTenantId);
-
-      expect(adminRoles).toHaveLength(0);
-    });
-
-    it('should not return admin roles when they are inactive', async () => {
-      // Deactivate one of the admin roles
-      await db.updateTable('identity.roles')
-        .set({ isActive: false })
-        .where('name', '=', 'User Admin')
-        .execute();
-
-      const adminRoles = await roleRepo.getAdminRolesByTenant(tenantId);
-
-      expect(adminRoles).toHaveLength(2);
-      expect(adminRoles.map(r => r.attributes.name)).toEqual(
-        expect.arrayContaining(['Role Admin', 'Tenant Admin'])
-      );
-      expect(adminRoles.map(r => r.attributes.name)).not.toContain('User Admin');
-    });
   });
 });

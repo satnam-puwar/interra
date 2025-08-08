@@ -8,7 +8,7 @@ function reconstructRole(roleData: {
   id: string;
   name: string;
   description: string | null;
-  moduleId: string | null;
+  moduleId: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -19,7 +19,7 @@ function reconstructRole(roleData: {
     {
       name: roleData.name,
       description: roleData.description,
-      moduleId: new UUID(roleData.moduleId ?? ''),
+      moduleId: new UUID(roleData.moduleId),
       isActive: roleData.isActive,
     },
     {
@@ -83,8 +83,5 @@ export class PgRoleRepo implements IRoleRepository {
     return roles.map(reconstructRole);
   }
 
-  async getAdminRolesByTenant(tenantId: UUID): Promise<Role[]> {
-    return this.getRolesByNames(['User Admin', 'Role Admin', 'Tenant Admin'], tenantId);
-  }
 
 }
