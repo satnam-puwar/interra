@@ -30,7 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: identity-svc
-      DOCKERFILE: Dockerfile.identity-dev
+      DOCKERFILE: Dockerfile.identity
+      IMAGE_NAME: horizon-platform
     outputs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
@@ -48,7 +49,7 @@ jobs:
             }
 
       - name: ACR Login
-        run: az acr login --name ${{ secrets.ACR_NAME_IDENTITY }}
+        run: az acr login --name ${{ secrets.ACR_IDENTITY_SHORT_PATH }}
 
       - name: Set image tag
         id: set_tag
@@ -58,7 +59,7 @@ jobs:
 
       - name: Build & Push Docker image
         run: |
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}:${{ steps.set_tag.outputs.tag }}
+          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
           docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} -t $IMAGE .
           docker push $IMAGE
 
@@ -74,6 +75,7 @@ jobs:
       AKS_DEPLOYMENT: identity-deployment         
       NAMESPACE: identity-dev
       ACR_NAME: ${{ secrets.ACR_NAME_IDENTITY }}
+      IMAGE_NAME: horizon-platform
       TAG: ${{ needs.build-identity.outputs.image_tag }}   
     steps:
       - name: Checkout Kubernetes repo
@@ -90,7 +92,7 @@ jobs:
         run: |
           yq -i '
             (.spec.template.spec.containers[] | select(.name == strenv(AKS_SERVICE_NAME)).image) =
-            strenv(ACR_NAME) + ":" + strenv(TAG)
+            strenv(ACR_NAME) + "/" + strenv(IMAGE_NAME) + ":" + strenv(TAG)
           ' platform-identity/deployment.yml
 
       - name: Azure Login

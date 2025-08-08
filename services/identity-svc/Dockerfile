@@ -15,7 +15,8 @@ FROM node:22-alpine AS production
 
 WORKDIR /app
 
-# Copy built files from builder
+# Copy built files from builder###
+
 COPY --from=builder /app/dist ./
 
 # Create a non-root user and use it
@@ -25,5 +26,4 @@ USER appuser
 ENV NODE_ENV=production
 EXPOSE 3000
 
-# added hash to check the folder change detection#
 CMD ["node", "/app/core-api.cjs"]
