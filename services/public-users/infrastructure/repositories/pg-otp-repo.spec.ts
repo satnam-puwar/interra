@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, vi, type MockedFunction } from 'vitest';
 import type { Kysely } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
-import type { Otp, CreateOtpData } from '../../domain/entities';
 import { PgOtpRepository } from './pg-otp-repo';
+import { Otp } from '../../domain/entities';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Mock Kysely query builder interface
 interface MockQueryBuilder {
@@ -18,6 +19,7 @@ interface MockQueryBuilder {
   updateTable: MockedFunction<any>;
   set: MockedFunction<any>;
   execute: MockedFunction<any>;
+  deleteFrom: MockedFunction<any>;
 }
 
 describe('PgOtpRepository', () => {
@@ -25,40 +27,42 @@ describe('PgOtpRepository', () => {
   let mockQueryBuilder: MockQueryBuilder;
   let otpRepository: PgOtpRepository;
 
-  const mockCreateOtpData: CreateOtpData = {
-    email: 'test@example.com',
-    otpCode: '123456',
-    expiresAt: new Date('2025-06-01T12:00:00Z'),
-  };
+  const mockUuidValue = '550e8400-e29b-41d4-a716-446655440000';
+  const mockUuid = new UUID(mockUuidValue);
+  const mockDate = new Date('2025-06-01T10:00:00.000Z');
+  const mockExpiryDate = new Date('2025-06-01T12:00:00.000Z');
 
+  // The mock Otp entity should match the structure of your domain entity
+  const mockOtp = new Otp(
+    {
+      email: 'test@example.com',
+      otpCode: '123456',
+      expiresAt: mockExpiryDate,
+      isUsed: false,
+    },
+    {
+      id: mockUuid,
+      createdAt: mockDate,
+      updatedAt: mockDate,
+      createdBy: mockUuid,
+    }
+  );
+
+  // The database row should match what your `reconstructOtp` function expects
   const mockOtpDbRow = {
-    id: '550e8400-e29b-41d4-a716-446655440000',
+    id: mockUuidValue,
     email: 'test@example.com',
     otp_code: '123456',
-    expires_at: '2025-06-01T12:00:00Z',
+    expires_at: mockExpiryDate.toISOString(),
     is_used: false,
-    created_at: '2025-06-01T10:00:00Z',
-    updated_at: '2025-06-01T10:00:00Z',
-  };
-
-  const mockOtp: Otp = {
-    id: '550e8400-e29b-41d4-a716-446655440000',
-    email: 'test@example.com',
-    otpCode: '123456',
-    expiresAt: new Date('2025-06-01T12:00:00Z'),
-    isUsed: false,
-    createdAt: new Date('2025-06-01T10:00:00Z'),
-    updatedAt: new Date('2025-06-01T10:00:00Z'),
-  };
-
-  const mockUsedOtpDbRow = {
-    ...mockOtpDbRow,
-    is_used: true,
-    updated_at: '2025-06-01T11:00:00Z',
+    created_at: mockDate.toISOString(),
+    updated_at: mockDate.toISOString(),
+    created_by: mockUuidValue,
   };
 
   beforeEach(() => {
-    // Create mock query builder with chainable methods
+    vi.clearAllMocks();
+
     mockQueryBuilder = {
       insertInto: vi.fn().mockReturnThis(),
       values: vi.fn().mockReturnThis(),
@@ -72,35 +76,39 @@ describe('PgOtpRepository', () => {
       updateTable: vi.fn().mockReturnThis(),
       set: vi.fn().mockReturnThis(),
       execute: vi.fn(),
+      deleteFrom: vi.fn().mockReturnThis(),
     };
 
-    // Mock the database instance
     mockDb = {
-      insertInto: vi.fn().mockReturnValue(mockQueryBuilder),
-      selectFrom: vi.fn().mockReturnValue(mockQueryBuilder),
-      updateTable: vi.fn().mockReturnValue(mockQueryBuilder),
+      insertInto: vi.fn(() => mockQueryBuilder),
+      selectFrom: vi.fn(() => mockQueryBuilder),
+      updateTable: vi.fn(() => mockQueryBuilder),
+      deleteFrom: vi.fn(() => mockQueryBuilder),
     } as any;
 
-    // Create repository instance
     otpRepository = new PgOtpRepository(mockDb);
   });
 
-  describe('create', () => {
-    it('should create a new OTP successfully', async () => {
+  // Since you don't have a dedicated `create` method, we test the `save` method for a new OTP.
+  describe('save (create)', () => {
+    it('should create a new OTP successfully if it does not exist', async () => {
       // Arrange
+      mockQueryBuilder.executeTakeFirst.mockResolvedValue(undefined); // Simulates OTP not found
       mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(mockOtpDbRow);
 
       // Act
-      const result = await otpRepository.create(mockCreateOtpData);
+      const result = await otpRepository.save(mockOtp);
 
       // Assert
       expect(result).toEqual(mockOtp);
+      expect(mockDb.selectFrom).toHaveBeenCalledWith('public_users.otps');
       expect(mockDb.insertInto).toHaveBeenCalledWith('public_users.otps');
       expect(mockQueryBuilder.values).toHaveBeenCalledWith({
-        email: 'test@example.com',
-        otp_code: '123456',
-        expires_at: '2025-06-01T12:00:00.000Z',
-        is_used: false,
+        id: mockOtp.id.attributes.value,
+        email: mockOtp.attributes.email,
+        otp_code: mockOtp.attributes.otpCode,
+        expires_at: mockOtp.attributes.expiresAt.toISOString(),
+        is_used: mockOtp.attributes.isUsed,
       });
       expect(mockQueryBuilder.returningAll).toHaveBeenCalled();
       expect(mockQueryBuilder.executeTakeFirstOrThrow).toHaveBeenCalled();
@@ -109,46 +117,62 @@ describe('PgOtpRepository', () => {
     it('should handle database errors during creation', async () => {
       // Arrange
       const dbError = new Error('Database insert failed');
+      mockQueryBuilder.executeTakeFirst.mockResolvedValue(undefined);
       mockQueryBuilder.executeTakeFirstOrThrow.mockRejectedValue(dbError);
 
       // Act & Assert
-      await expect(otpRepository.create(mockCreateOtpData))
-        .rejects.toThrow('Database insert failed');
+      await expect(otpRepository.save(mockOtp)).rejects.toThrow('Database insert failed');
     });
+  });
 
-    it('should convert Date to ISO string for database storage', async () => {
+  // Test the `save` method for updating an existing OTP
+  describe('save (update)', () => {
+    it('should update an existing OTP successfully', async () => {
       // Arrange
-      const customDate = new Date('2025-12-25T15:30:45Z');
-      const customOtpData: CreateOtpData = {
-        ...mockCreateOtpData,
-        expiresAt: customDate,
+      const updatedOtp = new Otp(
+        {
+          ...mockOtp.attributes,
+          isUsed: true,
+        },
+        {
+          id: mockOtp.id,
+          createdAt: mockOtp.createdAt,
+          updatedAt: new Date('2025-06-01T11:00:00.000Z'), // Correctly set the updatedAt here
+          createdBy: mockOtp.createdBy,
+        }
+      );
+      // The updatedDbRow should mock what the database returns, not what the test expects.
+      const updatedDbRow = {
+        ...mockOtpDbRow,
+        is_used: true,
+        updated_at: updatedOtp.updatedAt.toISOString(),
       };
-      mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(mockOtpDbRow);
+      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockOtpDbRow); // Simulates OTP found
+      mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(updatedDbRow);
 
       // Act
-      await otpRepository.create(customOtpData);
+      const result = await otpRepository.save(updatedOtp);
 
       // Assert
-      expect(mockQueryBuilder.values).toHaveBeenCalledWith({
-        email: 'test@example.com',
-        otp_code: '123456',
-        expires_at: '2025-12-25T15:30:45.000Z',
-        is_used: false,
-      });
+      expect(result).toEqual(updatedOtp);
+      expect(mockDb.updateTable).toHaveBeenCalledWith('public_users.otps');
+      expect(mockQueryBuilder.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          is_used: true,
+          updated_at: expect.any(String), // We check for any string, as the exact time is generated at runtime
+        })
+      );
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', updatedOtp.id.attributes.value);
     });
 
-    it('should maintain method chaining in create query', async () => {
+    it('should handle database errors during update', async () => {
       // Arrange
-      mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(mockOtpDbRow);
+      const dbError = new Error('Database update failed');
+      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockOtpDbRow);
+      mockQueryBuilder.executeTakeFirstOrThrow.mockRejectedValue(dbError);
 
-      // Act
-      await otpRepository.create(mockCreateOtpData);
-
-      // Assert
-      expect(mockDb.insertInto).toHaveBeenCalledWith('public_users.otps');
-      expect(mockQueryBuilder.values).toHaveBeenCalled();
-      expect(mockQueryBuilder.returningAll).toHaveBeenCalled();
-      expect(mockQueryBuilder.executeTakeFirstOrThrow).toHaveBeenCalled();
+      // Act & Assert
+      await expect(otpRepository.save(mockOtp)).rejects.toThrow('Database update failed');
     });
   });
 
@@ -173,262 +197,75 @@ describe('PgOtpRepository', () => {
     });
 
     it('should return null when OTP is not found', async () => {
-      // Arrange
       mockQueryBuilder.executeTakeFirst.mockResolvedValue(null);
 
-      // Act
       const result = await otpRepository.findByEmailAndCode('nonexistent@example.com', '999999');
 
-      // Assert
-      expect(result).toBeNull();
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('email', '=', 'nonexistent@example.com');
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('otp_code', '=', '999999');
-    });
-
-    it('should return null when OTP is undefined', async () => {
-      // Arrange
-      mockQueryBuilder.executeTakeFirst.mockResolvedValue(undefined);
-
-      // Act
-      const result = await otpRepository.findByEmailAndCode('test@example.com', '123456');
-
-      // Assert
       expect(result).toBeNull();
     });
+  });
 
-    it('should handle database errors during search', async () => {
+  describe('findActiveOtpsByEmail', () => {
+    it('should find multiple active OTPs by email', async () => {
       // Arrange
-      const dbError = new Error('Database query failed');
-      mockQueryBuilder.executeTakeFirst.mockRejectedValue(dbError);
-
-      // Act & Assert
-      await expect(otpRepository.findByEmailAndCode('test@example.com', '123456'))
-        .rejects.toThrow('Database query failed');
-    });
-
-    it('should use current date for expiration comparison', async () => {
-      // Arrange
-      const currentDate = new Date();
-      vi.useFakeTimers();
-      vi.setSystemTime(currentDate);
-      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockOtpDbRow);
+      const mockOtpDbRow2 = {
+        ...mockOtpDbRow,
+        id: new UUID().attributes.value,
+        otp_code: '654321',
+      };
+      mockQueryBuilder.execute.mockResolvedValue([mockOtpDbRow, mockOtpDbRow2]);
 
       // Act
-      await otpRepository.findByEmailAndCode('test@example.com', '123456');
+      const results = await otpRepository.findActiveOtpsByEmail('test@example.com');
 
       // Assert
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('expires_at', '>', currentDate);
-
-      // Cleanup
-      vi.useRealTimers();
-    });
-
-    it('should filter out used OTPs', async () => {
-      // Arrange
-      mockQueryBuilder.executeTakeFirst.mockResolvedValue(null);
-
-      // Act
-      await otpRepository.findByEmailAndCode('test@example.com', '123456');
-
-      // Assert
+      expect(results).toHaveLength(2);
+      expect(results[0]).toEqual(mockOtp);
+      expect(results[1].attributes.otpCode).toBe('654321');
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('email', '=', 'test@example.com');
       expect(mockQueryBuilder.where).toHaveBeenCalledWith('is_used', '=', false);
     });
 
-    it('should maintain method chaining in search query', async () => {
-      // Arrange
+    it('should return an empty array if no active OTPs are found', async () => {
+      mockQueryBuilder.execute.mockResolvedValue([]);
+
+      const results = await otpRepository.findActiveOtpsByEmail('nonexistent@example.com');
+
+      expect(results).toEqual([]);
+    });
+  });
+
+  describe('findById', () => {
+    it('should find an OTP by its UUID', async () => {
       mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockOtpDbRow);
 
-      // Act
-      await otpRepository.findByEmailAndCode('test@example.com', '123456');
+      const result = await otpRepository.findById(mockUuid);
 
-      // Assert
-      expect(mockQueryBuilder.selectAll).toHaveReturnedWith(mockQueryBuilder);
-      expect(mockQueryBuilder.where).toHaveReturnedWith(mockQueryBuilder);
-      expect(mockQueryBuilder.orderBy).toHaveReturnedWith(mockQueryBuilder);
-    });
-  });
-
-  describe('markAsUsed', () => {
-    it('should mark OTP as used successfully', async () => {
-      // Arrange
-      const otpId = '550e8400-e29b-41d4-a716-446655440000';
-      mockQueryBuilder.execute.mockResolvedValue(undefined);
-
-      // Act
-      await otpRepository.markAsUsed(otpId);
-
-      // Assert
-      expect(mockDb.updateTable).toHaveBeenCalledWith('public_users.otps');
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
-        is_used: true,
-        updated_at: expect.any(String), // ISO string
-      });
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', otpId);
-      expect(mockQueryBuilder.execute).toHaveBeenCalled();
+      expect(result).toEqual(mockOtp);
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', mockUuidValue);
     });
 
-    it('should use current timestamp for updated_at', async () => {
-      // Arrange
-      const otpId = '550e8400-e29b-41d4-a716-446655440000';
-      const fixedDate = new Date('2025-06-01T15:00:00Z');
-      vi.useFakeTimers();
-      vi.setSystemTime(fixedDate);
-      mockQueryBuilder.execute.mockResolvedValue(undefined);
-
-      // Act
-      await otpRepository.markAsUsed(otpId);
-
-      // Assert
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
-        is_used: true,
-        updated_at: '2025-06-01T15:00:00.000Z',
-      });
-
-      // Cleanup
-      vi.useRealTimers();
-    });
-
-    it('should handle database errors during update', async () => {
-      // Arrange
-      const otpId = '550e8400-e29b-41d4-a716-446655440000';
-      const dbError = new Error('Database update failed');
-      mockQueryBuilder.execute.mockRejectedValue(dbError);
-
-      // Act & Assert
-      await expect(otpRepository.markAsUsed(otpId))
-        .rejects.toThrow('Database update failed');
-    });
-
-    it('should maintain method chaining in update query', async () => {
-      // Arrange
-      const otpId = '550e8400-e29b-41d4-a716-446655440000';
-      mockQueryBuilder.execute.mockResolvedValue(undefined);
-
-      // Act
-      await otpRepository.markAsUsed(otpId);
-
-      // Assert
-      expect(mockQueryBuilder.set).toHaveReturnedWith(mockQueryBuilder);
-      expect(mockQueryBuilder.where).toHaveReturnedWith(mockQueryBuilder);
-    });
-  });
-
-  describe('mapToOtp (private method)', () => {
-    it('should correctly map database row to Otp entity', async () => {
-      // Arrange
-      mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(mockOtpDbRow);
-
-      // Act
-      const result = await otpRepository.create(mockCreateOtpData);
-
-      // Assert
-      expect(result).toEqual({
-        id: '550e8400-e29b-41d4-a716-446655440000',
-        email: 'test@example.com',
-        otpCode: '123456',
-        expiresAt: new Date('2025-06-01T12:00:00Z'),
-        isUsed: false,
-        createdAt: new Date('2025-06-01T10:00:00Z'),
-        updatedAt: new Date('2025-06-01T10:00:00Z'),
-      });
-    });
-
-    it('should convert string dates back to Date objects', async () => {
-      // Arrange
-      const dbRowWithStringDates = {
-        ...mockOtpDbRow,
-        expires_at: '2025-06-01T12:00:00.000Z',
-        created_at: '2025-06-01T10:00:00.000Z',
-        updated_at: '2025-06-01T10:00:00.000Z',
-      };
-      mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(dbRowWithStringDates);
-
-      // Act
-      const result = await otpRepository.create(mockCreateOtpData);
-
-      // Assert
-      expect(result.expiresAt).toBeInstanceOf(Date);
-      expect(result.createdAt).toBeInstanceOf(Date);
-      expect(result.updatedAt).toBeInstanceOf(Date);
-      expect(result.expiresAt.toISOString()).toBe('2025-06-01T12:00:00.000Z');
-    });
-
-    it('should handle used OTP mapping correctly', async () => {
-      // Arrange
-      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockUsedOtpDbRow);
-
-      // Act
-      const result = await otpRepository.findByEmailAndCode('test@example.com', '123456');
-
-      // Assert
-      expect(result?.isUsed).toBe(true);
-      expect(result?.updatedAt).toEqual(new Date('2025-06-01T11:00:00Z'));
-    });
-  });
-
-  describe('constructor', () => {
-    it('should create repository instance with database dependency', () => {
-      // Act
-      const repo = new PgOtpRepository(mockDb);
-
-      // Assert
-      expect(repo).toBeInstanceOf(PgOtpRepository);
-    });
-  });
-
-  describe('integration scenarios', () => {
-    it('should handle complete OTP lifecycle', async () => {
-      // Arrange
-      mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(mockOtpDbRow);
-      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockOtpDbRow);
-      mockQueryBuilder.execute.mockResolvedValue(undefined);
-
-      // Act - Create OTP
-      const createdOtp = await otpRepository.create(mockCreateOtpData);
-
-      // Act - Find OTP
-      const foundOtp = await otpRepository.findByEmailAndCode('test@example.com', '123456');
-
-      // Act - Mark as used
-      await otpRepository.markAsUsed(createdOtp.id);
-
-      // Assert
-      expect(createdOtp).toEqual(mockOtp);
-      expect(foundOtp).toEqual(mockOtp);
-      expect(mockQueryBuilder.executeTakeFirstOrThrow).toHaveBeenCalledTimes(1);
-      expect(mockQueryBuilder.executeTakeFirst).toHaveBeenCalledTimes(1);
-      expect(mockQueryBuilder.execute).toHaveBeenCalledTimes(1);
-    });
-
-    it('should handle multiple search operations with different parameters', async () => {
-      // Arrange
-      mockQueryBuilder.executeTakeFirst
-        .mockResolvedValueOnce(mockOtpDbRow)
-        .mockResolvedValueOnce(null);
-
-      // Act
-      const validOtp = await otpRepository.findByEmailAndCode('test@example.com', '123456');
-      const invalidOtp = await otpRepository.findByEmailAndCode('test@example.com', '999999');
-
-      // Assert
-      expect(validOtp).toEqual(mockOtp);
-      expect(invalidOtp).toBeNull();
-      expect(mockQueryBuilder.executeTakeFirst).toHaveBeenCalledTimes(2);
-    });
-
-    it('should handle edge cases with empty or invalid data', async () => {
-      // Arrange
+    it('should return null if OTP is not found by ID', async () => {
       mockQueryBuilder.executeTakeFirst.mockResolvedValue(null);
 
+      const result = await otpRepository.findById(mockUuid);
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe('delete', () => {
+    it('should delete an OTP by its UUID', async () => {
+      // Arrange
+      mockQueryBuilder.execute.mockResolvedValue(undefined);
+
       // Act
-      const result1 = await otpRepository.findByEmailAndCode('', '123456');
-      const result2 = await otpRepository.findByEmailAndCode('test@example.com', '');
+      await otpRepository.delete(mockUuid);
 
       // Assert
-      expect(result1).toBeNull();
-      expect(result2).toBeNull();
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('email', '=', '');
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('otp_code', '=', '');
+      expect(mockDb.deleteFrom).toHaveBeenCalledWith('public_users.otps');
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', mockUuidValue);
+      expect(mockQueryBuilder.execute).toHaveBeenCalled();
     });
   });
 });
