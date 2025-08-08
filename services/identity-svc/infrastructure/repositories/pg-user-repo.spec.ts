@@ -9,7 +9,6 @@ import { Role } from '@domain/entities';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from './pg-user-repo';
 import { CamelCasePlugin } from 'kysely';
-import { NotFoundError } from '@intterra/errors';
 
 const systemUserId = new UUID();
 const authId = new UUID();
@@ -390,7 +389,7 @@ describe('PgUserRepo', async () => {
     });
   });
 
-  
+
 
   describe('edge cases and error handling', () => {
     it('should handle user with empty roles array', async () => {
