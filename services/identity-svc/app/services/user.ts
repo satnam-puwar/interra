@@ -6,12 +6,15 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { CreateUserPayload, UpdateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
+// import type { IRoleRepository } from '@domain/interfaces/role-repo';
 
 export class UserService implements IUserService {
-  private readonly roleRepository: IRoleRepository;
-  constructor(private readonly userRepo: IUserRepository, roleRepo: IRoleRepository) {
-    this.roleRepository = roleRepo;
+  // private readonly roleRepository: IRoleRepository;
+  constructor(private readonly userRepo: IUserRepository,
+    //  roleRepo: IRoleRepository
+
+  ) {
+    // this.roleRepository = roleRepo;
   }
 
   async createUser(payload: CreateUserPayload): Promise<User> {
@@ -86,17 +89,17 @@ export class UserService implements IUserService {
     return this.userRepo.save(existingUser);
   }
 
-  //  assign role to existing user
-  async assignRoleToUser(userId: string, roleName: string, actorId: string): Promise<User> {
+  //  assign role to existing user will so in next task
+  // async assignRoleToUser(userId: string, roleName: string, actorId: string): Promise<User> {
 
-    const user = await this.userRepo.getById(new UUID(userId));
-    if (!user) throw new NotFoundError(`User with ID ${userId} not found`);
-    const role = await this.roleRepository.getByName(roleName);
-    if (!role) throw new NotFoundError(`Role '${roleName}' not found`);
+  //   const user = await this.userRepo.getById(new UUID(userId));
+  //   if (!user) throw new NotFoundError(`User with ID ${userId} not found`);
+  //   const role = await this.roleRepository.getByName(roleName);
+  //   if (!role) throw new NotFoundError(`Role '${roleName}' not found`);
 
-    user.assignRole(role);
-    user.updatedBy = new UUID(actorId);
+  //   user.assignRole(role);
+  //   user.updatedBy = new UUID(actorId);
 
-    return this.userRepo.save(user);
-  }
+  //   return this.userRepo.save(user);
+  // }
 }
