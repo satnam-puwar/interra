@@ -90,12 +90,13 @@ export class OtpService implements IOtpService {
     const otpRecord = await this.otpRepo.findByEmailAndCode(email, otpCode);
     console.log('OTP Record:', otpRecord);
 
-    if (!otpRecord?.isValid()) {
+    if (!otpRecord || otpRecord.isValid() !== true) {
       return {
         accessToken: '',
         isValid: false
       };
     }
+
 
     // USE domain method to mark as used
     otpRecord.markAsUsed();

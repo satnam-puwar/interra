@@ -9,27 +9,30 @@ function reconstructOtp(otpData: any): Otp {
   console.log('Reconstructing OTP from data:', otpData);
 
   // Ensure all required values are properly defined
-  if (!otpData || typeof otpData !== 'object') {
+  if (otpData == null || typeof otpData !== 'object') {
     throw new Error('Invalid OTP data received from database');
   }
 
+
   // Handle both camelCase and snake_case field names (depending on what the database/ORM returns)
-  const otpCode = otpData.otpCode || otpData.otp_code;
+  const otpCode = otpData.otpCode ?? otpData.otp_code;
   const isUsed = otpData.isUsed !== undefined ? otpData.isUsed : otpData.is_used;
-  const expiresAt = otpData.expiresAt || otpData.expires_at;
-  const createdAt = otpData.createdAt || otpData.created_at;
-  const updatedAt = otpData.updatedAt || otpData.updated_at;
+  const expiresAt = otpData.expiresAt ?? otpData.expires_at;
+  const createdAt = otpData.createdAt ?? otpData.created_at;
+  const updatedAt = otpData.updatedAt ?? otpData.updated_at;
 
   // Validate required fields
-  if (!otpCode) {
+  if (otpCode == null) {
     throw new Error(`Missing otpCode/otp_code in database result: ${JSON.stringify(otpData)}`);
   }
+
   if (isUsed === undefined || isUsed === null) {
     throw new Error(`Missing isUsed/is_used in database result: ${JSON.stringify(otpData)}`);
   }
-  if (!expiresAt) {
+  if (expiresAt == null) {
     throw new Error(`Missing expiresAt/expires_at in database result: ${JSON.stringify(otpData)}`);
   }
+
 
   return new Otp(
     {
@@ -40,9 +43,9 @@ function reconstructOtp(otpData: any): Otp {
     },
     {
       id: new UUID(otpData.id),
-      createdAt: new Date(createdAt || new Date()),
-      updatedAt: new Date(updatedAt || new Date()),
-      createdBy: new UUID(otpData.created_by || otpData.createdBy || otpData.id), // Handle multiple possible field names
+      createdAt: new Date(createdAt ?? new Date()),
+      updatedAt: new Date(updatedAt ?? new Date()),
+      createdBy: new UUID(otpData.created_by ?? otpData.createdBy ?? otpData.id),
     }
   );
 }

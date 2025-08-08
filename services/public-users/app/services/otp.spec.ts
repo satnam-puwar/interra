@@ -32,7 +32,7 @@ const mockOtpRecord = {
   otpCode: '123456',
   expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   isUsed: false,
-  isValid: () => true,
+  isValid: (): boolean => true,
   markAsUsed: vi.fn()
 };
 
@@ -42,7 +42,12 @@ const mockTokens: Tokens = {
 };
 
 // Mock dependencies
-function mockDependencies() {
+function mockDependencies(): {
+  otpRepo: MockedObject<OtpRepository>;
+  emailService: MockedObject<IEmailService>;
+  userRepo: MockedObject<UserRepository>;
+  redisClient: MockedObject<ReturnType<typeof createClient>>;
+} {
   return {
     otpRepo: {
       save: vi.fn(),
@@ -62,6 +67,7 @@ function mockDependencies() {
     } as MockedObject<ReturnType<typeof createClient>>
   };
 }
+
 
 describe('OtpService', () => {
   let dependencies: ReturnType<typeof mockDependencies>;

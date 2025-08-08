@@ -123,13 +123,14 @@ export class User extends Entity<UserAttributes> {
     }
 
     // Validate picture URL if provided
-    if (attributes.picture && attributes.picture.trim().length > 0) {
+    if (typeof attributes.picture === 'string' && attributes.picture.trim().length > 0) {
       try {
         new URL(attributes.picture);
       } catch {
         throw new Error('Invalid picture URL format');
       }
     }
+
 
     return new User(
       {
@@ -140,7 +141,7 @@ export class User extends Entity<UserAttributes> {
         lastName: attributes.lastName.trim(),
         isActive: attributes.isActive ?? true,
         lastLoginAt: attributes.lastLoginAt ?? null,
-        picture: attributes.picture?.trim() || null,
+        picture: attributes.picture?.trim() ?? null,
       },
       {
         createdBy,

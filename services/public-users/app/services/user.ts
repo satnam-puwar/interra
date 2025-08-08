@@ -177,9 +177,11 @@ export class UserService implements IUserService {
     );
 
     // Store refresh token in Redis with longer expiry
-    if (!user.id) {
+    if (user.id == null ?? user.id.attributes.value === '') {
       throw new Error('User ID is required');
     }
+
+
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
       user.id.attributes.value, // Store UUID value as string

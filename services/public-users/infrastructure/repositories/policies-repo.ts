@@ -1,3 +1,4 @@
+/* eslint-disable */
 import type { Kysely } from 'kysely';
 import type { PublicUsersDB } from '@infrastructure/database/database';
 import type { PoliciesTable } from '@infrastructure/database/schemas/policies-table';

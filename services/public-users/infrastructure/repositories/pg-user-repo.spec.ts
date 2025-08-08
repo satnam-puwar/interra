@@ -21,8 +21,8 @@ type TestUserData = {
 };
 
 // Mock the domain entities and value objects
-vi.mock('@domain/entities', () => {
-  const actual = vi.importActual('@domain/entities');
+vi.mock('@domain/entities', async () => {
+  const actual = await vi.importActual('@domain/entities');
   return {
     ...actual,
     User: class User {
@@ -43,11 +43,12 @@ vi.mock('@domain/entities', () => {
   };
 });
 
+
 vi.mock('@intterra/shared-domain/value-objects', () => ({
   UUID: class UUID {
     attributes: { value: string };
     constructor(value?: string) {
-      this.attributes = { value: value || 'mock-uuid-' + Math.random() };
+      this.attributes = { value: value ?? 'mock-uuid-' + Math.random() };
     }
   },
 }));
