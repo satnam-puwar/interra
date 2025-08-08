@@ -87,15 +87,15 @@ export class UserService implements IUserService {
   }
 
   //  assign role to existing user
-  async assignRoleToUser(userId: string, roleName: string,): Promise<User> {
+  async assignRoleToUser(userId: string, roleName: string, actorId: string): Promise<User> {
 
     const user = await this.userRepo.getById(new UUID(userId));
-    if (!user) throw new Error('User not found');
-
+    if (!user) throw new NotFoundError(`User with ID ${userId} not found`);
     const role = await this.roleRepository.getByName(roleName);
-    if (!role) throw new Error('Role not found');
+    if (!role) throw new NotFoundError(`Role '${roleName}' not found`);
 
     user.assignRole(role);
+    user.updatedBy = new UUID(actorId);
 
     return this.userRepo.save(user);
   }
