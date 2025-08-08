@@ -18,16 +18,17 @@ export interface TenantPayload {
     firstName: string;
     lastName: string;
   };
-  createdBy: string
+  createdBy: string;
+  updatedBy: string;
 }
 
-export type UpdateTenantPayload = Partial<TenantAttributes>;
+export type UpdateTenantPayload = Partial<TenantAttributes> & { updatedBy: string };
 
 export interface ITenantService {
   createTenant(payload: TenantPayload): Promise<TenantDTO>;
   getTenantById(id: string): Promise<Tenant | null>;
   updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
-  setTenantStatus(id: string, status: boolean): Promise<void>;
+  setTenantStatus(id: string, status: boolean, actorId: string): Promise<void>;
   setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void>;
   getTenantModules(
     tenantId: string

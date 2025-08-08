@@ -48,7 +48,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID()
+      createdBy: new UUID(),
+      updatedBy: new UUID()
     }
   );
 }
@@ -64,12 +65,12 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
 
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
-    add: vi.fn(),
+    save: vi.fn(),
     getById: vi.fn(),
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
-    update: vi.fn(),
+    delete: vi.fn(),
   };
 }
 

@@ -11,6 +11,9 @@ import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgGroupRepo, PgUserRepo } from '@infrastructure/repositories';
 import { GroupService, TenantService, UserService } from '@app/services';
+// import { PgUserRepo } from '@infrastructure/repositories';
+// import { TenantService, UserService } from '@app/services';
+import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -36,6 +39,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
+
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
@@ -62,6 +66,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userRepo = new PgUserRepo(db);
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
+  const roleRepo = new PgRoleRepo(db);
 
   // Create services
   // Initialize the authentication service and user service.
@@ -69,8 +74,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
   const userService = new UserService(userRepo);
-  const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository);
   const groupService = new GroupService(groupRepo);
+  const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
 
 
   // Return configured container

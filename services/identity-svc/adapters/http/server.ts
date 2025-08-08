@@ -9,6 +9,7 @@ import { createIdentityServiceContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
+import healthRoutes from './routes/health';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -73,6 +74,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     }
     return globalAuthMiddleware(request, reply);
   });
+  fastify.register(healthRoutes, { prefix: '/health' });
   fastify.register(oauth2Routes, { prefix: '/oauth2' });
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });
   fastify.register(userRoutes, { prefix: '/users' });

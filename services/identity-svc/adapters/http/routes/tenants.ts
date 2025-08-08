@@ -65,8 +65,11 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     const result = await tenantService.createTenant({
       ...request.body,
-      createdBy: userPayload.userId
+      createdBy: userPayload.userId,
+      updatedBy: userPayload.userId
     });
+
+
 
     return reply.code(200).send(result);
   });
@@ -122,7 +125,8 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     }
   }, async (request, reply) => {
-    await tenantService.setTenantStatus(request.params.id, true);
+    const userPayload = getAuthenticatedUser(request);
+    await tenantService.setTenantStatus(request.params.id, true, userPayload.userId);
     reply.code(204).send();
   });
 
@@ -140,7 +144,8 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     }
   }, async (request, reply) => {
-    await tenantService.setTenantStatus(request.params.id, false);
+    const userPayload = getAuthenticatedUser(request);
+    await tenantService.setTenantStatus(request.params.id, false, userPayload.userId);
     return reply.code(204).send();
   });
 
