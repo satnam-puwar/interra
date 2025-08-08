@@ -25,4 +25,5 @@ USER appuser
 ENV NODE_ENV=production
 EXPOSE 3000
 
+# added hash to check the folder change detection#
 CMD ["node", "/app/core-api.cjs"]
