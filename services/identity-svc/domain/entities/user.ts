@@ -3,6 +3,7 @@
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from './role';
+import { BadValueError, UniqueConstraintViolationError } from '@intterra/errors';
 
 export interface UserAttributes {
   authId: UUID;
@@ -22,16 +23,17 @@ export class User extends Entity<UserAttributes> {
   private static readonly EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
   private static validateEmail(email: string): void {
+
     if (!email || email.trim().length === 0) {
-      throw new Error('Email cannot be empty');
+      throw new BadValueError('Email cannot be empty');
     }
 
     if (email.length > 254) {
-      throw new Error('Email address is too long');
+      throw new BadValueError('Email address is too long');
     }
 
     if (!this.EMAIL_REGEX.test(email)) {
-      throw new Error('Invalid email format');
+      throw new BadValueError('Invalid email format');
     }
   }
 
@@ -41,13 +43,13 @@ export class User extends Entity<UserAttributes> {
     for (const role of roles) {
       const roleIdStr = role.id.attributes.value; // Use the UUID's value property
       if (roleIds.has(roleIdStr)) {
-        throw new Error(`Duplicate role detected: ${role.attributes.name}`);
+        throw new UniqueConstraintViolationError(`Duplicate role detected: ${role.attributes.name}`);
       }
       roleIds.add(roleIdStr);
 
       // Check if role is active
       if (!role.attributes.isActive) {
-        throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
+        throw new BadValueError(`Cannot assign inactive role: ${role.attributes.name}`);
       }
     }
   }
@@ -72,7 +74,7 @@ export class User extends Entity<UserAttributes> {
     this.validateEmail(attributes.email);
 
     if (attributes.firstName.trim().length === 0) {
-      throw new Error('First name cannot be empty');
+      throw new BadValueError('First name cannot be empty');
     }
 
     const user = new User(
@@ -103,29 +105,15 @@ export class User extends Entity<UserAttributes> {
     this._roles = [...roles];
   }
 
-  // assignRoles(roles: Role[]): void {
-
-  //   for (const role of roles) {
-  //     if (this._roles.some(r => r.id.equals(role.id))) {
-  //       throw new Error(`Role ${role.attributes.name} already assigned`);
-  //     }
-
-  //     if (!role.attributes.isActive) {
-  //       throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
-  //     }
-  //   }
-
-  //   this._roles.push(...roles);
-  // }
 
   assignRole(role: Role): void {
     // Business validation
     if (this._roles.some(r => r.id.equals(role.id))) {
-      throw new Error(`Role ${role.attributes.name} already assigned`);
+      throw new UniqueConstraintViolationError(`Role ${role.attributes.name} already assigned`);
     }
 
     if (!role.attributes.isActive) {
-      throw new Error(`Cannot assign inactive role: ${role.attributes.name}`);
+      throw new BadValueError(`Cannot assign inactive role: ${role.attributes.name}`);
     }
 
     this._roles.push(role);

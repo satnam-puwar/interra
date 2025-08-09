@@ -3,7 +3,6 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
 import { Role } from '@domain/entities';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
@@ -202,43 +201,7 @@ export class PgUserRepo implements IUserRepository {
       .execute();
   }
 
-  async addAgencyAdmin(userId: UUID, tenantId: UUID, createdBy: UUID): Promise<void> {
 
-    const roleList = await this._client
-      .selectFrom('identity.roles')
-      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
-      .select([
-        'identity.roles.id as id',
-        'identity.roles.name as name',
-        'identity.roles.description as description',
-      ])
-      .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
-      .where('identity.roles.isActive', '=', true)
-      .where('identity.tenant_modules.isActive', '=', true)
-      .where('identity.roles.name', 'in', ['User Admin', 'Tenant Admin', 'Role Admin'])
-      .execute();
-
-    if (roleList.length === 0) {
-      throw new NotFoundError(`No active roles found for the tenant`);
-    }
-
-    const userRoleValues = roleList.map(role => ({
-      userId: userId.attributes.value,
-      roleId: role.id,
-      isActive: true,
-      createdBy: createdBy.attributes.value,
-      updatedBy: createdBy.attributes.value,
-    }));
-
-    try {
-      await this._client
-        .insertInto('identity.user_roles')
-        .values(userRoleValues)
-        .execute();
-    } catch (error) {
-      throw new Error('Failed to insert user roles', { cause: error });
-    }
-  }
 
   private async reconstructUserData(userData: any): Promise<User> {
     const userRoles = await this._client
@@ -261,14 +224,14 @@ export class PgUserRepo implements IUserRepository {
     const roles = userRoles.map(role => new Role({
       name: role.name,
       description: role.description,
-      moduleId: new UUID(role.moduleId ?? ''),
+      moduleId: new UUID(role.moduleId),
       isActive: true
     }, {
       id: new UUID(role.id),
-      createdAt: userData.createdAt,
-      updatedAt: userData.updatedAt,
-      createdBy: new UUID(userData.createdBy),
-      updatedBy: new UUID(userData.updatedBy),
+      createdAt: role.createdAt,
+      updatedAt: role.updatedAt,
+      createdBy: new UUID(role.createdBy),
+      updatedBy: new UUID(role.updatedBy),
     }));
 
     const user = new User({

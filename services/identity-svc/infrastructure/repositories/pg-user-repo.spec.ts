@@ -5,11 +5,11 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
+import type { RoleAttributes } from '@domain/entities';
 import { Role } from '@domain/entities';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from './pg-user-repo';
 import { CamelCasePlugin } from 'kysely';
-import { NotFoundError } from '@intterra/errors';
 
 const systemUserId = new UUID();
 const authId = new UUID();
@@ -35,23 +35,34 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   );
 }
 
-function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
-  return new Role(
-    {
-      name,
-      description: `Description for ${name}`,
-      moduleId: moduleId,
-      isActive: true,
-      ...overrides,
-    },
-    {
-      id: new UUID(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      createdBy: systemUserId,
-      updatedBy: systemUserId,
-    }
-  );
+// function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
+//   return new Role(
+//     {
+//       name,
+//       description: `Description for ${name}`,
+//       moduleId: moduleId,
+//       isActive: true,
+//       ...overrides,
+//     },
+//     {
+//       id: new UUID(),
+//       createdAt: new Date(),
+//       updatedAt: new Date(),
+//       createdBy: systemUserId,
+//       updatedBy: systemUserId,
+//     }
+//   );
+// }
+
+function createMockRole(
+  overrides: Partial<RoleAttributes> = {}
+): Role {
+  return Role.create({ // keeps invariants intact
+    name: 'Test Role',
+    moduleId,
+    isActive: true,
+    ...overrides,
+  }, systemUserId, systemUserId);
 }
 
 describe('PgUserRepo', async () => {
@@ -146,8 +157,8 @@ describe('PgUserRepo', async () => {
     });
 
     it('should save a new user with roles', async () => {
-      const role1 = createMockRole('Admin');
-      const role2 = createMockRole('User');
+      const role1 = createMockRole({ name: 'Admin' });
+      const role2 = createMockRole({ name: 'User' });
 
       // Insert roles into database first
       await db.insertInto('identity.roles')
@@ -221,9 +232,9 @@ describe('PgUserRepo', async () => {
     });
 
     it('should update user roles when saving existing user', async () => {
-      const role1 = createMockRole('Role1');
-      const role2 = createMockRole('Role2');
-      const role3 = createMockRole('Role3');
+      const role1 = createMockRole({ name: 'Role1' });
+      const role2 = createMockRole({ name: 'Role2' });
+      const role3 = createMockRole({ name: 'Role3' });
 
       // Insert roles into database
       await db.insertInto('identity.roles')
@@ -352,7 +363,8 @@ describe('PgUserRepo', async () => {
     });
 
     it('should delete user roles when user is deleted', async () => {
-      const role = createMockRole('DeleteTestRole');
+      const role = createMockRole({
+        name: 'DeleteTestRole',});
 
       await db.insertInto('identity.roles')
         .values({
@@ -390,55 +402,7 @@ describe('PgUserRepo', async () => {
     });
   });
 
-  describe('addAgencyAdmin', () => {
-    beforeEach(async () => {
-      // Create roles for agency admin
-      const roles = [
-        { name: 'User Admin', description: 'User Admin Role' },
-        { name: 'Tenant Admin', description: 'Tenant Admin Role' },
-        { name: 'Role Admin', description: 'Role Admin Role' },
-        { name: 'Other Role', description: 'Some other role' }
-      ];
 
-      for (const role of roles) {
-        await db.insertInto('identity.roles')
-          .values({
-            id: new UUID().attributes.value,
-            name: role.name,
-            description: role.description,
-            moduleId: moduleId.attributes.value,
-            isActive: true,
-            createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value
-          })
-          .execute();
-      }
-    });
-
-    it('should throw NotFoundError when no active roles found for tenant', async () => {
-      const user = createMockUser();
-      const savedUser = await userRepo.save(user);
-      const nonExistentTenantId = new UUID();
-
-      await expect(
-        userRepo.addAgencyAdmin(savedUser.id, nonExistentTenantId, systemUserId)
-      ).rejects.toThrow(NotFoundError);
-    });
-
-    it('should throw error when inserting duplicate user roles', async () => {
-      const user = createMockUser();
-      const savedUser = await userRepo.save(user);
-
-      // Add agency admin roles first time
-      await userRepo.addAgencyAdmin(savedUser.id, tenantId, systemUserId);
-
-      // Try to add again - should throw error due to duplicate key constraint
-      await expect(
-        userRepo.addAgencyAdmin(savedUser.id, tenantId, systemUserId)
-      ).rejects.toThrow('Failed to insert user roles');
-    });
-
-  });
 
   describe('edge cases and error handling', () => {
     it('should handle user with empty roles array', async () => {

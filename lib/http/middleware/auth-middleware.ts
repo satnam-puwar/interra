@@ -27,6 +27,7 @@ export interface AppTokenPayload {
 const jwtSecret = process.env.JWT_SECRET;
 
 
+
 export async function globalAuthMiddleware(
   request: FastifyRequest,
   _reply: FastifyReply

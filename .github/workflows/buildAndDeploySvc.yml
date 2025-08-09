@@ -4,14 +4,12 @@ on:
   push:
     branches:
       - dev
-  
 
 jobs:
   detect-changes:
     name: Detect Changed Services
     runs-on: ubuntu-latest
     outputs:
-      example: ${{ steps.filter.outputs.example }}
       identity: ${{ steps.filter.outputs.identity }}
     steps:
       - uses: actions/checkout@v4
@@ -24,15 +22,18 @@ jobs:
             identity:
               - 'services/identity-svc/**'
 
-
   build-identity:
     name: Build & Push identity-svc
     needs: detect-changes
-    if: github.ref == 'refs/heads/dev' && needs.detect-changes.outputs.identity == 'true'
+    if: |
+      ( github.ref == 'refs/heads/dev' && needs.detect-changes.outputs.identity == 'true')
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: identity-svc
-      DOCKERFILE: Dockerfile.identity-dev
+      DOCKERFILE: Dockerfile.identity
+      IMAGE_NAME: horizon-platform
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,19 +49,67 @@ jobs:
             }
 
       - name: ACR Login
+        run: az acr login --name ${{ secrets.ACR_IDENTITY_SHORT_PATH }}
+
+      - name: Set image tag
+        id: set_tag
         run: |
-          az acr login --name ${{ secrets.ACR_NAME_IDENTITY }}
+          TAG=${GITHUB_SHA::7}
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
 
       - name: Build & Push Docker image
-        id: build_and_push
         run: |
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}:latest
-          docker build \
-            -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} \
-            --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} \
-            -t $IMAGE .
+          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
+          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} -t $IMAGE .
           docker push $IMAGE
 
-      
+  update-deploy-and-aks:
+    name: Update DEV Deployment YAML & Deploy to AKS
+    needs: build-identity
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_REPO: intterra-io/horizon-k8s
+      DEPLOY_BRANCH: dev
+      SERVICE_NAME: platform-identity 
+      AKS_SERVICE_NAME: identity-svc
+      AKS_DEPLOYMENT: identity-deployment         
+      NAMESPACE: identity-dev
+      ACR_NAME: ${{ secrets.ACR_NAME_IDENTITY }}
+      IMAGE_NAME: horizon-platform
+      TAG: ${{ needs.build-identity.outputs.image_tag }}   
+    steps:
+      - name: Checkout Kubernetes repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DEPLOY_REPO }}
+          ref: ${{ env.DEPLOY_BRANCH }}
+          token: ${{ secrets.GH_PAT }}
 
-  
+      - name: Update image with sed
+        run: |
+          #sed -i "s|^\(\s*image:\s*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
+          sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
+
+      - name: debug file output 
+        run: |
+          cat ./${{ env.SERVICE_NAME }}/deployment.yml
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: |
+            {
+              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
+              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
+              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
+              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+            }
+
+      - name: Get AKS credentials
+        run: |
+          az aks get-credentials --resource-group ${{ secrets.RG_DEV }} --name ${{ secrets.dev_aks }} --overwrite-existing
+
+      - name: Deploy to AKS
+        run: |
+          kubectl apply -f ./${{ env.SERVICE_NAME }}/deployment.yml -n ${{ env.NAMESPACE }}
+          kubectl rollout status deployment/${{ env.AKS_DEPLOYMENT }} -n ${{ env.NAMESPACE }}

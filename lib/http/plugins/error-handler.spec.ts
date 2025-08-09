@@ -5,7 +5,8 @@ import {
   UnauthorizedError,
   ForbiddenError,
   ConfigurationError,
-  UniqueConstraintViolationError
+  UniqueConstraintViolationError,
+  BadValueError
 } from '@intterra/errors';
 import type { FastifyError } from 'fastify';
 
@@ -253,5 +254,39 @@ describe('errorHandlerPlugin', () => {
     );
 
     process.env.NODE_ENV = originalEnv;
+  });
+
+  it('should handle BadValueError as 400', () => {
+    const error = new BadValueError('Invalid value provided');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(400);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: 'Invalid value provided',
+      })
+    );
+  });
+
+  it('should handle BadValueError with default message', () => {
+    const error = new BadValueError();
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(400);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: 'Invalid value provided',
+      })
+    );
   });
 });
