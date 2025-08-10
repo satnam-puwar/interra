@@ -29,6 +29,16 @@ export interface UserDTO {
     isActive: boolean
     tenantId: string
   }
+  roles: {
+    id: string
+    name: string
+    description: string | null
+  }[]
+  groups: {
+    id: string
+    name: string
+    description: string | null
+  }[]
 }
 
 export function transformUserToDTO(user: User): UserDTO {
@@ -48,5 +58,15 @@ export function transformUserToDTO(user: User): UserDTO {
       isActive: user.attributes.isActive ?? false,
       tenantId: user.attributes.tenantId.attributes.value,
     },
+    roles: user.roles.map(role => ({
+      id: role.id.attributes.value,
+      name: role.attributes.name,
+      description: role.attributes.description ?? null
+    })),
+    groups: user.groups.map(group => ({
+      id: group.id.attributes.value,
+      name: group.attributes.name,
+      description: group.attributes.description ?? null
+    }))
   };
 }

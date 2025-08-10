@@ -3,21 +3,69 @@
 import { User } from '@domain/entities/user';
 import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
-import type { CreateUserPayload, UpdateUserPayload } from '@domain/interfaces/user-service';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { 
+  CreateUserPayload, 
+  UpdateUserPayload, 
+  UserListQuery, 
+  UserListResponse 
+} from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-// import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import { Role, Group } from '@domain/entities';
 
 export class UserService implements IUserService {
-  // private readonly roleRepository: IRoleRepository;
-  constructor(private readonly userRepo: IUserRepository,
-    //  roleRepo: IRoleRepository
-
-  ) {
-    // this.roleRepository = roleRepo;
-  }
+  constructor(
+    private readonly userRepo: IUserRepository,
+    private readonly roleRepo: IRoleRepository,
+    private readonly groupRepo: IGroupRepository
+  ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
+    
+    // Fetch roles if roleIds are provided
+    let roles: Role[] = [];
+    if (payload.roleIds && payload.roleIds.length > 0) {
+      const rolePromises = payload.roleIds.map(roleId => this.roleRepo.getById(new UUID(roleId)));
+      const roleResults = await Promise.all(rolePromises);
+      
+      // Check for missing roles
+      const missingRoleIds: string[] = [];
+      roleResults.forEach((role, index) => {
+        if (!role) {
+          missingRoleIds.push(payload.roleIds![index]);
+        } else {
+          roles.push(role);
+        }
+      });
+      
+      if (missingRoleIds.length > 0) {
+        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
+      }
+    }
+
+    // Fetch groups if groupIds are provided
+    let groups: Group[] = [];
+    if (payload.groupIds && payload.groupIds.length > 0) {
+      const groupPromises = payload.groupIds.map(groupId => this.groupRepo.getById(new UUID(groupId)));
+      const groupResults = await Promise.all(groupPromises);
+      
+      // Check for missing groups
+      const missingGroupIds: string[] = [];
+      groupResults.forEach((group, index) => {
+        if (!group) {
+          missingGroupIds.push(payload.groupIds![index]);
+        } else {
+          groups.push(group);
+        }
+      });
+      
+      if (missingGroupIds.length > 0) {
+        throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
+      }
+    }
+    
     // CREATE entity in domain layer
     const user = User.create(
       {
@@ -30,10 +78,15 @@ export class UserService implements IUserService {
         username: payload.username,
         isActive: payload.isActive,
       },
-      [],
+      roles,
       new UUID(payload.createdBy),
       new UUID(payload.createdBy)
     );
+
+    // Assign groups if any
+    if (groups.length > 0) {
+      user.setGroups(groups);
+    }
 
     // SAVE via repository
     return this.userRepo.save(user);
@@ -87,6 +140,57 @@ export class UserService implements IUserService {
     }
 
     return this.userRepo.save(existingUser);
+  }
+
+  async getUserList(query: UserListQuery): Promise<UserListResponse> {
+    // Validate pagination parameters
+    if (query.pagination) {
+      if (query.pagination.page < 1) {
+        query.pagination.page = 1;
+      }
+      if (query.pagination.limit < 1) {
+        query.pagination.limit = 20;
+      }
+      if (query.pagination.limit > 100) {
+        query.pagination.limit = 100; // Max limit for performance
+      }
+    }
+
+    // Validate role and group IDs if provided
+    if (query.filters?.roleIds && query.filters.roleIds.length > 0) {
+      // Validate that role IDs are valid UUIDs and exist
+      const invalidRoleIds = query.filters.roleIds.filter(id => {
+        try {
+          new UUID(id);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      
+      if (invalidRoleIds.length > 0) {
+        throw new Error(`Invalid role IDs: ${invalidRoleIds.join(', ')}`);
+      }
+    }
+
+    if (query.filters?.groupIds && query.filters.groupIds.length > 0) {
+      // Validate that group IDs are valid UUIDs and exist
+      const invalidGroupIds = query.filters.groupIds.filter(id => {
+        try {
+          new UUID(id);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      
+      if (invalidGroupIds.length > 0) {
+        throw new Error(`Invalid group IDs: ${invalidGroupIds.join(', ')}`);
+      }
+    }
+
+    // Delegate to repository
+    return this.userRepo.getUserList(query);
   }
 
 }

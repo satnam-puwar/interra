@@ -3,6 +3,7 @@
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from './role';
+import type { Group } from './group';
 import { BadValueError, UniqueConstraintViolationError } from '@intterra/errors';
 
 export interface UserAttributes {
@@ -19,6 +20,7 @@ export interface UserAttributes {
 export class User extends Entity<UserAttributes> {
 
   private _roles: Role[] = [];
+  private _groups: Group[] = [];
 
   private static readonly EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
@@ -50,6 +52,23 @@ export class User extends Entity<UserAttributes> {
       // Check if role is active
       if (!role.attributes.isActive) {
         throw new BadValueError(`Cannot assign inactive role: ${role.attributes.name}`);
+      }
+    }
+  }
+
+  private static validateGroups(groups: Group[]): void {
+    // Check for duplicates
+    const groupIds = new Set<string>();
+    for (const group of groups) {
+      const groupIdStr = group.id.attributes.value;
+      if (groupIds.has(groupIdStr)) {
+        throw new UniqueConstraintViolationError(`Duplicate group detected: ${group.attributes.name}`);
+      }
+      groupIds.add(groupIdStr);
+
+      // Check if group is active
+      if (!group.attributes.isActive) {
+        throw new BadValueError(`Cannot assign inactive group: ${group.attributes.name}`);
       }
     }
   }
@@ -130,6 +149,32 @@ export class User extends Entity<UserAttributes> {
   setRoles(roles: Role[]): void {
     User.validateRoles(roles);
     this._roles = [...roles];
+  }
+
+  assignGroup(group: Group): void {
+    // Business validation
+    if (this._groups.some(g => g.id.equals(group.id))) {
+      throw new UniqueConstraintViolationError(`Group ${group.attributes.name} already assigned`);
+    }
+
+    if (!group.attributes.isActive) {
+      throw new BadValueError(`Cannot assign inactive group: ${group.attributes.name}`);
+    }
+
+    this._groups.push(group);
+  }
+
+  assignGroups(groups: Group[]): void {
+    groups.forEach(group => this.assignGroup(group));
+  }
+
+  get groups(): readonly Group[] {
+    return [...this._groups];
+  }
+
+  setGroups(groups: Group[]): void {
+    User.validateGroups(groups);
+    this._groups = [...groups];
   }
 
   activate(actorId: UUID): void {

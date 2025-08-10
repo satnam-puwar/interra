@@ -6,10 +6,11 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import type { RoleAttributes } from '@domain/entities';
-import { Role } from '@domain/entities';
+import { Role, Group } from '@domain/entities';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from './pg-user-repo';
 import { CamelCasePlugin } from 'kysely';
+import type { UserListQuery } from '@domain/interfaces/user-service';
 
 const systemUserId = new UUID();
 const authId = new UUID();
@@ -60,6 +61,16 @@ function createMockRole(
   return Role.create({ // keeps invariants intact
     name: 'Test Role',
     moduleId,
+    isActive: true,
+    ...overrides,
+  }, systemUserId, systemUserId);
+}
+
+function createMockGroup(overrides = {}): Group {
+  return Group.create({
+    name: 'Test Group',
+    description: 'Test Group Description',
+    tenantId,
     isActive: true,
     ...overrides,
   }, systemUserId, systemUserId);
@@ -446,6 +457,466 @@ describe('PgUserRepo', async () => {
 
       expect(updatedUser.createdAt).toEqual(originalCreatedAt); // Should not change
       expect(updatedUser.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime()); // Should be updated
+    });
+  });
+
+  describe('getUserList', () => {
+    let testUsers: User[] = [];
+    let testRoles: Role[] = [];
+    let testGroups: Group[] = [];
+
+    beforeEach(async () => {
+      // Create test roles
+      const adminRole = createMockRole({ name: 'Admin' });
+      const userRole = createMockRole({ name: 'User' });
+      const managerRole = createMockRole({ name: 'Manager' });
+      testRoles = [adminRole, userRole, managerRole];
+
+      // Insert roles into database
+      await db.insertInto('identity.roles')
+        .values(testRoles.map(role => ({
+          id: role.id.attributes.value,
+          name: role.attributes.name,
+          description: role.attributes.description,
+          moduleId: role.attributes.moduleId.attributes.value,
+          isActive: role.attributes.isActive,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value
+        })))
+        .execute();
+
+      // Create test groups
+      const adminsGroup = createMockGroup({ name: 'Admins' });
+      const usersGroup = createMockGroup({ name: 'Users' });
+      testGroups = [adminsGroup, usersGroup];
+
+      // Insert groups into database
+      await db.insertInto('identity.groups')
+        .values(testGroups.map(group => ({
+          id: group.id.attributes.value,
+          name: group.attributes.name,
+          description: group.attributes.description,
+          tenantId: group.attributes.tenantId.attributes.value,
+          isActive: group.attributes.isActive,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value
+        })))
+        .execute();
+
+      // Create test users with different attributes
+      const activeUser = createMockUser({
+        username: 'activeuser',
+        firstName: 'Active',
+        lastName: 'User',
+        email: 'active@example.com',
+        isActive: true
+      });
+
+      const inactiveUser = createMockUser({
+        authId: new UUID(),
+        username: 'inactiveuser',
+        firstName: 'Inactive',
+        lastName: 'User',
+        email: 'inactive@example.com',
+        isActive: false
+      });
+
+      const searchableUser = createMockUser({
+        authId: new UUID(),
+        username: 'searchable',
+        firstName: 'John',
+        lastName: 'Searchable',
+        email: 'john.searchable@example.com',
+        isActive: true
+      });
+
+      testUsers = [activeUser, inactiveUser, searchableUser];
+
+      // Save users and assign roles/groups
+      for (let i = 0; i < testUsers.length; i++) {
+        const user = testUsers[i];
+        
+        // Assign different roles to different users
+        if (i === 0) { // activeUser gets Admin role
+          user.assignRoles([testRoles[0]]); // Admin
+          user.setGroups([testGroups[0]]); // Admins group
+        } else if (i === 1) { // inactiveUser gets User role
+          user.assignRoles([testRoles[1]]); // User
+        } else if (i === 2) { // searchableUser gets Manager role
+          user.assignRoles([testRoles[2]]); // Manager
+          user.setGroups([testGroups[1]]); // Users group
+        }
+
+        testUsers[i] = await userRepo.save(user);
+      }
+    });
+
+    it('should return user list with default pagination', async () => {
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value
+      };
+
+      const result = await userRepo.getUserList(query);
+
+      expect(result).toBeDefined();
+      expect(result.users).toHaveLength(3);
+      expect(result.pagination).toEqual({
+        total: 3,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+        hasNext: false,
+        hasPrevious: false
+      });
+
+      // Check that users are sorted by username (default)
+      const usernames = result.users.map(u => u.username);
+      expect(usernames).toEqual(['activeuser', 'inactiveuser', 'searchable']);
+    });
+
+    it('should handle pagination parameters', async () => {
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 2 }
+      };
+
+      const result = await userRepo.getUserList(query);
+
+      expect(result.users).toHaveLength(2);
+      expect(result.pagination).toEqual({
+        total: 3,
+        page: 1,
+        limit: 2,
+        totalPages: 2,
+        hasNext: true,
+        hasPrevious: false
+      });
+
+      // Test second page
+      const query2: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 2, limit: 2 }
+      };
+
+      const result2 = await userRepo.getUserList(query2);
+
+      expect(result2.users).toHaveLength(1);
+      expect(result2.pagination).toEqual({
+        total: 3,
+        page: 2,
+        limit: 2,
+        totalPages: 2,
+        hasNext: false,
+        hasPrevious: true
+      });
+    });
+
+    it('should handle sorting by different fields', async () => {
+      // Sort by firstName ascending
+      const query1: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        sort: { field: 'firstName', direction: 'asc' }
+      };
+
+      const result1 = await userRepo.getUserList(query1);
+      const firstNames = result1.users.map(u => u.firstName);
+      expect(firstNames).toEqual(['Active', 'Inactive', 'John']);
+
+      // Sort by firstName descending
+      const query2: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        sort: { field: 'firstName', direction: 'desc' }
+      };
+
+      const result2 = await userRepo.getUserList(query2);
+      const firstNamesDesc = result2.users.map(u => u.firstName);
+      expect(firstNamesDesc).toEqual(['John', 'Inactive', 'Active']);
+
+      // Sort by email
+      const query3: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        sort: { field: 'email', direction: 'asc' }
+      };
+
+      const result3 = await userRepo.getUserList(query3);
+      const emails = result3.users.map(u => u.email);
+      expect(emails).toEqual(['active@example.com', 'inactive@example.com', 'john.searchable@example.com']);
+    });
+
+    it('should filter by status', async () => {
+      // Filter for active users only
+      const activeQuery: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { status: ['active'] }
+      };
+
+      const activeResult = await userRepo.getUserList(activeQuery);
+      expect(activeResult.users).toHaveLength(2);
+      expect(activeResult.users.every(u => u.isActive)).toBe(true);
+
+      // Filter for inactive users
+      const inactiveQuery: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { status: ['disabled'] }
+      };
+
+      const inactiveResult = await userRepo.getUserList(inactiveQuery);
+      expect(inactiveResult.users).toHaveLength(1);
+      expect(inactiveResult.users[0].isActive).toBe(false);
+
+      // Filter for both active and inactive
+      const bothQuery: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { status: ['active', 'disabled'] }
+      };
+
+      const bothResult = await userRepo.getUserList(bothQuery);
+      expect(bothResult.users).toHaveLength(3);
+    });
+
+    it('should filter by role IDs', async () => {
+      const adminRoleId = testRoles[0].id.attributes.value; // Admin role
+
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { roleIds: [adminRoleId] }
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('activeuser');
+      expect(result.users[0].roles.some(role => role.name === 'Admin')).toBe(true);
+    });
+
+    it('should filter by group IDs', async () => {
+      const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
+
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { groupIds: [adminsGroupId] }
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('activeuser');
+      expect(result.users[0].groups.some(group => group.name === 'Admins')).toBe(true);
+    });
+
+    it('should filter by multiple role IDs', async () => {
+      const adminRoleId = testRoles[0].id.attributes.value; // Admin
+      const userRoleId = testRoles[1].id.attributes.value; // User
+
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { roleIds: [adminRoleId, userRoleId] }
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(2);
+      const usernames = result.users.map(u => u.username).sort();
+      expect(usernames).toEqual(['activeuser', 'inactiveuser']);
+    });
+
+    it('should handle search functionality', async () => {
+      // Search by first name
+      const firstNameQuery: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { search: 'John' }
+      };
+
+      const firstNameResult = await userRepo.getUserList(firstNameQuery);
+      expect(firstNameResult.users).toHaveLength(1);
+      expect(firstNameResult.users[0].firstName).toBe('John');
+
+      // Search by username
+      const usernameQuery: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { search: 'active' }
+      };
+
+      const usernameResult = await userRepo.getUserList(usernameQuery);
+      expect(usernameResult.users).toHaveLength(2); // activeuser and inactiveuser
+
+      // Search by email
+      const emailQuery: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { search: 'searchable' }
+      };
+
+      const emailResult = await userRepo.getUserList(emailQuery);
+      expect(emailResult.users).toHaveLength(1);
+      expect(emailResult.users[0].email).toBe('john.searchable@example.com');
+
+      // Search by full name
+      const fullNameQuery: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { search: 'John Searchable' }
+      };
+
+      const fullNameResult = await userRepo.getUserList(fullNameQuery);
+      expect(fullNameResult.users).toHaveLength(1);
+      expect(fullNameResult.users[0].firstName).toBe('John');
+      expect(fullNameResult.users[0].lastName).toBe('Searchable');
+    });
+
+    it('should handle case-insensitive search', async () => {
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { search: 'JOHN' } // uppercase
+      };
+
+      const result = await userRepo.getUserList(query);
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].firstName).toBe('John');
+    });
+
+    it('should handle combined filters', async () => {
+      const adminRoleId = testRoles[0].id.attributes.value;
+
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: {
+          status: ['active'],
+          roleIds: [adminRoleId],
+          search: 'active'
+        },
+        sort: { field: 'username', direction: 'asc' },
+        pagination: { page: 1, limit: 10 }
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('activeuser');
+      expect(result.users[0].isActive).toBe(true);
+      expect(result.users[0].roles.some(role => role.name === 'Admin')).toBe(true);
+    });
+
+    it('should return empty list when no users match filters', async () => {
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { search: 'nonexistent' }
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(0);
+      expect(result.pagination).toEqual({
+        total: 0,
+        page: 1,
+        limit: 20,
+        totalPages: 0,
+        hasNext: false,
+        hasPrevious: false
+      });
+    });
+
+    it('should return empty list for different tenant', async () => {
+      const differentTenantId = new UUID().attributes.value;
+
+      const query: UserListQuery = {
+        tenantId: differentTenantId
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(0);
+      expect(result.pagination.total).toBe(0);
+    });
+
+    it('should include user roles with correct structure', async () => {
+      const adminRoleId = testRoles[0].id.attributes.value; // Admin role
+
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { roleIds: [adminRoleId] }  // Filter by admin role instead
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(1);
+      const user = result.users[0];
+      
+      expect(user.roles).toHaveLength(1);
+      expect(user.roles[0]).toEqual({
+        id: expect.any(String),
+        name: 'Admin',
+        description: null, // Role descriptions can be null
+        source: 'direct'
+      });
+    });
+
+    it('should include user groups with correct structure', async () => {
+      const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
+
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { groupIds: [adminsGroupId] }  // Filter by admins group instead
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(1);
+      const user = result.users[0];
+      
+      expect(user.groups).toHaveLength(1);
+      expect(user.groups[0]).toEqual({
+        id: expect.any(String),
+        name: 'Admins',
+        description: expect.any(String)
+      });
+    });
+
+    it('should map user status correctly', async () => {
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      const activeUsers = result.users.filter(u => u.isActive);
+      const inactiveUsers = result.users.filter(u => !u.isActive);
+      
+      expect(activeUsers.every(u => u.status === 'active')).toBe(true);
+      expect(inactiveUsers.every(u => u.status === 'disabled')).toBe(true);
+    });
+
+    it('should handle zero results with correct pagination', async () => {
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        filters: { search: 'nonexistentuser123' }
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(0);
+      expect(result.pagination).toEqual({
+        total: 0,
+        page: 1,
+        limit: 20,
+        totalPages: 0,
+        hasNext: false,
+        hasPrevious: false
+      });
+    });
+
+    it('should handle pagination edge cases', async () => {
+      // Test requesting page beyond available data
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 10, limit: 20 }
+      };
+
+      const result = await userRepo.getUserList(query);
+      
+      expect(result.users).toHaveLength(0);
+      expect(result.pagination.page).toBe(10);
+      expect(result.pagination.total).toBe(3);
+      expect(result.pagination.hasNext).toBe(false);
+      expect(result.pagination.hasPrevious).toBe(true);
     });
   });
 });

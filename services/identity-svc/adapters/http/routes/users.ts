@@ -4,6 +4,7 @@ import type { Static } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { transformUserToDTO } from '@app/dtos';
+import type { UserListQuery } from '@domain/interfaces/user-service';
 
 
 // === SCHEMAS ===
@@ -19,6 +20,18 @@ export const createUserSchema = Type.Object({
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 });
 
+const roleSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  name: Type.String(),
+  description: Type.Union([Type.String(), Type.Null()]),
+});
+
+const groupSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  name: Type.String(),
+  description: Type.Union([Type.String(), Type.Null()]),
+});
+
 const userAttributes = Type.Object({
   authId: Type.String({ format: 'uuid' }),
   firstName: Type.String(),
@@ -29,7 +42,85 @@ const userAttributes = Type.Object({
   isActive: Type.Boolean(),
   tenantId: Type.String({ format: 'uuid' }),
 });
-const userSchema = createEntitySchema(userAttributes);
+
+const baseUserSchema = createEntitySchema(userAttributes);
+const userSchema = Type.Object({
+  ...baseUserSchema.properties,
+  roles: Type.Array(roleSchema),
+  groups: Type.Array(groupSchema)
+});
+
+// User list query schemas
+const userListQuerySchema = Type.Object({
+  // Pagination
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+  
+  // Sorting
+  sortBy: Type.Optional(Type.Union([
+    Type.Literal('username'),
+    Type.Literal('firstName'),
+    Type.Literal('lastName'),
+    Type.Literal('email'),
+    Type.Literal('createdAt'),
+    Type.Literal('isActive')
+  ])),
+  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
+  
+  // Filters
+  status: Type.Optional(Type.Array(Type.Union([
+    Type.Literal('active'),
+    Type.Literal('suspended'), 
+    Type.Literal('disabled')
+  ]))),
+  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  
+  // Search
+  search: Type.Optional(Type.String({ minLength: 1 }))
+});
+
+// User list item schema (for response)
+const userListItemSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  username: Type.String(),
+  firstName: Type.String(),
+  lastName: Type.String(),
+  email: Type.String({ format: 'email' }),
+  status: Type.Union([
+    Type.Literal('active'),
+    Type.Literal('suspended'),
+    Type.Literal('disabled')
+  ]),
+  isActive: Type.Boolean(),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  roles: Type.Array(Type.Object({
+    id: Type.String({ format: 'uuid' }),
+    name: Type.String(),
+    description: Type.Union([Type.String(), Type.Null()]),
+    source: Type.Union([Type.Literal('direct'), Type.Literal('group')]),
+    groupName: Type.Optional(Type.String())
+  })),
+  groups: Type.Array(Type.Object({
+    id: Type.String({ format: 'uuid' }),
+    name: Type.String(),
+    description: Type.Union([Type.String(), Type.Null()])
+  }))
+});
+
+// User list response schema
+const userListResponseSchema = Type.Object({
+  users: Type.Array(userListItemSchema),
+  pagination: Type.Object({
+    total: Type.Integer({ minimum: 0 }),
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+    totalPages: Type.Integer({ minimum: 0 }),
+    hasNext: Type.Boolean(),
+    hasPrevious: Type.Boolean()
+  })
+});
 
 // === ROUTES ===
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -42,8 +133,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     schema: {
       body: createUserSchema,
       response: {
-        200: userSchema,
+        201: userSchema,
         400: errorResponseSchemas[400],
+        404: errorResponseSchemas[404],
         409: errorResponseSchemas[409]
       },
     },
@@ -60,7 +152,79 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       isActive: true
     });
 
-    return reply.status(200).send(transformUserToDTO(user));
+    return reply.status(201).send(transformUserToDTO(user));
+  });
+
+  // === Get User List ===
+  fastify.get<{
+    Querystring: Static<typeof userListQuerySchema>;
+    Params: { tenantId: string };
+  }>('/:tenantId/list', {
+    schema: {
+      params: Type.Object({
+        tenantId: Type.String({ format: 'uuid' })
+      }),
+      querystring: userListQuerySchema,
+      response: {
+        200: userListResponseSchema,
+        400: errorResponseSchemas[400],
+        401: errorResponseSchemas[401],
+        403: errorResponseSchemas[403]
+      }
+    }
+  }, async (req, reply) => {
+    const { tenantId } = req.params;
+    const queryParams = req.query;
+
+    // Build query object
+    const query: UserListQuery = {
+      tenantId,
+      pagination: {
+        page: queryParams.page || 1,
+        limit: queryParams.limit || 20
+      },
+      filters: {}
+    };
+
+    // Add sorting if specified
+    if (queryParams.sortBy) {
+      query.sort = {
+        field: queryParams.sortBy,
+        direction: queryParams.sortDir || 'asc'
+      };
+    }
+
+    // Add filters
+    if (queryParams.status && queryParams.status.length > 0) {
+      query.filters!.status = queryParams.status;
+    }
+
+    if (queryParams.roleIds && queryParams.roleIds.length > 0) {
+      query.filters!.roleIds = queryParams.roleIds;
+    }
+
+    if (queryParams.groupIds && queryParams.groupIds.length > 0) {
+      query.filters!.groupIds = queryParams.groupIds;
+    }
+
+    if (queryParams.search) {
+      query.filters!.search = queryParams.search.trim();
+    }
+
+    // Get user list from service
+    const result = await userService.getUserList(query);
+
+    // Transform dates to ISO strings for response
+    const transformedResult = {
+      ...result,
+      users: result.users.map(user => ({
+        ...user,
+        createdAt: user.createdAt.toISOString(),
+        updatedAt: user.updatedAt.toISOString()
+      }))
+    };
+
+    return reply.status(200).send(transformedResult);
   });
 };
 
