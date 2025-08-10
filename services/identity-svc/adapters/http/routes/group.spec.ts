@@ -111,7 +111,7 @@ describe('group routes', () => {
         }
       });
 
-      expect(res.statusCode).toBe(200);
+      expect(res.statusCode).toBe(201);
 
       const body = JSON.parse(res.body);
       expect(body).toMatchObject(sampleGroupData);
@@ -141,7 +141,7 @@ describe('group routes', () => {
         }
       });
 
-      expect(res.statusCode).toBe(200);
+      expect(res.statusCode).toBe(201);
       expect(mockGroupService.createGroup).toHaveBeenCalledWith({
         name: 'Test Group',
         createdBy: validUUID,
@@ -1701,7 +1701,7 @@ describe('group routes', () => {
       const responses = await Promise.all(requests);
 
       responses.forEach(res => {
-        expect(res.statusCode).toBe(200);
+        expect(res.statusCode).toBe(201);
       });
 
       expect(mockGroupService.createGroup).toHaveBeenCalledTimes(3);
@@ -1726,7 +1726,7 @@ describe('group routes', () => {
 
       const [createRes, deleteRes] = await Promise.all(requests);
 
-      expect(createRes.statusCode).toBe(200);
+      expect(createRes.statusCode).toBe(201);
       expect(deleteRes.statusCode).toBe(200);
       expect(mockGroupService.createGroup).toHaveBeenCalledTimes(1);
       expect(mockGroupService.deleteGroup).toHaveBeenCalledTimes(1);
