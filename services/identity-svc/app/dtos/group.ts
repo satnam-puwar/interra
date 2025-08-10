@@ -6,6 +6,11 @@ export interface CreateGroupRequestDTO {
   description?: string | null;
 }
 
+export interface UpdateGroupRequestDTO {
+  name?: string;
+  description?: string | null;
+}
+
 export interface GroupDTO {
   id: string
   createdAt: string

@@ -1,5 +1,5 @@
 import { Group } from "@domain/entities";
-import type { GroupPayload } from "@domain/interfaces/group-service";
+import type { GroupPayload, GroupUpdatePayload } from "@domain/interfaces/group-service";
 import type { IGroupRepository } from "@domain/interfaces/group-repo";
 import type { IGroupService } from "@domain/interfaces/group-service";
 import { UUID } from "@intterra/shared-domain/value-objects";
@@ -49,4 +49,21 @@ export class GroupService implements IGroupService {
     return await this.groupRepo.getById(new UUID(id));
   }
 
+  async updateGroup(id: string, payload: GroupUpdatePayload, actorId: string): Promise<Group> {
+    const actorUuid = new UUID(actorId);
+    const group = await this.groupRepo.getById(new UUID(id));
+    if (!group) {
+      throw new NotFoundError(`Group with id ${id} not found`);
+    }
+
+    if (payload.name !== undefined) {
+      group.renameGroup(payload.name, actorUuid);
+    }
+
+    if (payload.description !== undefined) {
+      group.updateDescription(payload.description, actorUuid);
+    }
+
+    return await this.groupRepo.save(group);
+  }
 }
