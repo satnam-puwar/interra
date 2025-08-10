@@ -33,7 +33,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     schema: {
       body: createGroupSchema,
       response: {
-        200: groupSchema,
+        201: groupSchema,
         400: errorResponseSchemas[400],
         409: errorResponseSchemas[409]
       },
@@ -48,7 +48,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       isActive: true,
     });
 
-    return reply.code(200).send(transformGroupToDTO(result));
+    return reply.code(201).send(transformGroupToDTO(result));
   });
 
 

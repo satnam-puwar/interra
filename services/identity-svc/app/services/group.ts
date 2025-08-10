@@ -20,7 +20,7 @@ export class GroupService implements IGroupService {
         name: payload.name,
         description: payload.description ?? null,
         tenantId: new UUID(payload.tenantId),
-        isActive: true,
+        isActive: payload.isActive ?? true,
       },
       new UUID(payload.createdBy),
       new UUID(payload.createdBy)

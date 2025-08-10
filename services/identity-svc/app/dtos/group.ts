@@ -37,7 +37,7 @@ export function transformGroupToDTO(group: Group): GroupDTO {
     attributes: {
       name: group.attributes.name,
       description: group.attributes.description ?? null,
-      isActive: group.attributes.isActive ?? false,
+      isActive: group.attributes.isActive ?? true,
       tenantId: group.attributes.tenantId.attributes.value,
     },
   };

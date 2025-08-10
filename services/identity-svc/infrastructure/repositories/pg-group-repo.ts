@@ -92,7 +92,7 @@ export class PgGroupRepo implements IGroupRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return group ? mapData(group) : null;
+    return group ? reconstructGroup(group) : null;
   }
 
   async getById(id: UUID): Promise<Group | null> {
@@ -102,7 +102,7 @@ export class PgGroupRepo implements IGroupRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return group ? mapData(group) : null;
+    return group ? reconstructGroup(group) : null;
   }
 
   async getAllByTenantId(tenantId: UUID): Promise<Group[]> {
@@ -112,7 +112,7 @@ export class PgGroupRepo implements IGroupRepository {
       .where('isActive', '=', true)
       .selectAll()
       .execute();
-    return groups.map(mapData);
+    return groups.map(reconstructGroup);
   }
 }
 
@@ -120,30 +120,30 @@ export class PgGroupRepo implements IGroupRepository {
 
 
 
-function mapData(data:{
-  id: string;
-  name: string;
-  description: string | null;
-  tenantId: string;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
-}): Group {
-  return new Group(
-    {
-      name: data.name,
-      description: data.description,
-      tenantId: new UUID(data.tenantId),
-      isActive: data.isActive,
-    },
-    {
-      id: new UUID(data.id),
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-      createdBy: new UUID(data.createdBy),
-      updatedBy: new UUID(data.updatedBy),
-    }
-  );
-}
+// function mapData(data:{
+//   id: string;
+//   name: string;
+//   description: string | null;
+//   tenantId: string;
+//   isActive: boolean;
+//   createdAt: Date;
+//   updatedAt: Date;
+//   createdBy: string;
+//   updatedBy: string;
+// }): Group {
+//   return new Group(
+//     {
+//       name: data.name,
+//       description: data.description,
+//       tenantId: new UUID(data.tenantId),
+//       isActive: data.isActive,
+//     },
+//     {
+//       id: new UUID(data.id),
+//       createdAt: data.createdAt,
+//       updatedAt: data.updatedAt,
+//       createdBy: new UUID(data.createdBy),
+//       updatedBy: new UUID(data.updatedBy),
+//     }
+//   );
+// }
