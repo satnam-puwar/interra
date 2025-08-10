@@ -105,6 +105,14 @@ export class PgGroupRepo implements IGroupRepository {
     return group ? mapData(group) : null;
   }
 
+  async getAllByTenantId(tenantId: UUID): Promise<Group[]> {
+    const groups = await this._client
+      .selectFrom('identity.groups')
+      .where('tenantId', '=', tenantId.attributes.value)
+      .selectAll()
+      .execute();
+    return groups.map(mapData);
+  }
 }
 
 

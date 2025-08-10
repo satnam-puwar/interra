@@ -41,4 +41,8 @@ export class GroupService implements IGroupService {
     return await this.groupRepo.save(group);
   }
 
+  async getGroupListByTenantId(tenantId: string): Promise<Group[]> {
+    return await this.groupRepo.getAllByTenantId(new UUID(tenantId));
+  }
+
 }

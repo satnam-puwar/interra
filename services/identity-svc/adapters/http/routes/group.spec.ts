@@ -64,7 +64,8 @@ describe('group routes', () => {
     // Mock the group service
     mockGroupService = {
       createGroup: vi.fn(),
-      deleteGroup: vi.fn()
+      deleteGroup: vi.fn(),
+      getGroupListByTenantId: vi.fn()
     };
 
     // Mock the complete DI container
@@ -414,26 +415,302 @@ describe('group routes', () => {
     });
   });
 
+  describe('GET /:tenantId', () => {
+    const tenantId = '550e8400-e29b-41d4-a716-446655440001';
+
+    it('should get all groups for a tenant successfully', async () => {
+      const mockGroups = [
+        mockGroup,
+        {
+          ...mockGroup,
+          id: { attributes: { value: '550e8400-e29b-41d4-a716-446655440003' } },
+          attributes: {
+            ...mockGroup.attributes,
+            name: 'Second Group'
+          }
+        }
+      ];
+
+      mockGroupService.getGroupListByTenantId.mockResolvedValue(mockGroups);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body).toHaveLength(2);
+
+      // Check first group
+      expect(body[0]).toMatchObject({
+        id: sampleGroupData.id,
+        attributes: {
+          name: sampleGroupData.attributes.name
+        }
+      });
+
+      // Check second group
+      expect(body[1]).toMatchObject({
+        id: '550e8400-e29b-41d4-a716-446655440003',
+        attributes: {
+          name: 'Second Group'
+        }
+      });
+
+      expect(mockGroupService.getGroupListByTenantId).toHaveBeenCalledWith(tenantId);
+    });
+
+    it('should return empty array when no groups exist for tenant', async () => {
+      mockGroupService.getGroupListByTenantId.mockResolvedValue([]);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body).toHaveLength(0);
+
+      expect(mockGroupService.getGroupListByTenantId).toHaveBeenCalledWith(tenantId);
+    });
+
+    it('should return 400 for invalid UUID format in tenantId', async () => {
+      const invalidTenantId = 'invalid-uuid';
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${invalidTenantId}`
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = JSON.parse(res.body);
+      expect(body.error).toBe('Bad Request');
+    });
+
+    it('should handle service errors gracefully', async () => {
+      mockGroupService.getGroupListByTenantId.mockRejectedValue(
+        new Error('Database connection failed')
+      );
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      expect(res.statusCode).toBe(500);
+      const body = JSON.parse(res.body);
+      expect(body.error).toBe('Internal Server Error');
+    });
+
+    it('should return correct response structure for multiple groups', async () => {
+      const mockGroups = [
+        mockGroup,
+        {
+          ...mockGroup,
+          id: { attributes: { value: '550e8400-e29b-41d4-a716-446655440004' } },
+          attributes: {
+            ...mockGroup.attributes,
+            name: 'Another Group',
+            description: null
+          }
+        }
+      ];
+
+      mockGroupService.getGroupListByTenantId.mockResolvedValue(mockGroups);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      const body = JSON.parse(res.body);
+
+      // Verify array structure
+      expect(Array.isArray(body)).toBe(true);
+      expect(body).toHaveLength(2);
+
+      // Verify each group has correct structure
+      body.forEach((group: any) => {
+        expect(group).toHaveProperty('id');
+        expect(group).toHaveProperty('createdAt');
+        expect(group).toHaveProperty('updatedAt');
+        expect(group).toHaveProperty('createdBy');
+        expect(group).toHaveProperty('updatedBy');
+        expect(group).toHaveProperty('attributes');
+
+        expect(group.attributes).toHaveProperty('name');
+        expect(group.attributes).toHaveProperty('description');
+        expect(group.attributes).toHaveProperty('tenantId');
+        expect(group.attributes).toHaveProperty('isActive');
+
+        expect(typeof group.id).toBe('string');
+        expect(typeof group.createdAt).toBe('string');
+        expect(typeof group.updatedAt).toBe('string');
+        expect(typeof group.createdBy).toBe('string');
+        expect(typeof group.updatedBy).toBe('string');
+        expect(typeof group.attributes.name).toBe('string');
+        expect(typeof group.attributes.tenantId).toBe('string');
+        expect(typeof group.attributes.isActive).toBe('boolean');
+      });
+    });
+
+    it('should return JSON content type', async () => {
+      mockGroupService.getGroupListByTenantId.mockResolvedValue([mockGroup]);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      expect(res.headers['content-type']).toContain('application/json');
+    });
+
+    it('should handle groups with different active statuses', async () => {
+      const activeGroup = { ...mockGroup };
+      const inactiveGroup = {
+        ...mockGroup,
+        id: { attributes: { value: '550e8400-e29b-41d4-a716-446655440005' } },
+        attributes: {
+          ...mockGroup.attributes,
+          name: 'Inactive Group',
+          isActive: false
+        }
+      };
+
+      mockGroupService.getGroupListByTenantId.mockResolvedValue([activeGroup, inactiveGroup]);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(body).toHaveLength(2);
+
+      // Check active group
+      expect(body[0].attributes.isActive).toBe(true);
+
+      // Check inactive group
+      expect(body[1].attributes.isActive).toBe(false);
+      expect(body[1].attributes.name).toBe('Inactive Group');
+    });
+
+    it('should handle groups with null descriptions', async () => {
+      const groupWithNullDesc = {
+        ...mockGroup,
+        attributes: {
+          ...mockGroup.attributes,
+          description: null
+        }
+      };
+
+      mockGroupService.getGroupListByTenantId.mockResolvedValue([groupWithNullDesc]);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(body).toHaveLength(1);
+      expect(body[0].attributes.description).toBeNull();
+    });
+
+    it('should handle large number of groups', async () => {
+      // Create 50 mock groups
+      const manyGroups = Array(50).fill(null).map((_, index) => ({
+        ...mockGroup,
+        id: { attributes: { value: `550e8400-e29b-41d4-a716-44665544${index.toString().padStart(4, '0')}` } },
+        attributes: {
+          ...mockGroup.attributes,
+          name: `Group ${index + 1}`
+        }
+      }));
+
+      mockGroupService.getGroupListByTenantId.mockResolvedValue(manyGroups);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${tenantId}`
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(body).toHaveLength(50);
+
+      // Check first and last groups
+      expect(body[0].attributes.name).toBe('Group 1');
+      expect(body[49].attributes.name).toBe('Group 50');
+    });
+
+    it('should handle concurrent requests for different tenants', async () => {
+      const tenant1Id = '550e8400-e29b-41d4-a716-446655440001';
+      const tenant2Id = '550e8400-e29b-41d4-a716-446655440002';
+
+      const tenant1Groups = [{ ...mockGroup, attributes: { ...mockGroup.attributes, name: 'Tenant 1 Group' } }];
+      const tenant2Groups = [{ ...mockGroup, attributes: { ...mockGroup.attributes, name: 'Tenant 2 Group' } }];
+
+      mockGroupService.getGroupListByTenantId
+        .mockResolvedValueOnce(tenant1Groups)
+        .mockResolvedValueOnce(tenant2Groups);
+
+      const requests = [
+        fastify.inject({ method: 'GET', url: `/${tenant1Id}` }),
+        fastify.inject({ method: 'GET', url: `/${tenant2Id}` })
+      ];
+
+      const [res1, res2] = await Promise.all(requests);
+
+      expect(res1.statusCode).toBe(200);
+      expect(res2.statusCode).toBe(200);
+
+      const body1 = JSON.parse(res1.body);
+      const body2 = JSON.parse(res2.body);
+
+      expect(body1[0].attributes.name).toBe('Tenant 1 Group');
+      expect(body2[0].attributes.name).toBe('Tenant 2 Group');
+
+      expect(mockGroupService.getGroupListByTenantId).toHaveBeenCalledTimes(2);
+      expect(mockGroupService.getGroupListByTenantId).toHaveBeenCalledWith(tenant1Id);
+      expect(mockGroupService.getGroupListByTenantId).toHaveBeenCalledWith(tenant2Id);
+    });
+  });
+
   describe('error handling', () => {
-    it('should return 404 for non-existent routes', async () => {
+    it('should return 400 for non-existent routes', async () => {
       const res = await fastify.inject({
         method: 'GET',
         url: '/non-existent'
       });
-      expect(res.statusCode).toBe(404);
+      expect(res.statusCode).toBe(400);
     });
 
     it('should return 404 for unsupported methods on root', async () => {
-      const methods = ['GET', 'PUT', 'PATCH'] as const;
+      const methods = ['PUT', 'PATCH'] as const;
 
       for (const method of methods) {
         const res = await fastify.inject({ method, url: '/' });
         expect(res.statusCode).toBe(404);
       }
+
+      // GET on root returns 400 because it conflicts with the GET /:tenantId route
+      const getRes = await fastify.inject({ method: 'GET', url: '/' });
+      expect(getRes.statusCode).toBe(400);
     });
 
     it('should return 404 for unsupported methods on delete route', async () => {
-      const methods = ['GET', 'POST', 'PUT', 'PATCH'] as const;
+      const methods = ['POST', 'PUT', 'PATCH'] as const;
       const groupId = 'group-123';
 
       for (const method of methods) {

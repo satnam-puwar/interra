@@ -66,6 +66,23 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     return reply.code(200).send(transformGroupToDTO(result));
   });
 
+  // get all groups by within tenant
+  fastify.get<{ Params: { tenantId: string } }>('/:tenantId', {
+    schema: {
+      params: Type.Object({
+        tenantId: Type.String({ format: 'uuid' }),
+      }),
+      response: {
+        200: Type.Array(groupSchema),
+        400: errorResponseSchemas[400],
+        409: errorResponseSchemas[409]
+      },
+    }
+  }, async (request, reply) => {
+    const result = await groupService.getGroupListByTenantId(request.params.tenantId);
+    return reply.code(200).send(result.map(transformGroupToDTO));
+  });
+
 
 };
 
