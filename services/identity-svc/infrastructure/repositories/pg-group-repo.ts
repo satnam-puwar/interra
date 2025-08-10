@@ -109,6 +109,7 @@ export class PgGroupRepo implements IGroupRepository {
     const groups = await this._client
       .selectFrom('identity.groups')
       .where('tenantId', '=', tenantId.attributes.value)
+      .where('isActive', '=', true)
       .selectAll()
       .execute();
     return groups.map(mapData);

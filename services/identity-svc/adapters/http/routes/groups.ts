@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { transformGroupToDTO, type CreateGroupRequestDTO } from '@app/dtos';
 import { getAuthenticatedUser, createEntitySchema, errorResponseSchemas } from '@intterra/http';
+import { NotFoundError } from '@intterra/errors';
 
 const groupAttributes = Type.Object({
   name: Type.String(),
@@ -55,7 +56,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       response: {
         200: groupSchema,
         400: errorResponseSchemas[400],
-        409: errorResponseSchemas[409]
+        409: errorResponseSchemas[409],
+        404: errorResponseSchemas[404]
       },
     }
   }, async (request, reply) => {
@@ -75,12 +77,39 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       response: {
         200: Type.Array(groupSchema),
         400: errorResponseSchemas[400],
-        409: errorResponseSchemas[409]
+        409: errorResponseSchemas[409],
+        404: errorResponseSchemas[404]
       },
     }
   }, async (request, reply) => {
     const result = await groupService.getGroupListByTenantId(request.params.tenantId);
+    if (result.length === 0) {
+      throw new NotFoundError(`Group with id ${request.params.tenantId} not found`);
+    }
     return reply.code(200).send(result.map(transformGroupToDTO));
+  });
+
+  // get group by id
+  fastify.get<{ Params: { id: string } }>('/group/:id', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' }),
+      }),
+      response: {
+        200: groupSchema,
+        400: errorResponseSchemas[400],
+        409: errorResponseSchemas[409],
+        404: errorResponseSchemas[404]
+      },
+    }
+  }, async (request, reply) => {
+    const result = await groupService.getGroupById(request.params.id);
+
+    if (!result) {
+      throw new NotFoundError(`Group with id ${request.params.id} not found`);
+    }
+
+    return reply.code(200).send(transformGroupToDTO(result));
   });
 
 
