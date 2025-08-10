@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -16,13 +16,15 @@ const tenantId = new UUID();
 describe('PgRoleRepo', async () => {
   let db: Kysely<IdentityDatabase>;
   let roleRepo: PgRoleRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
-  beforeAll(async () => {
-    const result = await setupDatabaseSnapshot();
-    ({ pgContainer } = result);
-    snapshot = result;
-  });
+  // let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  // let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  const snapshot = await setupDatabaseSnapshot();
+  const { pgContainer } = snapshot;
+  // beforeAll(async () => {
+  //   const result = await setupDatabaseSnapshot();
+  //   ({ pgContainer } = result);
+  //   snapshot = result;
+  // });
 
   afterAll(async () => {
     await pgContainer.stop();

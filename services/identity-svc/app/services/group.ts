@@ -28,7 +28,8 @@ export class GroupService implements IGroupService {
     return this.groupRepo.save(group);
   }
 
-  async deleteGroup(id: string): Promise<Group> {
+  async deleteGroup(id: string, userId: string): Promise<Group> {
+    const actorUuid = new UUID(userId);
     const group = await this.groupRepo.getById(new UUID(id));
     if (!group) {
       throw new NotFoundError(`Group with id ${id} not found`);
@@ -36,7 +37,7 @@ export class GroupService implements IGroupService {
     if (!group.attributes.isActive) {
       throw new Error(`Group with id ${id} is already inactive`);
     }
-    group.deactivate();
+    group.deactivate(actorUuid);
     return await this.groupRepo.save(group);
   }
 

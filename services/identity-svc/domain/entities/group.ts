@@ -38,19 +38,23 @@ export class Group extends Entity<GroupAttributes> {
   }
 
 
-  activate(): void {
+  activate(actorId: UUID): void {
     this.attributes.isActive = true;
+    this.touch(actorId);
   }
 
-  deactivate(): void {
+  deactivate(actorId: UUID): void {
     this.attributes.isActive = false;
+    this.touch(actorId);
   }
 
-  renameGroup(newName: string): void {
+  renameGroup(newName: string, actorId: UUID): void {
     this.attributes.name = newName;
+    this.touch(actorId);
   }
 
-  updateDescription(description: string | null): void {
+  updateDescription(description: string | null, actorId: UUID): void {
     this.attributes.description = description;
+    this.touch(actorId);
   }
 }

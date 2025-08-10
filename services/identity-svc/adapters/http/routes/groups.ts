@@ -59,9 +59,9 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     }
   }, async (request, reply) => {
-    // const userPayload = getAuthenticatedUser(request);
+    const userPayload = getAuthenticatedUser(request);
 
-    const result = await groupService.deleteGroup(request.params.id);
+    const result = await groupService.deleteGroup(request.params.id, userPayload.userId);
 
     return reply.code(200).send(transformGroupToDTO(result));
   });

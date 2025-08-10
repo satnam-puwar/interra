@@ -1,0 +1,436 @@
+import type { MockedObject } from 'vitest';
+import { describe, it, beforeEach, expect, vi } from 'vitest';
+import { GroupService } from './group';
+import { Group } from '@domain/entities/group';
+import type { GroupAttributes } from '@domain/entities/group';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { GroupPayload } from '@domain/interfaces/group-service';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+
+// Helper function to create mock Group instances
+function createMockGroup(overrides: Partial<GroupAttributes & { id?: UUID;
+  createdBy?: UUID; updatedBy?: UUID }> = {}): Group {
+  const groupId = overrides.id ?? new UUID();
+  const createdBy = overrides.createdBy ?? new UUID();
+  const updatedBy = overrides.updatedBy ?? new UUID();
+  const tenantId = overrides.tenantId ?? new UUID();
+
+  const attributes: GroupAttributes = {
+    name: 'Test Group',
+    description: 'Test Description',
+    tenantId: tenantId,
+    isActive: true,
+    ...overrides
+  };
+
+  return new Group(
+    attributes,
+    {
+      id: groupId,
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdBy: createdBy,
+      updatedBy: updatedBy
+    }
+  );
+}
+
+// Helper function to create mock GroupRepository
+function mockGroupRepo(): MockedObject<IGroupRepository> {
+  return {
+    save: vi.fn(),
+    getByName: vi.fn(),
+    getById: vi.fn(),
+  };
+}
+
+describe('GroupService', () => {
+  let groupRepo: MockedObject<IGroupRepository>;
+  let service: GroupService;
+
+  const validTenantId = '550e8400-e29b-41d4-a716-446655440001';
+  const validUserId = '550e8400-e29b-41d4-a716-446655440002';
+
+  beforeEach(() => {
+    groupRepo = mockGroupRepo();
+    service = new GroupService(groupRepo);
+  });
+
+  describe('createGroup', () => {
+    const validPayload: GroupPayload = {
+      name: 'New Group',
+      description: 'New group description',
+      tenantId: validTenantId,
+      isActive: true,
+      createdBy: validUserId
+    };
+
+    it('should create a new group successfully', async () => {
+      const mockGroup = createMockGroup({
+        name: validPayload.name,
+        description: validPayload.description ?? null,
+        tenantId: new UUID(validTenantId),
+        isActive: true,
+        createdBy: new UUID(validUserId)
+      });
+
+      // Mock that no existing group with same name exists
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockResolvedValue(mockGroup);
+
+      const result = await service.createGroup(validPayload);
+
+      expect(result).toBe(mockGroup);
+      expect(groupRepo.getByName).toHaveBeenCalledWith(validPayload.name, new UUID(validTenantId));
+      expect(groupRepo.save).toHaveBeenCalledOnce();
+    });
+
+    it('should create a group with null description', async () => {
+      const payloadWithoutDescription: GroupPayload = {
+        ...validPayload,
+        description: null
+      };
+
+      const mockGroup = createMockGroup({
+        name: validPayload.name,
+        description: null,
+        tenantId: new UUID(validTenantId)
+      });
+
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockResolvedValue(mockGroup);
+
+      const result = await service.createGroup(payloadWithoutDescription);
+
+      expect(result).toBe(mockGroup);
+      expect(groupRepo.save).toHaveBeenCalledOnce();
+    });
+
+    it('should throw UniqueConstraintViolationError when group with same name exists in tenant', async () => {
+      const existingGroup = createMockGroup({
+        name: validPayload.name,
+        tenantId: new UUID(validTenantId)
+      });
+
+      groupRepo.getByName.mockResolvedValue(existingGroup);
+
+      await expect(service.createGroup(validPayload))
+        .rejects
+        .toThrow(UniqueConstraintViolationError);
+
+      expect(groupRepo.getByName).toHaveBeenCalledWith(validPayload.name, new UUID(validTenantId));
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should include tenant ID in error message for duplicate group name', async () => {
+      const existingGroup = createMockGroup({
+        name: validPayload.name,
+        tenantId: new UUID(validTenantId)
+      });
+
+      groupRepo.getByName.mockResolvedValue(existingGroup);
+
+      await expect(service.createGroup(validPayload))
+        .rejects
+        .toThrow(`Group with name ${validPayload.name} already exists in tenant ${validTenantId}`);
+    });
+
+    it('should handle different tenant IDs for same group name', async () => {
+      const differentTenantId = '550e8400-e29b-41d4-a716-446655440099';
+      const payloadWithDifferentTenant = {
+        ...validPayload,
+        tenantId: differentTenantId
+      };
+
+      const mockGroup = createMockGroup({
+        name: validPayload.name,
+        tenantId: new UUID(differentTenantId)
+      });
+
+      // No existing group in the different tenant
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockResolvedValue(mockGroup);
+
+      const result = await service.createGroup(payloadWithDifferentTenant);
+
+      expect(result).toBe(mockGroup);
+      expect(groupRepo.getByName).toHaveBeenCalledWith(validPayload.name, new UUID(differentTenantId));
+    });
+
+    it('should pass correct parameters to Group.create', async () => {
+      const mockGroup = createMockGroup();
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockResolvedValue(mockGroup);
+
+      // Spy on Group.create to verify it's called with correct parameters
+      const createSpy = vi.spyOn(Group, 'create');
+
+      await service.createGroup(validPayload);
+
+      expect(createSpy).toHaveBeenCalledWith(
+        {
+          name: validPayload.name,
+          description: validPayload.description,
+          tenantId: new UUID(validTenantId),
+          isActive: true,
+        },
+        new UUID(validUserId),
+        new UUID(validUserId)
+      );
+
+      createSpy.mockRestore();
+    });
+
+    it('should handle repository save failure', async () => {
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockRejectedValue(new Error('Database connection failed'));
+
+      await expect(service.createGroup(validPayload))
+        .rejects
+        .toThrow('Database connection failed');
+
+      expect(groupRepo.save).toHaveBeenCalledOnce();
+    });
+
+    it('should handle repository getByName failure', async () => {
+      groupRepo.getByName.mockRejectedValue(new Error('Database query failed'));
+
+      await expect(service.createGroup(validPayload))
+        .rejects
+        .toThrow('Database query failed');
+
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteGroup', () => {
+    const validGroupId = '550e8400-e29b-41d4-a716-446655440003';
+
+    it('should deactivate an active group successfully', async () => {
+      const activeGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        isActive: true
+      });
+
+      const deactivatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        isActive: false
+      });
+
+      groupRepo.getById.mockResolvedValue(activeGroup);
+      groupRepo.save.mockResolvedValue(deactivatedGroup);
+
+      const result = await service.deleteGroup(validGroupId, validUserId);
+
+      expect(result).toBe(deactivatedGroup);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).toHaveBeenCalledOnce();
+
+      // Verify that deactivate was called on the group with correct actor ID
+      expect(activeGroup.attributes.isActive).toBe(false);
+    });
+
+    it('should throw NotFoundError when group does not exist', async () => {
+      groupRepo.getById.mockResolvedValue(null);
+
+      await expect(service.deleteGroup(validGroupId, validUserId))
+        .rejects
+        .toThrow(NotFoundError);
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should include group ID in NotFoundError message', async () => {
+      groupRepo.getById.mockResolvedValue(null);
+
+      await expect(service.deleteGroup(validGroupId, validUserId))
+        .rejects
+        .toThrow(`Group with id ${validGroupId} not found`);
+    });
+
+    it('should throw error when trying to delete already inactive group', async () => {
+      const inactiveGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        isActive: false
+      });
+
+      groupRepo.getById.mockResolvedValue(inactiveGroup);
+
+      await expect(service.deleteGroup(validGroupId, validUserId))
+        .rejects
+        .toThrow(`Group with id ${validGroupId} is already inactive`);
+
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository getById failure', async () => {
+      groupRepo.getById.mockRejectedValue(new Error('Database connection failed'));
+
+      await expect(service.deleteGroup(validGroupId, validUserId))
+        .rejects
+        .toThrow('Database connection failed');
+
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository save failure during deactivation', async () => {
+      const activeGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        isActive: true
+      });
+
+      groupRepo.getById.mockResolvedValue(activeGroup);
+      groupRepo.save.mockRejectedValue(new Error('Failed to save deactivated group'));
+
+      await expect(service.deleteGroup(validGroupId, validUserId))
+        .rejects
+        .toThrow('Failed to save deactivated group');
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).toHaveBeenCalledOnce();
+    });
+
+    it('should call deactivate method on the group entity', async () => {
+      const activeGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        isActive: true
+      });
+
+      // Spy on the deactivate method
+      const deactivateSpy = vi.spyOn(activeGroup, 'deactivate');
+
+      const deactivatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        isActive: false
+      });
+
+      groupRepo.getById.mockResolvedValue(activeGroup);
+      groupRepo.save.mockResolvedValue(deactivatedGroup);
+
+      await service.deleteGroup(validGroupId, validUserId);
+
+      expect(deactivateSpy).toHaveBeenCalledWith(new UUID(validUserId));
+      expect(activeGroup.attributes.isActive).toBe(false);
+
+      deactivateSpy.mockRestore();
+    });
+
+    it('should convert string ID to UUID correctly', async () => {
+      const testGroupId = '550e8400-e29b-41d4-a716-446655440099'; // Valid UUID format
+      const activeGroup = createMockGroup({ isActive: true });
+
+      groupRepo.getById.mockResolvedValue(activeGroup);
+      groupRepo.save.mockResolvedValue(activeGroup);
+
+      await service.deleteGroup(testGroupId, validUserId);
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(testGroupId));
+    });
+  });
+
+  describe('error handling edge cases', () => {
+    it('should handle invalid UUID format in deleteGroup', async () => {
+      const invalidUuid = 'invalid-uuid-format';
+
+      // UUID constructor throws error for invalid format
+      // This test ensures the service properly handles UUID validation errors
+      await expect(service.deleteGroup(invalidUuid, validUserId))
+        .rejects
+        .toThrow('Invalid UUID: invalid-uuid-format');
+    });
+
+    it('should handle empty group name in createGroup payload', async () => {
+      const payloadWithEmptyName: GroupPayload = {
+        name: '',
+        description: 'Test Description',
+        tenantId: validTenantId,
+        isActive: true,
+        createdBy: validUserId
+      };
+
+      groupRepo.getByName.mockResolvedValue(null);
+
+      // This should be caught by Group.create validation
+      await expect(service.createGroup(payloadWithEmptyName))
+        .rejects
+        .toThrow('Group name cannot be empty');
+
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle whitespace-only group name', async () => {
+      const payloadWithWhitespaceName: GroupPayload = {
+        name: '   ',
+        description: 'Test Description',
+        tenantId: validTenantId,
+        isActive: true,
+        createdBy: validUserId
+      };
+
+      groupRepo.getByName.mockResolvedValue(null);
+
+      // This should be caught by Group.create validation (trim().length === 0)
+      await expect(service.createGroup(payloadWithWhitespaceName))
+        .rejects
+        .toThrow('Group name cannot be empty');
+
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('repository method calls', () => {
+    it('should call repository methods with correct parameters', async () => {
+      const payload: GroupPayload = {
+        name: 'Test Group',
+        description: 'Test Description',
+        tenantId: validTenantId,
+        isActive: true,
+        createdBy: validUserId
+      };
+
+      const mockGroup = createMockGroup();
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockResolvedValue(mockGroup);
+
+      await service.createGroup(payload);
+
+      // Verify exact parameters passed to repository methods
+      expect(groupRepo.getByName).toHaveBeenCalledTimes(1);
+      expect(groupRepo.getByName).toHaveBeenCalledWith(
+        payload.name,
+        expect.any(UUID)
+      );
+
+      expect(groupRepo.save).toHaveBeenCalledTimes(1);
+      expect(groupRepo.save).toHaveBeenCalledWith(expect.any(Group));
+    });
+
+    it('should call repository methods in correct sequence for createGroup', async () => {
+      const payload: GroupPayload = {
+        name: 'Sequential Test Group',
+        description: 'Testing call sequence',
+        tenantId: validTenantId,
+        isActive: true,
+        createdBy: validUserId
+      };
+
+      const mockGroup = createMockGroup();
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockResolvedValue(mockGroup);
+
+      await service.createGroup(payload);
+
+      // Verify that getByName is called before save
+      const [getByNameCall] = groupRepo.getByName.mock.calls;
+      const [saveCall] = groupRepo.save.mock.calls;
+
+      expect(getByNameCall).toBeDefined();
+      expect(saveCall).toBeDefined();
+
+      // Check that getByName was invoked before save
+      expect(groupRepo.getByName).toHaveBeenCalledBefore(groupRepo.save as any);
+    });
+  });
+});
