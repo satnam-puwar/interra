@@ -207,10 +207,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       query.filters!.groupIds = queryParams.groupIds;
     }
 
-    if (queryParams.search !== null || queryParams.search !== '', queryParams.search !== undefined) {
+    // if (queryParams.search !== null || queryParams.search !== '', queryParams.search !== undefined) {
+    //   query.filters!.search = queryParams.search.trim();
+    // }
+    if (queryParams.search !== undefined && queryParams.search !== null && queryParams.search.trim() !== '') {
       query.filters!.search = queryParams.search.trim();
     }
-
     // Get user list from service
     const result = await userService.getUserList(query);
 
