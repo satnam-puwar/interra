@@ -13,6 +13,7 @@ import type {
   Tokens
 } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
+import cryptoRandomString from 'crypto-random-string';
 
 // UserService class provides methods for user-related operations such as registration, login, and verification.
 export class UserService implements IUserService {
@@ -62,7 +63,10 @@ export class UserService implements IUserService {
 
     try {
       // Generate a temporary password for the user (should be updated on first login)
-      const temporaryPassword = Math.random().toString(36).slice(-12) + 'A1!';
+      const temporaryPassword = cryptoRandomString({
+        length: 16,
+        type: 'base64', // Can also be 'numeric', 'alphanumeric', or 'hex'
+      });
       const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
 
       // Create the user entity using domain factory with validation
@@ -106,7 +110,7 @@ export class UserService implements IUserService {
       // Authenticate the user and retrieve the response.
       const user = await this.userRepo.getByEmail(payload.email.toLowerCase());
       if (!user) {
-        throw new NotFoundError('User profile not found');
+        throw new NotFoundError('Invalid credentials');
       }
 
       // Check if the user's account is active.
@@ -132,7 +136,7 @@ export class UserService implements IUserService {
       await this.redisClient.set(
         `accessToken:${tokens.accessToken}`,
         user.email, // Safe string conversion
-        { EX: 60 * 59 } // 59 minutes in seconds (3540)
+        { EX: 60 * 15 } // 59 minutes in seconds (3540)
       );
 
       // Return the user profile along with authentication tokens.
@@ -152,9 +156,10 @@ export class UserService implements IUserService {
 
   // verifyUser: Verifies the user's account using a confirmation code via .
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
-  async verifyUser(): Promise<void> {
-    // Placeholder for future implementation
-  }
+  async verifyUser(userName: string, confirmationCode: string): Promise<void> {
+  // TODO: implement verification logic (e.g., OTP/email code check)
+        return Promise.resolve();
+    }
 
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
@@ -163,21 +168,20 @@ export class UserService implements IUserService {
     };
 
     // Access token (short-lived)
-    const accessToken = jwt.sign(
-      payload,
-      this.jwtSecret,
-      { expiresIn: '15m' } // 15 minutes
-    );
+    const accessToken = jwt.sign(payload, this.jwtSecret, {
+            expiresIn: '15m',
+            algorithm: 'HS256'
+         });
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(
       payload,
       this.jwtSecret,
-      { expiresIn: '7d' } // 7 days
+      { expiresIn: '7d', algorithm: 'HS256' } // 7 days
     );
 
     // Store refresh token in Redis with longer expiry
-    if (user.id == null ?? user.id.attributes.value === '') {
+    if (user.id == null || user.id.attributes.value === '') {
       throw new Error('User ID is required');
     }
 
@@ -196,7 +200,7 @@ export class UserService implements IUserService {
 
   async verifyAccessToken(token: string): Promise<TokenPayload> {
     return new Promise((resolve, reject) => {
-      jwt.verify(token, this.jwtSecret, (err, decoded) => {
+      jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }, (err, decoded) => {
         if (err) return reject(new UnauthorizedError('Invalid or expired token'));
         resolve(decoded as TokenPayload);
       });

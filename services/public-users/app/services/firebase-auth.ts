@@ -2,6 +2,7 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { ServiceAccount } from 'firebase-admin';
 import { ValidationError } from '@intterra/errors';
+import { IFirebaseAuthService } from '@domain/interfaces';
 
 export interface FirebaseUserProfile {
   uid: string;
@@ -12,10 +13,6 @@ export interface FirebaseUserProfile {
   provider: string; // 'apple.com', 'google.com', etc.
   picture?: string | undefined;
   providerId: string; // Provider-specific user ID
-}
-
-export interface IFirebaseAuthService {
-  verifyFirebaseToken(idToken: string): Promise<FirebaseUserProfile>;
 }
 
 export class FirebaseAuthService implements IFirebaseAuthService {
@@ -49,7 +46,7 @@ export class FirebaseAuthService implements IFirebaseAuthService {
     ];
 
     // Handle nullable string values explicitly
-    const missingVars = requiredVars.filter(varName => process.env[varName]?.trim() === '');
+    const missingVars = requiredVars.filter(varName => !process.env[varName]?.trim());
 
     if (missingVars.length > 0) {
       throw new ValidationError(`Missing required environment variables: ${missingVars.join(', ')}`);

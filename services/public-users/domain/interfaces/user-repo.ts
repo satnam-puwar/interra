@@ -19,5 +19,5 @@ export interface UserRepository {
 
   // delete: Removes a user from the repository by their UUID.
   // Returns void when the deletion is complete.
-  delete(id: UUID): Promise<void>;
+  deleteById(id: UUID): Promise<void>;
 }

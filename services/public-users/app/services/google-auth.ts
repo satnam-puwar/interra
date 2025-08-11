@@ -55,7 +55,6 @@ export class GoogleAuthService implements IGoogleAuthService {
       };
 
     } catch (error) {
-      console.error("Google token verification failed:", error);
       if (error instanceof UnauthorizedError || error instanceof ValidationError) {
         throw error;
       }

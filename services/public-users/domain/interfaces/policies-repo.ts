@@ -2,6 +2,6 @@
 import type { Policy } from '../entities/policy';
 
 export interface PoliciesRepository {
-  getLatestPolicy(type: string, language: string): Promise<Policy | undefined>;
+  getLatestPolicy(type: string, language?: string): Promise<Policy | undefined>;
   getAllPolicies(): Promise<Policy[]>;
 }

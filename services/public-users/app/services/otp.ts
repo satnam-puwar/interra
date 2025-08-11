@@ -10,8 +10,8 @@ export class OtpService implements IOtpService {
   private readonly OTP_LENGTH = 6;
   private readonly OTP_EXPIRY_MINUTES = 10;
   private readonly jwtSecret: jwt.Secret;
-  private readonly accessTokenExpiry: string;
-  private readonly refreshTokenExpiry: string;
+  private readonly accessTokenExpiry: string|undefined;
+  private readonly refreshTokenExpiry: string|undefined;
   private readonly redisClient = createClient({
     url: process.env.REDIS_URL ?? 'redis://localhost:6379'
   });
@@ -22,8 +22,8 @@ export class OtpService implements IOtpService {
 
   ) {
     this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
-    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN ?? '15m';
-    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN ?? '7d';
+    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN;
+    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN;
     this.initializeRedis().catch((err: unknown) => {
       console.error('Redis initialization failed:', err);
     });
@@ -110,7 +110,7 @@ export class OtpService implements IOtpService {
     await this.redisClient.set(
       `accessToken:${tokens.accessToken}`,
       user.email, // Safe string conversion
-      { EX: 60 * 60 * 24 * 7 } // 7 days in seconds
+      { EX: 60 * 15 } // 15 mins
     );
     return {
       accessToken: tokens.accessToken,
@@ -149,14 +149,14 @@ export class OtpService implements IOtpService {
     const accessToken = jwt.sign(
       payload,
       this.jwtSecret,
-      { expiresIn: '15m' } // 15 minutes
+      { expiresIn: Number(this.accessTokenExpiry) } // 15 minutes
     );
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(
       payload,
       this.jwtSecret,
-      { expiresIn: '7d' } // 7 days
+      { expiresIn: Number(this.refreshTokenExpiry) } // 7 days
     );
 
     // Store refresh token in Redis with longer expiry
@@ -166,7 +166,7 @@ export class OtpService implements IOtpService {
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
       user.email, // Explicit string conversion
-      { EX: 60 * 60 * 60 * 24 * 7 }
+      { EX: 60 * 60 * 24 * 7}
     );
 
     return {

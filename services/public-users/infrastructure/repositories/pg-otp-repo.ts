@@ -6,7 +6,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructOtp(otpData: any): Otp {
-  console.log('Reconstructing OTP from data:', otpData);
 
   // Ensure all required values are properly defined
   if (otpData == null || typeof otpData !== 'object') {
@@ -107,7 +106,6 @@ export class PgOtpRepository implements OtpRepository {
       .orderBy('created_at', 'desc')
       .executeTakeFirst();
 
-    console.log('Raw database result:', result);
     return result ? reconstructOtp(result) : null;
   }
 
@@ -134,7 +132,7 @@ export class PgOtpRepository implements OtpRepository {
     return result ? reconstructOtp(result) : null;
   }
 
-  async delete(id: UUID): Promise<void> {
+  async deleteById(id: UUID): Promise<void> {
     await this.db
       .deleteFrom('public_users.otps')
       .where('id', '=', id.attributes.value)

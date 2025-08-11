@@ -75,9 +75,10 @@ export class PgUserRepo implements UserRepository {
         .returningAll()
         .executeTakeFirstOrThrow()
         .catch((error: unknown) => {
-          if (!(error instanceof Error)) throw new Error('Failed to update user for unknown reason');
-          if (error.message === 'no result') throw new NotFoundError(`User with ID ${user.id.attributes.value} not found`);
-          throw new Error(`Failed to update user`, { cause: error });
+          if (error instanceof Error && error.message.includes('no result')) {
+            throw new NotFoundError(`User with ID ${user.id.attributes.value} not found`);
+               }
+               throw new Error('Failed to update user', { cause: error });
         });
 
       return reconstructUser({
@@ -102,7 +103,6 @@ export class PgUserRepo implements UserRepository {
         .executeTakeFirstOrThrow()
         .catch((error: unknown) => {
           if (!(error instanceof Error)) throw new Error('Failed to create user for unknown reason');
-          console.error('Database error:', error.message); // Log the actual error
           throw new Error(`Failed to create user: ${error.message}`, { cause: error });
         });
 
@@ -133,7 +133,7 @@ export class PgUserRepo implements UserRepository {
   }
 
   // delete: Removes a user from the database by their UUID.
-  async delete(id: UUID): Promise<void> {
+  async deleteById(id: UUID): Promise<void> {
     await this._client
       .deleteFrom('public_users.users')
       .where('id', '=', id.attributes.value)

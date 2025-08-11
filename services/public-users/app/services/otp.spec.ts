@@ -198,7 +198,7 @@ describe('OtpService', () => {
       expect(dependencies.redisClient.set).toHaveBeenCalledWith(
         `refreshToken:mock-token`,
         mockUser.email,
-        { EX: 60 * 60 * 60 * 24 * 7 }
+        { EX: 60 * 60 * 24 * 7}
       );
     });
 

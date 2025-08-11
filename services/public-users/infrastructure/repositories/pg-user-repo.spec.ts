@@ -288,7 +288,7 @@ describe('PgUserRepo', () => {
       (mockDbClient.executeTakeFirst as Mock).mockResolvedValue({ numDeletedRows: 1n });
       const {id} = sampleUserEntity; // Use the entity's ID directly
 
-      await repo.delete(id);
+      await repo.deleteById(id);
 
       expect(mockDbClient.deleteFrom).toHaveBeenCalledWith('public_users.users');
       expect(mockDbClient.where).toHaveBeenCalledWith('id', '=', id.attributes.value);

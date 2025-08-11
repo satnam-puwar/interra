@@ -260,7 +260,7 @@ describe('PgOtpRepository', () => {
       mockQueryBuilder.execute.mockResolvedValue(undefined);
 
       // Act
-      await otpRepository.delete(mockUuid);
+      await otpRepository.deleteById(mockUuid);
 
       // Assert
       expect(mockDb.deleteFrom).toHaveBeenCalledWith('public_users.otps');
