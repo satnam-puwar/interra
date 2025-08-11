@@ -19,7 +19,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID() // TODO: Should come from auth context
+      createdBy: new UUID(),
+      updatedBy: new UUID(),
     }
   );
 }
@@ -64,6 +65,7 @@ describe('users routes', () => {
         createdAt: users[0].createdAt.toISOString(),
         updatedAt: users[0].updatedAt.toISOString(),
         createdBy: users[0].createdBy.attributes.value,
+        updatedBy: users[0].updatedBy.attributes.value,
       },
     ]);
   });
@@ -85,6 +87,7 @@ describe('users routes', () => {
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
       createdBy: user.createdBy.attributes.value,
+      updatedBy: user.updatedBy.attributes.value,
     });
   });
 
@@ -104,6 +107,7 @@ describe('users routes', () => {
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
       createdBy: user.createdBy.attributes.value,
+      updatedBy: user.updatedBy.attributes.value,
     });
   });
 
@@ -134,6 +138,7 @@ describe('users routes', () => {
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
       createdBy: user.createdBy.attributes.value,
+      updatedBy: user.updatedBy.attributes.value,
     });
   });
 
@@ -154,6 +159,7 @@ describe('users routes', () => {
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
       createdBy: user.createdBy.attributes.value,
+      updatedBy: user.updatedBy.attributes.value,
     });
   });
 
