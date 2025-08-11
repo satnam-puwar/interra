@@ -26,6 +26,8 @@ export interface AppTokenPayload {
 
 const jwtSecret = process.env.JWT_SECRET;
 
+console.log("================",jwtSecret);
+
 
 
 export async function globalAuthMiddleware(
