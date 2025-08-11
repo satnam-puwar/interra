@@ -14,7 +14,9 @@ import { ExternalAuthService } from '@app/services/external-auth'; // Adjust pat
 import type { IGoogleAuthService, IExternalAuthService } from '@domain/interfaces';
 import { GoogleAuthService, FirebaseAuthService } from '@app/services';
 import { PoliciesService } from '@app/services/policies';
+import { LocationService } from '@app/services/location';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
+import { LocationRepository } from '@infrastructure/repositories/location-repo';
 
 
 // Define the DI container interface
@@ -26,6 +28,7 @@ export interface PublicUsersAPIDIContainer {
   firebaseAuthService: IFirebaseAuthService; // Firebase Auth Service (for Apple)
   externalAuthService: IExternalAuthService; // Updated to support both Google and Apple
   policiesService: PoliciesService; // <-- Add this line
+  locationService: LocationService; 
 
 
 }
@@ -65,6 +68,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const userRepo = new PgUserRepo(db);
   const otpRepo = new PgOtpRepository(db);
   const policiesRepo = new PoliciesRepository(db); // <-- Add this line
+  const locationRepo = new LocationRepository(db); // <-- Add this line
 
   // Create services
   const emailService = new NodemailerEmailService();
@@ -74,6 +78,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const firebaseAuthService = new FirebaseAuthService();
   const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService);
   const policiesService = new PoliciesService(policiesRepo);
+  const locationService = new LocationService(locationRepo);
 
 
   // Return configured container
@@ -85,6 +90,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     firebaseAuthService, // Provide Firebase service
     externalAuthService, // Provide updated external auth service
     policiesService, // <-- Add this line
+    locationService, // <-- Add this line
 
 
   };

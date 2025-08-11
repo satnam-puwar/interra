@@ -7,6 +7,7 @@ import { createPublicUsersAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
+import locationRoutes from './routes/location';
 
 
 // Function to build and configure the Fastify server
@@ -47,6 +48,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(externalAuthRoutes, { prefix: '/auth' }); // ---> Register new
   //routes
   fastify.register(policiesRoutes, { prefix: '/policies' }); // Register policies routes with the '/policies' prefix
+  fastify.register(locationRoutes, { prefix: '/user' }); // Register policies routes with the '/policies' prefix
 
 
   // Ensure the server is fully ready before returning
