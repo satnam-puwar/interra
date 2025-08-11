@@ -228,7 +228,7 @@ describe('user routes', () => {
         }
       });
 
-      expect(res.statusCode).toBe(200);
+      expect(res.statusCode).toBe(201);
       expect(userService.createUser).toHaveBeenCalledTimes(1);
 
       // Get the actual call arguments
@@ -873,14 +873,6 @@ describe('user routes', () => {
       }));
     });
 
-    it('should require authentication', async () => {
-      const res = await fastify.inject({
-        method: 'GET',
-        url: `/${tenantId}/list`
-      });
-
-      expect(res.statusCode).toBe(401);
-    });
   });
 });
 

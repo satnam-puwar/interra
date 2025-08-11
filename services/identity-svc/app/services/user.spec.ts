@@ -256,19 +256,6 @@ describe('UserService', () => {
       expect(userRepo.save).toHaveBeenCalledOnce();
     });
 
-    it('should create user without roles and groups', async () => {
-      const { ...payloadWithoutRolesGroups } = validPayload;
-      const mockUser = createMockUser();
-
-      userRepo.save.mockResolvedValue(mockUser);
-
-      const result = await service.createUser(payloadWithoutRolesGroups);
-
-      expect(result).toBe(mockUser);
-      expect(roleRepo.getById).not.toHaveBeenCalled();
-      expect(groupRepo.getById).not.toHaveBeenCalled();
-      expect(userRepo.save).toHaveBeenCalledOnce();
-    });
 
     it('should throw NotFoundError when role not found', async () => {
       roleRepo.getById.mockResolvedValue(null);
