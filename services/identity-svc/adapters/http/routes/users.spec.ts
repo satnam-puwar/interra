@@ -357,7 +357,7 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
-      
+
       expect(response).toEqual({
         users: expect.arrayContaining([
           expect.objectContaining({
@@ -411,7 +411,7 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
-      
+
       expect(response.pagination).toEqual({
         total: 50,
         page: 2,
@@ -628,7 +628,7 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
-      
+
       expect(response.users).toHaveLength(2);
       expect(response.users[0]).toEqual(expect.objectContaining({
         username: 'john.doe',
@@ -800,7 +800,7 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
-      
+
       expect(response.users).toEqual([]);
       expect(response.pagination.total).toBe(0);
     });
@@ -823,7 +823,7 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
-      
+
       expect(response.users[0].createdAt).toBe('2024-01-01T00:00:00.000Z');
       expect(response.users[0].updatedAt).toBe('2024-01-01T00:00:00.000Z');
     });
@@ -862,7 +862,7 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
-      
+
       expect(response.users[0].roles).toHaveLength(2);
       expect(response.users[0].roles[0]).toEqual(expect.objectContaining({
         source: 'direct'

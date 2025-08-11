@@ -5,15 +5,15 @@ import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { 
-  CreateUserPayload, 
-  UpdateUserPayload, 
-  UserListQuery, 
-  UserListResponse 
+import type {
+  CreateUserPayload,
+  UpdateUserPayload,
+  UserListQuery,
+  UserListResponse
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-import { Role, Group } from '@domain/entities';
+import type { Role, Group } from '@domain/entities';
 
 export class UserService implements IUserService {
   constructor(
@@ -23,13 +23,13 @@ export class UserService implements IUserService {
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
-    
+
     // Fetch roles if roleIds are provided
-    let roles: Role[] = [];
+    const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(roleId => this.roleRepo.getById(new UUID(roleId)));
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
       const roleResults = await Promise.all(rolePromises);
-      
+
       // Check for missing roles
       const missingRoleIds: string[] = [];
       roleResults.forEach((role, index) => {
@@ -39,18 +39,18 @@ export class UserService implements IUserService {
           roles.push(role);
         }
       });
-      
+
       if (missingRoleIds.length > 0) {
         throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
       }
     }
 
     // Fetch groups if groupIds are provided
-    let groups: Group[] = [];
+    const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(groupId => this.groupRepo.getById(new UUID(groupId)));
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
-      
+
       // Check for missing groups
       const missingGroupIds: string[] = [];
       groupResults.forEach((group, index) => {
@@ -60,12 +60,12 @@ export class UserService implements IUserService {
           groups.push(group);
         }
       });
-      
+
       if (missingGroupIds.length > 0) {
         throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
       }
     }
-    
+
     // CREATE entity in domain layer
     const user = User.create(
       {
@@ -167,7 +167,7 @@ export class UserService implements IUserService {
           return true;
         }
       });
-      
+
       if (invalidRoleIds.length > 0) {
         throw new Error(`Invalid role IDs: ${invalidRoleIds.join(', ')}`);
       }
@@ -183,7 +183,7 @@ export class UserService implements IUserService {
           return true;
         }
       });
-      
+
       if (invalidGroupIds.length > 0) {
         throw new Error(`Invalid group IDs: ${invalidGroupIds.join(', ')}`);
       }

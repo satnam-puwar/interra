@@ -5,12 +5,12 @@ import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
-import type { 
-  UserListQuery, 
-  UserListResponse, 
-  UserListItem, 
+import type {
+  UserListQuery,
+  UserListResponse,
+  UserListItem,
   UserStatus,
-  UserSortField 
+  UserSortField
 } from '@domain/interfaces/user-service';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
@@ -371,12 +371,12 @@ export class PgUserRepo implements IUserRepository {
             return ['identity.users.isActive', '=', true] as const;
         }
       });
-      
+
       if (statusConditions.length === 1) {
         baseQuery = baseQuery.where(statusConditions[0][0], statusConditions[0][1], statusConditions[0][2]);
       } else {
         baseQuery = baseQuery.where((eb) => {
-          let condition = eb.or(statusConditions.map(([col, op, val]) => eb(col, op, val)));
+          const condition = eb.or(statusConditions.map(([col, op, val]) => eb(col, op, val)));
           return condition;
         });
       }
@@ -409,8 +409,9 @@ export class PgUserRepo implements IUserRepository {
     }
 
     // Apply search filter
-    if (filters.search && filters.search.trim()) {
-      const searchTerm = `%${filters.search.trim()}%`;
+    const searchText = filters.search?.trim();
+    if (searchText !== undefined && searchText !== null && searchText.length > 0) {
+      const searchTerm = `%${searchText}%`;
       baseQuery = baseQuery.where((eb) =>
         eb.or([
           eb('identity.users.username', 'ilike', searchTerm),
@@ -426,12 +427,12 @@ export class PgUserRepo implements IUserRepository {
     const totalResult = await baseQuery
       .select(({ fn }) => [fn.countAll().as('total')])
       .executeTakeFirst();
-    
-    const total = Number(totalResult?.total || 0);
+
+    const total = Number(totalResult?.total ?? 0);
 
     // Apply sorting
     if (sort) {
-      const sortColumn = this.mapSortField(sort.field) as any;
+      const sortColumn = PgUserRepo.mapSortField(sort.field) as any;
       baseQuery = baseQuery.orderBy(sortColumn, sort.direction);
     } else {
       // Default sort by username
@@ -468,7 +469,7 @@ export class PgUserRepo implements IUserRepository {
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
-          status: this.mapUserStatus(user.isActive),
+          status: PgUserRepo.mapUserStatus(user.isActive),
           isActive: user.isActive,
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
@@ -493,7 +494,7 @@ export class PgUserRepo implements IUserRepository {
     };
   }
 
-  private mapSortField(field: UserSortField): string {
+  private static mapSortField(field: UserSortField): string {
     const fieldMap: Record<UserSortField, string> = {
       username: 'identity.users.username',
       firstName: 'identity.users.firstName',
@@ -505,11 +506,11 @@ export class PgUserRepo implements IUserRepository {
     return fieldMap[field];
   }
 
-  private mapUserStatus(isActive: boolean): UserStatus {
+  private static mapUserStatus(isActive: boolean): UserStatus {
     return isActive ? 'active' : 'disabled';
   }
 
-  private async getUserRolesWithSource(userId: string) {
+  private async getUserRolesWithSource(userId: string): Promise<Array<{id: string; name: string; description: string | null; source: 'direct'}>> {
     // Get direct roles
     const directRoles = await this._client
       .selectFrom('identity.user_roles')
@@ -535,7 +536,7 @@ export class PgUserRepo implements IUserRepository {
     return roles;
   }
 
-  private async getUserGroups(userId: string) {
+  private async getUserGroups(userId: string): Promise<Array<{id: string; name: string; description: string | null}>> {
     return await this._client
       .selectFrom('identity.user_groups')
       .innerJoin('identity.groups', 'identity.user_groups.groupId', 'identity.groups.id')

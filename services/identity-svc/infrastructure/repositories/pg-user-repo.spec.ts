@@ -535,7 +535,7 @@ describe('PgUserRepo', async () => {
       // Save users and assign roles/groups
       for (let i = 0; i < testUsers.length; i++) {
         const user = testUsers[i];
-        
+
         // Assign different roles to different users
         if (i === 0) { // activeUser gets Admin role
           user.assignRoles([testRoles[0]]); // Admin
@@ -683,7 +683,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(1);
       expect(result.users[0].username).toBe('activeuser');
       expect(result.users[0].roles.some(role => role.name === 'Admin')).toBe(true);
@@ -698,7 +698,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(1);
       expect(result.users[0].username).toBe('activeuser');
       expect(result.users[0].groups.some(group => group.name === 'Admins')).toBe(true);
@@ -714,7 +714,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(2);
       const usernames = result.users.map(u => u.username).sort();
       expect(usernames).toEqual(['activeuser', 'inactiveuser']);
@@ -788,7 +788,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(1);
       expect(result.users[0].username).toBe('activeuser');
       expect(result.users[0].isActive).toBe(true);
@@ -802,7 +802,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(0);
       expect(result.pagination).toEqual({
         total: 0,
@@ -822,7 +822,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(0);
       expect(result.pagination.total).toBe(0);
     });
@@ -832,14 +832,14 @@ describe('PgUserRepo', async () => {
 
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { roleIds: [adminRoleId] }  // Filter by admin role instead
+        filters: { roleIds: [adminRoleId] } // Filter by admin role instead
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(1);
-      const user = result.users[0];
-      
+      const [user] = result.users;
+
       expect(user.roles).toHaveLength(1);
       expect(user.roles[0]).toEqual({
         id: expect.any(String),
@@ -854,14 +854,14 @@ describe('PgUserRepo', async () => {
 
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { groupIds: [adminsGroupId] }  // Filter by admins group instead
+        filters: { groupIds: [adminsGroupId] } // Filter by admins group instead
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(1);
-      const user = result.users[0];
-      
+      const [user] = result.users;
+
       expect(user.groups).toHaveLength(1);
       expect(user.groups[0]).toEqual({
         id: expect.any(String),
@@ -876,10 +876,10 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       const activeUsers = result.users.filter(u => u.isActive);
       const inactiveUsers = result.users.filter(u => !u.isActive);
-      
+
       expect(activeUsers.every(u => u.status === 'active')).toBe(true);
       expect(inactiveUsers.every(u => u.status === 'disabled')).toBe(true);
     });
@@ -891,7 +891,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(0);
       expect(result.pagination).toEqual({
         total: 0,
@@ -911,7 +911,7 @@ describe('PgUserRepo', async () => {
       };
 
       const result = await userRepo.getUserList(query);
-      
+
       expect(result.users).toHaveLength(0);
       expect(result.pagination.page).toBe(10);
       expect(result.pagination.total).toBe(3);

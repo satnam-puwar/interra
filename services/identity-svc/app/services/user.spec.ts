@@ -6,11 +6,11 @@ import { User } from '@domain/entities/user';
 import { Role, Group } from '@domain/entities';
 import type { IUserRepository, IGroupRepository } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { 
-  UserListQuery, 
-  UserListResponse, 
+import type {
+  UserListQuery,
+  UserListResponse,
   UserListItem,
-  CreateUserPayload 
+  CreateUserPayload
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
@@ -257,7 +257,7 @@ describe('UserService', () => {
     });
 
     it('should create user without roles and groups', async () => {
-      const { roleIds, groupIds, ...payloadWithoutRolesGroups } = validPayload;
+      const { ...payloadWithoutRolesGroups } = validPayload;
       const mockUser = createMockUser();
 
       userRepo.save.mockResolvedValue(mockUser);

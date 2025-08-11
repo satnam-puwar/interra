@@ -55,7 +55,7 @@ const userListQuerySchema = Type.Object({
   // Pagination
   page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
-  
+
   // Sorting
   sortBy: Type.Optional(Type.Union([
     Type.Literal('username'),
@@ -66,16 +66,16 @@ const userListQuerySchema = Type.Object({
     Type.Literal('isActive')
   ])),
   sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
-  
+
   // Filters
   status: Type.Optional(Type.Array(Type.Union([
     Type.Literal('active'),
-    Type.Literal('suspended'), 
+    Type.Literal('suspended'),
     Type.Literal('disabled')
   ]))),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  
+
   // Search
   search: Type.Optional(Type.String({ minLength: 1 }))
 });
@@ -180,8 +180,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     const query: UserListQuery = {
       tenantId,
       pagination: {
-        page: queryParams.page || 1,
-        limit: queryParams.limit || 20
+        page: queryParams.page ?? 1,
+        limit: queryParams.limit ?? 20
       },
       filters: {}
     };
@@ -190,7 +190,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     if (queryParams.sortBy) {
       query.sort = {
         field: queryParams.sortBy,
-        direction: queryParams.sortDir || 'asc'
+        direction: queryParams.sortDir ?? 'asc'
       };
     }
 
@@ -207,7 +207,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       query.filters!.groupIds = queryParams.groupIds;
     }
 
-    if (queryParams.search) {
+    if (queryParams.search !== null || queryParams.search !== '', queryParams.search !== undefined) {
       query.filters!.search = queryParams.search.trim();
     }
 

@@ -7,7 +7,7 @@ import type { RolesTable } from './schemas/roles-table';
 import type { UserRolesTable } from './schemas/user-roles-table';
 import type { PermissionsTable } from './schemas/permissions-table';
 import type { RolePermissionsTable } from './schemas/role-permissions-table';
-import { UserGroupsTable } from './schemas/user-groups-table';
+import type { UserGroupsTable } from './schemas/user-groups-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
