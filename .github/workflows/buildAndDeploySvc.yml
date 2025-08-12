@@ -16,7 +16,6 @@ on:
 jobs:  
   build-identity:
     name: Build & Push identity-svc
-    needs: detect-changes
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' 
     runs-on: ubuntu-latest
     env:
