@@ -10,8 +10,8 @@ export class OtpService implements IOtpService {
   private readonly OTP_LENGTH = 6;
   private readonly OTP_EXPIRY_MINUTES = 10;
   private readonly jwtSecret: jwt.Secret;
-  private readonly accessTokenExpiry: string|undefined;
-  private readonly refreshTokenExpiry: string|undefined;
+  private readonly accessTokenExpiry: string | undefined;
+  private readonly refreshTokenExpiry: string | undefined;
   private readonly redisClient = createClient({
     url: process.env.REDIS_URL ?? 'redis://localhost:6379'
   });

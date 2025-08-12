@@ -154,13 +154,6 @@ export class UserService implements IUserService {
     }
   }
 
-  // verifyUser: Verifies the user's account using a confirmation code via .
-  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
-  async verifyUser(userName: string, confirmationCode: string): Promise<void> {
-  // TODO: implement verification logic (e.g., OTP/email code check)
-        return Promise.resolve();
-    }
-
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
       userId: user.id.attributes.value, // Use UUID value for token payload
@@ -169,9 +162,9 @@ export class UserService implements IUserService {
 
     // Access token (short-lived)
     const accessToken = jwt.sign(payload, this.jwtSecret, {
-            expiresIn: '15m',
-            algorithm: 'HS256'
-         });
+      expiresIn: '15m',
+      algorithm: 'HS256'
+    });
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(

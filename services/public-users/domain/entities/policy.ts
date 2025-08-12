@@ -19,7 +19,7 @@ export class Policy extends Entity<PolicyAttributes> {
       content: string;
       version?: number;
     },
-    createdBy: UUID ,
+    createdBy: UUID,
     updatedBy:UUID// Add required createdBy parameter
   ): Policy {
     // Domain validation logic
@@ -36,9 +36,9 @@ export class Policy extends Entity<PolicyAttributes> {
       throw new Error('Policy content cannot be empty');
     }
     const version = attributes.version ?? 1;
-       if (!Number.isInteger(version) || version < 1) {
-          throw new Error('Policy version must be a positive integer');
-        }
+    if (!Number.isInteger(version) || version < 1) {
+      throw new Error('Policy version must be a positive integer');
+    }
     return new Policy(
       {
         type: attributes.type.trim(),
@@ -49,7 +49,7 @@ export class Policy extends Entity<PolicyAttributes> {
         lastUpdatedAt: new Date(),
       },
       {
-        createdBy ,// Pass the required createdBy UUID
+        createdBy, // Pass the required createdBy UUID
         updatedBy // Pass the required createdBy UUID
       }
     );

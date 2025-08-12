@@ -1,2 +1,2 @@
-export * from './user';
-export * from './auth';
+export type * from './user';
+export type * from './auth';

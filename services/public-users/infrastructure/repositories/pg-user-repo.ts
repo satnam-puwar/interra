@@ -17,6 +17,7 @@ function reconstructUser(userData: {
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
+  updatedBy: string;
 }): User {
   return new User(
     {
@@ -34,6 +35,7 @@ function reconstructUser(userData: {
       createdAt: userData.createdAt,
       updatedAt: userData.updatedAt,
       createdBy: new UUID(userData.createdBy),
+      updatedBy: new UUID(userData.updatedBy),
     }
   );
 }
@@ -70,6 +72,7 @@ export class PgUserRepo implements UserRepository {
           isActive: user.attributes.isActive,
           lastLoginAt: user.attributes.lastLoginAt,
           updatedAt: new Date(),
+          updatedBy: user.updatedBy.attributes.value,
         })
         .where('id', '=', user.id.attributes.value)
         .returningAll()
@@ -77,14 +80,11 @@ export class PgUserRepo implements UserRepository {
         .catch((error: unknown) => {
           if (error instanceof Error && error.message.includes('no result')) {
             throw new NotFoundError(`User with ID ${user.id.attributes.value} not found`);
-               }
-               throw new Error('Failed to update user', { cause: error });
+          }
+          throw new Error('Failed to update user', { cause: error });
         });
 
-      return reconstructUser({
-        ...updated,
-        createdBy: updated.createdBy, // Now available from the database
-      });
+      return reconstructUser(updated);
     } else {
       // INSERT new user
       const inserted = await this._client
@@ -98,6 +98,7 @@ export class PgUserRepo implements UserRepository {
           isActive: user.attributes.isActive,
           lastLoginAt: user.attributes.lastLoginAt,
           createdBy: user.createdBy.attributes.value, // Kysely will map this to created_by
+          updatedBy: user.updatedBy.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow()
