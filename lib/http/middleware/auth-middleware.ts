@@ -1,3 +1,7 @@
+import * as dotenv from 'dotenv';
+
+dotenv.config();
+
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
@@ -25,10 +29,6 @@ export interface AppTokenPayload {
 }
 
 const jwtSecret = process.env.JWT_SECRET;
-
-console.log("================", process.env.NODE_ENV);
-
-
 
 export async function globalAuthMiddleware(
   request: FastifyRequest,
