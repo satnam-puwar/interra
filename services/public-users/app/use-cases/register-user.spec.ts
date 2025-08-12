@@ -335,10 +335,10 @@ describe('RegisterUserUseCase', () => {
       expect(result.user.email).toBe(longEmail);
     });
 
-    it('should handle special characters in email', () => {
+    it('should handle special characters in email', async () => {
       // Arrange
       const specialEmail = 'user+special.chars@sub-domain.example-site.co.uk';
-      //   const request: RegisterUserRequest = { email: specialEmail };
+      const request: RegisterUserRequest = { email: specialEmail };
       const specialUser = createMockUser({ email: specialEmail });
       const registrationResult = { user: specialUser, requiresVerification: true };
 
@@ -346,13 +346,15 @@ describe('RegisterUserUseCase', () => {
       otpService.generateAndSendOtp.mockResolvedValue(undefined);
 
       // Act
-      //   const result = await useCase.execute(request);
+      const result = await useCase.execute(request);
 
       // Assert
+      expect(userService.registerUser).toHaveBeenCalledWith({ email: specialEmail });
       expect(otpService.generateAndSendOtp).toHaveBeenCalledWith({
         email: specialEmail,
         requestedBy: specialUser.id,
       });
+      expect(result).toBeDefined();
     });
 
     it('should handle null or undefined request properties', async () => {
