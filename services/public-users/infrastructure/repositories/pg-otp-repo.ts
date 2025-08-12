@@ -45,7 +45,8 @@ function reconstructOtp(otpData: any): Otp {
       createdAt: new Date(createdAt ?? new Date()),
       updatedAt: new Date(updatedAt ?? new Date()),
       createdBy: new UUID(otpData.created_by ?? otpData.createdBy ?? otpData.id),
-      updatedBy: new UUID(otpData.updated_by ?? otpData.updatedBy ?? otpData.created_by ?? otpData.createdBy ?? otpData.id),
+      updatedBy: new UUID(otpData.updated_by ?? otpData.updatedBy ??
+      otpData.created_by ?? otpData.createdBy ?? otpData.id),
     }
   );
 }
