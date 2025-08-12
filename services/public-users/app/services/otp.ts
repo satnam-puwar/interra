@@ -148,8 +148,8 @@ export class OtpService implements IOtpService {
 
     // Access token (short-lived)
     const accessToken = jwt.sign(
-      payload, 
-      this.jwtSecret, 
+      payload,
+      this.jwtSecret,
       {
         expiresIn: accessTokenExpiry, // 15 minutes default
         algorithm: 'HS256'
@@ -158,8 +158,8 @@ export class OtpService implements IOtpService {
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(
-      payload, 
-      this.jwtSecret, 
+      payload,
+      this.jwtSecret,
       {
         expiresIn: refreshTokenExpiry, // 7 days default
         algorithm: 'HS256'
@@ -167,7 +167,7 @@ export class OtpService implements IOtpService {
     );
 
     // Store refresh token in Redis with longer expiry
-    if (!user.id || !user.id.attributes.value) {
+    if (!user.id?.attributes.value) {
       throw new Error('User ID is required');
     }
     await this.redisClient.set(

@@ -1,6 +1,6 @@
 import type { User } from '@domain/entities';
-import type { 
-  IUserService, 
+import type {
+  IUserService,
   IOtpService
 } from '@domain/interfaces';
 
@@ -16,12 +16,12 @@ export interface RegisterUserResponse {
 
 /**
  * RegisterUser Use Case
- * 
+ *
  * Orchestrates the complete user registration process:
  * 1. Register the user via UserService
  * 2. Generate and send OTP for email verification
  * 3. Return coordinated response
- * 
+ *
  * This keeps business orchestration logic out of HTTP routes
  * and provides a clean interface for the registration process.
  */
