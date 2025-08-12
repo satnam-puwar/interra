@@ -4,7 +4,12 @@ on:
   push:
     branches:
       - dev
-
+  workflow_dispatch:
+      inputs:
+        environment:
+          description: 'The environment to deploy'
+          required: true
+          default: 'dev'
 jobs:
   detect-changes:
     name: Detect Changed Services
