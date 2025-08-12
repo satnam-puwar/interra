@@ -137,14 +137,19 @@ export class OtpService implements IOtpService {
   }
 
   async generateTokens(user: User): Promise<Tokens> {
+    // Validate user ID early
+    if (!user.id?.attributes?.value) {
+      throw new Error('User ID is required');
+    }
+
     // Ensure we have plain string values for JWT payload
     const payload = {
       userId: String(user.id.attributes.value), // Extract UUID string value
       email: String(user.email) // Force string conversion
     };
 
-    const accessTokenExpiry: string = this.accessTokenExpiry || '15m';
-    const refreshTokenExpiry: string = this.refreshTokenExpiry || '7d';
+    const accessTokenExpiry: string = this.accessTokenExpiry ?? '15m';
+    const refreshTokenExpiry: string = this.refreshTokenExpiry ?? '7d';
 
     // Access token (short-lived)
     const accessToken = jwt.sign(
@@ -167,9 +172,6 @@ export class OtpService implements IOtpService {
     );
 
     // Store refresh token in Redis with longer expiry
-    if (!user.id?.attributes.value) {
-      throw new Error('User ID is required');
-    }
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
       String(user.email), // Force string conversion

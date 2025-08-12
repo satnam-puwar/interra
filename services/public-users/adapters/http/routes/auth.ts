@@ -4,8 +4,7 @@ import {
   type RegisterDTO,
   type SuccessResponseDTO,
   type RegisterUserDTO,
-  type SuccessNewOtpResponseDTO,
-  transformUserToDTO
+  type SuccessNewOtpResponseDTO
 } from '@app/dtos';
 
 const registerSchema = Type.Object({
@@ -50,15 +49,13 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       // Use the RegisterUserUseCase to orchestrate the registration process
-      const result = await registerUserUseCase.execute({
+      await registerUserUseCase.execute({
         email: request.body.email
       });
 
       reply.code(201);
       return {
-        user: transformUserToDTO(result.user),
-        requiresVerification: result.requiresVerification,
-        message: result.message,
+        requiresVerification: true, // Always return true for email verification
       };
     }
   );

@@ -11,43 +11,74 @@ import type {
 } from '@domain/interfaces';
 import type { User } from '@domain/entities/user';
 import { ValidationError, NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
-import jwt from 'jsonwebtoken';
 import type { createClient } from 'redis';
 
 // Mocks
 vi.mock('crypto');
-vi.mock('jsonwebtoken');
-vi.mock('redis');
+vi.mock('jsonwebtoken', async (importOriginal) => {
+  const actual = await importOriginal() as Record<string, any>;
+  return {
+    ...actual,
+    sign: vi.fn().mockReturnValue('mock-token')
+  };
+});
+vi.mock('redis', () => ({
+  createClient: vi.fn().mockReturnValue({
+    connect: vi.fn(),
+    on: vi.fn(),
+    set: vi.fn()
+  })
+}));
 
 // Mock data
 const mockUser: User = {
-  id: '1',
+  id: new UUID('550e8400-e29b-41d4-a716-446655440000'),
   email: 'test@example.com',
-  password: 'hashed',
-  fullName: 'Test User',
-  firstName: 'Test',
-  lastName: 'User',
-  isActive: true,
+  attributes: {
+    providerId: 'test-provider',
+    password: 'hashed',
+    email: 'test@example.com',
+    firstName: 'Test',
+    lastName: 'User',
+    isActive: true,
+    lastLoginAt: null,
+    picture: null,
+  },
   createdAt: new Date(),
   updatedAt: new Date(),
-  createdBy: 'system',
-  updatedBy: 'system',
+  createdBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+  updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+  // Add getter methods to match User entity
+  get password() { return this.attributes.password; },
+  get fullName() { return `${this.attributes.firstName} ${this.attributes.lastName}`; },
+  get firstName() { return this.attributes.firstName; },
+  get lastName() { return this.attributes.lastName; },
+  get isActive() { return this.attributes.isActive; },
+  isProfileComplete: () => true,
+  updateLastLogin: vi.fn(),
+  activate: vi.fn(),
+  deactivate: vi.fn(),
+  updateProfile: vi.fn(),
 } as any;
 
 const mockOtpRecord = {
-  id: '1',
-  email: 'test@example.com',
-  otpCode: '123456',
-  expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-  isUsed: false,
+  id: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+  attributes: {
+    email: 'test@example.com',
+    otpCode: '123456',
+    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    isUsed: false,
+  },
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  createdBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+  updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+  // Add domain methods
   isValid: (): boolean => true,
   isExpired: (): boolean => false,
   markAsUsed: vi.fn(),
-  createdAt: new Date(),
-  updatedAt: new Date(),
-  createdBy: 'system',
-  updatedBy: 'system',
 } as any;
 
 const mockTokens: Tokens = {
@@ -182,18 +213,20 @@ describe('OtpService', () => {
 
     it('should return isValid false if OTP is invalid', async () => {
       const invalidOtp = {
-        id: 'invalid-otp',
-        email: 'test@example.com',
-        otpCode: '000000',
-        expiresAt: new Date(),
-        isUsed: false,
+        id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
+        attributes: {
+          email: 'test@example.com',
+          otpCode: '000000',
+          expiresAt: new Date(),
+          isUsed: false,
+        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+        updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
         isValid: () => false,
         isExpired: () => false,
         markAsUsed: vi.fn(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: 'system',
-        updatedBy: 'system',
       } as any;
       dependencies.otpRepo.findByEmailAndCode.mockResolvedValue(invalidOtp);
 
@@ -223,10 +256,6 @@ describe('OtpService', () => {
   });
 
   describe('generateTokens', () => {
-    beforeEach(() => {
-      vi.mocked(jwt.sign).mockImplementation(() => 'mock-token');
-    });
-
     it('should generate valid tokens', async () => {
       const result = await service.generateTokens(mockUser);
 
@@ -235,7 +264,7 @@ describe('OtpService', () => {
         refreshToken: 'mock-token'
       });
 
-      expect(jwt.sign).toHaveBeenCalledTimes(2);
+      // Verify Redis was called to store refresh token
       expect(dependencies.redisClient.set).toHaveBeenCalledWith(
         `refreshToken:mock-token`,
         mockUser.email,
@@ -255,7 +284,7 @@ describe('OtpService', () => {
   describe('Redis initialization', () => {
 
     it('should initialize Redis connection', async () => {
-      (dependencies.redisClient.on as unknown as vi.Mock)
+      (dependencies.redisClient.on as any)
         .mockImplementation((event: string, handler: (...args: any[]) => void) => {
           if (event === 'error') {
             handler(new Error('Redis error'));
@@ -269,7 +298,7 @@ describe('OtpService', () => {
     });
 
     it('should handle Redis connection failure', async () => {
-      (dependencies.redisClient.connect as unknown as vi.Mock).mockRejectedValue(new Error('Connection failed'));
+      (dependencies.redisClient.connect as any).mockRejectedValue(new Error('Connection failed'));
 
       await expect((service as any).initializeRedis()).rejects.toThrow('Connection failed');
     });

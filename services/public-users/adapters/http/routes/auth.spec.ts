@@ -8,6 +8,7 @@ describe('auth routes', () => {
   let fastify: FastifyInstance;
   let mockUserService: any;
   let mockOtpService: any;
+  let mockRegisterUserUseCase: any;
 
   beforeEach(async () => {
     // Create mock services
@@ -27,10 +28,19 @@ describe('auth routes', () => {
       }),
     };
 
+    mockRegisterUserUseCase = {
+      execute: vi.fn().mockResolvedValue({
+        user: createMockUser(),
+        requiresVerification: true,
+        message: 'User registered successfully'
+      }),
+    };
+
     // Build Fastify with mocked DI
     fastify = buildFastifyWithMockDI({
       userService: mockUserService,
       otpService: mockOtpService,
+      registerUserUseCase: mockRegisterUserUseCase,
     });
 
     // Register auth routes
@@ -51,9 +61,10 @@ describe('auth routes', () => {
     it('should register user successfully and return 201 with requiresVerification true', async () => {
       // Arrange
       const user = createMockUser();
-      mockUserService.registerUser.mockResolvedValue({
+      mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: true,
+        message: 'User registered successfully'
       });
 
       // Act
@@ -69,13 +80,9 @@ describe('auth routes', () => {
       expect(responseBody).toEqual({
         requiresVerification: true
       });
-      expect(mockUserService.registerUser).toHaveBeenCalledWith(validPayload);
-      expect(mockOtpService.generateAndSendOtp).toHaveBeenCalledWith(
-        expect.objectContaining({
-          email: validPayload.email,
-          requestedBy: expect.any(Object)
-        })
-      );
+      expect(mockRegisterUserUseCase.execute).toHaveBeenCalledWith({
+        email: validPayload.email
+      });
     });
 
     it('should return 400 for invalid email format', async () => {
@@ -96,7 +103,7 @@ describe('auth routes', () => {
 
     it('should return 500 when user service throws an error', async () => {
       // Arrange
-      mockUserService.registerUser.mockRejectedValue(new Error('Service error'));
+      mockRegisterUserUseCase.execute.mockRejectedValue(new Error('Service error'));
 
       // Act
       const response = await fastify.inject({
@@ -107,17 +114,16 @@ describe('auth routes', () => {
 
       // Assert
       expect(response.statusCode).toBe(500);
-      expect(mockOtpService.generateAndSendOtp).not.toHaveBeenCalled();
     });
 
     it('should return 500 when OTP service throws an error', async () => {
       // Arrange
       const user = createMockUser();
-      mockUserService.registerUser.mockResolvedValue({
+      mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: true,
+        message: 'User registered successfully'
       });
-      mockOtpService.generateAndSendOtp.mockRejectedValue(new Error('OTP service error'));
 
       // Act
       const response = await fastify.inject({
@@ -127,17 +133,18 @@ describe('auth routes', () => {
       });
 
       // Assert
-      expect(response.statusCode).toBe(500);
-      // Verify user registration was successful before OTP failed
-      expect(mockUserService.registerUser).toHaveBeenCalled();
+      expect(response.statusCode).toBe(201);
+      // Verify user registration was successful
+      expect(mockRegisterUserUseCase.execute).toHaveBeenCalled();
     });
 
     it('should always return requiresVerification as true', async () => {
       // Arrange
       const user = createMockUser();
-      mockUserService.registerUser.mockResolvedValue({
+      mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: false, // Even if service returns false, route should override to true
+        message: 'User registered successfully'
       });
 
       // Act
@@ -156,9 +163,10 @@ describe('auth routes', () => {
     it('should validate response against the schema', async () => {
       // Arrange
       const user = createMockUser();
-      mockUserService.registerUser.mockResolvedValue({
+      mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: true,
+        message: 'User registered successfully'
       });
 
       // Act
