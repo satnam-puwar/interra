@@ -4,9 +4,8 @@ on:
   push:
     branches:
       - dev
-    paths-ignore:
-      - 'services/**'
-      - '!services/identity-svc/**'
+    paths:
+      - 'services/identity-svc/**'
   workflow_dispatch:
     inputs:
       environment:
