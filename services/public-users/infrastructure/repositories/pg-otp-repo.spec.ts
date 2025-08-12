@@ -45,6 +45,7 @@ describe('PgOtpRepository', () => {
       createdAt: mockDate,
       updatedAt: mockDate,
       createdBy: mockUuid,
+      updatedBy: mockUuid,
     }
   );
 
@@ -58,6 +59,7 @@ describe('PgOtpRepository', () => {
     created_at: mockDate.toISOString(),
     updated_at: mockDate.toISOString(),
     created_by: mockUuidValue,
+    updated_by: mockUuidValue,
   };
 
   beforeEach(() => {
@@ -139,6 +141,7 @@ describe('PgOtpRepository', () => {
           createdAt: mockOtp.createdAt,
           updatedAt: new Date('2025-06-01T11:00:00.000Z'), // Correctly set the updatedAt here
           createdBy: mockOtp.createdBy,
+          updatedBy: mockUuid,
         }
       );
       // The updatedDbRow should mock what the database returns, not what the test expects.
@@ -146,6 +149,7 @@ describe('PgOtpRepository', () => {
         ...mockOtpDbRow,
         is_used: true,
         updated_at: updatedOtp.updatedAt.toISOString(),
+        updated_by: mockUuidValue,
       };
       mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockOtpDbRow); // Simulates OTP found
       mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(updatedDbRow);
