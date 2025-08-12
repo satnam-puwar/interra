@@ -6,5 +6,5 @@ export interface OtpRepository {
   findByEmailAndCode(email: string, otpCode: string): Promise<Otp | null>;
   findById(id: UUID): Promise<Otp | null>;
   findActiveOtpsByEmail(email: string): Promise<Otp[]>; // Find all active OTPs for an email
-  delete(id: UUID): Promise<void>;
+  deleteById(id: UUID): Promise<void>;
 }

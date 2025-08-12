@@ -2,23 +2,17 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { ServiceAccount } from 'firebase-admin';
 import { ValidationError } from '@intterra/errors';
-import type { IFirebaseAuthService } from '@domain/interfaces';
+import type { FirebaseUserProfile, IFirebaseAuthService } from '@domain/interfaces';
 
-export interface FirebaseUserProfile {
-  uid: string;
-  email: string;
-  displayName?: string;
-  firstName?: string;
-  lastName?: string;
-  provider: string; // 'apple.com', 'google.com', etc.
-  picture?: string | undefined;
-  providerId: string; // Provider-specific user ID
-}
+
 
 export class FirebaseAuthService implements IFirebaseAuthService {
   private readonly auth;
 
   constructor() {
+    // Validate required environment variables first
+    FirebaseAuthService.validateEnvironmentVariables();
+
     // Initialize Firebase Admin with service account
     if (!getApps().length) {
       const serviceAccount: ServiceAccount = {
@@ -26,9 +20,6 @@ export class FirebaseAuthService implements IFirebaseAuthService {
         privateKey: process.env.FIREBASE_PRIVATE_KEY!.replace(/\\n/g, '\n'),
         clientEmail: process.env.FIREBASE_CLIENT_EMAIL!,
       };
-
-      // Validate required environment variables
-      FirebaseAuthService.validateEnvironmentVariables();
 
       initializeApp({
         credential: cert(serviceAccount)

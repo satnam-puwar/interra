@@ -145,6 +145,7 @@ export class User extends Entity<UserAttributes> {
       },
       {
         createdBy,
+        updatedBy: createdBy, // Set updatedBy to the same as createdBy for new entities
         // id, createdAt, updatedAt will be auto-generated
       }
     );

@@ -26,7 +26,6 @@ export interface AppTokenPayload {
 
 const jwtSecret = process.env.JWT_SECRET;
 
-console.log("================", process.env.NODE_ENV);
 
 
 

@@ -15,6 +15,7 @@ import type { IGoogleAuthService, IExternalAuthService } from '@domain/interface
 import { GoogleAuthService, FirebaseAuthService } from '@app/services';
 import { PoliciesService } from '@app/services/policies';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
+import { RegisterUserUseCase } from '@app/use-cases';
 
 
 // Define the DI container interface
@@ -26,6 +27,7 @@ export interface PublicUsersAPIDIContainer {
   firebaseAuthService: IFirebaseAuthService; // Firebase Auth Service (for Apple)
   externalAuthService: IExternalAuthService; // Updated to support both Google and Apple
   policiesService: PoliciesService; // <-- Add this line
+  registerUserUseCase: RegisterUserUseCase; // Use case for user registration
 
 
 }
@@ -75,6 +77,9 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService);
   const policiesService = new PoliciesService(policiesRepo);
 
+  // Create use cases
+  const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
+
 
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -85,6 +90,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     firebaseAuthService, // Provide Firebase service
     externalAuthService, // Provide updated external auth service
     policiesService, // <-- Add this line
+    registerUserUseCase, // Provide use case
 
 
   };

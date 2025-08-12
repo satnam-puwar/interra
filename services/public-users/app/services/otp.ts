@@ -1,15 +1,15 @@
 import type { User } from '@domain/entities';
 import { Otp } from '@domain/entities';
-import type { IOtpService, GenerateOtpPayload, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, TokenPayload, UserRepository } from '@domain/interfaces';
+import type { IOtpService, GenerateOtpPayload, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, UserRepository } from '@domain/interfaces';
 import { ValidationError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
-import jwt from 'jsonwebtoken';
+import * as jwt from 'jsonwebtoken';
 import { createClient } from 'redis';
 export class OtpService implements IOtpService {
   private readonly OTP_LENGTH = 6;
   private readonly OTP_EXPIRY_MINUTES = 10;
-  private readonly jwtSecret: jwt.Secret;
+  private readonly jwtSecret: string;
   private readonly accessTokenExpiry: string | undefined;
   private readonly refreshTokenExpiry: string | undefined;
   private readonly redisClient = createClient({
@@ -137,35 +137,42 @@ export class OtpService implements IOtpService {
   }
 
   async generateTokens(user: User): Promise<Tokens> {
-    const payload: TokenPayload = {
-      userId:
-  user?.id != null && (typeof user.id === 'string' || typeof user.id === 'number')
-    ? String(user.id)
-    : '',
-      email: user.email
+    // Ensure we have plain string values for JWT payload
+    const payload = {
+      userId: String(user.id.attributes.value), // Extract UUID string value
+      email: String(user.email) // Force string conversion
     };
+
+    const accessTokenExpiry: string = this.accessTokenExpiry || '15m';
+    const refreshTokenExpiry: string = this.refreshTokenExpiry || '7d';
 
     // Access token (short-lived)
     const accessToken = jwt.sign(
-      payload,
-      this.jwtSecret,
-      { expiresIn: Number(this.accessTokenExpiry) } // 15 minutes
+      payload, 
+      this.jwtSecret, 
+      {
+        expiresIn: accessTokenExpiry, // 15 minutes default
+        algorithm: 'HS256'
+      } as jwt.SignOptions
     );
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(
-      payload,
-      this.jwtSecret,
-      { expiresIn: Number(this.refreshTokenExpiry) } // 7 days
+      payload, 
+      this.jwtSecret, 
+      {
+        expiresIn: refreshTokenExpiry, // 7 days default
+        algorithm: 'HS256'
+      } as jwt.SignOptions
     );
 
     // Store refresh token in Redis with longer expiry
-    if (user?.id === null) {
+    if (!user.id || !user.id.attributes.value) {
       throw new Error('User ID is required');
     }
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
-      user.email, // Explicit string conversion
+      String(user.email), // Force string conversion
       { EX: 60 * 60 * 24 * 7}
     );
 
