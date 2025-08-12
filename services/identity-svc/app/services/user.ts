@@ -76,6 +76,7 @@ export class UserService implements IUserService {
         lastName: payload.lastName,
         email: payload.email,
         username: payload.username,
+        phoneNumber: payload.phoneNumber,
         isActive: payload.isActive,
       },
       roles,
@@ -101,25 +102,86 @@ export class UserService implements IUserService {
     return this.userRepo.getByEmail(email);
   }
 
-  async updateUser(id: string, updates: UpdateUserPayload): Promise<User> {
+  async updateUser(id: string, payload: UpdateUserPayload): Promise<User> {
     const uuid = new UUID(id);
 
-    // GET existing entity
     const existingUser = await this.userRepo.getById(uuid);
     if (!existingUser) {
       throw new NotFoundError(`User with ID ${id} not found`);
     }
 
+    const roles: Role[] = [];
+    if (payload.roleIds && payload.roleIds.length > 0) {
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
+      const roleResults = await Promise.all(rolePromises);
+
+      // Check for missing roles
+      const missingRoleIds: string[] = [];
+      roleResults.forEach((role, index) => {
+        if (!role) {
+          missingRoleIds.push(payload.roleIds![index]);
+        } else {
+          roles.push(role);
+        }
+      });
+
+      if (missingRoleIds.length > 0) {
+        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
+      }
+    }
+
+    // Fetch groups if groupIds are provided
+    const groups: Group[] = [];
+    if (payload.groupIds && payload.groupIds.length > 0) {
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
+      const groupResults = await Promise.all(groupPromises);
+
+      console.log("groupResults", groupResults);
+
+      // Check for missing groups
+      const missingGroupIds: string[] = [];
+      groupResults.forEach((group, index) => {
+        if (!group) {
+          missingGroupIds.push(payload.groupIds![index]);
+        } else {
+          groups.push(group);
+        }
+      });
+      console.log("missingGroupIds", missingGroupIds);
+      if (missingGroupIds.length > 0) {
+        throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
+      }
+    }
+
+    // GET existing entity
+
+
     // UPDATE entity using domain methods
-    if (updates.firstName != null || updates.lastName != null || updates.middleName !== undefined) {
+    if (payload.firstName != null || payload.lastName != null
+      || payload.middleName !== undefined
+      || payload.phoneNumber != null) {
       existingUser.updateName(
-        updates.firstName ?? existingUser.attributes.firstName,
-        updates.middleName !== undefined ? updates.middleName : existingUser.attributes.middleName,
-        updates.lastName ?? existingUser.attributes.lastName,
-        new UUID(updates.updatedBy)
+        payload.firstName ?? existingUser.attributes.firstName,
+        payload.middleName !== undefined ? payload.middleName : existingUser.attributes.middleName,
+        payload.lastName ?? existingUser.attributes.lastName,
+        payload.phoneNumber ?? existingUser.attributes.phoneNumber,
+        new UUID(payload.updatedBy)
       );
     }
 
+    if (payload?.isActive !== undefined) {
+      if (payload.isActive) {
+        existingUser.activate(new UUID(payload.updatedBy));
+      } else {
+        existingUser.deactivate(new UUID(payload.updatedBy));
+      }
+    }
+
+    if (groups.length > 0) {
+      existingUser.setGroups(groups);
+    }
+    console.log("======================>", existingUser);
+    // let data = {}
     return this.userRepo.save(existingUser);
   }
 

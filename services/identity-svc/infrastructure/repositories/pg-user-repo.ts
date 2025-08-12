@@ -23,6 +23,7 @@ function reconstructUser(userData: {
   lastName: string;
   email: string;
   username: string;
+  phoneNumber: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -38,6 +39,7 @@ function reconstructUser(userData: {
       lastName: userData.lastName,
       email: userData.email,
       username: userData.username,
+      phoneNumber: userData.phoneNumber,
       isActive: userData.isActive,
     },
     {
@@ -76,6 +78,7 @@ export class PgUserRepo implements IUserRepository {
           lastName: user.attributes.lastName,
           email: user.attributes.email,
           username: user.attributes.username,
+          phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
           updatedBy: user.updatedBy.attributes.value,
           updatedAt: new Date(),
@@ -101,6 +104,7 @@ export class PgUserRepo implements IUserRepository {
           lastName: user.attributes.lastName,
           email: user.attributes.email,
           username: user.attributes.username,
+          phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
           createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
@@ -220,7 +224,7 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return user ? reconstructUser(user) : null;
+    return user ? this.reconstructUserData(user) : null;
   }
 
   async getByAuthId(id: UUID): Promise<User | null> {
@@ -332,6 +336,7 @@ export class PgUserRepo implements IUserRepository {
       lastName: userData.lastName,
       email: userData.email,
       username: userData.username,
+      phoneNumber: userData.phoneNumber,
       isActive: userData.isActive,
     }, {
       id: new UUID(userData.id),
@@ -447,6 +452,7 @@ export class PgUserRepo implements IUserRepository {
         'identity.users.firstName',
         'identity.users.lastName',
         'identity.users.email',
+        'identity.users.phoneNumber',
         'identity.users.isActive',
         'identity.users.createdAt',
         'identity.users.updatedAt'
@@ -469,6 +475,7 @@ export class PgUserRepo implements IUserRepository {
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
+          phoneNumber: user.phoneNumber,
           status: PgUserRepo.mapUserStatus(user.isActive),
           isActive: user.isActive,
           createdAt: user.createdAt,
@@ -500,6 +507,7 @@ export class PgUserRepo implements IUserRepository {
       firstName: 'identity.users.firstName',
       lastName: 'identity.users.lastName',
       email: 'identity.users.email',
+      phoneNumber: 'identity.users.phoneNumber',
       createdAt: 'identity.users.createdAt',
       isActive: 'identity.users.isActive'
     };

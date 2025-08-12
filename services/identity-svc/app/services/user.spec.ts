@@ -24,6 +24,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     username: 'johndoe',
+    phoneNumber: '+1234567890',
     isActive: true,
     ...overrides
   };
@@ -79,6 +80,7 @@ function createMockUserListItem(overrides: Partial<UserListItem> = {}): UserList
     firstName: 'John',
     lastName: 'Doe',
     email: 'john.doe@example.com',
+    phoneNumber: '+1234567890',
     status: 'active',
     isActive: true,
     createdAt: new Date('2024-01-01T00:00:00.000Z'),
@@ -231,6 +233,7 @@ describe('UserService', () => {
       lastName: 'Doe',
       email: 'john.doe@example.com',
       username: 'johndoe',
+      phoneNumber: '+1234567890',
       password: 'password123',
       isActive: true,
       createdBy: new UUID().attributes.value,

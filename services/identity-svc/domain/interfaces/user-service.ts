@@ -4,7 +4,7 @@ import type { User } from '@domain/entities/user';
 
 export type UserStatus = 'active' | 'suspended' | 'disabled';
 export type SortDirection = 'asc' | 'desc';
-export type UserSortField = 'username' | 'firstName' | 'lastName' | 'email' | 'createdAt' | 'isActive';
+export type UserSortField = 'username' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'createdAt' | 'isActive';
 
 export interface UserListFilters {
   status?: UserStatus[];
@@ -36,6 +36,7 @@ export interface UserListItem {
   firstName: string;
   lastName: string;
   email: string;
+  phoneNumber: string;
   status: UserStatus;
   isActive: boolean;
   createdAt: Date;
@@ -75,6 +76,7 @@ export interface CreateUserPayload {
   lastName: string;
   email: string;
   username: string;
+  phoneNumber: string;
   isActive: boolean;
   createdBy: string;
   updatedBy: string;

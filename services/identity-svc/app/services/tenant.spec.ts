@@ -52,6 +52,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
     delete: vi.fn(),
+    getUserList: vi.fn()
   };
 }
 
@@ -101,6 +102,7 @@ describe('TenantService', () => {
           lastName: 'User',
           email: 'admin@newtenant.com',
           username: 'admin',
+          phoneNumber: '+1234567890',
           isActive: true,
         },
         {
@@ -147,7 +149,8 @@ describe('TenantService', () => {
           temporaryPassword: 'tempPass123',
           username: 'admin',
           firstName: 'Admin',
-          lastName: 'User'
+          lastName: 'User',
+          phoneNumber: '+1234567890'
         },
         createdBy: new UUID().attributes.value,
         updatedBy: new UUID().attributes.value
@@ -195,7 +198,8 @@ describe('TenantService', () => {
           temporaryPassword: 'tempPass123',
           username: 'admin',
           firstName: 'Admin',
-          lastName: 'User'
+          lastName: 'User',
+          phoneNumber: '+1234567890'
         },
         createdBy: new UUID().attributes.value,
         updatedBy: new UUID().attributes.value
@@ -227,7 +231,8 @@ describe('TenantService', () => {
           temporaryPassword: 'tempPass123',
           username: 'admin',
           firstName: 'Admin',
-          lastName: 'User'
+          lastName: 'User',
+          phoneNumber: '+1234567890'
         },
         createdBy: new UUID().attributes.value,
         updatedBy: new UUID().attributes.value

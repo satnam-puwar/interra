@@ -65,7 +65,8 @@ function buildFastifyWithTenantService(
     getUserById: vi.fn(),
     getUserByEmail: vi.fn(),
     updateUser: vi.fn(),
-    setUserStatus: vi.fn()
+    setUserStatus: vi.fn(),
+    getUserList: vi.fn()
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
@@ -80,7 +81,11 @@ function buildFastifyWithTenantService(
   };
   const mockGroupService = {
     createGroup: vi.fn(),
-    deleteGroup: vi.fn()
+    deleteGroup: vi.fn(),
+    getGroupListByTenantId: vi.fn(),
+    getGroupById: vi.fn(),
+    updateGroup: vi.fn(),
+    setGroupStatus: vi.fn()
   };
 
   fastify.decorate('diContainer', {
@@ -152,7 +157,8 @@ describe('tenant routes', () => {
           temporaryPassword: 'tempPass123',
           username: 'admin',
           firstName: 'Admin',
-          lastName: 'User'
+          lastName: 'User',
+          phoneNumber: '+1234567890'
         }
       };
 
@@ -193,7 +199,8 @@ describe('tenant routes', () => {
           temporaryPassword: 'tempPass123',
           username: 'admin',
           firstName: 'Admin',
-          lastName: 'User'
+          lastName: 'User',
+          phoneNumber: '+1234567890'
         }
       };
 
@@ -217,7 +224,8 @@ describe('tenant routes', () => {
             email: 'admin@minimal.com',
             username: 'admin',
             firstName: 'Admin',
-            lastName: 'User'
+            lastName: 'User',
+            phoneNumber: '+1234567890'
           })
         })
       );

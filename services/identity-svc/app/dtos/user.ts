@@ -8,6 +8,7 @@ export interface CreateUserPayloadData {
   password: string;
   email: string;
   username: string;
+  phoneNumber: string;
   isActive?: boolean;
   createdBy: string;
   tenantId: string;
@@ -26,6 +27,7 @@ export interface UserDTO {
     lastName: string
     email: string
     username: string
+    phoneNumber: string
     isActive: boolean
     tenantId: string
   }
@@ -55,6 +57,7 @@ export function transformUserToDTO(user: User): UserDTO {
       lastName: user.attributes.lastName,
       email: user.attributes.email,
       username: user.attributes.username,
+      phoneNumber: user.attributes.phoneNumber,
       isActive: user.attributes.isActive ?? false,
       tenantId: user.attributes.tenantId.attributes.value,
     },

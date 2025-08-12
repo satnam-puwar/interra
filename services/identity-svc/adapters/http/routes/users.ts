@@ -5,6 +5,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { transformUserToDTO } from '@app/dtos';
 import type { UserListQuery } from '@domain/interfaces/user-service';
+import { NotFoundError } from '@intterra/errors';
 
 
 // === SCHEMAS ===
@@ -14,8 +15,19 @@ export const createUserSchema = Type.Object({
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
+  phoneNumber: Type.String(),
   password: Type.String({ minLength: 8 }), // optional: enforce tenant password policy
   tenantId: Type.String({ format: 'uuid' }),
+  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+});
+
+export const updateUserSchema = Type.Object({
+  firstName: Type.String(),
+  middleName: Type.Optional(Type.String()),
+  lastName: Type.String(),
+  phoneNumber: Type.String(),
+  isActive: Type.Optional(Type.Boolean()),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 });
@@ -39,6 +51,7 @@ const userAttributes = Type.Object({
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
+  phoneNumber: Type.String(),
   isActive: Type.Boolean(),
   tenantId: Type.String({ format: 'uuid' }),
 });
@@ -122,10 +135,11 @@ const userListResponseSchema = Type.Object({
   })
 });
 
-// === ROUTES ===
+//*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { userService } = fastify.diContainer;
 
+  // create user route
   fastify.post<{
     Body: Static<typeof createUserSchema>;
     Reply: Static<typeof userSchema>;
@@ -154,6 +168,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     return reply.status(201).send(transformUserToDTO(user));
   });
+
 
   // === Get User List ===
   fastify.get<{
@@ -228,6 +243,64 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
     return reply.status(200).send(transformedResult);
   });
+
+
+  // get user profile by id
+  fastify.get<{
+    Params: { id: string };
+    Reply: Static<typeof userSchema>;
+  }>('/:id/profile', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' })
+      }),
+      response: {
+        200: userSchema,
+        400: errorResponseSchemas[400],
+        401: errorResponseSchemas[401],
+        403: errorResponseSchemas[403],
+        404: errorResponseSchemas[404]
+      }
+    }
+  }, async (req, reply) => {
+    const { id } = req.params;
+    const user = await userService.getUserById(id);
+    if (user === null) throw new NotFoundError(`Tenant with ID ${id} not found`);
+    return reply.status(200).send(transformUserToDTO(user));
+  });
+
+
+  // update user profile wirl role and groups
+  fastify.put<{
+    Params: { id: string };
+    Body: Static<typeof updateUserSchema>;
+    Reply: Static<typeof userSchema>;
+  }>('/:id/profile', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' })
+      }),
+      body: updateUserSchema,
+      response: {
+        200: userSchema,
+        400: errorResponseSchemas[400],
+        401: errorResponseSchemas[401],
+        403: errorResponseSchemas[403],
+        404: errorResponseSchemas[404]
+      }
+    }
+  }, async (req, reply) => {
+    const { id } = req.params;
+    const userPayload = getAuthenticatedUser(req);
+    const payload = req.body;
+    const user = await userService.updateUser(id, {
+      ...payload,
+      updatedBy: userPayload.userId
+    });
+    if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
+    return reply.status(200).send(transformUserToDTO(user));
+  });
+
 };
 
 

@@ -9,5 +9,6 @@ export interface UsersTable extends EntityTable {
   lastName: string;
   email: string;
   username: string;
+  phoneNumber: string;
   isActive: Generated<boolean>;
 }

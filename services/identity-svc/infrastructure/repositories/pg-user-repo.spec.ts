@@ -27,6 +27,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       lastName: 'Doe',
       email: 'john.doe@example.com',
       username: 'johndoe',
+      phoneNumber: '+1234567890',
       isActive: true,
       ...overrides,
     },
@@ -430,13 +431,15 @@ describe('PgUserRepo', async () => {
       const user = createMockUser({
         firstName: "José",
         lastName: "O'Connor-Smith",
-        middleName: "María"
+        middleName: "María",
+        phoneNumber: "+1-555-123-4567"
       });
 
       const savedUser = await userRepo.save(user);
       expect(savedUser.attributes.firstName).toBe("José");
       expect(savedUser.attributes.lastName).toBe("O'Connor-Smith");
       expect(savedUser.attributes.middleName).toBe("María");
+      expect(savedUser.attributes.phoneNumber).toBe("+1-555-123-4567");
     });
 
 
@@ -452,7 +455,7 @@ describe('PgUserRepo', async () => {
       await new Promise(resolve => setTimeout(resolve, 10));
 
       // Update the user
-      user.updateName('Updated', null, 'Name', systemUserId);
+      user.updateName('Updated', null, 'Name', '8987655667', systemUserId);
       const updatedUser = await userRepo.save(user);
 
       expect(updatedUser.createdAt).toEqual(originalCreatedAt); // Should not change
@@ -509,6 +512,7 @@ describe('PgUserRepo', async () => {
         firstName: 'Active',
         lastName: 'User',
         email: 'active@example.com',
+        phoneNumber: '+1111111111',
         isActive: true
       });
 
@@ -518,6 +522,7 @@ describe('PgUserRepo', async () => {
         firstName: 'Inactive',
         lastName: 'User',
         email: 'inactive@example.com',
+        phoneNumber: '+2222222222',
         isActive: false
       });
 
@@ -527,6 +532,7 @@ describe('PgUserRepo', async () => {
         firstName: 'John',
         lastName: 'Searchable',
         email: 'john.searchable@example.com',
+        phoneNumber: '+3333333333',
         isActive: true
       });
 

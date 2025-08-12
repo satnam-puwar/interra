@@ -26,6 +26,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       lastName: 'Doe',
       email: 'john.doe@example.com',
       username: 'johndoe',
+      phoneNumber: '+1234567890',
       isActive: true,
       ...overrides,
     },
@@ -69,6 +70,7 @@ function createMockUserListItem(overrides: Partial<UserListItem> = {}): UserList
     firstName: 'John',
     lastName: 'Doe',
     email: 'john.doe@example.com',
+    phoneNumber: '+1234567890',
     status: 'active',
     isActive: true,
     createdAt: new Date('2024-01-01T00:00:00.000Z'),
@@ -213,6 +215,7 @@ describe('user routes', () => {
         lastName: 'Doe',
         email: 'john.doe@example.com',
         username: 'johndoe',
+        phoneNumber: '+1234567890',
         password: 'password123',
         tenantId: new UUID().attributes.value,
         roleIds: [new UUID().attributes.value],
@@ -242,6 +245,7 @@ describe('user routes', () => {
           firstName: 'John',
           lastName: 'Doe',
           username: 'johndoe',
+          phoneNumber: '+1234567890',
           password: 'password123',
           tenantId: payload.tenantId,
           roleIds: payload.roleIds,
@@ -291,6 +295,7 @@ describe('user routes', () => {
         lastName: 'Doe',
         email: 'invalid-email',
         username: 'johndoe',
+        phoneNumber: '+1234567890',
         password: 'password123',
         tenantId: new UUID().attributes.value
       };
@@ -318,6 +323,7 @@ describe('user routes', () => {
         lastName: 'Doe',
         email: 'john.doe@example.com',
         username: 'johndoe',
+        phoneNumber: '+1234567890',
         password: 'password123',
         tenantId: 'invalid-uuid'
       };
@@ -874,5 +880,253 @@ describe('user routes', () => {
     });
 
   });
+
+  describe('PUT /:id/profile', () => {
+    it('updates user profile successfully', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, userPayload);
+      await fastify.ready();
+
+      const userId = new UUID().attributes.value;
+      const mockUser = createMockUser({
+        firstName: 'Updated',
+        lastName: 'User',
+        phoneNumber: '+1987654321'
+      });
+
+      userService.updateUser.mockResolvedValue(mockUser);
+
+      const { userId: requestUserId } = userPayload;
+      const token = generateAuthToken(requestUserId);
+
+      const payload = {
+        firstName: 'Updated',
+        lastName: 'User',
+        phoneNumber: '+1987654321',
+        isActive: true,
+        roleIds: [new UUID().attributes.value],
+        groupIds: [new UUID().attributes.value]
+      };
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${userId}/profile`,
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(userService.updateUser).toHaveBeenCalledTimes(1);
+
+      const [[id, callArgs]] = userService.updateUser.mock.calls;
+      expect(id).toBe(userId);
+      expect(callArgs).toEqual(
+        expect.objectContaining({
+          firstName: 'Updated',
+          lastName: 'User',
+          phoneNumber: '+1987654321',
+          isActive: true,
+          roleIds: payload.roleIds,
+          groupIds: payload.groupIds,
+          updatedBy: requestUserId
+        })
+      );
+    });
+
+    it('validates required fields for update', async () => {
+      const testFastify = buildFastifyWithUserService(userService, {} as AppTokenPayload);
+      await testFastify.ready();
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      const invalidPayload = {
+        phoneNumber: '+1234567890'
+        // Missing required firstName and lastName
+      };
+
+      const res = await testFastify.inject({
+        method: 'PUT',
+        url: `/${userId}/profile`,
+        payload: invalidPayload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('validates user ID format', async () => {
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        firstName: 'John',
+        lastName: 'Doe',
+        phoneNumber: '+1234567890'
+      };
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: '/invalid-uuid/profile',
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('handles user not found', async () => {
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      userService.updateUser.mockResolvedValue(null as any);
+
+      const payload = {
+        firstName: 'John',
+        lastName: 'Doe',
+        phoneNumber: '+1234567890'
+      };
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${userId}/profile`,
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('validates UUID format for roleIds', async () => {
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        firstName: 'John',
+        lastName: 'Doe',
+        phoneNumber: '+1234567890',
+        roleIds: ['invalid-uuid']
+      };
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${userId}/profile`,
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('validates UUID format for groupIds', async () => {
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        firstName: 'John',
+        lastName: 'Doe',
+        phoneNumber: '+1234567890',
+        groupIds: ['invalid-uuid']
+      };
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${userId}/profile`,
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('handles optional middleName field', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, userPayload);
+      await fastify.ready();
+
+      const userId = new UUID().attributes.value;
+      const mockUser = createMockUser({
+        firstName: 'John',
+        middleName: 'William',
+        lastName: 'Doe',
+        phoneNumber: '+1234567890'
+      });
+
+      userService.updateUser.mockResolvedValue(mockUser);
+
+      const { userId: requestUserId } = userPayload;
+      const token = generateAuthToken(requestUserId);
+
+      const payload = {
+        firstName: 'John',
+        middleName: 'William',
+        lastName: 'Doe',
+        phoneNumber: '+1234567890'
+      };
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${userId}/profile`,
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(userService.updateUser).toHaveBeenCalledWith(
+        userId,
+        expect.objectContaining({
+          firstName: 'John',
+          middleName: 'William',
+          lastName: 'Doe',
+          phoneNumber: '+1234567890',
+          updatedBy: requestUserId
+        })
+      );
+    });
+
+    it('handles service errors during update', async () => {
+      userService.updateUser.mockRejectedValue(new Error('Database connection failed'));
+
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      const payload = {
+        firstName: 'John',
+        lastName: 'Doe',
+        phoneNumber: '+1234567890'
+      };
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: `/${userId}/profile`,
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+
+      expect(res.statusCode).toBe(500);
+    });
+  });
+
 });
 
