@@ -61,7 +61,7 @@ describe('PoliciesService', () => {
     it('should create service with repository dependency', () => {
       const newRepo = mockPoliciesRepo();
       const newService = new PoliciesService(newRepo);
-      
+
       expect(newService).toBeInstanceOf(PoliciesService);
       expect(newService).toBeDefined();
     });
@@ -278,8 +278,8 @@ describe('PoliciesService', () => {
 
     it('should handle large number of policies', async () => {
       // Arrange
-      const largePolicyList = Array.from({ length: 100 }, (_, index) => 
-        createMockPolicy({ 
+      const largePolicyList = Array.from({ length: 100 }, (_, index) =>
+        createMockPolicy({
           id: new UUID(`${String(index).padStart(8, '0')}-b882-4bb4-a69c-36dca2a20de4`),
           type: index % 2 === 0 ? 'privacy' : 'terms',
           version: index + 1
@@ -365,15 +365,15 @@ describe('PoliciesService', () => {
 
       // Assert
       expect(result).toHaveLength(5);
-      
+
       const privacyPolicies = result.filter(p => p.type === 'privacy');
       const termsPolicies = result.filter(p => p.type === 'terms');
       const cookiePolicies = result.filter(p => p.type === 'cookies');
-      
+
       expect(privacyPolicies).toHaveLength(2);
       expect(termsPolicies).toHaveLength(2);
       expect(cookiePolicies).toHaveLength(1);
-      
+
       const englishPolicies = result.filter(p => p.language === 'en');
       expect(englishPolicies).toHaveLength(3);
     });
@@ -385,7 +385,7 @@ describe('PoliciesService', () => {
 
       // Act
       const result = await service.getAllPolicies();
-      
+
       // Assert - service returns what repository returns
       expect(result).toBe(originalPolicies); // Same reference
       expect(result).toHaveLength(1);
@@ -402,7 +402,7 @@ describe('PoliciesService', () => {
         latestPolicy,
         createMockPolicy({ type: 'terms', version: 1 }),
       ];
-      
+
       policiesRepo.getLatestPolicy.mockResolvedValue(latestPolicy);
       policiesRepo.getAllPolicies.mockResolvedValue(allPolicies);
 
@@ -503,8 +503,8 @@ describe('PoliciesService', () => {
       // Arrange
       const specialType = 'policy-with-special-chars-äöü-@#$%^&*()';
       const specialLanguage = 'en-US-特殊字符';
-      const specialPolicy = createMockPolicy({ 
-        type: specialType, 
+      const specialPolicy = createMockPolicy({
+        type: specialType,
         language: specialLanguage,
         content: 'Content with special chars: 中文 العربية русский 🚀'
       });
