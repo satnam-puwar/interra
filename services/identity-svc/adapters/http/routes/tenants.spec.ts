@@ -78,12 +78,17 @@ function buildFastifyWithTenantService(
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn()
   };
+  const mockGroupService = {
+    createGroup: vi.fn(),
+    deleteGroup: vi.fn()
+  };
 
   fastify.decorate('diContainer', {
     tenantService,
     userService: mockUserService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
+    groupService: mockGroupService
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -91,6 +96,7 @@ function buildFastifyWithTenantService(
       userService: mockUserService,
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
+      groupService: mockGroupService
     })
   });
   fastify.decorateRequest('userPayload', {

@@ -40,6 +40,9 @@ else {
 const nodeEnv = process.env.NODE_ENV  || require('fs').readFileSync('/mnt/secrets/NODE_ENV', 'utf8');
 console.log("====>",nodeEnv)
 
+
+
+
 export async function globalAuthMiddleware(
   request: FastifyRequest,
   _reply: FastifyReply
