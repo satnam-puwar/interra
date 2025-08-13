@@ -1,7 +1,6 @@
 import * as dotenv from 'dotenv';
-
 dotenv.config();
-
+import * as fs from 'fs';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
@@ -28,7 +27,18 @@ export interface AppTokenPayload {
   tenantId: string;
 }
 
-const jwtSecret = process.env.JWT_SECRET;
+const secretPath = `/mnt/secrets/JWT_SECRET`;
+let jwtSecret:any;
+if (fs.existsSync(secretPath)) {
+   jwtSecret = fs.readFileSync(secretPath, 'utf8').trim();
+   console.log("Using JWT_SECRET from file:", secretPath);
+}
+else {
+   jwtSecret = process.env.JWT_SECRET 
+}
+
+const nodeEnv = process.env.NODE_ENV  || require('fs').readFileSync('/mnt/secrets/NODE_ENV', 'utf8');
+console.log("====>",nodeEnv)
 
 export async function globalAuthMiddleware(
   request: FastifyRequest,
