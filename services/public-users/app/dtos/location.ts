@@ -31,10 +31,10 @@ export function transformLocationToDTO(location: Location): LocationDTO {
     createdBy: location.createdBy.attributes.value,
     attributes: {
       name: location.attributes.name,
-      address: location.attributes.address,
+      address: location.attributes.address ?? '', // Use nullish coalescing operator
       latitude: location.attributes.latitude,
-      longitude: location.attributes.longitude,
-      radiusMiles: location.attributes.radiusMiles
+      longitude: Number(location.attributes.longitude),
+      radiusMiles: Number(location.attributes.radiusMiles)
     },
   };
 }

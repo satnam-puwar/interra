@@ -3,7 +3,14 @@ import type { LocationDTO } from '@app/dtos/location';
 import type { LocationWithModulesDTO } from '@app/dtos/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export type CreateLocationPayload = Omit<LocationAttributes, 'isActive'>
+export interface CreateLocationPayload {
+  name: string;
+  address?: string;
+  latitude: number;
+  longitude?: number;
+  radiusMiles?: number;
+  modules?: string[];
+}
 
 export interface LocationPayload {
   name: string;

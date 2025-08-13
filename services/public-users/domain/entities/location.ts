@@ -1,31 +1,105 @@
-import { Entity } from '@intterra/shared-domain/entities';
+import { Entity } from "@intterra/shared-domain/entities";
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface LocationAttributes {
   name: string;
-  address: string;
+  address?: string | null;
   latitude: number;
-  longitude: number;
-  radiusMiles: number;
+  longitude?: number | null;
+  radiusMiles?: number | null;
+  isActive: boolean;
 }
 
-
 export class Location extends Entity<LocationAttributes> {
+  static create(
+    attributes: {
+      name: string;
+      address?: string | null;
+      latitude: number;
+      longitude?: number | null;
+      radiusMiles?: number | null;
+      isActive?: boolean;
+    },
+    createdBy: UUID
+  ): Location {
+    if (attributes.name.trim().length === 0) {
+      throw new Error('Location name cannot be empty');
+    }
 
-  renameLocation(newName: string): void {
-    this.attributes.name = newName;
+    if (attributes.latitude < -90 || attributes.latitude > 90) {
+      throw new Error('Latitude must be between -90 and 90');
+    }
+
+    if (attributes.longitude !== null && attributes.longitude !== undefined) {
+      if (attributes.longitude < -180 || attributes.longitude > 180) {
+        throw new Error('Longitude must be between -180 and 180');
+      }
+    }
+
+    return new Location(
+      {
+        name: attributes.name.trim(),
+        address: attributes.address ?? null,
+        latitude: attributes.latitude,
+        longitude: attributes.longitude ?? null,
+        radiusMiles: attributes.radiusMiles ?? null,
+        isActive: attributes.isActive ?? true,
+      },
+      {
+        createdBy
+      }
+    );
   }
 
-  updateLocationDetails(
-    name: string,
-    address: string,
-    latitude: number,
-    longitude: number,
-    radiusMiles: number,
-  ): void {
-    this.attributes.name = name;
-    this.attributes.address = address;
-    this.attributes.latitude = latitude;
-    this.attributes.longitude = longitude;
-    this.attributes.radiusMiles = radiusMiles;
+  activate(): void {
+    this.attributes.isActive = true;
+  }
+
+  deactivate(): void {
+    this.attributes.isActive = false;
+  }
+
+  renameLocation(newName: string): void {
+    if (newName.trim().length === 0) {
+      throw new Error('Location name cannot be empty');
+    }
+    this.attributes.name = newName.trim();
+  }
+
+  updateLocationDetails(details: {
+    name?: string;
+    address?: string | null;
+    latitude?: number;
+    longitude?: number | null;
+    radiusMiles?: number | null;
+  }): void {
+    if (details.name !== undefined) {
+      if (details.name.trim().length === 0) {
+        throw new Error('Location name cannot be empty');
+      }
+      this.attributes.name = details.name.trim();
+    }
+
+    if (details.address !== undefined) {
+      this.attributes.address = details.address;
+    }
+
+    if (details.latitude !== undefined) {
+      if (details.latitude < -90 || details.latitude > 90) {
+        throw new Error('Latitude must be between -90 and 90');
+      }
+      this.attributes.latitude = details.latitude;
+    }
+
+    if (details.longitude !== undefined) {
+      if (details.longitude !== null && (details.longitude < -180 || details.longitude > 180)) {
+        throw new Error('Longitude must be between -180 and 180');
+      }
+      this.attributes.longitude = details.longitude;
+    }
+
+    if (details.radiusMiles !== undefined) {
+      this.attributes.radiusMiles = details.radiusMiles;
+    }
   }
 }

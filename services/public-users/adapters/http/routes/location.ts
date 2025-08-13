@@ -1,18 +1,19 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
-import { transformLocationToDTO } from '@app/dtos/location';
-
-
+import {
+  //  getAuthenticatedUser, 
+   errorResponseSchemas, createEntitySchema,getAuthenticatedUser } from '@intterra/http';
+   import { NotFoundError } from '@intterra/errors';
+   import { transformLocationToDTO } from '@app/dtos/location';
 // === SCHEMAS ===
 export const createLocationSchema = Type.Object({
   name: Type.String(),
-  address: Type.String(),
+  address: Type.Optional(Type.String()),
   latitude: Type.Number(),
-  longitude: Type.Number(),
-  radiusMiles: Type.Number()
+  longitude: Type.Optional(Type.Number()),
+  radiusMiles: Type.Optional(Type.Number()),
+  modules: Type.Array(Type.String())
 });
 
 const locationAttributes = Type.Object({
@@ -23,7 +24,10 @@ const locationAttributes = Type.Object({
   radiusMiles: Type.Number()
 });
 const locationSchema = createEntitySchema(locationAttributes);
-
+const locationIdParam = Type.Object({
+  id: Type.String({ format: 'uuid' })
+});
+const updateLocationSchema = Type.Partial(createLocationSchema);
 // === ROUTES ===
 const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { locationService } = fastify.diContainer;
@@ -31,7 +35,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.post<{
     Body: Static<typeof createLocationSchema>;
     Reply: Static<typeof locationSchema>;
-  }>('/', {
+  }>('/locations', {
     schema: {
       body: createLocationSchema,
       response: {
@@ -43,13 +47,65 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }, async (req, reply) => {
     const payload = req.body;
 
-    const locationPayload = getAuthenticatedUser(req);
+    // const authenticatedUser = getAuthenticatedUser(req);
 
-    const location = await locationService.save({
-      ...payload
-    });
+    const location = await locationService.save(payload);
 
-    return reply.status(200).send(transformLocationToDTO(location));
+    return reply.status(200).send(location);
+  });
+  // GET /:id — Fetch location by ID
+  fastify.get<{
+    Reply: Static<typeof locationSchema>;
+  }>('/locations', {
+    schema: {
+      response: {
+        200: locationSchema,
+        404: errorResponseSchemas[404]
+      },
+    },
+  }, async (req) => {
+    const userPayload = getAuthenticatedUser(req);
+    const location = await locationService.getById(userPayload.userId);
+      if (location === null) throw new NotFoundError(`Location of ${userPayload.userId} not found`);
+    return transformLocationToDTO(location);
+  });
+
+  // PUT /:id — Update location
+  fastify.put<{
+    Params: Static<typeof locationIdParam>;
+    Body: Static<typeof updateLocationSchema>;
+    Reply: Static<typeof locationSchema>;
+  }>('/locations/:id', {
+    schema: {
+      params: locationIdParam,
+      body: updateLocationSchema,
+      response: {
+        200: locationSchema,
+        400: errorResponseSchemas[400],
+        404: errorResponseSchemas[404]
+      },
+    },
+  }, async (req) => {
+    const updated = await locationService.updateLocation(req.params.id, req.body);
+    return transformLocationToDTO(updated);
+  });
+
+  // DELETE /:id — Remove location
+  fastify.delete<{
+    Params: Static<typeof locationIdParam>;
+    Reply: { success: boolean };
+  }>('locations/:id', {
+    schema: {
+      params: locationIdParam,
+      response: {
+        200: Type.Object({ success: Type.Boolean() }),
+        404: errorResponseSchemas[404]
+      },
+    },
+  }, async (req, reply) => {
+    const deleted = await locationService.deleteLocation(req.params.id);
+    if (deleted === null) throw new NotFoundError(`Location with ID ${req.params.id} not found`);
+    return reply.status(200).send({ success: true });
   });
 };
 
