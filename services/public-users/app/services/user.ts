@@ -78,7 +78,6 @@ export class UserService implements IUserService {
         requiresVerification: true
       };
     } catch (error) {
-      // Handle errors related to existing users or other registration issues.
       if (error instanceof Error && error.message.includes('already exists')) {
         throw new ValidationError('User with this email or username already exists');
       }
