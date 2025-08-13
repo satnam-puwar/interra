@@ -1,6 +1,6 @@
 /* v8 ignore start */
 // Import necessary types and services
-import type { IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
+import type { IOauth2Service, IOauth2Repository, IUserService, IGroupService } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -9,8 +9,10 @@ import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { PgUserRepo } from '@infrastructure/repositories';
-import { TenantService, UserService } from '@app/services';
+import { PgGroupRepo, PgUserRepo } from '@infrastructure/repositories';
+import { GroupService, TenantService, UserService } from '@app/services';
+// import { PgUserRepo } from '@infrastructure/repositories';
+// import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 
 // Define the DI container interface
@@ -19,7 +21,8 @@ export interface IdentityServiceDIContainer {
   externalUserService: IOauth2Service;
   externalAuthRepo: IOauth2Repository;
   tenantService: ITenantService;
-  userService: IUserService
+  userService: IUserService;
+  groupService: IGroupService
 
 }
 
@@ -62,6 +65,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   const userRepo = new PgUserRepo(db);
   const tenantRepo = new PgTenantRepo(db);
+  const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
 
   // Create services
@@ -70,6 +74,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
   const userService = new UserService(userRepo);
+  const groupService = new GroupService(groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
 
 
@@ -79,6 +84,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     externalUserService,
     externalAuthRepo: externalAuthRepository,
     tenantService,
-    userService
+    userService,
+    groupService
   };
 }

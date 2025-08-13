@@ -2,3 +2,4 @@
 export type * from './oauth2';
 export * from './tenant';
 export * from './user';
+export * from './group';
