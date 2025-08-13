@@ -8,3 +8,4 @@ export type * from './otp-service.interface';
 export type * from './auth-service';
 export type * from './firebase-auth-service';
 export type * from './policies-repo';
+export type * from './token-store';

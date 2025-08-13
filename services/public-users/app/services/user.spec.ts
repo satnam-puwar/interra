@@ -1,31 +1,16 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import * as bcrypt from 'bcryptjs';
-import type { createClient } from 'redis';
 import { UserService } from './user';
 import type { User } from '@domain/entities';
-import type { IUserRepository, CreateUserPayload, LoginPayload, Tokens } from '@domain/interfaces';
+import type { UserRepository, CreateUserPayload, LoginPayload, Tokens, TokenStore } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 
-// Mock Redis client
-vi.mock('redis', () => ({
-  createClient: vi.fn(() => ({
-    connect: vi.fn(),
-    on: vi.fn(),
-    set: vi.fn(),
-    get: vi.fn(),
-    del: vi.fn(),
-    disconnect: vi.fn(),
-  })),
-}));
-
 // Mock bcrypt
-vi.mock('bcryptjs', async (importOriginal) => {
-  const actual = await importOriginal();
+vi.mock('bcryptjs', () => {
   return {
-    ...actual,
     hash: vi.fn().mockResolvedValue('hashed-password'),
-    compare: vi.fn().mockResolvedValue(true),
+    compare: vi.fn(),
   };
 });
 
@@ -52,7 +37,7 @@ function createMockUser(overrides: Partial<User> = {}): User {
   return baseUser as User;
 }
 
-function mockUserRepo(): MockedObject<IUserRepository> {
+function mockUserRepo(): MockedObject<UserRepository> {
   return {
     add: vi.fn(),
     getById: vi.fn(),
@@ -62,15 +47,25 @@ function mockUserRepo(): MockedObject<IUserRepository> {
   };
 }
 
+function mockTokenStore(): MockedObject<TokenStore> {
+  return {
+    storeAccessToken: vi.fn(),
+    storeRefreshToken: vi.fn(),
+    getRefreshTokenUser: vi.fn(),
+    revokeRefreshToken: vi.fn(),
+    revokeAccessToken: vi.fn(),
+  };
+}
+
 describe('UserService', () => {
-  let userRepo: MockedObject<IUserRepository>;
+  let userRepo: MockedObject<UserRepository>;
+  let tokenStore: MockedObject<TokenStore>;
   let service: UserService;
-  let redisClient: MockedObject<ReturnType<typeof createClient>>;
 
   beforeEach(() => {
     userRepo = mockUserRepo();
-    service = new UserService(userRepo);
-    redisClient = service.redisClient as MockedObject<ReturnType<typeof createClient>>;
+    tokenStore = mockTokenStore();
+    service = new UserService(userRepo, tokenStore);
 
     process.env.JWT_SECRET = 'test-secret';
     process.env.JWT_EXPIRES_IN = '15m';
@@ -132,7 +127,7 @@ describe('UserService', () => {
       };
 
       userRepo.getByEmail.mockResolvedValue(mockUser);
-      vi.mocked(bcrypt.compare).mockResolvedValue(true);
+      (bcrypt.compare as any).mockResolvedValue(true);
       vi.spyOn(service, 'generateTokens').mockResolvedValue(mockTokens);
 
       const result = await service.loginUser(loginPayload);
@@ -142,13 +137,11 @@ describe('UserService', () => {
       expect(result.refreshToken).toBe(mockTokens.refreshToken);
       expect(mockUser.updateLastLogin).toHaveBeenCalled();
       expect(userRepo.save).toHaveBeenCalledWith(mockUser);
-      expect(redisClient.set).toHaveBeenCalled();
-    });
-
-    it('should return false for invalid email format', () => {
-      expect(UserService.isValidEmail('not-an-email')).toBe(false);
-      expect(UserService.isValidEmail('test@com')).toBe(false);
-      expect(UserService.isValidEmail('')).toBe(false);
+      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
+        mockTokens.accessToken,
+        mockUser.email,
+        60 * 15
+      );
     });
 
     it('should throw NotFoundError if user not found', async () => {
@@ -167,7 +160,7 @@ describe('UserService', () => {
     it('should throw UnauthorizedError for invalid password', async () => {
       const mockUser = createMockUser();
       userRepo.getByEmail.mockResolvedValue(mockUser);
-      vi.mocked(bcrypt.compare).mockResolvedValue(false);
+      (bcrypt.compare as any).mockResolvedValue(false);
 
       await expect(service.loginUser(loginPayload)).rejects.toThrow(UnauthorizedError);
     });

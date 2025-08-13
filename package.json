@@ -12,8 +12,6 @@
     "lint": "eslint . && tsc --noEmit",
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
-    "serve": "echo \"Please specify which service to serve: npm run serve:public-users or npm run serve:intterra-commercial\"",
-    "migrate": "echo \"Please specify which service to migrate: npm run migrate:public-users or npm run migrate:intterra-commercial\"",
     "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json services/public-users/main.ts",
     "migrate:public-users": "tsx --tsconfig ./services/public-users/tsconfig.json ./services/public-users/infrastructure/database/migrations/migrate.ts",
     "migrate:public-users:advanced": "tsx --tsconfig ./services/public-users/tsconfig.json ./services/public-users/infrastructure/database/migrations/cli.ts",

@@ -6,7 +6,7 @@ import { UserService } from '@app/services/user';
 import { OtpService } from '@app/services';
 import type { PublicUsersDB } from '@infrastructure/database/database';
 import { PgUserRepo, PgOtpRepository } from '@infrastructure/repositories';
-import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email.service';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 // Update the import path to match your actual file structure, for example:
 import pg from 'pg';
@@ -16,6 +16,8 @@ import { GoogleAuthService, FirebaseAuthService } from '@app/services';
 import { PoliciesService } from '@app/services/policies';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 import { RegisterUserUseCase } from '@app/use-cases';
+import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
+import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
 
 
 // Define the DI container interface
@@ -28,8 +30,7 @@ export interface PublicUsersAPIDIContainer {
   externalAuthService: IExternalAuthService; // Updated to support both Google and Apple
   policiesService: PoliciesService; // <-- Add this line
   registerUserUseCase: RegisterUserUseCase; // Use case for user registration
-
-
+  cacheService: RedisCacheService; // For graceful shutdown
 }
 
 // Create and configure the DI container
@@ -68,9 +69,16 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const otpRepo = new PgOtpRepository(db);
   const policiesRepo = new PoliciesRepository(db); // <-- Add this line
 
-  // Create services
+  // Initialize infrastructure services at startup
+  const cacheService = new RedisCacheService();
+  await cacheService.initialize();
+
+  // Create stores using injected cache service
+  const tokenStore = new RedisTokenStore(cacheService);
+
+  // Create services with proper dependency injection
   const emailService = new NodemailerEmailService();
-  const userService = new UserService(userRepo);
+  const userService = new UserService(userRepo, tokenStore);
   const otpService = new OtpService(otpRepo, emailService, userRepo);
   const googleAuthService = new GoogleAuthService();
   const firebaseAuthService = new FirebaseAuthService();
@@ -91,7 +99,11 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     externalAuthService, // Provide updated external auth service
     policiesService, // <-- Add this line
     registerUserUseCase, // Provide use case
-
-
+    cacheService, // For graceful shutdown
   };
+}
+
+// Graceful shutdown function
+export async function closePublicUsersAPIContainer(container: PublicUsersAPIDIContainer): Promise<void> {
+  await container.cacheService.disconnect();
 }

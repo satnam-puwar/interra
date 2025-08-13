@@ -22,14 +22,14 @@ function reconstructOtp(otpData: any): Otp {
 
   // Validate required fields
   if (otpCode == null) {
-    throw new Error(`Missing otpCode/otp_code in database result: ${JSON.stringify(otpData)}`);
+    throw new Error(`Missing otpCode/otp_code in database result`);
   }
 
   if (isUsed === undefined || isUsed === null) {
-    throw new Error(`Missing isUsed/is_used in database result: ${JSON.stringify(otpData)}`);
+    throw new Error(`Missing isUsed/is_used in database result`);
   }
   if (expiresAt == null) {
-    throw new Error(`Missing expiresAt/expires_at in database result: ${JSON.stringify(otpData)}`);
+    throw new Error(`Missing expiresAt/expires_at in database result`);
   }
 
 
