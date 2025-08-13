@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -6,14 +6,27 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Group } from '@domain/entities/group';
 import type { GroupAttributes } from '@domain/entities/group';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
-import { PgGroupRepo } from './pg-group-repo';
 import { CamelCasePlugin } from 'kysely';
+import { PgGroupRepo } from './pg-group-repo';
 
-describe('PgGroupRepo', async () => {
+describe('PgGroupRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let groupRepo: PgGroupRepo;
-  const snapshot = await setupDatabaseSnapshot();
-  const { pgContainer } = snapshot;
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  // let pgContainer: (Awaited<ReturnType<typeof setupDatabaseSnapshot>>)['pgContainer'];
+
+  // beforeAll(async () => {
+  //   snapshot = await setupDatabaseSnapshot();
+  //   ({ pgContainer } = snapshot); // Destructuring to fix @typescript-eslint/prefer-destructuring
+
+  // });
+  let pgContainer: (Awaited<ReturnType<typeof setupDatabaseSnapshot>>)['pgContainer'];
+
+  // Increase the timeout to 60 seconds (60000ms)
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+    ({ pgContainer } = snapshot);
+  }, 60000);
 
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
@@ -23,6 +36,8 @@ describe('PgGroupRepo', async () => {
   });
 
   afterEach(async () => {
+    // The conditional check is now removed to fix @typescript-eslint/strict-boolean-expressions,
+    // as `db` is guaranteed to be initialized in `beforeEach`.
     await db.destroy();
   });
 
@@ -37,7 +52,6 @@ describe('PgGroupRepo', async () => {
     groupRepo = new PgGroupRepo(db);
 
     // Setup test data
-    // First create the test tenant
     await db.insertInto('identity.tenants')
       .values({
         id: testTenantId,
@@ -51,7 +65,6 @@ describe('PgGroupRepo', async () => {
       })
       .execute();
 
-    // Then create the system user with the tenant reference
     await db.insertInto('identity.users')
       .values({
         id: systemUserId,
@@ -120,20 +133,16 @@ describe('PgGroupRepo', async () => {
     });
 
     it('should update an existing group', async () => {
-      // First create and save a group
       const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
 
-      // Load the group and modify it
       const loadedGroup = await groupRepo.getById(savedGroup.id);
       expect(loadedGroup).not.toBeNull();
 
-      // Update the group using domain methods
       const actorId = new UUID(systemUserId);
       loadedGroup!.renameGroup('Updated Group', actorId);
       loadedGroup!.updateDescription('Updated description', actorId);
 
-      // Save the updated group
       const updatedGroup = await groupRepo.save(loadedGroup!);
 
       expect(updatedGroup.attributes.name).toBe('Updated Group');
@@ -141,53 +150,44 @@ describe('PgGroupRepo', async () => {
       expect(updatedGroup.id.attributes.value).toBe(savedGroup.id.attributes.value);
       expect(updatedGroup.updatedBy.attributes.value).toBe(systemUserId);
 
-      // Verify the update persisted
       const persistedGroup = await groupRepo.getById(savedGroup.id);
       expect(persistedGroup?.attributes.name).toBe('Updated Group');
       expect(persistedGroup?.attributes.description).toBe('Updated description');
     });
 
     it('should handle deactivation of a group', async () => {
-      // Create and save an active group
       const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
       expect(savedGroup.attributes.isActive).toBe(true);
 
-      // Load and deactivate the group
       const loadedGroup = await groupRepo.getById(savedGroup.id);
       expect(loadedGroup).not.toBeNull();
 
       const actorId = new UUID(systemUserId);
       loadedGroup!.deactivate(actorId);
 
-      // Save the deactivated group
       const deactivatedGroup = await groupRepo.save(loadedGroup!);
 
       expect(deactivatedGroup.attributes.isActive).toBe(false);
       expect(deactivatedGroup.id.attributes.value).toBe(savedGroup.id.attributes.value);
 
-      // Verify deactivation persisted
       const persistedGroup = await groupRepo.getById(savedGroup.id);
       expect(persistedGroup?.attributes.isActive).toBe(false);
     });
 
     it('should preserve timestamps correctly on update', async () => {
-      // Create and save a group
       const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
       const originalCreatedAt = savedGroup.createdAt;
 
-      // Wait a bit to ensure different timestamps
       await new Promise(resolve => setTimeout(resolve, 10));
 
-      // Load and update the group
       const loadedGroup = await groupRepo.getById(savedGroup.id);
       const actorId = new UUID(systemUserId);
       loadedGroup!.renameGroup('New Name', actorId);
 
       const updatedGroup = await groupRepo.save(loadedGroup!);
 
-      // createdAt should remain the same, updatedAt should be different
       expect(updatedGroup.createdAt.getTime()).toBe(originalCreatedAt.getTime());
     });
 
@@ -238,7 +238,6 @@ describe('PgGroupRepo', async () => {
       const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
 
-      // Create UUID with same value but potentially different case handling
       const sameIdDifferentInstance = new UUID(savedGroup.id.attributes.value.toUpperCase());
       const foundGroup = await groupRepo.getById(sameIdDifferentInstance);
 
@@ -268,11 +267,9 @@ describe('PgGroupRepo', async () => {
     });
 
     it('should return null when searching in wrong tenant', async () => {
-      // Create group in test tenant
       const group = createMockGroup({ name: 'Tenant Specific Group' });
       await groupRepo.save(group);
 
-      // Search in different tenant
       const differentTenantId = new UUID();
       const foundGroup = await groupRepo.getByName('Tenant Specific Group', differentTenantId);
 
@@ -284,17 +281,14 @@ describe('PgGroupRepo', async () => {
       await groupRepo.save(group);
       const tenantId = new UUID(testTenantId);
 
-      // Exact case match should work
       const exactMatch = await groupRepo.getByName('CaseSensitive Group', tenantId);
       expect(exactMatch).not.toBeNull();
 
-      // Different case should not match (assuming case-sensitive search)
       const caseMatch = await groupRepo.getByName('casesensitive group', tenantId);
       expect(caseMatch).toBeNull();
     });
 
     it('should distinguish between groups with same name in different tenants', async () => {
-      // Create another tenant
       const secondTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d481';
       await db.insertInto('identity.tenants')
         .values({
@@ -309,7 +303,6 @@ describe('PgGroupRepo', async () => {
         })
         .execute();
 
-      // Create groups with same name in different tenants
       const group1 = createMockGroup({
         name: 'Duplicate Name',
         tenantId: new UUID(testTenantId)
@@ -322,28 +315,23 @@ describe('PgGroupRepo', async () => {
       const saved1 = await groupRepo.save(group1);
       const saved2 = await groupRepo.save(group2);
 
-      // Should find group1 in first tenant
       const found1 = await groupRepo.getByName('Duplicate Name', new UUID(testTenantId));
       expect(found1?.id.attributes.value).toBe(saved1.id.attributes.value);
       expect(found1?.attributes.tenantId.attributes.value).toBe(testTenantId);
 
-      // Should find group2 in second tenant
       const found2 = await groupRepo.getByName('Duplicate Name', new UUID(secondTenantId));
       expect(found2?.id.attributes.value).toBe(saved2.id.attributes.value);
       expect(found2?.attributes.tenantId.attributes.value).toBe(secondTenantId);
 
-      // Should be different groups
       expect(found1?.id.attributes.value).not.toBe(found2?.id.attributes.value);
     });
   });
 
   describe('data integrity', () => {
     it('should maintain referential integrity with tenants', async () => {
-      // This test ensures groups are properly linked to tenants
       const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
 
-      // Verify the group references the correct tenant
       const tenantCheck = await db
         .selectFrom('identity.groups')
         .innerJoin('identity.tenants', 'identity.groups.tenantId', 'identity.tenants.id')
@@ -363,7 +351,6 @@ describe('PgGroupRepo', async () => {
       const group1 = createMockGroup({ name: 'Concurrent Group 1' });
       const group2 = createMockGroup({ name: 'Concurrent Group 2' });
 
-      // Save groups concurrently
       const [saved1, saved2] = await Promise.all([
         groupRepo.save(group1),
         groupRepo.save(group2)
@@ -373,7 +360,6 @@ describe('PgGroupRepo', async () => {
       expect(saved1.attributes.name).toBe('Concurrent Group 1');
       expect(saved2.attributes.name).toBe('Concurrent Group 2');
 
-      // Verify both are persisted
       const found1 = await groupRepo.getById(saved1.id);
       const found2 = await groupRepo.getById(saved2.id);
 
@@ -384,7 +370,7 @@ describe('PgGroupRepo', async () => {
 
   describe('edge cases', () => {
     it('should handle groups with special characters in name', async () => {
-      const specialName = 'Group with "quotes" & <tags> and �mojis <�';
+      const specialName = 'Group with "quotes" & <tags> and mojis <';
       const group = createMockGroup({ name: specialName });
 
       const savedGroup = await groupRepo.save(group);
@@ -417,12 +403,10 @@ describe('PgGroupRepo', async () => {
     });
 
     it('should preserve exact boolean values', async () => {
-      // Test true
       const activeGroup = createMockGroup({ isActive: true });
       const savedActive = await groupRepo.save(activeGroup);
       expect(savedActive.attributes.isActive).toBe(true);
 
-      // Test false
       const inactiveGroup = createMockGroup({ isActive: false });
       const savedInactive = await groupRepo.save(inactiveGroup);
       expect(savedInactive.attributes.isActive).toBe(false);
@@ -431,16 +415,13 @@ describe('PgGroupRepo', async () => {
 
   describe('error handling', () => {
     it('should handle invalid tenant ID gracefully', async () => {
-      const invalidTenantId = new UUID(); // Non-existent tenant
+      const invalidTenantId = new UUID();
       const group = createMockGroup({ tenantId: invalidTenantId });
 
-      // This should fail due to foreign key constraint
       await expect(groupRepo.save(group)).rejects.toThrow();
     });
 
     it('should handle malformed UUID in queries', async () => {
-      // This test is more about ensuring the UUID class handles validation
-      // The repository should not receive malformed UUIDs due to UUID class validation
       expect(() => new UUID('invalid-uuid')).toThrow('Invalid UUID');
       await Promise.resolve();
     });
@@ -455,7 +436,6 @@ describe('PgGroupRepo', async () => {
 
       const savedGroup = await groupRepo.save(group);
 
-      // Get the raw data from database
       const rawData = await db
         .selectFrom('identity.groups')
         .where('id', '=', savedGroup.id.attributes.value)
@@ -464,7 +444,6 @@ describe('PgGroupRepo', async () => {
 
       expect(rawData).not.toBeNull();
 
-      // The repository should reconstruct this properly
       const foundGroup = await groupRepo.getById(savedGroup.id);
 
       expect(foundGroup).toBeInstanceOf(Group);
