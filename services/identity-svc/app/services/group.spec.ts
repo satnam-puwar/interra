@@ -7,21 +7,35 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { GroupPayload } from '@domain/interfaces/group-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import type { Mock } from 'vitest';
 
 // Helper function to create mock Group instances
-function createMockGroup(overrides: Partial<GroupAttributes & { id?: UUID;
-  createdBy?: UUID; updatedBy?: UUID }> = {}): Group {
-  const groupId = overrides.id ?? new UUID();
-  const createdBy = overrides.createdBy ?? new UUID();
-  const updatedBy = overrides.updatedBy ?? new UUID();
-  const tenantId = overrides.tenantId ?? new UUID();
+// function createMockGroup(overrides: Partial<GroupAttributes & { id?: UUID;
+//   createdBy?: UUID; updatedBy?: UUID }> = {}): Group {
+//   const groupId = overrides.id ?? new UUID();
+//   const createdBy = overrides.createdBy ?? new UUID();
+//   const updatedBy = overrides.updatedBy ?? new UUID();
+//   const tenantId = overrides.tenantId ?? new UUID();
+function createMockGroup(
+  overrides: Partial<GroupAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {}
+): Group {
+  const {
+    id: overrideId,
+    createdBy: overrideCreatedBy,
+    updatedBy: overrideUpdatedBy,
+    ...attributeOverrides
+  } = overrides;
+  const groupId = overrideId ?? new UUID();
+  const createdBy = overrideCreatedBy ?? new UUID();
+  const updatedBy = overrideUpdatedBy ?? new UUID();
+  const tenantId = attributeOverrides.tenantId ?? new UUID();
 
   const attributes: GroupAttributes = {
     name: 'Test Group',
     description: 'Test Description',
-    tenantId: tenantId,
+    tenantId,
     isActive: true,
-    ...overrides
+    ...attributeOverrides
   };
 
   return new Group(
@@ -83,7 +97,8 @@ describe('GroupService', () => {
 
       expect(result).toBe(mockGroup);
       expect(groupRepo.getByName).toHaveBeenCalledWith(validPayload.name, new UUID(validTenantId));
-      expect(groupRepo.save).toHaveBeenCalledOnce();
+      // expect(groupRepo.save).toHaveBeenCalledOnce();
+      expect(groupRepo.save).toHaveBeenCalledTimes(1);
     });
 
     it('should create a group with null description', async () => {
@@ -167,7 +182,7 @@ describe('GroupService', () => {
       const createSpy = vi.spyOn(Group, 'create');
 
       await service.createGroup(validPayload);
-
+      expect(createSpy).toHaveBeenCalledTimes(1);
       expect(createSpy).toHaveBeenCalledWith(
         {
           name: validPayload.name,
@@ -228,6 +243,8 @@ describe('GroupService', () => {
       expect(groupRepo.save).toHaveBeenCalledOnce();
 
       // Verify that deactivate was called on the group with correct actor ID
+      // expect(activeGroup.attributes.isActive).toBe(false);
+      // Verify that the group is deactivated
       expect(activeGroup.attributes.isActive).toBe(false);
     });
 
@@ -422,13 +439,13 @@ describe('GroupService', () => {
 
       await service.createGroup(payload);
 
-      const getByNameOrder = (groupRepo.getByName as any).mock.invocationCallOrder?.[0];
-      const saveOrder = (groupRepo.save as any).mock.invocationCallOrder?.[0];
+      // const getByNameOrder = (groupRepo.getByName as any).mock.invocationCallOrder?.[0];
+      // const saveOrder = (groupRepo.save as any).mock.invocationCallOrder?.[0];
+      const getByNameOrder = (groupRepo.getByName as unknown as Mock).mock.invocationCallOrder?.[0];
+      const saveOrder = (groupRepo.save as unknown as Mock).mock.invocationCallOrder?.[0];
       expect(getByNameOrder).toBeDefined();
       expect(saveOrder).toBeDefined();
       expect(getByNameOrder).toBeLessThan(saveOrder);
-
-      expect(groupRepo.getByName).toHaveBeenCalledBefore(groupRepo.save as any);
     });
   });
 });
