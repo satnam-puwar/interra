@@ -1,6 +1,5 @@
 import * as bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { createClient } from 'redis';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { User } from '@domain/entities';
 import type {
@@ -10,38 +9,22 @@ import type {
   IUserService,
   UserRepository,
   TokenPayload,
-  Tokens
+  Tokens,
+  TokenStore
 } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 import cryptoRandomString from 'crypto-random-string';
 
 // UserService class provides methods for user-related operations such as registration, login, and verification.
 export class UserService implements IUserService {
-
-  // Private properties for user repository and authentication service.
-  private readonly userRepo: UserRepository;
-  private readonly redisClient = createClient({
-    url: process.env.REDIS_URL ?? 'redis://localhost:6379'
-  });
   private readonly jwtSecret: jwt.Secret;
-  // Constructor initializes the UserService with dependencies: userRepo and authService.
-  constructor(userRepo: UserRepository) {
-    this.userRepo = userRepo;
-    this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
-    this.initializeRedis().catch((err: unknown) => {
-      console.error('Redis initialization failed:', err);
-    });
-  }
 
-  private async initializeRedis(): Promise<void> {
-    await this.redisClient.connect();
-    this.redisClient.on('error', (err: unknown) => {
-      if (err instanceof Error) {
-        console.error('Redis Client Error', err.message);
-      } else {
-        console.error('Unknown Redis Client Error', err);
-      }
-    });
+  // Constructor initializes the UserService with dependencies: userRepo and tokenStore.
+  constructor(
+    private readonly userRepo: UserRepository,
+    private readonly tokenStore: TokenStore
+  ) {
+    this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
   }
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
@@ -132,12 +115,8 @@ export class UserService implements IUserService {
       // Generate tokens
       const tokens = await this.generateTokens(user);
 
-      // Store access token in Redis with expiry (optional)
-      await this.redisClient.set(
-        `accessToken:${tokens.accessToken}`,
-        user.email, // Safe string conversion
-        { EX: 60 * 15 } // 59 minutes in seconds (3540)
-      );
+      // Store access token with 15 minute expiry using injected tokenStore
+      await this.tokenStore.storeAccessToken(tokens.accessToken, user.email, 60 * 15);
 
       // Return the user profile along with authentication tokens.
       return {
@@ -173,17 +152,12 @@ export class UserService implements IUserService {
       { expiresIn: '7d', algorithm: 'HS256' } // 7 days
     );
 
-    // Store refresh token in Redis with longer expiry
+    // Store refresh token with 7 day expiry using injected tokenStore
     if (user.id == null || user.id.attributes.value === '') {
       throw new Error('User ID is required');
     }
 
-
-    await this.redisClient.set(
-      `refreshToken:${refreshToken}`,
-      user.id.attributes.value, // Store UUID value as string
-      { EX: 60 * 60 * 24 * 7 }
-    );
+    await this.tokenStore.storeRefreshToken(refreshToken, user.id.attributes.value, 60 * 60 * 24 * 7);
 
     return {
       accessToken,
@@ -201,7 +175,7 @@ export class UserService implements IUserService {
   }
 
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {
-    const userIdString = await this.redisClient.get(`refreshToken:${refreshToken}`);
+    const userIdString = await this.tokenStore.getRefreshTokenUser(refreshToken);
     if (userIdString === null || userIdString === undefined) {
       throw new UnauthorizedError('Invalid refresh token');
     }
@@ -218,14 +192,14 @@ export class UserService implements IUserService {
     // Generate new tokens
     const tokens = await this.generateTokens(user);
 
-    // Delete old refresh token
-    await this.redisClient.del(`refreshToken:${refreshToken}`);
+    // Revoke old refresh token using injected tokenStore
+    await this.tokenStore.revokeRefreshToken(refreshToken);
 
     return tokens;
   }
 
   async revokeRefreshToken(refreshToken: string): Promise<void> {
-    await this.redisClient.del(`refreshToken:${refreshToken}`);
+    await this.tokenStore.revokeRefreshToken(refreshToken);
   }
 
   // isValidEmail: A private static utility method to validate email format using a regular expression.

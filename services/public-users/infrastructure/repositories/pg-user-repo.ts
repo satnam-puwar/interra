@@ -138,6 +138,6 @@ export class PgUserRepo implements UserRepository {
     await this._client
       .deleteFrom('public_users.users')
       .where('id', '=', id.attributes.value)
-      .executeTakeFirst();
+      .execute();
   }
 }

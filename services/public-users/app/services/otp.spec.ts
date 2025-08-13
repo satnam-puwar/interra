@@ -120,6 +120,9 @@ describe('OtpService', () => {
 
   beforeEach(() => {
     dependencies = mockDependencies();
+    process.env.JWT_SECRET = 'test-secret';
+    process.env.JWT_EXPIRES_IN = '15m';
+    process.env.REFRESH_EXPIRES_IN = '7d';
     service = new OtpService(
       dependencies.otpRepo,
       dependencies.emailService,
@@ -127,10 +130,6 @@ describe('OtpService', () => {
     );
 
     (service as any).redisClient = dependencies.redisClient;
-
-    process.env.JWT_SECRET = 'test-secret';
-    process.env.JWT_EXPIRES_IN = '15m';
-    process.env.REFRESH_EXPIRES_IN = '7d';
 
     vi.clearAllMocks();
   });

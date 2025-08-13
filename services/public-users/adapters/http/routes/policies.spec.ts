@@ -257,7 +257,7 @@ describe('Policies Routes', () => {
       expect(mockPoliciesService.getLatestPolicy).toHaveBeenCalledWith('privacy', ' ');
     });
 
-    it('should handle unexpected language format gracefully', async () => {
+    it('should handle unexpected language format by falling back to default', async () => {
       mockPoliciesService.getLatestPolicy.mockResolvedValue(validPolicy);
 
       const response = await fastify.inject({
@@ -266,7 +266,7 @@ describe('Policies Routes', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(mockPoliciesService.getLatestPolicy).toHaveBeenCalledWith('privacy', '123');
+      expect(mockPoliciesService.getLatestPolicy).toHaveBeenCalledWith('privacy', 'en');
     });
 
     it('should handle very long policy type names', async () => {
@@ -557,16 +557,19 @@ describe('Policies Routes', () => {
   describe('DI container edge case', () => {
     it('should throw if policiesService is missing from DI container', async () => {
       const brokenFastify = buildFastifyWithMockDI({});
+      try {
+        await brokenFastify.register(policiesRoutes, { prefix: '/policies' });
+        await brokenFastify.ready();
 
-      await brokenFastify.register(policiesRoutes, { prefix: '/policies' });
-      await brokenFastify.ready();
+        const response = await brokenFastify.inject({
+          method: 'GET',
+          url: '/policies/privacy',
+        });
 
-      const response = await brokenFastify.inject({
-        method: 'GET',
-        url: '/policies/privacy',
-      });
-
-      expect(response.statusCode).toBe(500);
+        expect(response.statusCode).toBe(500);
+      } finally {
+        await brokenFastify.close();
+      }
     });
   });
 });

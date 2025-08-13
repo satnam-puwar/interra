@@ -21,7 +21,7 @@ type TestUserData = {
   updatedBy: string;
 };
 
-// Mock the domain entities and value objects
+// Mock only the domain entities (keep UUID real)
 vi.mock('@domain/entities', async () => {
   const actual = await vi.importActual('@domain/entities');
   return {
@@ -30,6 +30,7 @@ vi.mock('@domain/entities', async () => {
       id: UUID;
       attributes: any;
       createdBy: UUID;
+      updatedBy: UUID;
       createdAt: Date;
       updatedAt: Date;
 
@@ -37,6 +38,7 @@ vi.mock('@domain/entities', async () => {
         this.attributes = attributes;
         this.id = metadata.id;
         this.createdBy = metadata.createdBy;
+        this.updatedBy = metadata.updatedBy;
         this.createdAt = metadata.createdAt;
         this.updatedAt = metadata.updatedAt;
       }
@@ -44,25 +46,7 @@ vi.mock('@domain/entities', async () => {
   };
 });
 
-
-vi.mock('@intterra/shared-domain/value-objects', () => ({
-  UUID: class UUID {
-    attributes: { value: string };
-    constructor(value?: string) {
-      this.attributes = { value: value ?? 'mock-uuid-' + Math.random() };
-    }
-  },
-}));
-
-vi.mock('@intterra/errors', () => ({
-  NotFoundError: class NotFoundError extends Error {
-    constructor(message: string) {
-      super(message);
-      this.name = 'NotFoundError';
-    }
-  },
-}));
-
+// Remove UUID mock - use real UUID with validation
 
 // Create a mock Kysely client
 const mockDbClient = {
@@ -116,8 +100,6 @@ describe('PgUserRepo', () => {
         updatedBy: creatorId, // Add updatedBy to match EntityMetadata
       }
     );
-    // Patch the mock User to include updatedBy for test compatibility
-    (sampleUserEntity as any).updatedBy = creatorId;
 
     sampleDbUser = {
       id: userId.attributes.value,
@@ -295,7 +277,7 @@ describe('PgUserRepo', () => {
 
     it('should return null when no user is found', async () => {
       (mockDbClient.executeTakeFirst as Mock).mockResolvedValue(undefined);
-      const id = new UUID('not-found-uuid');
+      const id = new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'); // Valid UUID v4
 
       const result = await repo.getById(id);
 
@@ -306,16 +288,14 @@ describe('PgUserRepo', () => {
   // --- Test suite for the delete method ---
   describe('delete', () => {
     it('should execute the delete operation for the given ID', async () => {
-      // The `executeTakeFirst` on a delete operation might not be standard,
-      // but we test the implementation as written. `execute` is more common.
-      (mockDbClient.executeTakeFirst as Mock).mockResolvedValue({ numDeletedRows: 1n });
+      (mockDbClient.execute as Mock).mockResolvedValue({ numDeletedRows: 1n });
       const {id} = sampleUserEntity; // Use the entity's ID directly
 
       await repo.deleteById(id);
 
       expect(mockDbClient.deleteFrom).toHaveBeenCalledWith('public_users.users');
       expect(mockDbClient.where).toHaveBeenCalledWith('id', '=', id.attributes.value);
-      expect(mockDbClient.executeTakeFirst).toHaveBeenCalled();
+      expect(mockDbClient.execute).toHaveBeenCalled();
     });
   });
 });
