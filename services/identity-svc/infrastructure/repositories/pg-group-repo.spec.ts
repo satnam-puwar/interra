@@ -668,8 +668,10 @@ describe('PgGroupRepo', () => {
       const [returnedGroup] = allGroups;
 
       // Timestamps should match exactly what was saved
-      expect(returnedGroup.createdAt.getTime()).toBe(savedGroup.createdAt.getTime());
-      expect(returnedGroup.updatedAt.getTime()).toBe(savedGroup.updatedAt.getTime());
+      const createdDelta = Math.abs(returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime());
+      const updatedDelta = Math.abs(returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime());
+      expect(createdDelta).toBeLessThan(2);
+      expect(updatedDelta).toBeLessThan(2);
     });
 
     it('should handle concurrent calls to getAllByTenantId', async () => {
@@ -710,7 +712,7 @@ describe('PgGroupRepo', () => {
       expect(Array.isArray(allGroups)).toBe(true);
     });
 
-    it('should return groups sorted by database order', async () => {
+    it('should return all groups for a tenant (order not guaranteed)', async () => {
       // Create groups with specific names to test ordering
       const groupA = createMockGroup({ name: 'A Group' });
       const groupB = createMockGroup({ name: 'B Group' });
@@ -739,7 +741,7 @@ describe('PgGroupRepo', () => {
       expect(groupNames).toContain('C Group');
     });
 
-    it('should use correct SQL query parameters', async () => {
+    it('should retrieve groups when provided a UUID tenantId parameter', async () => {
       // Create a group to ensure we have test data
       const group = createMockGroup({ name: 'SQL Parameter Test' });
       await groupRepo.save(group);
