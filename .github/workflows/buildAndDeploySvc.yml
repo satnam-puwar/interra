@@ -4,29 +4,19 @@ on:
   push:
     branches:
       - dev
-
-jobs:
-  detect-changes:
-    name: Detect Changed Services
-    runs-on: ubuntu-latest
-    outputs:
-      identity: ${{ steps.filter.outputs.identity }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Detect service folder changes
-        id: filter
-        uses: dorny/paths-filter@v3
-        with:
-          filters: |
-            identity:
-              - 'services/identity-svc/**'
-
+    paths-ignore:
+      - 'services/**'
+      - '!services/identity-svc/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'The environment to deploy'
+        required: true
+        default: 'dev'
+jobs:  
   build-identity:
     name: Build & Push identity-svc
-    needs: detect-changes
-    if: |
-      ( github.ref == 'refs/heads/dev' && needs.detect-changes.outputs.identity == 'true')
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' 
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: identity-svc
