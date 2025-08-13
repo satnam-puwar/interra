@@ -13,13 +13,6 @@ describe('PgGroupRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let groupRepo: PgGroupRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  // let pgContainer: (Awaited<ReturnType<typeof setupDatabaseSnapshot>>)['pgContainer'];
-
-  // beforeAll(async () => {
-  //   snapshot = await setupDatabaseSnapshot();
-  //   ({ pgContainer } = snapshot); // Destructuring to fix @typescript-eslint/prefer-destructuring
-
-  // });
   let pgContainer: (Awaited<ReturnType<typeof setupDatabaseSnapshot>>)['pgContainer'];
 
   // Increase the timeout to 60 seconds (60000ms)
@@ -36,8 +29,6 @@ describe('PgGroupRepo', () => {
   });
 
   afterEach(async () => {
-    // The conditional check is now removed to fix @typescript-eslint/strict-boolean-expressions,
-    // as `db` is guaranteed to be initialized in `beforeEach`.
     await db.destroy();
   });
 
@@ -459,11 +450,9 @@ describe('PgGroupRepo', () => {
       // Create multiple groups for the same tenant
       const group1 = createMockGroup({ name: 'Group 1', description: 'First group' });
       const group2 = createMockGroup({ name: 'Group 2', description: 'Second group' });
-      // const group3 = createMockGroup({ name: 'Group 3', description: null, isActive: false });
 
       const saved1 = await groupRepo.save(group1);
       const saved2 = await groupRepo.save(group2);
-      // const saved3 = await groupRepo.save(group3);
 
       const tenantId = new UUID(testTenantId);
       const allGroups = await groupRepo.getAllByTenantId(tenantId);
@@ -480,7 +469,6 @@ describe('PgGroupRepo', () => {
       const groupIds = allGroups.map(g => g.id.attributes.value);
       expect(groupIds).toContain(saved1.id.attributes.value);
       expect(groupIds).toContain(saved2.id.attributes.value);
-      // expect(groupIds).toContain(saved3.id.attributes.value);
     });
 
     it('should return empty array when no groups exist for tenant', async () => {
@@ -508,10 +496,8 @@ describe('PgGroupRepo', () => {
 
     it('should return groups with different active statuses', async () => {
       const activeGroup = createMockGroup({ name: 'Active Group', isActive: true });
-      // const inactiveGroup = createMockGroup({ name: 'Inactive Group', isActive: false });
 
       await groupRepo.save(activeGroup);
-      // await groupRepo.save(inactiveGroup);
 
       const tenantId = new UUID(testTenantId);
       const allGroups = await groupRepo.getAllByTenantId(tenantId);
@@ -519,10 +505,8 @@ describe('PgGroupRepo', () => {
       expect(allGroups).toHaveLength(1);
 
       const activeFound = allGroups.find(g => g.attributes.name === 'Active Group');
-      // const inactiveFound = allGroups.find(g => g.attributes.name === 'Inactive Group');
 
       expect(activeFound?.attributes.isActive).toBe(true);
-      // expect(inactiveFound?.attributes.isActive).toBe(false);
     });
 
     it('should return groups with null and non-null descriptions', async () => {
