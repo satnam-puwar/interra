@@ -422,14 +422,12 @@ describe('GroupService', () => {
 
       await service.createGroup(payload);
 
-      // Verify that getByName is called before save
-      const [getByNameCall] = groupRepo.getByName.mock.calls;
-      const [saveCall] = groupRepo.save.mock.calls;
+      const getByNameOrder = (groupRepo.getByName as any).mock.invocationCallOrder?.[0];
+      const saveOrder = (groupRepo.save as any).mock.invocationCallOrder?.[0];
+      expect(getByNameOrder).toBeDefined();
+      expect(saveOrder).toBeDefined();
+      expect(getByNameOrder).toBeLessThan(saveOrder);
 
-      expect(getByNameCall).toBeDefined();
-      expect(saveCall).toBeDefined();
-
-      // Check that getByName was invoked before save
       expect(groupRepo.getByName).toHaveBeenCalledBefore(groupRepo.save as any);
     });
   });
