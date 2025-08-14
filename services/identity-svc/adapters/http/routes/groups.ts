@@ -70,13 +70,14 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   });
 
   // get all groups by within tenant
-  fastify.get<{ Params: { tenantId: string } }>('/', {
+  fastify.get('/', {
     schema: {
       response: {
         200: Type.Array(groupSchema),
         400: errorResponseSchemas[400],
-        404: errorResponseSchemas[404],
-        409: errorResponseSchemas[409],
+        401: errorResponseSchemas[401],
+        403: errorResponseSchemas[403],
+        409: errorResponseSchemas[409]
 
       },
     }
