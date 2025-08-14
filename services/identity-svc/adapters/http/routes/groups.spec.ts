@@ -1475,9 +1475,8 @@ describe('group routes', () => {
         expect(res.statusCode).toBe(404);
       }
 
-      // PATCH on root returns 400 because it conflicts with the PATCH /:id route
-      const patchRes = await fastify.inject({ method: 'PATCH', url: '/' });
-      expect(patchRes.statusCode).toBe(400);
+      const patchRes = await fastify.inject({ method: 'PATCH', url: '/:id/' });
+      expect(patchRes.statusCode).toBe(404);
 
 
       mockGroupService.getGroupsByTenantId.mockResolvedValue([]);
@@ -1486,11 +1485,11 @@ describe('group routes', () => {
     });
 
     it('should return 404 for unsupported methods on delete route', async () => {
-      const methods = ['POST', 'PATCH'] as const;
+      const methods = ['POST', 'PUT'] as const;
       const groupId = 'group-123';
 
       for (const method of methods) {
-        const res = await fastify.inject({ method, url: `/:id/${groupId}` });
+        const res = await fastify.inject({ method, url: `/${groupId}` });
         expect(res.statusCode).toBe(404);
       }
     });
