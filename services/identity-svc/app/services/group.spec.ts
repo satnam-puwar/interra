@@ -56,7 +56,7 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     save: vi.fn(),
     getByName: vi.fn(),
     getById: vi.fn(),
-    getAllByTenantId: vi.fn(),
+    getByTenantId: vi.fn(),
   };
 }
 
@@ -450,7 +450,7 @@ describe('GroupService', () => {
     });
   });
 
-  describe('getGroupListByTenantId', () => {
+  describe('getGroupsByTenantId', () => {
     const validTenantId = '550e8400-e29b-41d4-a716-446655440001';
 
     it('should return all groups for a tenant successfully', async () => {
@@ -472,24 +472,24 @@ describe('GroupService', () => {
         })
       ];
 
-      groupRepo.getAllByTenantId.mockResolvedValue(mockGroups);
+      groupRepo.getByTenantId.mockResolvedValue(mockGroups);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       expect(result).toBe(mockGroups);
       expect(result).toHaveLength(3);
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledTimes(1);
+      expect(groupRepo.getByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
+      expect(groupRepo.getByTenantId).toHaveBeenCalledTimes(1);
     });
 
     it('should return empty array when no groups exist for tenant', async () => {
-      groupRepo.getAllByTenantId.mockResolvedValue([]);
+      groupRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       expect(result).toEqual([]);
       expect(result).toHaveLength(0);
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
+      expect(groupRepo.getByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
     });
 
     it('should return groups with different active statuses', async () => {
@@ -505,9 +505,9 @@ describe('GroupService', () => {
         isActive: false
       });
 
-      groupRepo.getAllByTenantId.mockResolvedValue([activeGroup, inactiveGroup]);
+      groupRepo.getByTenantId.mockResolvedValue([activeGroup, inactiveGroup]);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       expect(result).toHaveLength(2);
       expect(result[0].attributes.isActive).toBe(true);
@@ -527,9 +527,9 @@ describe('GroupService', () => {
         tenantId: new UUID(validTenantId)
       });
 
-      groupRepo.getAllByTenantId.mockResolvedValue([groupWithDescription, groupWithoutDescription]);
+      groupRepo.getByTenantId.mockResolvedValue([groupWithDescription, groupWithoutDescription]);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       expect(result).toHaveLength(2);
       expect(result[0].attributes.description).toBe('This has a description');
@@ -537,33 +537,33 @@ describe('GroupService', () => {
     });
 
     it('should handle repository failure', async () => {
-      groupRepo.getAllByTenantId.mockRejectedValue(new Error('Database connection failed'));
+      groupRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getGroupListByTenantId(validTenantId))
+      await expect(service.getGroupsByTenantId(validTenantId))
         .rejects
         .toThrow('Database connection failed');
 
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
+      expect(groupRepo.getByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
     });
 
     it('should convert tenantId string to UUID correctly', async () => {
       const testTenantId = '550e8400-e29b-41d4-a716-446655440099';
-      groupRepo.getAllByTenantId.mockResolvedValue([]);
+      groupRepo.getByTenantId.mockResolvedValue([]);
 
-      await service.getGroupListByTenantId(testTenantId);
+      await service.getGroupsByTenantId(testTenantId);
 
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledWith(new UUID(testTenantId));
+      expect(groupRepo.getByTenantId).toHaveBeenCalledWith(new UUID(testTenantId));
     });
 
     it('should handle invalid UUID format in tenantId', async () => {
       const invalidTenantId = 'invalid-uuid-format';
 
       // UUID constructor throws error for invalid format
-      await expect(service.getGroupListByTenantId(invalidTenantId))
+      await expect(service.getGroupsByTenantId(invalidTenantId))
         .rejects
         .toThrow('Invalid UUID: invalid-uuid-format');
 
-      expect(groupRepo.getAllByTenantId).not.toHaveBeenCalled();
+      expect(groupRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
     it('should return groups sorted by repository order', async () => {
@@ -582,9 +582,9 @@ describe('GroupService', () => {
         tenantId: new UUID(validTenantId)
       });
 
-      groupRepo.getAllByTenantId.mockResolvedValue([firstGroup, secondGroup, thirdGroup]);
+      groupRepo.getByTenantId.mockResolvedValue([firstGroup, secondGroup, thirdGroup]);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       expect(result).toHaveLength(3);
       expect(result[0].attributes.name).toBe('First Group');
@@ -601,14 +601,14 @@ describe('GroupService', () => {
         })
       );
 
-      groupRepo.getAllByTenantId.mockResolvedValue(manyGroups);
+      groupRepo.getByTenantId.mockResolvedValue(manyGroups);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       expect(result).toHaveLength(100);
       expect(result[0].attributes.name).toBe('Group 1');
       expect(result[99].attributes.name).toBe('Group 100');
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledTimes(1);
+      expect(groupRepo.getByTenantId).toHaveBeenCalledTimes(1);
     });
 
     it('should preserve all group properties', async () => {
@@ -619,9 +619,9 @@ describe('GroupService', () => {
         isActive: true
       });
 
-      groupRepo.getAllByTenantId.mockResolvedValue([groupWithAllProperties]);
+      groupRepo.getByTenantId.mockResolvedValue([groupWithAllProperties]);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       expect(result).toHaveLength(1);
       const [returnedGroup] = result;
@@ -641,18 +641,18 @@ describe('GroupService', () => {
     it('should handle concurrent calls for same tenant', async () => {
       const mockGroups = [createMockGroup({ tenantId: new UUID(validTenantId) })];
 
-      groupRepo.getAllByTenantId.mockResolvedValue(mockGroups);
+      groupRepo.getByTenantId.mockResolvedValue(mockGroups);
 
       // Make two concurrent calls
       const [result1, result2] = await Promise.all([
-        service.getGroupListByTenantId(validTenantId),
-        service.getGroupListByTenantId(validTenantId)
+        service.getGroupsByTenantId(validTenantId),
+        service.getGroupsByTenantId(validTenantId)
       ]);
 
       expect(result1).toBe(mockGroups);
       expect(result2).toBe(mockGroups);
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledTimes(2);
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
+      expect(groupRepo.getByTenantId).toHaveBeenCalledTimes(2);
+      expect(groupRepo.getByTenantId).toHaveBeenCalledWith(new UUID(validTenantId));
     });
 
     it('should handle calls for different tenants', async () => {
@@ -662,18 +662,18 @@ describe('GroupService', () => {
       const tenant1Groups = [createMockGroup({ tenantId: new UUID(tenant1Id), name: 'Tenant 1 Group' })];
       const tenant2Groups = [createMockGroup({ tenantId: new UUID(tenant2Id), name: 'Tenant 2 Group' })];
 
-      groupRepo.getAllByTenantId
+      groupRepo.getByTenantId
         .mockResolvedValueOnce(tenant1Groups)
         .mockResolvedValueOnce(tenant2Groups);
 
-      const result1 = await service.getGroupListByTenantId(tenant1Id);
-      const result2 = await service.getGroupListByTenantId(tenant2Id);
+      const result1 = await service.getGroupsByTenantId(tenant1Id);
+      const result2 = await service.getGroupsByTenantId(tenant2Id);
 
       expect(result1).toBe(tenant1Groups);
       expect(result2).toBe(tenant2Groups);
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledTimes(2);
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledWith(new UUID(tenant1Id));
-      expect(groupRepo.getAllByTenantId).toHaveBeenCalledWith(new UUID(tenant2Id));
+      expect(groupRepo.getByTenantId).toHaveBeenCalledTimes(2);
+      expect(groupRepo.getByTenantId).toHaveBeenCalledWith(new UUID(tenant1Id));
+      expect(groupRepo.getByTenantId).toHaveBeenCalledWith(new UUID(tenant2Id));
     });
 
     it('should not modify returned groups array', async () => {
@@ -682,9 +682,9 @@ describe('GroupService', () => {
         createMockGroup({ name: 'Original Group 2', tenantId: new UUID(validTenantId) })
       ];
 
-      groupRepo.getAllByTenantId.mockResolvedValue(originalGroups);
+      groupRepo.getByTenantId.mockResolvedValue(originalGroups);
 
-      const result = await service.getGroupListByTenantId(validTenantId);
+      const result = await service.getGroupsByTenantId(validTenantId);
 
       // Verify the service returns the same reference (no unnecessary copying)
       expect(result).toBe(originalGroups);

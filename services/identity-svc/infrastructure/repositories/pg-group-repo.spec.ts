@@ -445,7 +445,7 @@ describe('PgGroupRepo', () => {
     });
   });
 
-  describe('getAllByTenantId', () => {
+  describe('getByTenantId', () => {
     it('should get all groups for a tenant', async () => {
       // Create multiple groups for the same tenant
       const group1 = createMockGroup({ name: 'Group 1', description: 'First group' });
@@ -455,7 +455,7 @@ describe('PgGroupRepo', () => {
       const saved2 = await groupRepo.save(group2);
 
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(2);
       expect(allGroups.every(group => group instanceof Group)).toBe(true);
@@ -488,7 +488,7 @@ describe('PgGroupRepo', () => {
         .execute();
 
       const tenantId = new UUID(emptyTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(0);
       expect(Array.isArray(allGroups)).toBe(true);
@@ -500,7 +500,7 @@ describe('PgGroupRepo', () => {
       await groupRepo.save(activeGroup);
 
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(1);
 
@@ -523,7 +523,7 @@ describe('PgGroupRepo', () => {
       await groupRepo.save(groupWithoutDescription);
 
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(2);
 
@@ -559,13 +559,13 @@ describe('PgGroupRepo', () => {
       await groupRepo.save(group2);
 
       // Get groups for first tenant
-      const tenant1Groups = await groupRepo.getAllByTenantId(new UUID(testTenantId));
+      const tenant1Groups = await groupRepo.getByTenantId(new UUID(testTenantId));
       expect(tenant1Groups).toHaveLength(1);
       expect(tenant1Groups[0].attributes.name).toBe('Tenant 1 Group');
       expect(tenant1Groups[0].attributes.tenantId.attributes.value).toBe(testTenantId);
 
       // Get groups for second tenant
-      const tenant2Groups = await groupRepo.getAllByTenantId(new UUID(secondTenantId));
+      const tenant2Groups = await groupRepo.getByTenantId(new UUID(secondTenantId));
       expect(tenant2Groups).toHaveLength(1);
       expect(tenant2Groups[0].attributes.name).toBe('Tenant 2 Group');
       expect(tenant2Groups[0].attributes.tenantId.attributes.value).toBe(secondTenantId);
@@ -584,7 +584,7 @@ describe('PgGroupRepo', () => {
       await Promise.all(groupPromises);
 
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(25);
       allGroups.forEach(group => {
@@ -601,7 +601,7 @@ describe('PgGroupRepo', () => {
 
       const savedGroup = await groupRepo.save(group);
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(1);
       const [returnedGroup] = allGroups;
@@ -640,7 +640,7 @@ describe('PgGroupRepo', () => {
       await groupRepo.save(unicodeGroup);
 
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(2);
 
@@ -662,7 +662,7 @@ describe('PgGroupRepo', () => {
       await new Promise(resolve => setTimeout(resolve, 10));
 
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(1);
       const [returnedGroup] = allGroups;
@@ -674,7 +674,7 @@ describe('PgGroupRepo', () => {
       expect(updatedDelta).toBeLessThan(2);
     });
 
-    it('should handle concurrent calls to getAllByTenantId', async () => {
+    it('should handle concurrent calls to getByTenantId', async () => {
       // Create some test data
       const group1 = createMockGroup({ name: 'Concurrent Test 1' });
       const group2 = createMockGroup({ name: 'Concurrent Test 2' });
@@ -685,9 +685,9 @@ describe('PgGroupRepo', () => {
 
       // Make concurrent calls
       const [result1, result2, result3] = await Promise.all([
-        groupRepo.getAllByTenantId(tenantId),
-        groupRepo.getAllByTenantId(tenantId),
-        groupRepo.getAllByTenantId(tenantId)
+        groupRepo.getByTenantId(tenantId),
+        groupRepo.getByTenantId(tenantId),
+        groupRepo.getByTenantId(tenantId)
       ]);
 
       // All should return the same results
@@ -706,7 +706,7 @@ describe('PgGroupRepo', () => {
 
     it('should handle non-existent tenant ID gracefully', async () => {
       const nonExistentTenantId = new UUID();
-      const allGroups = await groupRepo.getAllByTenantId(nonExistentTenantId);
+      const allGroups = await groupRepo.getByTenantId(nonExistentTenantId);
 
       expect(allGroups).toHaveLength(0);
       expect(Array.isArray(allGroups)).toBe(true);
@@ -724,7 +724,7 @@ describe('PgGroupRepo', () => {
       const savedC = await groupRepo.save(groupC);
 
       const tenantId = new UUID(testTenantId);
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(3);
 
@@ -749,7 +749,7 @@ describe('PgGroupRepo', () => {
       const tenantId = new UUID(testTenantId);
 
       // This test verifies the method works correctly with UUID parameter
-      const allGroups = await groupRepo.getAllByTenantId(tenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
 
       expect(allGroups).toHaveLength(1);
       expect(allGroups[0].attributes.name).toBe('SQL Parameter Test');
