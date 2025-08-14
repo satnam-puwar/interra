@@ -40,7 +40,7 @@ describe('GoogleAuthService', () => {
   it('should throw UnauthorizedError when payload is missing', async () => {
     const service = createService();
     const verifyIdToken = vi.fn().mockResolvedValue({ getPayload: () => null });
-    service.client.verifyIdToken = verifyIdToken;
+    service.setClientForTest({ verifyIdToken } as any);
 
     await expect(service.verifyToken('valid-token')).rejects.toThrowError('Invalid Google provider token: payload is missing.');
   });
@@ -55,7 +55,7 @@ describe('GoogleAuthService', () => {
       picture: ''
     };
     const verifyIdToken = vi.fn().mockResolvedValue({ getPayload: () => invalidPayload });
-    service.client.verifyIdToken = verifyIdToken;
+    service.setClientForTest({ verifyIdToken } as any);
 
     await expect(service.verifyToken('token')).rejects.toThrowError('Missing required fields in Google token payload (sub, email, given_name, family_name).');
   });
@@ -63,7 +63,7 @@ describe('GoogleAuthService', () => {
   it('should return valid GoogleUserProfile from payload', async () => {
     const service = createService();
     const verifyIdToken = vi.fn().mockResolvedValue({ getPayload: () => mockPayload });
-    service.client.verifyIdToken = verifyIdToken;
+    service.setClientForTest({ verifyIdToken } as any);
 
     const result = await service.verifyToken('valid-token');
 
@@ -79,7 +79,7 @@ describe('GoogleAuthService', () => {
   it('should throw UnauthorizedError for token verification failure', async () => {
     const service = createService();
     const verifyIdToken = vi.fn().mockRejectedValue(new Error('Google API error'));
-    service.client.verifyIdToken = verifyIdToken;
+    service.setClientForTest({ verifyIdToken } as any);
 
     await expect(service.verifyToken('bad-token')).rejects.toThrowError('Invalid Google provider token.');
   });

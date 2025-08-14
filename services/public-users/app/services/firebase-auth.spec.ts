@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { FirebaseAuthService } from './firebase-auth';
 
 // Test subclass to expose protected auth for mocking
@@ -39,16 +39,18 @@ const mockDecodedToken = {
 
 describe('FirebaseAuthService', () => {
   let service: TestFirebaseAuthService;
-  const originalEnv = process.env;
-  // do this process.env['']
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env = { ...originalEnv };
-    process.env['FIREBASE-PROJECT-ID'] = 'mock-project-id';
-    process.env['FIREBASE-PRIVATE-KEY'] = 'mock-private-key';
-    process.env['FIREBASE-CLIENT-EMAIL'] = 'mock-client@example.com';
+    vi.stubEnv('FIREBASE-PROJECT-ID', 'mock-project-id');
+    vi.stubEnv('FIREBASE-PRIVATE-KEY', 'mock-private-key');
+    vi.stubEnv('FIREBASE-CLIENT-EMAIL', 'mock-client@example.com');
     service = new TestFirebaseAuthService();
   });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
 
   it('should throw error for missing environment variables', () => {
     process.env['FIREBASE-CLIENT-EMAIL'] = '';

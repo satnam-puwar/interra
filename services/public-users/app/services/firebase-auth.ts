@@ -4,25 +4,21 @@ import type { ServiceAccount } from 'firebase-admin';
 import { ValidationError } from '@intterra/errors';
 import type { FirebaseUserProfile, IFirebaseAuthService } from '@domain/interfaces';
 
-
-
 export class FirebaseAuthService implements IFirebaseAuthService {
   protected auth;
 
   constructor() {
-    // Validate required environment variables first
     FirebaseAuthService.validateEnvironmentVariables();
 
-    // Initialize Firebase Admin with service account
     if (!getApps().length) {
       const serviceAccount: ServiceAccount = {
-        projectId: process.env['FIREBASE-PROJECT-ID']!,
-        privateKey: process.env['FIREBASE-PRIVATE-KEY']!.replace(/\\n/g, '\n'),
-        clientEmail: process.env['FIREBASE-CLIENT-EMAIL']!,
+        projectId: process.env['FIREBASE-PROJECT-ID'] ?? process.env.FIREBASE_PROJECT_ID!,
+        privateKey: (process.env['FIREBASE-PRIVATE-KEY'] ?? process.env.FIREBASE_PRIVATE_KEY)!.replace(/\\n/g, '\n'),
+        clientEmail: process.env['FIREBASE-CLIENT-EMAIL'] ?? process.env.FIREBASE_CLIENT_EMAIL!,
       };
 
       initializeApp({
-        credential: cert(serviceAccount)
+        credential: cert(serviceAccount),
       });
     }
 
@@ -30,17 +26,21 @@ export class FirebaseAuthService implements IFirebaseAuthService {
   }
 
   public static validateEnvironmentVariables(): void {
-    const requiredVars = [
-      'FIREBASE-PROJECT-ID',
-      'FIREBASE-PRIVATE-KEY',
-      'FIREBASE-CLIENT-EMAIL'
-    ];
+    // Canonical name → aliases (canonical first)
+    const varAliases: Record<string, string[]> = {
+      'FIREBASE-PROJECT-ID': ['FIREBASE-PROJECT-ID', 'FIREBASE_PROJECT_ID'],
+      'FIREBASE-PRIVATE-KEY': ['FIREBASE-PRIVATE-KEY', 'FIREBASE_PRIVATE_KEY'],
+      'FIREBASE-CLIENT-EMAIL': ['FIREBASE-CLIENT-EMAIL', 'FIREBASE_CLIENT_EMAIL'],
+    };
 
-    // Handle nullable string values explicitly
-    const missingVars = requiredVars.filter(varName => {
-      const value = process.env[varName];
-      return value === undefined || value === null || value.trim() === '';
-    });
+    const missingVars = Object.entries(varAliases)
+      .filter(([_canonical, aliases]) => {
+        return !aliases.some((name) => {
+          const v = process.env[name];
+          return typeof v === 'string' && v.trim() !== '';
+        });
+      })
+      .map(([canonical]) => canonical);
 
     if (missingVars.length > 0) {
       throw new ValidationError(`Missing required environment variables: ${missingVars.join(', ')}`);
@@ -54,22 +54,17 @@ export class FirebaseAuthService implements IFirebaseAuthService {
       }
 
       const decodedToken = await this.auth.verifyIdToken(idToken);
-
-      // Extract provider info - Firebase stores provider data in identities
       const providerData = decodedToken.firebase?.identities ?? {};
       const providers = Object.keys(providerData);
 
-      // Fix object value in conditional
       if (providers.length === 0) {
         throw new ValidationError('No provider information found in token');
       }
 
-      const [primaryProvider] = providers; // Usually 'apple.com', 'google.com', etc.
+      const [primaryProvider] = providers;
       const providerIds = providerData[primaryProvider];
-      // Use array destructuring for providerId
       const [providerId] = Array.isArray(providerIds) ? providerIds : [providerIds];
 
-      // Fix nullable string values explicitly
       const fullName = decodedToken.name?.trim() ?? '';
       const nameParts = fullName.split(' ');
       const firstName = decodedToken.given_name?.trim() ?? nameParts[0] ?? '';
@@ -83,14 +78,13 @@ export class FirebaseAuthService implements IFirebaseAuthService {
         lastName,
         provider: primaryProvider,
         picture: decodedToken.picture,
-        providerId: providerId ?? decodedToken.uid
+        providerId: providerId ?? decodedToken.uid,
       };
     } catch (error) {
       if (error instanceof ValidationError) {
         throw error;
       }
 
-      // Refactor error handling to satisfy ESLint rules
       console.error('Firebase token verification failed:', error instanceof Error ? error.message : error);
       throw new ValidationError('Invalid or expired Firebase ID token');
     }

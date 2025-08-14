@@ -37,7 +37,10 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register CORS plugin to handle cross-origin requests
   await fastify.register(import('@fastify/cors'), {
-    origin: process.env['ALLOWED-ORIGINS']?.split(',') ? process.env['ALLOWED-ORIGINS']?.split(',') : ['http://localhost:3000'], // Allowed origins for CORS
+    origin:
+      (process.env['ALLOWED-ORIGINS'] ?? process.env.ALLOWED_ORIGINS)?.split(',') ??
+      ['http://localhost:3000'],
+
     credentials: true, // Enable credentials for CORS
   });
 

@@ -6,7 +6,7 @@ import { OAuth2Client } from 'google-auth-library';
  * A service to handle REAL Google token verification using the official library.
  */
 export class GoogleAuthService implements IGoogleAuthService {
-  private readonly client: OAuth2Client;
+  private client: OAuth2Client;
   private readonly clientId: string;
 
   constructor() {
@@ -17,6 +17,11 @@ export class GoogleAuthService implements IGoogleAuthService {
     }
     this.clientId = clientId;
     this.client = new OAuth2Client(this.clientId);
+  }
+
+  // Test helper to replace the OAuth2 client in unit tests
+  public setClientForTest(client: OAuth2Client): void {
+    this.client = client;
   }
 
   public async verifyToken(token: string): Promise<GoogleUserProfile> {

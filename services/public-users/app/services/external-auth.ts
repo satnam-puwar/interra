@@ -10,7 +10,7 @@ import { User } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { ValidationError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
-import crypt from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 export class ExternalAuthService implements IExternalAuthService {
   constructor(
     private readonly userRepo: UserRepository,
@@ -78,9 +78,9 @@ export class ExternalAuthService implements IExternalAuthService {
     let user = await this.userRepo.getByEmail(email);
 
     if (!user) {
-      // 3. If user does not exist, create a new user entity and save
-      // Generate a hashed password from providerId for external users
-      const hashedPassword = crypt.createHash('sha256').update(providerId).digest('hex');
+      // Generate a random, high-entropy placeholder "password" for external users
+      // (not intended for interactive login)
+      const hashedPassword = createHash('sha256').update(randomBytes(32)).digest('hex');
       user = User.create({
         providerId: providerId,
         password: hashedPassword,
@@ -89,7 +89,7 @@ export class ExternalAuthService implements IExternalAuthService {
         lastName,
         lastLoginAt: new Date(),
         picture,
-      }, new UUID(providerId));
+      }, new UUID());
       user = await this.userRepo.save(user);
     } else {
       // 4. If user exists, update their last login time and save
