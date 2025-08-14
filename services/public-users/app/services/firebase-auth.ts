@@ -85,7 +85,6 @@ export class FirebaseAuthService implements IFirebaseAuthService {
         throw error;
       }
 
-      console.error('Firebase token verification failed:', error instanceof Error ? error.message : error);
       throw new ValidationError('Invalid or expired Firebase ID token');
     }
   }
