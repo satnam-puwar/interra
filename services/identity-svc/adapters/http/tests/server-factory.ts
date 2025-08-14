@@ -8,7 +8,7 @@ export function buildFastifyTestServer(): FastifyInstance {
   const fastify = Fastify();
   fastify.setErrorHandler(errorHandlerPlugin);
   fastify.setNotFoundHandler((_request, _reply) => {
-    return new NotFoundError('Route not found');
+    throw new NotFoundError('Route not found');
   });
   return fastify;
 }
