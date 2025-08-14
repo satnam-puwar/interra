@@ -1,11 +1,11 @@
+volumes:
+  dev-pg-1-data:
+  pnpm-store:
+
 networks:
   horizon:
     driver: bridge
     name: horizon
-
-volumes:
-  identity_pg_data:
-  pnpm-store:
 
 services:
   dev-pg-1:
@@ -20,7 +20,7 @@ services:
       POSTGRES_PASSWORD: local-dev
       POSTGRES_DB: public
     volumes:
-      - identity_pg_data:/var/lib/postgresql/data
+      - dev-pg-1-data:/var/lib/postgresql/data
     networks:
       - horizon
     healthcheck:
@@ -28,6 +28,16 @@ services:
       interval: 1s
       timeout: 1s
       retries: 60
+
+  dev-redis-1:
+    container_name: project-horizon-dev-redis-1
+    image: redis:latest
+    profiles: ["db"]
+    restart: unless-stopped
+    ports:
+      - 6379:6379
+    networks:
+      - horizon
 
   identity-svc-create-database:
     container_name: project-horizon-identity-svc-create-database
@@ -151,6 +161,7 @@ services:
     environment:
       NODE_OPTIONS: --enable-source-maps --inspect=0.0.0.0:9230
       NODE_ENV: development
+      REDIS_URL: redis://dev-redis-1:6379
     ports:
       - "3002:3000"
       - "9230:9230"
@@ -171,3 +182,5 @@ services:
         condition: service_healthy
       public-users-svc-migrate:
         condition: service_completed_successfully
+      dev-redis-1:
+        condition: service_started
