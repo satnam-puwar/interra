@@ -1,6 +1,5 @@
 import * as dotenv from 'dotenv';
 dotenv.config();
-import * as fs from 'fs';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
@@ -27,27 +26,15 @@ export interface AppTokenPayload {
   tenantId: string;
 }
 
-const secretPath = `/mnt/secrets/JWT_SECRET`;
-let jwtSecret:any;
-if (fs.existsSync(secretPath)) {
-   jwtSecret = fs.readFileSync(secretPath, 'utf8').trim();
-   console.log("Using JWT_SECRET from file:", secretPath);
-}
-else {
-   jwtSecret = process.env.JWT_SECRET 
-}
 
-const nodeEnv = process.env.NODE_ENV  || require('fs').readFileSync('/mnt/secrets/NODE_ENV', 'utf8');
-console.log("====>",nodeEnv)
-
-
+const jwtSecret = process.env['JWT-SECRET'] 
 
 
 export async function globalAuthMiddleware(
   request: FastifyRequest,
   _reply: FastifyReply
 ): Promise<void> {
-  if (jwtSecret === undefined || jwtSecret === '') throw new ConfigurationError('JWT_SECRET must be set');
+  if (jwtSecret === undefined || jwtSecret === '') throw new ConfigurationError('JWT-SECRET must be set');
   // ✅ Handle nullable boolean explicitly for strict-boolean-expressions
   const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
   if (skipAuth) {

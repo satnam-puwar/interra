@@ -56,7 +56,7 @@ function mapErrorToResponse(error: Error): ErrorResponse {
     return {
       statusCode: 500,
       error: 'Internal Server Error',
-      message: process.env.NODE_ENV === 'production'
+      message: process.env['NODE-ENV'] === 'production'
         ? 'Service configuration error'
         : error.message || 'Configuration error occurred',
     };
@@ -74,7 +74,7 @@ function mapErrorToResponse(error: Error): ErrorResponse {
   return {
     statusCode: 500,
     error: 'Internal Server Error',
-    message: process.env.NODE_ENV === 'production'
+    message: process.env['NODE-ENV'] === 'production'
       ? 'An unexpected error occurred'
       : error.message || 'An unknown error occurred',
   };

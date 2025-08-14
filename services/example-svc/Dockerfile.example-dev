@@ -7,12 +7,12 @@ WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Accept build-time arguments
-ARG NODE_ENV=""
+ARG NODE-ENV=""
 ARG PUBLIC_API_URL=""
 ARG FEATURE_FLAG=""
 
 # Optional: Set build-time ENV (if needed by build process)
-ENV NODE_ENV=${NODE_ENV}
+ENV NODE-ENV=${NODE-ENV}
 ENV PUBLIC_API_URL=${PUBLIC_API_URL}
 ENV FEATURE_FLAG=${FEATURE_FLAG}
 
@@ -35,9 +35,9 @@ COPY --from=builder /app/dist ./dist
 COPY package.json ./
 
 # Default (placeholder) ENV — all will be passed from AKS
-ENV NODE_ENV=""
+ENV NODE-ENV=""
 ENV PORT=""
-ENV PG_CONNECTION_STRING=""
+ENV PG-CONNECTION-STRING=""
 ENV PUBLIC_API_URL=""
 ENV FEATURE_FLAG=""
 
