@@ -9,8 +9,9 @@
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
     "build": "esbuild services/core/main.ts --bundle --platform=node --outfile=dist/core-api.cjs",
-    "lint": "eslint . && tsc --noEmit",
+    "lint": "eslint . && type-check",
     "lint:fix": "eslint . --fix",
+    "type-check": "tsc -b --noEmit",
     "prepare": "husky",
     "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json services/public-users/main.ts",
     "migrate:public-users": "tsx --tsconfig ./services/public-users/tsconfig.json ./services/public-users/infrastructure/database/migrations/migrate.ts",
@@ -25,7 +26,6 @@
     "migrate:identity-svc:down": "npm run migrate:identity-svc:advanced down",
     "migrate:identity-svc:status": "npm run migrate:identity-svc:advanced status",
     "build:identity-svc": "esbuild services/identity-svc/main.ts --bundle --platform=node --outfile=dist/identity-svc.cjs"
-
   },
   "keywords": [],
   "author": "",
