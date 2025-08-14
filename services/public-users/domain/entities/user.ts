@@ -110,6 +110,7 @@ export class User extends Entity<UserAttributes> {
     // Allow empty names during initial registration - they can be filled later during profile completion
     // Names will be validated when updated via updateProfile() method
 
+    // TODO: Remove password and providerId checks. Provider ID will always be present
     if (attributes.providerId === null && attributes.password.trim().length === 0) {
       throw new Error('Password cannot be empty');
     }
