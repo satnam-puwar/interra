@@ -61,8 +61,9 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       response: {
         200: groupSchema,
         400: errorResponseSchemas[400],
+        404: errorResponseSchemas[404],
         409: errorResponseSchemas[409],
-        404: errorResponseSchemas[404]
+
       },
     }
   }, async (request, reply) => {
@@ -74,28 +75,25 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   });
 
   // get all groups by within tenant
-  fastify.get<{ Params: { tenantId: string } }>('/:tenantId', {
+  fastify.get('/', {
     schema: {
-      params: Type.Object({
-        tenantId: Type.String({ format: 'uuid' }),
-      }),
       response: {
         200: Type.Array(groupSchema),
         400: errorResponseSchemas[400],
-        409: errorResponseSchemas[409],
-        404: errorResponseSchemas[404]
+        401: errorResponseSchemas[401],
+        403: errorResponseSchemas[403],
+        409: errorResponseSchemas[409]
+
       },
     }
   }, async (request, reply) => {
-    const result = await groupService.getGroupListByTenantId(request.params.tenantId);
-    if (result.length === 0) {
-      throw new NotFoundError(`Group with id ${request.params.tenantId} not found`);
-    }
+    const userPayload = getAuthenticatedUser(request);
+    const result = await groupService.getGroupsByTenantId(userPayload.tenantId);
     return reply.code(200).send(result.map(transformGroupToDTO));
   });
 
   // get group by id
-  fastify.get<{ Params: { id: string } }>('/group/:id', {
+  fastify.get<{ Params: { id: string } }>('/:id', {
     schema: {
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
@@ -103,8 +101,9 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       response: {
         200: groupSchema,
         400: errorResponseSchemas[400],
+        404: errorResponseSchemas[404],
         409: errorResponseSchemas[409],
-        404: errorResponseSchemas[404]
+
       },
     }
   }, async (request, reply) => {

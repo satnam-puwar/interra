@@ -8,9 +8,11 @@
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "type-check": "tsc -b --noEmit",
+    "lint": "eslint . && pnpm type-check",
     "lint:fix": "eslint . --fix",
-    "lint": "eslint . && tsc --noEmit",
     "prepare": "husky",
+    "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json services/public-users/main.ts",
     "serve:identity-svc": "tsx watch --tsconfig ./services/identity-svc/tsconfig.json services/identity-svc/main.ts",
     "build:identity-svc": "esbuild services/identity-svc/main.ts --bundle --platform=node --outfile=dist/identity-svc.cjs"
   },

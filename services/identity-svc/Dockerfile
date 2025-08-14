@@ -19,7 +19,7 @@ WORKDIR /app
 
 COPY --from=builder /app/dist ./
 
-# Create a non-root user and use it
+# Create a non-root user and use it #
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 USER appuser
 
