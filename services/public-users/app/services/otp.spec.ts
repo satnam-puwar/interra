@@ -6,7 +6,7 @@ import type {
   GenerateOtpPayload,
   OtpRepository,
   IEmailService,
-  UserRepository,
+  IUserRepository,
   Tokens
 } from '@domain/interfaces';
 import type { User } from '@domain/entities/user';
@@ -90,7 +90,7 @@ const mockTokens: Tokens = {
 function mockDependencies(): {
   otpRepo: MockedObject<OtpRepository>;
   emailService: MockedObject<IEmailService>;
-  userRepo: MockedObject<UserRepository>;
+  userRepo: MockedObject<IUserRepository>;
   redisClient: MockedObject<ReturnType<typeof createClient>>;
 } {
   return {
@@ -104,7 +104,7 @@ function mockDependencies(): {
     } as MockedObject<IEmailService>,
     userRepo: {
       getByEmail: vi.fn()
-    } as MockedObject<UserRepository>,
+    } as MockedObject<IUserRepository>,
     redisClient: {
       connect: vi.fn(),
       on: vi.fn(),

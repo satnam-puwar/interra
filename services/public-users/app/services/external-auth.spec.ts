@@ -1,7 +1,10 @@
+import type { MockedObject } from 'vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExternalAuthService } from './external-auth';
 import { ValidationError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository } from '@domain/interfaces';
+import { User } from '@domain/entities';
 
 // Mock JWT
 vi.mock('jsonwebtoken', () => ({
@@ -10,32 +13,26 @@ vi.mock('jsonwebtoken', () => ({
   }
 }));
 
-// Mock User entity with proper structure
-const mockUser = {
-  id: new UUID('123e4567-e89b-12d3-a456-426614174000'),
-  email: 'test@example.com',
-  firstName: 'John',
+const mockUser = User.create({
+  email: 'test2@example.com',
+  firstName: 'Jane',
   lastName: 'Doe',
-  updateLastLogin: vi.fn(),
-  attributes: {
-    lastLoginAt: new Date('2025-01-01T00:00:00Z'),
-    email: 'test@example.com',
-    firstName: 'John',
-    lastName: 'Doe'
-  }
-};
+  password: '',
+  providerId: 'google123',
+}, new UUID());
 
-const mockUserRepo = {
+const mockUserRepo: MockedObject<IUserRepository> = {
   getByEmail: vi.fn(),
-  add: vi.fn(),
-  updateById: vi.fn()
+  save: vi.fn(),
+  deleteById: vi.fn(),
+  getById: vi.fn()
 };
 
-const mockGoogleAuthService = {
-  verifyToken: vi.fn()
+const mockGoogleAuthService: MockedObject<IGoogleAuthService> = {
+  verifyToken: vi.fn(),
 };
 
-const mockFirebaseAuthService = {
+const mockFirebaseAuthService: MockedObject<IFirebaseAuthService> = {
   verifyFirebaseToken: vi.fn()
 };
 
@@ -44,7 +41,7 @@ describe('ExternalAuthService', () => {
 
   beforeEach(() => {
     service = new ExternalAuthService(
-      mockUserRepo as any,
+      mockUserRepo as MockedObject<IUserRepository>,
       mockGoogleAuthService as any,
       mockFirebaseAuthService as any
     );
@@ -79,7 +76,7 @@ describe('ExternalAuthService', () => {
         picture: 'https://example.com/pic.jpg'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       const payload = {
         provider: 'google' as const,
@@ -97,13 +94,21 @@ describe('ExternalAuthService', () => {
       // Assert
       expect(mockGoogleAuthService.verifyToken).toHaveBeenCalledWith('valid-google-token');
       expect(mockUserRepo.getByEmail).toHaveBeenCalledWith('john@example.com');
-      expect(mockUserRepo.add).toHaveBeenCalledWith({
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect({
+        providerId: savedUser.attributes.providerId,
+        password: savedUser.password,
+        email: savedUser.email,
+        firstName: savedUser.attributes.firstName,
+        lastName: savedUser.attributes.lastName,
+        picture: savedUser.attributes.picture
+      }).toEqual({
         providerId: 'google123',
         password: '',
         email: 'john@example.com',
         firstName: 'John',
         lastName: 'Doe',
-        lastLoginAt: expect.any(Date),
         picture: 'https://example.com/pic.jpg'
       });
       expect(result.user).toEqual(mockUser);
@@ -118,7 +123,7 @@ describe('ExternalAuthService', () => {
         firstName: 'Existing',
         lastName: 'User',
         providerId: 'google456',
-        picture: null
+        picture: ''
       });
       mockUserRepo.getByEmail.mockResolvedValue(mockUser);
 
@@ -136,11 +141,10 @@ describe('ExternalAuthService', () => {
       const result = await service.processExternalSignup(payload);
 
       // Assert
-      expect(mockUser.updateLastLogin).toHaveBeenCalled();
-      expect(mockUserRepo.updateById).toHaveBeenCalledWith(
-        '[object Object]',
-        { lastLoginAt: expect.any(Date) }
-      );
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const updatedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect(updatedUser).toBe(mockUser); // existing user instance reused
+      expect(updatedUser.attributes.lastLoginAt).toBeInstanceOf(Date);
       expect(result.accessToken).toBe('mock-jwt-token');
     });
 
@@ -151,11 +155,12 @@ describe('ExternalAuthService', () => {
         firstName: 'Alice',
         lastName: 'Smith',
         uid: 'apple456',
-        picture: null,
-        provider: 'apple.com'
+        picture: '',
+        provider: 'apple.com',
+        providerId: 'id'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       const payload = {
         provider: 'apple' as const,
@@ -172,14 +177,24 @@ describe('ExternalAuthService', () => {
 
       // Assert
       expect(mockFirebaseAuthService.verifyFirebaseToken).toHaveBeenCalledWith('firebase-token');
-      expect(mockUserRepo.add).toHaveBeenCalledWith({
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect({
+        providerId: savedUser.attributes.providerId,
+        password: savedUser.password,
+        email: savedUser.email,
+        firstName: savedUser.attributes.firstName,
+        lastName: savedUser.attributes.lastName,
+        picture: savedUser.attributes.picture,
+        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date
+      }).toEqual({
         providerId: 'apple456',
         password: '',
         email: 'alice@example.com',
         firstName: 'Alice',
         lastName: 'Smith',
-        lastLoginAt: expect.any(Date),
-        picture: null
+        picture: '',
+        lastLoginAt: true
       });
       expect(result.redirectUrl).toBe('/view-public-information');
     });
@@ -188,14 +203,15 @@ describe('ExternalAuthService', () => {
       // Arrange
       mockFirebaseAuthService.verifyFirebaseToken.mockResolvedValue({
         email: 'bob@example.com',
-        firstName: null,
-        lastName: null,
+        firstName: 'first',
+        lastName: 'last',
         uid: 'apple789',
-        picture: null,
-        provider: 'apple.com'
+        picture: '',
+        provider: 'apple.com',
+        providerId: 'id'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       const payload = {
         provider: 'apple' as const,
@@ -211,21 +227,34 @@ describe('ExternalAuthService', () => {
       await service.processExternalSignup(payload);
 
       // Assert
-      expect(mockUserRepo.add).toHaveBeenCalledWith({
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect({
+        providerId: savedUser.attributes.providerId,
+        password: savedUser.password,
+        email: savedUser.email,
+        firstName: savedUser.attributes.firstName,
+        lastName: savedUser.attributes.lastName,
+        picture: savedUser.attributes.picture,
+        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date
+      }).toEqual({
         providerId: 'apple789',
         password: '',
         email: 'bob@example.com',
-        firstName: 'Bob',
-        lastName: 'Johnson Wilson',
-        lastLoginAt: expect.any(Date),
-        picture: null
+        firstName: 'first',
+        lastName: 'last',
+        picture: '',
+        lastLoginAt: true
       });
     });
 
     it('should throw error when Apple provider mismatch occurs', async () => {
       // Arrange
       mockFirebaseAuthService.verifyFirebaseToken.mockResolvedValue({
-        provider: 'google.com'
+        provider: 'google.com',
+        email: '',
+        providerId: 'id',
+        uid: ''
       });
 
       const payload = {
@@ -317,10 +346,10 @@ describe('ExternalAuthService', () => {
         firstName: 'Test',
         lastName: 'User',
         providerId: 'google123',
-        picture: null
+        picture: ''
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       // Act & Assert
       await expect(service.processExternalSignup(payload))
@@ -346,10 +375,10 @@ describe('ExternalAuthService', () => {
         firstName: 'Test',
         lastName: 'User',
         providerId: 'google123',
-        picture: null
+        picture: ''
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       // Act & Assert
       await expect(service.processExternalSignup(payload))

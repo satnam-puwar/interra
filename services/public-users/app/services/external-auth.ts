@@ -4,15 +4,16 @@ import type {
   ExternalAuthResponse,
   IGoogleAuthService,
   IFirebaseAuthService,
-  UserRepository
+  IUserRepository
 } from '@domain/interfaces';
-import type { User } from '@domain/entities';
+import { User } from '@domain/entities';
 import { ValidationError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthService implements IExternalAuthService {
   constructor(
-    private readonly userRepo: UserRepository,
+    private readonly userRepo: IUserRepository,
     private readonly googleAuthService: IGoogleAuthService,
     private readonly firebaseAuthService: IFirebaseAuthService
   ) { }
@@ -78,25 +79,24 @@ export class ExternalAuthService implements IExternalAuthService {
 
     if (!user) {
       // 3. If user does not exist, create a new user account
-      user = await this.userRepo.add({
+      user = await this.userRepo.save(User.create({
         providerId: providerId,
-        password: "",
+        password: "", // TODO: do we even need this? Thought we were going passwordless
         email,
         firstName,
         lastName,
         lastLoginAt: new Date(),
         picture,
-      });
+      }, new UUID()));
+      /**
+       * TODO: Replace this with an actual createdBy uuid
+       * We may also not need this for public since there isn't an admin creating a user
+       * It's only users registering themselves
+       */
     } else {
       // 4. If user exists, update their last login time
       user.updateLastLogin();
-      // Use object destructuring for user attributes
-      const { id: userId, attributes: { lastLoginAt } } = user;
-      // Fix user.id stringification
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string
-      await this.userRepo.updateById(String(userId), {
-        lastLoginAt: lastLoginAt ?? null,
-      });
+      await this.userRepo.save(user);
     }
 
     // 5. Generate a local JWT for the user session
