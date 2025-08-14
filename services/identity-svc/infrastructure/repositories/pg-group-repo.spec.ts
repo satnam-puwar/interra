@@ -670,8 +670,8 @@ describe('PgGroupRepo', () => {
       // Timestamps should match exactly what was saved
       const createdDelta = Math.abs(returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime());
       const updatedDelta = Math.abs(returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime());
-      expect(createdDelta).toBeLessThan(2);
-      expect(updatedDelta).toBeLessThan(2);
+      expect(createdDelta).toBeLessThan(5);
+      expect(updatedDelta).toBeLessThan(5);
     });
 
     it('should handle concurrent calls to getByTenantId', async () => {

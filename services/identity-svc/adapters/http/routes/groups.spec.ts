@@ -981,12 +981,12 @@ describe('group routes', () => {
   });
 
   describe('error handling', () => {
-    it('should return 400 for non-existent routes', async () => {
+    it('should return 404 for non-existent routes', async () => {
       const res = await fastify.inject({
         method: 'GET',
-        url: '/non-existent'
+        url: '/non-existent/route'
       });
-      expect(res.statusCode).toBe(400);
+      expect(res.statusCode).toBe(404);
     });
 
     it('should return 404 for unsupported methods on root', async () => {

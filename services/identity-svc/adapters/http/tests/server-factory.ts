@@ -1,3 +1,4 @@
+import { NotFoundError } from '@intterra/errors';
 import { errorHandlerPlugin } from '@intterra/http';
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
@@ -6,5 +7,8 @@ import Fastify from 'fastify';
 export function buildFastifyTestServer(): FastifyInstance {
   const fastify = Fastify();
   fastify.setErrorHandler(errorHandlerPlugin);
+  fastify.setNotFoundHandler((_request, _reply) => {
+    return new NotFoundError('Route not found');
+  });
   return fastify;
 }
