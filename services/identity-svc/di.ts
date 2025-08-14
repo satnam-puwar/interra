@@ -1,6 +1,6 @@
 /* v8 ignore start */
 // Import necessary types and services
-import type { IOauth2Service, IOauth2Repository, IUserService, IGroupService } from '@domain/interfaces';
+import type { IOauth2Service, IOauth2Repository, IUserService, IGroupService, IEmailService } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -17,7 +17,7 @@ import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import type { IEntraService, IEntraRepository } from '@domain/interfaces';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
-
+import { EmailService } from '@infrastructure/email/email';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -28,6 +28,7 @@ export interface IdentityServiceDIContainer {
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
+  emailService: IEmailService;
 }
 
 // Create and configure the DI container
@@ -78,12 +79,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
 
+  const emailService = new EmailService();
   // Entra auth (new)
   const entraAuthRepository = new EntraRepository();
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(userRepo, roleRepo, groupRepo);
+  const userService = new UserService(userRepo, roleRepo, groupRepo, emailService);
   const groupService = new GroupService(groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
 
@@ -97,6 +99,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     entraAuthRepo: entraAuthRepository,
     tenantService,
     userService,
-    groupService
+    groupService,
+    emailService
   };
 }

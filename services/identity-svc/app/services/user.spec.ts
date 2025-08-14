@@ -4,7 +4,7 @@ import { UserService } from './user';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { Role, Group } from '@domain/entities';
-import type { IUserRepository, IGroupRepository } from '@domain/interfaces';
+import type { IUserRepository, IGroupRepository, IEmailService } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type {
   UserListQuery,
@@ -147,17 +147,27 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
   };
 }
 
+// Add email service mock
+function mockEmailService(): MockedObject<IEmailService> {
+  return {
+    sendEmail: vi.fn().mockResolvedValue(true),
+    getTemplateString: vi.fn().mockResolvedValue(true),
+  };
+}
+
 describe('UserService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
   let groupRepo: MockedObject<IGroupRepository>;
+  let emailService: MockedObject<IEmailService>; // Add type annotation
   let service: UserService;
 
   beforeEach(() => {
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     groupRepo = mockGroupRepo();
-    service = new UserService(userRepo, roleRepo, groupRepo);
+    emailService = mockEmailService(); // Initialize mock
+    service = new UserService(userRepo, roleRepo, groupRepo, emailService);
   });
 
   describe('getUserById', () => {
@@ -257,8 +267,14 @@ describe('UserService', () => {
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).toHaveBeenCalledOnce();
-    });
 
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: validPayload.email,
+        subject: "Staff Registeration Success",
+        templateName: "staff-registered"
+      });
+    });
 
     it('should throw NotFoundError when role not found', async () => {
       roleRepo.getById.mockResolvedValue(null);
@@ -269,6 +285,9 @@ describe('UserService', () => {
 
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
+
+      // Verify email was NOT sent
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError when group not found', async () => {
@@ -282,6 +301,7 @@ describe('UserService', () => {
 
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
 
     it('should handle multiple roles and groups', async () => {
@@ -310,6 +330,13 @@ describe('UserService', () => {
       expect(result).toBe(mockUser);
       expect(roleRepo.getById).toHaveBeenCalledTimes(2);
       expect(groupRepo.getById).toHaveBeenCalledTimes(2);
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: payloadWithMultiple.email,
+        subject: "Staff Registeration Success",
+        templateName: "staff-registered"
+      });
     });
 
     it('should handle empty role and group arrays', async () => {
@@ -327,6 +354,13 @@ describe('UserService', () => {
       expect(result).toBe(mockUser);
       expect(roleRepo.getById).not.toHaveBeenCalled();
       expect(groupRepo.getById).not.toHaveBeenCalled();
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: payloadWithEmpty.email,
+        subject: "Staff Registeration Success",
+        templateName: "staff-registered"
+      });
     });
 
     it('should include missing role IDs in error message', async () => {
@@ -342,6 +376,8 @@ describe('UserService', () => {
       await expect(service.createUser(payloadWithMultipleRoles))
         .rejects
         .toThrow(`Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`);
+
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
 
     it('should include missing group IDs in error message', async () => {
@@ -359,6 +395,8 @@ describe('UserService', () => {
       await expect(service.createUser(payloadWithMultipleGroups))
         .rejects
         .toThrow(`Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`);
+
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
   });
 

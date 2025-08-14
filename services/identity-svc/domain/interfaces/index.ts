@@ -9,3 +9,4 @@ export type * from './mfa-repo';
 export type * from './group-service';
 export type * from './group-repo';
 export type * from './entra-service';
+export type * from './email-service';
