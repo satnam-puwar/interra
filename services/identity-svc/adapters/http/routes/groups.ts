@@ -117,7 +117,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   });
 
   // update group
-  fastify.put<{ Params: { id: string }; Body: UpdateGroupRequestDTO }>('/:id', {
+  fastify.patch<{ Params: { id: string }; Body: UpdateGroupRequestDTO }>('/:id', {
     schema: {
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
