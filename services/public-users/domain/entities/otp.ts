@@ -8,6 +8,7 @@ export interface OtpAttributes {
   isUsed: boolean;
 }
 
+// TODO: Otp is not an entity
 export class Otp extends Entity<OtpAttributes> {
   markAsUsed(): void {
     if (this.attributes.isUsed) {
@@ -68,7 +69,7 @@ export class Otp extends Entity<OtpAttributes> {
       },
       {
         createdBy,
-        // id, createdAt, updatedAt will be auto-generated
+        updatedBy: createdBy
       }
     );
   }
