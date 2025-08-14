@@ -1099,7 +1099,7 @@ describe('group routes', () => {
       );
     });
 
-    it.only('should update description to null', async () => {
+    it('should update description to null', async () => {
       const updatedGroup = {
         ...mockGroup,
         attributes: {
