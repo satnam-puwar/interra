@@ -1,6 +1,6 @@
 import type { User } from '@domain/entities';
 import { Otp } from '@domain/entities';
-import type { IOtpService, GenerateOtpPayload, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, UserRepository } from '@domain/interfaces';
+import type { IOtpService, GenerateOtpPayload, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, IUserRepository } from '@domain/interfaces';
 import { ValidationError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
@@ -18,7 +18,7 @@ export class OtpService implements IOtpService {
   constructor(
     private readonly otpRepo: OtpRepository,
     private readonly emailService: IEmailService,
-    private readonly userRepo: UserRepository,
+    private readonly userRepo: IUserRepository,
 
   ) {
     this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
@@ -175,7 +175,7 @@ export class OtpService implements IOtpService {
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
       String(user.email), // Force string conversion
-      { EX: 60 * 60 * 24 * 7}
+      { EX: 60 * 60 * 24 * 7 }
     );
 
     return {

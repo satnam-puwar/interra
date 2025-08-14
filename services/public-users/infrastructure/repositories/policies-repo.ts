@@ -7,8 +7,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper function to reconstruct a domain entity from a database row
 function reconstructPolicy(policiesTable: PoliciesTable): Policy {
-  const {createdAt} = policiesTable;
-  const {updatedAt} = policiesTable;
+  const { createdAt } = policiesTable;
+  const { updatedAt } = policiesTable;
 
   return new Policy(
     {
@@ -24,12 +24,13 @@ function reconstructPolicy(policiesTable: PoliciesTable): Policy {
       createdAt: new Date(createdAt),
       updatedAt: new Date(updatedAt),
       createdBy: new UUID('00000000-0000-0000-0000-000000000000'),
+      updatedBy: new UUID('00000000-0000-0000-0000-000000000000'),
     }
   );
 }
 
 export class PoliciesRepository {
-  constructor(private readonly _dbClient: Kysely<PublicUsersDB>) {}
+  constructor(private readonly _dbClient: Kysely<PublicUsersDB>) { }
 
   async getLatestPolicy(type: string, language: string = 'en'): Promise<Policy | undefined> {
     const policy = await this._dbClient

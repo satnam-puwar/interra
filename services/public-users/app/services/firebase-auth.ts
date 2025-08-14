@@ -1,7 +1,7 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { ServiceAccount } from 'firebase-admin';
-import { ValidationError } from '@intterra/errors';
+import { ConfigurationError, ValidationError } from '@intterra/errors';
 import type { FirebaseUserProfile, IFirebaseAuthService } from '@domain/interfaces';
 
 export class FirebaseAuthService implements IFirebaseAuthService {
@@ -43,7 +43,7 @@ export class FirebaseAuthService implements IFirebaseAuthService {
       .map(([canonical]) => canonical);
 
     if (missingVars.length > 0) {
-      throw new ValidationError(`Missing required environment variables: ${missingVars.join(', ')}`);
+      throw new ConfigurationError(`Missing required environment variables: ${missingVars.join(', ')}`);
     }
   }
 

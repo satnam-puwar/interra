@@ -4,16 +4,16 @@ import type {
   ExternalAuthResponse,
   IGoogleAuthService,
   IFirebaseAuthService,
-  UserRepository
+  IUserRepository
 } from '@domain/interfaces';
 import { User } from '@domain/entities';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { ValidationError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
-import { createHash, randomBytes } from 'crypto';
+import { UUID } from '@intterra/shared-domain/value-objects';
+
 export class ExternalAuthService implements IExternalAuthService {
   constructor(
-    private readonly userRepo: UserRepository,
+    private readonly userRepo: IUserRepository,
     private readonly googleAuthService: IGoogleAuthService,
     private readonly firebaseAuthService: IFirebaseAuthService
   ) { }
@@ -78,23 +78,25 @@ export class ExternalAuthService implements IExternalAuthService {
     let user = await this.userRepo.getByEmail(email);
 
     if (!user) {
-      // Generate a random, high-entropy placeholder "password" for external users
-      // (not intended for interactive login)
-      const hashedPassword = createHash('sha256').update(randomBytes(32)).digest('hex');
-      user = User.create({
+      // 3. If user does not exist, create a new user account
+      user = await this.userRepo.save(User.create({
         providerId: providerId,
-        password: hashedPassword,
+        password: "", // TODO: do we even need this? Thought we were going passwordless
         email,
         firstName,
         lastName,
         lastLoginAt: new Date(),
         picture,
-      }, new UUID());
-      user = await this.userRepo.save(user);
+      }, new UUID()));
+      /**
+       * TODO: Replace this with an actual createdBy uuid
+       * We may also not need this for public since there isn't an admin creating a user
+       * It's only users registering themselves
+       */
     } else {
-      // 4. If user exists, update their last login time and save
+      // 4. If user exists, update their last login time
       user.updateLastLogin();
-      user = await this.userRepo.save(user);
+      await this.userRepo.save(user);
     }
 
     // 5. Generate a local JWT for the user session
@@ -102,7 +104,7 @@ export class ExternalAuthService implements IExternalAuthService {
 
     // 6. Return the response as per the API contract
     return {
-      user: user!,
+      user,
       accessToken,
       redirectUrl: '/view-public-information',
     };
@@ -117,7 +119,7 @@ export class ExternalAuthService implements IExternalAuthService {
       email: user.email,
     };
 
-    const secret = process.env['JWT-SECRET'];
+    const secret = process.env.JWT_SECRET;
 
     /**
      * FIX: Explicitly check for null/undefined or empty string to satisfy linter.

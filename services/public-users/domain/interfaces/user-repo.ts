@@ -2,7 +2,7 @@ import type { User } from '../entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 // UserRepository: Interface defining methods for interacting with the user data repository.
-export interface UserRepository {
+export interface IUserRepository {
 
   // save: Saves a user entity to the repository (handles both insert and update).
   // Accepts a User entity created by domain factory methods.

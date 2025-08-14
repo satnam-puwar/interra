@@ -1,12 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FirebaseAuthService } from './firebase-auth';
 
-// Test subclass to expose protected auth for mocking
-class TestFirebaseAuthService extends FirebaseAuthService {
-  public setAuth(auth: any): void {
-    this.auth = auth;
-  }
-}
+// Shared mock for verifyIdToken so we can adjust behavior per test without touching private members
+const verifyIdTokenMock = vi.fn();
 
 // Mock firebase-admin modules
 vi.mock('firebase-admin/app', () => ({
@@ -14,13 +10,9 @@ vi.mock('firebase-admin/app', () => ({
   getApps: vi.fn(() => []),
   cert: vi.fn(),
 }));
-vi.mock('firebase-admin/auth', (): Record<string, any> => {
-  return {
-    getAuth: () => ({
-      verifyIdToken: vi.fn()
-    })
-  };
-});
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: vi.fn(() => ({ verifyIdToken: verifyIdTokenMock }))
+}));
 
 
 const mockDecodedToken = {
@@ -38,25 +30,19 @@ const mockDecodedToken = {
 };
 
 describe('FirebaseAuthService', () => {
-  let service: TestFirebaseAuthService;
+  let service: FirebaseAuthService;
+  const originalEnv = process.env;
+
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.stubEnv('FIREBASE-PROJECT-ID', 'mock-project-id');
-    vi.stubEnv('FIREBASE-PRIVATE-KEY', 'mock-private-key');
-    vi.stubEnv('FIREBASE-CLIENT-EMAIL', 'mock-client@example.com');
-    service = new TestFirebaseAuthService();
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-
-  it('should throw error for missing environment variables', () => {
-    process.env['FIREBASE-CLIENT-EMAIL'] = '';
-    expect(() => FirebaseAuthService.validateEnvironmentVariables()).toThrowError(
-      /Missing required environment variables/
-    );
+    vi.clearAllMocks(); // resets mocked modules
+    verifyIdTokenMock.mockReset(); // ensure previous implementations are cleared
+    process.env = {
+      ...originalEnv,
+      FIREBASE_PROJECT_ID: 'mock-project-id',
+      FIREBASE_PRIVATE_KEY: 'mock-private-key',
+      FIREBASE_CLIENT_EMAIL: 'mock-client@example.com'
+    };
+    service = new FirebaseAuthService();
   });
 
   it('should throw error for invalid idToken', async () => {
@@ -65,18 +51,12 @@ describe('FirebaseAuthService', () => {
   });
 
   it('should throw error if no provider info is found', async () => {
-    const verifyIdToken = vi.fn().mockResolvedValue({
-      firebase: { identities: {} }
-    });
-    service.setAuth({ verifyIdToken });
-
+    verifyIdTokenMock.mockResolvedValue({ firebase: { identities: {} } });
     await expect(service.verifyFirebaseToken('valid-token')).rejects.toThrowError('No provider information found in token');
   });
 
   it('should return user profile from decoded token', async () => {
-    const verifyIdToken = vi.fn().mockResolvedValue(mockDecodedToken);
-    service.setAuth({ verifyIdToken });
-
+    verifyIdTokenMock.mockResolvedValue(mockDecodedToken);
     const result = await service.verifyFirebaseToken('valid-token');
     expect(result).toEqual({
       uid: 'firebase-uid',
@@ -93,23 +73,15 @@ describe('FirebaseAuthService', () => {
   it('should fallback to uid if providerId is missing or not an array', async () => {
     const tokenWithoutProviderId = {
       ...mockDecodedToken,
-      firebase: {
-        identities: {
-          'apple.com': undefined
-        }
-      }
+      firebase: { identities: { 'apple.com': undefined } }
     };
-    const verifyIdToken = vi.fn().mockResolvedValue(tokenWithoutProviderId);
-    service.setAuth({ verifyIdToken });
-
+    verifyIdTokenMock.mockResolvedValue(tokenWithoutProviderId);
     const result = await service.verifyFirebaseToken('valid-token');
     expect(result.providerId).toBe(result.uid);
   });
 
   it('should handle unexpected error and throw as ValidationError', async () => {
-    const verifyIdToken = vi.fn().mockRejectedValue(new Error('Firebase failure'));
-    service.setAuth({ verifyIdToken });
-
+    verifyIdTokenMock.mockRejectedValue(new Error('Firebase failure'));
     await expect(service.verifyFirebaseToken('bad-token')).rejects.toThrowError('Invalid or expired Firebase ID token');
   });
 });

@@ -7,7 +7,7 @@ import type {
   LoginPayload,
   LoginResponse,
   IUserService,
-  UserRepository,
+  IUserRepository,
   TokenPayload,
   Tokens,
   TokenStore
@@ -21,7 +21,7 @@ export class UserService implements IUserService {
 
   // Constructor initializes the UserService with dependencies: userRepo and tokenStore.
   constructor(
-    private readonly userRepo: UserRepository,
+    private readonly userRepo: IUserRepository,
     private readonly tokenStore: TokenStore
   ) {
     this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
