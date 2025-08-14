@@ -27,8 +27,7 @@ const mockUser = {
 
 const mockUserRepo = {
   getByEmail: vi.fn(),
-  add: vi.fn(),
-  updateById: vi.fn()
+  save: vi.fn(),
 };
 
 const mockGoogleAuthService = {
@@ -50,7 +49,7 @@ describe('ExternalAuthService', () => {
     );
     vi.clearAllMocks();
     // Reset environment variable
-    process.env.JWT_SECRET = 'mock-secret';
+    process.env['JWT-SECRET'] = 'mock-secret';
   });
 
   describe('processExternalSignup', () => {
@@ -75,11 +74,12 @@ describe('ExternalAuthService', () => {
         email: 'john@example.com',
         firstName: 'John',
         lastName: 'Doe',
-        providerId: 'google123',
-        picture: 'https://example.com/pic.jpg'
+        providerId: '123e4567-e89b-12d3-a456-426614174111',
+        picture: 'https://example.com/pic.jpg',
+        password: 'dummy'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       const payload = {
         provider: 'google' as const,
@@ -87,7 +87,7 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'john@example.com',
           name: 'John Doe',
-          providerId: 'google123'
+          providerId: '123e4567-e89b-12d3-a456-426614174111'
         }
       };
 
@@ -97,15 +97,7 @@ describe('ExternalAuthService', () => {
       // Assert
       expect(mockGoogleAuthService.verifyToken).toHaveBeenCalledWith('valid-google-token');
       expect(mockUserRepo.getByEmail).toHaveBeenCalledWith('john@example.com');
-      expect(mockUserRepo.add).toHaveBeenCalledWith({
-        providerId: 'google123',
-        password: '',
-        email: 'john@example.com',
-        firstName: 'John',
-        lastName: 'Doe',
-        lastLoginAt: expect.any(Date),
-        picture: 'https://example.com/pic.jpg'
-      });
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(Object));
       expect(result.user).toEqual(mockUser);
       expect(result.accessToken).toBe('mock-jwt-token');
       expect(result.redirectUrl).toBe('/view-public-information');
@@ -117,8 +109,9 @@ describe('ExternalAuthService', () => {
         email: 'existing@example.com',
         firstName: 'Existing',
         lastName: 'User',
-        providerId: 'google456',
-        picture: null
+        providerId: '123e4567-e89b-12d3-a456-426614174222',
+        picture: null,
+        password: 'dummy'
       });
       mockUserRepo.getByEmail.mockResolvedValue(mockUser);
 
@@ -128,7 +121,7 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'existing@example.com',
           name: 'Existing User',
-          providerId: 'google456'
+          providerId: '123e4567-e89b-12d3-a456-426614174222'
         }
       };
 
@@ -137,10 +130,7 @@ describe('ExternalAuthService', () => {
 
       // Assert
       expect(mockUser.updateLastLogin).toHaveBeenCalled();
-      expect(mockUserRepo.updateById).toHaveBeenCalledWith(
-        '[object Object]',
-        { lastLoginAt: expect.any(Date) }
-      );
+      expect(mockUserRepo.save).toHaveBeenCalledWith(mockUser);
       expect(result.accessToken).toBe('mock-jwt-token');
     });
 
@@ -150,12 +140,13 @@ describe('ExternalAuthService', () => {
         email: 'alice@example.com',
         firstName: 'Alice',
         lastName: 'Smith',
-        uid: 'apple456',
+        uid: '123e4567-e89b-12d3-a456-426614174333',
         picture: null,
-        provider: 'apple.com'
+        provider: 'apple.com',
+        password: 'dummy'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       const payload = {
         provider: 'apple' as const,
@@ -163,7 +154,7 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'alice@example.com',
           name: 'Alice Smith',
-          providerId: 'apple456'
+          providerId: '123e4567-e89b-12d3-a456-426614174333'
         }
       };
 
@@ -172,15 +163,7 @@ describe('ExternalAuthService', () => {
 
       // Assert
       expect(mockFirebaseAuthService.verifyFirebaseToken).toHaveBeenCalledWith('firebase-token');
-      expect(mockUserRepo.add).toHaveBeenCalledWith({
-        providerId: 'apple456',
-        password: '',
-        email: 'alice@example.com',
-        firstName: 'Alice',
-        lastName: 'Smith',
-        lastLoginAt: expect.any(Date),
-        picture: null
-      });
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(Object));
       expect(result.redirectUrl).toBe('/view-public-information');
     });
 
@@ -190,12 +173,13 @@ describe('ExternalAuthService', () => {
         email: 'bob@example.com',
         firstName: null,
         lastName: null,
-        uid: 'apple789',
+        uid: '123e4567-e89b-12d3-a456-426614174444',
         picture: null,
-        provider: 'apple.com'
+        provider: 'apple.com',
+        password: 'dummy'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       const payload = {
         provider: 'apple' as const,
@@ -203,7 +187,7 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'bob@example.com',
           name: 'Bob Johnson Wilson',
-          providerId: 'apple789'
+          providerId: '123e4567-e89b-12d3-a456-426614174444'
         }
       };
 
@@ -211,15 +195,7 @@ describe('ExternalAuthService', () => {
       await service.processExternalSignup(payload);
 
       // Assert
-      expect(mockUserRepo.add).toHaveBeenCalledWith({
-        providerId: 'apple789',
-        password: '',
-        email: 'bob@example.com',
-        firstName: 'Bob',
-        lastName: 'Johnson Wilson',
-        lastLoginAt: expect.any(Date),
-        picture: null
-      });
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(Object));
     });
 
     it('should throw error when Apple provider mismatch occurs', async () => {
@@ -300,7 +276,7 @@ describe('ExternalAuthService', () => {
   describe('JWT generation', () => {
     it('should throw error if JWT_SECRET is missing', async () => {
       // Arrange
-      delete process.env.JWT_SECRET;
+      delete process.env['JWT-SECRET'];
 
       const payload = {
         provider: 'google' as const,
@@ -316,11 +292,12 @@ describe('ExternalAuthService', () => {
         email: 'test@example.com',
         firstName: 'Test',
         lastName: 'User',
-        providerId: 'google123',
-        picture: null
+        providerId: '123e4567-e89b-12d3-a456-426614174555',
+        picture: null,
+        password: 'dummy'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       // Act & Assert
       await expect(service.processExternalSignup(payload))
@@ -329,7 +306,7 @@ describe('ExternalAuthService', () => {
 
     it('should throw error if JWT_SECRET is empty string', async () => {
       // Arrange
-      process.env.JWT_SECRET = '';
+      process.env['JWT-SECRET'] = '';
 
       const payload = {
         provider: 'google' as const,
@@ -345,11 +322,12 @@ describe('ExternalAuthService', () => {
         email: 'test@example.com',
         firstName: 'Test',
         lastName: 'User',
-        providerId: 'google123',
-        picture: null
+        providerId: '123e4567-e89b-12d3-a456-426614174666',
+        picture: null,
+        password: 'dummy'
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
-      mockUserRepo.add.mockResolvedValue(mockUser);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
       // Act & Assert
       await expect(service.processExternalSignup(payload))

@@ -13,7 +13,7 @@ export class OtpService implements IOtpService {
   private readonly accessTokenExpiry: string | undefined;
   private readonly refreshTokenExpiry: string | undefined;
   private readonly redisClient = createClient({
-    url: process.env.REDIS_URL ?? 'redis://localhost:6379'
+    url: process.env['REDIS-URL'] ?? 'redis://localhost:6379'
   });
   constructor(
     private readonly otpRepo: OtpRepository,
@@ -21,9 +21,9 @@ export class OtpService implements IOtpService {
     private readonly userRepo: UserRepository,
 
   ) {
-    this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
-    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN;
-    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN;
+    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
+    this.accessTokenExpiry = process.env['JWT-EXPIRES-IN'];
+    this.refreshTokenExpiry = process.env['REFRESH-EXPIRES-IN'];
     this.initializeRedis().catch((err: unknown) => {
       console.error('Redis initialization failed:', err);
     });

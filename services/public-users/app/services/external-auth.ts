@@ -6,10 +6,11 @@ import type {
   IFirebaseAuthService,
   UserRepository
 } from '@domain/interfaces';
-import type { User } from '@domain/entities';
+import { User } from '@domain/entities';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { ValidationError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
-
+import crypt from 'crypto';
 export class ExternalAuthService implements IExternalAuthService {
   constructor(
     private readonly userRepo: UserRepository,
@@ -77,26 +78,23 @@ export class ExternalAuthService implements IExternalAuthService {
     let user = await this.userRepo.getByEmail(email);
 
     if (!user) {
-      // 3. If user does not exist, create a new user account
-      user = await this.userRepo.add({
+      // 3. If user does not exist, create a new user entity and save
+      // Generate a hashed password from providerId for external users
+      const hashedPassword = crypt.createHash('sha256').update(providerId).digest('hex');
+      user = User.create({
         providerId: providerId,
-        password: "",
+        password: hashedPassword,
         email,
         firstName,
         lastName,
         lastLoginAt: new Date(),
         picture,
-      });
+      }, new UUID(providerId));
+      user = await this.userRepo.save(user);
     } else {
-      // 4. If user exists, update their last login time
+      // 4. If user exists, update their last login time and save
       user.updateLastLogin();
-      // Use object destructuring for user attributes
-      const { id: userId, attributes: { lastLoginAt } } = user;
-      // Fix user.id stringification
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string
-      await this.userRepo.updateById(String(userId), {
-        lastLoginAt: lastLoginAt ?? null,
-      });
+      user = await this.userRepo.save(user);
     }
 
     // 5. Generate a local JWT for the user session
@@ -104,7 +102,7 @@ export class ExternalAuthService implements IExternalAuthService {
 
     // 6. Return the response as per the API contract
     return {
-      user,
+      user: user!,
       accessToken,
       redirectUrl: '/view-public-information',
     };
@@ -119,7 +117,7 @@ export class ExternalAuthService implements IExternalAuthService {
       email: user.email,
     };
 
-    const secret = process.env.JWT_SECRET;
+    const secret = process.env['JWT-SECRET'];
 
     /**
      * FIX: Explicitly check for null/undefined or empty string to satisfy linter.

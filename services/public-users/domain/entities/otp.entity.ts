@@ -68,6 +68,7 @@ export class Otp extends Entity<OtpAttributes> {
       },
       {
         createdBy,
+        updatedBy: createdBy, // Set updatedBy to createdBy for new entities
         // id, createdAt, updatedAt will be auto-generated
       }
     );

@@ -10,7 +10,7 @@ export class GoogleAuthService implements IGoogleAuthService {
   private readonly clientId: string;
 
   constructor() {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientId = process.env['GOOGLE-CLIENT-ID'];
     // FIX: More explicit check for environment variable
     if (clientId == null || clientId === '') {
       throw new Error("GOOGLE_CLIENT_ID environment variable is not set.");
