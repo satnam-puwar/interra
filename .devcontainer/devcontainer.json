@@ -1,0 +1,52 @@
+{
+  "name": "Project Horizon",
+  "dockerComposeFile": ["../docker-compose.yml", "./docker-compose.yml"],
+  "service": "workspace",
+  "workspaceFolder": "/workspaces/project-horizon",
+  // Start these services when the devcontainer starts (pick the profiles you need)
+  "runServices": ["dev-pg-1"],
+  "shutdownAction": "stopCompose",
+  // Helpful default ports to forward into VS Code
+  "forwardPorts": [
+    // Identity Service
+    3001,
+    // Public Users Service
+    3002,
+    // Debugging identity Service
+    9229,
+    // Debugging Users Service
+    9230,
+    // Database
+    5433
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    },
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "corepack enable && corepack prepare pnpm@10.11.0 --activate && pnpm install",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "coderabbit.coderabbit-vscode",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "GitHub.copilot",
+        "GitHub.copilot-chat",
+        "GitHub.vscode-pull-request-github",
+        "ms-azuretools.vscode-containers",
+        "ms-azuretools.vscode-docker",
+        "ms-ossdata.vscode-pgsql",
+        "ms-vscode.vscode-typescript-next",
+        "redhat.vscode-yaml",
+        "vitest.explorer"
+      ],
+      "settings": {
+        "typescript.tsserver.log": "off",
+        "editor.formatOnSave": true
+      }
+    }
+  }
+}

@@ -3,54 +3,171 @@ networks:
     driver: bridge
     name: horizon
 
+volumes:
+  identity_pg_data:
+  pnpm-store:
+
 services:
-  identity-svc-pg:
-    container_name: project-horizon-identity-svc-pg
+  dev-pg-1:
+    container_name: project-horizon-dev-pg-1
     image: postgres:15-alpine
+    profiles: ["db"]
     restart: unless-stopped
     ports:
       - 5433:5432
     environment:
       POSTGRES_USER: local-admin
       POSTGRES_PASSWORD: local-dev
-      POSTGRES_DB: identity
+      POSTGRES_DB: public
     volumes:
-      - ./data/identity/postgres:/var/lib/postgresql/data
+      - identity_pg_data:/var/lib/postgresql/data
     networks:
       - horizon
     healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "identity"]
+      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "postgres"]
       interval: 1s
       timeout: 1s
       retries: 60
 
+  identity-svc-create-database:
+    container_name: project-horizon-identity-svc-create-database
+    image: postgres:15-alpine
+    profiles: ["identity", "migrations"]
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: local-admin
+      PGPASSWORD: local-dev
+      PG_HOST: dev-pg-1
+      PG_DATABASE: identity
+    volumes:
+      - ./scripts/create-database.sh:/scripts/create-database.sh
+    entrypoint: ["/bin/bash", "/scripts/create-database.sh"]
+    restart: "no"
+    networks:
+      - horizon
+
   identity-svc-migrate:
     container_name: project-horizon-identity-svc-migrate
     image: flyway/flyway:latest-alpine
-    command: -locations=filesystem:/flyway/sql -url=jdbc:postgresql://identity-svc-pg:5432/identity -user=local-admin -password=local-dev migrate
+    profiles: ["identity", "migrations"]
+    command: >
+      -locations=filesystem:/flyway/sql 
+      -url=jdbc:postgresql://dev-pg-1:5432/identity 
+      -user=local-admin 
+      -password=local-dev
+      -schemas=identity
+      migrate
     volumes:
       - ./services/identity-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:
-      identity-svc-pg:
+      dev-pg-1:
         condition: service_healthy
+      identity-svc-create-database:
+        condition: service_completed_successfully
 
   identity-svc-api:
     container_name: project-horizon-identity-svc-api
     image: node:22-alpine
+    profiles: ["identity"]
     working_dir: /app
-    command: sh -c "corepack enable && corepack prepare pnpm@latest --activate && pnpm serve:identity-svc"
+    environment:
+      # Enable Node debugging & TS source-maps
+      NODE_OPTIONS: --enable-source-maps --inspect=0.0.0.0:9229
+      # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
+      NODE_ENV: development
     env_file:
       - ./services/identity-svc/.env
+    # Expose app port + unique debug port
     ports:
       - 3001:3000
+      - 9229:9229
+    command: >
+      sh -c "
+      corepack enable &&
+      corepack prepare pnpm@latest --activate &&
+      pnpm install &&
+      pnpm serve:identity-svc
+      "
     volumes:
       - ./:/app
+      - pnpm-store:/root/.local/share/pnpm/store
     networks:
       - horizon
     depends_on:
-      identity-svc-pg:
+      dev-pg-1:
         condition: service_healthy
       identity-svc-migrate:
+        condition: service_completed_successfully
+
+  public-users-svc-create-database:
+    container_name: project-horizon-public-users-svc-create-database
+    image: postgres:15-alpine
+    profiles: ["users", "migrations"]
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: local-admin
+      PGPASSWORD: local-dev
+      PG_HOST: dev-pg-1
+      PG_DATABASE: public_users
+    volumes:
+      - ./scripts/create-database.sh:/scripts/create-database.sh
+    entrypoint: ["/bin/bash", "/scripts/create-database.sh"]
+    restart: "no"
+    networks:
+      - horizon
+
+  public-users-svc-migrate:
+    container_name: project-horizon-public-users-svc-migrate
+    image: flyway/flyway:latest-alpine
+    profiles: ["users", "migrations"]
+    command: >
+      -locations=filesystem:/flyway/sql 
+      -url=jdbc:postgresql://dev-pg-1:5432/public_users 
+      -user=local-admin 
+      -password=local-dev
+      -schemas=public_users
+      migrate
+    volumes:
+      - ./services/public-users/infrastructure/database/migrations:/flyway/sql
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      public-users-svc-create-database:
+        condition: service_completed_successfully
+
+  public-users-svc-api:
+    container_name: project-horizon-public-users-svc-api
+    image: node:22-alpine
+    profiles: ["users"]
+    working_dir: /app
+    environment:
+      NODE_OPTIONS: --enable-source-maps --inspect=0.0.0.0:9230
+      NODE_ENV: development
+    ports:
+      - "3002:3000"
+      - "9230:9230"
+    command: >
+      sh -c "
+      corepack enable &&
+      corepack prepare pnpm@latest --activate &&
+      pnpm install &&
+      pnpm serve:public-users
+      "
+    volumes:
+      - ./:/app:cached
+      - pnpm-store:/root/.local/share/pnpm/store
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      public-users-svc-migrate:
         condition: service_completed_successfully
