@@ -1475,7 +1475,7 @@ describe('group routes', () => {
       const putRes = await fastify.inject({ method: 'PUT', url: '/' });
       expect(putRes.statusCode).toBe(400);
 
-     
+
       mockGroupService.getGroupsByTenantId.mockResolvedValue([]);
       const getRes = await fastify.inject({ method: 'GET', url: '/' });
       expect(getRes.statusCode).toBe(200);
