@@ -4,7 +4,7 @@ import type {
   ExternalAuthResponse,
   IGoogleAuthService,
   IFirebaseAuthService,
-  UserRepository
+  IUserRepository
 } from '@domain/interfaces';
 import { User } from '@domain/entities';
 import { ValidationError } from '@intterra/errors';
@@ -13,7 +13,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthService implements IExternalAuthService {
   constructor(
-    private readonly userRepo: UserRepository,
+    private readonly userRepo: IUserRepository,
     private readonly googleAuthService: IGoogleAuthService,
     private readonly firebaseAuthService: IFirebaseAuthService
   ) { }

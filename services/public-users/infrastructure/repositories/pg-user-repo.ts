@@ -1,4 +1,4 @@
-import type { UserRepository } from '@domain/interfaces';
+import type { IUserRepository } from '@domain/interfaces';
 import type { Kysely } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
 import { User } from '@domain/entities';
@@ -41,7 +41,7 @@ function reconstructUser(userData: {
 }
 
 
-export class PgUserRepo implements UserRepository {
+export class PgUserRepo implements IUserRepository {
 
   // Private property for the database client.
   private readonly _client: Kysely<PublicUsersDB>;
