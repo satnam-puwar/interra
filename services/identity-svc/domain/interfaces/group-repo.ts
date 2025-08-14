@@ -8,4 +8,5 @@ export interface IGroupRepository {
   save(group:Group):Promise<Group>;
   getByName(name: string, tenantId: UUID): Promise<Group | null>;
   getById(id: UUID): Promise<Group | null>;
+  getByTenantId(tenantId: UUID): Promise<Group[]>
 }

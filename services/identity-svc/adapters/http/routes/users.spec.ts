@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IUserService, IOauth2Service, IOauth2Repository, ITenantService } from '@domain/interfaces';
+import type { IUserService, IOauth2Service, IOauth2Repository, ITenantService, IGroupService } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import type { AppTokenPayload } from '@intterra/http';
@@ -86,9 +86,11 @@ function buildFastifyWithUserService(
     getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn()
   };
-  const mockGroupService = {
+  const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
-    deleteGroup: vi.fn()
+    deleteGroup: vi.fn(),
+    getGroupById: vi.fn(),
+    getGroupsByTenantId: vi.fn()
   };
 
   fastify.decorate('diContainer', {
