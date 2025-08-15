@@ -2,7 +2,7 @@
 
 # Create databases if they do not exist
 set -eu
-trap 'echo "Error: Script failed at line $LINENO." >&2; exit 2' ERR
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "Error: Script failed with exit code $rc." >&2; fi' EXIT
 
 # POSIX-compliant required environment variable check
 REQUIRED_VARS="PG_DATABASES PG_HOST POSTGRES_USER PGPASSWORD"
