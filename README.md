@@ -52,6 +52,22 @@ You can use Docker Compose profiles to selectively start only the services you n
 docker compose --profile db --profile migrations --profile identity --profile users up
 ```
 
+** Simplified Execution **
+
+The services such as `identity` and `users` build upon the `migrations` and `db` profiles. The following command is equivalent to the command above and will launch all the services required to run the `identity` and `users` services.
+
+```bash
+docker compose --profile identity --profile users up
+```
+
+** Running all profiles **
+
+The following command will launch all profiles.
+
+```bash
+docker compose --profile "*" up
+```
+
 **Common profiles:**
 
 - `db`: Database services (e.g., PostgreSQL, Redis)

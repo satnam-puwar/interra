@@ -46,7 +46,6 @@
         "ms-azuretools.vscode-containers",
         "ms-azuretools.vscode-docker",
         "ms-ossdata.vscode-pgsql",
-        "ms-vscode.vscode-typescript-next",
         "redhat.vscode-yaml",
         "vitest.explorer"
       ],
