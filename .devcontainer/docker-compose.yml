@@ -1,13 +1,12 @@
 services:
-
   # VS Code devcontainer (your shell/tools live here)
   workspace:
     image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
-    working_dir: /workspaces/project-horizon
+    working_dir: /workspaces/horizon-platform
     user: node
     command: sleep infinity
     volumes:
-      - ./:/workspaces/project-horizon:cached
+      - ./:/workspaces/horizon-platform:cached
       # Optional: speed up pnpm
       - pnpm-store:/home/node/.local/share/pnpm/store
     networks:

@@ -9,7 +9,7 @@ networks:
 
 services:
   dev-pg-1:
-    container_name: project-horizon-dev-pg-1
+    container_name: horizon-platform-dev-pg-1
     image: postgres:15-alpine
     profiles: ["db", "migrations", "users", "identity"]
     restart: unless-stopped
@@ -32,7 +32,7 @@ services:
   # runs a script to create databases in the specified pg server
   # required before migrations can be executed
   dev-pg-1-create-databases:
-    container_name: project-horizon-dev-pg-1-create-databases
+    container_name: horizon-platform-dev-pg-1-create-databases
     image: postgres:15-alpine
     profiles: ["migrations", "identity", "users"]
     depends_on:
@@ -44,37 +44,15 @@ services:
       PG_HOST: dev-pg-1
       # Controls which datbases will be created if they do not exist
       PG_DATABASES: identity,public_users
-    entrypoint: >
-      /bin/bash -lc '
-        set -e
-
-        required=(PG_DATABASES PG_HOST POSTGRES_USER)
-        for var in "$${required[@]}"; do
-          if [[ -z "$${!var}" ]]; then
-            echo "Error: Environment variable $$var is not set." >&2
-            exit 1
-          fi
-        done
-
-        IFS=',' read -ra DBS <<< "$$PG_DATABASES"
-        for PG_DATABASE in "$${DBS[@]}"; do
-          PG_DATABASE=$$(echo "$$PG_DATABASE" | xargs) # trim whitespace
-          echo "Checking for database \"$$PG_DATABASE\" on $$PG_HOST..."
-           if psql -h "$$PG_HOST" -U "$$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '\''$$PG_DATABASE'\''" | grep -q 1; then
-            echo "Database $$PG_DATABASE already exists."
-          else
-            echo "Creating database $$PG_DATABASE..."
-            psql -h "$$PG_HOST" -U "$$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$$PG_DATABASE\""
-            echo "Created."
-          fi
-        done
-      '
+    volumes:
+      - ${HOST_PROJECT_PATH:-.}/scripts/create-databases.sh:/scripts/create-databases.sh
+    entrypoint: ["/bin/bash", "/scripts/create-databases.sh"]
     restart: "no"
     networks:
       - horizon
 
   dev-redis-1:
-    container_name: project-horizon-dev-redis-1
+    container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
     profiles: ["db", "users"]
     restart: unless-stopped
@@ -88,7 +66,7 @@ services:
       - horizon
 
   identity-svc-migrate:
-    container_name: project-horizon-identity-svc-migrate
+    container_name: horizon-platform-identity-svc-migrate
     image: flyway/flyway:latest-alpine
     profiles: ["identity", "migrations"]
     command: >
@@ -99,7 +77,7 @@ services:
       -schemas=identity
       migrate
     volumes:
-      - ./services/identity-svc/infrastructure/database/migrations:/flyway/sql
+      - ${HOST_PROJECT_PATH:-.}/services/identity-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:
@@ -109,7 +87,7 @@ services:
         condition: service_completed_successfully
 
   identity-svc-api:
-    container_name: project-horizon-identity-svc-api
+    container_name: horizon-platform-identity-svc-api
     image: node:22-alpine
     profiles: ["identity"]
     working_dir: /app
@@ -132,7 +110,7 @@ services:
       pnpm serve:identity-svc
       "
     volumes:
-      - ./:/app
+      - ${HOST_PROJECT_PATH:-.}:/app:cached
       - pnpm-store:/root/.local/share/pnpm/store
     networks:
       - horizon
@@ -143,7 +121,7 @@ services:
         condition: service_completed_successfully
 
   public-users-svc-migrate:
-    container_name: project-horizon-public-users-svc-migrate
+    container_name: horizon-platform-public-users-svc-migrate
     image: flyway/flyway:latest-alpine
     profiles: ["users", "migrations"]
     command: >
@@ -154,7 +132,7 @@ services:
       -schemas=public_users
       migrate
     volumes:
-      - ./services/public-users/infrastructure/database/migrations:/flyway/sql
+      - ${HOST_PROJECT_PATH:-.}/services/public-users/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
     depends_on:
@@ -164,7 +142,7 @@ services:
         condition: service_completed_successfully
 
   public-users-svc-api:
-    container_name: project-horizon-public-users-svc-api
+    container_name: horizon-platform-public-users-svc-api
     image: node:22-alpine
     profiles: ["users"]
     working_dir: /app
@@ -183,7 +161,7 @@ services:
       pnpm serve:public-users
       "
     volumes:
-      - ./:/app:cached
+      - ${HOST_PROJECT_PATH:-.}:/app:cached
       - pnpm-store:/root/.local/share/pnpm/store
     networks:
       - horizon
