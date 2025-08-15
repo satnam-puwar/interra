@@ -46,7 +46,7 @@ services:
       PG_DATABASES: identity,public_users
     volumes:
       - ${HOST_PROJECT_PATH:-.}/scripts/create-databases.sh:/scripts/create-databases.sh
-    entrypoint: ["/bin/bash", "/scripts/create-databases.sh"]
+    entrypoint: ["/bin/sh", "/scripts/create-databases.sh"]
     restart: "no"
     networks:
       - horizon
