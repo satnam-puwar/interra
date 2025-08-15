@@ -7,7 +7,7 @@ trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "Error: Script failed with exit code 
 # POSIX-compliant required environment variable check
 REQUIRED_VARS="PG_DATABASES PG_HOST POSTGRES_USER PGPASSWORD"
 for var in $REQUIRED_VARS; do
-    value=$(eval "printf '%s' \"\${$var}\"")
+    value=$(eval "printf '%s' \"\${$var-}\"")
     if [ -z "$value" ]; then
         echo "Error: Environment variable $var is not set." >&2
         exit 1
