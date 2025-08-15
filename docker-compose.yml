@@ -93,7 +93,7 @@ services:
     working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
-      NODE_OPTIONS: --enable-source-maps --inspect=0.0.0.0:9229
+      NODE_OPTIONS: --enable-source-maps
       # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
       NODE_ENV: development
     env_file:
@@ -147,7 +147,7 @@ services:
     profiles: ["users"]
     working_dir: /app
     environment:
-      NODE_OPTIONS: --enable-source-maps --inspect=0.0.0.0:9230
+      NODE_OPTIONS: --enable-source-maps
       NODE_ENV: development
       REDIS_URL: redis://dev-redis-1:6379
     ports:
