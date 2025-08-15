@@ -88,7 +88,7 @@ pnpm install
 
 - **Start all services and database:**
   ```bash
-  docker-compose --profile db --profile migrations --profile users --profile identity up
+  docker compose --profile db --profile migrations --profile users --profile identity up
   ```
 - **Start core service locally (with DB already running):**
   ```bash

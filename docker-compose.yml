@@ -11,7 +11,7 @@ services:
   dev-pg-1:
     container_name: project-horizon-dev-pg-1
     image: postgres:15-alpine
-    profiles: ["db"]
+    profiles: ["db", "migrations", "users", "identity"]
     restart: unless-stopped
     ports:
       - 5433:5432
@@ -31,11 +31,15 @@ services:
 
   dev-redis-1:
     container_name: project-horizon-dev-redis-1
-    image: redis:latest
-    profiles: ["db"]
+    image: redis:7-alpine
+    profiles: ["db", "users"]
     restart: unless-stopped
     ports:
       - 6379:6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 1s
     networks:
       - horizon
 
@@ -51,9 +55,30 @@ services:
       PGPASSWORD: local-dev
       PG_HOST: dev-pg-1
       PG_DATABASE: identity
-    volumes:
-      - ./scripts/create-database.sh:/scripts/create-database.sh
-    entrypoint: ["/bin/bash", "/scripts/create-database.sh"]
+    entrypoint: >
+      /bin/bash -lc '
+        set -e
+
+        required=(PG_DATABASE PG_HOST POSTGRES_USER)
+        for var in "$${required[@]}"; do
+          if [[ -z "$${!var}" ]]; then
+            echo "Error: Environment variable $$var is not set." >&2
+            exit 1
+          fi
+        done
+
+        echo "Checking for database \"$$PG_DATABASE\" on $$PG_HOST..."
+        if psql -h "$$PG_HOST" -U "$$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '\''$$PG_DATABASE'\''" | grep -q 1; then
+          echo "Database $$PG_DATABASE already exists."
+        else
+          echo "Creating database $$PG_DATABASE..."
+          psql -h "$$PG_HOST" -U "$$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$$PG_DATABASE\""
+          echo "Created."
+        fi
+
+        # hand off to the original command (from compose `command:` or the image CMD)
+        exec "$$@"
+      '
     restart: "no"
     networks:
       - horizon
@@ -125,9 +150,30 @@ services:
       PGPASSWORD: local-dev
       PG_HOST: dev-pg-1
       PG_DATABASE: public_users
-    volumes:
-      - ./scripts/create-database.sh:/scripts/create-database.sh
-    entrypoint: ["/bin/bash", "/scripts/create-database.sh"]
+    entrypoint: >
+      /bin/bash -lc '
+        set -e
+
+        required=(PG_DATABASE PG_HOST POSTGRES_USER)
+        for var in "$${required[@]}"; do
+          if [[ -z "$${!var}" ]]; then
+            echo "Error: Environment variable $$var is not set." >&2
+            exit 1
+          fi
+        done
+
+        echo "Checking for database \"$$PG_DATABASE\" on $$PG_HOST..."
+        if psql -h "$$PG_HOST" -U "$$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '\''$$PG_DATABASE'\''" | grep -q 1; then
+          echo "Database $$PG_DATABASE already exists."
+        else
+          echo "Creating database $$PG_DATABASE..."
+          psql -h "$$PG_HOST" -U "$$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$$PG_DATABASE\""
+          echo "Created."
+        fi
+
+        # hand off to the original command (from compose `command:` or the image CMD)
+        exec "$$@"
+      '
     restart: "no"
     networks:
       - horizon
@@ -137,9 +183,9 @@ services:
     image: flyway/flyway:latest-alpine
     profiles: ["users", "migrations"]
     command: >
-      -locations=filesystem:/flyway/sql 
-      -url=jdbc:postgresql://dev-pg-1:5432/public_users 
-      -user=local-admin 
+      -locations=filesystem:/flyway/sql
+      -url=jdbc:postgresql://dev-pg-1:5432/public_users
+      -user=local-admin
       -password=local-dev
       -schemas=public_users
       migrate
