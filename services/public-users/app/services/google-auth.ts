@@ -6,17 +6,22 @@ import { OAuth2Client } from 'google-auth-library';
  * A service to handle REAL Google token verification using the official library.
  */
 export class GoogleAuthService implements IGoogleAuthService {
-  private readonly client: OAuth2Client;
+  private client: OAuth2Client;
   private readonly clientId: string;
 
   constructor() {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientId = process.env['GOOGLE-CLIENT-ID'];
     // FIX: More explicit check for environment variable
     if (clientId == null || clientId === '') {
-      throw new Error("GOOGLE_CLIENT_ID environment variable is not set.");
+      throw new Error("GOOGLE-CLIENT-ID environment variable is not set.");
     }
     this.clientId = clientId;
     this.client = new OAuth2Client(this.clientId);
+  }
+
+  // Test helper to replace the OAuth2 client in unit tests
+  public setClientForTest(client: OAuth2Client): void {
+    this.client = client;
   }
 
   public async verifyToken(token: string): Promise<GoogleUserProfile> {

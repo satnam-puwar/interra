@@ -7,7 +7,7 @@ export class RedisCacheService implements CacheService {
 
   constructor(redisUrl?: string) {
     this.client = createClient({
-      url: redisUrl ?? process.env.REDIS_URL ?? 'redis://localhost:6379'
+      url: redisUrl ?? process.env['REDIS-URL'] ?? 'redis://localhost:6379'
     });
   }
 

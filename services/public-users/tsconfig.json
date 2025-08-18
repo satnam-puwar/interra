@@ -1,23 +1,26 @@
 {
-    "extends": "../../tsconfig.json",
-    "compilerOptions": {
-      "composite": true,
-      "baseUrl": ".",
-      "paths": {
-        "@domain/*": [
-          "domain/*"
-        ],
-        "@app/*": [
-          "app/*"
-        ],
-        "@infrastructure/*": [
-          "infrastructure/*"
-        ],
-      }
-    },
-    "include": [
-      ".",
-       "**/*",
-    "../../lib/**/*"
-    ]
-  }
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "baseUrl": ".",
+    "outDir": "dist",
+    "paths": {
+      "@domain/*": [
+        "domain/*"
+      ],
+      "@app/*": [
+        "app/*"
+      ],
+      "@infrastructure/*": [
+        "infrastructure/*"
+      ]
+    }
+  },
+  "include": [
+    "."
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

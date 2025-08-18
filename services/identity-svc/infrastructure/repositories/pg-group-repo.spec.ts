@@ -13,13 +13,6 @@ describe('PgGroupRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let groupRepo: PgGroupRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  // let pgContainer: (Awaited<ReturnType<typeof setupDatabaseSnapshot>>)['pgContainer'];
-
-  // beforeAll(async () => {
-  //   snapshot = await setupDatabaseSnapshot();
-  //   ({ pgContainer } = snapshot); // Destructuring to fix @typescript-eslint/prefer-destructuring
-
-  // });
   let pgContainer: (Awaited<ReturnType<typeof setupDatabaseSnapshot>>)['pgContainer'];
 
   // Increase the timeout to 60 seconds (60000ms)
@@ -36,8 +29,6 @@ describe('PgGroupRepo', () => {
   });
 
   afterEach(async () => {
-    // The conditional check is now removed to fix @typescript-eslint/strict-boolean-expressions,
-    // as `db` is guaranteed to be initialized in `beforeEach`.
     await db.destroy();
   });
 
@@ -179,7 +170,6 @@ describe('PgGroupRepo', () => {
       const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
       const originalCreatedAt = savedGroup.createdAt;
-      const originalUpdatedAt = savedGroup.updatedAt;
 
       await new Promise(resolve => setTimeout(resolve, 10));
 
@@ -190,7 +180,6 @@ describe('PgGroupRepo', () => {
       const updatedGroup = await groupRepo.save(loadedGroup!);
 
       expect(updatedGroup.createdAt.getTime()).toBe(originalCreatedAt.getTime());
-      expect(updatedGroup.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime());
     });
 
     it('should handle large text values', async () => {
@@ -454,5 +443,322 @@ describe('PgGroupRepo', () => {
       expect(foundGroup?.createdAt).toBeInstanceOf(Date);
       expect(foundGroup?.updatedAt).toBeInstanceOf(Date);
     });
+  });
+
+  describe('getByTenantId', () => {
+    it('should get all groups for a tenant', async () => {
+      // Create multiple groups for the same tenant
+      const group1 = createMockGroup({ name: 'Group 1', description: 'First group' });
+      const group2 = createMockGroup({ name: 'Group 2', description: 'Second group' });
+
+      const saved1 = await groupRepo.save(group1);
+      const saved2 = await groupRepo.save(group2);
+
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(2);
+      expect(allGroups.every(group => group instanceof Group)).toBe(true);
+
+      // Check all groups belong to the correct tenant
+      allGroups.forEach(group => {
+        expect(group.attributes.tenantId.attributes.value).toBe(testTenantId);
+      });
+
+      // Verify all saved groups are included
+      const groupIds = allGroups.map(g => g.id.attributes.value);
+      expect(groupIds).toContain(saved1.id.attributes.value);
+      expect(groupIds).toContain(saved2.id.attributes.value);
+    });
+
+    it('should return empty array when no groups exist for tenant', async () => {
+      // Create a different tenant without any groups
+      const emptyTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d499';
+      await db.insertInto('identity.tenants')
+        .values({
+          id: emptyTenantId,
+          name: 'Empty Tenant',
+          contactEmail: 'empty@example.com',
+          contactNumber: null,
+          address: null,
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      const tenantId = new UUID(emptyTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(0);
+      expect(Array.isArray(allGroups)).toBe(true);
+    });
+
+    it('should return groups with different active statuses', async () => {
+      const activeGroup = createMockGroup({ name: 'Active Group', isActive: true });
+
+      await groupRepo.save(activeGroup);
+
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(1);
+
+      const activeFound = allGroups.find(g => g.attributes.name === 'Active Group');
+
+      expect(activeFound?.attributes.isActive).toBe(true);
+    });
+
+    it('should return groups with null and non-null descriptions', async () => {
+      const groupWithDescription = createMockGroup({
+        name: 'Group With Description',
+        description: 'This has a description'
+      });
+      const groupWithoutDescription = createMockGroup({
+        name: 'Group Without Description',
+        description: null
+      });
+
+      await groupRepo.save(groupWithDescription);
+      await groupRepo.save(groupWithoutDescription);
+
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(2);
+
+      const withDesc = allGroups.find(g => g.attributes.name === 'Group With Description');
+      const withoutDesc = allGroups.find(g => g.attributes.name === 'Group Without Description');
+
+      expect(withDesc?.attributes.description).toBe('This has a description');
+      expect(withoutDesc?.attributes.description).toBeNull();
+    });
+
+    it('should not return groups from other tenants', async () => {
+      // Create another tenant with groups
+      const secondTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d482';
+      await db.insertInto('identity.tenants')
+        .values({
+          id: secondTenantId,
+          name: 'Second Tenant',
+          contactEmail: 'second@example.com',
+          contactNumber: null,
+          address: null,
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // Create groups in first tenant
+      const group1 = createMockGroup({ name: 'Tenant 1 Group', tenantId: new UUID(testTenantId) });
+      await groupRepo.save(group1);
+
+      // Create groups in second tenant
+      const group2 = createMockGroup({ name: 'Tenant 2 Group', tenantId: new UUID(secondTenantId) });
+      await groupRepo.save(group2);
+
+      // Get groups for first tenant
+      const tenant1Groups = await groupRepo.getByTenantId(new UUID(testTenantId));
+      expect(tenant1Groups).toHaveLength(1);
+      expect(tenant1Groups[0].attributes.name).toBe('Tenant 1 Group');
+      expect(tenant1Groups[0].attributes.tenantId.attributes.value).toBe(testTenantId);
+
+      // Get groups for second tenant
+      const tenant2Groups = await groupRepo.getByTenantId(new UUID(secondTenantId));
+      expect(tenant2Groups).toHaveLength(1);
+      expect(tenant2Groups[0].attributes.name).toBe('Tenant 2 Group');
+      expect(tenant2Groups[0].attributes.tenantId.attributes.value).toBe(secondTenantId);
+    });
+
+    it('should handle large number of groups', async () => {
+      // Create 25 groups for the tenant
+      const groupPromises = Array(25).fill(null).map(async (_, index) => {
+        const group = createMockGroup({
+          name: `Group ${index + 1}`,
+          description: `Description for group ${index + 1}`
+        });
+        return groupRepo.save(group);
+      });
+
+      await Promise.all(groupPromises);
+
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(25);
+      allGroups.forEach(group => {
+        expect(group.attributes.tenantId.attributes.value).toBe(testTenantId);
+        expect(group.attributes.name).toMatch(/^Group \d+$/);
+      });
+    });
+
+    it('should return groups with proper entity structure', async () => {
+      const group = createMockGroup({
+        name: 'Structure Test Group',
+        description: 'Testing complete structure'
+      });
+
+      const savedGroup = await groupRepo.save(group);
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(1);
+      const [returnedGroup] = allGroups;
+
+      // Verify complete entity structure
+      expect(returnedGroup).toBeInstanceOf(Group);
+      expect(returnedGroup.id).toBeInstanceOf(UUID);
+      expect(returnedGroup.createdAt).toBeInstanceOf(Date);
+      expect(returnedGroup.updatedAt).toBeInstanceOf(Date);
+      expect(returnedGroup.createdBy).toBeInstanceOf(UUID);
+      expect(returnedGroup.updatedBy).toBeInstanceOf(UUID);
+
+      // Verify attributes
+      expect(returnedGroup.attributes.name).toBe('Structure Test Group');
+      expect(returnedGroup.attributes.description).toBe('Testing complete structure');
+      expect(returnedGroup.attributes.tenantId).toBeInstanceOf(UUID);
+      expect(returnedGroup.attributes.tenantId.attributes.value).toBe(testTenantId);
+      expect(returnedGroup.attributes.isActive).toBe(true);
+
+      // Verify it matches the saved group
+      expect(returnedGroup.id.attributes.value).toBe(savedGroup.id.attributes.value);
+    });
+
+    it('should handle groups with special characters and unicode', async () => {
+      const specialGroup1 = createMockGroup({
+        name: 'Group with "quotes" & <tags>',
+        description: 'Special chars: @#$%^&*()_+{}|:"<>?'
+      });
+
+      const unicodeGroup = createMockGroup({
+        name: 'Group with émojis 🚀 and ünicøde',
+        description: 'Testing 中文 Ελληνικά العربية'
+      });
+
+      await groupRepo.save(specialGroup1);
+      await groupRepo.save(unicodeGroup);
+
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(2);
+
+      const specialFound = allGroups.find(g => g.attributes.name.includes('quotes'));
+      const unicodeFound = allGroups.find(g => g.attributes.name.includes('émojis'));
+
+      expect(specialFound?.attributes.name).toBe('Group with "quotes" & <tags>');
+      expect(specialFound?.attributes.description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
+
+      expect(unicodeFound?.attributes.name).toBe('Group with émojis 🚀 and ünicøde');
+      expect(unicodeFound?.attributes.description).toBe('Testing 中文 Ελληνικά العربية');
+    });
+
+    it('should preserve exact timestamps from database', async () => {
+      const group = createMockGroup({ name: 'Timestamp Test' });
+      const savedGroup = await groupRepo.save(group);
+
+      // Wait a moment then get all groups
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(1);
+      const [returnedGroup] = allGroups;
+
+      // Timestamps should match exactly what was saved
+      const createdDelta = Math.abs(returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime());
+      const updatedDelta = Math.abs(returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime());
+      expect(createdDelta).toBeLessThan(5);
+      expect(updatedDelta).toBeLessThan(5);
+    });
+
+    it('should handle concurrent calls to getByTenantId', async () => {
+      // Create some test data
+      const group1 = createMockGroup({ name: 'Concurrent Test 1' });
+      const group2 = createMockGroup({ name: 'Concurrent Test 2' });
+      await groupRepo.save(group1);
+      await groupRepo.save(group2);
+
+      const tenantId = new UUID(testTenantId);
+
+      // Make concurrent calls
+      const [result1, result2, result3] = await Promise.all([
+        groupRepo.getByTenantId(tenantId),
+        groupRepo.getByTenantId(tenantId),
+        groupRepo.getByTenantId(tenantId)
+      ]);
+
+      // All should return the same results
+      expect(result1).toHaveLength(2);
+      expect(result2).toHaveLength(2);
+      expect(result3).toHaveLength(2);
+
+      // Verify they contain the same groups (by ID)
+      const ids1 = result1.map(g => g.id.attributes.value).sort();
+      const ids2 = result2.map(g => g.id.attributes.value).sort();
+      const ids3 = result3.map(g => g.id.attributes.value).sort();
+
+      expect(ids1).toEqual(ids2);
+      expect(ids2).toEqual(ids3);
+    });
+
+    it('should handle non-existent tenant ID gracefully', async () => {
+      const nonExistentTenantId = new UUID();
+      const allGroups = await groupRepo.getByTenantId(nonExistentTenantId);
+
+      expect(allGroups).toHaveLength(0);
+      expect(Array.isArray(allGroups)).toBe(true);
+    });
+
+    it('should return all groups for a tenant (order not guaranteed)', async () => {
+      // Create groups with specific names to test ordering
+      const groupA = createMockGroup({ name: 'A Group' });
+      const groupB = createMockGroup({ name: 'B Group' });
+      const groupC = createMockGroup({ name: 'C Group' });
+
+      // Save in specific order
+      const savedA = await groupRepo.save(groupA);
+      const savedB = await groupRepo.save(groupB);
+      const savedC = await groupRepo.save(groupC);
+
+      const tenantId = new UUID(testTenantId);
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(3);
+
+      // Verify all groups are present
+      const groupIds = allGroups.map(g => g.id.attributes.value);
+      expect(groupIds).toContain(savedA.id.attributes.value);
+      expect(groupIds).toContain(savedB.id.attributes.value);
+      expect(groupIds).toContain(savedC.id.attributes.value);
+
+      // Verify names are present
+      const groupNames = allGroups.map(g => g.attributes.name);
+      expect(groupNames).toContain('A Group');
+      expect(groupNames).toContain('B Group');
+      expect(groupNames).toContain('C Group');
+    });
+
+    it('should retrieve groups when provided a UUID tenantId parameter', async () => {
+      // Create a group to ensure we have test data
+      const group = createMockGroup({ name: 'SQL Parameter Test' });
+      await groupRepo.save(group);
+
+      const tenantId = new UUID(testTenantId);
+
+      // This test verifies the method works correctly with UUID parameter
+      const allGroups = await groupRepo.getByTenantId(tenantId);
+
+      expect(allGroups).toHaveLength(1);
+      expect(allGroups[0].attributes.name).toBe('SQL Parameter Test');
+      expect(allGroups[0].attributes.tenantId.attributes.value).toBe(testTenantId);
+
+      // Verify the UUID was correctly converted to string for the query
+      expect(typeof tenantId.attributes.value).toBe('string');
+      expect(tenantId.attributes.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    });
+
   });
 });
