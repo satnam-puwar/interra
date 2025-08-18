@@ -13,6 +13,8 @@ CREATE INDEX idx_user_group_created_by ON "identity"."user_groups" (created_by);
 CREATE INDEX idx_user_group_updated_by ON "identity"."user_groups" (updated_by);
 CREATE INDEX idx_user_group_created_at ON "identity"."user_groups" (created_at);
 CREATE INDEX idx_user_group_updated_at ON "identity"."user_groups" (updated_at);
+CREATE INDEX idx_user_groups_user_id ON "identity"."user_groups" (user_id);
+CREATE INDEX idx_user_groups_group_id ON "identity"."user_groups" (group_id);
 
 CREATE OR REPLACE FUNCTION "identity".trigger_user_groups_updated_at()
 RETURNS TRIGGER AS $$

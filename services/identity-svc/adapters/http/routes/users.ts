@@ -265,7 +265,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }, async (req, reply) => {
     const { id } = req.params;
     const user = await userService.getUserById(id);
-    if (user === null) throw new NotFoundError(`Tenant with ID ${id} not found`);
+    if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
     return reply.status(200).send(transformUserToDTO(user));
   });
 

@@ -136,7 +136,6 @@ export class UserService implements IUserService {
       const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
 
-      console.log("groupResults", groupResults);
 
       // Check for missing groups
       const missingGroupIds: string[] = [];
@@ -147,7 +146,6 @@ export class UserService implements IUserService {
           groups.push(group);
         }
       });
-      console.log("missingGroupIds", missingGroupIds);
       if (missingGroupIds.length > 0) {
         throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
       }
@@ -177,10 +175,13 @@ export class UserService implements IUserService {
       }
     }
 
-    if (groups.length > 0) {
+    if (groups.length != undefined) {
       existingUser.setGroups(groups);
     }
-    console.log("======================>", existingUser);
+
+    if (roles.length != undefined) {
+      existingUser.setRoles(roles);
+    }
     // let data = {}
     return this.userRepo.save(existingUser);
   }

@@ -24,6 +24,16 @@ export class User extends Entity<UserAttributes> {
   private _groups: Group[] = [];
 
   private static readonly EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+  private static readonly PHONE_REGEX = /^\+?[0-9().\-\s]{6,20}$/;
+
+  private static validatePhoneNumber(phoneNumber: string): void {
+    if (!phoneNumber || phoneNumber.trim().length === 0) {
+      throw new BadValueError('Phone number cannot be empty');
+    }
+    if (!this.PHONE_REGEX.test(phoneNumber)) {
+      throw new BadValueError('Invalid phone number format');
+    }
+  }
 
   private static validateEmail(email: string): void {
 
@@ -93,6 +103,7 @@ export class User extends Entity<UserAttributes> {
   ): User {
     // Domain validation logic here
     this.validateEmail(attributes.email);
+    this.validatePhoneNumber(attributes.phoneNumber);
 
     if (attributes.firstName.trim().length === 0) {
       throw new BadValueError('First name cannot be empty');
@@ -191,10 +202,18 @@ export class User extends Entity<UserAttributes> {
   }
 
   updateName(firstName: string, middleName: string | null, lastName: string, phoneNumber: string, actorId: UUID): void {
-    this.attributes.firstName = firstName;
-    this.attributes.middleName = middleName;
-    this.attributes.lastName = lastName;
-    this.attributes.phoneNumber = phoneNumber;
+    const fn = firstName?.trim() ?? '';
+    const ln = lastName?.trim() ?? '';
+    const mn = middleName != null ? middleName.trim() : null;
+    if (fn.length === 0 || ln.length === 0) {
+      throw new BadValueError('First or last name cannot be empty');
+    }
+
+    User.validatePhoneNumber(phoneNumber);
+    this.attributes.firstName = fn;
+    this.attributes.middleName = mn;
+    this.attributes.lastName = ln;
+    this.attributes.phoneNumber = phoneNumber.trim();
     this.touch(actorId);
   }
 }
