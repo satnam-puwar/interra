@@ -80,7 +80,8 @@ jobs:
       - name: list debug 
         run: | 
          ls -la
-         echo ${TAG}
+         echo "Tag is: ${{ needs.build-public.outputs.image_tag }}"
+
 
       - name: Update image with sed
         run: |
