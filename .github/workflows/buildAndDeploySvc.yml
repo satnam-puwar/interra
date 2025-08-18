@@ -60,7 +60,7 @@ jobs:
     needs: build-public
     runs-on: ubuntu-latest
     env:
-      DEPLOY_REPO_PUBLIC: intterra-io/horizon-k8s
+      DEPLOY_REPO_PUBLIC: intterra-io/public-k8s
       DEPLOY_BRANCH_PUBLIC: dev
       SERVICE_NAME: public-users
       AKS_SERVICE_NAME: public-users-service
