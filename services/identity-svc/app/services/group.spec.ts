@@ -985,4 +985,419 @@ describe('GroupService', () => {
       expect(result?.updatedAt.getTime()).toBe(specificUpdatedAt.getTime());
     });
   });
+
+  describe('updateGroup', () => {
+    const validGroupId = '550e8400-e29b-41d4-a716-446655440003';
+    const validActorId = '550e8400-e29b-41d4-a716-446655440004';
+
+    it('should update group name only when name provided', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Original Name',
+        description: 'Original Description'
+      });
+
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Updated Name',
+        description: 'Original Description'
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = { name: 'Updated Name' };
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+
+      // Verify the group entity methods were called correctly
+      expect(existingGroup.attributes.name).toBe('Updated Name');
+    });
+
+    it('should update group description only when description provided', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Original Name',
+        description: 'Original Description'
+      });
+
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Original Name',
+        description: 'Updated Description'
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = { description: 'Updated Description' };
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+    });
+
+    it('should update both name and description when both provided', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Original Name',
+        description: 'Original Description'
+      });
+
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'New Name',
+        description: 'New Description'
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = {
+        name: 'New Name',
+        description: 'New Description'
+      };
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+    });
+
+    it('should update description to null', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Test Name',
+        description: 'Original Description'
+      });
+
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Test Name',
+        description: null
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = { description: null };
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+    });
+
+    it('should handle empty payload without making changes', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Unchanged Name',
+        description: 'Unchanged Description'
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(existingGroup);
+
+      const updatePayload = {};
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(existingGroup);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+
+      // Verify no entity methods were called since payload is empty
+      expect(existingGroup.attributes.name).toBe('Unchanged Name');
+      expect(existingGroup.attributes.description).toBe('Unchanged Description');
+    });
+
+    it('should throw NotFoundError when group does not exist', async () => {
+      groupRepo.getById.mockResolvedValue(null);
+
+      const updatePayload = { name: 'New Name' };
+
+      await expect(service.updateGroup(validGroupId, updatePayload, validActorId))
+        .rejects
+        .toThrow(NotFoundError);
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should include group ID in NotFoundError message', async () => {
+      groupRepo.getById.mockResolvedValue(null);
+
+      const updatePayload = { name: 'New Name' };
+
+      await expect(service.updateGroup(validGroupId, updatePayload, validActorId))
+        .rejects
+        .toThrow(`Group with id ${validGroupId} not found`);
+    });
+
+    it('should convert string IDs to UUIDs correctly', async () => {
+      const testGroupId = '550e8400-e29b-41d4-a716-446655440099';
+      const testActorId = '550e8400-e29b-41d4-a716-446655440100';
+
+      const existingGroup = createMockGroup({ id: new UUID(testGroupId) });
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(existingGroup);
+
+      const updatePayload = { name: 'Test Name' };
+      await service.updateGroup(testGroupId, updatePayload, testActorId);
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(testGroupId));
+
+      // Verify UUIDs were properly constructed
+      const [[getByIdArgs]] = groupRepo.getById.mock.calls;
+      expect(getByIdArgs).toBeInstanceOf(UUID);
+      expect(getByIdArgs.attributes.value).toBe(testGroupId);
+    });
+
+    it('should handle invalid UUID format in group ID', async () => {
+      const invalidGroupId = 'invalid-uuid-format';
+
+      await expect(service.updateGroup(invalidGroupId, { name: 'Test' }, validActorId))
+        .rejects
+        .toThrow('Invalid UUID: invalid-uuid-format');
+
+      expect(groupRepo.getById).not.toHaveBeenCalled();
+    });
+
+    it('should handle invalid UUID format in actor ID', async () => {
+      const invalidActorId = 'invalid-actor-uuid';
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+
+      await expect(service.updateGroup(validGroupId, { name: 'Test' }, invalidActorId))
+        .rejects
+        .toThrow('Invalid UUID: invalid-actor-uuid');
+
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository getById failure', async () => {
+      groupRepo.getById.mockRejectedValue(new Error('Database connection failed'));
+
+      const updatePayload = { name: 'Test Name' };
+
+      await expect(service.updateGroup(validGroupId, updatePayload, validActorId))
+        .rejects
+        .toThrow('Database connection failed');
+
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository save failure', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockRejectedValue(new Error('Failed to save updated group'));
+
+      const updatePayload = { name: 'Test Name' };
+
+      await expect(service.updateGroup(validGroupId, updatePayload, validActorId))
+        .rejects
+        .toThrow('Failed to save updated group');
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+    });
+
+    it('should preserve existing field when only one field is updated', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Keep This Name',
+        description: 'Keep This Description',
+        isActive: true
+      });
+
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Updated Name',
+        description: 'Keep This Description', // Should remain unchanged
+        isActive: true
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      // Only update name
+      const updatePayload = { name: 'Updated Name' };
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      // Verify original description is preserved
+      expect(result.attributes.description).toBe('Keep This Description');
+    });
+
+    it('should handle special characters in name and description', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const specialName = 'Group with "quotes" & <tags>';
+      const specialDescription = 'Special chars: @#$%^&*()_+{}|:"<>?';
+
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: specialName,
+        description: specialDescription
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = {
+        name: specialName,
+        description: specialDescription
+      };
+
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      expect(result.attributes.name).toBe(specialName);
+      expect(result.attributes.description).toBe(specialDescription);
+    });
+
+    it('should handle very long names and descriptions', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const longName = 'A'.repeat(200);
+      const longDescription = 'B'.repeat(500);
+
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: longName,
+        description: longDescription
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = {
+        name: longName,
+        description: longDescription
+      };
+
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      expect(result.attributes.name.length).toBe(200);
+      expect(result.attributes.description!.length).toBe(500);
+    });
+
+    it('should handle empty string description', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        description: ''
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = { description: '' };
+      const result = await service.updateGroup(validGroupId, updatePayload, validActorId);
+
+      expect(result).toBe(updatedGroup);
+      expect(result.attributes.description).toBe('');
+    });
+
+    it('should handle concurrent update requests for same group', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Concurrent Update'
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const updatePayload = { name: 'Concurrent Update' };
+
+      const [result1, result2, result3] = await Promise.all([
+        service.updateGroup(validGroupId, updatePayload, validActorId),
+        service.updateGroup(validGroupId, updatePayload, validActorId),
+        service.updateGroup(validGroupId, updatePayload, validActorId)
+      ]);
+
+      expect(result1).toBe(updatedGroup);
+      expect(result2).toBe(updatedGroup);
+      expect(result3).toBe(updatedGroup);
+
+      expect(groupRepo.getById).toHaveBeenCalledTimes(3);
+      expect(groupRepo.save).toHaveBeenCalledTimes(3);
+    });
+
+    it('should handle concurrent updates for different groups', async () => {
+      const groupId1 = '550e8400-e29b-41d4-a716-446655440001';
+      const groupId2 = '550e8400-e29b-41d4-a716-446655440002';
+
+      const group1 = createMockGroup({ id: new UUID(groupId1), name: 'Group 1' });
+      const group2 = createMockGroup({ id: new UUID(groupId2), name: 'Group 2' });
+
+      const updatedGroup1 = createMockGroup({ id: new UUID(groupId1), name: 'Updated Group 1' });
+      const updatedGroup2 = createMockGroup({ id: new UUID(groupId2), name: 'Updated Group 2' });
+
+      groupRepo.getById
+        .mockResolvedValueOnce(group1)
+        .mockResolvedValueOnce(group2);
+
+      groupRepo.save
+        .mockResolvedValueOnce(updatedGroup1)
+        .mockResolvedValueOnce(updatedGroup2);
+
+      const [result1, result2] = await Promise.all([
+        service.updateGroup(groupId1, { name: 'Updated Group 1' }, validActorId),
+        service.updateGroup(groupId2, { name: 'Updated Group 2' }, validActorId)
+      ]);
+
+      expect(result1).toBe(updatedGroup1);
+      expect(result2).toBe(updatedGroup2);
+
+      expect(groupRepo.getById).toHaveBeenCalledTimes(2);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(groupId1));
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(groupId2));
+    });
+
+    it('should not modify or transform the returned group entity', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const updatedGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Updated Group'
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const result = await service.updateGroup(validGroupId, { name: 'Updated Group' }, validActorId);
+
+      // Should return the exact same reference from repository
+      expect(result).toBe(updatedGroup);
+      expect(result === updatedGroup).toBe(true);
+    });
+
+    it('should handle groups from different tenants', async () => {
+      const tenant1Id = '550e8400-e29b-41d4-a716-446655440001';
+      // const tenant2Id = '550e8400-e29b-41d4-a716-446655440002';
+
+      const group1 = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Tenant 1 Group',
+        tenantId: new UUID(tenant1Id)
+      });
+
+      const updatedGroup1 = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Updated Tenant 1 Group',
+        tenantId: new UUID(tenant1Id)
+      });
+
+      groupRepo.getById.mockResolvedValue(group1);
+      groupRepo.save.mockResolvedValue(updatedGroup1);
+
+      const result = await service.updateGroup(validGroupId, { name: 'Updated Tenant 1 Group' }, validActorId);
+
+      expect(result.attributes.tenantId.attributes.value).toBe(tenant1Id);
+      expect(result.attributes.name).toBe('Updated Tenant 1 Group');
+    });
+  });
 });

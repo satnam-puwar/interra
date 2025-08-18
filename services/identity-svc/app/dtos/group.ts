@@ -6,6 +6,11 @@ export interface CreateGroupRequestDTO {
   description?: string | null;
 }
 
+export interface UpdateGroupRequestDTO {
+  name?: string;
+  description?: string | null;
+}
+
 export interface GroupDTO {
   id: string
   createdAt: string
@@ -32,7 +37,7 @@ export function transformGroupToDTO(group: Group): GroupDTO {
     attributes: {
       name: group.attributes.name,
       description: group.attributes.description ?? null,
-      isActive: group.attributes.isActive ?? false,
+      isActive: group.attributes.isActive ?? true,
       tenantId: group.attributes.tenantId.attributes.value,
     },
   };
