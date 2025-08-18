@@ -119,13 +119,12 @@ export class ExternalAuthService implements IExternalAuthService {
       email: user.email,
     };
 
-    const secret = process.env.JWT_SECRET;
+    // Use hyphenated env key only (project convention).
+    const secret = process.env['JWT-SECRET'];
 
-    /**
-     * FIX: Explicitly check for null/undefined or empty string to satisfy linter.
-     */
+    // Explicitly check for null/undefined or empty string to satisfy linter.
     if (secret == null || secret === '') {
-      throw new Error('JWT_SECRET environment variable is not set.');
+      throw new Error('JWT-SECRET environment variable is not set.');
     }
 
     // The secret and expiry should come from environment variables.
