@@ -13,9 +13,10 @@ export class OtpService implements IOtpService {
   private readonly accessTokenExpiry: string | undefined;
   private readonly refreshTokenExpiry: string | undefined;
   private readonly redisClient = createClient({
-    url: (() => {
+    url: (() : string => {
       const url = process.env['REDIS-URL'] ?? process.env.REDIS_URL;
-      if (!url || url.trim() === '') {
+      // Handle null/undefined explicitly before using string methods
+      if (url == null || url.trim() === '') {
         // Allow a local default only for tests
         if ((process.env['NODE-ENV'] ?? process.env.NODE_ENV) === 'test') {
           return 'redis://localhost:6379';

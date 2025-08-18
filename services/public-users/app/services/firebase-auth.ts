@@ -1,5 +1,6 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { Auth, getAuth } from 'firebase-admin/auth';
+import type { Auth} from 'firebase-admin/auth';
+import { getAuth } from 'firebase-admin/auth';
 import type { ServiceAccount } from 'firebase-admin';
 import { ConfigurationError, ValidationError } from '@intterra/errors';
 import type { FirebaseUserProfile, IFirebaseAuthService } from '@domain/interfaces';
