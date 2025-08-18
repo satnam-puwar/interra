@@ -1,4 +1,4 @@
-name: CI/CD Workflow for DEVELOPMENT IDENTITY build and push image
+name: CI/CD Workflow for DEVELOPMENT public build and push image
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - dev
     paths-ignore:
       - 'services/**'
-      - '!services/identity-svc/**'
+      - '!services/public-users/**'
      
   workflow_dispatch:
     inputs:
@@ -14,15 +14,16 @@ on:
         description: 'The environment to deploy'
         required: true
         default: 'dev'
+        
 jobs:  
-  build-identity:
-    name: Build & Push identity-svc
+  build-public:
+    name: Build & Push public-users
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' 
     runs-on: ubuntu-latest
     env:
-      SERVICE_NAME: identity-svc
-      DOCKERFILE: Dockerfile.identity
-      IMAGE_NAME: horizon-platform
+      SERVICE_NAME: public-users
+      DOCKERFILE: Dockerfile.public-users
+      IMAGE_NAME: public-users
     outputs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
@@ -33,14 +34,14 @@ jobs:
         with:
           creds: |
             {
-              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
-              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
-              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
-              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+              "clientId": "${{ secrets.AZURE_CLIENT_ID_PUBLIC }}",
+              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET_PUBLIC }}",
+              "tenantId": "${{ secrets.AZURE_TENANT_ID_PUBLIC }}",
+              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID_PUBLIC }}"
             }
 
       - name: ACR Login
-        run: az acr login --name ${{ secrets.ACR_IDENTITY_SHORT_PATH }}
+        run: az acr login --name ${{ secrets.ACR_SHORT_PATH_PUBLIC }}
 
       - name: Set image tag
         id: set_tag
@@ -50,57 +51,56 @@ jobs:
 
       - name: Build & Push Docker image
         run: |
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
-          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} -t $IMAGE .
+          IMAGE=${{ secrets.ACR_NAME_PUBLIC }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
+          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} --build-arg NODE_ENV=${{ secrets.NODE_ENV_PUBLIC }} -t $IMAGE .
           docker push $IMAGE
 
   update-deploy-and-aks:
     name: Update DEV Deployment YAML & Deploy to AKS
-    needs: build-identity
+    needs: build-public
     runs-on: ubuntu-latest
     env:
-      DEPLOY_REPO: intterra-io/horizon-k8s
-      DEPLOY_BRANCH: dev
-      SERVICE_NAME: platform-identity 
-      AKS_SERVICE_NAME: identity-svc
-      AKS_DEPLOYMENT: identity-deployment         
-      NAMESPACE: identity-dev
-      ACR_NAME: ${{ secrets.ACR_NAME_IDENTITY }}
-      IMAGE_NAME: horizon-platform
-      TAG: ${{ needs.build-identity.outputs.image_tag }}   
+      DEPLOY_REPO_PUBLIC: intterra-io/horizon-k8s
+      DEPLOY_BRANCH_PUBLIC: dev
+      SERVICE_NAME: public-users
+      AKS_SERVICE_NAME: public-users-service
+      AKS_DEPLOYMENT: public-users-deployment         
+      NAMESPACE: public-users-dev
+      ACR_NAME: ${{ secrets.ACR_NAME_PUBLIC }}
+      IMAGE_NAME: public-users
+      TAG: ${{ needs.build-public.outputs.image_tag }}   
     steps:
       - name: Checkout Kubernetes repo
         uses: actions/checkout@v4
         with:
-          repository: ${{ env.DEPLOY_REPO }}
-          ref: ${{ env.DEPLOY_BRANCH }}
+          repository: ${{ env.DEPLOY_REPO_PUBLIC }}
+          ref: ${{ env.DEPLOY_BRANCH_PUBLIC }}
           token: ${{ secrets.GH_PAT }}
 
-      - name: Update image with sed
+      - name: Update image in deployment YAML
         run: |
-          #sed -i "s|^\(\s*image:\s*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
-          sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
+          sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" public-users/deployment.yml
 
-      - name: debug file output 
+      - name: Debug deployment YAML
         run: |
-          cat ./${{ env.SERVICE_NAME }}/deployment.yml
+          cat public-users/deployment.yml
 
       - name: Azure Login
         uses: azure/login@v1
         with:
           creds: |
             {
-              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
-              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
-              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
-              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+              "clientId": "${{ secrets.AZURE_CLIENT_ID_PUBLIC }}",
+              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET_PUBLIC }}",
+              "tenantId": "${{ secrets.AZURE_TENANT_ID_PUBLIC }}",
+              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID_PUBLIC }}"
             }
 
       - name: Get AKS credentials
         run: |
-          az aks get-credentials --resource-group ${{ secrets.RG_DEV }} --name ${{ secrets.dev_aks }} --overwrite-existing
+          az aks get-credentials --resource-group ${{ secrets.RG_DEV_PUBLIC }} --name ${{ secrets.dev_aks_public }} --overwrite-existing
 
       - name: Deploy to AKS
         run: |
-          kubectl apply -f ./${{ env.SERVICE_NAME }}/deployment.yml -n ${{ env.NAMESPACE }}
+          kubectl apply -f public-users/deployment.yml -n ${{ env.NAMESPACE }}
           kubectl rollout status deployment/${{ env.AKS_DEPLOYMENT }} -n ${{ env.NAMESPACE }}
