@@ -1466,14 +1466,8 @@ describe('group routes', () => {
       expect(res.statusCode).toBe(404);
     });
 
-    it('should return 404 for unsupported methods on root', async () => {
-      const methods = ['PATCH'] as const;
-
-      for (const method of methods) {
-        const res = await fastify.inject({ method, url: '/:id/' });
-        expect(res.statusCode).toBe(404);
-      }
-
+    it('should return 404 for unsupported methods on patch and get routes', async () => {
+      
       const patchRes = await fastify.inject({ method: 'PATCH', url: '/:id/' });
       expect(patchRes.statusCode).toBe(404);
 
