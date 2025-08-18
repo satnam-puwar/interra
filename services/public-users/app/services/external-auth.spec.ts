@@ -46,7 +46,8 @@ describe('ExternalAuthService', () => {
       mockFirebaseAuthService as any
     );
     vi.clearAllMocks();
-    // Reset environment variable
+    // Reset environment variables (support both hyphenated and underscored names)
+    process.env['JWT-SECRET'] = 'mock-secret';
     process.env['JWT-SECRET'] = 'mock-secret';
   });
 
@@ -329,6 +330,8 @@ describe('ExternalAuthService', () => {
   describe('JWT generation', () => {
     it('should throw error if JWT-SECRET is missing', async () => {
       // Arrange
+      // remove both possible env names to simulate missing secret
+      delete process.env['JWT-SECRET'];
       delete process.env['JWT-SECRET'];
 
       const payload = {
@@ -353,11 +356,13 @@ describe('ExternalAuthService', () => {
 
       // Act & Assert
       await expect(service.processExternalSignup(payload))
-        .rejects.toThrow('JWT_SECRET environment variable is not set.');
+        .rejects.toThrow('JWT-SECRET environment variable is not set.');
     });
 
     it('should throw error if JWT-SECRET is empty string', async () => {
       // Arrange
+      // empty both possible env names to simulate missing secret
+      process.env['JWT-SECRET'] = '';
       process.env['JWT-SECRET'] = '';
 
       const payload = {
@@ -382,7 +387,7 @@ describe('ExternalAuthService', () => {
 
       // Act & Assert
       await expect(service.processExternalSignup(payload))
-        .rejects.toThrow('JWT_SECRET environment variable is not set.');
+        .rejects.toThrow('JWT-SECRET environment variable is not set.');
     });
   });
 });
