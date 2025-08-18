@@ -18,6 +18,9 @@ import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 import { RegisterUserUseCase } from '@app/use-cases';
 import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
 import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
+import { NotificationSettingsService } from '@app/services/notification-settings';
+import { PgNotificationSettingsRepository } from '@infrastructure/repositories/pg-notification-settings-repo';
+import { INotificationSettingsService } from '@domain/interfaces/notification-settings-service';
 
 
 // Define the DI container interface
@@ -31,6 +34,7 @@ export interface PublicUsersAPIDIContainer {
   policiesService: PoliciesService; // <-- Add this line
   registerUserUseCase: RegisterUserUseCase; // Use case for user registration
   cacheService: RedisCacheService; // For graceful shutdown
+  notificationSettingsService: INotificationSettingsService;
 }
 
 // Create and configure the DI container
@@ -88,6 +92,9 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Create use cases
   const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 
+  // Initialize notification settings service
+  const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
+  const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
 
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -100,6 +107,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     policiesService, // <-- Add this line
     registerUserUseCase, // Provide use case
     cacheService, // For graceful shutdown
+    notificationSettingsService, // Provide notification settings service
   };
 }
 
