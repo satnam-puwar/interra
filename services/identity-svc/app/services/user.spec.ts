@@ -143,7 +143,7 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     save: vi.fn(),
     getById: vi.fn(),
     getByName: vi.fn(),
-    getAllByTenantId: vi.fn()
+    getByTenantId: vi.fn()
   };
 }
 

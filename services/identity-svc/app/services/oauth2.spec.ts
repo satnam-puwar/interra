@@ -38,6 +38,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     username: 'johndoe',
+    phoneNumber: '+1234567890',
     isActive: true,
     ...overrides
   };
@@ -71,6 +72,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
     delete: vi.fn(),
+    getUserList: vi.fn()
   };
 }
 
