@@ -6,10 +6,9 @@ export class NodemailerEmailService implements IEmailService {
   private readonly transporter: Transporter;
 
   constructor() {
-    const service = process.env.NODEMAILER_SERVICE;
-    const email = process.env.NODEMAILER_EMAIL;
-    const password = process.env.NODEMAILER_PASSWORD;
-
+    const service = process.env['NODEMAILER-SERVICE'];
+    const email = process.env['NODEMAILER-EMAIL'];
+    const password = process.env['NODEMAILER-PASSWORD'];
 
     if (service == null || service === '' || email == null || email === '' || password == null || password === '') {
       throw new Error('Nodemailer environment variables are not set.');
@@ -28,7 +27,7 @@ export class NodemailerEmailService implements IEmailService {
     const { to, subject, html } = payload;
 
     const mailOptions = {
-      from: process.env.NODEMAILER_EMAIL,
+      from: process.env['NODEMAILER-EMAIL'], // Use the email from environment variables
       to,
       subject,
       html,
