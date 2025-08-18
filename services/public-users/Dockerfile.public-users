@@ -15,8 +15,6 @@ WORKDIR /app/services/public-users
 # Install only service-specific dependencies
 RUN pnpm install
 
-# Optionally build the service if you have a build step
-# RUN pnpm run build:public-users
 
 # Stage 2: Runtime
 FROM node:22-alpine AS runtime
@@ -30,34 +28,6 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 COPY --from=builder /app .
 
 WORKDIR /app/services/public-users
-
-# Environment variables (to be injected at runtime, e.g., from AKV)
-ENV NODE-ENV=""
-ENV PORT=""
-ENV PG-CONNECTION-STRING=""
-ENV JWT-SECRET=""
-ENV JWT-EXPIRES-IN=""
-ENV ALLOWED-ORIGINS=""
-ENV EXTERNALAUTH-BASE-URL=""
-ENV EXTERNALAUTH-CLIENT-ID=""
-ENV EXTERNALAUTH-CLIENT-SECRET=""
-ENV EXTERNALAUTH-REDIRECT-URI=""
-ENV EXTERNALAUTH-API-KEY=""
-ENV REDIS-URL=""
-ENV REDIS-PORT=""
-ENV NODEMAILER-SERVICE=""
-ENV NODEMAILER-EMAIL=""
-ENV NODEMAILER-PASSWORD=""
-ENV GMAIL-CLIENT-ID=""
-ENV GMAIL-CLIENT-SECRET=""
-ENV GMAIL-REFRESH-TOKEN=""
-ENV GMAIL-ACCESS-TOKEN=""
-ENV AUTO-MIGRATE=""
-ENV FIREBASE-PROJECT-ID=""
-ENV FIREBASE-PRIVATE-KEY=""
-ENV FIREBASE-CLIENT-EMAIL=""
-
-
 
 EXPOSE 3000
 

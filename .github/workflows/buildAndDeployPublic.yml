@@ -83,11 +83,6 @@ jobs:
          sed -i "s|:latest$|:${{ needs.build-public.outputs.image_tag }}|" ./${{ env.SERVICE_NAME }}/deployment.yml
 
 
-
-      # - name: Update image with sed
-      #   run: |
-      #     sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" public-users/deployment.yml
-
       - name: debug file output 
         run: |
           cat ./${{ env.SERVICE_NAME }}/deployment.yml
