@@ -1,4 +1,4 @@
-name: CI/CD Workflow for DEVELOPMENT build and push image
+name: CI/CD Workflow for DEVELOPMENT IDENTITY build and push image
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
     paths-ignore:
       - 'services/**'
       - '!services/identity-svc/**'
+     
   workflow_dispatch:
     inputs:
       environment:
