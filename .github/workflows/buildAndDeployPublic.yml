@@ -77,15 +77,16 @@ jobs:
           ref: ${{ env.DEPLOY_BRANCH_PUBLIC }}
           token: ${{ secrets.GH_PAT }}
       
-      - name: list debug 
-        run: | 
-         ls -la
-         echo "Tag is: ${{ needs.build-public.outputs.image_tag }}"
-
-
       - name: Update image with sed
-        run: |
-          sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" public-users/deployment.yml
+        run: | 
+         echo "Replacing :latest with :${{ needs.build-public.outputs.image_tag }}"
+         sed -i "s|:latest$|:${{ needs.build-public.outputs.image_tag }}|" ./services/${{ env.SERVICE_NAME }}/deployment.yml
+
+
+
+      # - name: Update image with sed
+      #   run: |
+      #     sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" public-users/deployment.yml
 
       - name: debug file output 
         run: |
