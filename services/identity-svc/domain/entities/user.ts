@@ -27,10 +27,11 @@ export class User extends Entity<UserAttributes> {
   private static readonly PHONE_REGEX = /^\+?[0-9().\-\s]{6,20}$/;
 
   private static validatePhoneNumber(phoneNumber: string): void {
-    if (!phoneNumber || phoneNumber.trim().length === 0) {
+    const pn = (phoneNumber ?? '').trim();
+    if (pn.length === 0) {
       throw new BadValueError('Phone number cannot be empty');
     }
-    if (!this.PHONE_REGEX.test(phoneNumber)) {
+    if (!this.PHONE_REGEX.test(pn)) {
       throw new BadValueError('Invalid phone number format');
     }
   }
@@ -107,6 +108,10 @@ export class User extends Entity<UserAttributes> {
 
     if (attributes.firstName.trim().length === 0) {
       throw new BadValueError('First name cannot be empty');
+    }
+
+    if (attributes.lastName.trim().length === 0) {
+      throw new BadValueError('Last name cannot be empty');
     }
 
     const user = new User(

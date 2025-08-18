@@ -23,10 +23,10 @@ export const createUserSchema = Type.Object({
 });
 
 export const updateUserSchema = Type.Object({
-  firstName: Type.String(),
-  middleName: Type.Optional(Type.String()),
-  lastName: Type.String(),
-  phoneNumber: Type.String(),
+  firstName: Type.Optional(Type.String()),
+  middleName: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  lastName: Type.Optional(Type.String()),
+  phoneNumber: Type.Optional(Type.String()),
   isActive: Type.Optional(Type.Boolean()),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
