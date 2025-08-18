@@ -1,7 +1,7 @@
 import type { User } from '@domain/entities';
 import { Otp } from '@domain/entities';
 import type { IOtpService, GenerateOtpPayload, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, IUserRepository } from '@domain/interfaces';
-import { ValidationError, NotFoundError } from '@intterra/errors';
+import { ValidationError, NotFoundError, ConfigurationError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
@@ -13,8 +13,19 @@ export class OtpService implements IOtpService {
   private readonly accessTokenExpiry: string | undefined;
   private readonly refreshTokenExpiry: string | undefined;
   private readonly redisClient = createClient({
-    url: process.env['REDIS-URL'] ?? 'redis://localhost:6379'
+    url: (() => {
+      const url = process.env['REDIS-URL'] ?? process.env.REDIS_URL;
+      if (!url || url.trim() === '') {
+        // Allow a local default only for tests
+        if ((process.env['NODE-ENV'] ?? process.env.NODE_ENV) === 'test') {
+          return 'redis://localhost:6379';
+        }
+        throw new ConfigurationError('Missing REDIS-URL environment variable');
+      }
+      return url;
+    })(),
   });
+
   constructor(
     private readonly otpRepo: OtpRepository,
     private readonly emailService: IEmailService,

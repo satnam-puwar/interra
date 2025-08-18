@@ -1,11 +1,11 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { Auth, getAuth } from 'firebase-admin/auth';
 import type { ServiceAccount } from 'firebase-admin';
 import { ConfigurationError, ValidationError } from '@intterra/errors';
 import type { FirebaseUserProfile, IFirebaseAuthService } from '@domain/interfaces';
 
 export class FirebaseAuthService implements IFirebaseAuthService {
-  protected auth;
+  protected auth: Auth;
 
   constructor() {
     FirebaseAuthService.validateEnvironmentVariables();
