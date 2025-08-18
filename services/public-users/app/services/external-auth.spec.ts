@@ -47,7 +47,7 @@ describe('ExternalAuthService', () => {
     );
     vi.clearAllMocks();
     // Reset environment variable
-    process.env.JWT_SECRET = 'mock-secret';
+    process.env['JWT-SECRET'] = 'mock-secret';
   });
 
   describe('processExternalSignup', () => {
@@ -327,9 +327,9 @@ describe('ExternalAuthService', () => {
   });
 
   describe('JWT generation', () => {
-    it('should throw error if JWT_SECRET is missing', async () => {
+    it('should throw error if JWT-SECRET is missing', async () => {
       // Arrange
-      delete process.env.JWT_SECRET;
+      delete process.env['JWT-SECRET'];
 
       const payload = {
         provider: 'google' as const,
@@ -356,9 +356,9 @@ describe('ExternalAuthService', () => {
         .rejects.toThrow('JWT_SECRET environment variable is not set.');
     });
 
-    it('should throw error if JWT_SECRET is empty string', async () => {
+    it('should throw error if JWT-SECRET is empty string', async () => {
       // Arrange
-      process.env.JWT_SECRET = '';
+      process.env['JWT-SECRET'] = '';
 
       const payload = {
         provider: 'google' as const,
