@@ -114,30 +114,6 @@ importers:
 
   lib/shared-domain: {}
 
-  services/example-svc:
-    dependencies:
-      '@intterra/errors':
-        specifier: workspace:*
-        version: link:../../lib/errors
-      '@intterra/http':
-        specifier: workspace:*
-        version: link:../../lib/http
-      '@intterra/shared-domain':
-        specifier: workspace:*
-        version: link:../../lib/shared-domain
-      '@sinclair/typebox':
-        specifier: ^0.34.33
-        version: 0.34.38
-      fastify:
-        specifier: ^5.3.3
-        version: 5.4.0
-      kysely:
-        specifier: ^0.28.2
-        version: 0.28.3
-      pg:
-        specifier: ^8.16.0
-        version: 8.16.3
-
   services/identity-svc:
     dependencies:
       '@fastify/cors':
