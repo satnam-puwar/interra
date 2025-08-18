@@ -6,11 +6,7 @@ WORKDIR /app
 # Enable pnpm
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
-# Copy monorepo lock/workspace files
-COPY ../../pnpm-workspace.yaml ./
-COPY ../../pnpm-lock.yaml ./
-
-# Copy entire monorepo
+# Copy entire monorepo (includes lock/workspace files)
 COPY ../../ ./
 
 # Set working directory to public-users service
@@ -19,8 +15,7 @@ WORKDIR /app/services/public-users
 # Install only service-specific dependencies
 RUN pnpm install
 
-# Optionally: build the service if you have TypeScript output
-# Since you have no build script, you can skip this
+# Optionally build the service if you have a build step
 # RUN pnpm run build:public-users
 
 # Stage 2: Runtime
@@ -36,7 +31,7 @@ COPY --from=builder /app .
 
 WORKDIR /app/services/public-users
 
-# Do NOT set any sensitive ENV here; AKV will inject them at runtime
+# Environment variables (to be injected at runtime, e.g., from AKV)
 ENV NODE_ENV=""
 ENV PORT=""
 ENV PG_CONNECTION_STRING=""
