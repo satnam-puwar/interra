@@ -24,7 +24,7 @@ export class UserService implements IUserService {
     private readonly userRepo: IUserRepository,
     private readonly tokenStore: TokenStore
   ) {
-    this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
+    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
   }
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
