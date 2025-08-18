@@ -32,7 +32,7 @@ export interface IdentityServiceDIContainer {
 export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
 
   // Run migrations first (optional - you can also run them separately)
-  // if (process.env.AUTO_MIGRATE === 'true') {
+  // if (process.env.AUTO-MIGRATE === 'true') {
   //   console.log('🔄 Auto-migration enabled, running migrations...');
   //   await runMigrations();
   // }
@@ -43,7 +43,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env.PG_CONNECTION_STRING
+        connectionString: process.env['PG-CONNECTION-STRING']
       }),
     }),
     plugins: [
