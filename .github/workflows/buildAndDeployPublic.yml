@@ -80,6 +80,7 @@ jobs:
       - name: list debug 
         run: | 
          ls -la
+         echo ${TAG}
 
       - name: Update image with sed
         run: |
