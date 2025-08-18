@@ -80,7 +80,7 @@ jobs:
       - name: Update image with sed
         run: | 
          echo "Replacing :latest with :${{ needs.build-public.outputs.image_tag }}"
-         sed -i "s|:latest$|:${{ needs.build-public.outputs.image_tag }}|" ./services/${{ env.SERVICE_NAME }}/deployment.yml
+         sed -i "s|:latest$|:${{ needs.build-public.outputs.image_tag }}|" ./${{ env.SERVICE_NAME }}/deployment.yml
 
 
 
