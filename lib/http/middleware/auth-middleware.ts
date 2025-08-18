@@ -1,7 +1,5 @@
 import * as dotenv from 'dotenv';
-
 dotenv.config();
-
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
@@ -28,16 +26,14 @@ export interface AppTokenPayload {
   tenantId: string;
 }
 
-const jwtSecret = process.env.JWT_SECRET;
 
-
-
+const jwtSecret = process.env['JWT-SECRET'];
 
 export async function globalAuthMiddleware(
   request: FastifyRequest,
   _reply: FastifyReply
 ): Promise<void> {
-  if (jwtSecret === undefined || jwtSecret === '') throw new ConfigurationError('JWT_SECRET must be set');
+  if (jwtSecret === undefined || jwtSecret === '') throw new ConfigurationError('JWT-SECRET must be set');
   // ✅ Handle nullable boolean explicitly for strict-boolean-expressions
   const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
   if (skipAuth) {

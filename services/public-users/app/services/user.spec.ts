@@ -3,7 +3,7 @@ import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import * as bcrypt from 'bcryptjs';
 import { UserService } from './user';
 import type { User } from '@domain/entities';
-import type { UserRepository, CreateUserPayload, LoginPayload, Tokens, TokenStore } from '@domain/interfaces';
+import type { IUserRepository, CreateUserPayload, LoginPayload, Tokens, TokenStore } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 
 // Mock bcrypt
@@ -42,7 +42,7 @@ function createMockUser(overrides: Partial<User> = {}): User {
   return baseUser as unknown as User;
 }
 
-function mockUserRepo(): MockedObject<UserRepository> {
+function mockUserRepo(): MockedObject<IUserRepository> {
   return {
     getById: vi.fn(),
     getByEmail: vi.fn(),
@@ -62,7 +62,7 @@ function mockTokenStore(): MockedObject<TokenStore> {
 }
 
 describe('UserService', () => {
-  let userRepo: MockedObject<UserRepository>;
+  let userRepo: MockedObject<IUserRepository>;
   let tokenStore: MockedObject<TokenStore>;
   let service: UserService;
 
@@ -71,9 +71,9 @@ describe('UserService', () => {
     tokenStore = mockTokenStore();
     service = new UserService(userRepo, tokenStore);
 
-    process.env.JWT_SECRET = 'test-secret';
-    process.env.JWT_EXPIRES_IN = '15m';
-    process.env.REFRESH_EXPIRES_IN = '7d';
+    process.env['JWT-SECRET'] = 'test-secret';
+    process.env['JWT-EXPIRES-IN'] = '15m';
+    process.env['REFRESH-EXPIRES-IN'] = '7d';
   });
 
   afterEach(() => {
