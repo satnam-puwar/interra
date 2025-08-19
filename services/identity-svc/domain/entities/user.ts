@@ -14,7 +14,7 @@ export interface UserAttributes {
   lastName: string;
   email: string;
   username: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   isActive: boolean;
 }
 
@@ -28,9 +28,6 @@ export class User extends Entity<UserAttributes> {
 
   private static validatePhoneNumber(phoneNumber: string): void {
     const pn = (phoneNumber ?? '').trim();
-    if (pn.length === 0) {
-      throw new BadValueError('Phone number cannot be empty');
-    }
     if (!this.PHONE_REGEX.test(pn)) {
       throw new BadValueError('Invalid phone number format');
     }
@@ -95,7 +92,7 @@ export class User extends Entity<UserAttributes> {
       lastName: string;
       email: string;
       username: string;
-      phoneNumber: string;
+      phoneNumber: string | null;
       isActive?: boolean;
     },
     initialRoles: Role[] = [],
@@ -104,7 +101,10 @@ export class User extends Entity<UserAttributes> {
   ): User {
     // Domain validation logic here
     this.validateEmail(attributes.email);
-    this.validatePhoneNumber(attributes.phoneNumber);
+    if (attributes.phoneNumber != null) {
+      this.validatePhoneNumber(attributes.phoneNumber);
+    }
+
 
     if (attributes.firstName.trim().length === 0) {
       throw new BadValueError('First name cannot be empty');
@@ -123,7 +123,7 @@ export class User extends Entity<UserAttributes> {
         lastName: attributes.lastName.trim(),
         email: attributes.email.toLowerCase().trim(),
         username: attributes.username.trim(),
-        phoneNumber: attributes.phoneNumber.trim(),
+        phoneNumber: attributes.phoneNumber !== null ? attributes.phoneNumber.trim() : null,
         isActive: attributes.isActive ?? true,
       },
       {
@@ -206,18 +206,22 @@ export class User extends Entity<UserAttributes> {
     this.touch(actorId);
   }
 
-  updateName(firstName: string, middleName: string | null, lastName: string, phoneNumber: string, actorId: UUID): void {
-    const fn = firstName?.trim() ?? '';
-    const ln = lastName?.trim() ?? '';
+  updateName(firstName: string, middleName: string | null, lastName: string, actorId: UUID): void {
+    const fn = firstName.trim();
+    const ln = lastName.trim();
     const mn = middleName != null ? middleName.trim() : null;
     if (fn.length === 0 || ln.length === 0) {
       throw new BadValueError('First or last name cannot be empty');
     }
 
-    User.validatePhoneNumber(phoneNumber);
     this.attributes.firstName = fn;
     this.attributes.middleName = mn;
     this.attributes.lastName = ln;
+    this.touch(actorId);
+  }
+
+  updatePhoneNumber(phoneNumber: string, actorId: UUID): void {
+    User.validatePhoneNumber(phoneNumber);
     this.attributes.phoneNumber = phoneNumber.trim();
     this.touch(actorId);
   }

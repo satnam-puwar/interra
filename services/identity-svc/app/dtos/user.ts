@@ -1,4 +1,5 @@
 import type { User } from '@domain/entities';
+import type { UserListResponse, UserListItem } from '@domain/interfaces/user-service';
 
 export interface CreateUserPayloadData {
   authId: string;
@@ -8,7 +9,7 @@ export interface CreateUserPayloadData {
   password: string;
   email: string;
   username: string;
-  phoneNumber: string;
+  phoneNumber?: string | null;
   isActive?: boolean;
   createdBy: string;
   tenantId: string;
@@ -27,7 +28,7 @@ export interface UserDTO {
     lastName: string
     email: string
     username: string
-    phoneNumber: string
+    phoneNumber: string | null
     isActive: boolean
     tenantId: string
   }
@@ -41,6 +42,30 @@ export interface UserDTO {
     name: string
     description: string | null
   }[]
+}
+
+export interface UserListDTO {
+  id: string
+  attributes: {
+    firstName: string
+    lastName: string
+    email: string
+    username: string
+    phoneNumber: string | null
+    isActive: boolean
+    status: string
+    roles: {
+      id: string
+      name: string
+      description: string | null
+    }[]
+    groups: {
+      id: string
+      name: string
+      description: string | null
+    }[]
+  }
+
 }
 
 export function transformUserToDTO(user: User): UserDTO {
@@ -57,7 +82,7 @@ export function transformUserToDTO(user: User): UserDTO {
       lastName: user.attributes.lastName,
       email: user.attributes.email,
       username: user.attributes.username,
-      phoneNumber: user.attributes.phoneNumber,
+      phoneNumber: user.attributes.phoneNumber ?? null,
       isActive: user.attributes.isActive ?? false,
       tenantId: user.attributes.tenantId.attributes.value,
     },
@@ -71,5 +96,39 @@ export function transformUserToDTO(user: User): UserDTO {
       name: group.attributes.name,
       description: group.attributes.description ?? null
     }))
+  };
+}
+
+export function transformUserListItemToDTO(userListItem: UserListItem): UserListDTO {
+  return {
+    id: userListItem.id,
+    attributes: {
+      firstName: userListItem.firstName,
+      lastName: userListItem.lastName,
+      email: userListItem.email,
+      username: userListItem.username,
+      phoneNumber: userListItem.phoneNumber,
+      isActive: userListItem.isActive,
+      status: userListItem.status,
+      roles: userListItem.roles.map(role => ({
+        id: role.id,
+        name: role.name,
+        description: role.description
+      })),
+      groups: userListItem.groups.map(group => ({
+        id: group.id,
+        name: group.name,
+        description: group.description
+      }))
+    },
+
+  };
+}
+
+export function transformUserListToDTO(userListResponse: UserListResponse): { users: UserListDTO[],
+  pagination: { total: number } } {
+  return {
+    ...userListResponse,
+    users: userListResponse.users.map(user => transformUserListItemToDTO(user))
   };
 }

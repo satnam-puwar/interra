@@ -120,7 +120,7 @@ export class TenantService implements ITenantService {
         lastName: payload.initialAdmin.lastName,
         email: payload.initialAdmin.email,
         username: payload.initialAdmin.username,
-        phoneNumber: payload.initialAdmin.phoneNumber,
+        phoneNumber: payload.initialAdmin.phoneNumber ?? null,
         middleName: null,
         isActive: true,
       },

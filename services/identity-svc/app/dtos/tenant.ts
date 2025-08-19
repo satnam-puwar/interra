@@ -13,7 +13,7 @@ export interface CreateTenantRequestDTO {
     username: string;
     firstName: string;
     lastName: string;
-    phoneNumber: string;
+    phoneNumber?: string | null;
   };
 }
 

@@ -4,12 +4,10 @@ import { UserService } from './user';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { Role, Group } from '@domain/entities';
-import type { IUserRepository, IGroupRepository } from '@domain/interfaces';
+import type { IUserRepository, IGroupRepository, UserListData, UserListItems } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type {
   UserListQuery,
-  UserListResponse,
-  UserListItem,
   CreateUserPayload
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -73,14 +71,25 @@ function createMockGroup(overrides = {}): Group {
   });
 }
 
-function createMockUserListItem(overrides: Partial<UserListItem> = {}): UserListItem {
+
+// For repository interface (UserListData with UserListItems[])
+function createMockUserListData(
+  users: UserListItems[] = [createMockUserListItemsForRepo()],
+  pagination = {
+    total: 1
+  }
+): UserListData {
+  return { users, pagination };
+}
+
+function createMockUserListItemsForRepo(overrides: Partial<UserListItems> = {}): UserListItems {
   return {
     id: new UUID().attributes.value,
     username: 'johndoe',
     firstName: 'John',
     lastName: 'Doe',
     email: 'john.doe@example.com',
-    phoneNumber: '+1234567890',
+    phoneNumber: '+1234567890', // Required string (not nullable)
     status: 'active',
     isActive: true,
     createdAt: new Date('2024-01-01T00:00:00.000Z'),
@@ -104,20 +113,6 @@ function createMockUserListItem(overrides: Partial<UserListItem> = {}): UserList
   };
 }
 
-function createMockUserListResponse(
-  users: UserListItem[] = [createMockUserListItem()],
-  pagination = {
-    total: 1,
-    page: 1,
-    limit: 20,
-    totalPages: 1,
-    hasNext: false,
-    hasPrevious: false
-  }
-): UserListResponse {
-  return { users, pagination };
-}
-
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
     save: vi.fn(),
@@ -126,7 +121,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
     delete: vi.fn(),
-    getUserList: vi.fn()
+    getUsers: vi.fn()
   };
 }
 
@@ -362,30 +357,30 @@ describe('UserService', () => {
     });
   });
 
-  describe('getUserList', () => {
+  describe('getUsers', () => {
     const tenantId = new UUID().attributes.value;
 
     it('should return user list with default parameters', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = { tenantId };
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
-      expect(userRepo.getUserList).toHaveBeenCalledWith(query);
+      expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
     it('should validate and adjust pagination parameters', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
         tenantId,
         pagination: { page: 0, limit: 0 }
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
       expect(query.pagination?.page).toBe(1);
@@ -393,23 +388,23 @@ describe('UserService', () => {
     });
 
     it('should limit maximum page size', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
         tenantId,
         pagination: { page: 1, limit: 150 }
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
       expect(query.pagination?.limit).toBe(100);
     });
 
     it('should handle filtering parameters', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
         tenantId,
@@ -421,25 +416,25 @@ describe('UserService', () => {
         }
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
-      expect(userRepo.getUserList).toHaveBeenCalledWith(query);
+      expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
     it('should handle sorting parameters', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
         tenantId,
         sort: { field: 'lastName', direction: 'desc' }
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
-      expect(userRepo.getUserList).toHaveBeenCalledWith(query);
+      expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
     it('should validate role IDs format', async () => {
@@ -448,11 +443,11 @@ describe('UserService', () => {
         filters: { roleIds: ['invalid-uuid'] }
       };
 
-      await expect(service.getUserList(query))
+      await expect(service.getUsers(query))
         .rejects
         .toThrow('Invalid role IDs: invalid-uuid');
 
-      expect(userRepo.getUserList).not.toHaveBeenCalled();
+      expect(userRepo.getUsers).not.toHaveBeenCalled();
     });
 
     it('should validate group IDs format', async () => {
@@ -461,11 +456,11 @@ describe('UserService', () => {
         filters: { groupIds: ['invalid-uuid'] }
       };
 
-      await expect(service.getUserList(query))
+      await expect(service.getUsers(query))
         .rejects
         .toThrow('Invalid group IDs: invalid-uuid');
 
-      expect(userRepo.getUserList).not.toHaveBeenCalled();
+      expect(userRepo.getUsers).not.toHaveBeenCalled();
     });
 
     it('should handle multiple invalid UUIDs', async () => {
@@ -474,14 +469,14 @@ describe('UserService', () => {
         filters: { roleIds: ['invalid-uuid-1', 'invalid-uuid-2'] }
       };
 
-      await expect(service.getUserList(query))
+      await expect(service.getUsers(query))
         .rejects
         .toThrow('Invalid role IDs: invalid-uuid-1, invalid-uuid-2');
     });
 
     it('should pass valid UUIDs through validation', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const validRoleId = new UUID().attributes.value;
       const validGroupId = new UUID().attributes.value;
@@ -494,15 +489,15 @@ describe('UserService', () => {
         }
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
-      expect(userRepo.getUserList).toHaveBeenCalledWith(query);
+      expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
     it('should handle empty filter arrays', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
         tenantId,
@@ -512,39 +507,39 @@ describe('UserService', () => {
         }
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
-      expect(userRepo.getUserList).toHaveBeenCalledWith(query);
+      expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
     it('should handle repository errors', async () => {
-      userRepo.getUserList.mockRejectedValue(new Error('Database connection failed'));
+      userRepo.getUsers.mockRejectedValue(new Error('Database connection failed'));
 
       const query: UserListQuery = { tenantId };
 
-      await expect(service.getUserList(query))
+      await expect(service.getUsers(query))
         .rejects
         .toThrow('Database connection failed');
     });
 
     it('should return empty list when no users found', async () => {
-      const mockResponse = createMockUserListResponse(
+      const mockResponse = createMockUserListData(
         [],
-        { total: 0, page: 1, limit: 20, totalPages: 0, hasNext: false, hasPrevious: false }
+        { total: 0 }
       );
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = { tenantId };
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result.users).toEqual([]);
       expect(result.pagination.total).toBe(0);
     });
 
     it('should handle complex query with all parameters', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
         tenantId,
@@ -558,15 +553,15 @@ describe('UserService', () => {
         }
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
-      expect(userRepo.getUserList).toHaveBeenCalledWith(query);
+      expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
     it('should preserve original query object', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const originalQuery: UserListQuery = {
         tenantId,
@@ -576,21 +571,21 @@ describe('UserService', () => {
       // Make a copy to compare later
       const expectedQuery = { ...originalQuery };
 
-      await service.getUserList(originalQuery);
+      await service.getUsers(originalQuery);
 
       expect(originalQuery).toEqual(expectedQuery);
     });
 
     it('should handle undefined pagination gracefully', async () => {
-      const mockResponse = createMockUserListResponse();
-      userRepo.getUserList.mockResolvedValue(mockResponse);
+      const mockResponse = createMockUserListData();
+      userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
         tenantId
         // pagination is omitted, which is allowed
       };
 
-      const result = await service.getUserList(query);
+      const result = await service.getUsers(query);
 
       expect(result).toBe(mockResponse);
     });

@@ -3,9 +3,10 @@ import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
-import { transformUserToDTO } from '@app/dtos';
-import type { UserListQuery } from '@domain/interfaces/user-service';
+import { transformUserToDTO, transformUserListToDTO } from '@app/dtos';
+import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import { NotFoundError } from '@intterra/errors';
+import { QueryBuilder } from '@intterra/http/filters/filter';
 
 
 // === SCHEMAS ===
@@ -15,7 +16,7 @@ export const createUserSchema = Type.Object({
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
-  phoneNumber: Type.String(),
+  phoneNumber: Type.Optional(Type.String()),
   password: Type.String({ minLength: 8 }), // optional: enforce tenant password policy
   tenantId: Type.String({ format: 'uuid' }),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
@@ -51,7 +52,7 @@ const userAttributes = Type.Object({
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
-  phoneNumber: Type.String(),
+  phoneNumber: Type.Union([Type.String(), Type.Null()]),
   isActive: Type.Boolean(),
   tenantId: Type.String({ format: 'uuid' }),
 });
@@ -76,6 +77,7 @@ const userListQuerySchema = Type.Object({
     Type.Literal('lastName'),
     Type.Literal('email'),
     Type.Literal('createdAt'),
+    Type.Literal('updatedAt'),
     Type.Literal('isActive')
   ])),
   sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
@@ -96,30 +98,31 @@ const userListQuerySchema = Type.Object({
 // User list item schema (for response)
 const userListItemSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
-  username: Type.String(),
-  firstName: Type.String(),
-  lastName: Type.String(),
-  email: Type.String({ format: 'email' }),
-  status: Type.Union([
-    Type.Literal('active'),
-    Type.Literal('suspended'),
-    Type.Literal('disabled')
-  ]),
-  isActive: Type.Boolean(),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-  roles: Type.Array(Type.Object({
-    id: Type.String({ format: 'uuid' }),
-    name: Type.String(),
-    description: Type.Union([Type.String(), Type.Null()]),
-    source: Type.Union([Type.Literal('direct'), Type.Literal('group')]),
-    groupName: Type.Optional(Type.String())
-  })),
-  groups: Type.Array(Type.Object({
-    id: Type.String({ format: 'uuid' }),
-    name: Type.String(),
-    description: Type.Union([Type.String(), Type.Null()])
-  }))
+  attributes: Type.Object({
+    username: Type.String(),
+    firstName: Type.String(),
+    lastName: Type.String(),
+    email: Type.String({ format: 'email' }),
+    status: Type.Union([
+      Type.Literal('active'),
+      Type.Literal('suspended'),
+      Type.Literal('disabled')
+    ]),
+    isActive: Type.Boolean(),
+    roles: Type.Array(Type.Object({
+      id: Type.String({ format: 'uuid' }),
+      name: Type.String(),
+      description: Type.Union([Type.String(), Type.Null()]),
+      // source: Type.Union([Type.Literal('direct'), Type.Literal('group')]),
+      groupName: Type.Optional(Type.String())
+    })),
+    groups: Type.Array(Type.Object({
+      id: Type.String({ format: 'uuid' }),
+      name: Type.String(),
+      description: Type.Union([Type.String(), Type.Null()])
+    }))
+  }),
+
 });
 
 // User list response schema
@@ -127,11 +130,11 @@ const userListResponseSchema = Type.Object({
   users: Type.Array(userListItemSchema),
   pagination: Type.Object({
     total: Type.Integer({ minimum: 0 }),
-    page: Type.Integer({ minimum: 1 }),
-    limit: Type.Integer({ minimum: 1 }),
-    totalPages: Type.Integer({ minimum: 0 }),
-    hasNext: Type.Boolean(),
-    hasPrevious: Type.Boolean()
+    // page: Type.Integer({ minimum: 1 }),
+    // limit: Type.Integer({ minimum: 1 }),
+    // totalPages: Type.Integer({ minimum: 0 }),
+    // hasNext: Type.Boolean(),
+    // hasPrevious: Type.Boolean()
   })
 });
 
@@ -173,12 +176,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // === Get User List ===
   fastify.get<{
     Querystring: Static<typeof userListQuerySchema>;
-    Params: { tenantId: string };
-  }>('/:tenantId/list', {
+  }>('/', {
     schema: {
-      params: Type.Object({
-        tenantId: Type.String({ format: 'uuid' })
-      }),
       querystring: userListQuerySchema,
       response: {
         200: userListResponseSchema,
@@ -188,58 +187,40 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     }
   }, async (req, reply) => {
-    const { tenantId } = req.params;
+    const userPayload = getAuthenticatedUser(req);
+    const {tenantId} = userPayload;
     const queryParams = req.query;
 
-    // Build query object
+    const queryBuilder = new QueryBuilder({
+      allowedSortFields: ['username', 'firstName', 'lastName', 'email', 'createdAt', 'updatedAt', 'isActive'],
+      allowedFilterFields: ['status', 'roleIds', 'groupIds'],
+      defaultPage: 1,
+      defaultLimit: 20,
+      maxLimit: 100
+    });
+
+    const processedQuery = queryBuilder
+      .addRequiredField('tenantId', tenantId)
+      .build(queryParams);
+
     const query: UserListQuery = {
-      tenantId,
-      pagination: {
-        page: queryParams.page ?? 1,
-        limit: queryParams.limit ?? 20
-      },
-      filters: {}
+      tenantId: processedQuery.filters.tenantId,
+      pagination: processedQuery.pagination,
+      filters: processedQuery.filters
     };
 
-    // Add sorting if specified
-    if (queryParams.sortBy) {
+    if (processedQuery.sort) {
       query.sort = {
-        field: queryParams.sortBy,
-        direction: queryParams.sortDir ?? 'asc'
+        field: processedQuery.sort.field as UserListSort['field'],
+        direction: processedQuery.sort.direction
       };
     }
 
-    // Add filters
-    if (queryParams.status && queryParams.status.length > 0) {
-      query.filters!.status = queryParams.status;
-    }
-
-    if (queryParams.roleIds && queryParams.roleIds.length > 0) {
-      query.filters!.roleIds = queryParams.roleIds;
-    }
-
-    if (queryParams.groupIds && queryParams.groupIds.length > 0) {
-      query.filters!.groupIds = queryParams.groupIds;
-    }
-
-    // if (queryParams.search !== null || queryParams.search !== '', queryParams.search !== undefined) {
-    //   query.filters!.search = queryParams.search.trim();
-    // }
-    if (queryParams.search !== undefined && queryParams.search !== null && queryParams.search.trim() !== '') {
-      query.filters!.search = queryParams.search.trim();
-    }
     // Get user list from service
-    const result = await userService.getUserList(query);
+    const result = await userService.getUsers(query);
 
-    // Transform dates to ISO strings for response
-    const transformedResult = {
-      ...result,
-      users: result.users.map(user => ({
-        ...user,
-        createdAt: user.createdAt.toISOString(),
-        updatedAt: user.updatedAt.toISOString()
-      }))
-    };
+    // Transform to DTO format
+    const transformedResult = transformUserListToDTO(result);
 
     return reply.status(200).send(transformedResult);
   });
@@ -249,7 +230,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.get<{
     Params: { id: string };
     Reply: Static<typeof userSchema>;
-  }>('/:id/profile', {
+  }>('/:id', {
     schema: {
       params: Type.Object({
         id: Type.String({ format: 'uuid' })
@@ -275,7 +256,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Params: { id: string };
     Body: Static<typeof updateUserSchema>;
     Reply: Static<typeof userSchema>;
-  }>('/:id/profile', {
+  }>('/:id', {
     schema: {
       params: Type.Object({
         id: Type.String({ format: 'uuid' })

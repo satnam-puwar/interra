@@ -14,6 +14,7 @@ import type {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
+import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
 
 export class UserService implements IUserService {
   constructor(
@@ -76,7 +77,7 @@ export class UserService implements IUserService {
         lastName: payload.lastName,
         email: payload.email,
         username: payload.username,
-        phoneNumber: payload.phoneNumber,
+        phoneNumber: payload.phoneNumber ?? null,
         isActive: payload.isActive,
       },
       roles,
@@ -151,18 +152,20 @@ export class UserService implements IUserService {
       }
     }
 
-    // GET existing entity
-
-
     // UPDATE entity using domain methods
     if (payload.firstName != null || payload.lastName != null
-      || payload.middleName !== undefined
-      || payload.phoneNumber != null) {
+      || payload.middleName !== undefined) {
       existingUser.updateName(
         payload.firstName ?? existingUser.attributes.firstName,
         payload.middleName !== undefined ? payload.middleName : existingUser.attributes.middleName,
         payload.lastName ?? existingUser.attributes.lastName,
-        payload.phoneNumber ?? existingUser.attributes.phoneNumber,
+        new UUID(payload.updatedBy)
+      );
+    }
+
+    if (payload.phoneNumber != null) {
+      existingUser.updatePhoneNumber(
+        payload.phoneNumber,
         new UUID(payload.updatedBy)
       );
     }
@@ -175,14 +178,14 @@ export class UserService implements IUserService {
       }
     }
 
-    if (groups.length != undefined) {
+    if (!Array.isArray(groups)) {
       existingUser.setGroups(groups);
     }
 
-    if (roles.length != undefined) {
+    if (!Array.isArray(roles)) {
       existingUser.setRoles(roles);
     }
-    // let data = {}
+
     return this.userRepo.save(existingUser);
   }
 
@@ -205,55 +208,21 @@ export class UserService implements IUserService {
     return this.userRepo.save(existingUser);
   }
 
-  async getUserList(query: UserListQuery): Promise<UserListResponse> {
+  async getUsers(query: UserListQuery): Promise<UserListResponse> {
     // Validate pagination parameters
-    if (query.pagination) {
-      if (query.pagination.page < 1) {
-        query.pagination.page = 1;
-      }
-      if (query.pagination.limit < 1) {
-        query.pagination.limit = 20;
-      }
-      if (query.pagination.limit > 100) {
-        query.pagination.limit = 100; // Max limit for performance
-      }
-    }
+    validatePagination(query.pagination);
 
     // Validate role and group IDs if provided
     if (query.filters?.roleIds && query.filters.roleIds.length > 0) {
-      // Validate that role IDs are valid UUIDs and exist
-      const invalidRoleIds = query.filters.roleIds.filter(id => {
-        try {
-          new UUID(id);
-          return false;
-        } catch {
-          return true;
-        }
-      });
-
-      if (invalidRoleIds.length > 0) {
-        throw new Error(`Invalid role IDs: ${invalidRoleIds.join(', ')}`);
-      }
+      validateUUIDs(query.filters.roleIds, 'role');
     }
 
     if (query.filters?.groupIds && query.filters.groupIds.length > 0) {
-      // Validate that group IDs are valid UUIDs and exist
-      const invalidGroupIds = query.filters.groupIds.filter(id => {
-        try {
-          new UUID(id);
-          return false;
-        } catch {
-          return true;
-        }
-      });
-
-      if (invalidGroupIds.length > 0) {
-        throw new Error(`Invalid group IDs: ${invalidGroupIds.join(', ')}`);
-      }
+      validateUUIDs(query.filters.groupIds, 'group');
     }
 
     // Delegate to repository
-    return this.userRepo.getUserList(query);
+    return this.userRepo.getUsers(query);
   }
 
 }
