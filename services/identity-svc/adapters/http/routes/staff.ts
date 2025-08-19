@@ -4,7 +4,7 @@ import type { Static } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { transformUserToDTO } from '@app/dtos';
-import { NotFoundError, BadValueError } from '@intterra/errors';
+import { NotFoundError, AlreadyExistsError } from '@intterra/errors';
 
 
 // === SCHEMAS ===
@@ -90,7 +90,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     // #region Check Email exist in DB
     const isEmailExist = await userService.getUserByEmail(payload.email);
     if (isEmailExist !== null) {
-      throw new BadValueError(`Staff with Email ${payload.email} already exists`);
+      throw new AlreadyExistsError(`Staff with Email ${payload.email} already exists`);
     }
 
     // #region Check Email exist in Entra
