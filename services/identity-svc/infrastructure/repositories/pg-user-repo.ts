@@ -5,10 +5,11 @@ import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
-import type {
-  UserStatus,
-  UserSortField
-} from '@domain/interfaces/user-service';
+// import type {
+//   UserStatus,
+//   UserSortField
+// } from '@domain/interfaces/user-service';
+import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructUser(userData: {
@@ -36,7 +37,7 @@ function reconstructUser(userData: {
       lastName: userData.lastName,
       email: userData.email,
       username: userData.username,
-      phoneNumber: userData.phoneNumber,
+      ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
     },
     {
@@ -364,10 +365,8 @@ export class PgUserRepo implements IUserRepository {
         switch (status) {
           case 'active':
             return ['identity.users.isActive', '=', true] as const;
-          case 'suspended':
-            // Assuming suspended users are inactive but not deleted
-            return ['identity.users.isActive', '=', false] as const;
           case 'disabled':
+          case 'suspended':
             return ['identity.users.isActive', '=', false] as const;
           default:
             return ['identity.users.isActive', '=', true] as const;
@@ -493,8 +492,8 @@ export class PgUserRepo implements IUserRepository {
     };
   }
 
-  private static mapSortField(field: UserSortField): string {
-    const fieldMap: Record<UserSortField, string> = {
+  private static mapSortField(field: UserSortColumn): string {
+    const fieldMap: Record<UserSortColumn, string> = {
       username: 'identity.users.username',
       firstName: 'identity.users.firstName',
       lastName: 'identity.users.lastName',
@@ -507,7 +506,7 @@ export class PgUserRepo implements IUserRepository {
     return fieldMap[field];
   }
 
-  private static mapUserStatus(isActive: boolean): UserStatus {
+  private static mapUserStatus(isActive: boolean): Status {
     return isActive ? 'active' : 'disabled';
   }
 

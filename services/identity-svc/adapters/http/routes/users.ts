@@ -52,7 +52,7 @@ const userAttributes = Type.Object({
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
-  phoneNumber: Type.Union([Type.String(), Type.Null()]),
+  phoneNumber: Type.Optional(Type.String()),
   isActive: Type.Boolean(),
   tenantId: Type.String({ format: 'uuid' }),
 });

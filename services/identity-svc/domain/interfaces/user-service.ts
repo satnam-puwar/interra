@@ -36,7 +36,7 @@ export interface UserListItem {
   firstName: string;
   lastName: string;
   email: string;
-  phoneNumber: string | null;
+  phoneNumber?: string;
   status: UserStatus;
   isActive: boolean;
   createdAt: Date;
@@ -73,7 +73,7 @@ export interface CreateUserPayload {
   lastName: string;
   email: string;
   username: string;
-  phoneNumber?: string | null;
+  phoneNumber?: string;
   isActive: boolean;
   createdBy: string;
   updatedBy: string;

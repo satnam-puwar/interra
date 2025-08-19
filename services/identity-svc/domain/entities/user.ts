@@ -14,7 +14,7 @@ export interface UserAttributes {
   lastName: string;
   email: string;
   username: string;
-  phoneNumber: string | null;
+  phoneNumber?: string | undefined;
   isActive: boolean;
 }
 
@@ -92,7 +92,7 @@ export class User extends Entity<UserAttributes> {
       lastName: string;
       email: string;
       username: string;
-      phoneNumber: string | null;
+      phoneNumber?: string;
       isActive?: boolean;
     },
     initialRoles: Role[] = [],
@@ -123,7 +123,7 @@ export class User extends Entity<UserAttributes> {
         lastName: attributes.lastName.trim(),
         email: attributes.email.toLowerCase().trim(),
         username: attributes.username.trim(),
-        phoneNumber: attributes.phoneNumber !== null ? attributes.phoneNumber.trim() : null,
+        ...(attributes.phoneNumber != null && { phoneNumber: attributes.phoneNumber.trim() }),
         isActive: attributes.isActive ?? true,
       },
       {
@@ -220,9 +220,13 @@ export class User extends Entity<UserAttributes> {
     this.touch(actorId);
   }
 
-  updatePhoneNumber(phoneNumber: string, actorId: UUID): void {
-    User.validatePhoneNumber(phoneNumber);
-    this.attributes.phoneNumber = phoneNumber.trim();
+  updatePhoneNumber(phoneNumber: string | undefined, actorId: UUID): void {
+    if (phoneNumber != null) {
+      User.validatePhoneNumber(phoneNumber);
+      this.attributes.phoneNumber = phoneNumber.trim();
+    } else {
+      delete this.attributes.phoneNumber;
+    }
     this.touch(actorId);
   }
 }

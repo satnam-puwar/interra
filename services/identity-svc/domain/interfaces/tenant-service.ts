@@ -17,7 +17,7 @@ export interface TenantPayload {
     username: string;
     firstName: string;
     lastName: string;
-    phoneNumber?: string | null;
+    phoneNumber?: string;
   };
   createdBy: string;
   updatedBy: string;

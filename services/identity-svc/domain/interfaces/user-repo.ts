@@ -38,7 +38,7 @@ export interface UserListItems {
   firstName: string;
   lastName: string;
   email: string;
-  phoneNumber: string | null;
+  phoneNumber?: string;
   status: Status;
   isActive: boolean;
   createdAt: Date;

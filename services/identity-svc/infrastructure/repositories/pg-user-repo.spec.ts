@@ -18,19 +18,27 @@ const tenantId = new UUID();
 const moduleId = new UUID();
 
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
+  const baseAttributes = {
+    authId: authId,
+    tenantId: tenantId,
+    firstName: 'John',
+    middleName: null,
+    lastName: 'Doe',
+    email: 'john.doe@example.com',
+    username: 'johndoe',
+    phoneNumber: '+1234567890',
+    isActive: true,
+    ...overrides,
+  };
+
+  // Remove phoneNumber if it's undefined to comply with exactOptionalPropertyTypes
+  const createAttributes: any = { ...baseAttributes };
+  if (createAttributes.phoneNumber === undefined) {
+    delete createAttributes.phoneNumber;
+  }
+
   return User.create(
-    {
-      authId: authId,
-      tenantId: tenantId,
-      firstName: 'John',
-      middleName: null,
-      lastName: 'Doe',
-      email: 'john.doe@example.com',
-      username: 'johndoe',
-      phoneNumber: '+1234567890',
-      isActive: true,
-      ...overrides,
-    },
+    createAttributes,
     [],
     systemUserId,
     systemUserId

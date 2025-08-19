@@ -91,7 +91,7 @@ function createMockUserListItemsForRepo(overrides: Partial<UserListItems> = {}):
     firstName: 'John',
     lastName: 'Doe',
     email: 'john.doe@example.com',
-    phoneNumber: '+1234567890', // Required string (not nullable)
+    phoneNumber: '+1234567890', // Optional string
     status: 'active',
     isActive: true,
     createdAt: new Date('2024-01-01T00:00:00.000Z'),
