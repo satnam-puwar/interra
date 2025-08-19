@@ -5,10 +5,6 @@ import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
-// import type {
-//   UserStatus,
-//   UserSortField
-// } from '@domain/interfaces/user-service';
 import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)

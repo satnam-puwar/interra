@@ -134,27 +134,6 @@ export function transformUserListItemToDTO(userListItem: UserListItem): UserList
   };
 }
 
-// export function transformUserListToDTO(userListResponse: UserListResponse): { users: UserListDTO[],
-//   pagination: { total: number } } {
-//   return {
-//     ...userListResponse,
-//     users: userListResponse.users.map(user => transformUserListItemToDTO(user))
-//   };
-// }
-
-// export function transformUserListToDTO(userListResponse: UserListResponse): {
-//    users: UserListDTO[],
-//     pagination: { total: number; page: number; limit: number }
-//   } {
-//    return {
-//      ...userListResponse,
-//      pagination: {
-//        total: userListResponse.pagination.total,
-//        page:  userListResponse.pagination.page,
-//        limit: userListResponse.pagination.limit,
-//      },
-//    };
-//   }
 
 export function transformUserListToDTO(userListResponse: UserListResponse): {
   users: UserListDTO[],
