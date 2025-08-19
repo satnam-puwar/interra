@@ -4,11 +4,13 @@ import type { Location, LocationAttributes } from '@domain/entities/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type CreateLocationRequest = {
+  userId: string;
   name: string;
   address?: string | null;
   latitude: number;
   longitude?: number | null;
   radiusMiles?: number | null;
+  isPrimary?: boolean;
   isActive?: boolean;
   createdBy: UUID;
 };

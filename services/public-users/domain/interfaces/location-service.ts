@@ -4,21 +4,25 @@ import type { LocationWithModulesDTO } from '@app/dtos/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreateLocationPayload {
+  userId: string;
   name: string;
   address?: string;
   latitude: number;
   longitude?: number;
   radiusMiles?: number;
+  isPrimary?: number;
   modules?: string[];
 }
 
 export interface LocationPayload {
+  userId: string;
   name: string;
   latitude: number;
   longitude?: number;
   modules: string[];
   address?: string;
   radiusMiles?: number;
+  isPrimary?: boolean;
 }
 
 export type UpdateLocationPayload = Partial<LocationAttributes>;

@@ -2,22 +2,26 @@ import { Entity } from "@intterra/shared-domain/entities";
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface LocationAttributes {
+  userId: string;
   name: string;
   address?: string | null;
   latitude: number;
   longitude?: number | null;
   radiusMiles?: number | null;
+  isPrimary?: boolean | null;
   isActive: boolean;
 }
 
 export class Location extends Entity<LocationAttributes> {
   static create(
     attributes: {
+      userId: string;
       name: string;
       address?: string | null;
       latitude: number;
       longitude?: number | null;
       radiusMiles?: number | null;
+      isPrimary?: boolean;
       isActive?: boolean;
     },
     createdBy: UUID
@@ -38,11 +42,13 @@ export class Location extends Entity<LocationAttributes> {
 
     return new Location(
       {
+        userId: attributes.userId,
         name: attributes.name.trim(),
         address: attributes.address ?? null,
         latitude: attributes.latitude,
         longitude: attributes.longitude ?? null,
         radiusMiles: attributes.radiusMiles ?? null,
+        isPrimary: attributes.isPrimary ?? true,
         isActive: attributes.isActive ?? true,
       },
       {
@@ -67,11 +73,13 @@ export class Location extends Entity<LocationAttributes> {
   }
 
   updateLocationDetails(details: {
+    userId?: string;
     name?: string;
     address?: string | null;
     latitude?: number;
     longitude?: number | null;
     radiusMiles?: number | null;
+    isPrimary?: boolean | null;
   }): void {
     if (details.name !== undefined) {
       if (details.name.trim().length === 0) {
@@ -100,6 +108,12 @@ export class Location extends Entity<LocationAttributes> {
 
     if (details.radiusMiles !== undefined) {
       this.attributes.radiusMiles = details.radiusMiles;
+    }
+    if (details.isPrimary !== undefined) {
+      this.attributes.isPrimary = details.isPrimary;
+    }
+    if (details.userId !== undefined) {
+      this.attributes.userId = details.userId;
     }
   }
 }

@@ -8,21 +8,25 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 function constructLocation(locationData: {
   id: string;
+  userId: string;
   name: string;
   address: string;
   latitude: number;
   longitude: number;
   radiusMiles: number;
+  isPrimary: boolean;
   created_at: Date;
   updated_at: Date;
 }): Location {
   return new Location(
     {
+      userId: locationData.userId,
       name: locationData.name,
       address: locationData.address || null,
       latitude: locationData.latitude,
       longitude: locationData.longitude === 0 ? null : locationData.longitude,
       radiusMiles: locationData.radiusMiles === 0 ? null : locationData.radiusMiles,
+      isPrimary: locationData.isPrimary, // Default to active for existing records
       isActive: true // Default to active for existing records
     },
     {
@@ -45,11 +49,13 @@ export class LocationRepository implements ILocationRepository {
     // Create Location entity using the static create method
     const location = Location.create(
       {
+        userId: request.userId,
         name: request.name,
         address: request.address ?? null,
         latitude: request.latitude,
         longitude: request.longitude ?? null,
         radiusMiles: request.radiusMiles ?? null,
+        isPrimary: request.isPrimary ?? true,
         isActive: request.isActive ?? true,
       },
       request.createdBy
@@ -60,11 +66,13 @@ export class LocationRepository implements ILocationRepository {
       .insertInto('public_users.location')
       .values({
         id: location.id.attributes.value,
+        userId: location.attributes.userId,
         name: location.attributes.name,
         address: location.attributes.address || '',
         latitude: location.attributes.latitude,
         longitude: location.attributes.longitude || 0,
-        radiusMiles: location.attributes.radiusMiles || 0
+        radiusMiles: location.attributes.radiusMiles || 0,
+        isPrimary: location.attributes.isPrimary??true,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -73,25 +81,23 @@ export class LocationRepository implements ILocationRepository {
   }
 
   async getById(id: UUID): Promise<Location | null> {
-    console.log('id->',id);
     const location = await this._client
       .selectFrom('public_users.location')
       .where('id', '=', id.attributes.value)
       .selectAll()
       .executeTakeFirst();
-    console.log('location->',location);
-    
     return location ? constructLocation(location) : null;
   }
 
   async update(id: UUID, updates: Partial<LocationAttributes>): Promise<Location> {
     const updateData: any = {};
-    
+    if (updates.userId !== undefined) updateData.userId = new UUID(updates.userId);
     if (updates.name !== undefined) updateData.name = updates.name;
     if (updates.address !== undefined) updateData.address = updates.address || '';
     if (updates.latitude !== undefined) updateData.latitude = updates.latitude;
     if (updates.longitude !== undefined) updateData.longitude = updates.longitude || 0;
     if (updates.radiusMiles !== undefined) updateData.radiusMiles = updates.radiusMiles || 0;
+    if (updates.isPrimary !== undefined) updateData.isPrimary = updates.isPrimary || true;
 
     const updated = await this._client
       .updateTable('public_users.location')

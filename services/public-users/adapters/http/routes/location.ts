@@ -8,20 +8,24 @@ import {
    import { transformLocationToDTO } from '@app/dtos/location';
 // === SCHEMAS ===
 export const createLocationSchema = Type.Object({
+  userId: Type.String({ format: 'uuid' }),
   name: Type.String(),
   address: Type.Optional(Type.String()),
   latitude: Type.Number(),
   longitude: Type.Optional(Type.Number()),
   radiusMiles: Type.Optional(Type.Number()),
+  isPrimary: Type.Optional(Type.Boolean()),
   modules: Type.Array(Type.String())
 });
 
 const locationAttributes = Type.Object({
+  userId: Type.String({ format: 'uuid' }),
   name: Type.String(),
   address: Type.String(),
   latitude: Type.Number(),
   longitude: Type.Number(),
-  radiusMiles: Type.Number()
+  radiusMiles: Type.Number(),
+  isPrimary: Type.Boolean()
 });
 const locationSchema = createEntitySchema(locationAttributes);
 const locationIdParam = Type.Object({

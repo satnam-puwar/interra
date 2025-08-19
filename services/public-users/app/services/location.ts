@@ -12,11 +12,13 @@ export class LocationService implements ILocationService {
 
   async save(payload: LocationPayload): Promise<LocationDTO> {
     const location = await this.locationRepo.save({
+      userId: payload.userId,
       name: payload.name,
       address: payload.address ?? null,
       latitude: payload.latitude,
       longitude: payload.longitude ?? null,
       radiusMiles: payload.radiusMiles ?? null,
+      isPrimary: payload.isPrimary ?? false,
       isActive: true,
       createdBy: new UUID('a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d') // Default createdBy
     });
@@ -27,7 +29,6 @@ export class LocationService implements ILocationService {
 
   async getById(id: string): Promise<Location | null> {
     const uuid = new UUID(id);
-    console.log('uuid--->',uuid);
     
     return this.locationRepo.getById(uuid);
   }
