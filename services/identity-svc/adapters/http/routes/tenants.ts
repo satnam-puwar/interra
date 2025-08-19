@@ -40,7 +40,8 @@ const createTenantSchema = Type.Object({
     temporaryPassword: Type.String(),
     username: Type.String(),
     firstName: Type.String(),
-    lastName: Type.String()
+    lastName: Type.String(),
+    phoneNumber: Type.Optional(Type.String()),
   })
 });
 
