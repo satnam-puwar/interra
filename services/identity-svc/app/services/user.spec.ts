@@ -76,7 +76,9 @@ function createMockGroup(overrides = {}): Group {
 function createMockUserListData(
   users: UserListItems[] = [createMockUserListItemsForRepo()],
   pagination = {
-    total: 1
+    total: 1,
+    page: 1,
+    limit: 20
   }
 ): UserListData {
   return { users, pagination };
@@ -526,7 +528,7 @@ describe('UserService', () => {
     it('should return empty list when no users found', async () => {
       const mockResponse = createMockUserListData(
         [],
-        { total: 0 }
+        { total: 0, page: 1, limit: 20 }
       );
       userRepo.getUsers.mockResolvedValue(mockResponse);
 
@@ -535,6 +537,8 @@ describe('UserService', () => {
 
       expect(result.users).toEqual([]);
       expect(result.pagination.total).toBe(0);
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
     });
 
     it('should handle complex query with all parameters', async () => {

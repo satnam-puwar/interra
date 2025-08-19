@@ -549,7 +549,9 @@ describe('PgUserRepo', async () => {
       expect(result).toBeDefined();
       expect(result.users).toHaveLength(3);
       expect(result.pagination).toEqual({
-        total: 3
+        total: 3,
+        page: 1,
+        limit: 20
       });
 
       // Check that users are sorted by username (default)
@@ -567,7 +569,9 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(2);
       expect(result.pagination).toEqual({
-        total: 3
+        total: 3,
+        page: 1,
+        limit: 2
       });
 
       // Test second page
@@ -580,7 +584,9 @@ describe('PgUserRepo', async () => {
 
       expect(result2.users).toHaveLength(1);
       expect(result2.pagination).toEqual({
-        total: 3
+        total: 3,
+        page: 2,
+        limit: 2
       });
     });
 
@@ -778,7 +784,9 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(0);
       expect(result.pagination).toEqual({
-        total: 0
+        total: 0,
+        page: 1,
+        limit: 20
       });
     });
 
@@ -793,6 +801,8 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(0);
       expect(result.pagination.total).toBe(0);
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
     });
 
     it('should include user roles with correct structure', async () => {
@@ -862,7 +872,9 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(0);
       expect(result.pagination).toEqual({
-        total: 0
+        total: 0,
+        page: 1,
+        limit: 20
       });
     });
 
@@ -877,6 +889,8 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(0);
       expect(result.pagination.total).toBe(3);
+      expect(result.pagination.page).toBe(10);
+      expect(result.pagination.limit).toBe(20);
     });
   });
 });

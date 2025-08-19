@@ -59,11 +59,8 @@ export interface UserListResponse {
   users: UserListItem[];
   pagination: {
     total: number;
-    // page: number;
-    // limit: number;
-    // totalPages: number;
-    // hasNext: boolean;
-    // hasPrevious: boolean;
+    page: number;
+    limit: number;
   };
 }
 

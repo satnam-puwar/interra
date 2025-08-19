@@ -179,11 +179,12 @@ export class UserService implements IUserService {
       }
     }
 
-    if (!Array.isArray(groups)) {
+
+    if (payload.groupIds !== undefined) {
       existingUser.setGroups(groups);
     }
 
-    if (!Array.isArray(roles)) {
+    if (payload.roleIds !== undefined) {
       existingUser.setRoles(roles);
     }
 
@@ -222,7 +223,6 @@ export class UserService implements IUserService {
       validateUUIDs(query.filters.groupIds, 'group');
     }
 
-    // Convert service types to repository types
     const repositoryQuery: UserListQueryData = {
       tenantId: query.tenantId,
       ...(query.filters && { filters: query.filters }),
@@ -230,10 +230,9 @@ export class UserService implements IUserService {
       ...(query.pagination && { pagination: query.pagination })
     };
 
-    // Delegate to repository
+
     const repositoryResult = await this.userRepo.getUsers(repositoryQuery);
 
-    // Convert repository result back to service types
     return {
       users: repositoryResult.users.map(user => ({
         id: user.id,
@@ -241,7 +240,7 @@ export class UserService implements IUserService {
         firstName: user.firstName,
         lastName: user.lastName,
         email: user.email,
-        phoneNumber: user.phoneNumber || null, // Convert empty string back to null
+        phoneNumber: user.phoneNumber ?? null,
         status: user.status,
         isActive: user.isActive,
         createdAt: user.createdAt,
@@ -249,7 +248,11 @@ export class UserService implements IUserService {
         roles: user.roles,
         groups: user.groups
       })),
-      pagination: repositoryResult.pagination
+      pagination: {
+        total: repositoryResult.pagination.total,
+        page: repositoryResult.pagination.page,
+        limit: repositoryResult.pagination.limit
+      }
     };
   }
 

@@ -98,7 +98,9 @@ function createMockUserListItem(overrides: Partial<UserListItem> = {}): UserList
 function createMockUserListResponse(
   users: UserListItem[] = [createMockUserListItem()],
   pagination = {
-    total: 1
+    total: 1,
+    page: 1,
+    limit: 20
   }
 ): UserListResponse {
   return {
@@ -375,7 +377,9 @@ describe('user routes', () => {
           })
         ]),
         pagination: expect.objectContaining({
-          total: expect.any(Number)
+          total: expect.any(Number),
+          page: expect.any(Number),
+          limit: expect.any(Number)
         })
       });
 
@@ -389,7 +393,7 @@ describe('user routes', () => {
     it('should handle pagination parameters', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse(
         [createMockUserListItem()],
-        { total: 50 }
+        { total: 50, page: 2, limit: 10 }
       );
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -408,7 +412,9 @@ describe('user routes', () => {
       const response = JSON.parse(res.body);
 
       expect(response.pagination).toEqual({
-        total: 50
+        total: 50,
+        page: 2,
+        limit: 10
       });
 
       expect(userService.getUsers).toHaveBeenCalledWith({
@@ -602,7 +608,7 @@ describe('user routes', () => {
 
       const mockResponse = createMockUserListResponse(
         users,
-        { total: 2 }
+        { total: 2, page: 1, limit: 20 }
       );
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -781,7 +787,7 @@ describe('user routes', () => {
     it('should return empty list when no users found', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse(
         [],
-        { total: 0 }
+        { total: 0, page: 1, limit: 20 }
       );
       userService.getUsers.mockResolvedValue(mockResponse);
 

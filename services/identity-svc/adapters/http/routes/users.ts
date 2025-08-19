@@ -130,11 +130,8 @@ const userListResponseSchema = Type.Object({
   users: Type.Array(userListItemSchema),
   pagination: Type.Object({
     total: Type.Integer({ minimum: 0 }),
-    // page: Type.Integer({ minimum: 1 }),
-    // limit: Type.Integer({ minimum: 1 }),
-    // totalPages: Type.Integer({ minimum: 0 }),
-    // hasNext: Type.Boolean(),
-    // hasPrevious: Type.Boolean()
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
   })
 });
 

@@ -486,7 +486,9 @@ export class PgUserRepo implements IUserRepository {
     return {
       users: userListItems,
       pagination: {
-        total
+        total,
+        page: pagination.page,
+        limit: pagination.limit
       }
     };
   }

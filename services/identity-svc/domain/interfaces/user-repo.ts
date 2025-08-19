@@ -38,7 +38,7 @@ export interface UserListItems {
   firstName: string;
   lastName: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   status: Status;
   isActive: boolean;
   createdAt: Date;
@@ -61,11 +61,8 @@ export interface UserListData {
   users: UserListItems[];
   pagination: {
     total: number;
-    // page: number;
-    // limit: number;
-    // totalPages: number;
-    // hasNext: boolean;
-    // hasPrevious: boolean;
+    page: number;
+    limit: number;
   };
 }
 
