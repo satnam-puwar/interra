@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import { transformGroupToDTO, type CreateGroupRequestDTO } from '@app/dtos';
+import { transformGroupToDTO, type CreateGroupRequestDTO, type UpdateGroupRequestDTO } from '@app/dtos';
 import { getAuthenticatedUser, createEntitySchema, errorResponseSchemas } from '@intterra/http';
 import { NotFoundError } from '@intterra/errors';
 
@@ -18,6 +18,11 @@ const createGroupSchema = Type.Object({
   description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 });
 
+const updateGroupSchema = Type.Object({
+  name: Type.Optional(Type.Union([Type.String()])),
+  description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+});
+
 const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { groupService } = fastify.diContainer;
 
@@ -28,7 +33,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     schema: {
       body: createGroupSchema,
       response: {
-        200: groupSchema,
+        201: groupSchema,
         400: errorResponseSchemas[400],
         409: errorResponseSchemas[409]
       },
@@ -43,7 +48,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       isActive: true,
     });
 
-    return reply.code(200).send(transformGroupToDTO(result));
+    return reply.code(201).send(transformGroupToDTO(result));
   });
 
 
@@ -108,6 +113,28 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       throw new NotFoundError(`Group with id ${request.params.id} not found`);
     }
 
+    return reply.code(200).send(transformGroupToDTO(result));
+  });
+
+  // update group
+  fastify.patch<{ Params: { id: string }; Body: UpdateGroupRequestDTO }>('/:id', {
+    schema: {
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' }),
+      }),
+      body: updateGroupSchema,
+      response: {
+        200: groupSchema,
+        400: errorResponseSchemas[400],
+        409: errorResponseSchemas[409],
+        404: errorResponseSchemas[404]
+      },
+    }
+  }, async (request, reply) => {
+    const userPayload = getAuthenticatedUser(request);
+    const result = await groupService.updateGroup(request.params.id, {
+      ...request.body,
+    }, userPayload.userId);
     return reply.code(200).send(transformGroupToDTO(result));
   });
 

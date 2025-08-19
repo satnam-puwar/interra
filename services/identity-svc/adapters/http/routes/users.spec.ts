@@ -90,7 +90,8 @@ function buildFastifyWithUserService(
     createGroup: vi.fn(),
     deleteGroup: vi.fn(),
     getGroupById: vi.fn(),
-    getGroupsByTenantId: vi.fn()
+    getGroupsByTenantId: vi.fn(),
+    updateGroup: vi.fn()
   };
 
   fastify.decorate('diContainer', {
