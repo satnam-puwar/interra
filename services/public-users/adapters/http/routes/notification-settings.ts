@@ -34,7 +34,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     },
     async (request, reply) => {
       const userPayload = getAuthenticatedOtpUser(request);
-      console.log(`Fetching notification settings for user:`,userPayload);
+      // console.log(`Fetching notification settings for user:`,userPayload);
       const userId = new UUID(userPayload?.userId);
       const settings = await notificationSettingsService.getUserNotificationSettings(userId);
       return reply.send(settings.map(transformNotificationSettingToDTO));
