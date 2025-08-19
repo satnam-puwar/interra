@@ -549,12 +549,7 @@ describe('PgUserRepo', async () => {
       expect(result).toBeDefined();
       expect(result.users).toHaveLength(3);
       expect(result.pagination).toEqual({
-        total: 3,
-        page: 1,
-        limit: 20,
-        totalPages: 1,
-        hasNext: false,
-        hasPrevious: false
+        total: 3
       });
 
       // Check that users are sorted by username (default)
@@ -572,12 +567,7 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(2);
       expect(result.pagination).toEqual({
-        total: 3,
-        page: 1,
-        limit: 2,
-        totalPages: 2,
-        hasNext: true,
-        hasPrevious: false
+        total: 3
       });
 
       // Test second page
@@ -590,12 +580,7 @@ describe('PgUserRepo', async () => {
 
       expect(result2.users).toHaveLength(1);
       expect(result2.pagination).toEqual({
-        total: 3,
-        page: 2,
-        limit: 2,
-        totalPages: 2,
-        hasNext: false,
-        hasPrevious: true
+        total: 3
       });
     });
 
@@ -793,12 +778,7 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(0);
       expect(result.pagination).toEqual({
-        total: 0,
-        page: 1,
-        limit: 20,
-        totalPages: 0,
-        hasNext: false,
-        hasPrevious: false
+        total: 0
       });
     });
 
@@ -882,12 +862,7 @@ describe('PgUserRepo', async () => {
 
       expect(result.users).toHaveLength(0);
       expect(result.pagination).toEqual({
-        total: 0,
-        page: 1,
-        limit: 20,
-        totalPages: 0,
-        hasNext: false,
-        hasPrevious: false
+        total: 0
       });
     });
 

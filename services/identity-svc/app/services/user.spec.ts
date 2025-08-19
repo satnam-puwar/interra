@@ -367,7 +367,7 @@ describe('UserService', () => {
       const query: UserListQuery = { tenantId };
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
@@ -382,7 +382,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(query.pagination?.page).toBe(1);
       expect(query.pagination?.limit).toBe(20);
     });
@@ -398,7 +398,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(query.pagination?.limit).toBe(100);
     });
 
@@ -418,7 +418,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
@@ -433,7 +433,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
@@ -491,7 +491,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
@@ -509,7 +509,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
@@ -555,7 +555,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
       expect(userRepo.getUsers).toHaveBeenCalledWith(query);
     });
 
@@ -587,7 +587,7 @@ describe('UserService', () => {
 
       const result = await service.getUsers(query);
 
-      expect(result).toBe(mockResponse);
+      expect(result).toEqual(mockResponse);
     });
   });
 });

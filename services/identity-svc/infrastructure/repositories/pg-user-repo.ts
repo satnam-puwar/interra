@@ -1,14 +1,11 @@
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import type { IUserRepository } from '@domain/interfaces/user-repo';
+import type { IUserRepository, UserListData, UserListQueryData, UserListItems } from '@domain/interfaces/user-repo';
 import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
 import type {
-  UserListQuery,
-  UserListResponse,
-  UserListItem,
   UserStatus,
   UserSortField
 } from '@domain/interfaces/user-service';
@@ -23,7 +20,7 @@ function reconstructUser(userData: {
   lastName: string;
   email: string;
   username: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -352,7 +349,7 @@ export class PgUserRepo implements IUserRepository {
     return user;
   }
 
-  async getUsers(query: UserListQuery): Promise<UserListResponse> {
+  async getUsers(query: UserListQueryData): Promise<UserListData> {
     const { tenantId, filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
     const offset = (pagination.page - 1) * pagination.limit;
 
@@ -462,7 +459,7 @@ export class PgUserRepo implements IUserRepository {
       .execute();
 
     // Fetch roles and groups for each user
-    const userListItems: UserListItem[] = await Promise.all(
+    const userListItems: UserListItems[] = await Promise.all(
       users.map(async (user) => {
         const [roles, groups] = await Promise.all([
           this.getUserRolesWithSource(user.id),
@@ -475,7 +472,7 @@ export class PgUserRepo implements IUserRepository {
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
-          phoneNumber: user.phoneNumber,
+          phoneNumber: user.phoneNumber ?? '',
           status: PgUserRepo.mapUserStatus(user.isActive),
           isActive: user.isActive,
           createdAt: user.createdAt,
@@ -486,17 +483,10 @@ export class PgUserRepo implements IUserRepository {
       })
     );
 
-    const totalPages = Math.ceil(total / pagination.limit);
-
     return {
       users: userListItems,
       pagination: {
-        total,
-        page: pagination.page,
-        limit: pagination.limit,
-        totalPages,
-        hasNext: pagination.page < totalPages,
-        hasPrevious: pagination.page > 1
+        total
       }
     };
   }
@@ -509,6 +499,7 @@ export class PgUserRepo implements IUserRepository {
       email: 'identity.users.email',
       phoneNumber: 'identity.users.phoneNumber',
       createdAt: 'identity.users.createdAt',
+      updatedAt: 'identity.users.updatedAt',
       isActive: 'identity.users.isActive'
     };
     return fieldMap[field];

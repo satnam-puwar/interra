@@ -14,6 +14,7 @@ import type {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
+import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
 
 export class UserService implements IUserService {
@@ -221,8 +222,35 @@ export class UserService implements IUserService {
       validateUUIDs(query.filters.groupIds, 'group');
     }
 
+    // Convert service types to repository types
+    const repositoryQuery: UserListQueryData = {
+      tenantId: query.tenantId,
+      ...(query.filters && { filters: query.filters }),
+      ...(query.sort && { sort: query.sort }),
+      ...(query.pagination && { pagination: query.pagination })
+    };
+
     // Delegate to repository
-    return this.userRepo.getUsers(query);
+    const repositoryResult = await this.userRepo.getUsers(repositoryQuery);
+
+    // Convert repository result back to service types
+    return {
+      users: repositoryResult.users.map(user => ({
+        id: user.id,
+        username: user.username,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phoneNumber: user.phoneNumber || null, // Convert empty string back to null
+        status: user.status,
+        isActive: user.isActive,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        roles: user.roles,
+        groups: user.groups
+      })),
+      pagination: repositoryResult.pagination
+    };
   }
 
 }
