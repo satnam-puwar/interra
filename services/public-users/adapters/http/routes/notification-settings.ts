@@ -8,15 +8,11 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
   const { notificationSettingsService } = fastify.diContainer;
 
   fastify.get<{
-    // Params: { userId: string };
     Headers: { userPayload: { userId: string } };
   } & { userPayload: { userId: string } }>(
     '/settings/notifications',
     {
       schema: {
-        // params: Type.Object({
-        //   userId: Type.String({ format: 'uuid' }),
-        // }),
         response: {
           200: Type.Array(
             Type.Object({
@@ -41,7 +37,36 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     }
   );
 
-  // Add other routes for CRUD operations...
+  // Add Update enable true of false, get use id  from token like get method used
+  fastify.patch<{
+    Body: {
+      notificationSettingId: string;
+      enabled: boolean;
+    };
+    Headers: { userPayload: { userId: string } };
+  }>(
+    '/settings/notifications',
+    {
+      schema: {
+        body: Type.Object({
+          notificationSettingId: Type.String({ format: 'uuid' }),
+          enabled: Type.Boolean(),
+        }),
+        response: {
+          200: Type.Object({
+            success: Type.Boolean(),
+            message: Type.Optional(Type.String()),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { enabled, notificationSettingId } = request.body;
+
+      await notificationSettingsService.updateNotificationSetting(new UUID(notificationSettingId), enabled);
+      return reply.send({ success: true });
+    }
+  );
 };
 
 export default notificationSettingsRoutes;

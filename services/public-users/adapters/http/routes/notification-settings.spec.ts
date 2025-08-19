@@ -3,6 +3,10 @@ import type { FastifyInstance } from 'fastify';
 import notificationSettingsRoutes from './notification-settings';
 import { buildFastifyWithMockDI } from '../tests/server-factory';
 import { UUID } from '@intterra/shared-domain/value-objects';
+vi.mock('@app/utils/getAuthenticatedOtpUser', () => ({
+  getAuthenticatedOtpUser: vi.fn().mockReturnValue({ userId: '550e8400-e29b-41d4-a716-446655440000' }),
+}));
+
 
 describe('Notification Settings Routes', () => {
   let fastify: FastifyInstance;
@@ -33,7 +37,7 @@ describe('Notification Settings Routes', () => {
       notificationSettingsService: mockNotificationSettingsService,
     });
 
-    await fastify.register(notificationSettingsRoutes, { prefix: '/api' });
+    await fastify.register(notificationSettingsRoutes, {});
     await fastify.ready();
   });
 
@@ -42,26 +46,44 @@ describe('Notification Settings Routes', () => {
     vi.clearAllMocks();
   });
 
-  describe('GET /api/users/:userId/notification-settings', () => {
+  describe('GET /settings/notifications', () => {
     it('should successfully get user notification settings', async () => {
-      mockNotificationSettingsService.getUserNotificationSettings.mockResolvedValue([sampleNotificationSetting]);
+      mockNotificationSettingsService.getUserNotificationSettings.mockResolvedValue([
+        sampleNotificationSetting,
+      ]);
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/api/users/${testUserId}/notification-settings`,
+        url: '/api/settings/notifications',
+        headers: {
+          userPayload: JSON.stringify({ userId: testUserId }),
+        },
       });
 
       expect(response.statusCode).toBe(200);
-      expect(JSON.parse(response.body)).toEqual([sampleNotificationSetting]);
-      expect(mockNotificationSettingsService.getUserNotificationSettings).toHaveBeenCalledWith(
-        expect.any(UUID)
-      );
+      expect(JSON.parse(response.body)).toEqual([
+        {
+          id: sampleNotificationSetting.id,
+          userId: sampleNotificationSetting.userId,
+          methodId: sampleNotificationSetting.methodId,
+          triggerId: sampleNotificationSetting.triggerId,
+          enabled: sampleNotificationSetting.enabled,
+          createdAt: sampleNotificationSetting.createdAt,
+          updatedAt: sampleNotificationSetting.updatedAt,
+        },
+      ]);
+      expect(
+        mockNotificationSettingsService.getUserNotificationSettings
+      ).toHaveBeenCalledWith(expect.any(UUID));
     });
 
-    it('should return 400 for invalid UUID format', async () => {
+    it('should return 400 for invalid UUID in userPayload', async () => {
       const response = await fastify.inject({
         method: 'GET',
-        url: '/api/users/invalid-uuid/notification-settings',
+        url: '/api/settings/notifications',
+        headers: {
+          userPayload: JSON.stringify({ userId: 'invalid-uuid' }),
+        },
       });
 
       expect(response.statusCode).toBe(400);
@@ -75,96 +97,81 @@ describe('Notification Settings Routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/api/users/${testUserId}/notification-settings`,
+        url: '/api/settings/notifications',
+        headers: {
+          userPayload: JSON.stringify({ userId: testUserId }),
+        },
       });
 
       expect(response.statusCode).toBe(500);
     });
   });
 
-//   describe('POST /api/users/:userId/notification-settings', () => {
-//     const validPayload = {
-//       methodId: '770e8400-e29b-41d4-a716-446655440000',
-//       triggerId: '880e8400-e29b-41d4-a716-446655440000'
-//     };
+  describe('PATCH /settings/notifications', () => {
+    it('should successfully update a notification setting', async () => {
+      mockNotificationSettingsService.updateNotificationSetting.mockResolvedValue();
 
-//     it('should successfully create notification setting', async () => {
-//       mockNotificationSettingsService.createNotificationSetting.mockResolvedValue(sampleNotificationSetting);
+      const payload = {
+        notificationSettingId: sampleNotificationSetting.id,
+        enabled: true,
+      };
 
-//       const response = await fastify.inject({
-//         method: 'POST',
-//         url: `/api/users/${testUserId}/notification-settings`,
-//         payload: validPayload,
-//       });
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: '/api/settings/notifications',
+        headers: {
+          userPayload: JSON.stringify({ userId: testUserId }),
+        },
+        payload,
+      });
 
-//       expect(response.statusCode).toBe(201);
-//       expect(JSON.parse(response.body)).toEqual(sampleNotificationSetting);
-//     });
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body)).toEqual({ success: true });
+      expect(mockNotificationSettingsService.updateNotificationSetting).toHaveBeenCalledWith(
+        expect.any(UUID),
+        payload.enabled
+      );
+    });
 
-//     it('should return 400 for invalid payload', async () => {
-//       const response = await fastify.inject({
-//         method: 'POST',
-//         url: `/api/users/${testUserId}/notification-settings`,
-//         payload: { methodId: 'invalid-uuid' },
-//       });
+    it('should return 400 if notificationSettingId is not a valid UUID', async () => {
+      const payload = {
+        notificationSettingId: 'invalid-uuid',
+        enabled: true,
+      };
 
-//       expect(response.statusCode).toBe(400);
-//     });
-//   });
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: '/api/settings/notifications',
+        headers: {
+          userPayload: JSON.stringify({ userId: testUserId }),
+        },
+        payload,
+      });
 
-//   describe('PATCH /api/notification-settings/:id', () => {
-//     it('should successfully update notification setting', async () => {
-//       const updatedSetting = { ...sampleNotificationSetting, enabled: false };
-//       mockNotificationSettingsService.updateNotificationSetting.mockResolvedValue(updatedSetting);
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).message).toContain('Validation error');
+    });
 
-//       const response = await fastify.inject({
-//         method: 'PATCH',
-//         url: `/api/notification-settings/${testSettingId}`,
-//         payload: { enabled: false },
-//       });
+    it('should return 500 if service throws an error', async () => {
+      mockNotificationSettingsService.updateNotificationSetting.mockRejectedValue(
+        new Error('Database error')
+      );
 
-//       expect(response.statusCode).toBe(200);
-//       expect(JSON.parse(response.body)).toEqual(updatedSetting);
-//     });
+      const payload = {
+        notificationSettingId: sampleNotificationSetting.id,
+        enabled: false,
+      };
 
-//     it('should return 404 for non-existent setting', async () => {
-//       mockNotificationSettingsService.updateNotificationSetting.mockRejectedValue(
-//         new Error('Setting not found')
-//       );
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: '/api/settings/notifications',
+        headers: {
+          userPayload: JSON.stringify({ userId: testUserId }),
+        },
+        payload,
+      });
 
-//       const response = await fastify.inject({
-//         method: 'PATCH',
-//         url: `/api/notification-settings/${testSettingId}`,
-//         payload: { enabled: false },
-//       });
-
-//       expect(response.statusCode).toBe(404);
-//     });
-//   });
-
-//   describe('DELETE /api/notification-settings/:id', () => {
-//     it('should successfully delete notification setting', async () => {
-//       mockNotificationSettingsService.deleteNotificationSetting.mockResolvedValue(undefined);
-
-//       const response = await fastify.inject({
-//         method: 'DELETE',
-//         url: `/api/notification-settings/${testSettingId}`,
-//       });
-
-//       expect(response.statusCode).toBe(204);
-//     });
-
-//     it('should return 404 for non-existent setting', async () => {
-//       mockNotificationSettingsService.deleteNotificationSetting.mockRejectedValue(
-//         new Error('Setting not found')
-//       );
-
-//       const response = await fastify.inject({
-//         method: 'DELETE',
-//         url: `/api/notification-settings/${testSettingId}`,
-//       });
-
-//       expect(response.statusCode).toBe(404);
-//     });
-//   });
+      expect(response.statusCode).toBe(500);
+    });
+  });
 });
