@@ -10,6 +10,7 @@ function reconstructNotificationSetting(data: any): NotificationSetting {
       userId: new UUID(data.userId),
       methodId: new UUID(data.methodId),
       triggerId: new UUID(data.triggerId),
+      deviceIds: data.deviceIds? data.deviceIds  : [],
       enabled: data.enabled,
     },
     {
@@ -30,13 +31,62 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
   }
 
   async getByUserId(userId: UUID): Promise<NotificationSetting[]> {
-    const settings = await this._client
+    const dbSettings = await this._client
       .selectFrom('public_users.user_notification_settings')
       .where('userId', '=', userId.attributes.value)
       .selectAll()
       .execute();
 
-    return settings.map(reconstructNotificationSetting);
+    if(!dbSettings || dbSettings.length === 0) {
+      const getUser = await this._client
+        .selectFrom('public_users.users')
+        .where('id', '=', userId.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      if(getUser && getUser.email){
+        const emaiMethodId = await this._client
+          .selectFrom('public_users.notification_methods')
+          .where('name', '=', 'email')
+          .select('id')
+          .executeTakeFirst();
+        const userActionTriggerId = await this._client
+          .selectFrom('public_users.notification_triggers')
+          .where('name', '=', 'user_action')
+          .select('id')
+          .executeTakeFirst();
+          
+        if(!emaiMethodId || !userActionTriggerId) {
+          throw new Error('Required notification method or trigger not found');
+        }
+                
+        const methodIdStr = emaiMethodId.id.toString?.() ?? emaiMethodId.id.attributes.value;
+        const triggerIdStr = userActionTriggerId.id.toString?.() ?? userActionTriggerId.id.attributes.value;
+        const newId = new UUID();
+        const now = new Date();
+        
+        const inserted = await this._client
+          .insertInto('public_users.user_notification_settings')
+          .values({
+            id: newId.attributes.value,
+            userId: userId.attributes.value,
+            methodId: methodIdStr,
+            triggerId: triggerIdStr,
+            enabled: true,
+            createdAt: now,
+            updatedAt: now,
+            createdBy: userId.attributes.value,
+            updatedBy: userId.attributes.value,
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+
+        return [reconstructNotificationSetting(inserted)];
+      }
+      return [];
+    }
+
+    return dbSettings.map(reconstructNotificationSetting);
   }
 
   async save(setting: NotificationSetting): Promise<NotificationSetting> {

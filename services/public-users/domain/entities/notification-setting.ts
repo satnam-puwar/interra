@@ -5,6 +5,7 @@ export interface NotificationSettingAttributes {
   userId: UUID;
   methodId: UUID;
   triggerId: UUID;
+  deviceIds?: string[] | null;
   enabled: boolean;
 }
 
@@ -20,6 +21,9 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
   get triggerId(): UUID {
     return this.attributes.triggerId;
   }
+  get deviceIds(): string[] {
+    return this.attributes.deviceIds || [];
+  }
 
   get enabled(): boolean {
     return this.attributes.enabled;
@@ -34,6 +38,7 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
       userId: UUID;
       methodId: UUID;
       triggerId: UUID;
+      deviceIds?: string[] | null;
       enabled?: boolean;
     },
     createdBy: UUID
@@ -43,6 +48,7 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
         userId: attributes.userId,
         methodId: attributes.methodId,
         triggerId: attributes.triggerId,
+        deviceIds: attributes.deviceIds || [],
         enabled: attributes.enabled ?? true,
       },
       {
