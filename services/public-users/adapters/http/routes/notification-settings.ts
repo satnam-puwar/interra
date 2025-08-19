@@ -2,19 +2,21 @@ import { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformNotificationSettingToDTO } from '@app/dtos/notification-setting';
+import { getAuthenticatedOtpUser } from '@intterra/http/middleware/custom-auth-middleware';
 
 const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { notificationSettingsService } = fastify.diContainer;
 
   fastify.get<{
-    Params: { userId: string };
-  }>(
-    '/users/:userId/notification-settings',
+    // Params: { userId: string };
+    Headers: { userPayload: { userId: string } };
+  } & { userPayload: { userId: string } }>(
+    '/settings/notifications',
     {
       schema: {
-        params: Type.Object({
-          userId: Type.String({ format: 'uuid' }),
-        }),
+        // params: Type.Object({
+        //   userId: Type.String({ format: 'uuid' }),
+        // }),
         response: {
           200: Type.Array(
             Type.Object({
@@ -31,7 +33,9 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       },
     },
     async (request, reply) => {
-      const userId = new UUID(request.params.userId);
+      const userPayload = getAuthenticatedOtpUser(request);
+      console.log(`Fetching notification settings for user:`,userPayload);
+      const userId = new UUID(userPayload?.userId);
       const settings = await notificationSettingsService.getUserNotificationSettings(userId);
       return reply.send(settings.map(transformNotificationSettingToDTO));
     }

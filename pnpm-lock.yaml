@@ -107,6 +107,9 @@ importers:
       jsonwebtoken:
         specifier: ^9.0.2
         version: 9.0.2
+      redis:
+        specifier: ^5.7.0
+        version: 5.7.0
     devDependencies:
       '@types/jsonwebtoken':
         specifier: ^9.0.10
