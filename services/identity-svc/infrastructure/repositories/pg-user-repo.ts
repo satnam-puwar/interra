@@ -334,7 +334,7 @@ export class PgUserRepo implements IUserRepository {
       lastName: userData.lastName,
       email: userData.email,
       username: userData.username,
-      phoneNumber: userData.phoneNumber,
+      ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
     }, {
       id: new UUID(userData.id),
@@ -471,7 +471,7 @@ export class PgUserRepo implements IUserRepository {
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
-          phoneNumber: user.phoneNumber ?? '',
+          ...(user.phoneNumber != null && { phoneNumber: user.phoneNumber }),
           status: PgUserRepo.mapUserStatus(user.isActive),
           isActive: user.isActive,
           createdAt: user.createdAt,
