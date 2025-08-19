@@ -3,7 +3,7 @@ export interface CodePayload {
 }
 
 export interface AuthUrlResponseData {
-  authUrl: string
+  authUrl: string;
 }
 
 export interface Oauth2Data {
@@ -26,10 +26,10 @@ export interface ExchangeCodeResponseData {
 }
 
 export interface Oauth2CreatePayload {
-  email: string,
-  password: string,
-  firstName: string,
-  lastName: string
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
 }
 
 export interface Oauth2CreateResponse {
@@ -38,7 +38,7 @@ export interface Oauth2CreateResponse {
 }
 
 export interface IOauth2Service {
-  externalAuthUrl(): Promise<AuthUrlResponseData>
+  externalAuthUrl(): Promise<AuthUrlResponseData>;
   handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData>;
   externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse>;
 }

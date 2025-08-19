@@ -36,13 +36,11 @@ function reconstructUser(userData: {
       updatedAt: userData.updatedAt,
       createdBy: new UUID(userData.createdBy),
       updatedBy: new UUID(userData.updatedBy),
-    }
+    },
   );
 }
 
-
 export class PgUserRepo implements IUserRepository {
-
   // Private property for the database client.
   private readonly _client: Kysely<PublicUsersDB>;
 
@@ -103,7 +101,8 @@ export class PgUserRepo implements IUserRepository {
         .returningAll()
         .executeTakeFirstOrThrow()
         .catch((error: unknown) => {
-          if (!(error instanceof Error)) throw new Error('Failed to create user for unknown reason');
+          if (!(error instanceof Error))
+            throw new Error('Failed to create user for unknown reason');
           throw new Error(`Failed to create user: ${error.message}`, { cause: error });
         });
 

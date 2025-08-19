@@ -14,10 +14,11 @@ import groupRoutes from './routes/groups';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
-  if (process.env['JWT-SECRET'] === undefined || process.env['JWT-SECRET'] === '') throw new ConfigurationError('JWT-SECRET must be set');
+  if (process.env['JWT-SECRET'] === undefined || process.env['JWT-SECRET'] === '')
+    throw new ConfigurationError('JWT-SECRET must be set');
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
-    logger: true // Enable logging for debugging and monitoring
+    logger: true, // Enable logging for debugging and monitoring
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   // Register Swagger and Swagger-UI
@@ -26,9 +27,9 @@ export async function buildServer(): Promise<FastifyInstance> {
       openapi: '3.1.0',
       info: {
         title: 'Horizon Core API',
-        version: '1.0.0'
+        version: '1.0.0',
       },
-    }
+    },
   });
 
   if (process.env['NODE-ENV'] !== 'production') {
@@ -36,8 +37,8 @@ export async function buildServer(): Promise<FastifyInstance> {
       routePrefix: '/docs',
       uiConfig: {
         docExpansion: 'none',
-        deepLinking: false
-      }
+        deepLinking: false,
+      },
     });
   }
 
@@ -48,12 +49,12 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Decorate Fastify instance with DI container (makes it available globally)
   fastify.decorate('diContainer', {
-    getter: () => diContainer // Provides access to the DI container globally
+    getter: () => diContainer, // Provides access to the DI container globally
   });
 
   // Decorate request with DI container (makes it available per request)
   fastify.decorateRequest('diContainer', {
-    getter: () => diContainer // Provides access to the DI container per request
+    getter: () => diContainer, // Provides access to the DI container per request
   });
 
   // Set custom error handler plugin for handling errors
@@ -61,7 +62,8 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register CORS plugin to handle cross-origin requests
   const corsOrigins = process.env['ALLOWED-ORIGINS']?.split(',');
-  if (!Array.isArray(corsOrigins) || corsOrigins.length === 0) throw new ConfigurationError('ALLOWED-ORIGINS must be set');
+  if (!Array.isArray(corsOrigins) || corsOrigins.length === 0)
+    throw new ConfigurationError('ALLOWED-ORIGINS must be set');
   await fastify.register(import('@fastify/cors'), {
     origin: corsOrigins,
     credentials: true, // Enable credentials for CORS
