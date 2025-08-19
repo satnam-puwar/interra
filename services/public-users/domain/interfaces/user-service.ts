@@ -37,8 +37,4 @@ export interface IUserService {
   // loginUser: Authenticates a user.
   // Accepts a payload containing login credentials and returns authentication tokens along with the user details.
   loginUser(payload: LoginPayload): Promise<LoginResponse>;
-
-  // verifyUser: Verifies a user's account.
-  // Accepts the username and confirmation code for verification.
-  verifyUser(userName: string, confirmationCode: string): Promise<void>;
 }

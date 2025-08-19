@@ -6,7 +6,7 @@ import { UserService } from '@app/services/user';
 import { OtpService } from '@app/services';
 import type { PublicUsersDB } from '@infrastructure/database/database';
 import { PgUserRepo, PgOtpRepository } from '@infrastructure/repositories';
-import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email.service';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 // Update the import path to match your actual file structure, for example:
 import pg from 'pg';
@@ -17,6 +17,9 @@ import { PoliciesService } from '@app/services/policies';
 import { LocationService } from '@app/services/location';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 import { LocationRepository } from '@infrastructure/repositories/location-repo';
+import { RegisterUserUseCase } from '@app/use-cases';
+import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
+import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
 
 
 // Define the DI container interface
@@ -31,6 +34,8 @@ export interface PublicUsersAPIDIContainer {
   locationService: LocationService; 
 
 
+  registerUserUseCase: RegisterUserUseCase; // Use case for user registration
+  cacheService: RedisCacheService; // For graceful shutdown
 }
 
 // Create and configure the DI container
@@ -45,7 +50,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const db = new Kysely<PublicUsersDB>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env.PG_CONNECTION_STRING
+        connectionString: process.env['PG-CONNECTION-STRING']
         // connectionString:'postgresql://postgres:password@localhost:5432/public_users'
       }),
     }),
@@ -70,15 +75,25 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const policiesRepo = new PoliciesRepository(db); // <-- Add this line
   const locationRepo = new LocationRepository(db); // <-- Add this line
 
-  // Create services
+  // Initialize infrastructure services at startup
+  const cacheService = new RedisCacheService();
+  await cacheService.initialize();
+
+  // Create stores using injected cache service
+  const tokenStore = new RedisTokenStore(cacheService);
+
+  // Create services with proper dependency injection
   const emailService = new NodemailerEmailService();
-  const userService = new UserService(userRepo);
+  const userService = new UserService(userRepo, tokenStore);
   const otpService = new OtpService(otpRepo, emailService, userRepo);
   const googleAuthService = new GoogleAuthService();
   const firebaseAuthService = new FirebaseAuthService();
   const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService);
   const policiesService = new PoliciesService(policiesRepo);
   const locationService = new LocationService(locationRepo);
+
+  // Create use cases
+  const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 
 
   // Return configured container
@@ -93,5 +108,12 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     locationService, // <-- Add this line
 
 
+    registerUserUseCase, // Provide use case
+    cacheService, // For graceful shutdown
   };
+}
+
+// Graceful shutdown function
+export async function closePublicUsersAPIContainer(container: PublicUsersAPIDIContainer): Promise<void> {
+  await container.cacheService.disconnect();
 }

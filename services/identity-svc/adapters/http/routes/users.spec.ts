@@ -5,18 +5,20 @@ import type { FastifyInstance } from 'fastify';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IUserService, IOauth2Service, IOauth2Repository, ITenantService } from '@domain/interfaces';
+import type { IUserService, IOauth2Service, IOauth2Repository, ITenantService, IGroupService } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import type { AppTokenPayload } from '@intterra/http';
 
 const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
 
+const value = new UUID();
+
 // Helper to create a mock user
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   return new User(
     {
-      authId: new UUID(),
+      authId: value,
       tenantId: new UUID(),
       firstName: 'John',
       middleName: null,
@@ -30,7 +32,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID() // Representing 'system'
+      createdBy: new UUID(),
+      updatedBy: new UUID()
     }
   );
 }
@@ -39,7 +42,7 @@ function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
     userId: new UUID().attributes.value,
-    externalAuthUserId: 'external-id',
+    externalAuthUserId: value.attributes.value,
     iat: Math.floor(Date.now() / 1000),
     tenantId: new UUID().attributes.value
   };
@@ -50,7 +53,7 @@ function generateAuthToken(userId: string): string {
     {
       sessionId: 'test-session',
       userId: { attributes: { value: userId } },
-      externalAuthUserId: 'external-id',
+      externalAuthUserId: value.attributes.value,
       iat: Math.floor(Date.now() / 1000)
     },
     jwtSecret
@@ -83,19 +86,30 @@ function buildFastifyWithUserService(
     getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn()
   };
+  const mockGroupService: MockedObject<IGroupService> = {
+    createGroup: vi.fn(),
+    deleteGroup: vi.fn(),
+    getGroupById: vi.fn(),
+    getGroupsByTenantId: vi.fn(),
+    updateGroup: vi.fn()
+  };
 
   fastify.decorate('diContainer', {
     userService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
-    tenantService: mockTenantService
+    tenantService: mockTenantService,
+    groupService: mockGroupService
+
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
       userService,
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
-      tenantService: mockTenantService
+      tenantService: mockTenantService,
+      groupService: mockGroupService
+
     })
   });
   fastify.decorateRequest('userPayload', {
@@ -169,6 +183,7 @@ describe('user routes', () => {
       // Get the actual call arguments
       const [[callArgs]] = userService.createUser.mock.calls;
 
+
       // Verify the important fields
       expect(callArgs).toEqual(
         expect.objectContaining({
@@ -180,7 +195,10 @@ describe('user routes', () => {
           tenantId: payload.tenantId,
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
-          createdBy: userId
+          authId: callArgs.authId,
+          isActive: true,
+          createdBy: userId,
+          updatedBy: userId
         })
       );
 

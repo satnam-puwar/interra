@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { ITenantService, IOauth2Service, IOauth2Repository, IUserService } from '@domain/interfaces';
+import type { ITenantService, IOauth2Service, IOauth2Repository, IUserService, IGroupService } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import { type AppTokenPayload } from '@intterra/http';
@@ -26,7 +26,8 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       id: new UUID(),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID() // Representing 'system'
+      createdBy: new UUID(),
+      updatedBy: new UUID()
     }
   );
 }
@@ -77,12 +78,20 @@ function buildFastifyWithTenantService(
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn()
   };
+  const mockGroupService: MockedObject<IGroupService> = {
+    createGroup: vi.fn(),
+    deleteGroup: vi.fn(),
+    getGroupById: vi.fn(),
+    getGroupsByTenantId: vi.fn(),
+    updateGroup: vi.fn()
+  };
 
   fastify.decorate('diContainer', {
     tenantService,
     userService: mockUserService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
+    groupService: mockGroupService
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -90,6 +99,7 @@ function buildFastifyWithTenantService(
       userService: mockUserService,
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
+      groupService: mockGroupService
     })
   });
   fastify.decorateRequest('userPayload', {
@@ -366,7 +376,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true);
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true, expect.any(String));
     });
   });
 
@@ -383,7 +393,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false);
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false, expect.any(String));
     });
   });
 

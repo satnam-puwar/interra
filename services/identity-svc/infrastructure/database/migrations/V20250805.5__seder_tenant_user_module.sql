@@ -6,7 +6,8 @@ INSERT INTO "identity"."tenants" (
     contact_number,
     address,
     is_active,
-    created_by
+    created_by,
+    updated_by
 ) VALUES (
     'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f',
     'System Tenant',
@@ -14,6 +15,7 @@ INSERT INTO "identity"."tenants" (
     '+1-000-000-0000',
     'System Address',
     TRUE,
+    'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d',
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'
 ) ON CONFLICT (name) DO NOTHING;
 
@@ -29,7 +31,8 @@ INSERT INTO "identity"."users" (
     username,
     phone_number,
     is_active,
-    created_by
+    created_by,
+    updated_by
 ) VALUES (
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d',
     'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f',
@@ -41,6 +44,7 @@ INSERT INTO "identity"."users" (
     'system_admin',
     '+1-000-000-0001',
     TRUE,
+    'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d',
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'
 ) ON CONFLICT (id) DO NOTHING;
 

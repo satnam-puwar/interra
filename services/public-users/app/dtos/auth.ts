@@ -42,12 +42,6 @@ export interface ChangePasswordDTO {
   newPassword: string; // The new password to set.
 }
 
-// UpdateProfileDTO: Represents the payload required for updating a user's profile.
-export interface UpdateProfileDTO {
-  firstName?: string; // The user's new first name.
-  lastName?: string; // The user's new last name.
-}
-
 // SuccessResponseDTO: Represents a generic success response.
 export interface SuccessResponseDTO {
   accessToken?: string;
@@ -57,14 +51,6 @@ export interface SuccessResponseDTO {
 export interface SuccessNewOtpResponseDTO {
   message?: string;
   success?: boolean;
-}
-
-// LoginResponseDTO: Represents the response from after a user logs in.
-export interface LoginResponseDTO {
-  user: UserDTO; // The logged-in user's details.
-  accessToken: string; // Access token for authentication.
-  refreshToken: string; // Refresh token for renewing authentication.
-  message: string; // A message describing the login status.
 }
 
 // VerifyUserDTO: Represents the payload required for verifying a user's email.

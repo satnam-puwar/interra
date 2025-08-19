@@ -1,58 +1,40 @@
 import * as bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { createClient } from 'redis';
-import type { User } from '@domain/entities';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { User } from '@domain/entities';
 import type {
   CreateUserPayload,
   LoginPayload,
   LoginResponse,
   IUserService,
-  UserRepository,
+  IUserRepository,
   TokenPayload,
-  Tokens
+  Tokens,
+  TokenStore
 } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
+import cryptoRandomString from 'crypto-random-string';
 
 // UserService class provides methods for user-related operations such as registration, login, and verification.
 export class UserService implements IUserService {
-
-  // Private properties for user repository and authentication service.
-  private readonly userRepo: UserRepository;
-  private readonly redisClient = createClient({
-    url: process.env.REDIS_URL ?? 'redis://localhost:6379'
-  });
   private readonly jwtSecret: jwt.Secret;
-  private readonly accessTokenExpiry: string;
-  private readonly refreshTokenExpiry: string;
-  // Constructor initializes the UserService with dependencies: userRepo and authService.
-  constructor(userRepo: UserRepository) {
-    this.userRepo = userRepo;
-    this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
-    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN ?? '15m';
-    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN ?? '7d';
-    this.initializeRedis().catch((err: unknown) => {
-      console.error('Redis initialization failed:', err);
-    });
-  }
 
-  private async initializeRedis(): Promise<void> {
-    await this.redisClient.connect();
-    this.redisClient.on('error', (err: unknown) => {
-      if (err instanceof Error) {
-        console.error('Redis Client Error', err.message);
-      } else {
-        console.error('Unknown Redis Client Error', err);
-      }
-    });
+  // Constructor initializes the UserService with dependencies: userRepo and tokenStore.
+  constructor(
+    private readonly userRepo: IUserRepository,
+    private readonly tokenStore: TokenStore
+  ) {
+    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
   }
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
-  // registering the user with, and adding the user to the repository.
+  // and creating the user using domain entity factory with proper validation.
   async registerUser(payload: CreateUserPayload): Promise<{ user: User; requiresVerification: boolean }> {
     // Validate the email format using a utility method.
     if (!UserService.isValidEmail(payload.email)) {
       throw new ValidationError('Invalid email format');
     }
+
     // Check if a user with the same email already exists in the repository.
     const existingUser = await this.userRepo.getByEmail(payload.email.toLowerCase());
     if (existingUser) {
@@ -63,23 +45,39 @@ export class UserService implements IUserService {
     }
 
     try {
-      // Add the new user to the repository and return the user.
-      const newUser = await this.userRepo.add({
-        providerId: '', // or set to a default/provider value as needed
-        password: '',
-        firstName: '', // User's first name.
-        lastName: '', // User's last name.
-        lastLoginAt: null, // Optional timestamp of the user's last login.
-        picture: null, // Optional URL of the user's profile picture.
-        email: payload.email.toLowerCase(),
+      // Generate a temporary password for the user (should be updated on first login)
+      const temporaryPassword = cryptoRandomString({
+        length: 16,
+        type: 'base64', // Can also be 'numeric', 'alphanumeric', or 'hex'
       });
+      const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
+
+      // Create the user entity using domain factory with validation
+      // For now, use a placeholder UUID for createdBy - this should come from auth context
+      const systemUserId = new UUID('00000000-0000-0000-0000-000000000000');
+
+      const user = User.create(
+        {
+          providerId: 'email', // Default provider for email-based registration
+          password: hashedPassword,
+          email: payload.email.toLowerCase(),
+          firstName: '', // Will be filled during profile completion
+          lastName: '', // Will be filled during profile completion
+          isActive: true,
+          lastLoginAt: null,
+          picture: null,
+        },
+        systemUserId
+      );
+
+      // Save the user using the repository's unified save method (DDD pattern)
+      const newUser = await this.userRepo.save(user);
 
       return {
         user: newUser,
         requiresVerification: true
       };
     } catch (error) {
-      // Handle errors related to existing users or other registration issues.
       if (error instanceof Error && error.message.includes('already exists')) {
         throw new ValidationError('User with this email or username already exists');
       }
@@ -88,31 +86,37 @@ export class UserService implements IUserService {
   }
 
   // loginUser: Authenticates the user using, retrieves the user profile from the repository,
-  // updates the last login timestamp, and returns authentication tokens.
+  // updates the last login timestamp using domain methods, and returns authentication tokens.
   async loginUser(payload: LoginPayload): Promise<LoginResponse> {
     try {
       // Authenticate the user and retrieve the response.
       const user = await this.userRepo.getByEmail(payload.email.toLowerCase());
       if (!user) {
-        throw new NotFoundError('User profile not found');
+        throw new NotFoundError('Invalid credentials');
       }
 
       // Check if the user's account is active.
       if (!user.isActive) {
         throw new UnauthorizedError('Account is deactivated');
       }
+
       const isPasswordValid = await bcrypt.compare(payload.password, user.password);
       if (!isPasswordValid) {
         throw new UnauthorizedError('Invalid credentials');
       }
+
+      // Update last login using domain method
+      user.updateLastLogin();
+
+      // Save the updated user using the repository's unified save method (DDD pattern)
+      await this.userRepo.save(user);
+
       // Generate tokens
       const tokens = await this.generateTokens(user);
-      // Store access token in Redis with expiry (optional)
-      await this.redisClient.set(
-        `accessToken:${tokens.accessToken}`,
-        user.email, // Safe string conversion
-        { EX: 60 * 59 } // 59 minutes in seconds (3540)
-      );
+
+      // Store access token with 15 minute expiry using injected tokenStore
+      await this.tokenStore.storeAccessToken(tokens.accessToken, user.email, 60 * 15);
+
       // Return the user profile along with authentication tokens.
       return {
         user,
@@ -128,44 +132,31 @@ export class UserService implements IUserService {
     }
   }
 
-  // verifyUser: Verifies the user's account using a confirmation code via .
-  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
-  async verifyUser(): Promise<void> {
-    // Placeholder for future implementation
-  }
-
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
-      userId:
-  user?.id != null && (typeof user.id === 'string' || typeof user.id === 'number')
-    ? String(user.id)
-    : '',
+      userId: user.id.attributes.value, // Use UUID value for token payload
       email: user.email
     };
 
     // Access token (short-lived)
-    const accessToken = jwt.sign(
-      payload,
-      this.jwtSecret,
-      { expiresIn: '15m' } // 15 minutes
-    );
+    const accessToken = jwt.sign(payload, this.jwtSecret, {
+      expiresIn: '15m',
+      algorithm: 'HS256'
+    });
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(
       payload,
       this.jwtSecret,
-      { expiresIn: '7d' } // 7 days
+      { expiresIn: '7d', algorithm: 'HS256' } // 7 days
     );
 
-    // Store refresh token in Redis with longer expiry
-    if (user?.id === null) {
+    // Store refresh token with 7 day expiry using injected tokenStore
+    if (user.id == null || user.id.attributes.value === '') {
       throw new Error('User ID is required');
     }
-    await this.redisClient.set(
-      `refreshToken:${refreshToken}`,
-      user.email, // Explicit string conversion
-      { EX: 60 * 60 * 24 * 7 }
-    );
+
+    await this.tokenStore.storeRefreshToken(refreshToken, user.id.attributes.value, 60 * 60 * 24 * 7);
 
     return {
       accessToken,
@@ -175,7 +166,7 @@ export class UserService implements IUserService {
 
   async verifyAccessToken(token: string): Promise<TokenPayload> {
     return new Promise((resolve, reject) => {
-      jwt.verify(token, this.jwtSecret, (err, decoded) => {
+      jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }, (err, decoded) => {
         if (err) return reject(new UnauthorizedError('Invalid or expired token'));
         resolve(decoded as TokenPayload);
       });
@@ -183,10 +174,14 @@ export class UserService implements IUserService {
   }
 
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {
-    const userId = await this.redisClient.get(`refreshToken:${refreshToken}`);
-    if (userId === null || userId === undefined) {
+    const userIdString = await this.tokenStore.getRefreshTokenUser(refreshToken);
+    if (userIdString === null || userIdString === undefined) {
       throw new UnauthorizedError('Invalid refresh token');
     }
+
+    // Convert string ID to UUID for repository call
+    const userId = new UUID(userIdString);
+
     // Get user from database
     const user = await this.userRepo.getById(userId);
     if (!user) {
@@ -196,14 +191,14 @@ export class UserService implements IUserService {
     // Generate new tokens
     const tokens = await this.generateTokens(user);
 
-    // Delete old refresh token
-    await this.redisClient.del(`refreshToken:${refreshToken}`);
+    // Revoke old refresh token using injected tokenStore
+    await this.tokenStore.revokeRefreshToken(refreshToken);
 
     return tokens;
   }
 
   async revokeRefreshToken(refreshToken: string): Promise<void> {
-    await this.redisClient.del(`refreshToken:${refreshToken}`);
+    await this.tokenStore.revokeRefreshToken(refreshToken);
   }
 
   // isValidEmail: A private static utility method to validate email format using a regular expression.

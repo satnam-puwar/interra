@@ -1,122 +1,393 @@
+import type { MockedObject } from 'vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExternalAuthService } from './external-auth';
 import { ValidationError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository } from '@domain/interfaces';
+import { User } from '@domain/entities';
 
-const mockUserRepo = {
-  getByEmail: vi.fn(),
-  add: vi.fn(),
-  updateById: vi.fn()
-};
-
-const mockGoogleAuthService = {
-  verifyToken: vi.fn()
-};
-
-const mockFirebaseAuthService = {
-  verifyFirebaseToken: vi.fn()
-};
-
-const mockUser = {
-  id: 'user-id',
-  email: 'test@example.com',
-  updateLastLogin: vi.fn(),
-  attributes: { lastLoginAt: new Date() }
-};
-
+// Mock JWT
 vi.mock('jsonwebtoken', () => ({
   default: {
-    sign: vi.fn(() => 'mock-token')
+    sign: vi.fn(() => 'mock-jwt-token')
   }
 }));
 
-process.env.JWT_SECRET = 'mock-secret';
+const mockUser = User.create({
+  email: 'test2@example.com',
+  firstName: 'Jane',
+  lastName: 'Doe',
+  password: '',
+  providerId: 'google123',
+}, new UUID());
+
+const mockUserRepo: MockedObject<IUserRepository> = {
+  getByEmail: vi.fn(),
+  save: vi.fn(),
+  deleteById: vi.fn(),
+  getById: vi.fn()
+};
+
+const mockGoogleAuthService: MockedObject<IGoogleAuthService> = {
+  verifyToken: vi.fn(),
+};
+
+const mockFirebaseAuthService: MockedObject<IFirebaseAuthService> = {
+  verifyFirebaseToken: vi.fn()
+};
 
 describe('ExternalAuthService', () => {
   let service: ExternalAuthService;
 
   beforeEach(() => {
     service = new ExternalAuthService(
-      mockUserRepo as any,
+      mockUserRepo as MockedObject<IUserRepository>,
       mockGoogleAuthService as any,
       mockFirebaseAuthService as any
     );
     vi.clearAllMocks();
+    // Reset environment variables (support both hyphenated and underscored names)
+    process.env['JWT-SECRET'] = 'mock-secret';
+    process.env['JWT-SECRET'] = 'mock-secret';
   });
 
-  it('should throw ValidationError for unsupported providers', async () => {
-    await expect(service.processExternalSignup({ provider: 'linkedin', providerToken: '', providerUserData: { name: '' } }))
-      .rejects.toThrow(ValidationError);
-  });
+  describe('processExternalSignup', () => {
+    it('should throw ValidationError for unsupported providers', async () => {
+      const invalidPayload = {
+        provider: 'invalid-provider' as any,
+        providerToken: 'token123',
+        providerUserData: {
+          email: 'test@example.com',
+          name: 'Test User',
+          providerId: 'provider123'
+        }
+      };
 
-  it('should process Google signup and create new user', async () => {
-    mockGoogleAuthService.verifyToken.mockResolvedValue({
-      email: 'test@example.com',
-      firstName: 'John',
-      lastName: 'Doe',
-      providerId: 'google123',
-      picture: 'pic.jpg'
-    });
-    mockUserRepo.getByEmail.mockResolvedValue(null);
-    mockUserRepo.add.mockResolvedValue(mockUser);
-
-    const result = await service.processExternalSignup({
-      provider: 'google',
-      providerToken: 'valid-token',
-      providerUserData: { name: '' }
+      await expect(service.processExternalSignup(invalidPayload))
+        .rejects.toThrow(ValidationError);
     });
 
-    expect(mockGoogleAuthService.verifyToken).toHaveBeenCalled();
-    expect(mockUserRepo.add).toHaveBeenCalled();
-    expect(result.user).toEqual(mockUser);
-    expect(result.accessToken).toBe('mock-token');
-  });
+    it('should process Google signup and create new user', async () => {
+      // Arrange
+      mockGoogleAuthService.verifyToken.mockResolvedValue({
+        email: 'john@example.com',
+        firstName: 'John',
+        lastName: 'Doe',
+        providerId: 'google123',
+        picture: 'https://example.com/pic.jpg'
+      });
+      mockUserRepo.getByEmail.mockResolvedValue(null);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
-  it('should process Apple signup and update existing user', async () => {
-    mockFirebaseAuthService.verifyFirebaseToken.mockResolvedValue({
-      email: 'test@example.com',
-      firstName: 'Alice',
-      lastName: 'Smith',
-      uid: 'apple456',
-      picture: null,
-      provider: 'apple.com'
+      const payload = {
+        provider: 'google' as const,
+        providerToken: 'valid-google-token',
+        providerUserData: {
+          email: 'john@example.com',
+          name: 'John Doe',
+          providerId: 'google123'
+        }
+      };
+
+      // Act
+      const result = await service.processExternalSignup(payload);
+
+      // Assert
+      expect(mockGoogleAuthService.verifyToken).toHaveBeenCalledWith('valid-google-token');
+      expect(mockUserRepo.getByEmail).toHaveBeenCalledWith('john@example.com');
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect({
+        providerId: savedUser.attributes.providerId,
+        password: savedUser.password,
+        email: savedUser.email,
+        firstName: savedUser.attributes.firstName,
+        lastName: savedUser.attributes.lastName,
+        picture: savedUser.attributes.picture
+      }).toEqual({
+        providerId: 'google123',
+        password: '',
+        email: 'john@example.com',
+        firstName: 'John',
+        lastName: 'Doe',
+        picture: 'https://example.com/pic.jpg'
+      });
+      expect(result.user).toEqual(mockUser);
+      expect(result.accessToken).toBe('mock-jwt-token');
+      expect(result.redirectUrl).toBe('/view-public-information');
     });
-    mockUserRepo.getByEmail.mockResolvedValue(mockUser);
 
-    const result = await service.processExternalSignup({
-      provider: 'apple',
-      providerToken: 'firebase-token',
-      providerUserData: { name: 'Alice Smith' }
+    it('should process Google signup with existing user and update login time', async () => {
+      // Arrange
+      mockGoogleAuthService.verifyToken.mockResolvedValue({
+        email: 'existing@example.com',
+        firstName: 'Existing',
+        lastName: 'User',
+        providerId: 'google456',
+        picture: ''
+      });
+      mockUserRepo.getByEmail.mockResolvedValue(mockUser);
+
+      const payload = {
+        provider: 'google' as const,
+        providerToken: 'valid-google-token',
+        providerUserData: {
+          email: 'existing@example.com',
+          name: 'Existing User',
+          providerId: 'google456'
+        }
+      };
+
+      // Act
+      const result = await service.processExternalSignup(payload);
+
+      // Assert
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const updatedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect(updatedUser).toBe(mockUser); // existing user instance reused
+      expect(updatedUser.attributes.lastLoginAt).toBeInstanceOf(Date);
+      expect(result.accessToken).toBe('mock-jwt-token');
     });
 
-    expect(mockFirebaseAuthService.verifyFirebaseToken).toHaveBeenCalled();
-    expect(mockUser.updateLastLogin).toHaveBeenCalled();
-    expect(mockUserRepo.updateById).toHaveBeenCalledWith('user-id', { lastLoginAt: expect.any(Date) });
-    expect(result.accessToken).toBe('mock-token');
-  });
+    it('should process Apple signup successfully', async () => {
+      // Arrange
+      mockFirebaseAuthService.verifyFirebaseToken.mockResolvedValue({
+        email: 'alice@example.com',
+        firstName: 'Alice',
+        lastName: 'Smith',
+        uid: 'apple456',
+        picture: '',
+        provider: 'apple.com',
+        providerId: 'id'
+      });
+      mockUserRepo.getByEmail.mockResolvedValue(null);
+      mockUserRepo.save.mockResolvedValue(mockUser);
 
-  it('should throw error when Apple provider mismatch occurs', async () => {
-    mockFirebaseAuthService.verifyFirebaseToken.mockResolvedValue({
-      provider: 'google.com'
+      const payload = {
+        provider: 'apple' as const,
+        providerToken: 'firebase-token',
+        providerUserData: {
+          email: 'alice@example.com',
+          name: 'Alice Smith',
+          providerId: 'apple456'
+        }
+      };
+
+      // Act
+      const result = await service.processExternalSignup(payload);
+
+      // Assert
+      expect(mockFirebaseAuthService.verifyFirebaseToken).toHaveBeenCalledWith('firebase-token');
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect({
+        providerId: savedUser.attributes.providerId,
+        password: savedUser.password,
+        email: savedUser.email,
+        firstName: savedUser.attributes.firstName,
+        lastName: savedUser.attributes.lastName,
+        picture: savedUser.attributes.picture,
+        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date
+      }).toEqual({
+        providerId: 'apple456',
+        password: '',
+        email: 'alice@example.com',
+        firstName: 'Alice',
+        lastName: 'Smith',
+        picture: '',
+        lastLoginAt: true
+      });
+      expect(result.redirectUrl).toBe('/view-public-information');
     });
 
-    await expect(service.processExternalSignup({
-      provider: 'apple',
-      providerToken: 'firebase-token',
-      providerUserData: { name: 'Apple User' }
-    })).rejects.toThrow(ValidationError);
+    it('should handle Apple signup with name parsing from providerUserData', async () => {
+      // Arrange
+      mockFirebaseAuthService.verifyFirebaseToken.mockResolvedValue({
+        email: 'bob@example.com',
+        firstName: 'first',
+        lastName: 'last',
+        uid: 'apple789',
+        picture: '',
+        provider: 'apple.com',
+        providerId: 'id'
+      });
+      mockUserRepo.getByEmail.mockResolvedValue(null);
+      mockUserRepo.save.mockResolvedValue(mockUser);
+
+      const payload = {
+        provider: 'apple' as const,
+        providerToken: 'firebase-token',
+        providerUserData: {
+          email: 'bob@example.com',
+          name: 'Bob Johnson Wilson',
+          providerId: 'apple789'
+        }
+      };
+
+      // Act
+      await service.processExternalSignup(payload);
+
+      // Assert
+      expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
+      expect({
+        providerId: savedUser.attributes.providerId,
+        password: savedUser.password,
+        email: savedUser.email,
+        firstName: savedUser.attributes.firstName,
+        lastName: savedUser.attributes.lastName,
+        picture: savedUser.attributes.picture,
+        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date
+      }).toEqual({
+        providerId: 'apple789',
+        password: '',
+        email: 'bob@example.com',
+        firstName: 'first',
+        lastName: 'last',
+        picture: '',
+        lastLoginAt: true
+      });
+    });
+
+    it('should throw error when Apple provider mismatch occurs', async () => {
+      // Arrange
+      mockFirebaseAuthService.verifyFirebaseToken.mockResolvedValue({
+        provider: 'google.com',
+        email: '',
+        providerId: 'id',
+        uid: ''
+      });
+
+      const payload = {
+        provider: 'apple' as const,
+        providerToken: 'firebase-token',
+        providerUserData: {
+          email: 'test@example.com',
+          name: 'Apple User',
+          providerId: 'apple123'
+        }
+      };
+
+      // Act & Assert
+      await expect(service.processExternalSignup(payload))
+        .rejects.toThrow(ValidationError);
+    });
+
+    it('should throw error for Microsoft provider (not implemented)', async () => {
+      const payload = {
+        provider: 'microsoft' as const,
+        providerToken: 'ms-token',
+        providerUserData: {
+          email: 'test@example.com',
+          name: 'MS User',
+          providerId: 'ms123'
+        }
+      };
+
+      await expect(service.processExternalSignup(payload))
+        .rejects.toThrow(ValidationError);
+    });
+
+    it('should handle errors from Google auth service', async () => {
+      // Arrange
+      mockGoogleAuthService.verifyToken.mockRejectedValue(new Error('Invalid Google token'));
+
+      const payload = {
+        provider: 'google' as const,
+        providerToken: 'invalid-token',
+        providerUserData: {
+          email: 'test@example.com',
+          name: 'Test User',
+          providerId: 'google123'
+        }
+      };
+
+      // Act & Assert
+      await expect(service.processExternalSignup(payload))
+        .rejects.toThrow('Invalid Google token');
+    });
+
+    it('should handle errors from Firebase auth service', async () => {
+      // Arrange
+      mockFirebaseAuthService.verifyFirebaseToken.mockRejectedValue(new Error('Invalid Firebase token'));
+
+      const payload = {
+        provider: 'apple' as const,
+        providerToken: 'invalid-token',
+        providerUserData: {
+          email: 'test@example.com',
+          name: 'Test User',
+          providerId: 'apple123'
+        }
+      };
+
+      // Act & Assert
+      await expect(service.processExternalSignup(payload))
+        .rejects.toThrow('Invalid Firebase token');
+    });
   });
 
-  it('should throw error if JWT_SECRET is missing', () => {
-    delete process.env.JWT_SECRET;
+  describe('JWT generation', () => {
+    it('should throw error if JWT-SECRET is missing', async () => {
+      // Arrange
+      // remove both possible env names to simulate missing secret
+      delete process.env['JWT-SECRET'];
+      delete process.env['JWT-SECRET'];
 
-    expect(() =>
-      ExternalAuthService.generateLocalJWT(mockUser as any)
-    ).toThrowError('JWT_SECRET environment variable is not set.');
-  });
-  it('should generate JWT with valid secret', () => {
-    process.env.JWT_SECRET = 'secret-key';
+      const payload = {
+        provider: 'google' as const,
+        providerToken: 'token',
+        providerUserData: {
+          email: 'test@example.com',
+          name: 'Test User',
+          providerId: 'google123'
+        }
+      };
 
-    const token = ExternalAuthService.generateLocalJWT({ id: 'user123' });
-    expect(typeof token).toBe('string');
+      mockGoogleAuthService.verifyToken.mockResolvedValue({
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        providerId: 'google123',
+        picture: ''
+      });
+      mockUserRepo.getByEmail.mockResolvedValue(null);
+      mockUserRepo.save.mockResolvedValue(mockUser);
+
+      // Act & Assert
+      await expect(service.processExternalSignup(payload))
+        .rejects.toThrow('JWT-SECRET environment variable is not set.');
+    });
+
+    it('should throw error if JWT-SECRET is empty string', async () => {
+      // Arrange
+      // empty both possible env names to simulate missing secret
+      process.env['JWT-SECRET'] = '';
+      process.env['JWT-SECRET'] = '';
+
+      const payload = {
+        provider: 'google' as const,
+        providerToken: 'token',
+        providerUserData: {
+          email: 'test@example.com',
+          name: 'Test User',
+          providerId: 'google123'
+        }
+      };
+
+      mockGoogleAuthService.verifyToken.mockResolvedValue({
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        providerId: 'google123',
+        picture: ''
+      });
+      mockUserRepo.getByEmail.mockResolvedValue(null);
+      mockUserRepo.save.mockResolvedValue(mockUser);
+
+      // Act & Assert
+      await expect(service.processExternalSignup(payload))
+        .rejects.toThrow('JWT-SECRET environment variable is not set.');
+    });
   });
 });

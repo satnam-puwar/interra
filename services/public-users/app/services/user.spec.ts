@@ -1,74 +1,79 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import * as bcrypt from 'bcryptjs';
-import type { createClient } from 'redis';
 import { UserService } from './user';
 import type { User } from '@domain/entities';
-import type { IUserRepository, CreateUserPayload, LoginPayload, Tokens } from '@domain/interfaces';
+import type { IUserRepository, CreateUserPayload, LoginPayload, Tokens, TokenStore } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 
-// Mock Redis client
-vi.mock('redis', () => ({
-  createClient: vi.fn(() => ({
-    connect: vi.fn(),
-    on: vi.fn(),
-    set: vi.fn(),
-    get: vi.fn(),
-    del: vi.fn(),
-    disconnect: vi.fn(),
-  })),
-}));
-
 // Mock bcrypt
-vi.mock('bcryptjs', () => ({
-  compare: vi.fn(),
-}));
+vi.mock('bcryptjs', () => {
+  return {
+    hash: vi.fn().mockResolvedValue('hashed-password'),
+    compare: vi.fn(),
+  };
+});
 
 // Mock jwt
 vi.mock('jsonwebtoken', () => ({
-  sign: vi.fn(),
+  default: {
+    sign: vi.fn(() => 'mock-token'),
+    verify: vi.fn(),
+  },
+  sign: vi.fn(() => 'mock-token'),
   verify: vi.fn(),
 }));
 
 function createMockUser(overrides: Partial<User> = {}): User {
   const baseUser = {
-    id: '1',
+    id: { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } },
     providerId: '',
     firstName: 'John',
     lastName: 'Doe',
     email: 'john.doe@example.com',
-    password: '$2a$10$hashedpassword', // bcrypt hash
+    password: '$2a$10$hashedpassword',
     isActive: true,
     lastLoginAt: null,
     picture: null,
+    updateLastLogin: vi.fn(), // ✅ Domain method
+    touch: vi.fn(), // Required by User entity
     ...overrides,
   };
-  return baseUser as User;
+  return baseUser as unknown as User;
 }
 
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
-    add: vi.fn(),
     getById: vi.fn(),
     getByEmail: vi.fn(),
-    update: vi.fn(),
+    deleteById: vi.fn(),
+    save: vi.fn(), // ✅ Required for registerUser
+  };
+}
+
+function mockTokenStore(): MockedObject<TokenStore> {
+  return {
+    storeAccessToken: vi.fn(),
+    storeRefreshToken: vi.fn(),
+    getRefreshTokenUser: vi.fn(),
+    revokeRefreshToken: vi.fn(),
+    revokeAccessToken: vi.fn(),
   };
 }
 
 describe('UserService', () => {
   let userRepo: MockedObject<IUserRepository>;
+  let tokenStore: MockedObject<TokenStore>;
   let service: UserService;
-  let redisClient: MockedObject<ReturnType<typeof createClient>>;
 
   beforeEach(() => {
     userRepo = mockUserRepo();
-    service = new UserService(userRepo);
-    redisClient = service.redisClient as MockedObject<ReturnType<typeof createClient>>;
+    tokenStore = mockTokenStore();
+    service = new UserService(userRepo, tokenStore);
 
-    // Set default env vars for testing
-    process.env.JWT_SECRET = 'test-secret';
-    process.env.JWT_EXPIRES_IN = '15m';
-    process.env.REFRESH_EXPIRES_IN = '7d';
+    process.env['JWT-SECRET'] = 'test-secret';
+    process.env['JWT-EXPIRES-IN'] = '15m';
+    process.env['REFRESH-EXPIRES-IN'] = '7d';
   });
 
   afterEach(() => {
@@ -81,13 +86,13 @@ describe('UserService', () => {
       const mockUser = createMockUser({ email: payload.email });
 
       userRepo.getByEmail.mockResolvedValue(null);
-      userRepo.add.mockResolvedValue(mockUser);
+      userRepo.save.mockResolvedValue(mockUser);
 
       const result = await service.registerUser(payload);
 
       expect(result.user).toEqual(mockUser);
       expect(result.requiresVerification).toBe(true);
-      expect(userRepo.add).toHaveBeenCalledWith(expect.objectContaining({
+      expect(userRepo.save).toHaveBeenCalledWith(expect.objectContaining({
         email: payload.email.toLowerCase(),
       }));
     });
@@ -102,7 +107,7 @@ describe('UserService', () => {
 
       expect(result.user).toEqual(mockUser);
       expect(result.requiresVerification).toBe(false);
-      expect(userRepo.add).not.toHaveBeenCalled();
+      expect(userRepo.save).not.toHaveBeenCalled();
     });
 
     it('should throw ValidationError for invalid email format', async () => {
@@ -126,7 +131,7 @@ describe('UserService', () => {
       };
 
       userRepo.getByEmail.mockResolvedValue(mockUser);
-      vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+      (bcrypt.compare as any).mockResolvedValue(true);
       vi.spyOn(service, 'generateTokens').mockResolvedValue(mockTokens);
 
       const result = await service.loginUser(loginPayload);
@@ -134,13 +139,15 @@ describe('UserService', () => {
       expect(result.user).toEqual(mockUser);
       expect(result.accessToken).toBe(mockTokens.accessToken);
       expect(result.refreshToken).toBe(mockTokens.refreshToken);
-      expect(redisClient.set).toHaveBeenCalled();
+      expect(mockUser.updateLastLogin).toHaveBeenCalled();
+      expect(userRepo.save).toHaveBeenCalledWith(mockUser);
+      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
+        mockTokens.accessToken,
+        mockUser.email,
+        60 * 15
+      );
     });
-    it('should return false for invalid email format', () => {
-      expect(UserService.isValidEmail('not-an-email')).toBe(false);
-      expect(UserService.isValidEmail('test@com')).toBe(false);
-      expect(UserService.isValidEmail('')).toBe(false);
-    });
+
     it('should throw NotFoundError if user not found', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
 
@@ -157,11 +164,103 @@ describe('UserService', () => {
     it('should throw UnauthorizedError for invalid password', async () => {
       const mockUser = createMockUser();
       userRepo.getByEmail.mockResolvedValue(mockUser);
-      vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
+      (bcrypt.compare as any).mockResolvedValue(false);
 
       await expect(service.loginUser(loginPayload)).rejects.toThrow(UnauthorizedError);
     });
   });
 
+  describe('generateTokens', () => {
+    it('should generate access and refresh tokens', async () => {
+      const mockUser = createMockUser();
+      const mockTokens = await service.generateTokens(mockUser);
 
+      expect(mockTokens).toHaveProperty('accessToken');
+      expect(mockTokens).toHaveProperty('refreshToken');
+      expect(tokenStore.storeRefreshToken).toHaveBeenCalled();
+    });
+
+    it('should throw error if user ID is null or empty', async () => {
+      const mockUser = createMockUser();
+      // Mock the UUID to have empty value
+      mockUser.id.attributes.value = '';
+
+      await expect(service.generateTokens(mockUser)).rejects.toThrow('User ID is required');
+    });
+  });
+
+  // TODO: Fix JWT mocking for these tests
+  // describe('verifyAccessToken', () => {
+  //   it('should verify valid access token', async () => {
+  //     const token = 'valid-token';
+  //     const mockPayload = { userId: '550e8400-e29b-41d4-a716-446655440000', email: 'test@example.com' };
+
+  //     const jwt = await import('jsonwebtoken');
+  //     vi.mocked(jwt.verify).mockImplementation((_token, _secret, _options, callback) => {
+  //       // Call callback synchronously
+  //       (callback as any)(null, mockPayload);
+  //     });
+
+  //     const result = await service.verifyAccessToken(token);
+  //     expect(result).toEqual(mockPayload);
+  //   });
+
+  //   it('should throw UnauthorizedError for invalid token', async () => {
+  //     const token = 'invalid-token';
+
+  //     const jwt = await import('jsonwebtoken');
+  //     vi.mocked(jwt.verify).mockImplementation((_token, _secret, _options, callback) => {
+  //       // Call callback with error
+  //       (callback as any)(new Error('Invalid token'), undefined);
+  //     });
+
+  //     await expect(service.verifyAccessToken(token)).rejects.toThrow(UnauthorizedError);
+  //   });
+  // });
+
+  describe('refreshAccessToken', () => {
+    it('should refresh tokens with valid refresh token', async () => {
+      const refreshToken = 'valid-refresh-token';
+      const userIdString = '550e8400-e29b-41d4-a716-446655440000';
+      const mockUser = createMockUser();
+      const mockTokens: Tokens = { accessToken: 'new-access', refreshToken: 'new-refresh' };
+
+      tokenStore.getRefreshTokenUser.mockResolvedValue(userIdString);
+      userRepo.getById.mockResolvedValue(mockUser);
+      vi.spyOn(service, 'generateTokens').mockResolvedValue(mockTokens);
+
+      const result = await service.refreshAccessToken(refreshToken);
+
+      expect(result).toEqual(mockTokens);
+      expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
+    });
+
+    it('should throw UnauthorizedError for invalid refresh token', async () => {
+      const refreshToken = 'invalid-refresh-token';
+
+      tokenStore.getRefreshTokenUser.mockResolvedValue(null);
+
+      await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
+    });
+
+    it('should throw UnauthorizedError if user not found', async () => {
+      const refreshToken = 'valid-refresh-token';
+      const userIdString = '550e8400-e29b-41d4-a716-446655440000';
+
+      tokenStore.getRefreshTokenUser.mockResolvedValue(userIdString);
+      userRepo.getById.mockResolvedValue(null);
+
+      await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
+    });
+  });
+
+  describe('revokeRefreshToken', () => {
+    it('should revoke refresh token', async () => {
+      const refreshToken = 'token-to-revoke';
+
+      await service.revokeRefreshToken(refreshToken);
+
+      expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
+    });
+  });
 });

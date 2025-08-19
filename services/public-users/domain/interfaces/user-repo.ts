@@ -1,23 +1,23 @@
-import type { User, UserAttributes } from '../entities';
+import type { User } from '../entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 // UserRepository: Interface defining methods for interacting with the user data repository.
-export interface UserRepository {
+export interface IUserRepository {
 
-  // add: Adds a new user to the repository.
-  // Accepts user attributes excluding the 'isActive' property.
-  // Returns the created User entity.
-  add(user: Omit<UserAttributes, 'isActive'>): Promise<User>;
+  // save: Saves a user entity to the repository (handles both insert and update).
+  // Accepts a User entity created by domain factory methods.
+  // Returns the saved User entity with updated metadata.
+  save(user: User): Promise<User>;
 
   // getByEmail: Retrieves a user from the repository by their email address.
   // Returns the User entity if found, or null if no user exists with the given email.
   getByEmail(email: string): Promise<User | null>;
 
-  // getById: Retrieves a user from the repository by their id address.
-  // Returns the User entity if found, or null if no user exists with the given email.
-  getById(id: string): Promise<User | null>;
+  // getById: Retrieves a user from the repository by their UUID.
+  // Returns the User entity if found, or null if no user exists with the given ID.
+  getById(id: UUID): Promise<User | null>;
 
-  // updateById: Updates a user's attributes in the repository using their  ID.
-  // Accepts partial user attributes for updating specific fields.
-  // Returns the updated User entity.
-  updateById(id: string, user: Partial<UserAttributes>): Promise<User>;
+  // delete: Removes a user from the repository by their UUID.
+  // Returns void when the deletion is complete.
+  deleteById(id: UUID): Promise<void>;
 }

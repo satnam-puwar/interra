@@ -1,0 +1,16 @@
+{
+  "recommendations": [
+    "coderabbit.coderabbit-vscode",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "GitHub.copilot-chat",
+    "GitHub.copilot",
+    "GitHub.vscode-pull-request-github",
+    "ms-azuretools.vscode-containers",
+    "ms-vscode-remote.remote-containers",
+    "ms-azuretools.vscode-docker",
+    "ms-ossdata.vscode-pgsql",
+    "redhat.vscode-yaml",
+    "vitest.explorer"
+  ]
+}

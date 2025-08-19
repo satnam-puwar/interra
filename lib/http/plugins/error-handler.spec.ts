@@ -5,7 +5,8 @@ import {
   UnauthorizedError,
   ForbiddenError,
   ConfigurationError,
-  UniqueConstraintViolationError
+  UniqueConstraintViolationError,
+  BadValueError
 } from '@intterra/errors';
 import type { FastifyError } from 'fastify';
 
@@ -190,8 +191,8 @@ describe('errorHandlerPlugin', () => {
   });
 
   it('should handle ConfigurationError as 500 in production', () => {
-    const originalEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
+    const originalEnv = process.env['NODE-ENV'];
+    process.env['NODE-ENV'] = 'production';
 
     const error = new ConfigurationError('Database connection failed');
     const request: any = { log: { error: vi.fn() } };
@@ -208,12 +209,12 @@ describe('errorHandlerPlugin', () => {
       })
     );
 
-    process.env.NODE_ENV = originalEnv;
+    process.env['NODE-ENV'] = originalEnv;
   });
 
   it('should handle ConfigurationError as 500 in development', () => {
-    const originalEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'development';
+    const originalEnv = process.env['NODE-ENV'];
+    process.env['NODE-ENV'] = 'development';
 
     const error = new ConfigurationError('Database connection failed');
     const request: any = { log: { error: vi.fn() } };
@@ -230,12 +231,12 @@ describe('errorHandlerPlugin', () => {
       })
     );
 
-    process.env.NODE_ENV = originalEnv;
+    process.env['NODE-ENV'] = originalEnv;
   });
 
   it('should handle ConfigurationError with default message', () => {
-    const originalEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'development';
+    const originalEnv = process.env['NODE-ENV'];
+    process.env['NODE-ENV'] = 'development';
 
     const error = new ConfigurationError();
     const request: any = { log: { error: vi.fn() } };
@@ -252,6 +253,40 @@ describe('errorHandlerPlugin', () => {
       })
     );
 
-    process.env.NODE_ENV = originalEnv;
+    process.env['NODE-ENV'] = originalEnv;
+  });
+
+  it('should handle BadValueError as 400', () => {
+    const error = new BadValueError('Invalid value provided');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(400);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: 'Invalid value provided',
+      })
+    );
+  });
+
+  it('should handle BadValueError with default message', () => {
+    const error = new BadValueError();
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(400);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: 'Invalid value provided',
+      })
+    );
   });
 });

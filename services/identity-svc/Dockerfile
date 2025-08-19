@@ -15,14 +15,15 @@ FROM node:22-alpine AS production
 
 WORKDIR /app
 
-# Copy built files from builder
+# Copy built files from builder####
+
 COPY --from=builder /app/dist ./
 
-# Create a non-root user and use it
+# Create a non-root user and use it #
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 USER appuser
 
-ENV NODE_ENV=production
+ENV NODE-ENV=production
 EXPOSE 3000
 
 CMD ["node", "/app/core-api.cjs"]
