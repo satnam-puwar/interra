@@ -11,12 +11,13 @@
   "license": "ISC",
   "dependencies": {
     "@fastify/cors": "^11.0.1",
+    "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.33",
     "dotenv": "^16.5.0",
-    "fastify": "^5.3.2",
+    "fastify": "^5.3.3",
     "jsonwebtoken": "^9.0.2",
     "kysely": "^0.28.2",
     "pg": "^8.15.5"

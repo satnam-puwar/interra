@@ -14,6 +14,8 @@ import { GroupService, TenantService, UserService } from '@app/services';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
+import { buildCasbinAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService } from '@intterra/authz';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -22,8 +24,8 @@ export interface IdentityServiceDIContainer {
   externalAuthRepo: IOauth2Repository;
   tenantService: ITenantService;
   userService: IUserService;
-  groupService: IGroupService
-
+  groupService: IGroupService;
+  authorizationService: IAuthorizationService
 }
 
 // Create and configure the DI container
@@ -70,11 +72,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create services
   // Initialize the authentication service and user service.
-
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
   const userService = new UserService(userRepo);
-  const groupService = new GroupService(groupRepo);
+  const authorizationService = await buildCasbinAuthorizationService();
+  const groupService = new GroupService(authorizationService, groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
 
 
@@ -85,6 +87,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     externalAuthRepo: externalAuthRepository,
     tenantService,
     userService,
-    groupService
+    groupService,
+    authorizationService
   };
 }

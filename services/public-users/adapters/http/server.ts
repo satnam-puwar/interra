@@ -8,7 +8,6 @@ import { errorHandlerPlugin } from '@intterra/http';
 import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
 
-
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
 

@@ -1,11 +1,14 @@
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import groupRoutes from './groups';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import type { FastifyInstance } from 'fastify';
 import type { CreateGroupRequestDTO, GroupDTO } from '@app/dtos';
-import type { AppTokenPayload } from '@intterra/http';
-import type { IdentityServiceDIContainer } from '../../../di';
+import { type IAuthorizationService } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { mapAppTokenPayloadToSubject } from '@intterra/http';
+import type { AppTokenPayload } from '@intterra/http/middleware/authn';
+import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import type { FastifyInstance } from 'fastify';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IdentityServiceDIContainer } from '../../../di';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import groupRoutes from './groups';
 
 // Mock the getAuthenticatedUser function
 vi.mock('@intterra/http', async () => {
@@ -22,21 +25,26 @@ describe('group routes', () => {
   let mockGroup: any;
   let mockGetAuthenticatedUser: any;
 
-  const validUUID = '550e8400-e29b-41d4-a716-446655440000';
+  const user1Id = '550e8400-e29b-41d4-a716-446655440000';
+  const tenant1Id = '67498291-cd19-4d59-a9a9-826c467812de';
+
   const mockUserPayload: AppTokenPayload = {
-    sessionId: 'test-session-123',
-    userId: validUUID,
-    externalAuthUserId: 'external-auth-123',
+    sessionId: crypto.randomUUID(),
+    userId: user1Id,
+    tenantId: tenant1Id,
+    externalAuthUserId: crypto.randomUUID(),
     iat: Math.floor(Date.now() / 1000),
-    tenantId: '550e8400-e29b-41d4-a716-446655440001'
+    roles: ['administrator']
   };
+
+  const subject = mapAppTokenPayloadToSubject(mockUserPayload);
 
   const sampleGroupData: GroupDTO = {
     id: '550e8400-e29b-41d4-a716-446655440002',
     createdAt: '2023-01-01T00:00:00.000Z',
     updatedAt: '2023-01-01T00:00:00.000Z',
-    createdBy: validUUID,
-    updatedBy: validUUID,
+    createdBy: user1Id,
+    updatedBy: user1Id,
     attributes: {
       name: 'Test Group',
       description: 'A test group',
@@ -51,14 +59,20 @@ describe('group routes', () => {
       id: { attributes: { value: '550e8400-e29b-41d4-a716-446655440002' } },
       createdAt: new Date('2023-01-01T00:00:00.000Z'),
       updatedAt: new Date('2023-01-01T00:00:00.000Z'),
-      createdBy: { attributes: { value: validUUID } },
-      updatedBy: { attributes: { value: validUUID } },
+      createdBy: { attributes: { value: user1Id } },
+      updatedBy: { attributes: { value: user1Id } },
       attributes: {
         name: 'Test Group',
         description: 'A test group',
         tenantId: { attributes: { value: '550e8400-e29b-41d4-a716-446655440001' } },
         isActive: true
       }
+    };
+
+    // todo - this is how you mock the authentication service
+    const mockAuthorizationService : IAuthorizationService = {
+      can: vi.fn().mockResolvedValue(true),
+      enforceOrThrow: vi.fn().mockResolvedValue(undefined)
     };
 
     // Mock the group service
@@ -75,7 +89,8 @@ describe('group routes', () => {
       externalAuthRepo: {} as any,
       tenantService: {} as any,
       userService: {} as any,
-      groupService: mockGroupService
+      groupService: mockGroupService,
+      authorizationService: mockAuthorizationService
     };
 
     // Mock getAuthenticatedUser function
@@ -87,6 +102,16 @@ describe('group routes', () => {
 
     // Mock the DI container
     fastify.decorate('diContainer', mockDiContainer);
+
+    // simulate an authenticated user
+    fastify.addHook('preHandler', async (request, _) => {
+      request.userPayload = mockUserPayload;
+    });
+
+    // Apply authorization middleware
+    fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+    });
 
     fastify.register(groupRoutes);
     await fastify.ready();
@@ -106,7 +131,7 @@ describe('group routes', () => {
         url: '/',
         payload: validCreateRequest,
         headers: {
-          'content-type': 'application/json'
+          'content-type': 'application/json',
         }
       });
 
@@ -118,10 +143,9 @@ describe('group routes', () => {
       expect(mockGroupService.createGroup).toHaveBeenCalledWith({
         name: 'Test Group',
         description: 'A test group',
-        createdBy: validUUID,
-        tenantId: '550e8400-e29b-41d4-a716-446655440001',
+        tenantId: tenant1Id,
         isActive: true
-      });
+      }, subject);
     });
 
     it('should create a group with null description', async () => {
@@ -136,17 +160,16 @@ describe('group routes', () => {
         url: '/',
         payload: requestWithoutDescription,
         headers: {
-          'content-type': 'application/json'
+          'content-type': 'application/json',
         }
       });
 
       expect(res.statusCode).toBe(200);
       expect(mockGroupService.createGroup).toHaveBeenCalledWith({
         name: 'Test Group',
-        createdBy: validUUID,
-        tenantId: '550e8400-e29b-41d4-a716-446655440001',
+        tenantId: tenant1Id,
         isActive: true
-      });
+      }, subject);
     });
 
     it('should return 400 for missing name', async () => {
@@ -208,7 +231,7 @@ describe('group routes', () => {
         url: '/',
         payload: invalidRequest,
         headers: {
-          'content-type': 'application/json'
+          'content-type': 'application/json',
         }
       });
 
@@ -225,7 +248,7 @@ describe('group routes', () => {
         url: '/',
         payload: validCreateRequest,
         headers: {
-          'content-type': 'application/json'
+          'content-type': 'application/json',
         }
       });
 
@@ -245,7 +268,7 @@ describe('group routes', () => {
         url: '/',
         payload: validCreateRequest,
         headers: {
-          'content-type': 'application/json'
+          'content-type': 'application/json',
         }
       });
 
@@ -263,7 +286,7 @@ describe('group routes', () => {
         url: '/',
         payload: validCreateRequest,
         headers: {
-          'content-type': 'application/json'
+          'content-type': 'application/json',
         }
       });
 
@@ -326,7 +349,7 @@ describe('group routes', () => {
       const body = JSON.parse(res.body);
       expect(body).toMatchObject(sampleGroupData);
 
-      expect(mockGroupService.deleteGroup).toHaveBeenCalledWith(groupId, validUUID);
+      expect(mockGroupService.deleteGroup).toHaveBeenCalledWith(groupId, user1Id);
     });
 
     it('should return 400 for invalid UUID format', async () => {

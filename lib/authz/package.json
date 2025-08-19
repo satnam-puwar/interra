@@ -1,0 +1,17 @@
+{
+  "name": "@intterra/authz",
+  "version": "1.0.0",
+  "description": "Authorization utilities and middleware for Horizon Platform",
+  "main": "index.ts",
+  "dependencies": {
+    "@intterra/errors": "workspace:*",
+    "casbin": "^5.38.0",
+    "fastify": "^5.3.3"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

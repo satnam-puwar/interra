@@ -1,7 +1,6 @@
 /* v8 ignore start */
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import oauth2Routes from './routes/oauth2';
 import intterraTenantRoutes from './routes/tenants';
@@ -11,6 +10,8 @@ import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
 import healthRoutes from './routes/health';
 import groupRoutes from './routes/groups';
+import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
+import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -67,14 +68,20 @@ export async function buildServer(): Promise<FastifyInstance> {
     credentials: true, // Enable credentials for CORS
   });
 
-  // Apply auth middleware to all routes except docs
-  fastify.addHook('onRequest', async (request, reply) => {
+  // Apply authentication middleware
+  fastify.register(fastifyAuthn, {
     // Skip auth for docs routes
-    if (request.url.startsWith('/docs')) {
-      return;
+    ignoreRoute: (request: FastifyRequest) => {
+      return request.url.startsWith('/docs');
     }
-    return globalAuthMiddleware(request, reply);
   });
+
+  // Apply authorization middleware
+  fastify.register(fastifyAuthz, {
+    authorizationService: diContainer.authorizationService
+  });
+
+  // register application routes
   fastify.register(healthRoutes, { prefix: '/health' });
   fastify.register(oauth2Routes, { prefix: '/oauth2' });
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });

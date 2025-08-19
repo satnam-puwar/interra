@@ -1,0 +1,21 @@
+# tenant1
+# These are like roles and what action the role can perform
+p, admin, 67498291-cd19-4d59-a9a9-826c467812de, group, group:read
+p, admin, 67498291-cd19-4d59-a9a9-826c467812de, group, group:create
+p, admin, 67498291-cd19-4d59-a9a9-826c467812de, group, group:edit
+p, responder, tena67498291-cd19-4d59-a9a9-826c467812dent1, group, group:read
+# tenant 2
+p, admin, tenant2, group, group:read
+
+
+# Groups for caspin (self-mapping for clarity; extend as needed)
+#g, admin, admin, 67498291-cd19-4d59-a9a9-826c467812de
+#g, admin, admin, tenant2
+#g, responder, responder, 67498291-cd19-4d59-a9a9-826c467812de
+
+# apply groups to individual users
+# user1
+g, 550e8400-e29b-41d4-a716-446655440000, admin, 67498291-cd19-4d59-a9a9-826c467812de
+g, 550e8400-e29b-41d4-a716-446655440000, admin, tenant2
+# user2
+g, 550e8400-e29b-41d4-a716-446655440001, responder, tenant2
