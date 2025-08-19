@@ -606,7 +606,7 @@ describe('user routes', () => {
       );
       userService.getUsers.mockResolvedValue(mockResponse);
 
-      const { userId, tenantId } = userPayload;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -642,7 +642,7 @@ describe('user routes', () => {
     it('should validate tenant ID format', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       // Since tenantId now comes from the authenticated user context,
       // this test validates that the service handles invalid tenantId from user payload
-      const mockResponse = createMockUserListResponse();
+      createMockUserListResponse();
       userService.getUsers.mockRejectedValue(new Error('Invalid tenant ID'));
 
       const { userId } = userPayload;
@@ -785,7 +785,7 @@ describe('user routes', () => {
       );
       userService.getUsers.mockResolvedValue(mockResponse);
 
-      const { userId, tenantId } = userPayload;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -808,7 +808,7 @@ describe('user routes', () => {
       const mockResponse = createMockUserListResponse([mockUser]);
       userService.getUsers.mockResolvedValue(mockResponse);
 
-      const { userId, tenantId } = userPayload;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -847,7 +847,7 @@ describe('user routes', () => {
       const mockResponse = createMockUserListResponse([mockUser]);
       userService.getUsers.mockResolvedValue(mockResponse);
 
-      const { userId, tenantId } = userPayload;
+      const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
