@@ -36,6 +36,7 @@ function createMockUser(overrides: Partial<User> = {}): User {
     lastLoginAt: null,
     picture: null,
     updateLastLogin: vi.fn(), // ✅ Domain method
+  updateProfile: vi.fn(),
     touch: vi.fn(), // Required by User entity
     ...overrides,
   };
@@ -274,10 +275,10 @@ describe('UserService', () => {
 
       const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
 
-  // Ensure repository returns the current user by id so initiation can proceed
-  const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, email: 'old@example.com' } as any);
-  userRepo.getById.mockResolvedValue(domainUser);
-  userRepo.getByEmail.mockResolvedValue(null);
+      // Ensure repository returns the current user by id so initiation can proceed
+      const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, email: 'old@example.com' } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+      userRepo.getByEmail.mockResolvedValue(null);
 
       await svc.initiateEmailChange(userId, 'new@example.com');
 
@@ -339,6 +340,77 @@ describe('UserService', () => {
       expect(userRepo.save).toHaveBeenCalled();
       expect(result).toBeDefined();
       expect(domainUser.attributes.email).toBe('confirmed@example.com');
+    });
+
+    it('initiateEmailChange should throw for invalid new email format', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { generateAndSendOtp: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+      const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, email: 'old@example.com' } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+
+      await expect(svc.initiateEmailChange(userId, 'not-an-email')).rejects.toThrow(ValidationError);
+    });
+
+    it('initiateEmailChange should throw when new email equals current email', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { generateAndSendOtp: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+      const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, email: 'same@example.com' } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+
+      await expect(svc.initiateEmailChange(userId, 'same@example.com')).rejects.toThrow(ValidationError);
+    });
+
+    it('initiateEmailChange should throw when emailService or otpService not configured', async () => {
+      // no emailService
+      const svcNoEmail = new UserService(userRepo, tokenStore);
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+      const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, email: 'old@example.com' } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+
+      await expect(svcNoEmail.initiateEmailChange(userId, 'new@example.com')).rejects.toThrow('Email service not configured');
+
+      // with emailService but no otpService
+      const emailService = { sendEmail: vi.fn() } as any;
+      const svcNoOtp = new UserService(userRepo, tokenStore, emailService);
+      await expect(svcNoOtp.initiateEmailChange(userId, 'new@example.com')).rejects.toThrow('OTP service not configured');
+    });
+
+    it('confirmEmailChangeWithToken should throw for invalid token', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { verifyOtpForEmail: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      // Make jwt.verify throw
+      const jwt = await import('jsonwebtoken');
+      if (typeof (jwt as any).verify === 'function') {
+        (jwt as any).verify = vi.fn(() => { throw new Error('invalid token'); });
+      }
+      if (typeof (jwt as any).default !== 'undefined' && typeof (jwt as any).default.verify === 'function') {
+        (jwt as any).default.verify = vi.fn(() => { throw new Error('invalid token'); });
+      }
+
+      await expect(svc.confirmEmailChangeWithToken('badtoken')).rejects.toThrow(ValidationError);
+    });
+
+    it('updateUserProfile should persist and return updated user', async () => {
+      const svc = new UserService(userRepo, tokenStore);
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+      const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, firstName: 'Old', lastName: 'Name' } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+      const savedUser = { ...domainUser, firstName: 'New', lastName: 'Name2' } as any;
+      userRepo.save.mockResolvedValue(savedUser);
+
+      const result = await svc.updateUserProfile(userId, { firstName: 'New', lastName: 'Name2' });
+
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(userRepo.save).toHaveBeenCalled();
+      expect(result).toEqual(savedUser);
     });
   });
 });
