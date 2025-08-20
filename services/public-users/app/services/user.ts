@@ -162,38 +162,45 @@ export class UserService implements IUserService {
   }
 
   async initiateEmailChange(userId: UUID, newEmail: string): Promise<void> {
-    if (!newEmail || !UserService.isValidEmail(newEmail)) {
+    const normalizedNewEmail = newEmail.toLowerCase().trim();
+    if (!normalizedNewEmail || !UserService.isValidEmail(normalizedNewEmail)) {
       throw new ValidationError('Invalid email format');
     }
 
+    // fetch user to ensure new email differs from current
+    const user = await this.userRepo.getById(userId);
+    if (!user) throw new NotFoundError('User not found');
+    if (user.email.toLowerCase() === normalizedNewEmail) {
+      throw new ValidationError('New email must be different from current email');
+    }
+
     // ensure not already used
-    const existing = await this.userRepo.getByEmail(newEmail.toLowerCase());
+    const existing = await this.userRepo.getByEmail(normalizedNewEmail);
     if (existing) {
       throw new ValidationError('Email already in use');
     }
 
     // create a short-lived token for email verification
-    const payload = { userId: userId.attributes.value, newEmail };
+    const payload = { userId: userId.attributes.value, newEmail: normalizedNewEmail };
     const token = jwt.sign(payload, this.jwtSecret, { expiresIn: '1h', algorithm: 'HS256' });
+
     // Ensure services are available
     if (!this.emailService) {
       throw new Error('Email service not configured');
     }
-
     if (!this.otpService) {
       // OTP service is required so the POST /profile/email/verify endpoint has an OTP to validate
       throw new Error('OTP service not configured');
     }
 
     // Generate and send an OTP to the new email so the user can verify via OTP
-    await this.otpService.generateAndSendOtp({ email: newEmail, requestedBy: userId });
+    await this.otpService.generateAndSendOtp({ email: normalizedNewEmail, requestedBy: userId });
 
     const verifyUrl = `${process.env.APP_URL ?? 'http://localhost:3000'}/user/profile/email/verify?token=${token}`;
-
     const subject = 'Confirm your new email address';
     const html = `<p>Please confirm your new email by clicking the link below:</p><p><a href="${verifyUrl}">Confirm email</a></p>`;
 
-    await this.emailService.sendEmail({ to: newEmail, subject, html });
+    await this.emailService.sendEmail({ to: normalizedNewEmail, subject, html });
   }
 
   async confirmEmailChange(userId: UUID, email: string, otp: string): Promise<void> {
