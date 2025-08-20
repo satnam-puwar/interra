@@ -1,6 +1,6 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import staffRoutes from './users';
+import staffRoutes from './staff';
 import type { FastifyInstance } from 'fastify';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
@@ -172,57 +172,57 @@ describe('staff routes', () => {
       expect(userService.createUser).toHaveBeenCalled();
     });
 
-    // it('returns 500 if email already exists in DB', async ({ userPayload }) => {
-    //   userService.getUserByEmail.mockResolvedValue(createMockUser());
-    //   const token = generateAuthToken(userPayload.userId);
+    it('returns 409 if email already exists in DB', async ({ userPayload }) => {
+      userService.getUserByEmail.mockResolvedValue(createMockUser());
+      const token = generateAuthToken(userPayload.userId);
 
-    //   const payload = {
-    //     firstName: 'John',
-    //     lastName: 'Doe',
-    //     email: 'duplicate@example.com',
-    //     username: 'johndoe',
-    //     phoneNumber: '+1234567890',
-    //     password: 'password123',
-    //     tenantId: new UUID().attributes.value,
-    //   };
+      const payload = {
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'duplicate@example.com',
+        username: 'johndoe',
+        phoneNumber: '+1234567890',
+        password: 'password123',
+        tenantId: new UUID().attributes.value,
+      };
 
-    //   const res = await fastify.inject({
-    //     method: 'POST',
-    //     url: '/',
-    //     payload,
-    //     headers: { authorization: `Bearer ${token}` },
-    //   });
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
 
-    //   expect(res.statusCode).toBe(500);
-    //   const error = JSON.parse(res.body);
-    //   expect(error.message).toMatch(/already exists/i);
-    // });
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error.message).toMatch(/already exists/i);
+    });
 
-    // it('returns 404 if email not found in Entra', async ({ userPayload }) => {
-    //   userService.getUserByEmail.mockResolvedValue(null);
-    //   entraUserService.checkUserExists.mockResolvedValue({ exists: false });
+    it('returns 404 if email not found in Entra', async ({ userPayload }) => {
+      userService.getUserByEmail.mockResolvedValue(null);
+      entraUserService.checkUserExists.mockResolvedValue({ exists: false });
 
-    //   const token = generateAuthToken(userPayload.userId);
-    //   const payload = {
-    //     firstName: 'John',
-    //     lastName: 'Doe',
-    //     email: 'notfound@example.com',
-    //     username: 'johndoe',
-    //     phoneNumber: '+1234567890',
-    //     password: 'password123',
-    //     tenantId: new UUID().attributes.value,
-    //   };
+      const token = generateAuthToken(userPayload.userId);
+      const payload = {
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'notfound@example.com',
+        username: 'johndoe',
+        phoneNumber: '+1234567890',
+        password: 'password123',
+        tenantId: new UUID().attributes.value,
+      };
 
-    //   const res = await fastify.inject({
-    //     method: 'POST',
-    //     url: '/',
-    //     payload,
-    //     headers: { authorization: `Bearer ${token}` },
-    //   });
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
 
-    //   expect(res.statusCode).toBe(404);
-    //   const error = JSON.parse(res.body);
-    //   expect(error.message).toMatch(/not found in Microsoft Entra ID/i);
-    // });
+      expect(res.statusCode).toBe(404);
+      const error = JSON.parse(res.body);
+      expect(error.message).toMatch(/not found in Microsoft Entra ID/i);
+    });
   });
 });
