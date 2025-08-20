@@ -17,18 +17,22 @@ export class FirebaseFCMService {
     return FirebaseFCMService.instance;
   }
 
-  async sendNotification(token: string, payload: Message): Promise<string> {
+  async sendNotification(
+    token: string,
+    payload: Omit<Message, 'token' | 'topic' | 'condition'>
+  ): Promise<string> {
     try {
       const message: Message = {
-        token,
         ...payload,
+        token, // ensure the explicit token param wins
       };
       
       const response = await getMessaging().send(message);
       return response;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      throw new Error(`Failed to send fcm notification: ${errorMessage}`);
+      // Node 16+/TS lib ES2022 supports ErrorOptions.cause
+      throw new Error(`Failed to send FCM notification: ${errorMessage}`, { cause: error as Error });
     }
   }
 
