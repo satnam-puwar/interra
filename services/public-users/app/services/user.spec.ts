@@ -36,7 +36,7 @@ function createMockUser(overrides: Partial<User> = {}): User {
     lastLoginAt: null,
     picture: null,
     updateLastLogin: vi.fn(), // ✅ Domain method
-  updateProfile: vi.fn(),
+    updateProfile: vi.fn(),
     touch: vi.fn(), // Required by User entity
     ...overrides,
   };
@@ -403,7 +403,7 @@ describe('UserService', () => {
       const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
       const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, firstName: 'Old', lastName: 'Name' } as any);
       userRepo.getById.mockResolvedValue(domainUser);
-      const savedUser = { ...domainUser, firstName: 'New', lastName: 'Name2' } as any;
+      const savedUser = Object.assign({}, domainUser, { firstName: 'New', lastName: 'Name2' }) as any;
       userRepo.save.mockResolvedValue(savedUser);
 
       const result = await svc.updateUserProfile(userId, { firstName: 'New', lastName: 'Name2' });
