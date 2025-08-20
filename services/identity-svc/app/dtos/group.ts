@@ -1,6 +1,5 @@
 import type { Group } from '@domain/entities';
 
-
 export interface CreateGroupRequestDTO {
   name: string;
   description?: string | null;
@@ -12,19 +11,17 @@ export interface UpdateGroupRequestDTO {
 }
 
 export interface GroupDTO {
-  id: string
-  createdAt: string
-  updatedAt: string
-  createdBy: string
-  updatedBy: string
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
   attributes: {
-    name: string
-    description: string | null
-    tenantId: string
-    isActive: boolean
-
-
-  }
+    name: string;
+    description: string | null;
+    tenantId: string;
+    isActive: boolean;
+  };
 }
 
 export function transformGroupToDTO(group: Group): GroupDTO {

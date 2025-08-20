@@ -1,7 +1,9 @@
 import type { TObject, TString } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 
-export const createEntitySchema = <T extends TObject>(attributes: T): TObject<{
+export const createEntitySchema = <T extends TObject>(
+  attributes: T,
+): TObject<{
   id: TString;
   createdAt: TString;
   updatedAt: TString;

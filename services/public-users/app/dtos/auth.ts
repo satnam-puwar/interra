@@ -1,4 +1,4 @@
-import type { UserDTO } from "./user";
+import type { UserDTO } from './user';
 
 // RegisterDTO: Represents the payload required for user registration.
 export interface RegisterDTO {

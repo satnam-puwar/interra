@@ -1,5 +1,5 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import type { Auth} from 'firebase-admin/auth';
+import type { Auth } from 'firebase-admin/auth';
 import { getAuth } from 'firebase-admin/auth';
 import type { ServiceAccount } from 'firebase-admin';
 import { ConfigurationError, ValidationError } from '@intterra/errors';
@@ -14,7 +14,8 @@ export class FirebaseAuthService implements IFirebaseAuthService {
     if (!getApps().length) {
       const serviceAccount: ServiceAccount = {
         projectId: process.env['FIREBASE-PROJECT-ID'] ?? process.env.FIREBASE_PROJECT_ID!,
-        privateKey: (process.env['FIREBASE-PRIVATE-KEY'] ?? process.env.FIREBASE_PRIVATE_KEY)!.replace(/\\n/g, '\n'),
+        privateKey: (process.env['FIREBASE-PRIVATE-KEY'] ??
+          process.env.FIREBASE_PRIVATE_KEY)!.replace(/\\n/g, '\n'),
         clientEmail: process.env['FIREBASE-CLIENT-EMAIL'] ?? process.env.FIREBASE_CLIENT_EMAIL!,
       };
 
@@ -36,7 +37,7 @@ export class FirebaseAuthService implements IFirebaseAuthService {
 
     const missingVars = Object.entries(varAliases)
       .filter(([_canonical, aliases]) => {
-        return !aliases.some((name) => {
+        return !aliases.some(name => {
           const v = process.env[name];
           return typeof v === 'string' && v.trim() !== '';
         });
@@ -44,7 +45,9 @@ export class FirebaseAuthService implements IFirebaseAuthService {
       .map(([canonical]) => canonical);
 
     if (missingVars.length > 0) {
-      throw new ConfigurationError(`Missing required environment variables: ${missingVars.join(', ')}`);
+      throw new ConfigurationError(
+        `Missing required environment variables: ${missingVars.join(', ')}`,
+      );
     }
   }
 

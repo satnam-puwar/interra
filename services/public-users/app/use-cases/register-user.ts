@@ -1,8 +1,5 @@
 import type { User } from '@domain/entities';
-import type {
-  IUserService,
-  IOtpService
-} from '@domain/interfaces';
+import type { IUserService, IOtpService } from '@domain/interfaces';
 
 export interface RegisterUserRequest {
   email: string;
@@ -28,7 +25,7 @@ export interface RegisterUserResponse {
 export class RegisterUserUseCase {
   constructor(
     private readonly userService: IUserService,
-    private readonly otpService: IOtpService
+    private readonly otpService: IOtpService,
   ) {}
 
   async execute(request: RegisterUserRequest): Promise<RegisterUserResponse> {
