@@ -60,8 +60,8 @@ jobs:
     needs: build-public
     runs-on: ubuntu-latest
     env:
-      DEPLOY_REPO: intterra-io/public-k8s
-      DEPLOY_BRANCH: dev
+      DEPLOY_REPO_PUBLIC: intterra-io/public-k8s
+      DEPLOY_BRANCH_PUBLIC: dev
       SERVICE_NAME: public-users
       AKS_SERVICE_NAME: public-users-service
       AKS_DEPLOYMENT: public-users-deployment         
@@ -76,11 +76,12 @@ jobs:
           repository: ${{ env.DEPLOY_REPO_PUBLIC }}
           ref: ${{ env.DEPLOY_BRANCH_PUBLIC }}
           token: ${{ secrets.GH_PAT }}
-
+      
       - name: Update image with sed
-        run: |
-          #sed -i "s|^\(\s*image:\s*\).*$|\1${ACR_NAME_PUBLIC}/${IMAGE_NAME}:${TAG}|" platform-public/deployment.yml
-          sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" public-users/deployment.yml
+        run: | 
+         echo "Replacing :latest with :${{ needs.build-public.outputs.image_tag }}"
+         sed -i "s|:latest$|:${{ needs.build-public.outputs.image_tag }}|" ./${{ env.SERVICE_NAME }}/deployment.yml
+
 
       - name: debug file output 
         run: |
