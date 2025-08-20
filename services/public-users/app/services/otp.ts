@@ -100,7 +100,6 @@ export class OtpService implements IOtpService {
 
     // FIND existing OTP entity
     const otpRecord = await this.otpRepo.findByEmailAndCode(email, otpCode);
-    console.log('OTP Record:', otpRecord);
 
     if (!otpRecord || otpRecord.isValid() !== true) {
       return {
