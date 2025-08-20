@@ -5,6 +5,7 @@ import type {
   IOauth2Repository,
   IUserService,
   IGroupService,
+  IRoleService,
 } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -28,7 +29,7 @@ export interface IdentityServiceDIContainer {
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
-  roleService: RoleService;
+  roleService: IRoleService;
 }
 
 // Create and configure the DI container
