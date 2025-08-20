@@ -1152,5 +1152,27 @@ describe('user routes', () => {
 
     });
   });
+
+  describe('patch /:id/activate', () => {
+    it('should update user active status successfully', async () => {
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      const user = createMockUser({ isActive: true });
+
+      userService.setUserStatus.mockResolvedValue(user);
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/${user.id.attributes.value}/activate`,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+      expect(res.statusCode).toBe(200);
+
+    });
+  });
+
 });
 
