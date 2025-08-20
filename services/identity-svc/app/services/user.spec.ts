@@ -4,7 +4,7 @@ import { UserService } from './user';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { Role, Group } from '@domain/entities';
-import type { IUserRepository, IGroupRepository, UserListData, UserListItems,IEmailService } from '@domain/interfaces';
+import type { IUserRepository, IGroupRepository, UserListData, UserListItems, IEmailService } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type {
   UserListQuery,
