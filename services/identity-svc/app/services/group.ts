@@ -3,7 +3,7 @@ import type { GroupPayload, GroupUpdatePayload } from "@domain/interfaces/group-
 import type { IGroupRepository } from "@domain/interfaces/group-repo";
 import type { IGroupService } from "@domain/interfaces/group-service";
 import { UUID } from "@intterra/shared-domain/value-objects";
-import { NotFoundError, UniqueConstraintViolationError } from "@intterra/errors";
+import { BadValueError, NotFoundError, UniqueConstraintViolationError } from "@intterra/errors";
 
 export class GroupService implements IGroupService {
   constructor(private readonly groupRepo: IGroupRepository) {}
@@ -57,7 +57,19 @@ export class GroupService implements IGroupService {
     }
 
     if (payload.name !== undefined) {
-      group.renameGroup(payload.name, actorUuid);
+      const newName = payload.name.trim();
+      if (newName.length === 0) {
+        throw new BadValueError('Group name cannot be empty');
+      }
+      if (newName !== group.attributes.name) {
+        const existing = await this.groupRepo.getByName(newName, group.attributes.tenantId);
+        if (existing && existing.id.attributes.value !== group.id.attributes.value) {
+          throw new UniqueConstraintViolationError(
+            `Group with name ${newName} already exists in tenant ${group.attributes.tenantId.attributes.value}`
+          );
+        }
+        group.renameGroup(newName, actorUuid);
+      }
     }
 
     if (payload.description !== undefined) {
