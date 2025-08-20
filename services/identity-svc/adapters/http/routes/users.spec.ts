@@ -1208,11 +1208,10 @@ describe('user routes', () => {
         method: 'PATCH',
         url: `/${user.id.attributes.value}/deactivate`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
       expect(res.statusCode).toBe(200);
-
     });
   });
 });

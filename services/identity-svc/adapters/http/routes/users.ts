@@ -272,58 +272,65 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Params: { id: string };
     Body: Static<typeof updateUserSchema>;
     Reply: Static<typeof userSchema>;
-  }>('/:id', {
-    schema: {
-      params: Type.Object({
-        id: Type.String({ format: 'uuid' })
-      }),
-      body: updateUserSchema,
-      response: {
-        200: userSchema,
-        400: errorResponseSchemas[400],
-        401: errorResponseSchemas[401],
-        403: errorResponseSchemas[403],
-        404: errorResponseSchemas[404]
-      }
-    }
-  }, async (req, reply) => {
-    const { id } = req.params;
-    const userPayload = getAuthenticatedUser(req);
-    const payload = req.body;
-    const user = await userService.updateUser(id, {
-      ...payload,
-      updatedBy: userPayload.userId
-    });
-    if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
-    return reply.status(200).send(transformUserToDTO(user));
-  });
+  }>(
+    '/:id',
+    {
+      schema: {
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        body: updateUserSchema,
+        response: {
+          200: userSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const userPayload = getAuthenticatedUser(req);
+      const payload = req.body;
+      const user = await userService.updateUser(id, {
+        ...payload,
+        updatedBy: userPayload.userId,
+      });
+      if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
+      return reply.status(200).send(transformUserToDTO(user));
+    },
+  );
 
   // make user deactive
   fastify.patch<{
-    Params: {id: string};
+    Params: { id: string };
     Reply: Static<typeof userSchema>;
-  }>('/:id/deactivate', {
-    schema: {
-      params: Type.Object({
-        id: Type.String({ format: 'uuid' })
-      }),
-      response: {
-        200: userSchema,
-        400: errorResponseSchemas[400],
-        401: errorResponseSchemas[401],
-        403: errorResponseSchemas[403],
-        404: errorResponseSchemas[404]
-      }
-    }
-  }, async (req, reply) => {
-    const { id } = req.params;
-    const userPayload = getAuthenticatedUser(req);
-    const status = false;
-    const user = await userService.setUserStatus(id, status, userPayload.userId);
-    if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
-    return reply.status(200).send(transformUserToDTO(user));
-  });
-
+  }>(
+    '/:id/deactivate',
+    {
+      schema: {
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: userSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const userPayload = getAuthenticatedUser(req);
+      const status = false;
+      const user = await userService.setUserStatus(id, status, userPayload.userId);
+      if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
+      return reply.status(200).send(transformUserToDTO(user));
+    },
+  );
 };
 
 export default userRoutes;
