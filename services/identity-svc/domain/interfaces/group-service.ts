@@ -4,7 +4,7 @@ export interface GroupPayload {
   name: string;
   description?: string | null;
   tenantId: string;
-  isActive: boolean;
+  isActive?: boolean;
   createdBy: string;
 }
 
