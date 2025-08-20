@@ -131,7 +131,23 @@ export class OtpService implements IOtpService {
   }
 
   async verifyOtpForEmail(email: string, otpCode: string): Promise<boolean> {
-    const otpRecord = await this.otpRepo.findByEmailAndCode(email, otpCode);
+    // Normalize email to avoid case mismatches
+    const normalizedEmail = String(email).toLowerCase().trim();
+
+    // Prefer an atomic consume operation in the repository which marks the
+    // OTP as used only if it exists, is unused, and not expired. The repo
+    // implementation should return whether a row was affected.
+    if (typeof (this.otpRepo as any).consumeByEmailAndCode === 'function') {
+      try {
+        const consumed = await (this.otpRepo as any).consumeByEmailAndCode(normalizedEmail, otpCode);
+        return consumed === true;
+      } catch {
+        return false;
+      }
+    }
+
+    // Fallback: existing two-step find/validate/save flow (legacy repositories)
+    const otpRecord = await this.otpRepo.findByEmailAndCode(normalizedEmail, otpCode);
     // Explicitly handle null/undefined first to satisfy strict-boolean-expressions
     if (otpRecord === null || otpRecord === undefined) return false;
 
