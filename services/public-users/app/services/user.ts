@@ -208,7 +208,12 @@ export class UserService implements IUserService {
       throw new Error('OTP service not available to confirm email change');
     }
 
-    const ok = await this.otpService.verifyOtpForEmail(email, otp);
+    const normalized = email.toLowerCase().trim();
+    if (!UserService.isValidEmail(normalized)) {
+      throw new ValidationError('Invalid email format');
+    }
+
+    const ok = await this.otpService.verifyOtpForEmail(normalized, otp);
     if (!ok) {
       throw new ValidationError('Invalid or expired OTP');
     }
@@ -216,7 +221,13 @@ export class UserService implements IUserService {
     const user = await this.userRepo.getById(userId);
     if (!user) throw new NotFoundError('User not found');
 
-    user.attributes.email = email.toLowerCase().trim();
+    // ensure not already taken by another user
+    const existing = await this.userRepo.getByEmail(normalized);
+    if (existing && existing.id.attributes.value !== userId.attributes.value) {
+      throw new ValidationError('Email already in use');
+    }
+
+    user.attributes.email = normalized;
     user.updatedBy = userId;
     user.updatedAt = new Date();
 
