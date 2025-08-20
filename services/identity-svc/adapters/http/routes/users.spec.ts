@@ -1132,5 +1132,27 @@ describe('user routes', () => {
     });
   });
 
+  describe('patch /:id/deactivate', () => {
+    it('should update user deactivate status successfully', async () => {
+      const userId = new UUID().attributes.value;
+      const token = generateAuthToken(userId);
+
+      const user = createMockUser({ isActive: false });
+
+      userService.setUserStatus.mockResolvedValue(user);
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/${user.id.attributes.value}/activate`,
+        headers: {
+          authorization: `Bearer ${token}`
+        }
+      });
+      console.log(res.body);
+      expect(res.statusCode).toBe(200);
+      expect(userService.setUserStatus).toHaveBeenCalledWith(user.id.attributes.value, true, expect.any(String));
+
+    });
+  });
 });
 
