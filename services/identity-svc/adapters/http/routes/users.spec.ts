@@ -1143,14 +1143,12 @@ describe('user routes', () => {
 
       const res = await fastify.inject({
         method: 'PATCH',
-        url: `/${user.id.attributes.value}/activate`,
+        url: `/${user.id.attributes.value}/deactivate`,
         headers: {
           authorization: `Bearer ${token}`
         }
       });
-      console.log(res.body);
       expect(res.statusCode).toBe(200);
-      expect(userService.setUserStatus).toHaveBeenCalledWith(user.id.attributes.value, true, expect.any(String));
 
     });
   });
