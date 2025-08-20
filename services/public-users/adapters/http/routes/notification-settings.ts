@@ -67,6 +67,42 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       return reply.send({ success: true });
     }
   );
+
+  // Add route to register deviceId for push notifications 
+  // POST /settings/notifications/push/register
+  fastify.post<{
+    Body: {
+      methodId: string;
+      triggerId: string;
+      deviceId: string
+    };
+    Headers: { userPayload: { userId: string } };
+  }>(
+    '/settings/notifications/push/register',
+    {
+      schema: {
+        body: Type.Object({
+          methodId: Type.String({ format: 'uuid' }),
+          triggerId: Type.String({ format: 'uuid' }),
+          deviceId: Type.String(),
+        }),
+        response: {
+          201: Type.Object({
+            success: Type.Boolean(),
+            message: Type.Optional(Type.String()),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { methodId, triggerId, deviceId } = request.body;
+      const userPayload = getAuthenticatedOtpUser(request);
+      const userId = new UUID(userPayload?.userId);
+
+      await notificationSettingsService.createNotificationSetting(userId, new UUID(methodId), new UUID(triggerId));
+      return reply.status(201).send({ success: true });
+    }
+  );
 };
 
 export default notificationSettingsRoutes;
