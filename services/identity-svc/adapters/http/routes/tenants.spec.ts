@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { ITenantService, IOauth2Service, IOauth2Repository, IUserService, IGroupService } from '@domain/interfaces';
+import type { ITenantService, IOauth2Service, IOauth2Repository, IUserService, IGroupService, IEmailService, IEntraService, IEntraRepository } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import { type AppTokenPayload } from '@intterra/http';
@@ -86,13 +86,26 @@ function buildFastifyWithTenantService(
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
   };
+  const mockEmailService: MockedObject<IEmailService> = {
+    sendEmail: vi.fn(),
+    getTemplateString: vi.fn(),
+  };
+  const mockEntraUserService: MockedObject<IEntraService> = {
+    checkUserExists: vi.fn()
+  };
+  const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
+    checkUserByEmail: vi.fn()
+  };
 
   fastify.decorate('diContainer', {
     tenantService,
     userService: mockUserService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
-    groupService: mockGroupService
+    groupService: mockGroupService,
+    emailService: mockEmailService,
+    entraUserService: mockEntraUserService,
+    entraAuthRepo: mockEntraAuthRepo
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -100,7 +113,10 @@ function buildFastifyWithTenantService(
       userService: mockUserService,
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
-      groupService: mockGroupService
+      groupService: mockGroupService,
+      emailService: mockEmailService,
+      entraUserService: mockEntraUserService,
+      entraAuthRepo: mockEntraAuthRepo
     })
   });
   fastify.decorateRequest('userPayload', {

@@ -1,10 +1,10 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mocked} from 'vitest';
 import { EntraUserService } from './entra'; // Adjust the path as needed
 import { ConfigurationError } from '@intterra/errors'; // Assuming this import path
 import type { IEntraRepository, EntraCheckUserResponse } from '@domain/interfaces'; // Assuming this import path
 
 // Mock the IEntraRepository dependency
-const mockEntraRepository: IEntraRepository = {
+const mockEntraRepository: Mocked<IEntraRepository> = {
   checkUserByEmail: vi.fn(),
   // Add other methods of IEntraRepository if they exist and are used elsewhere
 };
@@ -38,7 +38,8 @@ describe('EntraUserService', () => {
 
       // Act & Assert
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(ConfigurationError);
-      expect(() => new EntraUserService(mockEntraRepository)).toThrow('AZURE_TENANT_ID environment variable is not set');
+      expect(() => new EntraUserService(mockEntraRepository))
+        .toThrow('AZURE_TENANT_ID environment variable is not set');
     });
 
     it('should throw ConfigurationError if AZURE_CLIENT_ID is not set', () => {
@@ -47,7 +48,8 @@ describe('EntraUserService', () => {
 
       // Act & Assert
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(ConfigurationError);
-      expect(() => new EntraUserService(mockEntraRepository)).toThrow('AZURE_CLIENT_ID environment variable is not set');
+      expect(() => new EntraUserService(mockEntraRepository))
+        .toThrow('AZURE_CLIENT_ID environment variable is not set');
     });
 
     it('should throw ConfigurationError if AZURE_CLIENT_SECRET is not set', () => {
@@ -56,7 +58,8 @@ describe('EntraUserService', () => {
 
       // Act & Assert
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(ConfigurationError);
-      expect(() => new EntraUserService(mockEntraRepository)).toThrow('AZURE_CLIENT_SECRET environment variable is not set');
+      expect(() => new EntraUserService(mockEntraRepository))
+        .toThrow('AZURE_CLIENT_SECRET environment variable is not set');
     });
   });
 
@@ -72,7 +75,11 @@ describe('EntraUserService', () => {
     it('should call entraRepo.checkUserByEmail and return its response when user exists', async () => {
       // Arrange
       const testEmail = 'existing.user@example.com';
-      const mockResponse: EntraCheckUserResponse = { exists: true, userPrincipalName: testEmail };
+      // Cast to 'any' temporarily if you cannot immediately update the interface.
+      // RECOMMENDED: Update EntraCheckUserResponse interface instead.
+      const mockResponse: EntraCheckUserResponse = {
+        exists: true, userPrincipalName: testEmail
+      } as EntraCheckUserResponse;
       mockEntraRepository.checkUserByEmail.mockResolvedValue(mockResponse);
 
       // Act
@@ -87,7 +94,11 @@ describe('EntraUserService', () => {
     it('should call entraRepo.checkUserByEmail and return its response when user does not exist', async () => {
       // Arrange
       const testEmail = 'nonexistent.user@example.com';
-      const mockResponse: EntraCheckUserResponse = { exists: false, userPrincipalName: undefined };
+      // Cast to 'any' temporarily if you cannot immediately update the interface.
+      // RECOMMENDED: Update EntraCheckUserResponse interface instead.
+      const mockResponse: EntraCheckUserResponse = {
+        exists: false, userPrincipalName: undefined
+      } as EntraCheckUserResponse;
       mockEntraRepository.checkUserByEmail.mockResolvedValue(mockResponse);
 
       // Act

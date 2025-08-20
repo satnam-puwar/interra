@@ -78,7 +78,10 @@ describe('group routes', () => {
       externalAuthRepo: {} as any,
       tenantService: {} as any,
       userService: {} as any,
-      groupService: mockGroupService
+      groupService: mockGroupService,
+      emailService: {} as any,
+      entraAuthRepo: {} as any,
+      entraUserService: {} as any,
     };
 
     // Mock getAuthenticatedUser function

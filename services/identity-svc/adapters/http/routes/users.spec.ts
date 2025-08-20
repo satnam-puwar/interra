@@ -110,11 +110,13 @@ function createMockUserListResponse(
 }
 
 // Helper to create a Fastify instance with mocked DI
+// Helper to create a Fastify instance with mocked DI
 function buildFastifyWithUserService(
   userService: MockedObject<IUserService>,
   userPayload: AppTokenPayload
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
+
   const mockExternalUserService: IOauth2Service = {
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
@@ -143,30 +145,30 @@ function buildFastifyWithUserService(
     updateGroup: vi.fn()
   };
 
-  fastify.decorate('diContainer', {
+  // 🔹 Add missing DI dependencies
+  const mockEntraUserService = { checkUser: vi.fn(), createUser: vi.fn() } as any;
+  const mockEntraAuthRepo = { exchangeCode: vi.fn(), getUserInfo: vi.fn() } as any;
+  const mockEmailService = { sendMail: vi.fn() } as any;
+
+  const diContainer = {
     userService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
     tenantService: mockTenantService,
-    groupService: mockGroupService
+    groupService: mockGroupService,
+    entraUserService: mockEntraUserService,
+    entraAuthRepo: mockEntraAuthRepo,
+    emailService: mockEmailService
+  };
 
-  });
-  fastify.decorateRequest('diContainer', {
-    getter: () => ({
-      userService,
-      externalUserService: mockExternalUserService,
-      externalAuthRepo: mockExternalAuthRepo,
-      tenantService: mockTenantService,
-      groupService: mockGroupService
+  fastify.decorate('diContainer', diContainer);
+  fastify.decorateRequest('diContainer', { getter: () => diContainer });
+  fastify.decorateRequest('userPayload', { getter: () => userPayload });
 
-    })
-  });
-  fastify.decorateRequest('userPayload', {
-    getter: () => userPayload,
-  });
   fastify.register(userRoutes);
   return fastify;
 }
+
 
 describe('user routes', () => {
   let userService: MockedObject<IUserService>;

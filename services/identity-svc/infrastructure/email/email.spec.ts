@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import nodemailer from 'nodemailer';
 import { EmailService } from './email'; // adjust import path if needed
 import type { SendEmailPayload } from '@domain/interfaces';
@@ -21,7 +21,7 @@ describe('EmailService', () => {
     process.env.NODEMAILER_EMAIL = 'test@example.com';
     process.env.NODEMAILER_PASSWORD = 'password123';
 
-    (nodemailer.createTransport as unknown as vi.Mock).mockReturnValue({
+    (nodemailer.createTransport as unknown as Mock).mockReturnValue({
       sendMail: sendMailMock,
     });
   });
