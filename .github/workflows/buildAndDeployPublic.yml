@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DEPLOY_REPO_PUBLIC: intterra-io/public-k8s
-      DEPLOY_BRANCH_PUBLIC: feature/add-cmd
+      DEPLOY_BRANCH_PUBLIC: dev
       SERVICE_NAME: public-users
       AKS_SERVICE_NAME: public-users-service
       AKS_DEPLOYMENT: public-users-deployment         
