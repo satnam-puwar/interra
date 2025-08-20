@@ -6,3 +6,4 @@ export * from './unique-constraint-violation';
 export * from './bad-value';
 export * from './internal-server';
 export * from './alreadyExist';
+export * from './validation-error';

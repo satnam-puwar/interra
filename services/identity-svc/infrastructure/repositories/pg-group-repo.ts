@@ -105,7 +105,7 @@ export class PgGroupRepo implements IGroupRepository {
     return group ? reconstructGroup(group) : null;
   }
 
-  async getAllByTenantId(tenantId: UUID): Promise<Group[]> {
+  async getByTenantId(tenantId: UUID): Promise<Group[]> {
     const groups = await this._client
       .selectFrom('identity.groups')
       .where('tenantId', '=', tenantId.attributes.value)
@@ -115,35 +115,3 @@ export class PgGroupRepo implements IGroupRepository {
     return groups.map(reconstructGroup);
   }
 }
-
-
-
-
-
-// function mapData(data:{
-//   id: string;
-//   name: string;
-//   description: string | null;
-//   tenantId: string;
-//   isActive: boolean;
-//   createdAt: Date;
-//   updatedAt: Date;
-//   createdBy: string;
-//   updatedBy: string;
-// }): Group {
-//   return new Group(
-//     {
-//       name: data.name,
-//       description: data.description,
-//       tenantId: new UUID(data.tenantId),
-//       isActive: data.isActive,
-//     },
-//     {
-//       id: new UUID(data.id),
-//       createdAt: data.createdAt,
-//       updatedAt: data.updatedAt,
-//       createdBy: new UUID(data.createdBy),
-//       updatedBy: new UUID(data.updatedBy),
-//     }
-//   );
-// }

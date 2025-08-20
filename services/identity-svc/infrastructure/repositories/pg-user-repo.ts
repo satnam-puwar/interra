@@ -1,17 +1,11 @@
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import type { IUserRepository } from '@domain/interfaces/user-repo';
+import type { IUserRepository, UserListData, UserListQueryData, UserListItems } from '@domain/interfaces/user-repo';
 import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
-import type {
-  UserListQuery,
-  UserListResponse,
-  UserListItem,
-  UserStatus,
-  UserSortField
-} from '@domain/interfaces/user-service';
+import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructUser(userData: {
@@ -23,7 +17,7 @@ function reconstructUser(userData: {
   lastName: string;
   email: string;
   username: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -39,7 +33,7 @@ function reconstructUser(userData: {
       lastName: userData.lastName,
       email: userData.email,
       username: userData.username,
-      phoneNumber: userData.phoneNumber,
+      ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
     },
     {
@@ -173,7 +167,7 @@ export class PgUserRepo implements IUserRepository {
 
     // Get current groups from database
     const existingGroups = await this._client
-      .selectFrom('identity.user_groups')
+      .selectFrom('identity.users_groups')
       .select(['groupId'])
       .where('userId', '=', userId)
       .where('isActive', '=', true)
@@ -186,7 +180,7 @@ export class PgUserRepo implements IUserRepository {
     const groupsToRemove = existingGroupIds.filter(groupId => !newGroupIds.includes(groupId));
     if (groupsToRemove.length > 0) {
       await this._client
-        .updateTable('identity.user_groups')
+        .updateTable('identity.users_groups')
         .set({ isActive: false, updatedAt: new Date() })
         .where('userId', '=', userId)
         .where('groupId', 'in', groupsToRemove)
@@ -205,7 +199,7 @@ export class PgUserRepo implements IUserRepository {
       }));
 
       await this._client
-        .insertInto('identity.user_groups')
+        .insertInto('identity.users_groups')
         .values(userGroupValues)
         .onConflict((oc) =>
           oc.columns(['userId', 'groupId']).doUpdateSet({
@@ -285,8 +279,8 @@ export class PgUserRepo implements IUserRepository {
       .execute();
 
     const userGroups = await this._client
-      .selectFrom('identity.user_groups')
-      .innerJoin('identity.groups', 'identity.user_groups.groupId', 'identity.groups.id')
+      .selectFrom('identity.users_groups')
+      .innerJoin('identity.groups', 'identity.users_groups.groupId', 'identity.groups.id')
       .select([
         'identity.groups.id',
         'identity.groups.name',
@@ -298,8 +292,8 @@ export class PgUserRepo implements IUserRepository {
         'identity.groups.createdBy',
         'identity.groups.updatedBy'
       ])
-      .where('identity.user_groups.userId', '=', userData.id)
-      .where('identity.user_groups.isActive', '=', true)
+      .where('identity.users_groups.userId', '=', userData.id)
+      .where('identity.users_groups.isActive', '=', true)
       .execute();
 
     const roles = userRoles.map(role => new Role({
@@ -336,7 +330,7 @@ export class PgUserRepo implements IUserRepository {
       lastName: userData.lastName,
       email: userData.email,
       username: userData.username,
-      phoneNumber: userData.phoneNumber,
+      ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
     }, {
       id: new UUID(userData.id),
@@ -352,7 +346,7 @@ export class PgUserRepo implements IUserRepository {
     return user;
   }
 
-  async getUserList(query: UserListQuery): Promise<UserListResponse> {
+  async getUsers(query: UserListQueryData): Promise<UserListData> {
     const { tenantId, filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
     const offset = (pagination.page - 1) * pagination.limit;
 
@@ -367,10 +361,8 @@ export class PgUserRepo implements IUserRepository {
         switch (status) {
           case 'active':
             return ['identity.users.isActive', '=', true] as const;
-          case 'suspended':
-            // Assuming suspended users are inactive but not deleted
-            return ['identity.users.isActive', '=', false] as const;
           case 'disabled':
+          case 'suspended':
             return ['identity.users.isActive', '=', false] as const;
           default:
             return ['identity.users.isActive', '=', true] as const;
@@ -404,11 +396,11 @@ export class PgUserRepo implements IUserRepository {
     if (filters.groupIds && filters.groupIds.length > 0) {
       baseQuery = baseQuery.where((eb) =>
         eb.exists(
-          eb.selectFrom('identity.user_groups')
-            .select('identity.user_groups.userId')
-            .where('identity.user_groups.userId', '=', eb.ref('identity.users.id'))
-            .where('identity.user_groups.groupId', 'in', filters.groupIds!)
-            .where('identity.user_groups.isActive', '=', true)
+          eb.selectFrom('identity.users_groups')
+            .select('identity.users_groups.userId')
+            .where('identity.users_groups.userId', '=', eb.ref('identity.users.id'))
+            .where('identity.users_groups.groupId', 'in', filters.groupIds!)
+            .where('identity.users_groups.isActive', '=', true)
         )
       );
     }
@@ -462,7 +454,7 @@ export class PgUserRepo implements IUserRepository {
       .execute();
 
     // Fetch roles and groups for each user
-    const userListItems: UserListItem[] = await Promise.all(
+    const userListItems: UserListItems[] = await Promise.all(
       users.map(async (user) => {
         const [roles, groups] = await Promise.all([
           this.getUserRolesWithSource(user.id),
@@ -475,7 +467,7 @@ export class PgUserRepo implements IUserRepository {
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
-          phoneNumber: user.phoneNumber,
+          ...(user.phoneNumber != null && { phoneNumber: user.phoneNumber }),
           status: PgUserRepo.mapUserStatus(user.isActive),
           isActive: user.isActive,
           createdAt: user.createdAt,
@@ -486,35 +478,31 @@ export class PgUserRepo implements IUserRepository {
       })
     );
 
-    const totalPages = Math.ceil(total / pagination.limit);
-
     return {
       users: userListItems,
       pagination: {
         total,
         page: pagination.page,
-        limit: pagination.limit,
-        totalPages,
-        hasNext: pagination.page < totalPages,
-        hasPrevious: pagination.page > 1
+        limit: pagination.limit
       }
     };
   }
 
-  private static mapSortField(field: UserSortField): string {
-    const fieldMap: Record<UserSortField, string> = {
+  private static mapSortField(field: UserSortColumn): string {
+    const fieldMap: Record<UserSortColumn, string> = {
       username: 'identity.users.username',
       firstName: 'identity.users.firstName',
       lastName: 'identity.users.lastName',
       email: 'identity.users.email',
       phoneNumber: 'identity.users.phoneNumber',
       createdAt: 'identity.users.createdAt',
+      updatedAt: 'identity.users.updatedAt',
       isActive: 'identity.users.isActive'
     };
     return fieldMap[field];
   }
 
-  private static mapUserStatus(isActive: boolean): UserStatus {
+  private static mapUserStatus(isActive: boolean): Status {
     return isActive ? 'active' : 'disabled';
   }
 
@@ -546,15 +534,15 @@ export class PgUserRepo implements IUserRepository {
 
   private async getUserGroups(userId: string): Promise<Array<{id: string; name: string; description: string | null}>> {
     return await this._client
-      .selectFrom('identity.user_groups')
-      .innerJoin('identity.groups', 'identity.user_groups.groupId', 'identity.groups.id')
+      .selectFrom('identity.users_groups')
+      .innerJoin('identity.groups', 'identity.users_groups.groupId', 'identity.groups.id')
       .select([
         'identity.groups.id',
         'identity.groups.name',
         'identity.groups.description'
       ])
-      .where('identity.user_groups.userId', '=', userId)
-      .where('identity.user_groups.isActive', '=', true)
+      .where('identity.users_groups.userId', '=', userId)
+      .where('identity.users_groups.isActive', '=', true)
       .execute();
   }
 

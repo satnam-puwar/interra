@@ -14,7 +14,7 @@ export interface UserAttributes {
   lastName: string;
   email: string;
   username: string;
-  phoneNumber: string;
+  phoneNumber?: string | undefined;
   isActive: boolean;
 }
 
@@ -24,6 +24,14 @@ export class User extends Entity<UserAttributes> {
   private _groups: Group[] = [];
 
   private static readonly EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+  private static readonly PHONE_REGEX = /^\+?[0-9().\-\s]{6,20}$/;
+
+  private static validatePhoneNumber(phoneNumber: string): void {
+    const pn = (phoneNumber ?? '').trim();
+    if (!this.PHONE_REGEX.test(pn)) {
+      throw new BadValueError('Invalid phone number format');
+    }
+  }
 
   private static validateEmail(email: string): void {
 
@@ -84,7 +92,7 @@ export class User extends Entity<UserAttributes> {
       lastName: string;
       email: string;
       username: string;
-      phoneNumber: string;
+      phoneNumber?: string;
       isActive?: boolean;
     },
     initialRoles: Role[] = [],
@@ -93,9 +101,17 @@ export class User extends Entity<UserAttributes> {
   ): User {
     // Domain validation logic here
     this.validateEmail(attributes.email);
+    if (attributes.phoneNumber != null) {
+      this.validatePhoneNumber(attributes.phoneNumber);
+    }
+
 
     if (attributes.firstName.trim().length === 0) {
       throw new BadValueError('First name cannot be empty');
+    }
+
+    if (attributes.lastName.trim().length === 0) {
+      throw new BadValueError('Last name cannot be empty');
     }
 
     const user = new User(
@@ -107,7 +123,7 @@ export class User extends Entity<UserAttributes> {
         lastName: attributes.lastName.trim(),
         email: attributes.email.toLowerCase().trim(),
         username: attributes.username.trim(),
-        phoneNumber: attributes.phoneNumber.trim(),
+        ...(attributes.phoneNumber != null && { phoneNumber: attributes.phoneNumber.trim() }),
         isActive: attributes.isActive ?? true,
       },
       {
@@ -190,11 +206,27 @@ export class User extends Entity<UserAttributes> {
     this.touch(actorId);
   }
 
-  updateName(firstName: string, middleName: string | null, lastName: string, phoneNumber: string, actorId: UUID): void {
-    this.attributes.firstName = firstName;
-    this.attributes.middleName = middleName;
-    this.attributes.lastName = lastName;
-    this.attributes.phoneNumber = phoneNumber;
+  updateName(firstName: string, middleName: string | null, lastName: string, actorId: UUID): void {
+    const fn = firstName.trim();
+    const ln = lastName.trim();
+    const mn = middleName != null ? middleName.trim() : null;
+    if (fn.length === 0 || ln.length === 0) {
+      throw new BadValueError('First or last name cannot be empty');
+    }
+
+    this.attributes.firstName = fn;
+    this.attributes.middleName = mn;
+    this.attributes.lastName = ln;
+    this.touch(actorId);
+  }
+
+  updatePhoneNumber(phoneNumber: string | undefined, actorId: UUID): void {
+    if (phoneNumber != null) {
+      User.validatePhoneNumber(phoneNumber);
+      this.attributes.phoneNumber = phoneNumber.trim();
+    } else {
+      delete this.attributes.phoneNumber;
+    }
     this.touch(actorId);
   }
 }

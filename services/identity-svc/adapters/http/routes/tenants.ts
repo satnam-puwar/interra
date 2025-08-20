@@ -41,7 +41,7 @@ const createTenantSchema = Type.Object({
     username: Type.String(),
     firstName: Type.String(),
     lastName: Type.String(),
-    phoneNumber: Type.String()
+    phoneNumber: Type.Optional(Type.String()),
   })
 });
 

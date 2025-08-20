@@ -38,6 +38,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     username: 'johndoe',
+    phoneNumber: '+1234567890',
     isActive: true,
     ...overrides
   };
@@ -71,6 +72,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
     delete: vi.fn(),
+    getUsers: vi.fn()
   };
 }
 
@@ -87,7 +89,7 @@ describe('ExternalAuthUserService', () => {
     // Set up environment variable
     process.env = {
       ...originalEnv,
-      JWT_SECRET: MOCK_JWT_SECRET
+      ['JWT-SECRET']: MOCK_JWT_SECRET
     };
 
     oauth2Repo = mockOauth2Repo();
@@ -100,19 +102,19 @@ describe('ExternalAuthUserService', () => {
   });
 
   describe('constructor', () => {
-    it('throws ConfigurationError when JWT_SECRET is not set', () => {
-      delete process.env.JWT_SECRET;
+    it('throws ConfigurationError when JWT-SECRET is not set', () => {
+      delete process.env['JWT-SECRET'];
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
       }).toThrow(ConfigurationError);
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
-      }).toThrow('JWT_SECRET environment variable is not set');
+      }).toThrow('JWT-SECRET environment variable is not set');
     });
 
-    it('initializes successfully when JWT_SECRET is set', () => {
-      process.env.JWT_SECRET = MOCK_JWT_SECRET;
+    it('initializes successfully when JWT-SECRET is set', () => {
+      process.env['JWT-SECRET'] = MOCK_JWT_SECRET;
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);

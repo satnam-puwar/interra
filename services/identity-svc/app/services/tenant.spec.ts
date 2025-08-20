@@ -52,7 +52,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
     delete: vi.fn(),
-    getUserList: vi.fn()
+    getUsers: vi.fn()
   };
 }
 

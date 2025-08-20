@@ -4,7 +4,7 @@ import type { User } from '@domain/entities/user';
 
 export type UserStatus = 'active' | 'suspended' | 'disabled';
 export type SortDirection = 'asc' | 'desc';
-export type UserSortField = 'username' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'createdAt' | 'isActive';
+export type UserSortField = 'username' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'createdAt' | 'updatedAt' | 'isActive';
 
 export interface UserListFilters {
   status?: UserStatus[];
@@ -36,7 +36,7 @@ export interface UserListItem {
   firstName: string;
   lastName: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   status: UserStatus;
   isActive: boolean;
   createdAt: Date;
@@ -61,9 +61,6 @@ export interface UserListResponse {
     total: number;
     page: number;
     limit: number;
-    totalPages: number;
-    hasNext: boolean;
-    hasPrevious: boolean;
   };
 }
 
@@ -76,7 +73,7 @@ export interface CreateUserPayload {
   lastName: string;
   email: string;
   username: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   isActive: boolean;
   createdBy: string;
   updatedBy: string;
@@ -92,5 +89,5 @@ export interface IUserService {
   getUserByEmail(email: string): Promise<User | null>;
   updateUser(id: string, updates: UpdateUserPayload): Promise<User>;
   setUserStatus(id: string, status: boolean, actorId: string): Promise<User>;
-  getUserList(query: UserListQuery): Promise<UserListResponse>;
+  getUsers(query: UserListQuery): Promise<UserListResponse>;
 }
