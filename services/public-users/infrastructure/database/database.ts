@@ -8,7 +8,7 @@ export interface PublicUsersDB {
   'public_users.users': UsersTable;
   'public_users.otps': OtpsTable; // Add the otps table
   'public_users.policies': PoliciesTable;
-  'migrations': MigrationsTable;
+  migrations: MigrationsTable;
 }
 
 // This tells Kysely about all tables in our database

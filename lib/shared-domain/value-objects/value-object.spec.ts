@@ -69,8 +69,8 @@ describe('ValueObject', () => {
     it('should handle nested object properties correctly', () => {
       // Create concrete implementation for complex objects
       class ComplexValueObject extends ValueObject<{
-        data: { nested: { value: number } }
-      }> { }
+        data: { nested: { value: number } };
+      }> {}
 
       const vo1 = new ComplexValueObject({ data: { nested: { value: 42 } } });
       const vo2 = new ComplexValueObject({ data: { nested: { value: 42 } } });
@@ -81,7 +81,7 @@ describe('ValueObject', () => {
     });
 
     it('should handle arrays correctly', () => {
-      class ArrayValueObject extends ValueObject<{ items: number[] }> { }
+      class ArrayValueObject extends ValueObject<{ items: number[] }> {}
 
       const vo1 = new ArrayValueObject({ items: [1, 2, 3] });
       const vo2 = new ArrayValueObject({ items: [1, 2, 3] });
@@ -96,8 +96,8 @@ describe('ValueObject', () => {
       class ExtendedValueObject extends ValueObject<{
         name: string;
         value: number;
-        extra?: string
-      }> { }
+        extra?: string;
+      }> {}
 
       const vo1 = new ExtendedValueObject({ name: 'test', value: 123 });
       const vo2 = new ExtendedValueObject({ name: 'test', value: 123, extra: 'data' });
@@ -107,8 +107,8 @@ describe('ValueObject', () => {
 
     it('should return false when objects have same number of properties but different keys', () => {
       // Objects with same number of properties but different key names
-      class ObjectA extends ValueObject<{ prop1: string; prop2: number }> { }
-      class ObjectB extends ValueObject<{ prop1: string; differentProp: number }> { }
+      class ObjectA extends ValueObject<{ prop1: string; prop2: number }> {}
+      class ObjectB extends ValueObject<{ prop1: string; differentProp: number }> {}
 
       const vo1 = new ObjectA({ prop1: 'test', prop2: 123 });
       const vo2 = new ObjectB({ prop1: 'test', differentProp: 123 }) as any;

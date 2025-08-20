@@ -9,7 +9,7 @@ import type {
   CreateUserPayload,
   UpdateUserPayload,
   UserListQuery,
-  UserListResponse
+  UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
@@ -21,15 +21,16 @@ export class UserService implements IUserService {
   constructor(
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
-    private readonly groupRepo: IGroupRepository
+    private readonly groupRepo: IGroupRepository,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
-
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
+      const rolePromises = payload.roleIds.map(async roleId =>
+        this.roleRepo.getById(new UUID(roleId)),
+      );
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -50,7 +51,9 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
+      const groupPromises = payload.groupIds.map(async groupId =>
+        this.groupRepo.getById(new UUID(groupId)),
+      );
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
@@ -83,7 +86,7 @@ export class UserService implements IUserService {
       },
       roles,
       new UUID(payload.createdBy),
-      new UUID(payload.createdBy)
+      new UUID(payload.createdBy),
     );
 
     // Assign groups if any
@@ -114,7 +117,9 @@ export class UserService implements IUserService {
 
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
+      const rolePromises = payload.roleIds.map(async roleId =>
+        this.roleRepo.getById(new UUID(roleId)),
+      );
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -135,9 +140,10 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
+      const groupPromises = payload.groupIds.map(async groupId =>
+        this.groupRepo.getById(new UUID(groupId)),
+      );
       const groupResults = await Promise.all(groupPromises);
-
 
       // Check for missing groups
       const missingGroupIds: string[] = [];
@@ -154,21 +160,17 @@ export class UserService implements IUserService {
     }
 
     // UPDATE entity using domain methods
-    if (payload.firstName != null || payload.lastName != null
-      || payload.middleName !== undefined) {
+    if (payload.firstName != null || payload.lastName != null || payload.middleName !== undefined) {
       existingUser.updateName(
         payload.firstName ?? existingUser.attributes.firstName,
         payload.middleName !== undefined ? payload.middleName : existingUser.attributes.middleName,
         payload.lastName ?? existingUser.attributes.lastName,
-        new UUID(payload.updatedBy)
+        new UUID(payload.updatedBy),
       );
     }
 
     if (payload.phoneNumber != null) {
-      existingUser.updatePhoneNumber(
-        payload.phoneNumber,
-        new UUID(payload.updatedBy)
-      );
+      existingUser.updatePhoneNumber(payload.phoneNumber, new UUID(payload.updatedBy));
     }
 
     if (payload?.isActive !== undefined) {
@@ -178,7 +180,6 @@ export class UserService implements IUserService {
         existingUser.deactivate(new UUID(payload.updatedBy));
       }
     }
-
 
     if (payload.groupIds !== undefined) {
       existingUser.setGroups(groups);
@@ -227,9 +228,8 @@ export class UserService implements IUserService {
       tenantId: query.tenantId,
       ...(query.filters && { filters: query.filters }),
       ...(query.sort && { sort: query.sort }),
-      ...(query.pagination && { pagination: query.pagination })
+      ...(query.pagination && { pagination: query.pagination }),
     };
-
 
     const repositoryResult = await this.userRepo.getUsers(repositoryQuery);
 
@@ -246,14 +246,13 @@ export class UserService implements IUserService {
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         roles: user.roles,
-        groups: user.groups
+        groups: user.groups,
       })),
       pagination: {
         total: repositoryResult.pagination.total,
         page: repositoryResult.pagination.page,
-        limit: repositoryResult.pagination.limit
-      }
+        limit: repositoryResult.pagination.limit,
+      },
     };
   }
-
 }

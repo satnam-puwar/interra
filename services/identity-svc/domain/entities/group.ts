@@ -1,4 +1,4 @@
-import { Entity } from "@intterra/shared-domain/entities";
+import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface GroupAttributes {
@@ -17,7 +17,7 @@ export class Group extends Entity<GroupAttributes> {
       isActive?: boolean;
     },
     createdBy: UUID,
-    updatedBy: UUID
+    updatedBy: UUID,
   ): Group {
     if (attributes.name.trim().length === 0) {
       throw new Error('Group name cannot be empty');
@@ -32,11 +32,10 @@ export class Group extends Entity<GroupAttributes> {
       },
       {
         createdBy,
-        updatedBy
-      }
+        updatedBy,
+      },
     );
   }
-
 
   activate(actorId: UUID): void {
     this.attributes.isActive = true;

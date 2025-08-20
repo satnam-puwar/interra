@@ -30,12 +30,13 @@ describe('PgTenantRepo', async () => {
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
       }),
-      plugins: [new CamelCasePlugin()]
+      plugins: [new CamelCasePlugin()],
     });
     tenantRepo = new PgTenantRepo(db);
 
     // First create the tenant that will be referenced by the user
-    await db.insertInto('identity.tenants')
+    await db
+      .insertInto('identity.tenants')
       .values({
         id: systemUserId,
         name: 'System Tenant1',
@@ -49,7 +50,8 @@ describe('PgTenantRepo', async () => {
       .execute();
 
     // Then create the system user with the tenant reference
-    await db.insertInto('identity.users')
+    await db
+      .insertInto('identity.users')
       .values({
         id: systemUserId,
         authId: systemUserId,
@@ -65,7 +67,8 @@ describe('PgTenantRepo', async () => {
       })
       .execute();
 
-    await db.insertInto('identity.modules')
+    await db
+      .insertInto('identity.modules')
       .values([
         {
           id: 'fc43964a-c783-4d14-b0d8-511f14880995',
@@ -73,7 +76,7 @@ describe('PgTenantRepo', async () => {
           description: 'Test description',
           isActive: true,
           createdBy: systemUserId,
-          updatedBy: systemUserId
+          updatedBy: systemUserId,
         },
         {
           id: '2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b',
@@ -81,21 +84,25 @@ describe('PgTenantRepo', async () => {
           description: 'Test description',
           isActive: true,
           createdBy: systemUserId,
-          updatedBy: systemUserId
-        }
+          updatedBy: systemUserId,
+        },
       ])
       .onConflict(oc => oc.column('id').doNothing()) // Skip if already exists
       .execute();
   });
 
   function createMockTenant(overrides?: Partial<TenantAttributes>): Tenant {
-    return Tenant.create({
-      name: 'Test Tenant',
-      contactEmail: 'test@example.com',
-      contactNumber: '+1234567890',
-      address: '123 Test St, Test City',
-      ...overrides,
-    }, new UUID(systemUserId), new UUID(systemUserId));
+    return Tenant.create(
+      {
+        name: 'Test Tenant',
+        contactEmail: 'test@example.com',
+        contactNumber: '+1234567890',
+        address: '123 Test St, Test City',
+        ...overrides,
+      },
+      new UUID(systemUserId),
+      new UUID(systemUserId),
+    );
   }
 
   describe('save', () => {
@@ -120,7 +127,7 @@ describe('PgTenantRepo', async () => {
         contactEmail: 'contact@minimal.com',
         address: null,
         contactNumber: null,
-        createdBy: systemUserId
+        createdBy: systemUserId,
       };
 
       const tenant = createMockTenant(minimalTenantData);
@@ -185,7 +192,7 @@ describe('PgTenantRepo', async () => {
         'updated@test.com',
         '+9876543210',
         'Updated Address',
-        actorId
+        actorId,
       );
 
       // Save the updated tenant
@@ -209,11 +216,13 @@ describe('PgTenantRepo', async () => {
       const savedTenant = await tenantRepo.save(tenant);
       const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
 
-      await expect(tenantRepo.enableModuleForTenant({
-        tenantId: savedTenant.id,
-        moduleId,
-        enabledBy: new UUID()
-      })).resolves.not.toThrow();
+      await expect(
+        tenantRepo.enableModuleForTenant({
+          tenantId: savedTenant.id,
+          moduleId,
+          enabledBy: new UUID(),
+        }),
+      ).resolves.not.toThrow();
 
       // Verify module was enabled
       const modules = await tenantRepo.getTenantModules(savedTenant.id);
@@ -233,7 +242,7 @@ describe('PgTenantRepo', async () => {
       await tenantRepo.enableModuleForTenant({
         tenantId: savedTenant.id,
         moduleId,
-        enabledBy: new UUID()
+        enabledBy: new UUID(),
       });
 
       const modules = await tenantRepo.getTenantModules(savedTenant.id);
@@ -261,26 +270,18 @@ describe('PgTenantRepo', async () => {
       await tenantRepo.enableModuleForTenant({
         tenantId: savedTenant.id,
         moduleId,
-        enabledBy: new UUID()
+        enabledBy: new UUID(),
       });
 
       // Deactivate the module
-      await tenantRepo.setTenantModuleStatus(
-        savedTenant.id,
-        moduleId,
-        false
-      );
+      await tenantRepo.setTenantModuleStatus(savedTenant.id, moduleId, false);
 
       // Verify module is deactivated
       let modules = await tenantRepo.getTenantModules(savedTenant.id);
       expect(modules[0].isActive).toBe(false);
 
       // Activate the module
-      await tenantRepo.setTenantModuleStatus(
-        savedTenant.id,
-        moduleId,
-        true
-      );
+      await tenantRepo.setTenantModuleStatus(savedTenant.id, moduleId, true);
 
       // Verify module is activated
       modules = await tenantRepo.getTenantModules(savedTenant.id);
@@ -298,30 +299,38 @@ describe('PgTenantRepo', async () => {
       const tenantData1 = {
         name: 'SearchTest Tenant 1',
         contactEmail: 'search1@test.com',
-        createdBy: systemUserId
+        createdBy: systemUserId,
       };
-      const tenant1Entity = Tenant.create(tenantData1, new UUID(systemUserId), new UUID(systemUserId));
+      const tenant1Entity = Tenant.create(
+        tenantData1,
+        new UUID(systemUserId),
+        new UUID(systemUserId),
+      );
       const tenant1 = await tenantRepo.save(tenant1Entity);
 
       const tenantData2 = {
         name: 'SearchTest Tenant 2',
         contactEmail: 'search2@test.com',
-        createdBy: systemUserId
+        createdBy: systemUserId,
       };
-      const tenant2Entity = Tenant.create(tenantData2, new UUID(systemUserId), new UUID(systemUserId));
+      const tenant2Entity = Tenant.create(
+        tenantData2,
+        new UUID(systemUserId),
+        new UUID(systemUserId),
+      );
       const tenant2 = await tenantRepo.save(tenant2Entity);
 
       // Enable existing modules for tenants
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant1.id,
         moduleId: moduleId1,
-        enabledBy: new UUID()
+        enabledBy: new UUID(),
       });
 
       await tenantRepo.enableModuleForTenant({
         tenantId: tenant2.id,
         moduleId: moduleId2,
-        enabledBy: new UUID()
+        enabledBy: new UUID(),
       });
 
       // Search by tenant name

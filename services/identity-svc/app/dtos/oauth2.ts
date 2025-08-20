@@ -1,6 +1,5 @@
 // import type { UUID } from "@intterra/shared-domain/value-objects";
 
-
 export interface UserInfoDTO {
   code: string;
 }

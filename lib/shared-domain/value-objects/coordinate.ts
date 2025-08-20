@@ -7,9 +7,7 @@ interface CoordinateAttributes {
   lon: number;
 }
 
-type CoordinateInput =
-  | { x: number; y: number }
-  | { lat: number; lon: number };
+type CoordinateInput = { x: number; y: number } | { lat: number; lon: number };
 
 export class Coordinate extends ValueObject<CoordinateAttributes> {
   get x(): number {

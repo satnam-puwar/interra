@@ -13,7 +13,7 @@ describe('PgGroupRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let groupRepo: PgGroupRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: (Awaited<ReturnType<typeof setupDatabaseSnapshot>>)['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
   // Increase the timeout to 60 seconds (60000ms)
   beforeAll(async () => {
@@ -38,12 +38,13 @@ describe('PgGroupRepo', () => {
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
       }),
-      plugins: [new CamelCasePlugin()]
+      plugins: [new CamelCasePlugin()],
     });
     groupRepo = new PgGroupRepo(db);
 
     // Setup test data
-    await db.insertInto('identity.tenants')
+    await db
+      .insertInto('identity.tenants')
       .values({
         id: testTenantId,
         name: 'Test Tenant',
@@ -56,7 +57,8 @@ describe('PgGroupRepo', () => {
       })
       .execute();
 
-    await db.insertInto('identity.users')
+    await db
+      .insertInto('identity.users')
       .values({
         id: systemUserId,
         authId: systemUserId,
@@ -75,13 +77,17 @@ describe('PgGroupRepo', () => {
 
   function createMockGroup(overrides?: Partial<GroupAttributes>): Group {
     const tenantId = overrides?.tenantId ?? new UUID(testTenantId);
-    return Group.create({
-      name: 'Test Group',
-      description: 'Test group description',
-      tenantId: tenantId,
-      isActive: true,
-      ...overrides,
-    }, new UUID(systemUserId), new UUID(systemUserId));
+    return Group.create(
+      {
+        name: 'Test Group',
+        description: 'Test group description',
+        tenantId: tenantId,
+        isActive: true,
+        ...overrides,
+      },
+      new UUID(systemUserId),
+      new UUID(systemUserId),
+    );
   }
 
   describe('save', () => {
@@ -186,7 +192,7 @@ describe('PgGroupRepo', () => {
     it('should handle large text values', async () => {
       const longDescription = 'x'.repeat(1000);
       const group = createMockGroup({
-        description: longDescription
+        description: longDescription,
       });
 
       const savedGroup = await groupRepo.save(group);
@@ -234,7 +240,9 @@ describe('PgGroupRepo', () => {
       const foundGroup = await groupRepo.getById(sameIdDifferentInstance);
 
       expect(foundGroup).not.toBeNull();
-      expect(foundGroup?.id.attributes.value.toLowerCase()).toBe(savedGroup.id.attributes.value.toLowerCase());
+      expect(foundGroup?.id.attributes.value.toLowerCase()).toBe(
+        savedGroup.id.attributes.value.toLowerCase(),
+      );
     });
   });
 
@@ -282,7 +290,8 @@ describe('PgGroupRepo', () => {
 
     it('should distinguish between groups with same name in different tenants', async () => {
       const secondTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d481';
-      await db.insertInto('identity.tenants')
+      await db
+        .insertInto('identity.tenants')
         .values({
           id: secondTenantId,
           name: 'Second Tenant',
@@ -297,11 +306,11 @@ describe('PgGroupRepo', () => {
 
       const group1 = createMockGroup({
         name: 'Duplicate Name',
-        tenantId: new UUID(testTenantId)
+        tenantId: new UUID(testTenantId),
       });
       const group2 = createMockGroup({
         name: 'Duplicate Name',
-        tenantId: new UUID(secondTenantId)
+        tenantId: new UUID(secondTenantId),
       });
 
       const saved1 = await groupRepo.save(group1);
@@ -328,10 +337,7 @@ describe('PgGroupRepo', () => {
         .selectFrom('identity.groups')
         .innerJoin('identity.tenants', 'identity.groups.tenantId', 'identity.tenants.id')
         .where('identity.groups.id', '=', savedGroup.id.attributes.value)
-        .select([
-          'identity.groups.name',
-          'identity.tenants.name as tenantName'
-        ])
+        .select(['identity.groups.name', 'identity.tenants.name as tenantName'])
         .executeTakeFirst();
 
       expect(tenantCheck).not.toBeNull();
@@ -343,10 +349,7 @@ describe('PgGroupRepo', () => {
       const group1 = createMockGroup({ name: 'Concurrent Group 1' });
       const group2 = createMockGroup({ name: 'Concurrent Group 2' });
 
-      const [saved1, saved2] = await Promise.all([
-        groupRepo.save(group1),
-        groupRepo.save(group2)
-      ]);
+      const [saved1, saved2] = await Promise.all([groupRepo.save(group1), groupRepo.save(group2)]);
 
       expect(saved1.id.attributes.value).not.toBe(saved2.id.attributes.value);
       expect(saved1.attributes.name).toBe('Concurrent Group 1');
@@ -423,7 +426,7 @@ describe('PgGroupRepo', () => {
     it('should properly reconstruct Group entities from database data', async () => {
       const group = createMockGroup({
         name: 'Reconstruction Test',
-        description: 'Testing entity reconstruction'
+        description: 'Testing entity reconstruction',
       });
 
       const savedGroup = await groupRepo.save(group);
@@ -475,7 +478,8 @@ describe('PgGroupRepo', () => {
     it('should return empty array when no groups exist for tenant', async () => {
       // Create a different tenant without any groups
       const emptyTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d499';
-      await db.insertInto('identity.tenants')
+      await db
+        .insertInto('identity.tenants')
         .values({
           id: emptyTenantId,
           name: 'Empty Tenant',
@@ -513,11 +517,11 @@ describe('PgGroupRepo', () => {
     it('should return groups with null and non-null descriptions', async () => {
       const groupWithDescription = createMockGroup({
         name: 'Group With Description',
-        description: 'This has a description'
+        description: 'This has a description',
       });
       const groupWithoutDescription = createMockGroup({
         name: 'Group Without Description',
-        description: null
+        description: null,
       });
 
       await groupRepo.save(groupWithDescription);
@@ -538,7 +542,8 @@ describe('PgGroupRepo', () => {
     it('should not return groups from other tenants', async () => {
       // Create another tenant with groups
       const secondTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d482';
-      await db.insertInto('identity.tenants')
+      await db
+        .insertInto('identity.tenants')
         .values({
           id: secondTenantId,
           name: 'Second Tenant',
@@ -556,7 +561,10 @@ describe('PgGroupRepo', () => {
       await groupRepo.save(group1);
 
       // Create groups in second tenant
-      const group2 = createMockGroup({ name: 'Tenant 2 Group', tenantId: new UUID(secondTenantId) });
+      const group2 = createMockGroup({
+        name: 'Tenant 2 Group',
+        tenantId: new UUID(secondTenantId),
+      });
       await groupRepo.save(group2);
 
       // Get groups for first tenant
@@ -574,13 +582,15 @@ describe('PgGroupRepo', () => {
 
     it('should handle large number of groups', async () => {
       // Create 25 groups for the tenant
-      const groupPromises = Array(25).fill(null).map(async (_, index) => {
-        const group = createMockGroup({
-          name: `Group ${index + 1}`,
-          description: `Description for group ${index + 1}`
+      const groupPromises = Array(25)
+        .fill(null)
+        .map(async (_, index) => {
+          const group = createMockGroup({
+            name: `Group ${index + 1}`,
+            description: `Description for group ${index + 1}`,
+          });
+          return groupRepo.save(group);
         });
-        return groupRepo.save(group);
-      });
 
       await Promise.all(groupPromises);
 
@@ -597,7 +607,7 @@ describe('PgGroupRepo', () => {
     it('should return groups with proper entity structure', async () => {
       const group = createMockGroup({
         name: 'Structure Test Group',
-        description: 'Testing complete structure'
+        description: 'Testing complete structure',
       });
 
       const savedGroup = await groupRepo.save(group);
@@ -629,12 +639,12 @@ describe('PgGroupRepo', () => {
     it('should handle groups with special characters and unicode', async () => {
       const specialGroup1 = createMockGroup({
         name: 'Group with "quotes" & <tags>',
-        description: 'Special chars: @#$%^&*()_+{}|:"<>?'
+        description: 'Special chars: @#$%^&*()_+{}|:"<>?',
       });
 
       const unicodeGroup = createMockGroup({
         name: 'Group with émojis 🚀 and ünicøde',
-        description: 'Testing 中文 Ελληνικά العربية'
+        description: 'Testing 中文 Ελληνικά العربية',
       });
 
       await groupRepo.save(specialGroup1);
@@ -669,8 +679,12 @@ describe('PgGroupRepo', () => {
       const [returnedGroup] = allGroups;
 
       // Timestamps should match exactly what was saved
-      const createdDelta = Math.abs(returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime());
-      const updatedDelta = Math.abs(returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime());
+      const createdDelta = Math.abs(
+        returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime(),
+      );
+      const updatedDelta = Math.abs(
+        returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime(),
+      );
       expect(createdDelta).toBeLessThan(5);
       expect(updatedDelta).toBeLessThan(5);
     });
@@ -688,7 +702,7 @@ describe('PgGroupRepo', () => {
       const [result1, result2, result3] = await Promise.all([
         groupRepo.getByTenantId(tenantId),
         groupRepo.getByTenantId(tenantId),
-        groupRepo.getByTenantId(tenantId)
+        groupRepo.getByTenantId(tenantId),
       ]);
 
       // All should return the same results
@@ -758,8 +772,9 @@ describe('PgGroupRepo', () => {
 
       // Verify the UUID was correctly converted to string for the query
       expect(typeof tenantId.attributes.value).toBe('string');
-      expect(tenantId.attributes.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+      expect(tenantId.attributes.value).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      );
     });
-
   });
 });

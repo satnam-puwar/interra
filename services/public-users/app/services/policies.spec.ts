@@ -7,7 +7,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper to create a Policy domain object
 function createMockPolicy(
-  attrs?: Partial<ConstructorParameters<typeof Policy>[0]> & Partial<ConstructorParameters<typeof Policy>[1]>
+  attrs?: Partial<ConstructorParameters<typeof Policy>[0]> &
+    Partial<ConstructorParameters<typeof Policy>[1]>,
 ): Policy {
   return new Policy(
     {
@@ -24,7 +25,7 @@ function createMockPolicy(
       updatedAt: attrs?.updatedAt ?? new Date(),
       createdBy: attrs?.createdBy ?? new UUID('00000000-0000-0000-0000-000000000000'),
       updatedBy: attrs?.updatedBy ?? new UUID('00000000-0000-0000-0000-000000000000'),
-    }
+    },
   );
 }
 
@@ -282,8 +283,8 @@ describe('PoliciesService', () => {
         createMockPolicy({
           id: new UUID(`${String(index).padStart(8, '0')}-b882-4bb4-a69c-36dca2a20de4`),
           type: index % 2 === 0 ? 'privacy' : 'terms',
-          version: index + 1
-        })
+          version: index + 1,
+        }),
       );
       policiesRepo.getAllPolicies.mockResolvedValue(largePolicyList);
 
@@ -335,7 +336,7 @@ describe('PoliciesService', () => {
         language: 'en',
         title: 'Advanced Privacy Policy',
         content: 'Detailed privacy content with special characters: äöü@#$%',
-        lastUpdatedAt: new Date('2023-12-01T10:00:00Z')
+        lastUpdatedAt: new Date('2023-12-01T10:00:00Z'),
       });
       policiesRepo.getAllPolicies.mockResolvedValue([originalPolicy]);
 
@@ -355,7 +356,7 @@ describe('PoliciesService', () => {
         createMockPolicy({ type: 'privacy', language: 'en', title: 'Privacy Policy' }),
         createMockPolicy({ type: 'privacy', language: 'es', title: 'Política de Privacidad' }),
         createMockPolicy({ type: 'terms', language: 'en', title: 'Terms of Service' }),
-        createMockPolicy({ type: 'terms', language: 'fr', title: 'Conditions d\'utilisation' }),
+        createMockPolicy({ type: 'terms', language: 'fr', title: "Conditions d'utilisation" }),
         createMockPolicy({ type: 'cookies', language: 'en', title: 'Cookie Policy' }),
       ];
       policiesRepo.getAllPolicies.mockResolvedValue(mixedPolicies);
@@ -423,16 +424,14 @@ describe('PoliciesService', () => {
       const policy2 = createMockPolicy({ type: 'terms' });
       const allPolicies = [policy1, policy2];
 
-      policiesRepo.getLatestPolicy
-        .mockResolvedValueOnce(policy1)
-        .mockResolvedValueOnce(policy2);
+      policiesRepo.getLatestPolicy.mockResolvedValueOnce(policy1).mockResolvedValueOnce(policy2);
       policiesRepo.getAllPolicies.mockResolvedValue(allPolicies);
 
       // Act
       const [privacy, terms, all] = await Promise.all([
         service.getLatestPolicy('privacy', 'en'),
         service.getLatestPolicy('terms', 'en'),
-        service.getAllPolicies()
+        service.getAllPolicies(),
       ]);
 
       // Assert
@@ -506,7 +505,7 @@ describe('PoliciesService', () => {
       const specialPolicy = createMockPolicy({
         type: specialType,
         language: specialLanguage,
-        content: 'Content with special chars: 中文 العربية русский 🚀'
+        content: 'Content with special chars: 中文 العربية русский 🚀',
       });
       policiesRepo.getLatestPolicy.mockResolvedValue(specialPolicy);
 

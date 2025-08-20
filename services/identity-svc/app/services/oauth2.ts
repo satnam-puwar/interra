@@ -6,7 +6,7 @@ import type {
   IUserRepository,
   ExchangeCodeResponseData,
   Oauth2CreatePayload,
-  Oauth2CreateResponse
+  Oauth2CreateResponse,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
@@ -14,7 +14,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AppTokenPayload } from '@intterra/http';
 
 export class ExternalAuthUserService implements IOauth2Service {
-
   private readonly authRepo: IOauth2Repository;
   private readonly userRepo: IUserRepository;
   private readonly jwtSecret: string;
@@ -32,15 +31,13 @@ export class ExternalAuthUserService implements IOauth2Service {
     const state = new UUID().attributes.value;
     const externalauthResponse = await this.authRepo.getAuthUrl(state);
     return {
-      authUrl: externalauthResponse.authUrl
+      authUrl: externalauthResponse.authUrl,
     };
   }
 
   async handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData> {
     try {
-      const externalauthResponse = await this.authRepo.exchangeCodeForTokens(
-        payload.code,
-      );
+      const externalauthResponse = await this.authRepo.exchangeCodeForTokens(payload.code);
 
       const externalAuthUser = await this.authRepo.decodeIdToken(externalauthResponse.idToken);
 
@@ -63,12 +60,12 @@ export class ExternalAuthUserService implements IOauth2Service {
         externalAuthUserId: externalAuthUser.sub,
         email: externalAuthUser.email,
         iat: Math.floor(Date.now() / 1000),
-        tenantId: user.attributes.tenantId.attributes.value
+        tenantId: user.attributes.tenantId.attributes.value,
       });
       return {
         accessToken: appToken,
         email: user.attributes.email,
-        userId: user.id.attributes.value
+        userId: user.id.attributes.value,
       };
     } catch (error) {
       throw error;

@@ -15,7 +15,6 @@ export interface UserAttributes {
 
 // User: Represents the user entity, extending the base Entity class.
 export class User extends Entity<UserAttributes> {
-
   // Getter for password: Returns the password of the user.
   get password(): string {
     return this.attributes.password;
@@ -48,9 +47,7 @@ export class User extends Entity<UserAttributes> {
 
   // isProfileComplete: Checks if the user's profile is complete by verifying required attributes.
   isProfileComplete(): boolean {
-    return !!(this.attributes.firstName &&
-      this.attributes.lastName &&
-      this.attributes.email);
+    return !!(this.attributes.firstName && this.attributes.lastName && this.attributes.email);
   }
 
   // updateLastLogin: Updates the last login timestamp to the current date and time.
@@ -96,7 +93,7 @@ export class User extends Entity<UserAttributes> {
       lastLoginAt?: Date | null;
       picture?: string | null;
     },
-    createdBy: UUID
+    createdBy: UUID,
   ): User {
     // Domain validation logic
     if (!attributes.email.includes('@')) {
@@ -132,7 +129,6 @@ export class User extends Entity<UserAttributes> {
       }
     }
 
-
     return new User(
       {
         providerId: attributes.providerId.trim(),
@@ -148,7 +144,7 @@ export class User extends Entity<UserAttributes> {
         createdBy,
         updatedBy: createdBy, // Set updatedBy to the same as createdBy for new entities
         // id, createdAt, updatedAt will be auto-generated
-      }
+      },
     );
   }
 }
