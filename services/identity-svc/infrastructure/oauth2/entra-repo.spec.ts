@@ -29,7 +29,7 @@ describe('EntraRepository', () => {
     it('should return access token when fetch is successful', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ access_token: 'test-token' })
+        json: async () => Promise.resolve(({ access_token: 'test-token' }))
       });
 
       // @ts-expect-error private method access
@@ -68,14 +68,14 @@ describe('EntraRepository', () => {
       // Mock access token
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ access_token: 'test-token' })
+        json: async () => Promise.resolve(({ access_token: 'test-token' }))
       });
 
       // Mock user search result
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({ value: [] })
+        text: async () => Promise.resolve(JSON.stringify({ value: [] }))
       });
 
       const result = await repo.checkUserByEmail('test@example.com');
@@ -86,18 +86,18 @@ describe('EntraRepository', () => {
       // Mock access token
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ access_token: 'test-token' })
+        json: async () => Promise.resolve({ access_token: 'test-token' })
       });
 
       // Mock Graph API response
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
+        text: async () => Promise.resolve(JSON.stringify({
           value: [
             { id: 'user-123', mail: 'test@example.com', userPrincipalName: 'test@example.com' }
           ]
-        })
+        }))
       });
 
       const result = await repo.checkUserByEmail('test@example.com');
@@ -112,14 +112,14 @@ describe('EntraRepository', () => {
       // Mock access token
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ access_token: 'test-token' })
+        json: async () => Promise.resolve({ access_token: 'test-token' })
       });
 
       // Mock forbidden response
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 403,
-        text: async () => 'Forbidden'
+        text: async () => Promise.resolve('Forbidden')
       });
 
       await expect(repo.checkUserByEmail('test@example.com')).rejects.toThrow(UnauthorizedError);
@@ -129,14 +129,14 @@ describe('EntraRepository', () => {
       // Mock access token
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ access_token: 'test-token' })
+        json: async () => Promise.resolve({ access_token: 'test-token' })
       });
 
       // Mock error response
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 500,
-        text: async () => 'Internal Error'
+        text: async () => Promise.resolve('Internal Error')
       });
 
       await expect(repo.checkUserByEmail('test@example.com')).rejects.toThrow(UnauthorizedError);
@@ -146,7 +146,7 @@ describe('EntraRepository', () => {
       // Mock access token
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ access_token: 'test-token' })
+        json: async () => Promise.resolve({ access_token: 'test-token' })
       });
 
       // Force error on fetch
