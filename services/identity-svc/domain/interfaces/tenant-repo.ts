@@ -5,11 +5,7 @@ export interface ITenantRepository {
   save(tenant: Tenant): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
   getByName(tenantName: string): Promise<Tenant | null>;
-  enableModuleForTenant(input: {
-    tenantId: UUID;
-    moduleId: UUID;
-    enabledBy: UUID;
-  }): Promise<void>;
+  enableModuleForTenant(input: { tenantId: UUID; moduleId: UUID; enabledBy: UUID }): Promise<void>;
   getTenantModules(id: UUID): Promise<
     Array<{
       id: UUID;
@@ -28,7 +24,7 @@ export interface ITenantRepository {
         name: string;
         description: string | null;
         isActive: boolean;
-      }>
+      }>;
     }>
   >;
   delete(id: UUID): Promise<void>;

@@ -9,11 +9,16 @@ export interface ExternalauthConfig {
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {
-  if (process.env['EXTERNALAUTH-BASE-URL'] === undefined) throw new ConfigurationError('EXTERNALAUTH-BASE-URL is required');
-  if (process.env['EXTERNALAUTH-CLIENT-ID'] === undefined) throw new ConfigurationError('EXTERNALAUTH-CLIENT-ID is required');
-  if (process.env['EXTERNALAUTH-CLIENT-SECRET'] === undefined) throw new ConfigurationError('EXTERNALAUTH-CLIENT-SECRET is required');
-  if (process.env['EXTERNALAUTH-REDIRECT-URI'] === undefined) throw new ConfigurationError('EXTERNALAUTH-REDIRECT-URI is required');
-  if (process.env['EXTERNALAUTH-API-KEY'] === undefined) throw new ConfigurationError('EXTERNALAUTH-API-KEY is required');
+  if (process.env['EXTERNALAUTH-BASE-URL'] === undefined)
+    throw new ConfigurationError('EXTERNALAUTH-BASE-URL is required');
+  if (process.env['EXTERNALAUTH-CLIENT-ID'] === undefined)
+    throw new ConfigurationError('EXTERNALAUTH-CLIENT-ID is required');
+  if (process.env['EXTERNALAUTH-CLIENT-SECRET'] === undefined)
+    throw new ConfigurationError('EXTERNALAUTH-CLIENT-SECRET is required');
+  if (process.env['EXTERNALAUTH-REDIRECT-URI'] === undefined)
+    throw new ConfigurationError('EXTERNALAUTH-REDIRECT-URI is required');
+  if (process.env['EXTERNALAUTH-API-KEY'] === undefined)
+    throw new ConfigurationError('EXTERNALAUTH-API-KEY is required');
 
   const externalauthConfig = {
     baseUrl: process.env['EXTERNALAUTH-BASE-URL'],

@@ -526,7 +526,7 @@ describe('Policies Routes', () => {
         fastify.inject({
           method: 'GET',
           url: '/policies',
-        })
+        }),
       );
 
       const responses = await Promise.all(promises);

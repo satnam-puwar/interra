@@ -182,7 +182,7 @@ describe('RegisterUserUseCase', () => {
       const existingUser = createMockUser({
         email: 'existing@example.com',
         firstName: 'Existing',
-        lastName: 'User'
+        lastName: 'User',
       });
       const registrationResult = { user: existingUser, requiresVerification: false };
 
@@ -378,7 +378,9 @@ describe('RegisterUserUseCase', () => {
       const result = await useCase.execute(request);
 
       // Assert
-      expect(result.message).toBe('Registration successful. Please check your email for OTP verification code.');
+      expect(result.message).toBe(
+        'Registration successful. Please check your email for OTP verification code.',
+      );
       expect(result.message).toContain('Registration successful');
       expect(result.message).toContain('OTP verification code');
     });
@@ -394,7 +396,9 @@ describe('RegisterUserUseCase', () => {
       const result = await useCase.execute(request);
 
       // Assert
-      expect(result.message).toBe('User already exists. Please login or request a new OTP if needed.');
+      expect(result.message).toBe(
+        'User already exists. Please login or request a new OTP if needed.',
+      );
       expect(result.message).toContain('User already exists');
       expect(result.message).toContain('login or request');
     });
@@ -469,10 +473,7 @@ describe('RegisterUserUseCase', () => {
 
     it('should handle service failures in concurrent scenarios', async () => {
       // Arrange
-      const requests = [
-        { email: 'success@example.com' },
-        { email: 'failure@example.com' },
-      ];
+      const requests = [{ email: 'success@example.com' }, { email: 'failure@example.com' }];
 
       const successUser = createMockUser({ email: 'success@example.com' });
 

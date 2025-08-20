@@ -1,18 +1,19 @@
-import { Group } from "@domain/entities";
-import type { GroupPayload, GroupUpdatePayload } from "@domain/interfaces/group-service";
-import type { IGroupRepository } from "@domain/interfaces/group-repo";
-import type { IGroupService } from "@domain/interfaces/group-service";
-import { UUID } from "@intterra/shared-domain/value-objects";
-import { BadValueError, NotFoundError, UniqueConstraintViolationError } from "@intterra/errors";
+import { Group } from '@domain/entities';
+import type { GroupPayload, GroupUpdatePayload } from '@domain/interfaces/group-service';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { IGroupService } from '@domain/interfaces/group-service';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
 export class GroupService implements IGroupService {
   constructor(private readonly groupRepo: IGroupRepository) {}
 
   async createGroup(payload: GroupPayload): Promise<Group> {
-
     const existingGroup = await this.groupRepo.getByName(payload.name, new UUID(payload.tenantId));
     if (existingGroup) {
-      throw new UniqueConstraintViolationError(`Group with name ${payload.name} already exists in tenant ${payload.tenantId}`);
+      throw new UniqueConstraintViolationError(
+        `Group with name ${payload.name} already exists in tenant ${payload.tenantId}`,
+      );
     }
 
     const group = Group.create(
@@ -23,7 +24,7 @@ export class GroupService implements IGroupService {
         isActive: payload.isActive ?? true,
       },
       new UUID(payload.createdBy),
-      new UUID(payload.createdBy)
+      new UUID(payload.createdBy),
     );
     return this.groupRepo.save(group);
   }
@@ -65,7 +66,7 @@ export class GroupService implements IGroupService {
         const existing = await this.groupRepo.getByName(newName, group.attributes.tenantId);
         if (existing && existing.id.attributes.value !== group.id.attributes.value) {
           throw new UniqueConstraintViolationError(
-            `Group with name ${newName} already exists in tenant ${group.attributes.tenantId.attributes.value}`
+            `Group with name ${newName} already exists in tenant ${group.attributes.tenantId.attributes.value}`,
           );
         }
         group.renameGroup(newName, actorUuid);

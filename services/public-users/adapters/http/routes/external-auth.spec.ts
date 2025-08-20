@@ -110,9 +110,7 @@ describe('External Auth Routes', () => {
     });
 
     it('should handle service errors with 500', async () => {
-      mockExternalAuthService.processExternalSignup.mockRejectedValue(
-        new Error('Database error')
-      );
+      mockExternalAuthService.processExternalSignup.mockRejectedValue(new Error('Database error'));
 
       const response = await fastify.inject({
         method: 'POST',

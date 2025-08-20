@@ -1,6 +1,11 @@
 /* v8 ignore start */
 // Import necessary types and services
-import type { IOauth2Service, IOauth2Repository, IUserService, IGroupService } from '@domain/interfaces';
+import type {
+  IOauth2Service,
+  IOauth2Repository,
+  IUserService,
+  IGroupService,
+} from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -22,15 +27,13 @@ export interface IdentityServiceDIContainer {
   externalAuthRepo: IOauth2Repository;
   tenantService: ITenantService;
   userService: IUserService;
-  groupService: IGroupService
-
+  groupService: IGroupService;
 }
 
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
 export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
-
   // Run migrations first (optional - you can also run them separately)
   // if (process.env.AUTO-MIGRATE === 'true') {
   //   console.log('🔄 Auto-migration enabled, running migrations...');
@@ -43,11 +46,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env['PG-CONNECTION-STRING']
+        connectionString: process.env['PG-CONNECTION-STRING'],
       }),
     }),
     plugins: [
-      new CamelCasePlugin() // Convert snake_case to camelCase automatically
+      new CamelCasePlugin(), // Convert snake_case to camelCase automatically
     ],
   });
 
@@ -77,7 +80,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const groupService = new GroupService(groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
 
-
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -85,6 +87,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     externalAuthRepo: externalAuthRepository,
     tenantService,
     userService,
-    groupService
+    groupService,
   };
 }

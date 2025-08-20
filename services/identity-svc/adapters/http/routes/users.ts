@@ -8,7 +8,6 @@ import type { UserListQuery, UserListSort } from '@domain/interfaces/user-servic
 import { NotFoundError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 
-
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
   firstName: Type.String(),
@@ -61,7 +60,7 @@ const baseUserSchema = createEntitySchema(userAttributes);
 const userSchema = Type.Object({
   ...baseUserSchema.properties,
   roles: Type.Array(roleSchema),
-  groups: Type.Array(groupSchema)
+  groups: Type.Array(groupSchema),
 });
 
 // User list query schemas
@@ -71,28 +70,30 @@ const userListQuerySchema = Type.Object({
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
 
   // Sorting
-  sortBy: Type.Optional(Type.Union([
-    Type.Literal('username'),
-    Type.Literal('firstName'),
-    Type.Literal('lastName'),
-    Type.Literal('email'),
-    Type.Literal('createdAt'),
-    Type.Literal('updatedAt'),
-    Type.Literal('isActive')
-  ])),
+  sortBy: Type.Optional(
+    Type.Union([
+      Type.Literal('username'),
+      Type.Literal('firstName'),
+      Type.Literal('lastName'),
+      Type.Literal('email'),
+      Type.Literal('createdAt'),
+      Type.Literal('updatedAt'),
+      Type.Literal('isActive'),
+    ]),
+  ),
   sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
 
   // Filters
-  status: Type.Optional(Type.Array(Type.Union([
-    Type.Literal('active'),
-    Type.Literal('suspended'),
-    Type.Literal('disabled')
-  ]))),
+  status: Type.Optional(
+    Type.Array(
+      Type.Union([Type.Literal('active'), Type.Literal('suspended'), Type.Literal('disabled')]),
+    ),
+  ),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 
   // Search
-  search: Type.Optional(Type.String({ minLength: 1 }))
+  search: Type.Optional(Type.String({ minLength: 1 })),
 });
 
 // User list item schema (for response)
@@ -106,23 +107,26 @@ const userListItemSchema = Type.Object({
     status: Type.Union([
       Type.Literal('active'),
       Type.Literal('suspended'),
-      Type.Literal('disabled')
+      Type.Literal('disabled'),
     ]),
     isActive: Type.Boolean(),
-    roles: Type.Array(Type.Object({
-      id: Type.String({ format: 'uuid' }),
-      name: Type.String(),
-      description: Type.Union([Type.String(), Type.Null()]),
-      // source: Type.Union([Type.Literal('direct'), Type.Literal('group')]),
-      groupName: Type.Optional(Type.String())
-    })),
-    groups: Type.Array(Type.Object({
-      id: Type.String({ format: 'uuid' }),
-      name: Type.String(),
-      description: Type.Union([Type.String(), Type.Null()])
-    }))
+    roles: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
+        // source: Type.Union([Type.Literal('direct'), Type.Literal('group')]),
+        groupName: Type.Optional(Type.String()),
+      }),
+    ),
+    groups: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
+      }),
+    ),
   }),
-
 });
 
 // User list response schema
@@ -132,7 +136,7 @@ const userListResponseSchema = Type.Object({
     total: Type.Integer({ minimum: 0 }),
     page: Type.Integer({ minimum: 1 }),
     limit: Type.Integer({ minimum: 1 }),
-  })
+  }),
 });
 
 //*****************************Routes start from here************ */
@@ -143,110 +147,125 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.post<{
     Body: Static<typeof createUserSchema>;
     Reply: Static<typeof userSchema>;
-  }>('/', {
-    schema: {
-      body: createUserSchema,
-      response: {
-        201: userSchema,
-        400: errorResponseSchemas[400],
-        404: errorResponseSchemas[404],
-        409: errorResponseSchemas[409]
+  }>(
+    '/',
+    {
+      schema: {
+        body: createUserSchema,
+        response: {
+          201: userSchema,
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
       },
     },
-  }, async (req, reply) => {
-    const payload = req.body;
+    async (req, reply) => {
+      const payload = req.body;
 
-    const userPayload = getAuthenticatedUser(req);
+      const userPayload = getAuthenticatedUser(req);
 
-    const user = await userService.createUser({
-      ...payload,
-      authId: new UUID().attributes.value,
-      createdBy: userPayload.userId,
-      updatedBy: userPayload.userId,
-      isActive: true
-    });
+      const user = await userService.createUser({
+        ...payload,
+        authId: new UUID().attributes.value,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
+        isActive: true,
+      });
 
-    return reply.status(201).send(transformUserToDTO(user));
-  });
-
+      return reply.status(201).send(transformUserToDTO(user));
+    },
+  );
 
   // === Get User List ===
   fastify.get<{
     Querystring: Static<typeof userListQuerySchema>;
-  }>('/', {
-    schema: {
-      querystring: userListQuerySchema,
-      response: {
-        200: userListResponseSchema,
-        400: errorResponseSchemas[400],
-        401: errorResponseSchemas[401],
-        403: errorResponseSchemas[403]
-      }
-    }
-  }, async (req, reply) => {
-    const userPayload = getAuthenticatedUser(req);
-    const {tenantId} = userPayload;
-    const queryParams = req.query;
+  }>(
+    '/',
+    {
+      schema: {
+        querystring: userListQuerySchema,
+        response: {
+          200: userListResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+    },
+    async (req, reply) => {
+      const userPayload = getAuthenticatedUser(req);
+      const { tenantId } = userPayload;
+      const queryParams = req.query;
 
-    const queryBuilder = new QueryBuilder({
-      allowedSortFields: ['username', 'firstName', 'lastName', 'email', 'createdAt', 'updatedAt', 'isActive'],
-      allowedFilterFields: ['status', 'roleIds', 'groupIds'],
-      defaultPage: 1,
-      defaultLimit: 20,
-      maxLimit: 100
-    });
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: [
+          'username',
+          'firstName',
+          'lastName',
+          'email',
+          'createdAt',
+          'updatedAt',
+          'isActive',
+        ],
+        allowedFilterFields: ['status', 'roleIds', 'groupIds'],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
 
-    const processedQuery = queryBuilder
-      .addRequiredField('tenantId', tenantId)
-      .build(queryParams);
+      const processedQuery = queryBuilder.addRequiredField('tenantId', tenantId).build(queryParams);
 
-    const query: UserListQuery = {
-      tenantId: processedQuery.filters.tenantId,
-      pagination: processedQuery.pagination,
-      filters: processedQuery.filters
-    };
-
-    if (processedQuery.sort) {
-      query.sort = {
-        field: processedQuery.sort.field as UserListSort['field'],
-        direction: processedQuery.sort.direction
+      const query: UserListQuery = {
+        tenantId: processedQuery.filters.tenantId,
+        pagination: processedQuery.pagination,
+        filters: processedQuery.filters,
       };
-    }
 
-    // Get user list from service
-    const result = await userService.getUsers(query);
+      if (processedQuery.sort) {
+        query.sort = {
+          field: processedQuery.sort.field as UserListSort['field'],
+          direction: processedQuery.sort.direction,
+        };
+      }
 
-    // Transform to DTO format
-    const transformedResult = transformUserListToDTO(result);
+      // Get user list from service
+      const result = await userService.getUsers(query);
 
-    return reply.status(200).send(transformedResult);
-  });
+      // Transform to DTO format
+      const transformedResult = transformUserListToDTO(result);
 
+      return reply.status(200).send(transformedResult);
+    },
+  );
 
   // get user profile by id
   fastify.get<{
     Params: { id: string };
     Reply: Static<typeof userSchema>;
-  }>('/:id', {
-    schema: {
-      params: Type.Object({
-        id: Type.String({ format: 'uuid' })
-      }),
-      response: {
-        200: userSchema,
-        400: errorResponseSchemas[400],
-        401: errorResponseSchemas[401],
-        403: errorResponseSchemas[403],
-        404: errorResponseSchemas[404]
-      }
-    }
-  }, async (req, reply) => {
-    const { id } = req.params;
-    const user = await userService.getUserById(id);
-    if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
-    return reply.status(200).send(transformUserToDTO(user));
-  });
-
+  }>(
+    '/:id',
+    {
+      schema: {
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: userSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const user = await userService.getUserById(id);
+      if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
+      return reply.status(200).send(transformUserToDTO(user));
+    },
+  );
 
   // update user profile wirl role and groups
   fastify.put<{
@@ -306,6 +325,5 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   });
 
 };
-
 
 export default userRoutes;

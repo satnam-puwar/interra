@@ -47,7 +47,7 @@ export class QueryBuilder {
       defaultPage: 1,
       defaultLimit: 20,
       maxLimit: 100,
-      ...config
+      ...config,
     };
   }
 
@@ -59,7 +59,7 @@ export class QueryBuilder {
   build(queryParams: QueryOptions): ProcessedQuery {
     const query: ProcessedQuery = {
       pagination: this.buildPagination(queryParams),
-      filters: { ...this.requiredFields }
+      filters: { ...this.requiredFields },
     };
 
     const sort = this.buildSort(queryParams);
@@ -77,24 +77,28 @@ export class QueryBuilder {
     const page = queryParams.page ?? this.config.defaultPage ?? 1;
     const limit = Math.min(
       queryParams.limit ?? this.config.defaultLimit ?? 20,
-      this.config.maxLimit ?? 100
+      this.config.maxLimit ?? 100,
     );
 
     return { page, limit };
   }
 
-  private buildSort(queryParams: QueryOptions): { field: string; direction: 'asc' | 'desc' } | undefined {
+  private buildSort(
+    queryParams: QueryOptions,
+  ): { field: string; direction: 'asc' | 'desc' } | undefined {
     if (queryParams.sortBy == null || queryParams.sortBy === '') {
       return undefined;
     }
 
     if (!this.config.allowedSortFields.includes(queryParams.sortBy)) {
-      throw new Error(`Invalid sort field: ${queryParams.sortBy}. Allowed fields: ${this.config.allowedSortFields.join(', ')}`);
+      throw new Error(
+        `Invalid sort field: ${queryParams.sortBy}. Allowed fields: ${this.config.allowedSortFields.join(', ')}`,
+      );
     }
 
     return {
       field: queryParams.sortBy,
-      direction: queryParams.sortDir ?? 'asc'
+      direction: queryParams.sortDir ?? 'asc',
     };
   }
 
@@ -112,9 +116,11 @@ export class QueryBuilder {
   }
 
   private static buildSearch(queryParams: QueryOptions, query: ProcessedQuery): void {
-    if (queryParams.search !== undefined &&
-        queryParams.search !== null &&
-        queryParams.search.trim() !== '') {
+    if (
+      queryParams.search !== undefined &&
+      queryParams.search !== null &&
+      queryParams.search.trim() !== ''
+    ) {
       query.filters.search = queryParams.search.trim();
     }
   }

@@ -6,12 +6,19 @@ import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserListResponse, UserListItem } from '@domain/interfaces/user-service';
-import type { IUserService, IOauth2Service, IOauth2Repository, ITenantService, IGroupService } from '@domain/interfaces';
+import type {
+  IUserService,
+  IOauth2Service,
+  IOauth2Repository,
+  ITenantService,
+  IGroupService,
+} from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import type { AppTokenPayload } from '@intterra/http';
 
-const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
+const jwtSecret =
+  'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
 
 const value = new UUID();
 
@@ -35,8 +42,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
       createdBy: new UUID(),
-      updatedBy: new UUID()
-    }
+      updatedBy: new UUID(),
+    },
   );
 }
 
@@ -46,7 +53,7 @@ function createMockUserPayload(): AppTokenPayload {
     userId: new UUID().attributes.value,
     externalAuthUserId: value.attributes.value,
     iat: Math.floor(Date.now() / 1000),
-    tenantId: new UUID().attributes.value
+    tenantId: new UUID().attributes.value,
   };
 }
 
@@ -56,9 +63,9 @@ function generateAuthToken(userId: string): string {
       sessionId: 'test-session',
       userId: { attributes: { value: userId } },
       externalAuthUserId: value.attributes.value,
-      iat: Math.floor(Date.now() / 1000)
+      iat: Math.floor(Date.now() / 1000),
     },
-    jwtSecret
+    jwtSecret,
   );
 }
 
@@ -80,17 +87,17 @@ function createMockUserListItem(overrides: Partial<UserListItem> = {}): UserList
         id: new UUID().attributes.value,
         name: 'Admin',
         description: 'Administrator role',
-        source: 'direct'
-      }
+        source: 'direct',
+      },
     ],
     groups: [
       {
         id: new UUID().attributes.value,
         name: 'Admins',
-        description: 'Administrator group'
-      }
+        description: 'Administrator group',
+      },
     ],
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -100,31 +107,31 @@ function createMockUserListResponse(
   pagination = {
     total: 1,
     page: 1,
-    limit: 20
-  }
+    limit: 20,
+  },
 ): UserListResponse {
   return {
     users,
-    pagination
+    pagination,
   };
 }
 
 // Helper to create a Fastify instance with mocked DI
 function buildFastifyWithUserService(
   userService: MockedObject<IUserService>,
-  userPayload: AppTokenPayload
+  userPayload: AppTokenPayload,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
   const mockExternalUserService: IOauth2Service = {
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn()
+    externalAuthUserCreate: vi.fn(),
   };
   const mockExternalAuthRepo: IOauth2Repository = {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn()
+    createAuthExternalUser: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -133,14 +140,14 @@ function buildFastifyWithUserService(
     setTenantStatus: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     getTenantModules: vi.fn(),
-    searchTenantsWithModules: vi.fn()
+    searchTenantsWithModules: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
     deleteGroup: vi.fn(),
     getGroupById: vi.fn(),
     getGroupsByTenantId: vi.fn(),
-    updateGroup: vi.fn()
+    updateGroup: vi.fn(),
   };
 
   fastify.decorate('diContainer', {
@@ -148,8 +155,7 @@ function buildFastifyWithUserService(
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
     tenantService: mockTenantService,
-    groupService: mockGroupService
-
+    groupService: mockGroupService,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -157,9 +163,8 @@ function buildFastifyWithUserService(
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
       tenantService: mockTenantService,
-      groupService: mockGroupService
-
-    })
+      groupService: mockGroupService,
+    }),
   });
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
@@ -179,7 +184,7 @@ describe('user routes', () => {
       getUserByEmail: vi.fn(),
       updateUser: vi.fn(),
       setUserStatus: vi.fn(),
-      getUsers: vi.fn()
+      getUsers: vi.fn(),
     };
     // TODO: create a method to create an AppTokenPayload
     context.userPayload = createMockUserPayload();
@@ -199,7 +204,7 @@ describe('user routes', () => {
         email: 'john.doe@example.com',
         username: 'johndoe',
         firstName: 'John',
-        lastName: 'Doe'
+        lastName: 'Doe',
       });
 
       userService.createUser.mockResolvedValue(mockUser);
@@ -216,7 +221,7 @@ describe('user routes', () => {
         password: 'password123',
         tenantId: new UUID().attributes.value,
         roleIds: [new UUID().attributes.value],
-        groupIds: [new UUID().attributes.value]
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -224,8 +229,8 @@ describe('user routes', () => {
         url: '/',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(201);
@@ -233,7 +238,6 @@ describe('user routes', () => {
 
       // Get the actual call arguments
       const [[callArgs]] = userService.createUser.mock.calls;
-
 
       // Verify the important fields
       expect(callArgs).toEqual(
@@ -250,8 +254,8 @@ describe('user routes', () => {
           authId: callArgs.authId,
           isActive: true,
           createdBy: userId,
-          updatedBy: userId
-        })
+          updatedBy: userId,
+        }),
       );
 
       // Verify authId exists (even if empty)
@@ -265,7 +269,7 @@ describe('user routes', () => {
       const token = generateAuthToken(userId);
 
       const invalidPayload = {
-        firstName: 'John'
+        firstName: 'John',
         // Missing required fields
       };
 
@@ -274,8 +278,8 @@ describe('user routes', () => {
         url: '/',
         payload: invalidPayload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -294,7 +298,7 @@ describe('user routes', () => {
         username: 'johndoe',
         phoneNumber: '+1234567890',
         password: 'password123',
-        tenantId: new UUID().attributes.value
+        tenantId: new UUID().attributes.value,
       };
 
       const res = await fastify.inject({
@@ -302,8 +306,8 @@ describe('user routes', () => {
         url: '/',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -322,7 +326,7 @@ describe('user routes', () => {
         username: 'johndoe',
         phoneNumber: '+1234567890',
         password: 'password123',
-        tenantId: 'invalid-uuid'
+        tenantId: 'invalid-uuid',
       };
 
       const res = await fastify.inject({
@@ -330,8 +334,8 @@ describe('user routes', () => {
         url: '/',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -341,8 +345,11 @@ describe('user routes', () => {
   });
 
   describe('GET /', () => {
-
-    it('should return user list with default pagination', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should return user list with default pagination', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -353,8 +360,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -372,29 +379,34 @@ describe('user routes', () => {
               isActive: expect.any(Boolean),
               status: expect.any(String),
               roles: expect.any(Array),
-              groups: expect.any(Array)
-            })
-          })
+              groups: expect.any(Array),
+            }),
+          }),
         ]),
         pagination: expect.objectContaining({
           total: expect.any(Number),
           page: expect.any(Number),
-          limit: expect.any(Number)
-        })
+          limit: expect.any(Number),
+        }),
       });
 
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId }
+        filters: { tenantId },
       });
     });
 
-    it('should handle pagination parameters', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
-      const mockResponse = createMockUserListResponse(
-        [createMockUserListItem()],
-        { total: 50, page: 2, limit: 10 }
-      );
+    it('should handle pagination parameters', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockResponse = createMockUserListResponse([createMockUserListItem()], {
+        total: 50,
+        page: 2,
+        limit: 10,
+      });
       userService.getUsers.mockResolvedValue(mockResponse);
 
       const { userId, tenantId } = userPayload;
@@ -404,8 +416,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?page=2&limit=10`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -414,17 +426,21 @@ describe('user routes', () => {
       expect(response.pagination).toEqual({
         total: 50,
         page: 2,
-        limit: 10
+        limit: 10,
       });
 
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 2, limit: 10 },
-        filters: { tenantId }
+        filters: { tenantId },
       });
     });
 
-    it('should handle sorting parameters', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should handle sorting parameters', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -435,8 +451,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?sortBy=lastName&sortDir=desc`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -445,7 +461,7 @@ describe('user routes', () => {
         tenantId,
         pagination: { page: 1, limit: 20 },
         sort: { field: 'lastName', direction: 'desc' },
-        filters: { tenantId }
+        filters: { tenantId },
       });
     });
 
@@ -460,8 +476,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?status=active&status=disabled`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -469,7 +485,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, status: ['active', 'disabled'] }
+        filters: { tenantId, status: ['active', 'disabled'] },
       });
     });
 
@@ -486,8 +502,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?roleIds=${roleId1}&roleIds=${roleId2}`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -495,7 +511,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, roleIds: [roleId1, roleId2] }
+        filters: { tenantId, roleIds: [roleId1, roleId2] },
       });
     });
 
@@ -512,8 +528,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?groupIds=${groupId1}&groupIds=${groupId2}`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -521,11 +537,15 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, groupIds: [groupId1, groupId2] }
+        filters: { tenantId, groupIds: [groupId1, groupId2] },
       });
     });
 
-    it('should handle search parameter', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should handle search parameter', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -536,8 +556,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?search=john`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -545,11 +565,15 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, search: 'john' }
+        filters: { tenantId, search: 'john' },
       });
     });
 
-    it('should handle all parameters combined', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should handle all parameters combined', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -562,8 +586,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?page=2&limit=5&sortBy=username&sortDir=asc&status=active&roleIds=${roleId}&groupIds=${groupId}&search=doe`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -577,12 +601,16 @@ describe('user routes', () => {
           status: ['active'],
           roleIds: [roleId],
           groupIds: [groupId],
-          search: 'doe'
-        }
+          search: 'doe',
+        },
       });
     });
 
-    it('should return multiple users with different data', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should return multiple users with different data', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       const users = [
         createMockUserListItem({
           id: new UUID().attributes.value,
@@ -591,8 +619,8 @@ describe('user routes', () => {
           lastName: 'Doe',
           status: 'active',
           roles: [
-            { id: new UUID().attributes.value, name: 'Admin', description: null, source: 'direct' }
-          ]
+            { id: new UUID().attributes.value, name: 'Admin', description: null, source: 'direct' },
+          ],
         }),
         createMockUserListItem({
           id: new UUID().attributes.value,
@@ -601,15 +629,18 @@ describe('user routes', () => {
           lastName: 'Smith',
           status: 'disabled',
           roles: [
-            { id: new UUID().attributes.value, name: 'User', description: 'Regular user', source: 'group', groupName: 'Users' }
-          ]
-        })
+            {
+              id: new UUID().attributes.value,
+              name: 'User',
+              description: 'Regular user',
+              source: 'group',
+              groupName: 'Users',
+            },
+          ],
+        }),
       ];
 
-      const mockResponse = createMockUserListResponse(
-        users,
-        { total: 2, page: 1, limit: 20 }
-      );
+      const mockResponse = createMockUserListResponse(users, { total: 2, page: 1, limit: 20 });
       userService.getUsers.mockResolvedValue(mockResponse);
 
       const { userId } = userPayload;
@@ -619,33 +650,41 @@ describe('user routes', () => {
         method: 'GET',
         url: `/`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
 
       expect(response.users).toHaveLength(2);
-      expect(response.users[0]).toEqual(expect.objectContaining({
-        attributes: expect.objectContaining({
-          username: 'john.doe',
-          firstName: 'John',
-          lastName: 'Doe',
-          status: 'active'
-        })
-      }));
-      expect(response.users[1]).toEqual(expect.objectContaining({
-        attributes: expect.objectContaining({
-          username: 'jane.smith',
-          firstName: 'Jane',
-          lastName: 'Smith',
-          status: 'disabled'
-        })
-      }));
+      expect(response.users[0]).toEqual(
+        expect.objectContaining({
+          attributes: expect.objectContaining({
+            username: 'john.doe',
+            firstName: 'John',
+            lastName: 'Doe',
+            status: 'active',
+          }),
+        }),
+      );
+      expect(response.users[1]).toEqual(
+        expect.objectContaining({
+          attributes: expect.objectContaining({
+            username: 'jane.smith',
+            firstName: 'Jane',
+            lastName: 'Smith',
+            status: 'disabled',
+          }),
+        }),
+      );
     });
 
-    it('should validate tenant ID format', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should validate tenant ID format', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       // Since tenantId now comes from the authenticated user context,
       // this test validates that the service handles invalid tenantId from user payload
       createMockUserListResponse();
@@ -658,8 +697,8 @@ describe('user routes', () => {
         method: 'GET',
         url: '/',
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(500);
@@ -673,8 +712,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?page=0&limit=101`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -690,8 +729,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?sortBy=invalidField&sortDir=invalidDir`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -707,8 +746,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?status=invalidStatus`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -724,8 +763,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?roleIds=invalid-uuid`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -741,8 +780,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?groupIds=invalid-uuid`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -758,8 +797,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/?search=`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -777,18 +816,19 @@ describe('user routes', () => {
         method: 'GET',
         url: `/`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(500);
     });
 
-    it('should return empty list when no users found', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
-      const mockResponse = createMockUserListResponse(
-        [],
-        { total: 0, page: 1, limit: 20 }
-      );
+    it('should return empty list when no users found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockResponse = createMockUserListResponse([], { total: 0, page: 1, limit: 20 });
       userService.getUsers.mockResolvedValue(mockResponse);
 
       const { userId } = userPayload;
@@ -798,8 +838,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -809,7 +849,11 @@ describe('user routes', () => {
       expect(response.pagination.total).toBe(0);
     });
 
-    it('should transform dates to ISO strings', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should transform dates to ISO strings', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       const mockUser = createMockUserListItem();
       const mockResponse = createMockUserListResponse([mockUser]);
       userService.getUsers.mockResolvedValue(mockResponse);
@@ -821,8 +865,8 @@ describe('user routes', () => {
         method: 'GET',
         url: `/`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -832,23 +876,27 @@ describe('user routes', () => {
       expect(response.users[0].attributes).toBeDefined();
     });
 
-    it('should handle roles with different sources', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should handle roles with different sources', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       const mockUser = createMockUserListItem({
         roles: [
           {
             id: new UUID().attributes.value,
             name: 'Admin',
             description: 'Direct admin role',
-            source: 'direct'
+            source: 'direct',
           },
           {
             id: new UUID().attributes.value,
             name: 'User',
             description: 'Group inherited role',
             source: 'group',
-            groupName: 'Users Group'
-          }
-        ]
+            groupName: 'Users Group',
+          },
+        ],
       });
       const mockResponse = createMockUserListResponse([mockUser]);
       userService.getUsers.mockResolvedValue(mockResponse);
@@ -860,30 +908,37 @@ describe('user routes', () => {
         method: 'GET',
         url: `/`,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
       const response = JSON.parse(res.body);
 
       expect(response.users[0].attributes.roles).toHaveLength(2);
-      expect(response.users[0].attributes.roles[0]).toEqual(expect.objectContaining({
-        id: expect.any(String),
-        name: 'Admin',
-        description: 'Direct admin role'
-      }));
-      expect(response.users[0].attributes.roles[1]).toEqual(expect.objectContaining({
-        id: expect.any(String),
-        name: 'User',
-        description: 'Group inherited role'
-      }));
+      expect(response.users[0].attributes.roles[0]).toEqual(
+        expect.objectContaining({
+          id: expect.any(String),
+          name: 'Admin',
+          description: 'Direct admin role',
+        }),
+      );
+      expect(response.users[0].attributes.roles[1]).toEqual(
+        expect.objectContaining({
+          id: expect.any(String),
+          name: 'User',
+          description: 'Group inherited role',
+        }),
+      );
     });
-
   });
 
   describe('PUT /:id/profile', () => {
-    it('updates user profile successfully', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('updates user profile successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       fastify = buildFastifyWithUserService(userService, userPayload);
       await fastify.ready();
 
@@ -891,7 +946,7 @@ describe('user routes', () => {
       const mockUser = createMockUser({
         firstName: 'Updated',
         lastName: 'User',
-        phoneNumber: '+1987654321'
+        phoneNumber: '+1987654321',
       });
 
       userService.updateUser.mockResolvedValue(mockUser);
@@ -905,7 +960,7 @@ describe('user routes', () => {
         phoneNumber: '+1987654321',
         isActive: true,
         roleIds: [new UUID().attributes.value],
-        groupIds: [new UUID().attributes.value]
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -913,8 +968,8 @@ describe('user routes', () => {
         url: `/${userId}`,
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -930,12 +985,16 @@ describe('user routes', () => {
           isActive: true,
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
-          updatedBy: requestUserId
-        })
+          updatedBy: requestUserId,
+        }),
       );
     });
 
-    it('validates update payload format', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('validates update payload format', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       fastify = buildFastifyWithUserService(userService, userPayload);
       await fastify.ready();
 
@@ -947,7 +1006,7 @@ describe('user routes', () => {
       const token = generateAuthToken(requestUserId);
 
       const validPayload = {
-        phoneNumber: '+1234567890'
+        phoneNumber: '+1234567890',
         // All fields are optional in updateUserSchema
       };
 
@@ -956,8 +1015,8 @@ describe('user routes', () => {
         url: `/${userId}`,
         payload: validPayload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -970,7 +1029,7 @@ describe('user routes', () => {
       const payload = {
         firstName: 'John',
         lastName: 'Doe',
-        phoneNumber: '+1234567890'
+        phoneNumber: '+1234567890',
       };
 
       const res = await fastify.inject({
@@ -978,8 +1037,8 @@ describe('user routes', () => {
         url: '/invalid-uuid',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -996,7 +1055,7 @@ describe('user routes', () => {
       const payload = {
         firstName: 'John',
         lastName: 'Doe',
-        phoneNumber: '+1234567890'
+        phoneNumber: '+1234567890',
       };
 
       const res = await fastify.inject({
@@ -1004,8 +1063,8 @@ describe('user routes', () => {
         url: `/${userId}`,
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(404);
@@ -1019,7 +1078,7 @@ describe('user routes', () => {
         firstName: 'John',
         lastName: 'Doe',
         phoneNumber: '+1234567890',
-        roleIds: ['invalid-uuid']
+        roleIds: ['invalid-uuid'],
       };
 
       const res = await fastify.inject({
@@ -1027,8 +1086,8 @@ describe('user routes', () => {
         url: `/${userId}`,
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -1044,7 +1103,7 @@ describe('user routes', () => {
         firstName: 'John',
         lastName: 'Doe',
         phoneNumber: '+1234567890',
-        groupIds: ['invalid-uuid']
+        groupIds: ['invalid-uuid'],
       };
 
       const res = await fastify.inject({
@@ -1052,8 +1111,8 @@ describe('user routes', () => {
         url: `/${userId}`,
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -1061,7 +1120,11 @@ describe('user routes', () => {
       expect(error).toHaveProperty('message');
     });
 
-    it('handles optional middleName field', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('handles optional middleName field', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
       fastify = buildFastifyWithUserService(userService, userPayload);
       await fastify.ready();
 
@@ -1070,7 +1133,7 @@ describe('user routes', () => {
         firstName: 'John',
         middleName: 'William',
         lastName: 'Doe',
-        phoneNumber: '+1234567890'
+        phoneNumber: '+1234567890',
       });
 
       userService.updateUser.mockResolvedValue(mockUser);
@@ -1082,7 +1145,7 @@ describe('user routes', () => {
         firstName: 'John',
         middleName: 'William',
         lastName: 'Doe',
-        phoneNumber: '+1234567890'
+        phoneNumber: '+1234567890',
       };
 
       const res = await fastify.inject({
@@ -1090,8 +1153,8 @@ describe('user routes', () => {
         url: `/${userId}`,
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -1102,8 +1165,8 @@ describe('user routes', () => {
           middleName: 'William',
           lastName: 'Doe',
           phoneNumber: '+1234567890',
-          updatedBy: requestUserId
-        })
+          updatedBy: requestUserId,
+        }),
       );
     });
 
@@ -1116,7 +1179,7 @@ describe('user routes', () => {
       const payload = {
         firstName: 'John',
         lastName: 'Doe',
-        phoneNumber: '+1234567890'
+        phoneNumber: '+1234567890',
       };
 
       const res = await fastify.inject({
@@ -1124,8 +1187,8 @@ describe('user routes', () => {
         url: `/${userId}`,
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(500);
@@ -1153,4 +1216,3 @@ describe('user routes', () => {
     });
   });
 });
-

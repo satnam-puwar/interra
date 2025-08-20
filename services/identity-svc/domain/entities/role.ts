@@ -17,7 +17,7 @@ export class Role extends Entity<RoleAttributes> {
       isActive?: boolean;
     },
     createdBy: UUID,
-    updatedBy: UUID
+    updatedBy: UUID,
   ): Role {
     if (attributes.name.trim().length === 0) {
       throw new Error('Role name cannot be empty');
@@ -32,8 +32,8 @@ export class Role extends Entity<RoleAttributes> {
       },
       {
         createdBy,
-        updatedBy
-      }
+        updatedBy,
+      },
     );
   }
 }
