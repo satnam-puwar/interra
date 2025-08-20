@@ -6,11 +6,14 @@ import type {
   CreateUserPayload,
   LoginPayload,
   LoginResponse,
+  UpdateUserPayload,
   IUserService,
   IUserRepository,
   TokenPayload,
   Tokens,
-  TokenStore
+  TokenStore,
+  IEmailService,
+  IOtpService
 } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 import cryptoRandomString from 'crypto-random-string';
@@ -22,7 +25,9 @@ export class UserService implements IUserService {
   // Constructor initializes the UserService with dependencies: userRepo and tokenStore.
   constructor(
     private readonly userRepo: IUserRepository,
-    private readonly tokenStore: TokenStore
+    private readonly tokenStore: TokenStore,
+    private readonly emailService?: IEmailService,
+    private readonly otpService?: IOtpService
   ) {
     this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
   }
@@ -130,6 +135,114 @@ export class UserService implements IUserService {
       }
       throw error;
     }
+  }
+
+  async getById(id: UUID): Promise<User | null> {
+    return this.userRepo.getById(id);
+  }
+
+  async updateProfile(id: UUID, firstName: string, lastName: string): Promise<User> {
+    // Delegate to the payload-based update to keep a single implementation
+    return this.updateUserProfile(id, { firstName, lastName });
+  }
+
+  async updateUserProfile(userId: UUID, payload: UpdateUserPayload): Promise<User> {
+    const user = await this.userRepo.getById(userId);
+    if (!user) throw new NotFoundError('User not found');
+
+    // Use the domain entity to validate and apply profile changes.
+    const updateData: { firstName?: string; lastName?: string } = {};
+    if (payload.firstName !== undefined) updateData.firstName = payload.firstName;
+    if (payload.lastName !== undefined) updateData.lastName = payload.lastName;
+
+    user.updateProfile(updateData, userId);
+
+    const saved = await this.userRepo.save(user);
+    return saved;
+  }
+
+  async initiateEmailChange(userId: UUID, newEmail: string): Promise<void> {
+    if (!newEmail || !UserService.isValidEmail(newEmail)) {
+      throw new ValidationError('Invalid email format');
+    }
+
+    // ensure not already used
+    const existing = await this.userRepo.getByEmail(newEmail.toLowerCase());
+    if (existing) {
+      throw new ValidationError('Email already in use');
+    }
+
+    // create a short-lived token for email verification
+    const payload = { userId: userId.attributes.value, newEmail };
+    const token = jwt.sign(payload, this.jwtSecret, { expiresIn: '1h', algorithm: 'HS256' });
+    // Ensure services are available
+    if (!this.emailService) {
+      throw new Error('Email service not configured');
+    }
+
+    if (!this.otpService) {
+      // OTP service is required so the POST /profile/email/verify endpoint has an OTP to validate
+      throw new Error('OTP service not configured');
+    }
+
+    // Generate and send an OTP to the new email so the user can verify via OTP
+    await this.otpService.generateAndSendOtp({ email: newEmail, requestedBy: userId });
+
+    const verifyUrl = `${process.env.APP_URL ?? 'http://localhost:3000'}/user/profile/email/verify?token=${token}`;
+
+    const subject = 'Confirm your new email address';
+    const html = `<p>Please confirm your new email by clicking the link below:</p><p><a href="${verifyUrl}">Confirm email</a></p>`;
+
+    await this.emailService.sendEmail({ to: newEmail, subject, html });
+  }
+
+  async confirmEmailChange(userId: UUID, email: string, otp: string): Promise<void> {
+    if (!this.otpService) {
+      throw new Error('OTP service not available to confirm email change');
+    }
+
+    const ok = await this.otpService.verifyOtpForEmail(email, otp);
+    if (!ok) {
+      throw new ValidationError('Invalid or expired OTP');
+    }
+
+    const user = await this.userRepo.getById(userId);
+    if (!user) throw new NotFoundError('User not found');
+
+    user.attributes.email = email.toLowerCase().trim();
+    user.updatedBy = userId;
+    user.updatedAt = new Date();
+
+    await this.userRepo.save(user);
+  }
+
+  async confirmEmailChangeWithToken(token: string): Promise<User> {
+    let decoded: any;
+    try {
+      decoded = jwt.verify(token, this.jwtSecret) as { userId: string; newEmail: string };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new ValidationError(`Invalid or expired token: ${msg}`);
+    }
+
+    const userId = new UUID(decoded.userId);
+    const newEmail = String(decoded.newEmail).toLowerCase().trim();
+
+    // ensure new email is not taken
+    const existing = await this.userRepo.getByEmail(newEmail);
+    if (existing && existing.id.attributes.value !== userId.attributes.value) {
+      throw new ValidationError('Email already in use');
+    }
+
+    const user = await this.userRepo.getById(userId);
+    if (!user) throw new NotFoundError('User not found');
+
+    user.attributes.email = newEmail;
+    user.updatedBy = userId;
+    user.updatedAt = new Date();
+
+    const saved = await this.userRepo.save(user);
+    return saved;
   }
 
   async generateTokens(user: User): Promise<Tokens> {

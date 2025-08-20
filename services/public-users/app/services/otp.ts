@@ -130,6 +130,19 @@ export class OtpService implements IOtpService {
     };
   }
 
+  async verifyOtpForEmail(email: string, otpCode: string): Promise<boolean> {
+    const otpRecord = await this.otpRepo.findByEmailAndCode(email, otpCode);
+    // Explicitly handle null/undefined first to satisfy strict-boolean-expressions
+    if (otpRecord === null || otpRecord === undefined) return false;
+
+    const isValid = otpRecord.isValid();
+    if (isValid !== true) return false;
+
+    otpRecord.markAsUsed();
+    await this.otpRepo.save(otpRecord);
+    return true;
+  }
+
   private async sendOtpEmail(email: string, otpCode: string): Promise<void> {
     const subject = 'Your Intterra Registration OTP';
     const htmlContent = `

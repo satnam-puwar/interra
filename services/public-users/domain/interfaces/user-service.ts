@@ -1,4 +1,5 @@
 import type { User } from '@domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 // CreateUserPayload: Represents the payload required for creating a new user.
 export interface CreateUserPayload {
@@ -26,6 +27,12 @@ export interface Tokens {
   accessToken: string;
   refreshToken: string;
 }
+
+export interface UpdateUserPayload {
+  firstName?: string;
+  lastName?: string;
+}
+
 // IUserService: Interface defining methods for user-related operations.
 export interface IUserService {
 
@@ -37,4 +44,33 @@ export interface IUserService {
   // loginUser: Authenticates a user.
   // Accepts a payload containing login credentials and returns authentication tokens along with the user details.
   loginUser(payload: LoginPayload): Promise<LoginResponse>;
+
+  getById(id: UUID): Promise<User | null>;
+
+  // verifyAccessToken: Verifies a JWT access token and returns the token payload.
+  verifyAccessToken(token: string): Promise<TokenPayload>;
+
+  // updateProfile: Update user's profile attributes (first and last name).
+  updateProfile(id: UUID, firstName: string, lastName: string): Promise<User>;
+  /**
+   * Updates a user's profile information.
+   * @param userId - The ID of the user to update.
+   * @param payload - The data to update.
+   * @returns The updated user.
+   */
+  updateUserProfile(userId: UUID, payload: UpdateUserPayload): Promise<User>;
+
+  /**
+   * Initiates an email change flow for a user.
+   * Sends a verification email to the new address containing a token/link.
+   */
+  initiateEmailChange(userId: UUID, newEmail: string): Promise<void>;
+  /**
+   * Confirms an email change using OTP verification.
+   */
+  confirmEmailChange(userId: UUID, email: string, otp: string): Promise<void>;
+  /**
+   * Confirm an email change using a signed token (from verification link).
+   */
+  confirmEmailChangeWithToken(token: string): Promise<User>;
 }

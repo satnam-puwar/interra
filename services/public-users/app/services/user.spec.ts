@@ -263,4 +263,79 @@ describe('UserService', () => {
       expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
     });
   });
+
+  describe('email change flows', () => {
+    it('initiateEmailChange should call otpService and emailService', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { generateAndSendOtp: vi.fn().mockResolvedValue(undefined) } as any;
+
+      // new service with email and otp injected
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+
+      userRepo.getByEmail.mockResolvedValue(null);
+
+      await svc.initiateEmailChange(userId, 'new@example.com');
+
+      expect(otpService.generateAndSendOtp).toHaveBeenCalledWith({ email: 'new@example.com', requestedBy: userId });
+      expect(emailService.sendEmail).toHaveBeenCalled();
+    });
+
+    it('confirmEmailChange should validate OTP and update user email', async () => {
+      const otpService = { verifyOtpForEmail: vi.fn().mockResolvedValue(true) } as any;
+      const emailService = { sendEmail: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const domainUser = createMockUser({ attributes: { email: 'old@example.com' } as any, providerId: 'email', password: '$2a$10$hashed', firstName: 'Old', lastName: 'Name', isActive: true, email: 'old@example.com' } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+
+      await svc.confirmEmailChange(userId, 'new@example.com', '123456');
+
+      expect(otpService.verifyOtpForEmail).toHaveBeenCalledWith('new@example.com', '123456');
+      expect(userRepo.save).toHaveBeenCalled();
+      // ensure email was updated on the domain user
+      expect(domainUser.attributes.email).toBe('new@example.com');
+    });
+
+    it('confirmEmailChange should throw when OTP invalid', async () => {
+      const otpService = { verifyOtpForEmail: vi.fn().mockResolvedValue(false) } as any;
+      const svc = new UserService(userRepo, tokenStore, { sendEmail: vi.fn() } as any, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+
+      await expect(svc.confirmEmailChange(userId, 'new@example.com', '000000')).rejects.toThrow(ValidationError);
+    });
+
+    it('confirmEmailChangeWithToken should verify token and update email', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { verifyOtpForEmail: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      // Prepare jwt.verify mock to return expected payload
+      const jwt = await import('jsonwebtoken');
+      // service may reference either the default export or named export depending on module shape
+      const payload = { userId: '550e8400-e29b-41d4-a716-446655440000', newEmail: 'confirmed@example.com' };
+      if (typeof (jwt as any).verify === 'function') {
+        (jwt as any).verify = vi.fn(() => payload);
+      }
+      // Use explicit typeof checks to avoid using a possibly-`any` value in a boolean context
+      if (typeof (jwt as any).default !== 'undefined' && typeof (jwt as any).default.verify === 'function') {
+        (jwt as any).default.verify = vi.fn(() => payload);
+      }
+
+      userRepo.getByEmail.mockResolvedValue(null);
+      const domainUser = createMockUser({ attributes: { email: 'old@example.com' } as any, providerId: 'email', password: '$2a$10$hashed', firstName: 'Old', lastName: 'Name', isActive: true, email: 'old@example.com' } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+      userRepo.save.mockResolvedValue(domainUser);
+
+      const result = await svc.confirmEmailChangeWithToken('sometoken');
+
+      expect(userRepo.save).toHaveBeenCalled();
+      expect(result).toBeDefined();
+      expect(domainUser.attributes.email).toBe('confirmed@example.com');
+    });
+  });
 });
