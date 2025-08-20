@@ -274,7 +274,10 @@ describe('UserService', () => {
 
       const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
 
-      userRepo.getByEmail.mockResolvedValue(null);
+  // Ensure repository returns the current user by id so initiation can proceed
+  const domainUser = createMockUser({ id: { attributes: { value: userId.attributes.value } }, email: 'old@example.com' } as any);
+  userRepo.getById.mockResolvedValue(domainUser);
+  userRepo.getByEmail.mockResolvedValue(null);
 
       await svc.initiateEmailChange(userId, 'new@example.com');
 
