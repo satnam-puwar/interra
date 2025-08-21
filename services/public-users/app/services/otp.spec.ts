@@ -7,7 +7,7 @@ import type {
   OtpRepository,
   IEmailService,
   IUserRepository,
-  Tokens
+  Tokens,
 } from '@domain/interfaces';
 import type { User } from '@domain/entities/user';
 import { ValidationError, NotFoundError } from '@intterra/errors';
@@ -17,19 +17,19 @@ import type { createClient } from 'redis';
 
 // Mocks
 vi.mock('crypto');
-vi.mock('jsonwebtoken', async (importOriginal) => {
-  const actual = await importOriginal() as Record<string, any>;
+vi.mock('jsonwebtoken', async importOriginal => {
+  const actual = (await importOriginal()) as Record<string, any>;
   return {
     ...actual,
-    sign: vi.fn().mockReturnValue('mock-token')
+    sign: vi.fn().mockReturnValue('mock-token'),
   };
 });
 vi.mock('redis', () => ({
   createClient: vi.fn().mockReturnValue({
     connect: vi.fn(),
     on: vi.fn(),
-    set: vi.fn()
-  })
+    set: vi.fn(),
+  }),
 }));
 
 // Mock data
@@ -51,11 +51,21 @@ const mockUser: User = {
   createdBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
   updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
   // Add getter methods to match User entity
-  get password() { return this.attributes.password; },
-  get fullName() { return `${this.attributes.firstName} ${this.attributes.lastName}`; },
-  get firstName() { return this.attributes.firstName; },
-  get lastName() { return this.attributes.lastName; },
-  get isActive() { return this.attributes.isActive; },
+  get password() {
+    return this.attributes.password;
+  },
+  get fullName() {
+    return `${this.attributes.firstName} ${this.attributes.lastName}`;
+  },
+  get firstName() {
+    return this.attributes.firstName;
+  },
+  get lastName() {
+    return this.attributes.lastName;
+  },
+  get isActive() {
+    return this.attributes.isActive;
+  },
   isProfileComplete: () => true,
   updateLastLogin: vi.fn(),
   activate: vi.fn(),
@@ -83,7 +93,7 @@ const mockOtpRecord = {
 
 const mockTokens: Tokens = {
   accessToken: 'access-token',
-  refreshToken: 'refresh-token'
+  refreshToken: 'refresh-token',
 };
 
 // Mock dependencies
@@ -97,22 +107,21 @@ function mockDependencies(): {
     otpRepo: {
       save: vi.fn(),
       findByEmailAndCode: vi.fn(),
-      findActiveOtpsByEmail: vi.fn()
+      findActiveOtpsByEmail: vi.fn(),
     } as MockedObject<OtpRepository>,
     emailService: {
-      sendEmail: vi.fn()
+      sendEmail: vi.fn(),
     } as MockedObject<IEmailService>,
     userRepo: {
-      getByEmail: vi.fn()
+      getByEmail: vi.fn(),
     } as MockedObject<IUserRepository>,
     redisClient: {
       connect: vi.fn(),
       on: vi.fn(),
-      set: vi.fn()
-    } as unknown as MockedObject<ReturnType<typeof createClient>>
+      set: vi.fn(),
+    } as unknown as MockedObject<ReturnType<typeof createClient>>,
   };
 }
-
 
 describe('OtpService', () => {
   let dependencies: ReturnType<typeof mockDependencies>;
@@ -126,7 +135,7 @@ describe('OtpService', () => {
     service = new OtpService(
       dependencies.otpRepo,
       dependencies.emailService,
-      dependencies.userRepo
+      dependencies.userRepo,
     );
 
     (service as any).redisClient = dependencies.redisClient;
@@ -148,8 +157,8 @@ describe('OtpService', () => {
         expect.objectContaining({
           to: payload.email,
           subject: expect.stringContaining('OTP'),
-          html: expect.stringContaining('123456')
-        })
+          html: expect.stringContaining('123456'),
+        }),
       );
     });
 
@@ -180,15 +189,16 @@ describe('OtpService', () => {
       dependencies.emailService.sendEmail.mockRejectedValue(new Error('Email failed'));
       dependencies.otpRepo.findActiveOtpsByEmail.mockResolvedValue([]);
 
-      await expect(service.generateAndSendOtp({ email: 'test@example.com' }))
-        .rejects.toThrow('Email failed');
+      await expect(service.generateAndSendOtp({ email: 'test@example.com' })).rejects.toThrow(
+        'Email failed',
+      );
     });
   });
 
   describe('verifyOtp', () => {
     const validPayload: VerifyOtpPayload = {
       email: 'test@example.com',
-      otpCode: '123456'
+      otpCode: '123456',
     };
 
     beforeEach(() => {
@@ -206,7 +216,7 @@ describe('OtpService', () => {
       expect(dependencies.redisClient.set).toHaveBeenCalledWith(
         `accessToken:${mockTokens.accessToken}`,
         mockUser.email,
-        { EX: 60 * 15 }
+        { EX: 60 * 15 },
       );
     });
 
@@ -234,11 +244,13 @@ describe('OtpService', () => {
     });
 
     it('should throw ValidationError for missing email or OTP', async () => {
-      await expect(service.verifyOtp({ ...validPayload, email: '' }))
-        .rejects.toThrow(ValidationError);
+      await expect(service.verifyOtp({ ...validPayload, email: '' })).rejects.toThrow(
+        ValidationError,
+      );
 
-      await expect(service.verifyOtp({ ...validPayload, otpCode: '' }))
-        .rejects.toThrow(ValidationError);
+      await expect(service.verifyOtp({ ...validPayload, otpCode: '' })).rejects.toThrow(
+        ValidationError,
+      );
     });
 
     it('should throw NotFoundError for non-existent user', async () => {
@@ -260,14 +272,14 @@ describe('OtpService', () => {
 
       expect(result).toEqual({
         accessToken: 'mock-token',
-        refreshToken: 'mock-token'
+        refreshToken: 'mock-token',
       });
 
       // Verify Redis was called to store refresh token
       expect(dependencies.redisClient.set).toHaveBeenCalledWith(
         `refreshToken:mock-token`,
         mockUser.email,
-        { EX: 60 * 60 * 24 * 7 }
+        { EX: 60 * 60 * 24 * 7 },
       );
     });
 
@@ -275,20 +287,21 @@ describe('OtpService', () => {
       // Avoid spreading a class instance; use Object.assign instead
       const userWithoutId = Object.assign({}, mockUser, { id: null });
 
-      await expect(service.generateTokens(userWithoutId as unknown as User))
-        .rejects.toThrow('User ID is required');
+      await expect(service.generateTokens(userWithoutId as unknown as User)).rejects.toThrow(
+        'User ID is required',
+      );
     });
   });
 
   describe('Redis initialization', () => {
-
     it('should initialize Redis connection', async () => {
-      (dependencies.redisClient.on as any)
-        .mockImplementation((event: string, handler: (...args: any[]) => void) => {
+      (dependencies.redisClient.on as any).mockImplementation(
+        (event: string, handler: (...args: any[]) => void) => {
           if (event === 'error') {
             handler(new Error('Redis error'));
           }
-        });
+        },
+      );
 
       await (service as any).initializeRedis();
 

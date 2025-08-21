@@ -13,7 +13,7 @@ export class GoogleAuthService implements IGoogleAuthService {
     const clientId = process.env['GOOGLE-CLIENT-ID'];
     // FIX: More explicit check for environment variable
     if (clientId == null || clientId === '') {
-      throw new Error("GOOGLE-CLIENT-ID environment variable is not set.");
+      throw new Error('GOOGLE-CLIENT-ID environment variable is not set.');
     }
     this.clientId = clientId;
     this.client = new OAuth2Client(this.clientId);
@@ -43,12 +43,18 @@ export class GoogleAuthService implements IGoogleAuthService {
       }
 
       if (
-        payload.sub == null || payload.sub === '' ||
-        payload.email == null || payload.email === '' ||
-        payload.given_name == null || payload.given_name === '' ||
-        payload.family_name == null || payload.family_name === ''
+        payload.sub == null ||
+        payload.sub === '' ||
+        payload.email == null ||
+        payload.email === '' ||
+        payload.given_name == null ||
+        payload.given_name === '' ||
+        payload.family_name == null ||
+        payload.family_name === ''
       ) {
-        throw new ValidationError('Missing required fields in Google token payload (sub, email, given_name, family_name).');
+        throw new ValidationError(
+          'Missing required fields in Google token payload (sub, email, given_name, family_name).',
+        );
       }
 
       return {
@@ -58,7 +64,6 @@ export class GoogleAuthService implements IGoogleAuthService {
         lastName: payload.family_name,
         picture: payload.picture ?? '',
       };
-
     } catch (error) {
       if (error instanceof UnauthorizedError || error instanceof ValidationError) {
         throw error;

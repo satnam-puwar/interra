@@ -1,4 +1,3 @@
-
 export interface AuthUser {
   authId: string;
   email: string;
@@ -39,10 +38,10 @@ export interface AuthUserData {
 }
 
 export interface AuthUserCreatePayloadData {
-  email: string,
-  password: string,
-  firstName: string,
-  lastName: string
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
 }
 
 export interface Oauth2CreateResponseData {
@@ -51,12 +50,8 @@ export interface Oauth2CreateResponseData {
 }
 
 export interface IOauth2Repository {
-
-
-  getAuthUrl(state: any): Promise<AuthUrlResponse>
+  getAuthUrl(state: any): Promise<AuthUrlResponse>;
   exchangeCodeForTokens(code: any): Promise<ExchangeCodeResponse>;
   decodeIdToken(idToken: any): Promise<AuthUserData>;
   createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
-
 }
-

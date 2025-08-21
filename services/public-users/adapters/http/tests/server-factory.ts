@@ -6,7 +6,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 /** Build fastify test server with plugins relevant to testing */
 export function buildFastifyTestServer(): FastifyInstance {
   const fastify = Fastify({
-    logger: false // Disable logging in tests
+    logger: false, // Disable logging in tests
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   // Register error handler
@@ -22,7 +22,7 @@ export function buildFastifyWithMockDI(mockContainer: any): FastifyInstance {
   // Mock DI container
   fastify.decorate('diContainer', mockContainer);
   fastify.decorateRequest('diContainer', {
-    getter: () => mockContainer
+    getter: () => mockContainer,
   });
 
   return fastify;

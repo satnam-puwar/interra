@@ -17,7 +17,6 @@ export interface UserDTO {
   lastLoginAt?: string | null; // Optional timestamp of the user's last login.
 }
 
-
 export const transformUserToDTO = (user: User): UserDTO => ({
   id: user.id?.attributes?.value ?? '',
   email: user.email,

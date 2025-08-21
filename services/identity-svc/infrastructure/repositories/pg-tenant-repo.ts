@@ -31,7 +31,7 @@ function reconstructTenant(tenantData: {
       updatedAt: tenantData.updatedAt,
       createdBy: new UUID(tenantData.createdBy),
       updatedBy: new UUID(tenantData.updatedBy),
-    }
+    },
   );
 }
 
@@ -142,12 +142,12 @@ export class PgTenantRepo implements ITenantRepository {
         'identity.modules.id as id',
         'identity.modules.name',
         'identity.modules.description',
-        'identity.tenant_modules.isActive'
+        'identity.tenant_modules.isActive',
       ])
       .where('identity.tenant_modules.tenantId', '=', id.attributes.value)
       .execute();
 
-    return modules.map((module) => ({ ...module, id: new UUID(module.id) }));
+    return modules.map(module => ({ ...module, id: new UUID(module.id) }));
   }
 
   async setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void> {
@@ -168,12 +168,16 @@ export class PgTenantRepo implements ITenantRepository {
         name: string;
         description: string | null;
         isActive: boolean;
-      }>
+      }>;
     }>
   > {
     const rows = await this._client
       .selectFrom('identity.tenants')
-      .leftJoin('identity.tenant_modules', 'identity.tenants.id', 'identity.tenant_modules.tenantId')
+      .leftJoin(
+        'identity.tenant_modules',
+        'identity.tenants.id',
+        'identity.tenant_modules.tenantId',
+      )
       .leftJoin('identity.modules', 'identity.tenant_modules.moduleId', 'identity.modules.id')
       .select([
         'identity.tenants.id as tenantId',
@@ -183,24 +187,27 @@ export class PgTenantRepo implements ITenantRepository {
         'identity.modules.description',
         'identity.tenant_modules.isActive',
       ])
-      .where((eb) =>
+      .where(eb =>
         eb.or([
           eb('identity.tenants.name', 'ilike', `%${searchText}%`),
-          eb('identity.tenants.contactEmail', 'ilike', `%${searchText}%`)
-        ])
+          eb('identity.tenants.contactEmail', 'ilike', `%${searchText}%`),
+        ]),
       )
       .execute();
 
-    const grouped = new Map<string, {
-      id: UUID;
-      name: string;
-      modules: Array<{
+    const grouped = new Map<
+      string,
+      {
         id: UUID;
         name: string;
-        description: string | null;
-        isActive: boolean;
-      }>
-    }>();
+        modules: Array<{
+          id: UUID;
+          name: string;
+          description: string | null;
+          isActive: boolean;
+        }>;
+      }
+    >();
 
     for (const row of rows) {
       if (!grouped.has(row.tenantId)) {

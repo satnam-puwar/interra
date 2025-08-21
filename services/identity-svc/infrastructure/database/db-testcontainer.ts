@@ -31,24 +31,26 @@ export async function setupDatabaseSnapshot() {
       `-url=jdbc:postgresql://postgres:5432/${connectionConfig.database}`,
       `-user=${connectionConfig.user}`,
       `-password=${connectionConfig.password}`,
-      'migrate'
+      'migrate',
     ])
-    .withBindMounts([{
-      source: migrationsDir,
-      target: '/flyway/sql',
-    }])
+    .withBindMounts([
+      {
+        source: migrationsDir,
+        target: '/flyway/sql',
+      },
+    ])
     .start();
 
   // Get and log container logs
   const logs = await flywayContainer.logs();
   let logContent = '';
 
-  logs.on('data', (chunk) => {
+  logs.on('data', chunk => {
     logContent += chunk.toString();
   });
 
   // Wait for logs to be fully read
-  await new Promise((resolve) => {
+  await new Promise(resolve => {
     logs.on('end', resolve);
   });
 

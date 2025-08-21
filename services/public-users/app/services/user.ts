@@ -34,7 +34,9 @@ export class UserService implements IUserService {
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
   // and creating the user using domain entity factory with proper validation.
-  async registerUser(payload: CreateUserPayload): Promise<{ user: User; requiresVerification: boolean }> {
+  async registerUser(
+    payload: CreateUserPayload,
+  ): Promise<{ user: User; requiresVerification: boolean }> {
     // Validate the email format using a utility method.
     if (!UserService.isValidEmail(payload.email)) {
       throw new ValidationError('Invalid email format');
@@ -45,7 +47,7 @@ export class UserService implements IUserService {
     if (existingUser) {
       return {
         user: existingUser,
-        requiresVerification: false
+        requiresVerification: false,
       };
     }
 
@@ -72,7 +74,7 @@ export class UserService implements IUserService {
           lastLoginAt: null,
           picture: null,
         },
-        systemUserId
+        systemUserId,
       );
 
       // Save the user using the repository's unified save method (DDD pattern)
@@ -80,7 +82,7 @@ export class UserService implements IUserService {
 
       return {
         user: newUser,
-        requiresVerification: true
+        requiresVerification: true,
       };
     } catch (error) {
       if (error instanceof Error && error.message.includes('already exists')) {
@@ -266,20 +268,20 @@ export class UserService implements IUserService {
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
       userId: user.id.attributes.value, // Use UUID value for token payload
-      email: user.email
+      email: user.email,
     };
 
     // Access token (short-lived)
     const accessToken = jwt.sign(payload, this.jwtSecret, {
       expiresIn: '15m',
-      algorithm: 'HS256'
+      algorithm: 'HS256',
     });
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(
       payload,
       this.jwtSecret,
-      { expiresIn: '7d', algorithm: 'HS256' } // 7 days
+      { expiresIn: '7d', algorithm: 'HS256' }, // 7 days
     );
 
     // Store refresh token with 7 day expiry using injected tokenStore
@@ -287,11 +289,15 @@ export class UserService implements IUserService {
       throw new Error('User ID is required');
     }
 
-    await this.tokenStore.storeRefreshToken(refreshToken, user.id.attributes.value, 60 * 60 * 24 * 7);
+    await this.tokenStore.storeRefreshToken(
+      refreshToken,
+      user.id.attributes.value,
+      60 * 60 * 24 * 7,
+    );
 
     return {
       accessToken,
-      refreshToken
+      refreshToken,
     };
   }
 
