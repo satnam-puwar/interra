@@ -183,6 +183,10 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
               updatedAt: Type.String({ format: "date-time" }),
             }),
           }),
+          404: Type.Object({
+            success: Type.Boolean(),
+            message: Type.String(),
+        }),
         },
       },
     },
@@ -200,7 +204,10 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       }
       // If the device was not found or already disabled, return 404
       if (updated === null) {
-        return reply.status(404).send({ success: false, message: 'Device not found or already disabled' });
+        return reply.status(404).send({ 
+          success: false, 
+          message: 'Device not found or already disabled' 
+        });
       }
       return reply.send({
         success: true,

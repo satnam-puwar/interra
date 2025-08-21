@@ -15,9 +15,9 @@ export function transformPushNotificationDeviceToDTO(
   device: PushNotificationDevice
 ): PushNotificationDeviceDTO {
   return {
-    id: device.id.attributes.value,
-    userId: device.userId.attributes.value,
-    settingId: device.settingId.attributes.value,
+    id: device.id.toString(),
+    userId: device.userId.toString(),
+    settingId: device.settingId.toString(),
     deviceId: device.deviceId,
     enabled: device.enabled,
     registeredAt: device.registeredAt.toISOString(),

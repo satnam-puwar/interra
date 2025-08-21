@@ -6,9 +6,9 @@ export interface IPushNotificationDevicesRepository {
 
   findByUserId(userId: UUID): Promise<PushNotificationDevice[]>;
 
-  findByDeviceId(deviceId: string): Promise<PushNotificationDevice | null>;
+  findByUserAndDeviceId(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null>;
 
   deleteById(id: UUID): Promise<void>;
 
-  deleteByDeviceId(deviceId: string): Promise<void>;
+  deleteByDeviceId(userId: UUID, deviceId: string): Promise<void>;
 }

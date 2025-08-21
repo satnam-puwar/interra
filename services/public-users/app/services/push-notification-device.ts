@@ -14,7 +14,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     deviceId: string,
   ): Promise<PushNotificationDevice> {
     // Check if already registered
-    const existing = await this.repository.findByDeviceId(deviceId);
+    const existing = await this.repository.findByUserAndDeviceId(userId, deviceId);
     if (existing) {
       // Reactivate if disabled
       if (!existing.attributes.enabled) {
@@ -52,9 +52,14 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
   }
 
   async enableDevice(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
-    const device = await this.repository.findByDeviceId(deviceId);
+    const device = await this.repository.findByUserAndDeviceId(userId, deviceId);
     if (!device) return null;
 
+    // Verify device ownership
+    if(!device.attributes.userId.equals(userId)) {
+      throw new Error(`Device ${deviceId} does not belong to user`);
+    }
+    // Enable if currently disabled
     if (!device.attributes.enabled) {
       const updated = new PushNotificationDevice(
         { ...device.attributes, enabled: true },
@@ -62,12 +67,11 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
       );
       return this.repository.save(updated);
     }
-
     return device;
   }
 
   async disableDevice(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
-    const device = await this.repository.findByDeviceId(deviceId);
+    const device = await this.repository.findByUserAndDeviceId(userId, deviceId);
     if (!device) return null;
 
     if (device.attributes.enabled) {
@@ -90,6 +94,6 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
   }
 
   async removeDeviceByDeviceId(userId: UUID, deviceId: string): Promise<void> {
-    return this.repository.deleteByDeviceId(deviceId);
+    return this.repository.deleteByDeviceId(userId, deviceId);
   }
 }

@@ -1,4 +1,4 @@
--- Insert initial privacy policy
+-- Insert initial notification methods
 INSERT INTO "public_users"."notification_methods" (
     name
 ) VALUES 

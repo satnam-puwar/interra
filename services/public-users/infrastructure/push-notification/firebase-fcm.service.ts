@@ -1,18 +1,21 @@
 import { getMessaging } from 'firebase-admin/messaging';
-import { FirebaseAuthService } from '../../app/services/firebase-auth';
-import type { MulticastMessage, Message, BatchResponse } from 'firebase-admin/messaging';
+import { FirebaseAuthService } from '@app/services/firebase-auth';
+import type { MulticastMessage, Message, BatchResponse, Messaging } from 'firebase-admin/messaging';
 
 export class FirebaseFCMService {
   private static instance: FirebaseFCMService;
-  private readonly messaging = getMessaging();
+  private readonly messaging: Messaging;
 
   private constructor() {
     // Ensure Firebase is initialized using existing FirebaseAuthService
     new FirebaseAuthService();
+    this.messaging = getMessaging();
   }
 
   public static getInstance(): FirebaseFCMService {
-    FirebaseFCMService.instance = new FirebaseFCMService();
+    if (!FirebaseFCMService.instance) {
+      FirebaseFCMService.instance = new FirebaseFCMService();
+    }
     return FirebaseFCMService.instance;
   }
 
@@ -70,13 +73,12 @@ export class FirebaseFCMService {
             }
           });
         }
-
         results.push(res);
       } catch (err) {
         const errorMessage =
           err instanceof Error ? err.message : "Unknown error occurred";
         console.error(
-          `Chunk failed (${chunk.length} tokens): ${errorMessage}`
+          `Chunk failed (${chunk.length}): ${errorMessage}`
         );
       }
     }

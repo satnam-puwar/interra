@@ -37,6 +37,10 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
 
   addDevice(device: PushNotificationDevice): void {
     this.attributes.devices ??= [];
+    const existingDevice = this.attributes.devices.find(d => d.deviceId === device.deviceId);
+    if (existingDevice) {
+      return; // Device already exists, no need to add again
+    }
     this.attributes.devices.push(device);
   }
 

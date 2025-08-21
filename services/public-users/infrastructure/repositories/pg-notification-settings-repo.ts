@@ -91,28 +91,7 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
   }
 
   async save(setting: NotificationSetting): Promise<NotificationSetting> {
-    const existingSetting = await this._client
-      .selectFrom('public_users.user_notification_settings')
-      .where('id', '=', setting.id.attributes.value)
-      .selectAll()
-      .executeTakeFirst();
-
-    if (existingSetting) {
-      const updated = await this._client
-        .updateTable('public_users.user_notification_settings')
-        .set({
-          enabled: setting.enabled,
-          updatedAt: new Date(),
-          updatedBy: setting.updatedBy.attributes.value,
-        })
-        .where('id', '=', setting.id.attributes.value)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      return reconstructNotificationSetting(updated);
-    }
-
-    const inserted = await this._client
+    const upserted = await this._client
       .insertInto('public_users.user_notification_settings')
       .values({
         id: setting.id.attributes.value,
@@ -122,11 +101,19 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         enabled: setting.enabled,
         createdBy: setting.createdBy.attributes.value,
         updatedBy: setting.updatedBy.attributes.value,
+        updatedAt: new Date(),
       })
+      .onConflict((oc) =>
+        oc.column('id').doUpdateSet({
+          enabled: setting.enabled,
+          updatedAt: new Date(),
+          updatedBy: setting.updatedBy.attributes.value,
+        })
+      )
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return reconstructNotificationSetting(inserted);
+    return reconstructNotificationSetting(upserted);
   }
 
   async getById(id: UUID): Promise<NotificationSetting | null> {

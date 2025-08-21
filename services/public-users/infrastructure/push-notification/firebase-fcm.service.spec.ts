@@ -3,21 +3,19 @@ import { FirebaseFCMService } from "./firebase-fcm.service"; // adjust path
 import type { Message, MulticastMessage, BatchResponse, Messaging } from "firebase-admin/messaging";
 
 // --- Mocks ---
-const mockSend = vi.fn().mockResolvedValue("mock-message-id");
-const mockSendEachForMulticast = vi.fn().mockResolvedValue({
-  successCount: 1,
-  failureCount: 0,
-  responses: [{ success: true }],
-});
+const { mockSend, mockSendEachForMulticast } = vi.hoisted(() => ({
+  mockSend: vi.fn().mockResolvedValue("mock-message-id"),
+  mockSendEachForMulticast: vi.fn().mockResolvedValue({
+    successCount: 1,
+    failureCount: 0,
+    responses: [{ success: true }],
+  }),
+}));
 
-vi.mock("firebase-admin/messaging", (): Record<string, unknown> => {
-  return {
-    getMessaging: (): Partial<Messaging> => ({
-      send: mockSend,
-      sendEachForMulticast: mockSendEachForMulticast,
-    }),
-  };
-});
+// Prevent real Firebase initialization when the service under test constructs FirebaseAuthService
+vi.mock("../../app/services/firebase-auth", () => ({
+  FirebaseAuthService: vi.fn(), // no-op constructor
+}));
 
 describe("FirebaseFCMService", () => {
   let service: FirebaseFCMService;

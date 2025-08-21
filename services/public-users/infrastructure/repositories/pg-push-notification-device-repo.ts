@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
-import type { PushNotificationDevicesRepository } from '../../domain/interfaces/push-notification-devices-repo.interface';
-import { PushNotificationDevice } from '../../domain/entities/push-notification-device';
+import type { IPushNotificationDevicesRepository } from '@domain/interfaces/push-notification-devices-repo.interface';
+import { PushNotificationDevice } from '@domain/entities/push-notification-device';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper: reconstruct entity from DB row
@@ -18,7 +18,7 @@ function reconstructPushNotificationDevice(data: any): PushNotificationDevice {
   const createdAt = data.createdAt ?? data.created_at;
   const updatedAt = data.updatedAt ?? data.updated_at;
 
-  if (userId == undefined || settingId == undefined || deviceId == undefined) {
+  if (userId === undefined || settingId === undefined || deviceId === undefined) {
     throw new Error('Missing required fields (userId, settingId, deviceId)');
   }
 
@@ -27,26 +27,20 @@ function reconstructPushNotificationDevice(data: any): PushNotificationDevice {
       userId: new UUID(userId),
       settingId: new UUID(settingId),
       deviceId,
-      enabled: enabled ?? true,
+      enabled,
       registeredAt: new Date(registeredAt),
     },
     {
       id: new UUID(data.id),
-      createdAt: new Date(createdAt ?? new Date()),
-      updatedAt: new Date(updatedAt ?? new Date()),
-      createdBy: new UUID(data.created_by ?? data.createdBy ?? data.id),
-      updatedBy: new UUID(
-        data.updated_by ??
-          data.updatedBy ??
-          data.created_by ??
-          data.createdBy ??
-          data.id,
-      ),
+      createdAt: createdAt ? new Date(createdAt) : new Date(),
+      updatedAt: updatedAt ? new Date(updatedAt) : new Date(),
+      createdBy: new UUID(data.created_by ?? data.createdBy),
+      updatedBy: new UUID(data.updated_by ?? data.updatedBy),
     },
   );
 }
 
-export class PgPushNotificationDevicesRepository implements PushNotificationDevicesRepository {
+export class PgPushNotificationDevicesRepository implements IPushNotificationDevicesRepository {
   constructor(private readonly db: Kysely<PublicUsersDB>) {}
 
   async save(device: PushNotificationDevice): Promise<PushNotificationDevice> {
@@ -105,7 +99,7 @@ export class PgPushNotificationDevicesRepository implements PushNotificationDevi
     return results.map((r) => reconstructPushNotificationDevice(r));
   }
 
-  async findByDeviceId(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
+  async findByUserAndDeviceId(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
     const result = await this.db
       .selectFrom('public_users.push_notification_devices')
       .selectAll()

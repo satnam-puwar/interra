@@ -118,7 +118,7 @@ describe('PgPushNotificationDevicesRepository', () => {
     it('returns a device if found', async () => {
       mockDb.executeTakeFirst.mockResolvedValueOnce(mockRow);
 
-      const result = await repo.findByDeviceId('device-abc-123');
+      const result = await repo.findByUserAndDeviceId(new UUID('11111111-1111-1111-1111-111111111111'), 'device-abc-123');
 
       expect(result).not.toBeNull();
       expect(result?.attributes.deviceId).toBe('device-abc-123');
@@ -127,7 +127,7 @@ describe('PgPushNotificationDevicesRepository', () => {
     it('returns null if not found', async () => {
       mockDb.executeTakeFirst.mockResolvedValueOnce(undefined);
 
-      const result = await repo.findByDeviceId('unknown');
+      const result = await repo.findByUserAndDeviceId(new UUID('11111111-1111-1111-1111-111111111111'),'unknown');
 
       expect(result).toBeNull();
     });
@@ -143,7 +143,7 @@ describe('PgPushNotificationDevicesRepository', () => {
 
   describe('deleteByDeviceId', () => {
     it('deletes a device by deviceId', async () => {
-      await repo.deleteByDeviceId('device-abc-123');
+      await repo.deleteByDeviceId(new UUID('11111111-1111-1111-1111-111111111111'),'device-abc-123');
 
       expect(mockDb.deleteFrom).toHaveBeenCalledWith('public_users.push_notification_devices');
     });

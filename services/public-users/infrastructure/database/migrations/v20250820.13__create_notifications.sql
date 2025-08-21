@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS "public_users"."notifications" (
     -- Delivery context
     device_id TEXT,
     email TEXT,
-    phone_number BIGINT
+    phone_number TEXT
 );
 
 -- Indexes for performance

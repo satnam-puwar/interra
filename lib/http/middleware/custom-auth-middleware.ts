@@ -34,8 +34,9 @@ export async function otpAuthMiddleware(
   _reply: FastifyReply
 ): Promise<void> {    
   if (!jwtSecret) {
-    throw new ConfigurationError('JWT_SECRET must be set');
+    throw new ConfigurationError('JWT-SECRET must be set');
   }
+
 
   const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
   if (skipAuth) return;
@@ -55,7 +56,7 @@ export async function otpAuthMiddleware(
   try {
     const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
     if (!payload.userId || !payload.email) {
-      throw new UnauthorizedError('Access token is expired or revoked');
+      throw new UnauthorizedError('Invalid token payload');
     }
 
     request.userPayload = payload;

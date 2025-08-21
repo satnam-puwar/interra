@@ -12,5 +12,5 @@ export interface NotificationsTable {
   sentAt: Generated<Date>; // timestamp [default: now()]
   deviceId: string | null; // text - device reference if push
   email: string | null; // text - recipient email (if email method)
-  phoneNumber: number | null; // number - recipient phone (if sms method)
+  phoneNumber: string | null; // text - recipient phone (if sms method)
 }
