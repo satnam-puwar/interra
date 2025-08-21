@@ -13,7 +13,7 @@ import type {
   Tokens,
   TokenStore,
   IEmailService,
-  IOtpService
+  IOtpService,
 } from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 import cryptoRandomString from 'crypto-random-string';
@@ -27,7 +27,7 @@ export class UserService implements IUserService {
     private readonly userRepo: IUserRepository,
     private readonly tokenStore: TokenStore,
     private readonly emailService?: IEmailService,
-    private readonly otpService?: IOtpService
+    private readonly otpService?: IOtpService,
   ) {
     this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
   }

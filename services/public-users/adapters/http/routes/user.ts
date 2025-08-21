@@ -15,22 +15,22 @@ const userProfileResponseSchema = Type.Object({
     lastName: Type.String(),
     fullName: Type.String(),
     isActive: Type.Boolean(),
-    lastLoginAt: Type.Optional(Type.Union([Type.String({ format: 'date-time' }), Type.Null()]))
-  })
+    lastLoginAt: Type.Optional(Type.Union([Type.String({ format: 'date-time' }), Type.Null()])),
+  }),
 });
 
 const updateUserProfileBodySchema = Type.Object({
   firstName: Type.Optional(Type.String()),
-  lastName: Type.Optional(Type.String())
+  lastName: Type.Optional(Type.String()),
 });
 
 const updateEmailBodySchema = Type.Object({
-  email: Type.String({ format: 'email' })
+  email: Type.String({ format: 'email' }),
 });
 
 const verifyEmailBodySchema = Type.Object({
   email: Type.String({ format: 'email' }),
-  otp: Type.String()
+  otp: Type.String(),
 });
 
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done) => {
@@ -50,11 +50,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
       schema: {
         description: 'Get user profile information',
         tags: ['User'],
-        summary: 'Retrieves the authenticated user\'s profile',
+        summary: "Retrieves the authenticated user's profile",
         response: {
           200: userProfileResponseSchema,
           404: Type.Object({ message: Type.String() }),
-        }
+          401: Type.Object({ message: Type.String() }),
+        },
       },
     },
     async (request, reply) => {
@@ -72,24 +73,29 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
         const user = await userService.getById(new UUID(payload.userId));
 
         if (!user) {
-          return reply.code(404).send({ message: "User not found" });
+          return reply.code(404).send({ message: 'User not found' });
         }
 
         const dto = transformUserToDTO(user);
-        return reply.code(200).send({ id: dto.id, createdAt: dto.createdAt, updatedAt: dto.updatedAt, attributes: {
-          email: dto.email,
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          fullName: dto.fullName,
-          isActive: dto.isActive,
-          lastLoginAt: dto.lastLoginAt ?? null
-        }});
+        return reply.code(200).send({
+          id: dto.id,
+          createdAt: dto.createdAt,
+          updatedAt: dto.updatedAt,
+          attributes: {
+            email: dto.email,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            fullName: dto.fullName,
+            isActive: dto.isActive,
+            lastLoginAt: dto.lastLoginAt ?? null,
+          },
+        });
       } catch (error) {
         request.log.error(error, 'Error fetching user profile');
         // The global error handler will catch this and format the response
         throw error;
       }
-    }
+    },
   );
 
   fastify.put<{ Body: UpdateUserPayload }>(
@@ -101,7 +107,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
         response: {
           200: userProfileResponseSchema,
           404: Type.Object({ message: Type.String() }),
-        }
+          401: Type.Object({ message: Type.String() }),
+        },
       },
     },
     async (request, reply) => {
@@ -115,21 +122,29 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
 
         const payload = await userService.verifyAccessToken(token);
 
-        const updatedUser = await userService.updateUserProfile(new UUID(payload.userId), request.body);
+        const updatedUser = await userService.updateUserProfile(
+          new UUID(payload.userId),
+          request.body,
+        );
         const dto = transformUserToDTO(updatedUser);
-        return reply.code(200).send({ id: dto.id, createdAt: dto.createdAt, updatedAt: dto.updatedAt, attributes: {
-          email: dto.email,
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          fullName: dto.fullName,
-          isActive: dto.isActive,
-          lastLoginAt: dto.lastLoginAt ?? null
-        }});
+        return reply.code(200).send({
+          id: dto.id,
+          createdAt: dto.createdAt,
+          updatedAt: dto.updatedAt,
+          attributes: {
+            email: dto.email,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            fullName: dto.fullName,
+            isActive: dto.isActive,
+            lastLoginAt: dto.lastLoginAt ?? null,
+          },
+        });
       } catch (error) {
         request.log.error(error, 'Error updating user profile');
         throw error;
       }
-    }
+    },
   );
 
   // PUT /profile/email
@@ -141,9 +156,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
         response: {
           202: Type.Object({ message: Type.String() }),
           400: Type.Object({ message: Type.String() }),
-          401: Type.Object({ message: Type.String() })
-        }
-      }
+          401: Type.Object({ message: Type.String() }),
+        },
+      },
     },
     async (request, reply) => {
       try {
@@ -162,7 +177,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
         request.log.error(error, 'Error initiating email change');
         throw error;
       }
-    }
+    },
   );
 
   // POST /profile/email/verify
@@ -174,9 +189,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
         response: {
           200: userProfileResponseSchema,
           400: Type.Object({ message: Type.String() }),
-          401: Type.Object({ message: Type.String() })
-        }
-      }
+          401: Type.Object({ message: Type.String() }),
+        },
+      },
     },
     async (request, reply) => {
       try {
@@ -194,32 +209,38 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
 
         const updated = await userService.getById(userId);
         const dto = transformUserToDTO(updated!);
-        return reply.code(200).send({ id: dto.id, createdAt: dto.createdAt, updatedAt: dto.updatedAt, attributes: {
-          email: dto.email,
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          fullName: dto.fullName,
-          isActive: dto.isActive,
-          lastLoginAt: dto.lastLoginAt ?? null
-        }});
+        return reply.code(200).send({
+          id: dto.id,
+          createdAt: dto.createdAt,
+          updatedAt: dto.updatedAt,
+          attributes: {
+            email: dto.email,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            fullName: dto.fullName,
+            isActive: dto.isActive,
+            lastLoginAt: dto.lastLoginAt ?? null,
+          },
+        });
       } catch (error) {
         request.log.error(error, 'Error verifying email change');
         throw error;
       }
-    }
+    },
   );
 
   // GET /profile/email/verify?token=...
-  fastify.get('/profile/email/verify',
+  fastify.get(
+    '/profile/email/verify',
     {
       schema: {
         querystring: Type.Object({ token: Type.String() }),
-        response: { 200: userProfileResponseSchema, 400: Type.Object({ message: Type.String() }) }
-      }
+        response: { 200: userProfileResponseSchema, 400: Type.Object({ message: Type.String() }) },
+      },
     },
     async (request, reply) => {
       try {
-        const { token } = (request.query as { token?: string });
+        const { token } = request.query as { token?: string };
         // Explicitly handle undefined/null and empty-string to satisfy strict-boolean-expressions
         if (typeof token !== 'string' || token.trim() === '') {
           return reply.code(400).send({ message: 'Token required' });
@@ -227,19 +248,24 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
 
         const updated = await userService.confirmEmailChangeWithToken(token);
         const dto = transformUserToDTO(updated);
-        return reply.code(200).send({ id: dto.id, createdAt: dto.createdAt, updatedAt: dto.updatedAt, attributes: {
-          email: dto.email,
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          fullName: dto.fullName,
-          isActive: dto.isActive,
-          lastLoginAt: dto.lastLoginAt ?? null
-        }});
+        return reply.code(200).send({
+          id: dto.id,
+          createdAt: dto.createdAt,
+          updatedAt: dto.updatedAt,
+          attributes: {
+            email: dto.email,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            fullName: dto.fullName,
+            isActive: dto.isActive,
+            lastLoginAt: dto.lastLoginAt ?? null,
+          },
+        });
       } catch (err) {
         request.log.error(err, 'Error confirming email via token');
         throw err;
       }
-    }
+    },
   );
   done();
 };

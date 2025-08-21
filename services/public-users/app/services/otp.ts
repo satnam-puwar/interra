@@ -147,7 +147,10 @@ export class OtpService implements IOtpService {
     // implementation should return whether a row was affected.
     if (typeof (this.otpRepo as any).consumeByEmailAndCode === 'function') {
       try {
-        const consumed = await (this.otpRepo as any).consumeByEmailAndCode(normalizedEmail, otpCode);
+        const consumed = await (this.otpRepo as any).consumeByEmailAndCode(
+          normalizedEmail,
+          otpCode,
+        );
         return consumed === true;
       } catch {
         return false;

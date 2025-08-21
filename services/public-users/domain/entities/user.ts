@@ -87,7 +87,6 @@ export class User extends Entity<UserAttributes> {
     this.touch(updatedBy); // This will update the `updatedAt` timestamp
   }
 
-
   // Static factory method for creating new users
   static create(
     attributes: {

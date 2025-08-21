@@ -13,10 +13,13 @@ describe('userProfileManagementRoutes', () => {
     lastName: 'User',
     fullName: 'Test User',
     isActive: true,
-    lastLoginAt: null
+    lastLoginAt: null,
   } as any;
 
-  const mockVerifyPayload = { userId: '3fa85f64-5717-4562-b3fc-2c963f66afa6', email: 'test@example.com' };
+  const mockVerifyPayload = {
+    userId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+    email: 'test@example.com',
+  };
 
   beforeEach(async () => {
     fastify = Fastify();
@@ -43,45 +46,77 @@ describe('userProfileManagementRoutes', () => {
   });
 
   it('GET /user/profile returns 200 when token provided', async () => {
-    const res = await fastify.inject({ method: 'GET', url: '/user/profile', headers: { Authorization: 'Bearer token' } });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/user/profile',
+      headers: { Authorization: 'Bearer token' },
+    });
     if (res.statusCode !== 200) console.error('GET /user/profile payload:', res.payload);
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
-    expect(body.email).toBe('test@example.com');
+    expect(body.attributes.email).toBe('test@example.com');
   });
 
   it('PUT /user/profile returns 401 when missing token', async () => {
-    const res = await fastify.inject({ method: 'PUT', url: '/user/profile', payload: { firstName: 'A' } });
+    const res = await fastify.inject({
+      method: 'PUT',
+      url: '/user/profile',
+      payload: { firstName: 'A' },
+    });
     expect(res.statusCode).toBe(401);
   });
 
   it('PUT /user/profile returns 200 when token provided', async () => {
-    const res = await fastify.inject({ method: 'PUT', url: '/user/profile', headers: { Authorization: 'Bearer token' }, payload: { firstName: 'A' } });
+    const res = await fastify.inject({
+      method: 'PUT',
+      url: '/user/profile',
+      headers: { Authorization: 'Bearer token' },
+      payload: { firstName: 'A' },
+    });
     if (res.statusCode !== 200) console.error('PUT /user/profile payload:', res.payload);
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
-    expect(body.email).toBe('test@example.com');
+    expect(body.attributes.email).toBe('test@example.com');
   });
 
   it('PUT /user/profile/email returns 401 when missing token', async () => {
-    const res = await fastify.inject({ method: 'PUT', url: '/user/profile/email', payload: { email: 'a@b.com' } });
+    const res = await fastify.inject({
+      method: 'PUT',
+      url: '/user/profile/email',
+      payload: { email: 'a@b.com' },
+    });
     expect(res.statusCode).toBe(401);
   });
 
   it('PUT /user/profile/email returns 202 when token provided', async () => {
-    const res = await fastify.inject({ method: 'PUT', url: '/user/profile/email', headers: { Authorization: 'Bearer token' }, payload: { email: 'new@example.com' } });
+    const res = await fastify.inject({
+      method: 'PUT',
+      url: '/user/profile/email',
+      headers: { Authorization: 'Bearer token' },
+      payload: { email: 'new@example.com' },
+    });
     if (res.statusCode !== 202) console.error('PUT /user/profile/email payload:', res.payload);
     expect(res.statusCode).toBe(202);
   });
 
   it('POST /user/profile/email/verify returns 401 when missing token', async () => {
-    const res = await fastify.inject({ method: 'POST', url: '/user/profile/email/verify', payload: { email: 'new@example.com', otp: '123456' } });
+    const res = await fastify.inject({
+      method: 'POST',
+      url: '/user/profile/email/verify',
+      payload: { email: 'new@example.com', otp: '123456' },
+    });
     expect(res.statusCode).toBe(401);
   });
 
   it('POST /user/profile/email/verify returns 200 when token provided', async () => {
-    const res = await fastify.inject({ method: 'POST', url: '/user/profile/email/verify', headers: { Authorization: 'Bearer token' }, payload: { email: 'new@example.com', otp: '123456' } });
-    if (res.statusCode !== 200) console.error('POST /user/profile/email/verify payload:', res.payload);
+    const res = await fastify.inject({
+      method: 'POST',
+      url: '/user/profile/email/verify',
+      headers: { Authorization: 'Bearer token' },
+      payload: { email: 'new@example.com', otp: '123456' },
+    });
+    if (res.statusCode !== 200)
+      console.error('POST /user/profile/email/verify payload:', res.payload);
     expect(res.statusCode).toBe(200);
   });
 
@@ -91,9 +126,12 @@ describe('userProfileManagementRoutes', () => {
   });
 
   it('GET /user/profile/email/verify returns 200 when token provided', async () => {
-    const res = await fastify.inject({ method: 'GET', url: '/user/profile/email/verify?token=abc' });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/user/profile/email/verify?token=abc',
+    });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
-    expect(body.email).toBe('test@example.com');
+    expect(body.attributes.email).toBe('test@example.com');
   });
 });
