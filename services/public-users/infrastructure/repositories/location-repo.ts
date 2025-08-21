@@ -8,7 +8,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 function constructLocation(locationData: {
   id: string;
-  userId: string;
+  userId: UUID;
   name: string;
   address: string;
   latitude: number;
@@ -33,7 +33,8 @@ function constructLocation(locationData: {
       id: new UUID(locationData.id),
       createdAt: locationData.created_at,
       updatedAt: locationData.updated_at,
-      createdBy: new UUID('a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'), // Default createdBy
+      createdBy: locationData.userId,
+      updatedBy: locationData.userId
     }
   );
 }
@@ -46,10 +47,9 @@ export class LocationRepository implements ILocationRepository {
   }
 
   async save(request: CreateLocationRequest): Promise<Location> {
-    // Create Location entity using the static create method
     const location = Location.create(
       {
-        userId: request.userId,
+        userId: new UUID(request.userId.attributes.value),
         name: request.name,
         address: request.address ?? null,
         latitude: request.latitude,
@@ -60,38 +60,58 @@ export class LocationRepository implements ILocationRepository {
       },
       request.createdBy
     );
-
-    // Insert new location
+  
+    // === Ensure only one primary per user ===
+    if (location.attributes.isPrimary) {
+      await this._client
+        .updateTable('public_users.location')
+        .set({ isPrimary: false })
+        .where('userId', '=', location.attributes.userId.attributes.value)
+        .execute();
+    }
+  
+    // === Insert new location (UUID → string for DB) ===
     const inserted = await this._client
       .insertInto('public_users.location')
       .values({
-        id: location.id.attributes.value,
-        userId: location.attributes.userId,
+        id: location.id.attributes.value,                       // UUID → string
+        userId: location.attributes.userId.attributes.value,    // UUID → string
         name: location.attributes.name,
         address: location.attributes.address || '',
         latitude: location.attributes.latitude,
         longitude: location.attributes.longitude || 0,
         radiusMiles: location.attributes.radiusMiles || 0,
-        isPrimary: location.attributes.isPrimary??true,
+        isPrimary: location.attributes.isPrimary ?? true
       })
       .returningAll()
       .executeTakeFirstOrThrow();
-
-    return constructLocation(inserted);
+  
+      return constructLocation({
+        ...inserted,
+        userId: new UUID(inserted.userId),
+      });
   }
+  
+  
 
-  async getById(id: UUID): Promise<Location | null> {
-    const location = await this._client
+  async getByUserId(userId: UUID): Promise<Location[]> {
+    const rows = await this._client
       .selectFrom('public_users.location')
-      .where('id', '=', id.attributes.value)
+      .where('userId', '=', userId.attributes.value)
       .selectAll()
-      .executeTakeFirst();
-    return location ? constructLocation(location) : null;
+      .execute();   // 👈 fetch all matching rows
+  
+    return rows.map(row =>
+      constructLocation({
+        ...row,
+        userId: new UUID(row.userId), // wrap string into UUID
+      })
+    );
   }
 
   async update(id: UUID, updates: Partial<LocationAttributes>): Promise<Location> {
     const updateData: any = {};
-    if (updates.userId !== undefined) updateData.userId = new UUID(updates.userId);
+    if (updates.userId !== undefined) updateData.userId = updates.userId;
     if (updates.name !== undefined) updateData.name = updates.name;
     if (updates.address !== undefined) updateData.address = updates.address || '';
     if (updates.latitude !== undefined) updateData.latitude = updates.latitude;
@@ -111,25 +131,23 @@ export class LocationRepository implements ILocationRepository {
         throw new Error(`Failed to update location`, { cause: error });
       });
 
-    return constructLocation(updated);
+    // return constructLocation(updated);
+    return constructLocation({
+      ...updated,
+      userId: new UUID(updated.userId),
+    });
   }
-  async delete(id: UUID): Promise<Location> {
-    const updateData: any = {};
-    
-   updateData.isActive = false;
-
-    const updated = await this._client
-      .updateTable('public_users.location')
-      .set(updateData)
+  async delete(id: UUID): Promise<boolean> {
+    const deleted = await this._client
+      .deleteFrom('public_users.location')
       .where('id', '=', id.attributes.value)
-      .returningAll()
-      .executeTakeFirstOrThrow()
-      .catch((error: unknown) => {
-        if (!(error instanceof Error)) throw new Error('Failed to update location for unknown reason');
-        if (error.message === 'no result') throw new NotFoundError(`Location with ID ${id.attributes.value} not found`);
-        throw new Error(`Failed to update location`, { cause: error });
-      });
-
-    return constructLocation(updated);
+      .executeTakeFirst();
+  
+    if (!deleted || deleted.numDeletedRows === BigInt(0)) {
+      throw new NotFoundError(`Location with ID ${id.attributes.value} not found`);
+    }
+  
+    return true;
   }
+
 }

@@ -4,7 +4,7 @@ import type { LocationWithModulesDTO } from '@app/dtos/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreateLocationPayload {
-  userId: string;
+  userId: UUID;
   name: string;
   address?: string;
   latitude: number;
@@ -15,7 +15,7 @@ export interface CreateLocationPayload {
 }
 
 export interface LocationPayload {
-  userId: string;
+  userId: UUID;
   name: string;
   latitude: number;
   longitude?: number;
@@ -29,20 +29,6 @@ export type UpdateLocationPayload = Partial<LocationAttributes>;
 
 export interface ILocationService {
   save(payload: LocationPayload): Promise<LocationDTO>;
-  getById(id: string): Promise<Location | null>;
+  getByUserId(id: string): Promise<Location[]>;
   updateLocation(id: string, updates: UpdateLocationPayload): Promise<Location>;
-  setLocationModuleStatus(LocationId: string, moduleId: string, status: boolean): Promise<void>;
-  getLocationModules(
-    locationId: string
-  ): Promise<
-    Array<{
-      id: UUID;
-      name: string;
-      address: string | null;
-      latitude:number,
-      longitude:number,
-    }>
-  >;
-
-  searchLocationsWithModules(query: string): Promise<LocationWithModulesDTO[]>;
 }

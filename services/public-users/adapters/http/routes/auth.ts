@@ -40,6 +40,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/signup',
     {
+      config: { skipAuth: true },
       schema: {
         body: registerSchema,
         response: {
@@ -67,6 +68,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/signup/otp',
     {
+      config: { skipAuth: true },
       schema: {
         body: verifyUserEmailSchema,
         response: {

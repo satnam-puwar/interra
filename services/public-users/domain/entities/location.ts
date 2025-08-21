@@ -2,7 +2,7 @@ import { Entity } from "@intterra/shared-domain/entities";
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface LocationAttributes {
-  userId: string;
+  userId: UUID;
   name: string;
   address?: string | null;
   latitude: number;
@@ -15,7 +15,7 @@ export interface LocationAttributes {
 export class Location extends Entity<LocationAttributes> {
   static create(
     attributes: {
-      userId: string;
+      userId: UUID;
       name: string;
       address?: string | null;
       latitude: number;

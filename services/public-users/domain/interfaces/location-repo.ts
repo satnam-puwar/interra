@@ -4,7 +4,7 @@ import type { Location, LocationAttributes } from '@domain/entities/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type CreateLocationRequest = {
-  userId: string;
+  userId: UUID;
   name: string;
   address?: string | null;
   latitude: number;
@@ -17,7 +17,7 @@ export type CreateLocationRequest = {
 
 export interface ILocationRepository {
   save(request: CreateLocationRequest): Promise<Location>;
-  getById(id: UUID): Promise<Location | null>;
+  getByUserId(id: UUID): Promise<Location[]>;
   update(id: UUID, updates: Partial<LocationAttributes>): Promise<Location>;
-  delete(id: UUID): Promise<Location>;
+  delete(id: UUID): Promise<boolean>;
 }

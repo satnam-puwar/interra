@@ -1,8 +1,8 @@
 import type { Location } from '@domain/entities/location';
-
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreateLocationRequestDTO {
-  userId: string;
+  userId: UUID;
   name: string;
   address: string;
   latitude: number;
@@ -16,6 +16,7 @@ export interface LocationDTO {
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+  updatedBy: string;
   attributes: {
     userId: string;
     name: string;
@@ -28,13 +29,15 @@ export interface LocationDTO {
 }
 
 export function transformLocationToDTO(location: Location): LocationDTO {
+  const userId = location.attributes.userId.attributes.value;
   return {
     id: location.id.attributes.value,
     createdAt: location.createdAt.toISOString(),
     updatedAt: location.updatedAt.toISOString(),
-    createdBy: location.createdBy.attributes.value,
+    createdBy: userId,
+    updatedBy: userId,
     attributes: {
-      userId: location.attributes.userId,
+      userId: userId,
       name: location.attributes.name,
       address: location.attributes.address ?? '', // Use nullish coalescing operator
       latitude: location.attributes.latitude,
@@ -50,7 +53,7 @@ export interface LocationWithModulesDTO {
   name: string;
   modules: Array<{
     id: string;
-    userId: string;
+    userId: UUID;
     name: string;
     latitude: number | null;
     longitude: number | null;

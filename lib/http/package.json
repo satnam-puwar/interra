@@ -6,7 +6,8 @@
   "dependencies": {
     "@intterra/errors": "workspace:*",
     "fastify": "^5.3.3",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "redis": "^5.7.0"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10"
