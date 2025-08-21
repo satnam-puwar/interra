@@ -1,6 +1,7 @@
 import type {UUID} from "@intterra/shared-domain/value-objects";
 
 export type Principal = {
+  authenticated: boolean;
   userId: UUID;
   tenantId: UUID;
 };

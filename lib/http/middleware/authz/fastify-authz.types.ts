@@ -75,7 +75,7 @@ export interface FastifyAuthzPluginOptions {
 
 declare module "fastify" {
   interface FastifyRequest {
-    principal?: Principal;
+    principal: Principal;
   }
 
   interface FastifyInstance {

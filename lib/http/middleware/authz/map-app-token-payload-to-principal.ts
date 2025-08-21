@@ -13,6 +13,7 @@ export function mapAppTokenPayloadToPrincipal(user: AppTokenPayload): Principal 
     throw new ForbiddenError("User is not authenticated: missing tenantId");
   }
   return {
+    authenticated: true,
     userId: user.userId,
     tenantId: user.tenantId,
   };

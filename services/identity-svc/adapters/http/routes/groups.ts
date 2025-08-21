@@ -57,11 +57,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      if (principal == null) {
-        // If principal is missing, treat as unauthorized
-        throw new UnauthorizedError("Missing principal for authorization.");
-      }
-
       const tenantId = request.routeOptions.config.authz?.getTenantId?.(request) ?? principal.tenantId;
       const result = await groupService.createGroup(
         {
@@ -106,13 +101,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      if (principal == null) {
-        // If principal is missing, treat as unauthorized
-        throw new UnauthorizedError("Missing principal for authorization.");
-      }
-
       const result = await groupService.deleteGroup(new UUID(request.params.id), principal);
-
       return reply.code(200).send(transformGroupToDTO(result));
     }
   );
@@ -145,10 +134,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      if (principal == null) {
-        // If principal is missing, treat as unauthorized
-        throw new UnauthorizedError("Missing principal for authorization.");
-      }
       const result = await groupService.getGroupsByTenantId(
         principal.tenantId,
         principal
@@ -191,11 +176,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      if (principal == null) {
-        // If principal is missing, treat as unauthorized
-        throw new UnauthorizedError("Missing principal for authorization.");
-      }
-
       let groupId: UUID;
 
       try {

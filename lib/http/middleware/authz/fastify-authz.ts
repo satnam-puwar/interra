@@ -85,7 +85,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
 
   // Decorate request with principal if not already present
   if (!fastify.hasRequestDecorator("principal")) {
-    fastify.decorateRequest("principal", undefined);
+    fastify.decorateRequest("principal", { authenticated: false } as Principal);
   }
 
   // Register the hook at the selected lifecycle stage
