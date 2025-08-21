@@ -96,7 +96,6 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Create use cases
   const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 
-<<<<<<< HEAD
   // Initialize notification settings service
   const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
   const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
@@ -104,8 +103,6 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
   const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(pushNotificationDevicesRepo);
 
-=======
->>>>>>> feb92b76ad57ffe251f269c994937c21250f515a
   // Return configured container
   // Provide the initialized services in the DI container.
   return {

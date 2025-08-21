@@ -105,10 +105,11 @@ export class PgPushNotificationDevicesRepository implements PushNotificationDevi
     return results.map((r) => reconstructPushNotificationDevice(r));
   }
 
-  async findByDeviceId(deviceId: string): Promise<PushNotificationDevice | null> {
+  async findByDeviceId(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
     const result = await this.db
       .selectFrom('public_users.push_notification_devices')
       .selectAll()
+      .where('userId', '=', userId.attributes.value)
       .where('deviceId', '=', deviceId)
       .executeTakeFirst();
 
@@ -122,9 +123,10 @@ export class PgPushNotificationDevicesRepository implements PushNotificationDevi
       .execute();
   }
 
-  async deleteByDeviceId(deviceId: string): Promise<void> {
+  async deleteByDeviceId(userId: UUID, deviceId: string): Promise<void> {
     await this.db
       .deleteFrom('public_users.push_notification_devices')
+      .where('userId', '=', userId.attributes.value)
       .where('deviceId', '=', deviceId)
       .execute();
   }

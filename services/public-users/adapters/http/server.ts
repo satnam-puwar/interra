@@ -7,11 +7,8 @@ import { createPublicUsersAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
-<<<<<<< HEAD
 import notificationRoutes from './routes/notification-settings'
 import { otpAuthMiddleware } from '@intterra/http/middleware/custom-auth-middleware';
-=======
->>>>>>> feb92b76ad57ffe251f269c994937c21250f515a
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -45,7 +42,6 @@ export async function buildServer(): Promise<FastifyInstance> {
     credentials: true, // Enable credentials for CORS
   });
 
-<<<<<<< HEAD
   // Apply auth middleware to all routes except docs
   fastify.addHook('onRequest', async (request, reply) => {
     // Skip auth for docs routes
@@ -55,8 +51,6 @@ export async function buildServer(): Promise<FastifyInstance> {
     return otpAuthMiddleware(request, reply);
   });
 
-=======
->>>>>>> feb92b76ad57ffe251f269c994937c21250f515a
   // Register authentication routes with the '/auth' prefix
   fastify.register(authRoutes, { prefix: '/auth' });
   fastify.register(externalAuthRoutes, { prefix: '/auth' }); // ---> Register new

@@ -51,7 +51,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     return this.repository.save(device);
   }
 
-  async enableDevice(deviceId: string): Promise<PushNotificationDevice | null> {
+  async enableDevice(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
     const device = await this.repository.findByDeviceId(deviceId);
     if (!device) return null;
 
@@ -66,7 +66,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     return device;
   }
 
-  async disableDevice(deviceId: string): Promise<PushNotificationDevice | null> {
+  async disableDevice(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
     const device = await this.repository.findByDeviceId(deviceId);
     if (!device) return null;
 
@@ -89,7 +89,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     return this.repository.deleteById(id);
   }
 
-  async removeDeviceByDeviceId(deviceId: string): Promise<void> {
+  async removeDeviceByDeviceId(userId: UUID, deviceId: string): Promise<void> {
     return this.repository.deleteByDeviceId(deviceId);
   }
 }
