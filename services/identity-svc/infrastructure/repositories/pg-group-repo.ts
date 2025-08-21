@@ -1,8 +1,8 @@
-import type { Kysely } from "kysely";
-import type { IGroupRepository } from "@domain/interfaces/group-repo";
-import { Group } from "@domain/entities/group";
-import type { IdentityDatabase } from "@infrastructure/database/database";
-import { UUID } from "@intterra/shared-domain/value-objects";
+import type { Kysely } from 'kysely';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import { Group } from '@domain/entities/group';
+import type { IdentityDatabase } from '@infrastructure/database/database';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 function reconstructGroup(groupData: {
   id: string;
@@ -28,7 +28,7 @@ function reconstructGroup(groupData: {
       updatedAt: groupData.updatedAt,
       createdBy: new UUID(groupData.createdBy),
       updatedBy: new UUID(groupData.updatedBy),
-    }
+    },
   );
 }
 
@@ -38,8 +38,7 @@ export class PgGroupRepo implements IGroupRepository {
     this._client = client;
   }
 
-  async save(group: Group):Promise<Group> {
-
+  async save(group: Group): Promise<Group> {
     const existingGroup = await this._client
       .selectFrom('identity.groups')
       .where('id', '=', group.id.attributes.value)

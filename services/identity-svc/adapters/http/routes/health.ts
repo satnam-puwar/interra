@@ -15,14 +15,13 @@ const readinessSchema = Type.Object({
 });
 
 const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-
   // Health endpoint - checks if service is alive
   fastify.get<{
     Reply: {
       status: 'ok';
       uptime: number;
       timestamp: string;
-    }
+    };
   }>(
     '/healthy',
     {
@@ -33,7 +32,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
         tags: ['Health'],
         summary: 'Health check endpoint',
-        description: 'Returns service health status'
+        description: 'Returns service health status',
       },
     },
     () => {
@@ -42,7 +41,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         uptime: process.uptime(),
         timestamp: new Date().toISOString(),
       };
-    }
+    },
   );
 
   // Readiness endpoint - checks if service is ready to accept traffic
@@ -50,7 +49,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Reply: {
       status: 'ready';
       timestamp: string;
-    }
+    };
   }>(
     '/ready',
     {
@@ -61,7 +60,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
         tags: ['Health'],
         summary: 'Readiness check endpoint',
-        description: 'Returns service readiness status'
+        description: 'Returns service readiness status',
       },
     },
     () => {
@@ -69,14 +68,14 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         status: 'ready',
         timestamp: new Date().toISOString(),
       };
-    }
+    },
   );
 
   fastify.get<{
     Reply: {
       status: 'alive';
       timestamp: string;
-    }
+    };
   }>(
     '/ping',
     {
@@ -90,7 +89,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
         tags: ['Health'],
         summary: 'Ping endpoint',
-        description: 'Simple alive check'
+        description: 'Simple alive check',
       },
     },
     () => {
@@ -98,7 +97,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         status: 'alive',
         timestamp: new Date().toISOString(),
       };
-    }
+    },
   );
 };
 

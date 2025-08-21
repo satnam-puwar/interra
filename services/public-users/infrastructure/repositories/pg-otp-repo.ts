@@ -6,12 +6,10 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructOtp(otpData: any): Otp {
-
   // Ensure all required values are properly defined
   if (otpData == null || typeof otpData !== 'object') {
     throw new Error('Invalid OTP data received from database');
   }
-
 
   // Handle both camelCase and snake_case field names (depending on what the database/ORM returns)
   const otpCode = otpData.otpCode ?? otpData.otp_code;
@@ -32,7 +30,6 @@ function reconstructOtp(otpData: any): Otp {
     throw new Error(`Missing expiresAt/expires_at in database result`);
   }
 
-
   return new Otp(
     {
       email: otpData.email,
@@ -45,9 +42,14 @@ function reconstructOtp(otpData: any): Otp {
       createdAt: new Date(createdAt ?? new Date()),
       updatedAt: new Date(updatedAt ?? new Date()),
       createdBy: new UUID(otpData.created_by ?? otpData.createdBy ?? otpData.id),
-      updatedBy: new UUID(otpData.updated_by ?? otpData.updatedBy ??
-      otpData.created_by ?? otpData.createdBy ?? otpData.id),
-    }
+      updatedBy: new UUID(
+        otpData.updated_by ??
+          otpData.updatedBy ??
+          otpData.created_by ??
+          otpData.createdBy ??
+          otpData.id,
+      ),
+    },
   );
 }
 
@@ -135,9 +137,6 @@ export class PgOtpRepository implements OtpRepository {
   }
 
   async deleteById(id: UUID): Promise<void> {
-    await this.db
-      .deleteFrom('public_users.otps')
-      .where('id', '=', id.attributes.value)
-      .execute();
+    await this.db.deleteFrom('public_users.otps').where('id', '=', id.attributes.value).execute();
   }
 }

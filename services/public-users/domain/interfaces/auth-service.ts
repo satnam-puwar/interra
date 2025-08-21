@@ -1,5 +1,3 @@
-
-
 // AuthResponse: Represents the response from  after authentication.
 export interface AuthResponse {
   accessToken: string; // Access token for authentication.

@@ -37,12 +37,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     delete createAttributes.phoneNumber;
   }
 
-  return User.create(
-    createAttributes,
-    [],
-    systemUserId,
-    systemUserId
-  );
+  return User.create(createAttributes, [], systemUserId, systemUserId);
 }
 
 // function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
@@ -64,25 +59,32 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
 //   );
 // }
 
-function createMockRole(
-  overrides: Partial<RoleAttributes> = {}
-): Role {
-  return Role.create({ // keeps invariants intact
-    name: 'Test Role',
-    moduleId,
-    isActive: true,
-    ...overrides,
-  }, systemUserId, systemUserId);
+function createMockRole(overrides: Partial<RoleAttributes> = {}): Role {
+  return Role.create(
+    {
+      // keeps invariants intact
+      name: 'Test Role',
+      moduleId,
+      isActive: true,
+      ...overrides,
+    },
+    systemUserId,
+    systemUserId,
+  );
 }
 
 function createMockGroup(overrides = {}): Group {
-  return Group.create({
-    name: 'Test Group',
-    description: 'Test Group Description',
-    tenantId,
-    isActive: true,
-    ...overrides,
-  }, systemUserId, systemUserId);
+  return Group.create(
+    {
+      name: 'Test Group',
+      description: 'Test Group Description',
+      tenantId,
+      isActive: true,
+      ...overrides,
+    },
+    systemUserId,
+    systemUserId,
+  );
 }
 
 describe('PgUserRepo', async () => {
@@ -105,7 +107,7 @@ describe('PgUserRepo', async () => {
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
       }),
-      plugins: [new CamelCasePlugin()]
+      plugins: [new CamelCasePlugin()],
     });
     userRepo = new PgUserRepo(db);
 
@@ -115,7 +117,8 @@ describe('PgUserRepo', async () => {
 
   async function setupTestData(): Promise<void> {
     // Create tenant
-    await db.insertInto('identity.tenants')
+    await db
+      .insertInto('identity.tenants')
       .values({
         id: tenantId.attributes.value,
         name: 'Test Tenant',
@@ -124,30 +127,32 @@ describe('PgUserRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value
+        updatedBy: systemUserId.attributes.value,
       })
       .execute();
 
     // Create module
-    await db.insertInto('identity.modules')
+    await db
+      .insertInto('identity.modules')
       .values({
         id: moduleId.attributes.value,
         name: 'Test Module',
         description: 'Test Module Description',
         isActive: true,
         createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value
+        updatedBy: systemUserId.attributes.value,
       })
       .execute();
 
     // Create tenant-module relationship
-    await db.insertInto('identity.tenant_modules')
+    await db
+      .insertInto('identity.tenant_modules')
       .values({
         tenantId: tenantId.attributes.value,
         moduleId: moduleId.attributes.value,
         isActive: true,
         createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value
+        updatedBy: systemUserId.attributes.value,
       })
       .execute();
   }
@@ -160,7 +165,9 @@ describe('PgUserRepo', async () => {
       expect(savedUser).toBeInstanceOf(User);
       expect(savedUser.attributes.email).toBe(user.attributes.email);
       expect(savedUser.attributes.username).toBe(user.attributes.username);
-      expect(savedUser.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
+      expect(savedUser.attributes.authId.attributes.value).toBe(
+        user.attributes.authId.attributes.value,
+      );
       expect(savedUser.attributes.firstName).toBe(user.attributes.firstName);
       expect(savedUser.attributes.lastName).toBe(user.attributes.lastName);
       expect(savedUser.attributes.isActive).toBe(true);
@@ -181,7 +188,8 @@ describe('PgUserRepo', async () => {
       const role2 = createMockRole({ name: 'User' });
 
       // Insert roles into database first
-      await db.insertInto('identity.roles')
+      await db
+        .insertInto('identity.roles')
         .values([
           {
             id: role1.id.attributes.value,
@@ -190,7 +198,7 @@ describe('PgUserRepo', async () => {
             moduleId: role1.attributes.moduleId.attributes.value,
             isActive: role1.attributes.isActive,
             createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value
+            updatedBy: systemUserId.attributes.value,
           },
           {
             id: role2.id.attributes.value,
@@ -199,8 +207,8 @@ describe('PgUserRepo', async () => {
             moduleId: role2.attributes.moduleId.attributes.value,
             isActive: role2.attributes.isActive,
             createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value
-          }
+            updatedBy: systemUserId.attributes.value,
+          },
         ])
         .execute();
 
@@ -220,7 +228,7 @@ describe('PgUserRepo', async () => {
       const user2 = createMockUser({
         authId: new UUID(),
         username: 'duplicateUser',
-        email: user1.attributes.email
+        email: user1.attributes.email,
       });
 
       await expect(userRepo.save(user2)).rejects.toThrow();
@@ -233,13 +241,11 @@ describe('PgUserRepo', async () => {
       const user2 = createMockUser({
         authId: new UUID(),
         email: 'different@example.com',
-        username: user1.attributes.username
+        username: user1.attributes.username,
       });
 
       await expect(userRepo.save(user2)).rejects.toThrow();
     });
-
-
 
     it('should update user with inactive status', async () => {
       const user = createMockUser();
@@ -257,16 +263,19 @@ describe('PgUserRepo', async () => {
       const role3 = createMockRole({ name: 'Role3' });
 
       // Insert roles into database
-      await db.insertInto('identity.roles')
-        .values([role1, role2, role3].map(role => ({
-          id: role.id.attributes.value,
-          name: role.attributes.name,
-          description: role.attributes.description,
-          moduleId: role.attributes.moduleId.attributes.value,
-          isActive: role.attributes.isActive,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
-        })))
+      await db
+        .insertInto('identity.roles')
+        .values(
+          [role1, role2, role3].map(role => ({
+            id: role.id.attributes.value,
+            name: role.attributes.name,
+            description: role.attributes.description,
+            moduleId: role.attributes.moduleId.attributes.value,
+            isActive: role.attributes.isActive,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })),
+        )
         .execute();
 
       // Create user with initial roles
@@ -295,7 +304,6 @@ describe('PgUserRepo', async () => {
       expect(foundUser?.attributes.email).toBe(user.attributes.email);
     });
 
-
     it('should return null when getting non-existent user', async () => {
       const nonExistentId = new UUID();
       const user = await userRepo.getById(nonExistentId);
@@ -314,8 +322,6 @@ describe('PgUserRepo', async () => {
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
-
-
     it('should return null when getting by non-existent email', async () => {
       const user = await userRepo.getByEmail('nonexistent@example.com');
       expect(user).toBeNull();
@@ -329,7 +335,9 @@ describe('PgUserRepo', async () => {
       const foundUser = await userRepo.getByAuthId(user.attributes.authId);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
+      expect(foundUser?.attributes.authId.attributes.value).toBe(
+        user.attributes.authId.attributes.value,
+      );
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
@@ -384,9 +392,11 @@ describe('PgUserRepo', async () => {
 
     it('should delete user roles when user is deleted', async () => {
       const role = createMockRole({
-        name: 'DeleteTestRole',});
+        name: 'DeleteTestRole',
+      });
 
-      await db.insertInto('identity.roles')
+      await db
+        .insertInto('identity.roles')
         .values({
           id: role.id.attributes.value,
           name: role.attributes.name,
@@ -394,7 +404,7 @@ describe('PgUserRepo', async () => {
           moduleId: role.attributes.moduleId.attributes.value,
           isActive: role.attributes.isActive,
           createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
+          updatedBy: systemUserId.attributes.value,
         })
         .execute();
 
@@ -422,8 +432,6 @@ describe('PgUserRepo', async () => {
     });
   });
 
-
-
   describe('edge cases and error handling', () => {
     it('should handle user with empty roles array', async () => {
       const user = createMockUser();
@@ -437,20 +445,18 @@ describe('PgUserRepo', async () => {
 
     it('should handle user with special characters in name', async () => {
       const user = createMockUser({
-        firstName: "José",
+        firstName: 'José',
         lastName: "O'Connor-Smith",
-        middleName: "María",
-        phoneNumber: "+1-555-123-4567"
+        middleName: 'María',
+        phoneNumber: '+1-555-123-4567',
       });
 
       const savedUser = await userRepo.save(user);
-      expect(savedUser.attributes.firstName).toBe("José");
+      expect(savedUser.attributes.firstName).toBe('José');
       expect(savedUser.attributes.lastName).toBe("O'Connor-Smith");
-      expect(savedUser.attributes.middleName).toBe("María");
-      expect(savedUser.attributes.phoneNumber).toBe("+1-555-123-4567");
+      expect(savedUser.attributes.middleName).toBe('María');
+      expect(savedUser.attributes.phoneNumber).toBe('+1-555-123-4567');
     });
-
-
   });
 
   describe('getUsers', () => {
@@ -466,16 +472,19 @@ describe('PgUserRepo', async () => {
       testRoles = [adminRole, userRole, managerRole];
 
       // Insert roles into database
-      await db.insertInto('identity.roles')
-        .values(testRoles.map(role => ({
-          id: role.id.attributes.value,
-          name: role.attributes.name,
-          description: role.attributes.description,
-          moduleId: role.attributes.moduleId.attributes.value,
-          isActive: role.attributes.isActive,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
-        })))
+      await db
+        .insertInto('identity.roles')
+        .values(
+          testRoles.map(role => ({
+            id: role.id.attributes.value,
+            name: role.attributes.name,
+            description: role.attributes.description,
+            moduleId: role.attributes.moduleId.attributes.value,
+            isActive: role.attributes.isActive,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })),
+        )
         .execute();
 
       // Create test groups
@@ -484,16 +493,19 @@ describe('PgUserRepo', async () => {
       testGroups = [adminsGroup, usersGroup];
 
       // Insert groups into database
-      await db.insertInto('identity.groups')
-        .values(testGroups.map(group => ({
-          id: group.id.attributes.value,
-          name: group.attributes.name,
-          description: group.attributes.description,
-          tenantId: group.attributes.tenantId.attributes.value,
-          isActive: group.attributes.isActive,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
-        })))
+      await db
+        .insertInto('identity.groups')
+        .values(
+          testGroups.map(group => ({
+            id: group.id.attributes.value,
+            name: group.attributes.name,
+            description: group.attributes.description,
+            tenantId: group.attributes.tenantId.attributes.value,
+            isActive: group.attributes.isActive,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })),
+        )
         .execute();
 
       // Create test users with different attributes
@@ -503,7 +515,7 @@ describe('PgUserRepo', async () => {
         lastName: 'User',
         email: 'active@example.com',
         phoneNumber: '+1111111111',
-        isActive: true
+        isActive: true,
       });
 
       const inactiveUser = createMockUser({
@@ -513,7 +525,7 @@ describe('PgUserRepo', async () => {
         lastName: 'User',
         email: 'inactive@example.com',
         phoneNumber: '+2222222222',
-        isActive: false
+        isActive: false,
       });
 
       const searchableUser = createMockUser({
@@ -523,7 +535,7 @@ describe('PgUserRepo', async () => {
         lastName: 'Searchable',
         email: 'john.searchable@example.com',
         phoneNumber: '+3333333333',
-        isActive: true
+        isActive: true,
       });
 
       testUsers = [activeUser, inactiveUser, searchableUser];
@@ -533,12 +545,15 @@ describe('PgUserRepo', async () => {
         const user = testUsers[i];
 
         // Assign different roles to different users
-        if (i === 0) { // activeUser gets Admin role
+        if (i === 0) {
+          // activeUser gets Admin role
           user.assignRoles([testRoles[0]]); // Admin
           user.setGroups([testGroups[0]]); // Admins group
-        } else if (i === 1) { // inactiveUser gets User role
+        } else if (i === 1) {
+          // inactiveUser gets User role
           user.assignRoles([testRoles[1]]); // User
-        } else if (i === 2) { // searchableUser gets Manager role
+        } else if (i === 2) {
+          // searchableUser gets Manager role
           user.assignRoles([testRoles[2]]); // Manager
           user.setGroups([testGroups[1]]); // Users group
         }
@@ -549,7 +564,7 @@ describe('PgUserRepo', async () => {
 
     it('should return user list with default pagination', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value
+        tenantId: tenantId.attributes.value,
       };
 
       const result = await userRepo.getUsers(query);
@@ -559,7 +574,7 @@ describe('PgUserRepo', async () => {
       expect(result.pagination).toEqual({
         total: 3,
         page: 1,
-        limit: 20
+        limit: 20,
       });
 
       // Check that users are sorted by username (default)
@@ -570,7 +585,7 @@ describe('PgUserRepo', async () => {
     it('should handle pagination parameters', async () => {
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        pagination: { page: 1, limit: 2 }
+        pagination: { page: 1, limit: 2 },
       };
 
       const result = await userRepo.getUsers(query);
@@ -579,13 +594,13 @@ describe('PgUserRepo', async () => {
       expect(result.pagination).toEqual({
         total: 3,
         page: 1,
-        limit: 2
+        limit: 2,
       });
 
       // Test second page
       const query2: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        pagination: { page: 2, limit: 2 }
+        pagination: { page: 2, limit: 2 },
       };
 
       const result2 = await userRepo.getUsers(query2);
@@ -594,7 +609,7 @@ describe('PgUserRepo', async () => {
       expect(result2.pagination).toEqual({
         total: 3,
         page: 2,
-        limit: 2
+        limit: 2,
       });
     });
 
@@ -602,7 +617,7 @@ describe('PgUserRepo', async () => {
       // Sort by firstName ascending
       const query1: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        sort: { field: 'firstName', direction: 'asc' }
+        sort: { field: 'firstName', direction: 'asc' },
       };
 
       const result1 = await userRepo.getUsers(query1);
@@ -612,7 +627,7 @@ describe('PgUserRepo', async () => {
       // Sort by firstName descending
       const query2: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        sort: { field: 'firstName', direction: 'desc' }
+        sort: { field: 'firstName', direction: 'desc' },
       };
 
       const result2 = await userRepo.getUsers(query2);
@@ -622,19 +637,23 @@ describe('PgUserRepo', async () => {
       // Sort by email
       const query3: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        sort: { field: 'email', direction: 'asc' }
+        sort: { field: 'email', direction: 'asc' },
       };
 
       const result3 = await userRepo.getUsers(query3);
       const emails = result3.users.map(u => u.email);
-      expect(emails).toEqual(['active@example.com', 'inactive@example.com', 'john.searchable@example.com']);
+      expect(emails).toEqual([
+        'active@example.com',
+        'inactive@example.com',
+        'john.searchable@example.com',
+      ]);
     });
 
     it('should filter by status', async () => {
       // Filter for active users only
       const activeQuery: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { status: ['active'] }
+        filters: { status: ['active'] },
       };
 
       const activeResult = await userRepo.getUsers(activeQuery);
@@ -644,7 +663,7 @@ describe('PgUserRepo', async () => {
       // Filter for inactive users
       const inactiveQuery: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { status: ['disabled'] }
+        filters: { status: ['disabled'] },
       };
 
       const inactiveResult = await userRepo.getUsers(inactiveQuery);
@@ -654,7 +673,7 @@ describe('PgUserRepo', async () => {
       // Filter for both active and inactive
       const bothQuery: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { status: ['active', 'disabled'] }
+        filters: { status: ['active', 'disabled'] },
       };
 
       const bothResult = await userRepo.getUsers(bothQuery);
@@ -666,7 +685,7 @@ describe('PgUserRepo', async () => {
 
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { roleIds: [adminRoleId] }
+        filters: { roleIds: [adminRoleId] },
       };
 
       const result = await userRepo.getUsers(query);
@@ -681,7 +700,7 @@ describe('PgUserRepo', async () => {
 
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { groupIds: [adminsGroupId] }
+        filters: { groupIds: [adminsGroupId] },
       };
 
       const result = await userRepo.getUsers(query);
@@ -697,7 +716,7 @@ describe('PgUserRepo', async () => {
 
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { roleIds: [adminRoleId, userRoleId] }
+        filters: { roleIds: [adminRoleId, userRoleId] },
       };
 
       const result = await userRepo.getUsers(query);
@@ -711,7 +730,7 @@ describe('PgUserRepo', async () => {
       // Search by first name
       const firstNameQuery: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { search: 'John' }
+        filters: { search: 'John' },
       };
 
       const firstNameResult = await userRepo.getUsers(firstNameQuery);
@@ -721,7 +740,7 @@ describe('PgUserRepo', async () => {
       // Search by username
       const usernameQuery: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { search: 'active' }
+        filters: { search: 'active' },
       };
 
       const usernameResult = await userRepo.getUsers(usernameQuery);
@@ -730,7 +749,7 @@ describe('PgUserRepo', async () => {
       // Search by email
       const emailQuery: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { search: 'searchable' }
+        filters: { search: 'searchable' },
       };
 
       const emailResult = await userRepo.getUsers(emailQuery);
@@ -740,7 +759,7 @@ describe('PgUserRepo', async () => {
       // Search by full name
       const fullNameQuery: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { search: 'John Searchable' }
+        filters: { search: 'John Searchable' },
       };
 
       const fullNameResult = await userRepo.getUsers(fullNameQuery);
@@ -752,7 +771,7 @@ describe('PgUserRepo', async () => {
     it('should handle case-insensitive search', async () => {
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { search: 'JOHN' } // uppercase
+        filters: { search: 'JOHN' }, // uppercase
       };
 
       const result = await userRepo.getUsers(query);
@@ -768,10 +787,10 @@ describe('PgUserRepo', async () => {
         filters: {
           status: ['active'],
           roleIds: [adminRoleId],
-          search: 'active'
+          search: 'active',
         },
         sort: { field: 'username', direction: 'asc' },
-        pagination: { page: 1, limit: 10 }
+        pagination: { page: 1, limit: 10 },
       };
 
       const result = await userRepo.getUsers(query);
@@ -785,7 +804,7 @@ describe('PgUserRepo', async () => {
     it('should return empty list when no users match filters', async () => {
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { search: 'nonexistent' }
+        filters: { search: 'nonexistent' },
       };
 
       const result = await userRepo.getUsers(query);
@@ -794,7 +813,7 @@ describe('PgUserRepo', async () => {
       expect(result.pagination).toEqual({
         total: 0,
         page: 1,
-        limit: 20
+        limit: 20,
       });
     });
 
@@ -802,7 +821,7 @@ describe('PgUserRepo', async () => {
       const differentTenantId = new UUID().attributes.value;
 
       const query: UserListQuery = {
-        tenantId: differentTenantId
+        tenantId: differentTenantId,
       };
 
       const result = await userRepo.getUsers(query);
@@ -818,7 +837,7 @@ describe('PgUserRepo', async () => {
 
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { roleIds: [adminRoleId] } // Filter by admin role instead
+        filters: { roleIds: [adminRoleId] }, // Filter by admin role instead
       };
 
       const result = await userRepo.getUsers(query);
@@ -831,7 +850,7 @@ describe('PgUserRepo', async () => {
         id: expect.any(String),
         name: 'Admin',
         description: null, // Role descriptions can be null
-        source: 'direct'
+        source: 'direct',
       });
     });
 
@@ -840,7 +859,7 @@ describe('PgUserRepo', async () => {
 
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { groupIds: [adminsGroupId] } // Filter by admins group instead
+        filters: { groupIds: [adminsGroupId] }, // Filter by admins group instead
       };
 
       const result = await userRepo.getUsers(query);
@@ -852,13 +871,13 @@ describe('PgUserRepo', async () => {
       expect(user.groups[0]).toEqual({
         id: expect.any(String),
         name: 'Admins',
-        description: expect.any(String)
+        description: expect.any(String),
       });
     });
 
     it('should map user status correctly', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value
+        tenantId: tenantId.attributes.value,
       };
 
       const result = await userRepo.getUsers(query);
@@ -873,7 +892,7 @@ describe('PgUserRepo', async () => {
     it('should handle zero results with correct pagination', async () => {
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        filters: { search: 'nonexistentuser123' }
+        filters: { search: 'nonexistentuser123' },
       };
 
       const result = await userRepo.getUsers(query);
@@ -882,7 +901,7 @@ describe('PgUserRepo', async () => {
       expect(result.pagination).toEqual({
         total: 0,
         page: 1,
-        limit: 20
+        limit: 20,
       });
     });
 
@@ -890,7 +909,7 @@ describe('PgUserRepo', async () => {
       // Test requesting page beyond available data
       const query: UserListQuery = {
         tenantId: tenantId.attributes.value,
-        pagination: { page: 10, limit: 20 }
+        pagination: { page: 10, limit: 20 },
       };
 
       const result = await userRepo.getUsers(query);

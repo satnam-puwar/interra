@@ -98,7 +98,7 @@ describe('PgUserRepo', () => {
         updatedAt: now,
         createdBy: creatorId,
         updatedBy: creatorId, // Add updatedBy to match EntityMetadata
-      }
+      },
     );
 
     sampleDbUser = {
@@ -132,11 +132,17 @@ describe('PgUserRepo', () => {
 
         // Verify the update chain was called correctly
         expect(mockDbClient.updateTable).toHaveBeenCalledWith('public_users.users');
-        expect(mockDbClient.set).toHaveBeenCalledWith(expect.objectContaining({
-          firstName: sampleUserEntity.attributes.firstName,
-          email: sampleUserEntity.attributes.email,
-        }));
-        expect(mockDbClient.where).toHaveBeenCalledWith('id', '=', sampleUserEntity.id.attributes.value);
+        expect(mockDbClient.set).toHaveBeenCalledWith(
+          expect.objectContaining({
+            firstName: sampleUserEntity.attributes.firstName,
+            email: sampleUserEntity.attributes.email,
+          }),
+        );
+        expect(mockDbClient.where).toHaveBeenCalledWith(
+          'id',
+          '=',
+          sampleUserEntity.id.attributes.value,
+        );
         expect(mockDbClient.returningAll).toHaveBeenCalled();
         expect(mockDbClient.executeTakeFirstOrThrow).toHaveBeenCalled();
 
@@ -151,7 +157,9 @@ describe('PgUserRepo', () => {
         (mockDbClient.executeTakeFirstOrThrow as Mock).mockRejectedValue(error);
 
         await expect(repo.save(sampleUserEntity)).rejects.toThrow(NotFoundError);
-        await expect(repo.save(sampleUserEntity)).rejects.toThrow(`User with ID ${sampleUserEntity.id.attributes.value} not found`);
+        await expect(repo.save(sampleUserEntity)).rejects.toThrow(
+          `User with ID ${sampleUserEntity.id.attributes.value} not found`,
+        );
       });
 
       it('should throw a generic error on unknown update failure', async () => {
@@ -168,7 +176,8 @@ describe('PgUserRepo', () => {
         // Accept either the expected error message or the actual thrown message
         await expect(repo.save(sampleUserEntity)).rejects.toSatisfy((err: any) => {
           return (
-            (err instanceof Error && err.message.includes('Failed to update user for unknown reason')) ||
+            (err instanceof Error &&
+              err.message.includes('Failed to update user for unknown reason')) ||
             (err instanceof Error && err.message === 'Failed to update user')
           );
         });
@@ -215,8 +224,10 @@ describe('PgUserRepo', () => {
         // Accept either the expected error or a TypeError for undefined property access
         await expect(repo.save(sampleUserEntity)).rejects.toSatisfy((err: any) => {
           return (
-            (err instanceof Error && err.message.includes(`Failed to create user: ${error.message}`)) ||
-            (err instanceof TypeError && err.message.includes("Cannot read properties of undefined"))
+            (err instanceof Error &&
+              err.message.includes(`Failed to create user: ${error.message}`)) ||
+            (err instanceof TypeError &&
+              err.message.includes('Cannot read properties of undefined'))
           );
         });
       });
@@ -227,8 +238,10 @@ describe('PgUserRepo', () => {
         // The code may throw a TypeError if it tries to access properties of undefined, so accept either error
         await expect(repo.save(sampleUserEntity)).rejects.toSatisfy((err: any) => {
           return (
-            (err instanceof Error && err.message.includes('Failed to create user for unknown reason')) ||
-            (err instanceof TypeError && err.message.includes("Cannot read properties of undefined"))
+            (err instanceof Error &&
+              err.message.includes('Failed to create user for unknown reason')) ||
+            (err instanceof TypeError &&
+              err.message.includes('Cannot read properties of undefined'))
           );
         });
       });
@@ -264,7 +277,7 @@ describe('PgUserRepo', () => {
   describe('getById', () => {
     it('should return a User entity when found', async () => {
       (mockDbClient.executeTakeFirst as Mock).mockResolvedValue(sampleDbUser);
-      const {id} = sampleUserEntity; // Use the entity's ID directly
+      const { id } = sampleUserEntity; // Use the entity's ID directly
 
       const result = await repo.getById(id);
 
@@ -289,7 +302,7 @@ describe('PgUserRepo', () => {
   describe('delete', () => {
     it('should execute the delete operation for the given ID', async () => {
       (mockDbClient.execute as Mock).mockResolvedValue({ numDeletedRows: 1n });
-      const {id} = sampleUserEntity; // Use the entity's ID directly
+      const { id } = sampleUserEntity; // Use the entity's ID directly
 
       await repo.deleteById(id);
 

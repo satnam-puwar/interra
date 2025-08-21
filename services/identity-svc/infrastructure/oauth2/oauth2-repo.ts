@@ -1,6 +1,13 @@
 import type { ExternalauthConfig } from './oauth2-config';
 import { getExternalauthConfig } from './oauth2-config';
-import type { IOauth2Repository, AuthUrlResponse, Oauth2Data, ExchangeCodeResponse, Oauth2CreatePayload, Oauth2CreateResponse } from '@domain/interfaces';
+import type {
+  IOauth2Repository,
+  AuthUrlResponse,
+  Oauth2Data,
+  ExchangeCodeResponse,
+  Oauth2CreatePayload,
+  Oauth2CreateResponse,
+} from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
 
@@ -13,17 +20,17 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async getAuthUrl(state: any): Promise<AuthUrlResponse> {
     try {
-
       const params = new URLSearchParams({
         client_id: this.config.clientId,
         redirect_uri: this.config.redirectUri ?? '',
         response_type: 'code',
         scope: 'openid email profile',
-        state: state
+        state: state,
       });
 
-      return Promise.resolve({ authUrl: `${this.config.baseUrl}/oauth2/authorize?${params.toString()}` });
-
+      return Promise.resolve({
+        authUrl: `${this.config.baseUrl}/oauth2/authorize?${params.toString()}`,
+      });
     } catch {
       throw new UnauthorizedError('Failed to retrieve authorization URL');
     }
@@ -39,16 +46,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
         redirect_uri: this.config.redirectUri ?? '',
       });
 
-      const response = await fetch(
-        `${this.config.baseUrl}/oauth2/token`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: body.toString(),
-        }
-      );
+      const response = await fetch(`${this.config.baseUrl}/oauth2/token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body.toString(),
+      });
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -61,7 +65,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         idToken: data.id_token,
         scope: data.scope,
         userId: data.userId,
-        tokenType: data.token_type
+        tokenType: data.token_type,
       };
     } catch {
       throw new UnauthorizedError('Failed to exchange code for tokens');
@@ -71,7 +75,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
   async decodeIdToken(idToken: any): Promise<Oauth2Data> {
     try {
-
       const decoded = jwt.decode(idToken) as Oauth2Data;
 
       if (!decoded?.sub) {
@@ -89,7 +92,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
       throw new UnauthorizedError('API key is not configured or is invalid');
     }
     try {
-
       const userData = {
         user: {
           email: payload.email,
@@ -108,7 +110,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
-          'Authorization': this.config.apiKey,
+          Authorization: this.config.apiKey,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(userData),
@@ -122,7 +124,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       return {
         authId: data.user.id,
-        email: payload.email
+        email: payload.email,
       };
     } catch {
       throw new UnauthorizedError('Failed to create external auth user');

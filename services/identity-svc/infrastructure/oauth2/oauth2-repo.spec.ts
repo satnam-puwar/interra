@@ -93,7 +93,7 @@ describe('ExternalAuthRepository', () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: expect.stringContaining('grant_type=authorization_code'),
-        })
+        }),
       );
       expect(result).toEqual({
         accessToken: 'test-access-token',
@@ -107,19 +107,19 @@ describe('ExternalAuthRepository', () => {
     it('should throw UnauthorizedError when fetch returns non-ok', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
 
-      await expect(repository.exchangeCodeForTokens('bad'))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens('bad'))
-        .rejects.toThrow('Failed to exchange code for tokens');
+      await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow(UnauthorizedError);
+      await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow(
+        'Failed to exchange code for tokens',
+      );
     });
 
     it('should throw UnauthorizedError when fetch throws', async () => {
       mockFetch.mockRejectedValue(new Error('Network error'));
 
-      await expect(repository.exchangeCodeForTokens('err'))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens('err'))
-        .rejects.toThrow('Failed to exchange code for tokens');
+      await expect(repository.exchangeCodeForTokens('err')).rejects.toThrow(UnauthorizedError);
+      await expect(repository.exchangeCodeForTokens('err')).rejects.toThrow(
+        'Failed to exchange code for tokens',
+      );
     });
   });
 
@@ -141,18 +141,16 @@ describe('ExternalAuthRepository', () => {
 
     it('should throw UnauthorizedError for missing sub claim', async () => {
       mockJwtDecode.mockReturnValue({ email: 'no-sub' });
-      await expect(repository.decodeIdToken('tok'))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.decodeIdToken('tok'))
-        .rejects.toThrow('Invalid ID token');
+      await expect(repository.decodeIdToken('tok')).rejects.toThrow(UnauthorizedError);
+      await expect(repository.decodeIdToken('tok')).rejects.toThrow('Invalid ID token');
     });
 
     it('should throw UnauthorizedError when decode throws', async () => {
-      mockJwtDecode.mockImplementation(() => { throw new Error('bad'); });
-      await expect(repository.decodeIdToken('tok'))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.decodeIdToken('tok'))
-        .rejects.toThrow('Invalid ID token');
+      mockJwtDecode.mockImplementation(() => {
+        throw new Error('bad');
+      });
+      await expect(repository.decodeIdToken('tok')).rejects.toThrow(UnauthorizedError);
+      await expect(repository.decodeIdToken('tok')).rejects.toThrow('Invalid ID token');
     });
   });
 
@@ -177,53 +175,53 @@ describe('ExternalAuthRepository', () => {
 
     it('should throw when API key invalid', async () => {
       mockConfig.apiKey = '   ';
-      await expect(repository.createAuthExternalUser(payload))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(payload))
-        .rejects.toThrow('API key is not configured or is invalid');
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(
+        'API key is not configured or is invalid',
+      );
     });
 
     it('should throw when fetch returns non-ok', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
-      await expect(repository.createAuthExternalUser(payload))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(payload))
-        .rejects.toThrow('Failed to create external auth user');
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(
+        'Failed to create external auth user',
+      );
     });
 
     it('should throw when fetch throws', async () => {
       mockFetch.mockRejectedValue(new Error('Network'));
-      await expect(repository.createAuthExternalUser(payload))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(payload))
-        .rejects.toThrow('Failed to create external auth user');
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(
+        'Failed to create external auth user',
+      );
     });
   });
 
   describe('error scenarios', () => {
     it('exchangeCodeForTokens should throw UnauthorizedError', async () => {
       mockFetch.mockRejectedValue(new Error('fail'));
-      await expect(repository.exchangeCodeForTokens('x'))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens('x'))
-        .rejects.toThrow('Failed to exchange code for tokens');
+      await expect(repository.exchangeCodeForTokens('x')).rejects.toThrow(UnauthorizedError);
+      await expect(repository.exchangeCodeForTokens('x')).rejects.toThrow(
+        'Failed to exchange code for tokens',
+      );
     });
 
     it('decodeIdToken should throw UnauthorizedError on decode error', async () => {
-      mockJwtDecode.mockImplementation(() => { throw new Error('bad'); });
-      await expect(repository.decodeIdToken('tok'))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.decodeIdToken('tok'))
-        .rejects.toThrow('Invalid ID token');
+      mockJwtDecode.mockImplementation(() => {
+        throw new Error('bad');
+      });
+      await expect(repository.decodeIdToken('tok')).rejects.toThrow(UnauthorizedError);
+      await expect(repository.decodeIdToken('tok')).rejects.toThrow('Invalid ID token');
     });
 
     it('createAuthExternalUser should throw UnauthorizedError on network error', async () => {
       mockFetch.mockRejectedValue(new Error('err'));
       const p: any = { email: 'a@b', password: 'pw', firstName: 'J', lastName: 'D' };
-      await expect(repository.createAuthExternalUser(p))
-        .rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(p))
-        .rejects.toThrow('Failed to create external auth user');
+      await expect(repository.createAuthExternalUser(p)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.createAuthExternalUser(p)).rejects.toThrow(
+        'Failed to create external auth user',
+      );
     });
   });
 });
