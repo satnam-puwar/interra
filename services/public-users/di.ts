@@ -20,7 +20,10 @@ import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
 import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
 import { NotificationSettingsService } from '@app/services/notification-settings';
 import { PgNotificationSettingsRepository } from '@infrastructure/repositories/pg-notification-settings-repo';
-import { INotificationSettingsService } from '@domain/interfaces/notification-settings-service';
+import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service';
+import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
+import { PushNotificationDeviceServiceImpl } from '@app/services/push-notification-device';
+import { PgPushNotificationDevicesRepository } from '@infrastructure/repositories/pg-push-notification-device-repo';
 
 
 // Define the DI container interface
@@ -35,6 +38,7 @@ export interface PublicUsersAPIDIContainer {
   registerUserUseCase: RegisterUserUseCase; // Use case for user registration
   cacheService: RedisCacheService; // For graceful shutdown
   notificationSettingsService: INotificationSettingsService;
+  pushNotificationDeviceService: IPushNotificationDeviceService;
 }
 
 // Create and configure the DI container
@@ -95,6 +99,9 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Initialize notification settings service
   const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
   const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
+  // Initialize push notification device service
+  const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
+  const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(pushNotificationDevicesRepo);
 
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -108,6 +115,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     registerUserUseCase, // Provide use case
     cacheService, // For graceful shutdown
     notificationSettingsService, // Provide notification settings service
+    pushNotificationDeviceService, // Provide push notification device service
   };
 }
 

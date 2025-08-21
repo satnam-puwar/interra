@@ -5,8 +5,6 @@ CREATE TABLE IF NOT EXISTS "public_users"."user_notification_settings" (
     user_id UUID NOT NULL REFERENCES "public_users"."users"(id) ON DELETE CASCADE,
     method_id UUID NOT NULL REFERENCES "public_users"."notification_methods"(id) ON DELETE CASCADE,
     trigger_id UUID NOT NULL REFERENCES "public_users"."notification_triggers"(id) ON DELETE CASCADE,
-    -- Device ID for push notifications, array of Strings for multiple devices, default can be NULL
-    device_ids TEXT[] DEFAULT NULL,
     
     -- Setting status
     enabled BOOLEAN NOT NULL DEFAULT true,

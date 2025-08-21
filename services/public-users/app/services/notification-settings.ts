@@ -1,8 +1,8 @@
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import { NotificationSetting } from '@domain/entities/notification-setting';
-import { INotificationSettingsService } from '@domain/interfaces/notification-settings-service';
-import { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo';
+import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service';
+import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo';
 
 export class NotificationSettingsService implements INotificationSettingsService {
   constructor(

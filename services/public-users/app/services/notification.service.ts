@@ -1,13 +1,14 @@
-import { FirebaseFCMService } from './firebase-fcm.service';
+import { FirebaseFCMService } from '@infrastructure/push-notification/firebase-fcm.service';
+import type { BatchResponse } from 'firebase-admin/messaging';
 
 export class NotificationService {
-  private fcmService: FirebaseFCMService;
+  private readonly fcmService: FirebaseFCMService;
 
   constructor() {
     this.fcmService = FirebaseFCMService.getInstance();
   }
 
-  async sendPushNotification(deviceToken: string) {
+  async sendPushNotification(deviceToken: string): Promise<string> {
     const message = {
       notification: {
         title: 'Test Notification',
@@ -22,7 +23,7 @@ export class NotificationService {
     return await this.fcmService.sendNotification(deviceToken, message);
   }
 
-  async sendBulkNotification(deviceTokens: string[]) {
+  async sendBulkNotification(deviceTokens: string[]): Promise<BatchResponse[]> {
     const message = {
       notification: {
         title: 'Bulk Notification',

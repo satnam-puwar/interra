@@ -1,5 +1,5 @@
-import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotificationSetting } from '../entities/notification-setting';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { NotificationSetting } from '../entities/notification-setting';
 
 export interface INotificationSettingsService {
   getUserNotificationSettings(userId: UUID): Promise<NotificationSetting[]>;

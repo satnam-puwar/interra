@@ -1,43 +1,34 @@
-import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
-import type { FastifyInstance } from 'fastify';
-import notificationSettingsRoutes from './notification-settings';
-import { buildFastifyWithMockDI } from '../tests/server-factory';
-import { UUID } from '@intterra/shared-domain/value-objects';
-vi.mock('@app/utils/getAuthenticatedOtpUser', () => ({
-  getAuthenticatedOtpUser: vi.fn().mockReturnValue({ userId: '550e8400-e29b-41d4-a716-446655440000' }),
-}));
+// push-notification-devices.spec.ts
+import { describe, it, beforeEach, afterEach, expect, vi } from "vitest";
+import type { FastifyInstance } from "fastify";
+import pushNotificationDevicesRoutes from "./notification-settings";
+import { buildFastifyWithMockDI } from "../tests/server-factory";
 
-
-describe('Notification Settings Routes', () => {
+describe("Push Notification Devices Routes", () => {
   let fastify: FastifyInstance;
-  let mockNotificationSettingsService: any;
+  let mockDeviceService: any;
 
-  const testUserId = '550e8400-e29b-41d4-a716-446655440000';
-  const testSettingId = '660e8400-e29b-41d4-a716-446655440000';
-
-  const sampleNotificationSetting = {
-    id: testSettingId,
-    userId: testUserId,
-    methodId: '770e8400-e29b-41d4-a716-446655440000',
-    triggerId: '880e8400-e29b-41d4-a716-446655440000',
-    enabled: true,
-    createdAt: '2024-03-14T12:00:00Z',
-    updatedAt: '2024-03-14T12:00:00Z'
+  const mockDevice = {
+    id: "uuid-device-1",
+    userId: "uuid-user-1",
+    deviceToken: "fcm-token-123",
+    platform: "android",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
 
   beforeEach(async () => {
-    mockNotificationSettingsService = {
-      getUserNotificationSettings: vi.fn(),
-      updateNotificationSetting: vi.fn(),
-      createNotificationSetting: vi.fn(),
-      deleteNotificationSetting: vi.fn()
+    mockDeviceService = {
+      registerDevice: vi.fn(),
+      getDevicesByUserId: vi.fn(),
+      deleteDevice: vi.fn(),
     };
 
     fastify = buildFastifyWithMockDI({
-      notificationSettingsService: mockNotificationSettingsService,
+      pushNotificationDeviceService: mockDeviceService,
     });
 
-    await fastify.register(notificationSettingsRoutes, {});
+    await fastify.register(pushNotificationDevicesRoutes, { prefix: "/api" });
     await fastify.ready();
   });
 
@@ -46,60 +37,50 @@ describe('Notification Settings Routes', () => {
     vi.clearAllMocks();
   });
 
-  describe('GET /settings/notifications', () => {
-    it('should successfully get user notification settings', async () => {
-      mockNotificationSettingsService.getUserNotificationSettings.mockResolvedValue([
-        sampleNotificationSetting,
-      ]);
+  describe("POST /api/push-notification-devices", () => {
+    it("should register a device successfully", async () => {
+      mockDeviceService.registerDevice.mockResolvedValue(mockDevice);
 
       const response = await fastify.inject({
-        method: 'GET',
-        url: '/api/settings/notifications',
-        headers: {
-          userPayload: JSON.stringify({ userId: testUserId }),
+        method: "POST",
+        url: "/api/push-notification-devices",
+        payload: {
+          userId: mockDevice.userId,
+          deviceToken: mockDevice.deviceToken,
+          platform: mockDevice.platform,
         },
       });
 
-      expect(response.statusCode).toBe(200);
-      expect(JSON.parse(response.body)).toEqual([
-        {
-          id: sampleNotificationSetting.id,
-          userId: sampleNotificationSetting.userId,
-          methodId: sampleNotificationSetting.methodId,
-          triggerId: sampleNotificationSetting.triggerId,
-          enabled: sampleNotificationSetting.enabled,
-          createdAt: sampleNotificationSetting.createdAt,
-          updatedAt: sampleNotificationSetting.updatedAt,
-        },
-      ]);
-      expect(
-        mockNotificationSettingsService.getUserNotificationSettings
-      ).toHaveBeenCalledWith(expect.any(UUID));
+      expect(response.statusCode).toBe(201);
+      expect(JSON.parse(response.body)).toEqual(mockDevice);
+      expect(mockDeviceService.registerDevice).toHaveBeenCalledWith({
+        userId: mockDevice.userId,
+        deviceToken: mockDevice.deviceToken,
+        platform: mockDevice.platform,
+      });
     });
 
-    it('should return 400 for invalid UUID in userPayload', async () => {
+    it("should return 400 if payload is invalid", async () => {
       const response = await fastify.inject({
-        method: 'GET',
-        url: '/api/settings/notifications',
-        headers: {
-          userPayload: JSON.stringify({ userId: 'invalid-uuid' }),
-        },
+        method: "POST",
+        url: "/api/push-notification-devices",
+        payload: { deviceToken: "" }, // missing userId + platform
       });
 
       expect(response.statusCode).toBe(400);
-      expect(JSON.parse(response.body).message).toContain('Validation error');
+      expect(JSON.parse(response.body).message).toBe("Validation error");
     });
 
-    it('should handle service errors with 500', async () => {
-      mockNotificationSettingsService.getUserNotificationSettings.mockRejectedValue(
-        new Error('Database error')
-      );
+    it("should return 500 if service throws", async () => {
+      mockDeviceService.registerDevice.mockRejectedValue(new Error("DB error"));
 
       const response = await fastify.inject({
-        method: 'GET',
-        url: '/api/settings/notifications',
-        headers: {
-          userPayload: JSON.stringify({ userId: testUserId }),
+        method: "POST",
+        url: "/api/push-notification-devices",
+        payload: {
+          userId: mockDevice.userId,
+          deviceToken: mockDevice.deviceToken,
+          platform: mockDevice.platform,
         },
       });
 
@@ -107,68 +88,74 @@ describe('Notification Settings Routes', () => {
     });
   });
 
-  describe('PATCH /settings/notifications', () => {
-    it('should successfully update a notification setting', async () => {
-      mockNotificationSettingsService.updateNotificationSetting.mockResolvedValue();
-
-      const payload = {
-        notificationSettingId: sampleNotificationSetting.id,
-        enabled: true,
-      };
+  describe("GET /api/push-notification-devices/:userId", () => {
+    it("should return devices for a user", async () => {
+      mockDeviceService.getDevicesByUserId.mockResolvedValue([mockDevice]);
 
       const response = await fastify.inject({
-        method: 'PATCH',
-        url: '/api/settings/notifications',
-        headers: {
-          userPayload: JSON.stringify({ userId: testUserId }),
-        },
-        payload,
+        method: "GET",
+        url: `/api/push-notification-devices/${mockDevice.userId}`,
       });
 
       expect(response.statusCode).toBe(200);
-      expect(JSON.parse(response.body)).toEqual({ success: true });
-      expect(mockNotificationSettingsService.updateNotificationSetting).toHaveBeenCalledWith(
-        expect.any(UUID),
-        payload.enabled
-      );
+      expect(JSON.parse(response.body)).toEqual([mockDevice]);
+      expect(mockDeviceService.getDevicesByUserId).toHaveBeenCalledWith(mockDevice.userId);
     });
 
-    it('should return 400 if notificationSettingId is not a valid UUID', async () => {
-      const payload = {
-        notificationSettingId: 'invalid-uuid',
-        enabled: true,
-      };
+    it("should return empty array if no devices", async () => {
+      mockDeviceService.getDevicesByUserId.mockResolvedValue([]);
 
       const response = await fastify.inject({
-        method: 'PATCH',
-        url: '/api/settings/notifications',
-        headers: {
-          userPayload: JSON.stringify({ userId: testUserId }),
-        },
-        payload,
+        method: "GET",
+        url: `/api/push-notification-devices/${mockDevice.userId}`,
       });
 
-      expect(response.statusCode).toBe(400);
-      expect(JSON.parse(response.body).message).toContain('Validation error');
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body)).toEqual([]);
     });
 
-    it('should return 500 if service throws an error', async () => {
-      mockNotificationSettingsService.updateNotificationSetting.mockRejectedValue(
-        new Error('Database error')
-      );
-
-      const payload = {
-        notificationSettingId: sampleNotificationSetting.id,
-        enabled: false,
-      };
+    it("should return 500 if service fails", async () => {
+      mockDeviceService.getDevicesByUserId.mockRejectedValue(new Error("DB error"));
 
       const response = await fastify.inject({
-        method: 'PATCH',
-        url: '/api/settings/notifications',
-        headers: {
-          userPayload: JSON.stringify({ userId: testUserId }),
-        },
-        payload,
+        method: "GET",
+        url: `/api/push-notification-devices/${mockDevice.userId}`,
+      });
+
+      expect(response.statusCode).toBe(500);
+    });
+  });
+
+  describe("DELETE /api/push-notification-devices/:id", () => {
+    it("should delete a device successfully", async () => {
+      mockDeviceService.deleteDevice.mockResolvedValue(true);
+
+      const response = await fastify.inject({
+        method: "DELETE",
+        url: `/api/push-notification-devices/${mockDevice.id}`,
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(mockDeviceService.deleteDevice).toHaveBeenCalledWith(mockDevice.id);
+    });
+
+    it("should return 404 if device not found", async () => {
+      mockDeviceService.deleteDevice.mockResolvedValue(false);
+
+      const response = await fastify.inject({
+        method: "DELETE",
+        url: `/api/push-notification-devices/${mockDevice.id}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it("should return 500 if service fails", async () => {
+      mockDeviceService.deleteDevice.mockRejectedValue(new Error("DB error"));
+
+      const response = await fastify.inject({
+        method: "DELETE",
+        url: `/api/push-notification-devices/${mockDevice.id}`,
       });
 
       expect(response.statusCode).toBe(500);

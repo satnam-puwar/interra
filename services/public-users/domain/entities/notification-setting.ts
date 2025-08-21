@@ -1,12 +1,13 @@
 import { Entity } from '@intterra/shared-domain/entities';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { PushNotificationDevice } from './push-notification-device';
 
 export interface NotificationSettingAttributes {
   userId: UUID;
   methodId: UUID;
   triggerId: UUID;
-  deviceIds?: string[] | null;
   enabled: boolean;
+  devices?: PushNotificationDevice[]; // relation
 }
 
 export class NotificationSetting extends Entity<NotificationSettingAttributes> {
@@ -21,16 +22,22 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
   get triggerId(): UUID {
     return this.attributes.triggerId;
   }
-  get deviceIds(): string[] {
-    return this.attributes.deviceIds || [];
-  }
 
   get enabled(): boolean {
     return this.attributes.enabled;
   }
 
+  get devices(): PushNotificationDevice[] {
+    return this.attributes.devices ?? [];
+  }
+
   toggleEnabled(): void {
     this.attributes.enabled = !this.attributes.enabled;
+  }
+
+  addDevice(device: PushNotificationDevice): void {
+    this.attributes.devices ??= [];
+    this.attributes.devices.push(device);
   }
 
   static create(
@@ -38,8 +45,8 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
       userId: UUID;
       methodId: UUID;
       triggerId: UUID;
-      deviceIds?: string[] | null;
       enabled?: boolean;
+      devices?: PushNotificationDevice[];
     },
     createdBy: UUID
   ): NotificationSetting {
@@ -48,12 +55,12 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
         userId: attributes.userId,
         methodId: attributes.methodId,
         triggerId: attributes.triggerId,
-        deviceIds: attributes.deviceIds || [],
         enabled: attributes.enabled ?? true,
+        devices: attributes.devices ?? [],
       },
       {
         createdBy,
-        updatedBy: createdBy
+        updatedBy: createdBy,
       }
     );
   }
