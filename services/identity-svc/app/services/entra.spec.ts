@@ -21,7 +21,7 @@ describe('EntraUserService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Reset process.env to a known state for each test
-    process.env = { ...mockEnv }; // Use a copy of the mock environment
+    process.env = { ...process.env, ...mockEnv }; // Use a copy of the mock environment
   });
 
   // --- Constructor Tests ---

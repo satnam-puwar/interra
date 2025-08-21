@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { transformUserToDTO } from '@app/dtos';
 import { NotFoundError, AlreadyExistsError } from '@intterra/errors';
@@ -94,20 +93,21 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       // #region Check Email exist in Entra
-      const isEntraEmailExist = await entraUserService.checkUserExists(payload.email);
-      if (!isEntraEmailExist.exists) {
+      const entraLookup = await entraUserService.checkUserExists(payload.email);
+      if (!entraLookup.exists) {
         throw new NotFoundError(`User with Email ${payload.email} not found in Microsoft Entra ID`);
       }
 
       // Proceed if Entra user exists and not in our DB
+      const authId = entraLookup.id != null && entraLookup.id !== '' ? entraLookup.id : '';
+
       const user = await userService.createUser({
         ...payload,
-        authId: new UUID().attributes.value,
+        authId,
         createdBy: userPayload.userId,
         updatedBy: userPayload.userId,
         isActive: true,
       });
-
       return reply.status(201).send(transformUserToDTO(user));
     },
   );

@@ -95,18 +95,22 @@ export class UserService implements IUserService {
     if (groups.length > 0) {
       user.setGroups(groups);
     }
-    const userSave = await this.userRepo.save(user);
-    if (userSave !== null) {
-      const emailPayload = {
+    const savedUser = await this.userRepo.save(user);
+
+    // Fire-and-forget email; failure shouldn’t block user creation
+    try {
+      await this.emailService.sendEmail({
         to: payload.email,
-        subject: 'Staff Registeration Success',
+        subject: 'Staff Registration Success',
         templateName: 'staff-registered',
-      };
-      await this.emailService.sendEmail(emailPayload);
+      });
+    } catch (err) {
+      // TODO: replace console.warn with structured logging/metrics
+
+      console.warn('Email dispatch failed after user creation:', err);
     }
 
-    // SAVE via repository
-    return userSave;
+    return savedUser;
   }
 
   async getUserById(id: string): Promise<User | null> {

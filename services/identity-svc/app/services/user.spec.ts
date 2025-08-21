@@ -153,8 +153,8 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
 // Add email service mock
 function mockEmailService(): MockedObject<IEmailService> {
   return {
-    sendEmail: vi.fn().mockResolvedValue(true),
-    getTemplateString: vi.fn().mockResolvedValue(true),
+    sendEmail: vi.fn().mockResolvedValue(undefined),
+    getTemplateString: vi.fn().mockResolvedValue('<html></html>'),
   };
 }
 
@@ -274,7 +274,7 @@ describe('UserService', () => {
       // Verify email was sent
       expect(emailService.sendEmail).toHaveBeenCalledWith({
         to: validPayload.email,
-        subject: 'Staff Registeration Success',
+        subject: 'Staff Registration Success',
         templateName: 'staff-registered',
       });
     });
@@ -329,7 +329,7 @@ describe('UserService', () => {
       // Verify email was sent
       expect(emailService.sendEmail).toHaveBeenCalledWith({
         to: payloadWithMultiple.email,
-        subject: 'Staff Registeration Success',
+        subject: 'Staff Registration Success',
         templateName: 'staff-registered',
       });
     });
@@ -353,7 +353,7 @@ describe('UserService', () => {
       // Verify email was sent
       expect(emailService.sendEmail).toHaveBeenCalledWith({
         to: payloadWithEmpty.email,
-        subject: 'Staff Registeration Success',
+        subject: 'Staff Registration Success',
         templateName: 'staff-registered',
       });
     });
