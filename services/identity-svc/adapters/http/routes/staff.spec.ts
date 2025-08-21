@@ -47,7 +47,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       updatedAt: new Date(),
       createdBy: new UUID(),
       updatedBy: new UUID(),
-    }
+    },
   );
 }
 
@@ -69,14 +69,14 @@ function generateAuthToken(userId: string): string {
       externalAuthUserId: value.attributes.value,
       iat: Math.floor(Date.now() / 1000),
     },
-    jwtSecret
+    jwtSecret,
   );
 }
 
 function buildFastifyWithUserService(
   userService: MockedObject<IUserService>,
   entraUserService: { checkUserExists: ReturnType<typeof vi.fn> },
-  userPayload: AppTokenPayload
+  userPayload: AppTokenPayload,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
   const mockExternalUserService: IOauth2Service = {
@@ -112,7 +112,7 @@ function buildFastifyWithUserService(
   };
 
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
-    checkUserByEmail: vi.fn()
+    checkUserByEmail: vi.fn(),
   };
   fastify.decorate('diContainer', {
     userService,
@@ -122,7 +122,7 @@ function buildFastifyWithUserService(
     groupService: mockGroupService,
     emailService: mockEmailService,
     entraUserService,
-    entraAuthRepo: mockEntraAuthRepo
+    entraAuthRepo: mockEntraAuthRepo,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -133,7 +133,7 @@ function buildFastifyWithUserService(
       groupService: mockGroupService,
       emailService: mockEmailService,
       entraUserService,
-      entraAuthRepo: mockEntraAuthRepo
+      entraAuthRepo: mockEntraAuthRepo,
     }),
   });
   fastify.decorateRequest('userPayload', {
@@ -149,7 +149,7 @@ describe('staff routes', () => {
   let entraUserService: { checkUserExists: ReturnType<typeof vi.fn> };
   let fastify: FastifyInstance;
 
-  beforeEach<CustomTestContext>(async (context) => {
+  beforeEach<CustomTestContext>(async context => {
     userService = {
       createUser: vi.fn(),
       getUserById: vi.fn(),
@@ -169,7 +169,9 @@ describe('staff routes', () => {
   });
 
   describe('POST /', () => {
-    it<CustomTestContext>('creates a user successfully when email not in DB and exists in Entra', async ({ userPayload }) => {
+    it<CustomTestContext>('creates a user successfully when email not in DB and exists in Entra', async ({
+      userPayload,
+    }) => {
       const mockUser = createMockUser();
       userService.getUserByEmail.mockResolvedValue(null);
       entraUserService.checkUserExists.mockResolvedValue({ exists: true });

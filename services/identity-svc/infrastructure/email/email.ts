@@ -11,8 +11,14 @@ export class EmailService implements IEmailService {
     const email = process.env.NODEMAILER_EMAIL;
     const password = process.env.NODEMAILER_PASSWORD;
 
-
-    if (service == null || service === '' || email == null || email === '' || password == null || password === '') {
+    if (
+      service == null ||
+      service === '' ||
+      email == null ||
+      email === '' ||
+      password == null ||
+      password === ''
+    ) {
       throw new Error('Nodemailer environment variables are not set.');
     }
 
@@ -26,7 +32,7 @@ export class EmailService implements IEmailService {
   }
 
   async sendEmail(payload: SendEmailPayload): Promise<void> {
-    const { to, subject, templateName} = payload;
+    const { to, subject, templateName } = payload;
     const html = await this.getTemplateString(templateName);
     const mailOptions = {
       from: process.env.NODEMAILER_EMAIL,
@@ -54,7 +60,7 @@ export class EmailService implements IEmailService {
     //     return fileContent;
     //   } catch (error) {
     // If file not found, return fallback
-    if (templateName === "staff-registered") {
+    if (templateName === 'staff-registered') {
       return `
         <!DOCTYPE html>
         <html>
@@ -79,9 +85,8 @@ export class EmailService implements IEmailService {
         </html>
       `;
     }
-    return "";
+    return '';
     // throw error; // rethrow if it's another type of error
     //   }
-
   }
 }

@@ -32,9 +32,7 @@ describe('EmailService', () => {
 
   it('should throw error if required env vars are missing', () => {
     delete process.env.NODEMAILER_SERVICE;
-    expect(() => new EmailService()).toThrowError(
-      'Nodemailer environment variables are not set.'
-    );
+    expect(() => new EmailService()).toThrowError('Nodemailer environment variables are not set.');
   });
 
   it('should create transporter with correct config', () => {
@@ -79,9 +77,7 @@ describe('EmailService', () => {
       templateName: 'staff-registered',
     };
 
-    await expect(service.sendEmail(payload)).rejects.toThrowError(
-      'Failed to send email.'
-    );
+    await expect(service.sendEmail(payload)).rejects.toThrowError('Failed to send email.');
   });
 
   it('should return HTML for "staff-registered" template', async () => {

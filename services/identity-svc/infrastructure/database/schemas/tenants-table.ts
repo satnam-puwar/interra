@@ -1,7 +1,6 @@
 import type { EntityTable } from './base-entity-table';
 import type { Generated } from 'kysely';
 
-
 export interface TenantsTable extends EntityTable {
   name: string;
   contactEmail: string;

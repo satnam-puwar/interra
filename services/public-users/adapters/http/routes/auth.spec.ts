@@ -24,7 +24,7 @@ describe('auth routes', () => {
     mockOtpService = {
       generateAndSendOtp: vi.fn().mockResolvedValue(undefined),
       verifyOtp: vi.fn().mockResolvedValue({
-        accessToken: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9'
+        accessToken: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9',
       }),
     };
 
@@ -32,7 +32,7 @@ describe('auth routes', () => {
       execute: vi.fn().mockResolvedValue({
         user: createMockUser(),
         requiresVerification: true,
-        message: 'User registered successfully'
+        message: 'User registered successfully',
       }),
     };
 
@@ -55,7 +55,7 @@ describe('auth routes', () => {
 
   describe('POST /auth/signup', () => {
     const validPayload = {
-      email: 'test@example.com'
+      email: 'test@example.com',
     };
 
     it('should register user successfully and return 201 with requiresVerification true', async () => {
@@ -64,7 +64,7 @@ describe('auth routes', () => {
       mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: true,
-        message: 'User registered successfully'
+        message: 'User registered successfully',
       });
 
       // Act
@@ -78,10 +78,10 @@ describe('auth routes', () => {
       expect(response.statusCode).toBe(201);
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual({
-        requiresVerification: true
+        requiresVerification: true,
       });
       expect(mockRegisterUserUseCase.execute).toHaveBeenCalledWith({
-        email: validPayload.email
+        email: validPayload.email,
       });
     });
 
@@ -122,7 +122,7 @@ describe('auth routes', () => {
       mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: true,
-        message: 'User registered successfully'
+        message: 'User registered successfully',
       });
 
       // Act
@@ -144,7 +144,7 @@ describe('auth routes', () => {
       mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: false, // Even if service returns false, route should override to true
-        message: 'User registered successfully'
+        message: 'User registered successfully',
       });
 
       // Act
@@ -166,7 +166,7 @@ describe('auth routes', () => {
       mockRegisterUserUseCase.execute.mockResolvedValue({
         user,
         requiresVerification: true,
-        message: 'User registered successfully'
+        message: 'User registered successfully',
       });
 
       // Act
@@ -181,20 +181,20 @@ describe('auth routes', () => {
       const responseBody = JSON.parse(response.body);
       // This implicitly tests the schema validation
       expect(responseBody).toMatchObject({
-        requiresVerification: expect.any(Boolean)
+        requiresVerification: expect.any(Boolean),
       });
     });
   });
   describe('POST /auth/signup/otp', () => {
     const validPayload = {
       email: 'test@example.com',
-      otp: '123456'
+      otp: '123456',
     };
 
     it('should verify OTP successfully and return 200 with access token', async () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
-        accessToken: 'valid-access-token'
+        accessToken: 'valid-access-token',
       });
 
       // Act
@@ -208,11 +208,11 @@ describe('auth routes', () => {
       expect(response.statusCode).toBe(200);
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual({
-        accessToken: 'valid-access-token'
+        accessToken: 'valid-access-token',
       });
       expect(mockOtpService.verifyOtp).toHaveBeenCalledWith({
         email: validPayload.email,
-        otpCode: validPayload.otp
+        otpCode: validPayload.otp,
       });
     });
 
@@ -223,7 +223,7 @@ describe('auth routes', () => {
         url: '/auth/signup/otp',
         payload: {
           email: 'test@example.com',
-          otp: '12345' // Invalid - must be exactly 6 digits
+          otp: '12345', // Invalid - must be exactly 6 digits
         },
       });
 
@@ -239,7 +239,7 @@ describe('auth routes', () => {
         url: '/auth/signup/otp',
         payload: {
           email: 'invalid-email',
-          otp: '123456'
+          otp: '123456',
         },
       });
 
@@ -251,7 +251,7 @@ describe('auth routes', () => {
     it('should return 400 when OTP verification fails (no access token)', async () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
-        accessToken: null
+        accessToken: null,
       });
 
       // Act
@@ -266,7 +266,7 @@ describe('auth routes', () => {
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual({
         message: 'Invalid or expired OTP',
-        success: false
+        success: false,
       });
     });
 
@@ -288,7 +288,7 @@ describe('auth routes', () => {
     it('should validate response against the success schema', async () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
-        accessToken: 'valid-access-token'
+        accessToken: 'valid-access-token',
       });
 
       // Act
@@ -308,7 +308,7 @@ describe('auth routes', () => {
     it('should validate response against the error schema', async () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
-        accessToken: null
+        accessToken: null,
       });
 
       // Act
@@ -323,7 +323,7 @@ describe('auth routes', () => {
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual({
         message: expect.any(String),
-        success: false
+        success: false,
       });
     });
   });
@@ -354,7 +354,7 @@ describe('auth routes', () => {
     });
 
     const validPayload = {
-      email: 'test@example.com'
+      email: 'test@example.com',
     };
 
     it('should include the exact success message in response', async () => {

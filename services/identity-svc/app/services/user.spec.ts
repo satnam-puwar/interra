@@ -4,12 +4,15 @@ import { UserService } from './user';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { Role, Group } from '@domain/entities';
-import type { IUserRepository, IGroupRepository, UserListData, UserListItems, IEmailService } from '@domain/interfaces';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type {
-  UserListQuery,
-  CreateUserPayload
-} from '@domain/interfaces/user-service';
+  IUserRepository,
+  IGroupRepository,
+  UserListData,
+  UserListItems,
+  IEmailService,
+} from '@domain/interfaces';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 
@@ -24,53 +27,55 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     username: 'johndoe',
     phoneNumber: '+1234567890',
     isActive: true,
-    ...overrides
+    ...overrides,
   };
 
-  return new User(
-    attributes,
-    {
-      id: new UUID(),
-      createdAt: new Date('2024-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID(),
-      updatedBy: new UUID()
-    }
-  );
+  return new User(attributes, {
+    id: new UUID(),
+    createdAt: new Date('2024-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+    createdBy: new UUID(),
+    updatedBy: new UUID(),
+  });
 }
 
 function createMockRole(overrides = {}): Role {
-  return new Role({
-    name: 'Admin',
-    description: 'Administrator role',
-    moduleId: new UUID(),
-    isActive: true,
-    ...overrides
-  }, {
-    id: new UUID(),
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    createdBy: new UUID(),
-    updatedBy: new UUID()
-  });
+  return new Role(
+    {
+      name: 'Admin',
+      description: 'Administrator role',
+      moduleId: new UUID(),
+      isActive: true,
+      ...overrides,
+    },
+    {
+      id: new UUID(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdBy: new UUID(),
+      updatedBy: new UUID(),
+    },
+  );
 }
 
 function createMockGroup(overrides = {}): Group {
-  return new Group({
-    name: 'Admins',
-    description: 'Administrator group',
-    tenantId: new UUID(),
-    isActive: true,
-    ...overrides
-  }, {
-    id: new UUID(),
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    createdBy: new UUID(),
-    updatedBy: new UUID()
-  });
+  return new Group(
+    {
+      name: 'Admins',
+      description: 'Administrator group',
+      tenantId: new UUID(),
+      isActive: true,
+      ...overrides,
+    },
+    {
+      id: new UUID(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdBy: new UUID(),
+      updatedBy: new UUID(),
+    },
+  );
 }
-
 
 // For repository interface (UserListData with UserListItems[])
 function createMockUserListData(
@@ -78,8 +83,8 @@ function createMockUserListData(
   pagination = {
     total: 1,
     page: 1,
-    limit: 20
-  }
+    limit: 20,
+  },
 ): UserListData {
   return { users, pagination };
 }
@@ -101,17 +106,17 @@ function createMockUserListItemsForRepo(overrides: Partial<UserListItems> = {}):
         id: new UUID().attributes.value,
         name: 'Admin',
         description: 'Administrator role',
-        source: 'direct'
-      }
+        source: 'direct',
+      },
     ],
     groups: [
       {
         id: new UUID().attributes.value,
         name: 'Admins',
-        description: 'Administrator group'
-      }
+        description: 'Administrator group',
+      },
     ],
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -123,7 +128,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
     delete: vi.fn(),
-    getUsers: vi.fn()
+    getUsers: vi.fn(),
   };
 }
 
@@ -131,7 +136,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
   return {
     getById: vi.fn(),
     getByName: vi.fn(),
-    getRolesByNames: vi.fn()
+    getRolesByNames: vi.fn(),
   };
 }
 
@@ -140,7 +145,7 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     save: vi.fn(),
     getById: vi.fn(),
     getByName: vi.fn(),
-    getByTenantId: vi.fn()
+    getByTenantId: vi.fn(),
   };
 }
 
@@ -246,7 +251,7 @@ describe('UserService', () => {
       createdBy: new UUID().attributes.value,
       updatedBy: new UUID().attributes.value,
       roleIds: [new UUID().attributes.value],
-      groupIds: [new UUID().attributes.value]
+      groupIds: [new UUID().attributes.value],
     };
 
     it('should create user with roles and groups successfully', async () => {
@@ -268,17 +273,15 @@ describe('UserService', () => {
       // Verify email was sent
       expect(emailService.sendEmail).toHaveBeenCalledWith({
         to: validPayload.email,
-        subject: "Staff Registeration Success",
-        templateName: "staff-registered"
+        subject: 'Staff Registeration Success',
+        templateName: 'staff-registered',
       });
     });
 
     it('should throw NotFoundError when role not found', async () => {
       roleRepo.getById.mockResolvedValue(null);
 
-      await expect(service.createUser(validPayload))
-        .rejects
-        .toThrow(NotFoundError);
+      await expect(service.createUser(validPayload)).rejects.toThrow(NotFoundError);
 
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
@@ -292,9 +295,7 @@ describe('UserService', () => {
       roleRepo.getById.mockResolvedValue(mockRole);
       groupRepo.getById.mockResolvedValue(null);
 
-      await expect(service.createUser(validPayload))
-        .rejects
-        .toThrow(NotFoundError);
+      await expect(service.createUser(validPayload)).rejects.toThrow(NotFoundError);
 
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
@@ -305,7 +306,7 @@ describe('UserService', () => {
       const payloadWithMultiple = {
         ...validPayload,
         roleIds: [new UUID().attributes.value, new UUID().attributes.value],
-        groupIds: [new UUID().attributes.value, new UUID().attributes.value]
+        groupIds: [new UUID().attributes.value, new UUID().attributes.value],
       };
 
       const mockRole1 = createMockRole({ name: 'Admin' });
@@ -314,12 +315,8 @@ describe('UserService', () => {
       const mockGroup2 = createMockGroup({ name: 'Users' });
       const mockUser = createMockUser();
 
-      roleRepo.getById
-        .mockResolvedValueOnce(mockRole1)
-        .mockResolvedValueOnce(mockRole2);
-      groupRepo.getById
-        .mockResolvedValueOnce(mockGroup1)
-        .mockResolvedValueOnce(mockGroup2);
+      roleRepo.getById.mockResolvedValueOnce(mockRole1).mockResolvedValueOnce(mockRole2);
+      groupRepo.getById.mockResolvedValueOnce(mockGroup1).mockResolvedValueOnce(mockGroup2);
       userRepo.save.mockResolvedValue(mockUser);
 
       const result = await service.createUser(payloadWithMultiple);
@@ -331,8 +328,8 @@ describe('UserService', () => {
       // Verify email was sent
       expect(emailService.sendEmail).toHaveBeenCalledWith({
         to: payloadWithMultiple.email,
-        subject: "Staff Registeration Success",
-        templateName: "staff-registered"
+        subject: 'Staff Registeration Success',
+        templateName: 'staff-registered',
       });
     });
 
@@ -340,7 +337,7 @@ describe('UserService', () => {
       const payloadWithEmpty = {
         ...validPayload,
         roleIds: [],
-        groupIds: []
+        groupIds: [],
       };
       const mockUser = createMockUser();
 
@@ -355,24 +352,22 @@ describe('UserService', () => {
       // Verify email was sent
       expect(emailService.sendEmail).toHaveBeenCalledWith({
         to: payloadWithEmpty.email,
-        subject: "Staff Registeration Success",
-        templateName: "staff-registered"
+        subject: 'Staff Registeration Success',
+        templateName: 'staff-registered',
       });
     });
 
     it('should include missing role IDs in error message', async () => {
       const payloadWithMultipleRoles = {
         ...validPayload,
-        roleIds: [new UUID().attributes.value, new UUID().attributes.value]
+        roleIds: [new UUID().attributes.value, new UUID().attributes.value],
       };
 
-      roleRepo.getById
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null);
+      roleRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
 
-      await expect(service.createUser(payloadWithMultipleRoles))
-        .rejects
-        .toThrow(`Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`);
+      await expect(service.createUser(payloadWithMultipleRoles)).rejects.toThrow(
+        `Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`,
+      );
 
       expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
@@ -381,17 +376,15 @@ describe('UserService', () => {
       const mockRole = createMockRole();
       const payloadWithMultipleGroups = {
         ...validPayload,
-        groupIds: [new UUID().attributes.value, new UUID().attributes.value]
+        groupIds: [new UUID().attributes.value, new UUID().attributes.value],
       };
 
       roleRepo.getById.mockResolvedValue(mockRole);
-      groupRepo.getById
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null);
+      groupRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
 
-      await expect(service.createUser(payloadWithMultipleGroups))
-        .rejects
-        .toThrow(`Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`);
+      await expect(service.createUser(payloadWithMultipleGroups)).rejects.toThrow(
+        `Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`,
+      );
 
       expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
@@ -417,7 +410,7 @@ describe('UserService', () => {
 
       const query: UserListQuery = {
         tenantId,
-        pagination: { page: 0, limit: 0 }
+        pagination: { page: 0, limit: 0 },
       };
 
       const result = await service.getUsers(query);
@@ -433,7 +426,7 @@ describe('UserService', () => {
 
       const query: UserListQuery = {
         tenantId,
-        pagination: { page: 1, limit: 150 }
+        pagination: { page: 1, limit: 150 },
       };
 
       const result = await service.getUsers(query);
@@ -452,8 +445,8 @@ describe('UserService', () => {
           status: ['active', 'disabled'],
           roleIds: [new UUID().attributes.value],
           groupIds: [new UUID().attributes.value],
-          search: 'john'
-        }
+          search: 'john',
+        },
       };
 
       const result = await service.getUsers(query);
@@ -468,7 +461,7 @@ describe('UserService', () => {
 
       const query: UserListQuery = {
         tenantId,
-        sort: { field: 'lastName', direction: 'desc' }
+        sort: { field: 'lastName', direction: 'desc' },
       };
 
       const result = await service.getUsers(query);
@@ -480,12 +473,10 @@ describe('UserService', () => {
     it('should validate role IDs format', async () => {
       const query: UserListQuery = {
         tenantId,
-        filters: { roleIds: ['invalid-uuid'] }
+        filters: { roleIds: ['invalid-uuid'] },
       };
 
-      await expect(service.getUsers(query))
-        .rejects
-        .toThrow('Invalid role IDs: invalid-uuid');
+      await expect(service.getUsers(query)).rejects.toThrow('Invalid role IDs: invalid-uuid');
 
       expect(userRepo.getUsers).not.toHaveBeenCalled();
     });
@@ -493,12 +484,10 @@ describe('UserService', () => {
     it('should validate group IDs format', async () => {
       const query: UserListQuery = {
         tenantId,
-        filters: { groupIds: ['invalid-uuid'] }
+        filters: { groupIds: ['invalid-uuid'] },
       };
 
-      await expect(service.getUsers(query))
-        .rejects
-        .toThrow('Invalid group IDs: invalid-uuid');
+      await expect(service.getUsers(query)).rejects.toThrow('Invalid group IDs: invalid-uuid');
 
       expect(userRepo.getUsers).not.toHaveBeenCalled();
     });
@@ -506,12 +495,12 @@ describe('UserService', () => {
     it('should handle multiple invalid UUIDs', async () => {
       const query: UserListQuery = {
         tenantId,
-        filters: { roleIds: ['invalid-uuid-1', 'invalid-uuid-2'] }
+        filters: { roleIds: ['invalid-uuid-1', 'invalid-uuid-2'] },
       };
 
-      await expect(service.getUsers(query))
-        .rejects
-        .toThrow('Invalid role IDs: invalid-uuid-1, invalid-uuid-2');
+      await expect(service.getUsers(query)).rejects.toThrow(
+        'Invalid role IDs: invalid-uuid-1, invalid-uuid-2',
+      );
     });
 
     it('should pass valid UUIDs through validation', async () => {
@@ -525,8 +514,8 @@ describe('UserService', () => {
         tenantId,
         filters: {
           roleIds: [validRoleId],
-          groupIds: [validGroupId]
-        }
+          groupIds: [validGroupId],
+        },
       };
 
       const result = await service.getUsers(query);
@@ -543,8 +532,8 @@ describe('UserService', () => {
         tenantId,
         filters: {
           roleIds: [],
-          groupIds: []
-        }
+          groupIds: [],
+        },
       };
 
       const result = await service.getUsers(query);
@@ -558,16 +547,11 @@ describe('UserService', () => {
 
       const query: UserListQuery = { tenantId };
 
-      await expect(service.getUsers(query))
-        .rejects
-        .toThrow('Database connection failed');
+      await expect(service.getUsers(query)).rejects.toThrow('Database connection failed');
     });
 
     it('should return empty list when no users found', async () => {
-      const mockResponse = createMockUserListData(
-        [],
-        { total: 0, page: 1, limit: 20 }
-      );
+      const mockResponse = createMockUserListData([], { total: 0, page: 1, limit: 20 });
       userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = { tenantId };
@@ -591,8 +575,8 @@ describe('UserService', () => {
           status: ['active'],
           roleIds: [new UUID().attributes.value],
           groupIds: [new UUID().attributes.value],
-          search: 'doe'
-        }
+          search: 'doe',
+        },
       };
 
       const result = await service.getUsers(query);
@@ -607,7 +591,7 @@ describe('UserService', () => {
 
       const originalQuery: UserListQuery = {
         tenantId,
-        pagination: { page: 5, limit: 50 }
+        pagination: { page: 5, limit: 50 },
       };
 
       // Make a copy to compare later
@@ -623,7 +607,7 @@ describe('UserService', () => {
       userRepo.getUsers.mockResolvedValue(mockResponse);
 
       const query: UserListQuery = {
-        tenantId
+        tenantId,
         // pagination is omitted, which is allowed
       };
 

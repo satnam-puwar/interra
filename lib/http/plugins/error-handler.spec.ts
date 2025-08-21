@@ -6,7 +6,7 @@ import {
   ForbiddenError,
   ConfigurationError,
   UniqueConstraintViolationError,
-  BadValueError
+  BadValueError,
 } from '@intterra/errors';
 import type { FastifyError } from 'fastify';
 
@@ -32,7 +32,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 404,
         error: 'NotFoundError',
         message: 'User not found',
-      })
+      }),
     );
   });
 
@@ -50,12 +50,17 @@ describe('errorHandlerPlugin', () => {
         error: 'Bad Request',
         message: 'Validation error',
         details: error.validation,
-      })
+      }),
     );
   });
 
   it('should handle Fastify errors with statusCode', () => {
-    const error: any = { statusCode: 401, name: 'UnauthorizedError', message: 'No token', log: vi.fn() };
+    const error: any = {
+      statusCode: 401,
+      name: 'UnauthorizedError',
+      message: 'No token',
+      log: vi.fn(),
+    };
     const request: any = { log: { error: vi.fn() } };
     const reply = mockReply();
 
@@ -67,7 +72,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 401,
         error: 'UnauthorizedError',
         message: 'No token',
-      })
+      }),
     );
   });
 
@@ -84,7 +89,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 500,
         error: 'Internal Server Error',
         message: expect.stringContaining('Something went wrong'),
-      })
+      }),
     );
   });
 
@@ -101,7 +106,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 401,
         error: 'Unauthorized',
         message: 'Authentication required',
-      })
+      }),
     );
   });
 
@@ -118,7 +123,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 401,
         error: 'Unauthorized',
         message: 'Authentication required',
-      })
+      }),
     );
   });
 
@@ -135,7 +140,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 403,
         error: 'Forbidden',
         message: 'Access denied to this resource',
-      })
+      }),
     );
   });
 
@@ -152,7 +157,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 403,
         error: 'Forbidden',
         message: 'Access denied',
-      })
+      }),
     );
   });
 
@@ -169,7 +174,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 409,
         error: 'Conflict',
         message: 'Email already exists',
-      })
+      }),
     );
   });
 
@@ -186,7 +191,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 409,
         error: 'Conflict',
         message: 'Resource already exists',
-      })
+      }),
     );
   });
 
@@ -206,7 +211,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 500,
         error: 'Internal Server Error',
         message: 'Service configuration error',
-      })
+      }),
     );
 
     process.env['NODE-ENV'] = originalEnv;
@@ -228,7 +233,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 500,
         error: 'Internal Server Error',
         message: 'Database connection failed',
-      })
+      }),
     );
 
     process.env['NODE-ENV'] = originalEnv;
@@ -250,7 +255,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 500,
         error: 'Internal Server Error',
         message: 'Configuration error occurred',
-      })
+      }),
     );
 
     process.env['NODE-ENV'] = originalEnv;
@@ -269,7 +274,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 400,
         error: 'Bad Request',
         message: 'Invalid value provided',
-      })
+      }),
     );
   });
 
@@ -286,7 +291,7 @@ describe('errorHandlerPlugin', () => {
         statusCode: 400,
         error: 'Bad Request',
         message: 'Invalid value provided',
-      })
+      }),
     );
   });
 });

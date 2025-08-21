@@ -32,11 +32,9 @@ describe('RedisTokenStore', () => {
 
       await tokenStore.storeAccessToken(token, userEmail, ttlSeconds);
 
-      expect(mockCacheService.set).toHaveBeenCalledWith(
-        `accessToken:${token}`,
-        userEmail,
-        { EX: ttlSeconds }
-      );
+      expect(mockCacheService.set).toHaveBeenCalledWith(`accessToken:${token}`, userEmail, {
+        EX: ttlSeconds,
+      });
     });
 
     it('should handle different TTL values', async () => {
@@ -46,11 +44,9 @@ describe('RedisTokenStore', () => {
 
       await tokenStore.storeAccessToken(token, userEmail, ttlSeconds);
 
-      expect(mockCacheService.set).toHaveBeenCalledWith(
-        `accessToken:${token}`,
-        userEmail,
-        { EX: ttlSeconds }
-      );
+      expect(mockCacheService.set).toHaveBeenCalledWith(`accessToken:${token}`, userEmail, {
+        EX: ttlSeconds,
+      });
     });
   });
 
@@ -62,11 +58,9 @@ describe('RedisTokenStore', () => {
 
       await tokenStore.storeRefreshToken(token, userId, ttlSeconds);
 
-      expect(mockCacheService.set).toHaveBeenCalledWith(
-        `refreshToken:${token}`,
-        userId,
-        { EX: ttlSeconds }
-      );
+      expect(mockCacheService.set).toHaveBeenCalledWith(`refreshToken:${token}`, userId, {
+        EX: ttlSeconds,
+      });
     });
 
     it('should handle long refresh token TTL', async () => {
@@ -76,11 +70,9 @@ describe('RedisTokenStore', () => {
 
       await tokenStore.storeRefreshToken(token, userId, ttlSeconds);
 
-      expect(mockCacheService.set).toHaveBeenCalledWith(
-        `refreshToken:${token}`,
-        userId,
-        { EX: ttlSeconds }
-      );
+      expect(mockCacheService.set).toHaveBeenCalledWith(`refreshToken:${token}`, userId, {
+        EX: ttlSeconds,
+      });
     });
   });
 

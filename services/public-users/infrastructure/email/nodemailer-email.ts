@@ -10,7 +10,14 @@ export class NodemailerEmailService implements IEmailService {
     const email = process.env['NODEMAILER-EMAIL'];
     const password = process.env['NODEMAILER-PASSWORD'];
 
-    if (service == null || service === '' || email == null || email === '' || password == null || password === '') {
+    if (
+      service == null ||
+      service === '' ||
+      email == null ||
+      email === '' ||
+      password == null ||
+      password === ''
+    ) {
       throw new Error('Nodemailer environment variables are not set.');
     }
 

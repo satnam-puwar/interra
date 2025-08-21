@@ -9,7 +9,6 @@ export interface TenantAttributes {
   isActive: boolean;
 }
 
-
 export class Tenant extends Entity<TenantAttributes> {
   // Static factory method for creating new tenants
   static create(
@@ -21,7 +20,7 @@ export class Tenant extends Entity<TenantAttributes> {
       isActive?: boolean;
     },
     createdBy: UUID,
-    updatedBy: UUID
+    updatedBy: UUID,
   ): Tenant {
     // Domain validation logic here
     if (!attributes.contactEmail.includes('@')) {
@@ -42,8 +41,8 @@ export class Tenant extends Entity<TenantAttributes> {
       },
       {
         createdBy,
-        updatedBy
-      }
+        updatedBy,
+      },
     );
 
     // Initialize metadata for newly created entity
@@ -70,7 +69,7 @@ export class Tenant extends Entity<TenantAttributes> {
     contactEmail: string,
     contactNumber: string | null,
     address: string | null,
-    actorId: UUID
+    actorId: UUID,
   ): void {
     this.attributes.contactEmail = contactEmail;
     this.attributes.contactNumber = contactNumber;

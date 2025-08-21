@@ -3,7 +3,13 @@ import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import * as bcrypt from 'bcryptjs';
 import { UserService } from './user';
 import type { User } from '@domain/entities';
-import type { IUserRepository, CreateUserPayload, LoginPayload, Tokens, TokenStore } from '@domain/interfaces';
+import type {
+  IUserRepository,
+  CreateUserPayload,
+  LoginPayload,
+  Tokens,
+  TokenStore,
+} from '@domain/interfaces';
 import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
 
 // Mock bcrypt
@@ -92,9 +98,11 @@ describe('UserService', () => {
 
       expect(result.user).toEqual(mockUser);
       expect(result.requiresVerification).toBe(true);
-      expect(userRepo.save).toHaveBeenCalledWith(expect.objectContaining({
-        email: payload.email.toLowerCase(),
-      }));
+      expect(userRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: payload.email.toLowerCase(),
+        }),
+      );
     });
 
     it('should return existing user if email already registered', async () => {
@@ -144,7 +152,7 @@ describe('UserService', () => {
       expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
         mockTokens.accessToken,
         mockUser.email,
-        60 * 15
+        60 * 15,
       );
     });
 

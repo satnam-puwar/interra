@@ -4,7 +4,14 @@ import type { User } from '@domain/entities/user';
 
 export type StaffStatus = 'active' | 'suspended' | 'disabled';
 export type SortDirection = 'asc' | 'desc';
-export type StaffSortField = 'username' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'createdAt' | 'isActive';
+export type StaffSortField =
+  | 'username'
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'phoneNumber'
+  | 'createdAt'
+  | 'isActive';
 
 export interface StaffListFilters {
   status?: StaffStatus[];
@@ -84,7 +91,9 @@ export interface CreateStaffPayload {
   groupIds?: string[];
 }
 
-export type UpdateStaffPayload = Partial<Omit<CreateStaffPayload, 'authId' | 'email' | 'username' | 'tenantId'>>;
+export type UpdateStaffPayload = Partial<
+  Omit<CreateStaffPayload, 'authId' | 'email' | 'username' | 'tenantId'>
+>;
 
 export interface IStaffService {
   createStaff(payload: CreateStaffPayload): Promise<User>;

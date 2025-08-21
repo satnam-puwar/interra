@@ -6,7 +6,6 @@ import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '
 import { transformUserToDTO } from '@app/dtos';
 import { NotFoundError, AlreadyExistsError } from '@intterra/errors';
 
-
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
   firstName: Type.String(),
@@ -59,9 +58,8 @@ const baseUserSchema = createEntitySchema(userAttributes);
 const userSchema = Type.Object({
   ...baseUserSchema.properties,
   roles: Type.Array(roleSchema),
-  groups: Type.Array(groupSchema)
+  groups: Type.Array(groupSchema),
 });
-
 
 //*****************************Routes start from here************ */
 const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -72,46 +70,47 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.post<{
     Body: Static<typeof createUserSchema>;
     Reply: Static<typeof userSchema>;
-  }>('/', {
-    schema: {
-      body: createUserSchema,
-      response: {
-        201: userSchema,
-        400: errorResponseSchemas[400],
-        404: errorResponseSchemas[404],
-        409: errorResponseSchemas[409]
+  }>(
+    '/',
+    {
+      schema: {
+        body: createUserSchema,
+        response: {
+          201: userSchema,
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
       },
     },
-  }, async (req, reply) => {
-    const payload = req.body;
-    const userPayload = getAuthenticatedUser(req);
+    async (req, reply) => {
+      const payload = req.body;
+      const userPayload = getAuthenticatedUser(req);
 
-    // #region Check Email exist in DB
-    const isEmailExist = await userService.getUserByEmail(payload.email);
-    if (isEmailExist !== null) {
-      throw new AlreadyExistsError(`Staff with Email ${payload.email} already exists`);
-    }
+      // #region Check Email exist in DB
+      const isEmailExist = await userService.getUserByEmail(payload.email);
+      if (isEmailExist !== null) {
+        throw new AlreadyExistsError(`Staff with Email ${payload.email} already exists`);
+      }
 
-    // #region Check Email exist in Entra
-    const isEntraEmailExist = await entraUserService.checkUserExists(payload.email);
-    if (!isEntraEmailExist.exists) {
-      throw new NotFoundError(`User with Email ${payload.email} not found in Microsoft Entra ID`);
-    }
+      // #region Check Email exist in Entra
+      const isEntraEmailExist = await entraUserService.checkUserExists(payload.email);
+      if (!isEntraEmailExist.exists) {
+        throw new NotFoundError(`User with Email ${payload.email} not found in Microsoft Entra ID`);
+      }
 
-    // Proceed if Entra user exists and not in our DB
-    const user = await userService.createUser({
-      ...payload,
-      authId: new UUID().attributes.value,
-      createdBy: userPayload.userId,
-      updatedBy: userPayload.userId,
-      isActive: true
-    });
+      // Proceed if Entra user exists and not in our DB
+      const user = await userService.createUser({
+        ...payload,
+        authId: new UUID().attributes.value,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
+        isActive: true,
+      });
 
-    return reply.status(201).send(transformUserToDTO(user));
-  });
-
-
+      return reply.status(201).send(transformUserToDTO(user));
+    },
+  );
 };
-
 
 export default staffRoutes;

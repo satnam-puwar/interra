@@ -46,7 +46,7 @@ describe('PgOtpRepository', () => {
       updatedAt: mockDate,
       createdBy: mockUuid,
       updatedBy: mockUuid,
-    }
+    },
   );
 
   // The database row should match what your `reconstructOtp` function expects
@@ -142,7 +142,7 @@ describe('PgOtpRepository', () => {
           updatedAt: new Date('2025-06-01T11:00:00.000Z'), // Correctly set the updatedAt here
           createdBy: mockOtp.createdBy,
           updatedBy: mockUuid,
-        }
+        },
       );
       // The updatedDbRow should mock what the database returns, not what the test expects.
       const updatedDbRow = {
@@ -164,9 +164,13 @@ describe('PgOtpRepository', () => {
         expect.objectContaining({
           is_used: true,
           updated_at: expect.any(String), // We check for any string, as the exact time is generated at runtime
-        })
+        }),
       );
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', updatedOtp.id.attributes.value);
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'id',
+        '=',
+        updatedOtp.id.attributes.value,
+      );
     });
 
     it('should handle database errors during update', async () => {

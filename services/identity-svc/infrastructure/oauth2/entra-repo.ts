@@ -25,7 +25,7 @@ export class EntraRepository {
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: params.toString()
+        body: params.toString(),
       });
 
       if (!response.ok) {
@@ -51,18 +51,22 @@ export class EntraRepository {
       console.log('Graph query URL →', url);
 
       const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       const responseBody = await response.text(); // Get raw body for debugging
       console.log('Graph response body →', responseBody);
 
       if (response.status === 403) {
-        throw new UnauthorizedError('Forbidden: Missing required Graph API permissions (User.Read.All or Directory.Read.All).');
+        throw new UnauthorizedError(
+          'Forbidden: Missing required Graph API permissions (User.Read.All or Directory.Read.All).',
+        );
       }
 
       if (!response.ok) {
-        throw new UnauthorizedError(`Microsoft Graph API error: ${response.status} - ${responseBody}`);
+        throw new UnauthorizedError(
+          `Microsoft Graph API error: ${response.status} - ${responseBody}`,
+        );
       }
 
       const data = JSON.parse(responseBody);
@@ -74,12 +78,11 @@ export class EntraRepository {
       return {
         exists: true,
         email: user.mail ?? user.userPrincipalName,
-        id: user.id
+        id: user.id,
       };
     } catch (err) {
       if (err instanceof UnauthorizedError) throw err;
       throw new UnauthorizedError('Failed to check user in Microsoft Entra ID');
     }
   }
-
 }
