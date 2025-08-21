@@ -1,5 +1,5 @@
-import { Entity } from "@intterra/shared-domain/entities";
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { Entity } from '@intterra/shared-domain/entities';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface LocationAttributes {
   userId: UUID;
@@ -24,7 +24,7 @@ export class Location extends Entity<LocationAttributes> {
       isPrimary?: boolean;
       isActive?: boolean;
     },
-    createdBy: UUID
+    createdBy: UUID,
   ): Location {
     if (attributes.name.trim().length === 0) {
       throw new Error('Location name cannot be empty');
@@ -52,8 +52,9 @@ export class Location extends Entity<LocationAttributes> {
         isActive: attributes.isActive ?? true,
       },
       {
-        createdBy
-      }
+        createdBy,
+        updatedBy: createdBy,
+      },
     );
   }
 
@@ -113,7 +114,7 @@ export class Location extends Entity<LocationAttributes> {
       this.attributes.isPrimary = details.isPrimary;
     }
     if (details.userId !== undefined) {
-      this.attributes.userId = details.userId;
+      this.attributes.userId = new UUID(details.userId);
     }
   }
 }

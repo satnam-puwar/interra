@@ -43,7 +43,7 @@ export function transformLocationToDTO(location: Location): LocationDTO {
       latitude: location.attributes.latitude,
       longitude: Number(location.attributes.longitude),
       radiusMiles: Number(location.attributes.radiusMiles),
-      isPrimary: location.attributes.isPrimary?? false
+      isPrimary: location.attributes.isPrimary ?? false,
     },
   };
 }
@@ -59,5 +59,5 @@ export interface LocationWithModulesDTO {
     longitude: number | null;
     radiusMiles: number | null;
     isPrimary: boolean | null;
-  }>
-};
+  }>;
+}

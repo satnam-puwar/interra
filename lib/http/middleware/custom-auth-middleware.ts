@@ -6,8 +6,7 @@ import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
 import { createClient } from 'redis';
 
-
-import { AppTokenPayload } from './auth-middleware';
+import type { AppTokenPayload } from './auth-middleware';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -31,9 +30,9 @@ redisClient.connect().catch(console.error);
 
 export async function publicAuthMiddleware(
   request: FastifyRequest,
-  _reply: FastifyReply
-): Promise<void> {    
-  if (!jwtSecret) {
+  _reply: FastifyReply,
+): Promise<void> {
+  if (jwtSecret == null || jwtSecret === '') {
     throw new ConfigurationError('JWT_SECRET must be set');
   }
 
@@ -42,7 +41,7 @@ export async function publicAuthMiddleware(
 
   const authHeader = request.headers.authorization;
 
-  if (!authHeader) {
+  if (authHeader == null || authHeader === '') {
     throw new UnauthorizedError('Authorization header is missing');
   }
 
@@ -54,7 +53,12 @@ export async function publicAuthMiddleware(
 
   try {
     const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
-    if (!payload.userId || !payload.email) {
+    if (
+      payload.userId == null ||
+      payload.userId === '' ||
+      payload.email == null ||
+      payload.email === ''
+    ) {
       throw new UnauthorizedError('Access token is expired or revoked');
     }
 

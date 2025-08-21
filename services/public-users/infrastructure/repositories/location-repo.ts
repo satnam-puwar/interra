@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import type {ILocationRepository, CreateLocationRequest} from '@domain/interfaces/location-repo';
+import type { ILocationRepository, CreateLocationRequest } from '@domain/interfaces/location-repo';
 import type { LocationAttributes } from '@domain/entities/location';
 import { Location } from '@domain/entities/location';
 import type { PublicUsersDB } from '../database/database';
@@ -27,15 +27,15 @@ function constructLocation(locationData: {
       longitude: locationData.longitude === 0 ? null : locationData.longitude,
       radiusMiles: locationData.radiusMiles === 0 ? null : locationData.radiusMiles,
       isPrimary: locationData.isPrimary, // Default to active for existing records
-      isActive: true // Default to active for existing records
+      isActive: true, // Default to active for existing records
     },
     {
       id: new UUID(locationData.id),
       createdAt: locationData.created_at,
       updatedAt: locationData.updated_at,
       createdBy: locationData.userId,
-      updatedBy: locationData.userId
-    }
+      updatedBy: locationData.userId,
+    },
   );
 }
 
@@ -58,54 +58,52 @@ export class LocationRepository implements ILocationRepository {
         isPrimary: request.isPrimary ?? true,
         isActive: request.isActive ?? true,
       },
-      request.createdBy
+      request.createdBy,
     );
-  
+
     // === Ensure only one primary per user ===
-    if (location.attributes.isPrimary) {
+    if (location.attributes.isPrimary === true) {
       await this._client
         .updateTable('public_users.location')
         .set({ isPrimary: false })
         .where('userId', '=', location.attributes.userId.attributes.value)
         .execute();
     }
-  
+
     // === Insert new location (UUID → string for DB) ===
     const inserted = await this._client
       .insertInto('public_users.location')
       .values({
-        id: location.id.attributes.value,                       // UUID → string
-        userId: location.attributes.userId.attributes.value,    // UUID → string
+        id: location.id.attributes.value, // UUID → string
+        userId: location.attributes.userId.attributes.value, // UUID → string
         name: location.attributes.name,
-        address: location.attributes.address || '',
+        address: location.attributes.address ?? '',
         latitude: location.attributes.latitude,
-        longitude: location.attributes.longitude || 0,
-        radiusMiles: location.attributes.radiusMiles || 0,
-        isPrimary: location.attributes.isPrimary ?? true
+        longitude: location.attributes.longitude ?? 0,
+        radiusMiles: location.attributes.radiusMiles ?? 0,
+        isPrimary: location.attributes.isPrimary ?? true,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
-  
-      return constructLocation({
-        ...inserted,
-        userId: new UUID(inserted.userId),
-      });
+
+    return constructLocation({
+      ...inserted,
+      userId: new UUID(inserted.userId),
+    });
   }
-  
-  
 
   async getByUserId(userId: UUID): Promise<Location[]> {
     const rows = await this._client
       .selectFrom('public_users.location')
       .where('userId', '=', userId.attributes.value)
       .selectAll()
-      .execute();   // 👈 fetch all matching rows
-  
+      .execute(); // 👈 fetch all matching rows
+
     return rows.map(row =>
       constructLocation({
         ...row,
         userId: new UUID(row.userId), // wrap string into UUID
-      })
+      }),
     );
   }
 
@@ -113,11 +111,11 @@ export class LocationRepository implements ILocationRepository {
     const updateData: any = {};
     if (updates.userId !== undefined) updateData.userId = updates.userId;
     if (updates.name !== undefined) updateData.name = updates.name;
-    if (updates.address !== undefined) updateData.address = updates.address || '';
+    if (updates.address !== undefined) updateData.address = updates.address ?? '';
     if (updates.latitude !== undefined) updateData.latitude = updates.latitude;
-    if (updates.longitude !== undefined) updateData.longitude = updates.longitude || 0;
-    if (updates.radiusMiles !== undefined) updateData.radiusMiles = updates.radiusMiles || 0;
-    if (updates.isPrimary !== undefined) updateData.isPrimary = updates.isPrimary || true;
+    if (updates.longitude !== undefined) updateData.longitude = updates.longitude ?? 0;
+    if (updates.radiusMiles !== undefined) updateData.radiusMiles = updates.radiusMiles ?? 0;
+    if (updates.isPrimary !== undefined) updateData.isPrimary = updates.isPrimary ?? true;
 
     const updated = await this._client
       .updateTable('public_users.location')
@@ -126,8 +124,10 @@ export class LocationRepository implements ILocationRepository {
       .returningAll()
       .executeTakeFirstOrThrow()
       .catch((error: unknown) => {
-        if (!(error instanceof Error)) throw new Error('Failed to update location for unknown reason');
-        if (error.message === 'no result') throw new NotFoundError(`Location with ID ${id.attributes.value} not found`);
+        if (!(error instanceof Error))
+          throw new Error('Failed to update location for unknown reason');
+        if (error.message === 'no result')
+          throw new NotFoundError(`Location with ID ${id.attributes.value} not found`);
         throw new Error(`Failed to update location`, { cause: error });
       });
 
@@ -137,17 +137,17 @@ export class LocationRepository implements ILocationRepository {
       userId: new UUID(updated.userId),
     });
   }
+
   async delete(id: UUID): Promise<boolean> {
     const deleted = await this._client
       .deleteFrom('public_users.location')
       .where('id', '=', id.attributes.value)
       .executeTakeFirst();
-  
-    if (!deleted || deleted.numDeletedRows === BigInt(0)) {
+
+    if (deleted == null || deleted.numDeletedRows === BigInt(0)) {
       throw new NotFoundError(`Location with ID ${id.attributes.value} not found`);
     }
-  
+
     return true;
   }
-
 }

@@ -42,14 +42,14 @@ export async function buildServer(): Promise<FastifyInstance> {
     credentials: true, // Enable credentials for CORS
   });
 
-// Apply auth middleware to all routes except docs
-fastify.addHook('onRequest', async (request, reply) => {
-  // Skip auth for docs routes
-  if (request.url.startsWith('/docs')) {
-    return;
-  }
-  return publicAuthMiddleware(request, reply);
-});
+  // Apply auth middleware to all routes except docs
+  fastify.addHook('onRequest', async (request, reply) => {
+    // Skip auth for docs routes
+    if (request.url.startsWith('/docs')) {
+      return;
+    }
+    return publicAuthMiddleware(request, reply);
+  });
   // Register authentication routes with the '/auth' prefix
   fastify.register(authRoutes, { prefix: '/auth' });
   fastify.register(externalAuthRoutes, { prefix: '/auth' }); // ---> Register new

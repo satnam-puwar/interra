@@ -30,8 +30,7 @@ export interface PublicUsersAPIDIContainer {
   firebaseAuthService: IFirebaseAuthService; // Firebase Auth Service (for Apple)
   externalAuthService: IExternalAuthService; // Updated to support both Google and Apple
   policiesService: PoliciesService; // <-- Add this line
-  locationService: LocationService; 
-
+  locationService: LocationService;
 
   registerUserUseCase: RegisterUserUseCase; // Use case for user registration
   cacheService: RedisCacheService; // For graceful shutdown
@@ -105,7 +104,6 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     externalAuthService, // Provide updated external auth service
     policiesService, // <-- Add this line
     locationService, // <-- Add this line
-
 
     registerUserUseCase, // Provide use case
     cacheService, // For graceful shutdown

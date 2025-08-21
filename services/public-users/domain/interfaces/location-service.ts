@@ -1,6 +1,5 @@
 import type { Location, LocationAttributes } from '@domain/entities/location';
 import type { LocationDTO } from '@app/dtos/location';
-import type { LocationWithModulesDTO } from '@app/dtos/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreateLocationPayload {
