@@ -25,7 +25,6 @@ import type { IPushNotificationDeviceService } from '@domain/interfaces/push-not
 import { PushNotificationDeviceServiceImpl } from '@app/services/push-notification-device';
 import { PgPushNotificationDevicesRepository } from '@infrastructure/repositories/pg-push-notification-device-repo';
 
-
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface PublicUsersAPIDIContainer {
@@ -45,20 +44,17 @@ export interface PublicUsersAPIDIContainer {
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
 export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIContainer> {
-
-
-
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
   const db = new Kysely<PublicUsersDB>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env['PG-CONNECTION-STRING']
+        connectionString: process.env['PG-CONNECTION-STRING'],
         // connectionString:'postgresql://postgres:password@localhost:5432/public_users'
       }),
     }),
     plugins: [
-      new CamelCasePlugin() // Convert snake_case to camelCase automatically
+      new CamelCasePlugin(), // Convert snake_case to camelCase automatically
     ],
   });
 
@@ -90,12 +86,17 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const otpService = new OtpService(otpRepo, emailService, userRepo);
   const googleAuthService = new GoogleAuthService();
   const firebaseAuthService = new FirebaseAuthService();
-  const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService);
+  const externalAuthService = new ExternalAuthService(
+    userRepo,
+    googleAuthService,
+    firebaseAuthService,
+  );
   const policiesService = new PoliciesService(policiesRepo);
 
   // Create use cases
   const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 
+<<<<<<< HEAD
   // Initialize notification settings service
   const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
   const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
@@ -103,6 +104,8 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
   const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(pushNotificationDevicesRepo);
 
+=======
+>>>>>>> feb92b76ad57ffe251f269c994937c21250f515a
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -120,6 +123,8 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 }
 
 // Graceful shutdown function
-export async function closePublicUsersAPIContainer(container: PublicUsersAPIDIContainer): Promise<void> {
+export async function closePublicUsersAPIContainer(
+  container: PublicUsersAPIDIContainer,
+): Promise<void> {
   await container.cacheService.disconnect();
 }

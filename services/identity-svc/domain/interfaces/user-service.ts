@@ -4,7 +4,15 @@ import type { User } from '@domain/entities/user';
 
 export type UserStatus = 'active' | 'suspended' | 'disabled';
 export type SortDirection = 'asc' | 'desc';
-export type UserSortField = 'username' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'createdAt' | 'updatedAt' | 'isActive';
+export type UserSortField =
+  | 'username'
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'phoneNumber'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'isActive';
 
 export interface UserListFilters {
   status?: UserStatus[];
@@ -81,7 +89,9 @@ export interface CreateUserPayload {
   groupIds?: string[];
 }
 
-export type UpdateUserPayload = Partial<Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>>;
+export type UpdateUserPayload = Partial<
+  Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>
+>;
 
 export interface IUserService {
   createUser(payload: CreateUserPayload): Promise<User>;

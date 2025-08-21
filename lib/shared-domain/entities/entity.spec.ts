@@ -62,7 +62,7 @@ describe('Entity touch helper', () => {
         updatedBy,
         createdAt: initialTime,
         updatedAt: initialTime,
-      }
+      },
     );
 
     // Verify initial state
@@ -92,7 +92,7 @@ describe('Entity touch helper', () => {
         updatedBy,
         createdAt: initialTime,
         updatedAt: initialTime,
-      }
+      },
     );
 
     // First change
@@ -132,7 +132,7 @@ describe('Entity touch helper', () => {
         updatedBy,
         createdAt: initialTime,
         updatedAt: initialTime,
-      }
+      },
     );
 
     // Update with custom timestamp
@@ -156,7 +156,7 @@ describe('Entity touch helper', () => {
         updatedBy,
         createdAt: initialTime,
         updatedAt: initialTime,
-      }
+      },
     );
 
     const originalCreatedAt = entity.createdAt;

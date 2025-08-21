@@ -20,7 +20,7 @@ export class Policy extends Entity<PolicyAttributes> {
       version?: number;
     },
     createdBy: UUID,
-    updatedBy:UUID// Add required createdBy parameter
+    updatedBy: UUID, // Add required createdBy parameter
   ): Policy {
     // Domain validation logic
     if (attributes.type.trim().length === 0) {
@@ -50,20 +50,32 @@ export class Policy extends Entity<PolicyAttributes> {
       },
       {
         createdBy, // Pass the required createdBy UUID
-        updatedBy // Pass the required createdBy UUID
-      }
+        updatedBy, // Pass the required createdBy UUID
+      },
     );
   }
 
-  get type(): string { return this.attributes.type; }
+  get type(): string {
+    return this.attributes.type;
+  }
 
-  get version(): number { return this.attributes.version; }
+  get version(): number {
+    return this.attributes.version;
+  }
 
-  get language(): string { return this.attributes.language; }
+  get language(): string {
+    return this.attributes.language;
+  }
 
-  get title(): string { return this.attributes.title; }
+  get title(): string {
+    return this.attributes.title;
+  }
 
-  get content(): string { return this.attributes.content; }
+  get content(): string {
+    return this.attributes.content;
+  }
 
-  get lastUpdatedAt(): Date { return this.attributes.lastUpdatedAt; }
+  get lastUpdatedAt(): Date {
+    return this.attributes.lastUpdatedAt;
+  }
 }

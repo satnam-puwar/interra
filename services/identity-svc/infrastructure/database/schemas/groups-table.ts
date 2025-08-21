@@ -1,5 +1,5 @@
-import type { Generated } from "kysely";
-import type { EntityTable } from "./base-entity-table";
+import type { Generated } from 'kysely';
+import type { EntityTable } from './base-entity-table';
 
 export interface GroupsTable extends EntityTable {
   name: string;

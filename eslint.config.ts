@@ -1,9 +1,10 @@
 import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin';
+import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default [
-  { ignores: ['**/node_modules/', '.git', './data', './coverage', '.github', '.vscode', 'pnpm*', './dist'] },
+  { ignores: ['**/node_modules/', '.git', './data', './coverage', '.vscode', 'pnpm*', './dist', './pnpm-store'] },
   {
     files: ['services/**/*.ts', 'lib/**/*.ts'],
     linterOptions: {
@@ -153,5 +154,6 @@ export default [
         }
       ]
     },
-  }
+  },
+  eslintPluginPrettierRecommended['default']
 ];

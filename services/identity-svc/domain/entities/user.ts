@@ -19,11 +19,11 @@ export interface UserAttributes {
 }
 
 export class User extends Entity<UserAttributes> {
-
   private _roles: Role[] = [];
   private _groups: Group[] = [];
 
-  private static readonly EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+  private static readonly EMAIL_REGEX =
+    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
   private static readonly PHONE_REGEX = /^\+?[0-9().\-\s]{6,20}$/;
 
   private static validatePhoneNumber(phoneNumber: string): void {
@@ -34,7 +34,6 @@ export class User extends Entity<UserAttributes> {
   }
 
   private static validateEmail(email: string): void {
-
     if (!email || email.trim().length === 0) {
       throw new BadValueError('Email cannot be empty');
     }
@@ -54,7 +53,9 @@ export class User extends Entity<UserAttributes> {
     for (const role of roles) {
       const roleIdStr = role.id.attributes.value; // Use the UUID's value property
       if (roleIds.has(roleIdStr)) {
-        throw new UniqueConstraintViolationError(`Duplicate role detected: ${role.attributes.name}`);
+        throw new UniqueConstraintViolationError(
+          `Duplicate role detected: ${role.attributes.name}`,
+        );
       }
       roleIds.add(roleIdStr);
 
@@ -71,7 +72,9 @@ export class User extends Entity<UserAttributes> {
     for (const group of groups) {
       const groupIdStr = group.id.attributes.value;
       if (groupIds.has(groupIdStr)) {
-        throw new UniqueConstraintViolationError(`Duplicate group detected: ${group.attributes.name}`);
+        throw new UniqueConstraintViolationError(
+          `Duplicate group detected: ${group.attributes.name}`,
+        );
       }
       groupIds.add(groupIdStr);
 
@@ -97,14 +100,13 @@ export class User extends Entity<UserAttributes> {
     },
     initialRoles: Role[] = [],
     createdBy: UUID,
-    updatedBy: UUID
+    updatedBy: UUID,
   ): User {
     // Domain validation logic here
     this.validateEmail(attributes.email);
     if (attributes.phoneNumber != null) {
       this.validatePhoneNumber(attributes.phoneNumber);
     }
-
 
     if (attributes.firstName.trim().length === 0) {
       throw new BadValueError('First name cannot be empty');
@@ -128,9 +130,9 @@ export class User extends Entity<UserAttributes> {
       },
       {
         createdBy,
-        updatedBy
+        updatedBy,
         // id, createdAt, updatedAt will be auto-generated
-      }
+      },
     );
     if (initialRoles.length > 0) {
       user._setInitialRoles(initialRoles);
@@ -142,7 +144,6 @@ export class User extends Entity<UserAttributes> {
   private _setInitialRoles(roles: Role[]): void {
     this._roles = [...roles];
   }
-
 
   assignRole(role: Role): void {
     // Business validation

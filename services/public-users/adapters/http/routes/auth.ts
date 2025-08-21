@@ -4,11 +4,11 @@ import {
   type RegisterDTO,
   type SuccessResponseDTO,
   type RegisterUserDTO,
-  type SuccessNewOtpResponseDTO
+  type SuccessNewOtpResponseDTO,
 } from '@app/dtos';
 
 const registerSchema = Type.Object({
-  email: Type.String({ format: 'email' })
+  email: Type.String({ format: 'email' }),
 });
 
 const verifyUserEmailSchema = Type.Object({
@@ -17,20 +17,19 @@ const verifyUserEmailSchema = Type.Object({
 });
 
 const successResponseSchema = Type.Object({
-  accessToken: Type.String()
+  accessToken: Type.String(),
 });
 
 const successNewOtpSchema = Type.Object({
   message: Type.String(),
-  success: Type.Boolean()
+  success: Type.Boolean(),
 });
 
 const registerResponseSchema = Type.Object({
-  requiresVerification: Type.Boolean()
+  requiresVerification: Type.Boolean(),
 });
 
 const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-
   const { registerUserUseCase } = fastify.diContainer;
 
   // Define the POST /register endpoint for user registration.
@@ -44,20 +43,20 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         body: registerSchema,
         response: {
           201: registerResponseSchema,
-        }
+        },
       },
     },
     async (request, reply) => {
       // Use the RegisterUserUseCase to orchestrate the registration process
       await registerUserUseCase.execute({
-        email: request.body.email
+        email: request.body.email,
       });
 
       reply.code(201);
       return {
         requiresVerification: true, // Always return true for email verification
       };
-    }
+    },
   );
 
   // Define the POST /signup/otp endpoint for OTP verification during registration
@@ -93,9 +92,9 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       reply.code(200);
       return {
-        accessToken: otpResult.accessToken
+        accessToken: otpResult.accessToken,
       };
-    }
+    },
   );
 
   // Define the POST /resend-registration-otp endpoint for resending OTP during registration
@@ -126,10 +125,8 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         message: 'A new OTP has been sent to your email.',
         success: true,
       };
-    }
+    },
   );
-
-
 };
 
 export default authRoutes;

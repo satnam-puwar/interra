@@ -12,11 +12,15 @@ export interface PublicUsersDB {
   'public_users.users': UsersTable;
   'public_users.otps': OtpsTable; // Add the otps table
   'public_users.policies': PoliciesTable;
+<<<<<<< HEAD
   'public_users.notification_methods': NotificationMethodsTable;
   'public_users.notification_triggers': NotificationTriggersTable;
   'public_users.user_notification_settings': UserNotificationSettingsTable;
   'public_users.push_notification_devices': PushNotificationDevicesTable;
   'migrations': MigrationsTable;
+=======
+  migrations: MigrationsTable;
+>>>>>>> feb92b76ad57ffe251f269c994937c21250f515a
 }
 
 // This tells Kysely about all tables in our database

@@ -6,7 +6,15 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type Status = 'active' | 'suspended' | 'disabled';
 export type SortDir = 'asc' | 'desc';
-export type UserSortColumn = 'username' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'createdAt' | 'updatedAt' | 'isActive';
+export type UserSortColumn =
+  | 'username'
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'phoneNumber'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'isActive';
 
 export interface UserListFilter {
   status?: Status[];

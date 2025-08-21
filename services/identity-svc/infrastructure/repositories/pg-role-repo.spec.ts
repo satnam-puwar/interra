@@ -11,8 +11,6 @@ const systemUserId = new UUID();
 const moduleId = new UUID();
 const tenantId = new UUID();
 
-
-
 describe('PgRoleRepo', async () => {
   let db: Kysely<IdentityDatabase>;
   let roleRepo: PgRoleRepo;
@@ -40,12 +38,13 @@ describe('PgRoleRepo', async () => {
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
       }),
-      plugins: [new CamelCasePlugin()]
+      plugins: [new CamelCasePlugin()],
     });
     roleRepo = new PgRoleRepo(db);
 
     // Set up required test data - tenant, module, and tenant_modules
-    await db.insertInto('identity.tenants')
+    await db
+      .insertInto('identity.tenants')
       .values({
         id: tenantId.attributes.value,
         name: 'Test Tenant',
@@ -54,28 +53,30 @@ describe('PgRoleRepo', async () => {
         address: null,
         isActive: true,
         createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value
+        updatedBy: systemUserId.attributes.value,
       })
       .execute();
 
-    await db.insertInto('identity.modules')
+    await db
+      .insertInto('identity.modules')
       .values({
         id: moduleId.attributes.value,
         name: 'Test Module',
         description: 'A test module',
         isActive: true,
         createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value
+        updatedBy: systemUserId.attributes.value,
       })
       .execute();
 
-    await db.insertInto('identity.tenant_modules')
+    await db
+      .insertInto('identity.tenant_modules')
       .values({
         tenantId: tenantId.attributes.value,
         moduleId: moduleId.attributes.value,
         isActive: true,
         createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value
+        updatedBy: systemUserId.attributes.value,
       })
       .execute();
   });
@@ -84,7 +85,8 @@ describe('PgRoleRepo', async () => {
     it('should get role by id', async () => {
       // First insert a role directly into the database
       const roleId = new UUID();
-      await db.insertInto('identity.roles')
+      await db
+        .insertInto('identity.roles')
         .values({
           id: roleId.attributes.value,
           name: 'Test Role',
@@ -92,7 +94,7 @@ describe('PgRoleRepo', async () => {
           moduleId: moduleId.attributes.value,
           isActive: true,
           createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
+          updatedBy: systemUserId.attributes.value,
         })
         .execute();
 
@@ -111,7 +113,6 @@ describe('PgRoleRepo', async () => {
       const role = await roleRepo.getById(nonExistentId);
       expect(role).toBeNull();
     });
-
   });
 
   describe('getByName', () => {
@@ -119,7 +120,8 @@ describe('PgRoleRepo', async () => {
       const roleId = new UUID();
       const roleName = 'Unique Role Name';
 
-      await db.insertInto('identity.roles')
+      await db
+        .insertInto('identity.roles')
         .values({
           id: roleId.attributes.value,
           name: roleName,
@@ -127,7 +129,7 @@ describe('PgRoleRepo', async () => {
           moduleId: moduleId.attributes.value,
           isActive: true,
           createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
+          updatedBy: systemUserId.attributes.value,
         })
         .execute();
 
@@ -148,7 +150,8 @@ describe('PgRoleRepo', async () => {
       const roleId = new UUID();
       const roleName = 'CaseSensitiveRole';
 
-      await db.insertInto('identity.roles')
+      await db
+        .insertInto('identity.roles')
         .values({
           id: roleId.attributes.value,
           name: roleName,
@@ -156,7 +159,7 @@ describe('PgRoleRepo', async () => {
           moduleId: moduleId.attributes.value,
           isActive: true,
           createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
+          updatedBy: systemUserId.attributes.value,
         })
         .execute();
 
@@ -175,11 +178,12 @@ describe('PgRoleRepo', async () => {
         { id: new UUID(), name: 'Editor', description: 'Can edit content' },
         { id: new UUID(), name: 'Viewer', description: 'Can view content' },
         { id: new UUID(), name: 'Admin', description: 'Full access' },
-        { id: new UUID(), name: 'Inactive Role', description: 'Inactive role', isActive: false }
+        { id: new UUID(), name: 'Inactive Role', description: 'Inactive role', isActive: false },
       ];
 
       for (const role of roleData) {
-        await db.insertInto('identity.roles')
+        await db
+          .insertInto('identity.roles')
           .values({
             id: role.id.attributes.value,
             name: role.name,
@@ -187,7 +191,7 @@ describe('PgRoleRepo', async () => {
             moduleId: moduleId.attributes.value,
             isActive: role.isActive ?? true,
             createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value
+            updatedBy: systemUserId.attributes.value,
           })
           .execute();
       }
@@ -223,7 +227,8 @@ describe('PgRoleRepo', async () => {
 
     it('should not return roles when tenant_module is inactive', async () => {
       // Deactivate the tenant_module relationship
-      await db.updateTable('identity.tenant_modules')
+      await db
+        .updateTable('identity.tenant_modules')
         .set({ isActive: false })
         .where('tenantId', '=', tenantId.attributes.value)
         .where('moduleId', '=', moduleId.attributes.value)
@@ -240,14 +245,17 @@ describe('PgRoleRepo', async () => {
       const roles = await roleRepo.getRolesByNames(roleNames, tenantId);
 
       expect(roles).toHaveLength(2);
-      expect(roles.map(r => r.attributes.name)).toEqual(expect.arrayContaining(['Editor', 'Admin']));
+      expect(roles.map(r => r.attributes.name)).toEqual(
+        expect.arrayContaining(['Editor', 'Admin']),
+      );
     });
 
     it('should not return roles for different tenant', async () => {
       const differentTenantId = new UUID();
 
       // Create a different tenant (without setting up tenant_modules for it)
-      await db.insertInto('identity.tenants')
+      await db
+        .insertInto('identity.tenants')
         .values({
           id: differentTenantId.attributes.value,
           name: 'Different Tenant',
@@ -256,7 +264,7 @@ describe('PgRoleRepo', async () => {
           address: null,
           isActive: true,
           createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value
+          updatedBy: systemUserId.attributes.value,
         })
         .execute();
 

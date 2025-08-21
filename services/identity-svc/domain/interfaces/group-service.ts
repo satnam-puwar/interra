@@ -1,4 +1,4 @@
-import type { Group } from "@domain/entities";
+import type { Group } from '@domain/entities';
 
 export interface GroupPayload {
   name: string;
