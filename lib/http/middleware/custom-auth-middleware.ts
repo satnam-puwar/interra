@@ -5,9 +5,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
 import { createClient } from 'redis';
-
-
-import { AppTokenPayload } from './auth-middleware';
+import type { AppTokenPayload } from './auth-middleware';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -27,23 +25,28 @@ const jwtSecret = process.env['JWT-SECRET'];
 const redisClient = createClient({
   url: process.env.REDIS_URL ?? 'redis://localhost:6379',
 });
-redisClient.connect().catch(console.error);
+
+redisClient.on('error', err => console.error('Redis Client Error', err));
+redisClient.on('connect', () => console.log('Redis Client Connected'));
+redisClient.connect().catch(err => {
+  console.error('Failed to connect to Redis:', err);
+  process.exit(1);
+});
 
 export async function otpAuthMiddleware(
   request: FastifyRequest,
-  _reply: FastifyReply
-): Promise<void> {    
-  if (!jwtSecret) {
+  _reply: FastifyReply,
+): Promise<void> {
+  if (jwtSecret == null) {
     throw new ConfigurationError('JWT-SECRET must be set');
   }
-
 
   const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
   if (skipAuth) return;
 
   const authHeader = request.headers.authorization;
 
-  if (!authHeader) {
+  if (authHeader == null) {
     throw new UnauthorizedError('Authorization header is missing');
   }
 
@@ -55,7 +58,7 @@ export async function otpAuthMiddleware(
 
   try {
     const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
-    if (!payload.userId || !payload.email) {
+    if (!payload.userId || payload.email == null) {
       throw new UnauthorizedError('Invalid token payload');
     }
 

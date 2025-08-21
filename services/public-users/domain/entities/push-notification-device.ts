@@ -5,6 +5,7 @@ export interface PushNotificationDeviceAttributes {
   settingId: UUID;
   userId: UUID;
   deviceId: string;
+  plateform: string;
   enabled: boolean;
   registeredAt: Date;
 }
@@ -20,6 +21,10 @@ export class PushNotificationDevice extends Entity<PushNotificationDeviceAttribu
 
   get deviceId(): string {
     return this.attributes.deviceId;
+  }
+
+  get plateform(): string {
+    return this.attributes.plateform;
   }
 
   get enabled(): boolean {
@@ -39,23 +44,25 @@ export class PushNotificationDevice extends Entity<PushNotificationDeviceAttribu
       settingId: UUID;
       userId: UUID;
       deviceId: string;
+      plateform?: string;
       enabled?: boolean;
       registeredAt?: Date;
     },
-    createdBy: UUID
+    createdBy: UUID,
   ): PushNotificationDevice {
     return new PushNotificationDevice(
       {
         settingId: attributes.settingId,
         userId: attributes.userId,
         deviceId: attributes.deviceId,
+        plateform: attributes.plateform ?? 'unknown',
         enabled: attributes.enabled ?? true,
         registeredAt: attributes.registeredAt ?? new Date(),
       },
       {
         createdBy,
         updatedBy: createdBy,
-      }
+      },
     );
   }
 }

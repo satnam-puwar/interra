@@ -7,7 +7,7 @@ import { createPublicUsersAPIContainer } from '../../di';
 import { errorHandlerPlugin } from '@intterra/http';
 import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
-import notificationRoutes from './routes/notification-settings'
+import notificationRoutes from './routes/notification-settings';
 import { otpAuthMiddleware } from '@intterra/http/middleware/custom-auth-middleware';
 
 // Function to build and configure the Fastify server
@@ -45,7 +45,14 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Apply auth middleware to all routes except docs
   fastify.addHook('onRequest', async (request, reply) => {
     // Skip auth for docs routes
-    if (request.url.startsWith('/docs')) {
+    if (
+      request.url.startsWith('/docs') ||
+      request.url.startsWith('/auth') ||
+      request.url.startsWith('/health') ||
+      request.url.startsWith('/readyz') ||
+      request.url.startsWith('/livez') ||
+      request.url.startsWith('/metrics')
+    ) {
       return;
     }
     return otpAuthMiddleware(request, reply);

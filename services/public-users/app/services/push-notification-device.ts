@@ -4,14 +4,13 @@ import { PushNotificationDevice } from '@domain/entities/push-notification-devic
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PushNotificationDeviceServiceImpl implements IPushNotificationDeviceService {
-  constructor(
-    private readonly repository: PgPushNotificationDevicesRepository,
-  ) {}
+  constructor(private readonly repository: PgPushNotificationDevicesRepository) {}
 
   async registerDevice(
     userId: UUID,
     settingId: UUID,
     deviceId: string,
+    plateform: string,
   ): Promise<PushNotificationDevice> {
     // Check if already registered
     const existing = await this.repository.findByUserAndDeviceId(userId, deviceId);
@@ -36,6 +35,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
         userId,
         settingId,
         deviceId,
+        plateform,
         enabled: true,
         registeredAt: new Date(),
       },
@@ -56,15 +56,12 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     if (!device) return null;
 
     // Verify device ownership
-    if(!device.attributes.userId.equals(userId)) {
+    if (!device.attributes.userId.equals(userId)) {
       throw new Error(`Device ${deviceId} does not belong to user`);
     }
     // Enable if currently disabled
     if (!device.attributes.enabled) {
-      const updated = new PushNotificationDevice(
-        { ...device.attributes, enabled: true },
-        device,
-      );
+      const updated = new PushNotificationDevice({ ...device.attributes, enabled: true }, device);
       return this.repository.save(updated);
     }
     return device;
@@ -75,10 +72,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     if (!device) return null;
 
     if (device.attributes.enabled) {
-      const updated = new PushNotificationDevice(
-        { ...device.attributes, enabled: false },
-        device,
-      );
+      const updated = new PushNotificationDevice({ ...device.attributes, enabled: false }, device);
       return this.repository.save(updated);
     }
 

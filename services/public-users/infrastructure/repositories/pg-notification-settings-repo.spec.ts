@@ -46,7 +46,7 @@ describe('PgNotificationSettingsRepository', () => {
       updatedAt: mockDate,
       createdBy: mockUuid,
       updatedBy: mockUuid,
-    }
+    },
   );
 
   const mockSettingDbRow = {
@@ -121,13 +121,15 @@ describe('PgNotificationSettingsRepository', () => {
 
       expect(result).toEqual(mockSetting);
       expect(mockDb.insertInto).toHaveBeenCalledWith('public_users.user_notification_settings');
-      expect(mockQueryBuilder.values).toHaveBeenCalledWith(expect.objectContaining({
-        id: mockUuidValue,
-        userId: mockUuidValue,
-        methodId: mockUuidValue,
-        triggerId: mockUuidValue,
-        enabled: true,
-      }));
+      expect(mockQueryBuilder.values).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: mockUuidValue,
+          userId: mockUuidValue,
+          methodId: mockUuidValue,
+          triggerId: mockUuidValue,
+          enabled: true,
+        }),
+      );
     });
 
     it('should update an existing setting if found', async () => {
@@ -143,16 +145,18 @@ describe('PgNotificationSettingsRepository', () => {
           updatedAt: new Date(),
           createdBy: mockSetting.createdBy,
           updatedBy: mockUuid,
-        }
+        },
       );
 
       const result = await repo.save(updatedSetting);
 
       expect(result.enabled).toBe(false);
       expect(mockDb.updateTable).toHaveBeenCalledWith('public_users.user_notification_settings');
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith(expect.objectContaining({
-        enabled: false,
-      }));
+      expect(mockQueryBuilder.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          enabled: false,
+        }),
+      );
     });
   });
 

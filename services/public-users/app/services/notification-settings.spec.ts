@@ -56,10 +56,12 @@ describe('NotificationSettingsService', () => {
   describe('updateNotificationSetting', () => {
     it('should update enabled state when different', async () => {
       const disabledSetting = Object.assign(
-        Object.create(Object.getPrototypeOf(mockSetting)), mockSetting, { enabled: false }
+        Object.create(Object.getPrototypeOf(mockSetting)),
+        mockSetting,
+        { enabled: false },
       );
       dependencies.repo.getById.mockResolvedValue(disabledSetting);
-      dependencies.repo.save.mockImplementation(async (s) => Promise.resolve(s));
+      dependencies.repo.save.mockImplementation(async s => Promise.resolve(s));
 
       const result = await service.updateNotificationSetting(disabledSetting.id, true);
 
@@ -79,14 +81,15 @@ describe('NotificationSettingsService', () => {
     it('should throw NotFoundError if setting does not exist', async () => {
       dependencies.repo.getById.mockResolvedValue(null);
 
-      await expect(service.updateNotificationSetting(new UUID(), true))
-        .rejects.toThrow(NotFoundError);
+      await expect(service.updateNotificationSetting(new UUID(), true)).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
   describe('createNotificationSetting', () => {
     it('should create and save new notification setting', async () => {
-      dependencies.repo.save.mockImplementation(async (s) => Promise.resolve(s));
+      dependencies.repo.save.mockImplementation(async s => Promise.resolve(s));
 
       const userId = new UUID('550e8400-e29b-41d4-a716-446655440010');
       const methodId = new UUID('550e8400-e29b-41d4-a716-446655440011');

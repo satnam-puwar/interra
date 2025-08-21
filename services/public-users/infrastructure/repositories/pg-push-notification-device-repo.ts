@@ -13,6 +13,7 @@ function reconstructPushNotificationDevice(data: any): PushNotificationDevice {
   const userId = data.userId ?? data.user_id;
   const settingId = data.settingId ?? data.setting_id;
   const deviceId = data.deviceId ?? data.device_id;
+  const plateform = data.plateform ?? data.platform ?? 'unknown'; // Default to 'unknown' if not provided
   const enabled = data.enabled ?? true;
   const registeredAt = data.registeredAt ?? data.registered_at;
   const createdAt = data.createdAt ?? data.created_at;
@@ -27,13 +28,14 @@ function reconstructPushNotificationDevice(data: any): PushNotificationDevice {
       userId: new UUID(userId),
       settingId: new UUID(settingId),
       deviceId,
+      plateform,
       enabled,
       registeredAt: new Date(registeredAt),
     },
     {
       id: new UUID(data.id),
-      createdAt: createdAt ? new Date(createdAt) : new Date(),
-      updatedAt: updatedAt ? new Date(updatedAt) : new Date(),
+      createdAt: createdAt !== undefined && createdAt !== null ? new Date(createdAt) : new Date(),
+      updatedAt: updatedAt !== undefined && updatedAt !== null ? new Date(updatedAt) : new Date(),
       createdBy: new UUID(data.created_by ?? data.createdBy),
       updatedBy: new UUID(data.updated_by ?? data.updatedBy),
     },
@@ -75,6 +77,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
           userId: device.attributes.userId.attributes.value,
           settingId: device.attributes.settingId.attributes.value,
           deviceId: device.attributes.deviceId,
+          plateform: device.attributes.plateform ?? 'unknown', // Default to 'unknown' if not provided
           enabled: device.attributes.enabled,
           registeredAt: new Date(),
           createdAt: new Date(),
@@ -96,10 +99,13 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
       .where('userId', '=', userId.attributes.value)
       .execute();
 
-    return results.map((r) => reconstructPushNotificationDevice(r));
+    return results.map(r => reconstructPushNotificationDevice(r));
   }
 
-  async findByUserAndDeviceId(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
+  async findByUserAndDeviceId(
+    userId: UUID,
+    deviceId: string,
+  ): Promise<PushNotificationDevice | null> {
     const result = await this.db
       .selectFrom('public_users.push_notification_devices')
       .selectAll()

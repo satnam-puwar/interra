@@ -16,8 +16,11 @@ CREATE TABLE IF NOT EXISTS "public_users"."push_notification_devices" (
     created_by UUID NOT NULL,
     updated_by UUID NOT NULL
 );
+
 -- Prevent duplicate device registrations
-ADD CONSTRAINT unique_user_device UNIQUE (user_id, device_id);
+ALTER TABLE "public_users"."push_notification_devices" 
+ADD CONSTRAINT unique_user_device 
+UNIQUE (user_id, device_id);
 
 -- Indexes for performance
 CREATE INDEX idx_push_notification_devices_user_id 

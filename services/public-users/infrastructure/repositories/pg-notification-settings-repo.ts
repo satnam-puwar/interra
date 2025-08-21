@@ -20,7 +20,7 @@ function reconstructNotificationSetting(data: any): NotificationSetting {
       updatedAt: data.updatedAt,
       createdBy: new UUID(data.createdBy),
       updatedBy: new UUID(data.updatedBy),
-    }
+    },
   );
 }
 
@@ -38,56 +38,59 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       .selectAll()
       .execute();
 
-    // if (dbSettings.length === 0) {
-    //   const getUser = await this._client
-    //     .selectFrom('public_users.users')
-    //     .where('id', '=', userId.attributes.value)
-    //     .selectAll()
-    //     .executeTakeFirst();
+    if (dbSettings.length > 0) {
+      return dbSettings.map(reconstructNotificationSetting);
+    }
 
-    //   if ((getUser?.email) != null) {
-    //     const emaiMethodId = await this._client
-    //       .selectFrom('public_users.notification_methods')
-    //       .where('name', '=', 'email')
-    //       .select('id')
-    //       .executeTakeFirst();
-    //     const userActionTriggerId = await this._client
-    //       .selectFrom('public_users.notification_triggers')
-    //       .where('name', '=', 'user_action')
-    //       .select('id')
-    //       .executeTakeFirst();
+    // No settings → check user
+    const user = await this._client
+      .selectFrom('public_users.users')
+      .where('id', '=', userId.attributes.value)
+      .select(['id', 'email'])
+      .executeTakeFirst();
 
-    //     if (!emaiMethodId || !userActionTriggerId) {
-    //       throw new Error('Required notification method or trigger not found');
-    //     }
+    if (user?.email == null) {
+      return [];
+    }
 
-    //     // const methodIdStr = emaiMethodId.id.toString?.() ?? emaiMethodId.id.attributes.value;
-    //     // const triggerIdStr = userActionTriggerId.id.toString?.() ?? userActionTriggerId.id.attributes.value;
-    //     const newId = new UUID();
-    //     const now = new Date();
+    // Get email method + user_action trigger
+    const [emailMethod, userActionTrigger] = await Promise.all([
+      this._client
+        .selectFrom('public_users.notification_methods')
+        .where('name', '=', 'email')
+        .select('id')
+        .executeTakeFirst(),
+      this._client
+        .selectFrom('public_users.notification_triggers')
+        .where('name', '=', 'user_action')
+        .select('id')
+        .executeTakeFirst(),
+    ]);
 
-    //     const inserted = await this._client
-    //       .insertInto('public_users.user_notification_settings')
-    //       .values({
-    //         id: newId.attributes.value,
-    //         userId: userId.attributes.value,
-    //         methodId: emaiMethodId.id, // 👈 string, not UUID object
-    //         triggerId: userActionTriggerId.id,
-    //         enabled: true,
-    //         createdAt: now,
-    //         updatedAt: now,
-    //         createdBy: userId.attributes.value,
-    //         updatedBy: userId.attributes.value,
-    //       })
-    //       .returningAll()
-    //       .executeTakeFirstOrThrow();
+    if (!emailMethod || !userActionTrigger) {
+      throw new Error('Required notification method or trigger not found');
+    }
 
-    //     return [reconstructNotificationSetting(inserted)];
-    //   }
-    //   return [];
-    // }
+    const now = new Date();
+    const newId = new UUID();
 
-    return dbSettings.map(reconstructNotificationSetting);
+    const inserted = await this._client
+      .insertInto('public_users.user_notification_settings')
+      .values({
+        id: newId.attributes.value,
+        userId: userId.attributes.value,
+        methodId: emailMethod.id.attributes.value,
+        triggerId: userActionTrigger.id.attributes.value,
+        enabled: true,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    return [reconstructNotificationSetting(inserted)];
   }
 
   async save(setting: NotificationSetting): Promise<NotificationSetting> {
@@ -103,12 +106,12 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         updatedBy: setting.updatedBy.attributes.value,
         updatedAt: new Date(),
       })
-      .onConflict((oc) =>
+      .onConflict(oc =>
         oc.column('id').doUpdateSet({
           enabled: setting.enabled,
           updatedAt: new Date(),
           updatedBy: setting.updatedBy.attributes.value,
-        })
+        }),
       )
       .returningAll()
       .executeTakeFirstOrThrow();

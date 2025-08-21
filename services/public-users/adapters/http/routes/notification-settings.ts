@@ -10,9 +10,11 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
   const { notificationSettingsService } = fastify.diContainer;
   const { pushNotificationDeviceService } = fastify.diContainer;
 
-  fastify.get<{
-    Headers: { userPayload: { userId: string } };
-  } & { userPayload: { userId: string } }>(
+  fastify.get<
+    {
+      Headers: { userPayload: { userId: string } };
+    } & { userPayload: { userId: string } }
+  >(
     '/settings/notifications',
     {
       schema: {
@@ -26,7 +28,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
               enabled: Type.Boolean(),
               createdAt: Type.String({ format: 'date-time' }),
               updatedAt: Type.String({ format: 'date-time' }),
-            })
+            }),
           ),
         },
       },
@@ -37,7 +39,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       const userId = new UUID(userPayload?.userId);
       const settings = await notificationSettingsService.getUserNotificationSettings(userId);
       return reply.send(settings.map(transformNotificationSettingToDTO));
-    }
+    },
   );
 
   // Add Update enable true of false, get use id  from token like get method used
@@ -66,57 +68,64 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     async (request, reply) => {
       const { enabled, notificationSettingId } = request.body;
 
-      await notificationSettingsService.updateNotificationSetting(new UUID(notificationSettingId), enabled);
+      await notificationSettingsService.updateNotificationSetting(
+        new UUID(notificationSettingId),
+        enabled,
+      );
       return reply.send({ success: true });
-    }
+    },
   );
 
   fastify.post<{
     Body: {
       settingId: string;
       deviceId: string;
+      plateform: string; // Assuming 'plateform' is a typo and should be 'platform'
     };
     Headers: { userPayload: { userId: string } };
   }>(
-    "/user/settings/notifications/push/register",
+    '/user/settings/notifications/push/register',
     {
       schema: {
         body: Type.Object({
-          settingId: Type.String({ format: "uuid" }),
+          settingId: Type.String({ format: 'uuid' }),
           deviceId: Type.String(),
+          plateform: Type.String(), // Assuming 'plateform' is a typo and should be 'platform'
         }),
         response: {
           201: Type.Object({
             success: Type.Boolean(),
             device: Type.Object({
-              id: Type.String({ format: "uuid" }),
-              userId: Type.String({ format: "uuid" }),
-              settingId: Type.String({ format: "uuid" }),
+              id: Type.String({ format: 'uuid' }),
+              userId: Type.String({ format: 'uuid' }),
+              settingId: Type.String({ format: 'uuid' }),
               deviceId: Type.String(),
+              plateform: Type.String(),
               enabled: Type.Boolean(),
-              registeredAt: Type.String({ format: "date-time" }),
-              createdAt: Type.String({ format: "date-time" }),
-              updatedAt: Type.String({ format: "date-time" }),
+              registeredAt: Type.String({ format: 'date-time' }),
+              createdAt: Type.String({ format: 'date-time' }),
+              updatedAt: Type.String({ format: 'date-time' }),
             }),
           }),
         },
       },
     },
     async (request, reply) => {
-      const { settingId, deviceId } = request.body;
+      const { settingId, deviceId, plateform } = request.body;
       const userPayload = getAuthenticatedOtpUser(request);
       const userId = new UUID(userPayload?.userId);
 
       const device = await pushNotificationDeviceService.registerDevice(
         userId,
         new UUID(settingId),
-        deviceId
+        deviceId,
+        plateform,
       );
 
       return reply
         .status(201)
         .send({ success: true, device: transformPushNotificationDeviceToDTO(device) });
-    }
+    },
   );
 
   /**
@@ -127,7 +136,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     Params: { deviceId: string };
     Headers: { userPayload: { userId: string } };
   }>(
-    "/user/settings/notifications/push/:deviceId",
+    '/user/settings/notifications/push/:deviceId',
     {
       schema: {
         params: Type.Object({
@@ -148,7 +157,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       await pushNotificationDeviceService.removeDeviceByDeviceId(userId, deviceId);
 
       return reply.send({ success: true });
-    }
+    },
   );
 
   /**
@@ -160,7 +169,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     Body: { enabled: boolean };
     Headers: { userPayload: { userId: string } };
   }>(
-    "/user/settings/notifications/push/:deviceId",
+    '/user/settings/notifications/push/:deviceId',
     {
       schema: {
         params: Type.Object({
@@ -173,20 +182,20 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
           200: Type.Object({
             success: Type.Boolean(),
             device: Type.Object({
-              id: Type.String({ format: "uuid" }),
-              userId: Type.String({ format: "uuid" }),
-              settingId: Type.String({ format: "uuid" }),
+              id: Type.String({ format: 'uuid' }),
+              userId: Type.String({ format: 'uuid' }),
+              settingId: Type.String({ format: 'uuid' }),
               deviceId: Type.String(),
               enabled: Type.Boolean(),
-              registeredAt: Type.String({ format: "date-time" }),
-              createdAt: Type.String({ format: "date-time" }),
-              updatedAt: Type.String({ format: "date-time" }),
+              registeredAt: Type.String({ format: 'date-time' }),
+              createdAt: Type.String({ format: 'date-time' }),
+              updatedAt: Type.String({ format: 'date-time' }),
             }),
           }),
           404: Type.Object({
             success: Type.Boolean(),
             message: Type.String(),
-        }),
+          }),
         },
       },
     },
@@ -204,16 +213,16 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       }
       // If the device was not found or already disabled, return 404
       if (updated === null) {
-        return reply.status(404).send({ 
-          success: false, 
-          message: 'Device not found or already disabled' 
+        return reply.status(404).send({
+          success: false,
+          message: 'Device not found or already disabled',
         });
       }
       return reply.send({
         success: true,
         device: transformPushNotificationDeviceToDTO(updated),
       });
-    }
+    },
   );
 };
 
