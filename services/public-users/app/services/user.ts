@@ -15,7 +15,7 @@ import type {
   IEmailService,
   IOtpService,
 } from '@domain/interfaces';
-import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
+import { NotFoundError, ValidationError, UnauthorizedError, ConfigurationError } from '@intterra/errors';
 import cryptoRandomString from 'crypto-random-string';
 
 // UserService class provides methods for user-related operations such as registration, login, and verification.
@@ -29,7 +29,11 @@ export class UserService implements IUserService {
     private readonly emailService?: IEmailService,
     private readonly otpService?: IOtpService,
   ) {
-    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
+    const secret = process.env['JWT-SECRET'];
+    if (!secret || String(secret).trim() === '') {
+      throw new ConfigurationError('Missing JWT-SECRET environment variable');
+    }
+    this.jwtSecret = secret;
   }
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
@@ -234,7 +238,7 @@ export class UserService implements IUserService {
   async confirmEmailChangeWithToken(token: string): Promise<User> {
     let decoded: any;
     try {
-      decoded = jwt.verify(token, this.jwtSecret) as { userId: string; newEmail: string };
+      decoded = jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }) as { userId: string; newEmail: string };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new ValidationError(`Invalid or expired token: ${msg}`);
