@@ -7,14 +7,14 @@ export class EntraUserService implements IEntraService {
   constructor(entraRepo: IEntraRepository) {
     this.entraRepo = entraRepo;
 
-    if (process.env.AZURE_TENANT_ID === undefined) {
-      throw new ConfigurationError('AZURE_TENANT_ID environment variable is not set');
+    if (process.env['AZURE-TENANT-ID'] === undefined) {
+      throw new ConfigurationError('AZURE-TENANT-ID environment variable is not set');
     }
-    if (process.env.AZURE_CLIENT_ID === undefined) {
-      throw new ConfigurationError('AZURE_CLIENT_ID environment variable is not set');
+    if (process.env['AZURE-CLIENT-ID'] === undefined) {
+      throw new ConfigurationError('AZURE-CLIENT-ID environment variable is not set');
     }
-    if (process.env.AZURE_CLIENT_SECRET === undefined) {
-      throw new ConfigurationError('AZURE_CLIENT_SECRET environment variable is not set');
+    if (process.env['AZURE-CLIENT-SECRET'] === undefined) {
+      throw new ConfigurationError('AZURE-CLIENT-SECRET environment variable is not set');
     }
   }
 

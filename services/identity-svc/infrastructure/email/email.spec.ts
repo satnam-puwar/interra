@@ -17,9 +17,9 @@ describe('EmailService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env = { ...envBackup };
-    process.env.NODEMAILER_SERVICE = 'gmail';
-    process.env.NODEMAILER_EMAIL = 'test@example.com';
-    process.env.NODEMAILER_PASSWORD = 'password123';
+    process.env['NODEMAILER-SERVICE'] = 'gmail';
+    process.env['NODEMAILER-EMAIL'] = 'test@example.com';
+    process.env['NODEMAILER-PASSWORD'] = 'password123';
 
     (nodemailer.createTransport as unknown as Mock).mockReturnValue({
       sendMail: sendMailMock,
@@ -31,7 +31,7 @@ describe('EmailService', () => {
   });
 
   it('should throw error if required env vars are missing', () => {
-    delete process.env.NODEMAILER_SERVICE;
+    delete process.env['NODEMAILER-SERVICE'];
     expect(() => new EmailService()).toThrowError('Nodemailer environment variables are not set.');
   });
 

@@ -8,23 +8,23 @@ export interface EntraAuthConfig {
 }
 
 export function getEntraAuthConfig(): EntraAuthConfig {
-  if (process.env.AZURE_TENANT_ID === undefined) {
-    throw new ConfigurationError('AZURE_TENANT_ID is required');
+  if (process.env['AZURE-TENANT-ID'] === undefined) {
+    throw new ConfigurationError('AZURE-TENANT-ID is required');
   }
-  if (process.env.AZURE_CLIENT_ID === undefined) {
-    throw new ConfigurationError('AZURE_CLIENT_ID is required');
+  if (process.env['AZURE-CLIENT-ID'] === undefined) {
+    throw new ConfigurationError('AZURE-CLIENT-ID is required');
   }
-  if (process.env.AZURE_CLIENT_SECRET === undefined) {
-    throw new ConfigurationError('AZURE_CLIENT_SECRET is required');
+  if (process.env['AZURE-CLIENT-SECRET'] === undefined) {
+    throw new ConfigurationError('AZURE-CLIENT-SECRET is required');
   }
-  if (process.env.MS_GRAPH_BASE_URL === undefined) {
-    throw new ConfigurationError('MS_GRAPH_BASE_URL is required');
+  if (process.env['MS-GRAPH-BASE-URL'] === undefined) {
+    throw new ConfigurationError('MS-GRAPH-BASE-URL is required');
   }
 
   return {
-    tenantId: process.env.AZURE_TENANT_ID,
-    clientId: process.env.AZURE_CLIENT_ID,
-    clientSecret: process.env.AZURE_CLIENT_SECRET,
-    graphBaseUrl: process.env.MS_GRAPH_BASE_URL,
+    tenantId: process.env['AZURE-TENANT-ID'],
+    clientId: process.env['AZURE-CLIENT-ID'],
+    clientSecret: process.env['AZURE-CLIENT-SECRET'],
+    graphBaseUrl: process.env['MS-GRAPH-BASE-URL'],
   };
 }

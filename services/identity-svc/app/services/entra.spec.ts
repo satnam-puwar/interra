@@ -11,9 +11,9 @@ const mockEntraRepository: Mocked<IEntraRepository> = {
 
 // Mock the process.env variables
 const mockEnv = {
-  AZURE_TENANT_ID: 'mock_tenant_id',
-  AZURE_CLIENT_ID: 'mock_client_id',
-  AZURE_CLIENT_SECRET: 'mock_client_secret',
+  'AZURE-TENANT-ID': 'mock_tenant_id',
+  'AZURE-CLIENT-ID': 'mock_client_id',
+  'AZURE-CLIENT-SECRET': 'mock_client_secret',
 };
 
 describe('EntraUserService', () => {
@@ -32,36 +32,36 @@ describe('EntraUserService', () => {
       expect(() => new EntraUserService(mockEntraRepository)).not.toThrow();
     });
 
-    it('should throw ConfigurationError if AZURE_TENANT_ID is not set', () => {
+    it('should throw ConfigurationError if AZURE-TENANT-ID is not set', () => {
       // Arrange
-      delete process.env.AZURE_TENANT_ID;
+      delete process.env['AZURE-TENANT-ID'];
 
       // Act & Assert
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(ConfigurationError);
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(
-        'AZURE_TENANT_ID environment variable is not set',
+        'AZURE-TENANT-ID environment variable is not set',
       );
     });
 
-    it('should throw ConfigurationError if AZURE_CLIENT_ID is not set', () => {
+    it('should throw ConfigurationError if AZURE-CLIENT-ID is not set', () => {
       // Arrange
-      delete process.env.AZURE_CLIENT_ID;
+      delete process.env['AZURE-CLIENT-ID'];
 
       // Act & Assert
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(ConfigurationError);
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(
-        'AZURE_CLIENT_ID environment variable is not set',
+        'AZURE-CLIENT-ID environment variable is not set',
       );
     });
 
-    it('should throw ConfigurationError if AZURE_CLIENT_SECRET is not set', () => {
+    it('should throw ConfigurationError if AZURE-CLIENT-SECRET is not set', () => {
       // Arrange
-      delete process.env.AZURE_CLIENT_SECRET;
+      delete process.env['AZURE-CLIENT-SECRET'];
 
       // Act & Assert
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(ConfigurationError);
       expect(() => new EntraUserService(mockEntraRepository)).toThrow(
-        'AZURE_CLIENT_SECRET environment variable is not set',
+        'AZURE-CLIENT-SECRET environment variable is not set',
       );
     });
   });

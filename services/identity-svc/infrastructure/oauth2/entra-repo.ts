@@ -48,14 +48,14 @@ export class EntraRepository {
       const filter = encodeURIComponent(`mail eq '${email}' or userPrincipalName eq '${email}'`);
       const url = `${this.config.graphBaseUrl}/users?$filter=${filter}`;
 
-      console.log('Graph query URL →', url);
+      // console.log('Graph query URL →', url);
 
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       const responseBody = await response.text(); // Get raw body for debugging
-      console.log('Graph response body →', responseBody);
+      // console.log('Graph response body →', responseBody);
 
       if (response.status === 403) {
         throw new UnauthorizedError(
