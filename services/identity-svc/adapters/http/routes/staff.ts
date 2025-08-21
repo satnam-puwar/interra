@@ -73,7 +73,6 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Body: Static<typeof createUserSchema>;
     Reply: Static<typeof userSchema>;
   }>('/', {
-    config: { skipAuth: true },
     schema: {
       body: createUserSchema,
       response: {

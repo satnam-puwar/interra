@@ -30,7 +30,7 @@ export interface StaffListQuery {
   pagination?: StaffListPagination;
 }
 
-export interface StafListItem {
+export interface StaffListItem {
   id: string;
   username: string;
   firstName: string;
@@ -56,7 +56,7 @@ export interface StafListItem {
 }
 
 export interface StaffListResponse {
-  users: StafListItem[];
+  users: StaffListItem[];
   pagination: {
     total: number;
     page: number;

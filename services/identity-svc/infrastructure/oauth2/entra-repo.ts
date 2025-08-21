@@ -77,7 +77,7 @@ export class EntraRepository {
         id: user.id
       };
     } catch (err) {
-      console.error('Error in checkUserByEmail →', err);
+      if (err instanceof UnauthorizedError) throw err;
       throw new UnauthorizedError('Failed to check user in Microsoft Entra ID');
     }
   }
