@@ -1,11 +1,17 @@
-import type { IAuthorizationService, Resource, Subject } from "@intterra/authz";
+import type { AuthorizationGranularity, IAuthorizationService, Resource, Principal } from "@intterra/authz";
+import type { UUID } from "@intterra/shared-domain/value-objects";
 import type { FastifyRequest } from "fastify";
 
 /**
- * A single permission check. Map this to your Casbin model tuple (sub, obj, act).
+ * A single permission check. Map this to your Casbin model tuple (principal, obj, act).
  */
+
 export type AuthzRequirement = {
-  resource: Resource | ((req: FastifyRequest) => Resource);
+  /**
+   * The resource to check. Can be a Resource, a Promise<Resource>, or a function returning either.
+   * This supports async resource resolvers.
+   */
+  resource: Resource | Promise<Resource> | ((req: FastifyRequest) => Resource | Promise<Resource>);
   action: string;
 };
 
@@ -28,14 +34,14 @@ export interface IAuthzConfig {
   mode?: AuthzMode;
 
   /**
-   * Optional override to derive subject for this route (else plugin default is used).
+   * Optional override to derive principal for this route (else plugin default is used).
    */
-  getSubject?: (req: FastifyRequest) => Subject | Promise<Subject>;
+  getPrincipal?: (req: FastifyRequest) => Principal | Promise<Principal>;
 
   /**
-   * Get the tenant ID for the request.
+   * Get the tenant ID for the request (optional).
    */
-  getTenantId(req: FastifyRequest): string | undefined;
+  getTenantId?: (req: FastifyRequest) => UUID | undefined;
 
   /**
    * Build a base resource you’ll spread into your domain objects
@@ -50,21 +56,26 @@ export interface FastifyAuthzPluginOptions {
   authorizationService: IAuthorizationService;
 
   /**
-   * How to produce the subject ("sub") from a request (e.g., user id or role).
-   * You can override per-route via config.subject.
+   * How to produce the principal from a request (e.g., user id or role).
+   * You can override per-route via config.principal.
    */
-  getSubject?: (req: FastifyRequest) => Subject | Promise<Subject>;
+  getPrincipal?: (req: FastifyRequest) => Principal | Promise<Principal>;
 
   /**
    * Optional hook order position. Defaults to preHandler.
    */
   hook?: "onRequest" | "preParsing" | "preValidation" | "preHandler";
+
+  /**
+   * The authorization granularity level. Default is "coarse".
+   */
+  authorizationCheckLevel?: AuthorizationGranularity;
 }
 
 
 declare module "fastify" {
   interface FastifyRequest {
-    sub?: Subject;
+    principal?: Principal;
   }
 
   interface FastifyInstance {

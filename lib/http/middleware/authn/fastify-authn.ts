@@ -1,6 +1,5 @@
 import {
   ConfigurationError,
-  ForbiddenError,
   UnauthorizedError,
 } from "@intterra/errors";
 import * as dotenv from "dotenv";
@@ -21,7 +20,7 @@ const jwtSecret = process.env.JWT_SECRET;
 
 export function getAuthenticatedUser(request: FastifyRequest): AppTokenPayload {
   if (!request.userPayload) {
-    throw new ForbiddenError("User not authenticated");
+    throw new UnauthorizedError("User not authenticated");
   }
   return request.userPayload;
 }
@@ -33,13 +32,13 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (
 ) => {
   const {
     hook = "onRequest",
-    ignoreRoute = (_: FastifyRequest) : boolean => false,
+    ignoreRoute = (_: FastifyRequest): boolean => false,
   } = opts;
 
-  async function checkAuthentication(
+  function checkAuthentication(
     request: FastifyRequest,
     _reply: FastifyReply
-  ): Promise<void> {
+  ): void {
     if (ignoreRoute?.(request) === true) {
       return;
     }
@@ -81,7 +80,6 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (
       }
 
       request.userPayload = payload;
-      await Promise.resolve();
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
         throw new UnauthorizedError("Access token has expired");
@@ -93,6 +91,11 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (
       console.error("JWT verification error:", error);
       throw new UnauthorizedError("Authentication failed");
     }
+  }
+
+  // Decorate request with userPayload if not already present
+  if (!fastify.hasRequestDecorator("userPayload")) {
+    fastify.decorateRequest("userPayload", undefined);
   }
 
   // register the hook

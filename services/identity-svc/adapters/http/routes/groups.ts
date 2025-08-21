@@ -1,11 +1,11 @@
 import { transformGroupToDTO, type CreateGroupRequestDTO } from "@app/dtos";
-import { NotFoundError, UnauthorizedError } from "@intterra/errors";
+import { BadValueError, NotFoundError, UnauthorizedError } from "@intterra/errors";
 import {
   authzConfig,
   createEntitySchema,
-  errorResponseSchemas,
-  getAuthenticatedUser
+  errorResponseSchemas
 } from "@intterra/http";
+import { UUID } from "@intterra/shared-domain/value-objects";
 import { Type } from "@sinclair/typebox";
 import type { FastifyInstance, FastifyPluginCallback } from "fastify";
 
@@ -56,20 +56,20 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     },
     async (request, reply) => {
-      const { sub } = request;
-      if (!sub) {
-        // If subject is missing, treat as unauthorized
-        throw new UnauthorizedError("Missing subject for authorization.");
+      const { principal } = request;
+      if (principal == null) {
+        // If principal is missing, treat as unauthorized
+        throw new UnauthorizedError("Missing principal for authorization.");
       }
 
-      const tenantId = request.routeOptions.config.authz?.getTenantId?.(request) ?? sub.dom;
+      const tenantId = request.routeOptions.config.authz?.getTenantId?.(request) ?? principal.tenantId;
       const result = await groupService.createGroup(
         {
           ...request.body,
           tenantId,
           isActive: true,
         },
-        sub
+        principal
       );
 
       return reply.code(200).send(transformGroupToDTO(result));
@@ -105,12 +105,13 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
+      const { principal } = request;
+      if (principal == null) {
+        // If principal is missing, treat as unauthorized
+        throw new UnauthorizedError("Missing principal for authorization.");
+      }
 
-      const result = await groupService.deleteGroup(
-        request.params.id,
-        userPayload.userId
-      );
+      const result = await groupService.deleteGroup(new UUID(request.params.id), principal);
 
       return reply.code(200).send(transformGroupToDTO(result));
     }
@@ -143,9 +144,14 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
+      const { principal } = request;
+      if (principal == null) {
+        // If principal is missing, treat as unauthorized
+        throw new UnauthorizedError("Missing principal for authorization.");
+      }
       const result = await groupService.getGroupsByTenantId(
-        userPayload.tenantId
+        principal.tenantId,
+        principal
       );
       return reply.code(200).send(result.map(transformGroupToDTO));
     }
@@ -184,7 +190,21 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
     },
     async (request, reply) => {
-      const result = await groupService.getGroupById(request.params.id);
+      const { principal } = request;
+      if (principal == null) {
+        // If principal is missing, treat as unauthorized
+        throw new UnauthorizedError("Missing principal for authorization.");
+      }
+
+      let groupId: UUID;
+
+      try {
+        groupId = new UUID(request.params.id);
+      } catch {
+        throw new BadValueError(`Invalid group ID: ${request.params.id}`);
+      }
+
+      const result = await groupService.getGroupById(groupId, principal);
 
       if (!result) {
         throw new NotFoundError(`Group with id ${request.params.id} not found`);

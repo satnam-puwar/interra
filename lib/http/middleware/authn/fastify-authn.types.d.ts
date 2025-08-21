@@ -1,10 +1,12 @@
+import type { UUID } from "@intterra/shared-domain/value-objects";
+
 export interface AppTokenPayload {
+  userId: UUID;
+  tenantId: UUID;
   sessionId: string;
-  userId: string;
   email?: string;
   externalAuthUserId: string;
   iat: number;
-  tenantId: string;
   roles: string[];
 }
 

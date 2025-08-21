@@ -17,8 +17,6 @@ export interface GroupDTO {
     description: string | null
     tenantId: string
     isActive: boolean
-
-
   }
 }
 

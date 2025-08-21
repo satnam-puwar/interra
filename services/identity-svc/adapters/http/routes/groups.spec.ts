@@ -1,7 +1,6 @@
 import type { CreateGroupRequestDTO, GroupDTO } from '@app/dtos';
-import { type IAuthorizationService } from '@intterra/authz';
+import type { Principal, IAuthorizationService } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
-import { mapAppTokenPayloadToSubject } from '@intterra/http';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { FastifyInstance } from 'fastify';
@@ -9,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Mock the getAuthenticatedUser function
 vi.mock('@intterra/http', async () => {
@@ -25,8 +25,8 @@ describe('group routes', () => {
   let mockGroup: any;
   let mockGetAuthenticatedUser: any;
 
-  const user1Id = '550e8400-e29b-41d4-a716-446655440000';
-  const tenant1Id = '67498291-cd19-4d59-a9a9-826c467812de';
+  const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
+  const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 
   const mockUserPayload: AppTokenPayload = {
     sessionId: crypto.randomUUID(),
@@ -37,18 +37,21 @@ describe('group routes', () => {
     roles: ['administrator']
   };
 
-  const subject = mapAppTokenPayloadToSubject(mockUserPayload);
+  const principal : Principal = {
+    userId: user1Id,
+    tenantId: tenant1Id
+  };
 
   const sampleGroupData: GroupDTO = {
     id: '550e8400-e29b-41d4-a716-446655440002',
     createdAt: '2023-01-01T00:00:00.000Z',
     updatedAt: '2023-01-01T00:00:00.000Z',
-    createdBy: user1Id,
-    updatedBy: user1Id,
+    createdBy: user1Id.attributes.value,
+    updatedBy: user1Id.attributes.value,
     attributes: {
       name: 'Test Group',
       description: 'A test group',
-      tenantId: '550e8400-e29b-41d4-a716-446655440001',
+      tenantId: tenant1Id.attributes.value,
       isActive: true
     }
   };
@@ -59,12 +62,12 @@ describe('group routes', () => {
       id: { attributes: { value: '550e8400-e29b-41d4-a716-446655440002' } },
       createdAt: new Date('2023-01-01T00:00:00.000Z'),
       updatedAt: new Date('2023-01-01T00:00:00.000Z'),
-      createdBy: { attributes: { value: user1Id } },
-      updatedBy: { attributes: { value: user1Id } },
+      createdBy: user1Id,
+      updatedBy: user1Id,
       attributes: {
         name: 'Test Group',
         description: 'A test group',
-        tenantId: { attributes: { value: '550e8400-e29b-41d4-a716-446655440001' } },
+        tenantId: tenant1Id,
         isActive: true
       }
     };
@@ -145,7 +148,7 @@ describe('group routes', () => {
         description: 'A test group',
         tenantId: tenant1Id,
         isActive: true
-      }, subject);
+      }, principal);
     });
 
     it('should create a group with null description', async () => {
@@ -169,7 +172,7 @@ describe('group routes', () => {
         name: 'Test Group',
         tenantId: tenant1Id,
         isActive: true
-      }, subject);
+      }, principal);
     });
 
     it('should return 400 for missing name', async () => {
@@ -349,7 +352,7 @@ describe('group routes', () => {
       const body = JSON.parse(res.body);
       expect(body).toMatchObject(sampleGroupData);
 
-      expect(mockGroupService.deleteGroup).toHaveBeenCalledWith(groupId, user1Id);
+      expect(mockGroupService.deleteGroup).toHaveBeenCalledWith(new UUID(groupId), principal);
     });
 
     it('should return 400 for invalid UUID format', async () => {
@@ -482,7 +485,7 @@ describe('group routes', () => {
         }
       });
 
-      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId);
+      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId, principal);
     });
 
     it('should return empty array when no groups exist for tenant', async () => {
@@ -499,7 +502,7 @@ describe('group routes', () => {
       expect(Array.isArray(body)).toBe(true);
       expect(body).toHaveLength(0);
 
-      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId);
+      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId, principal);
     });
 
 
@@ -690,7 +693,7 @@ describe('group routes', () => {
       expect(body2[0].attributes.name).toBe('Tenant 2 Group');
 
       expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledTimes(2);
-      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId);
+      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId, principal);
     });
   });
 
@@ -710,7 +713,7 @@ describe('group routes', () => {
       const body = JSON.parse(res.body);
       expect(body).toMatchObject(sampleGroupData);
 
-      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(groupId);
+      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(new UUID(groupId), principal);
       expect(mockGroupService.getGroupById).toHaveBeenCalledTimes(1);
     });
 
@@ -728,7 +731,7 @@ describe('group routes', () => {
       expect(body.error).toBe('Not Found');
       expect(body.message).toBe(`Group with id ${groupId} not found`);
 
-      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(groupId);
+      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(new UUID(groupId), principal);
     });
 
     it('should return 404 with proper error structure', async () => {
@@ -903,7 +906,7 @@ describe('group routes', () => {
       expect(body.id).toBe(differentGroupId);
       expect(body.attributes.name).toBe('Different Group');
 
-      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(differentGroupId);
+      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(new UUID(differentGroupId), principal);
     });
 
     it('should handle groups with special characters in name and description', async () => {

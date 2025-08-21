@@ -1,13 +1,12 @@
 import { Group } from "@domain/entities";
-import type { GroupPayload } from "@domain/interfaces/group-service";
 import type { IGroupRepository } from "@domain/interfaces/group-repo";
-import type { IGroupService } from "@domain/interfaces/group-service";
-import type { IAuthorizationService, Subject } from "@intterra/authz";
-import { UUID } from "@intterra/shared-domain/value-objects";
+import type { GroupPayload, IGroupService } from "@domain/interfaces/group-service";
+import type { IAuthorizationService, Principal } from "@intterra/authz";
 import {
   NotFoundError,
   UniqueConstraintViolationError,
 } from "@intterra/errors";
+import type { UUID } from "@intterra/shared-domain/value-objects/uuid";
 
 export class GroupService implements IGroupService {
   constructor(
@@ -15,8 +14,8 @@ export class GroupService implements IGroupService {
     private readonly groupRepo: IGroupRepository
   ) {}
 
-  async createGroup(payload: GroupPayload, subject: Subject): Promise<Group> {
-    await this.authz.enforceOrThrow(subject, "group:create", {
+  async createGroup(payload: GroupPayload, principal: Principal): Promise<Group> {
+    await this.authz.enforceOrThrow(principal, "group:create", {
       kind: "group",
       name: payload.name,
       dom: payload.tenantId
@@ -24,47 +23,48 @@ export class GroupService implements IGroupService {
 
     const existingGroup = await this.groupRepo.getByName(
       payload.name,
-      new UUID(payload.tenantId)
+      payload.tenantId
     );
     if (existingGroup) {
       throw new UniqueConstraintViolationError(
-        `Group with name ${payload.name} already exists in tenant ${payload.tenantId}`
+        `Group with name ${payload.name} already exists in tenant ${payload.tenantId.attributes.value}`
       );
     }
-
-
 
     const group = Group.create(
       {
         name: payload.name,
         description: payload.description ?? null,
-        tenantId: new UUID(payload.tenantId),
+        tenantId: payload.tenantId,
         isActive: true,
       },
-      new UUID(subject.id),
-      new UUID(subject.id)
+      principal.userId,
+      principal.userId
     );
     return this.groupRepo.save(group);
   }
 
-  async deleteGroup(id: string, userId: string): Promise<Group> {
-    const actorUuid = new UUID(userId);
-    const group = await this.groupRepo.getById(new UUID(id));
+  async deleteGroup(id: UUID, principal: Principal): Promise<Group> {
+    const group = await this.groupRepo.getById(id);
     if (!group) {
-      throw new NotFoundError(`Group with id ${id} not found`);
+      throw new NotFoundError(`Group with id ${id.attributes.value} not found`);
     }
+
     if (!group.attributes.isActive) {
-      throw new Error(`Group with id ${id} is already inactive`);
+      throw new Error(
+        `Group with id ${id.attributes.value} is already inactive`
+      );
     }
-    group.deactivate(actorUuid);
+
+    group.deactivate(principal.userId);
     return await this.groupRepo.save(group);
   }
 
-  async getGroupsByTenantId(tenantId: string): Promise<Group[]> {
-    return await this.groupRepo.getByTenantId(new UUID(tenantId));
+  async getGroupsByTenantId(tenantId: UUID, _sub: Principal): Promise<Group[]> {
+    return await this.groupRepo.getByTenantId(tenantId);
   }
 
-  async getGroupById(id: string): Promise<Group | null> {
-    return await this.groupRepo.getById(new UUID(id));
+  async getGroupById(id: UUID, _sub: Principal): Promise<Group | null> {
+    return await this.groupRepo.getById(id);
   }
 }

@@ -1,5 +1,5 @@
 /* v8 ignore start */
-import type { Subject } from '@intterra/authz';
+import type { Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import type { IdentityServiceDIContainer } from './di';
 
@@ -10,6 +10,6 @@ declare module 'fastify' {
   interface FastifyRequest {
     diContainer: IdentityServiceDIContainer;
     userPayload?: AppTokenPayload;
-    subject?: Subject;
+    principal?: Principal;
   }
 }
