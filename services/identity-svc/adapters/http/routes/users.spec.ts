@@ -13,6 +13,7 @@ import type {
   ITenantService,
   IGroupService,
   IRoleService,
+  IEmailService
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -157,9 +158,12 @@ function buildFastifyWithUserService(
   };
 
   // 🔹 Add missing DI dependencies
-  const mockEntraUserService = { checkUser: vi.fn(), createUser: vi.fn() } as any;
-  const mockEntraAuthRepo = { exchangeCode: vi.fn(), getUserInfo: vi.fn() } as any;
-  const mockEmailService = { sendMail: vi.fn() } as any;
+    const mockEntraUserService = { checkUser: vi.fn(), createUser: vi.fn() } as any;
+    const mockEntraAuthRepo = { exchangeCode: vi.fn(), getUserInfo: vi.fn() } as any;
+    const mockEmailService: IEmailService = {
+      sendEmail: vi.fn(),
+      getTemplateString: vi.fn(),
+    };
 
   const diContainer = {
     userService,
