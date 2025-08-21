@@ -1,0 +1,41 @@
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import { Type } from '@sinclair/typebox';
+import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import { transformRoleToDTO } from '@app/dtos/role';
+
+// Define role attribute schema (parallel to group pattern)
+const roleAttributes = Type.Object({
+  name: Type.String(),
+  description: Type.Union([Type.String(), Type.Null()]),
+  moduleId: Type.String({ format: 'uuid' }),
+  isActive: Type.Boolean(),
+});
+
+const roleSchema = createEntitySchema(roleAttributes);
+
+const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+  const { roleService } = fastify.diContainer;
+
+  // GET /roles - list roles for tenant
+  fastify.get(
+    '/',
+    {
+      schema: {
+        response: {
+          200: Type.Array(roleSchema),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (request, reply) => {
+      const userPayload = getAuthenticatedUser(request);
+      const roles = await roleService.getRolesByTenantId(userPayload.tenantId);
+      return reply.code(200).send(roles.map(transformRoleToDTO));
+    },
+  );
+};
+
+export default roleRoutes;

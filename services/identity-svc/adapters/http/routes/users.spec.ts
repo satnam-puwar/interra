@@ -12,6 +12,7 @@ import type {
   IOauth2Repository,
   ITenantService,
   IGroupService,
+  IRoleService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -151,6 +152,9 @@ function buildFastifyWithUserService(
     getGroupsByTenantId: vi.fn(),
     updateGroup: vi.fn(),
   };
+  const mockRoleService: MockedObject<IRoleService> = {
+    getRolesByTenantId: vi.fn(),
+  };
 
   // 🔹 Add missing DI dependencies
   const mockEntraUserService = { checkUser: vi.fn(), createUser: vi.fn() } as any;
@@ -166,6 +170,7 @@ function buildFastifyWithUserService(
     entraUserService: mockEntraUserService,
     entraAuthRepo: mockEntraAuthRepo,
     emailService: mockEmailService,
+    roleService: mockRoleService,
   };
 
   fastify.decorate('diContainer', diContainer);

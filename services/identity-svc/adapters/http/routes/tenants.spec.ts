@@ -14,6 +14,7 @@ import type {
   IEmailService,
   IEntraService,
   IEntraRepository,
+  IRoleService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -105,7 +106,9 @@ function buildFastifyWithTenantService(
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
     checkUserByEmail: vi.fn(),
   };
-
+  const mockRoleService: MockedObject<IRoleService> = {
+    getRolesByTenantId: vi.fn(),
+  };
   fastify.decorate('diContainer', {
     tenantService,
     userService: mockUserService,
@@ -115,6 +118,7 @@ function buildFastifyWithTenantService(
     emailService: mockEmailService,
     entraUserService: mockEntraUserService,
     entraAuthRepo: mockEntraAuthRepo,
+    roleService: mockRoleService,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -126,6 +130,7 @@ function buildFastifyWithTenantService(
       emailService: mockEmailService,
       entraUserService: mockEntraUserService,
       entraAuthRepo: mockEntraAuthRepo,
+      roleService: mockRoleService,
     }),
   });
   fastify.decorateRequest('userPayload', {
