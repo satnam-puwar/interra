@@ -5,7 +5,7 @@ export interface PushNotificationDeviceDTO {
   userId: string;
   settingId: string;
   deviceId: string;
-  plateform: string;
+  platform: string;
   enabled: boolean;
   registeredAt: string;
   createdAt: string;
@@ -20,7 +20,7 @@ export function transformPushNotificationDeviceToDTO(
     userId: device.userId.attributes.value,
     settingId: device.settingId.attributes.value,
     deviceId: device.deviceId,
-    plateform: device.plateform,
+    platform: device.platform,
     enabled: device.enabled,
     registeredAt: device.registeredAt.toISOString(),
     createdAt: device.createdAt.toISOString(),

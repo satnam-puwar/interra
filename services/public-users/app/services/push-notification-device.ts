@@ -10,7 +10,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     userId: UUID,
     settingId: UUID,
     deviceId: string,
-    plateform: string,
+    platform: string,
   ): Promise<PushNotificationDevice> {
     // Check if already registered
     const existing = await this.repository.findByUserAndDeviceId(userId, deviceId);
@@ -35,7 +35,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
         userId,
         settingId,
         deviceId,
-        plateform,
+        platform,
         enabled: true,
         registeredAt: new Date(),
       },

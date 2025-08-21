@@ -6,7 +6,7 @@ export interface IPushNotificationDeviceService {
     userId: UUID,
     settingId: UUID,
     deviceId: string,
-    plateform: string,
+    platform: string,
   ): Promise<PushNotificationDevice>;
 
   enableDevice(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null>;

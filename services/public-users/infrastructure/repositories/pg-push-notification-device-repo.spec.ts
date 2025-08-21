@@ -31,7 +31,7 @@ function makeMockEntity(): any {
       userId: new UUID('11111111-1111-1111-1111-111111111111'),
       settingId: new UUID('22222222-2222-2222-2222-222222222222'),
       deviceId: 'device-abc-123',
-      plateform: 'web',
+      platform: 'web',
       enabled: true,
       registeredAt: new Date('2025-08-21T10:00:00Z'),
     },

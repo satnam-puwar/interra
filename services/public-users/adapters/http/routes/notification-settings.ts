@@ -80,7 +80,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     Body: {
       settingId: string;
       deviceId: string;
-      plateform: string; // Assuming 'plateform' is a typo and should be 'platform'
+      platform: string; // Assuming 'platform' is a typo and should be 'platform'
     };
     Headers: { userPayload: { userId: string } };
   }>(
@@ -90,7 +90,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
         body: Type.Object({
           settingId: Type.String({ format: 'uuid' }),
           deviceId: Type.String(),
-          plateform: Type.String(), // Assuming 'plateform' is a typo and should be 'platform'
+          platform: Type.String(), // Assuming 'platform' is a typo and should be 'platform'
         }),
         response: {
           201: Type.Object({
@@ -100,7 +100,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
               userId: Type.String({ format: 'uuid' }),
               settingId: Type.String({ format: 'uuid' }),
               deviceId: Type.String(),
-              plateform: Type.String(),
+              platform: Type.String(),
               enabled: Type.Boolean(),
               registeredAt: Type.String({ format: 'date-time' }),
               createdAt: Type.String({ format: 'date-time' }),
@@ -111,7 +111,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       },
     },
     async (request, reply) => {
-      const { settingId, deviceId, plateform } = request.body;
+      const { settingId, deviceId, platform } = request.body;
       const userPayload = getAuthenticatedOtpUser(request);
       const userId = new UUID(userPayload?.userId);
 
@@ -119,7 +119,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
         userId,
         new UUID(settingId),
         deviceId,
-        plateform,
+        platform,
       );
 
       return reply
