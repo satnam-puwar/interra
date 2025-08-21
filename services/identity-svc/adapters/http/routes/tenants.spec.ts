@@ -92,7 +92,6 @@ function buildFastifyWithTenantService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
-    assignRolesToGroup: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
