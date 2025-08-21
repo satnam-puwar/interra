@@ -54,6 +54,9 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getByName: vi.fn(),
     getById: vi.fn(),
     getByTenantId: vi.fn(),
+    assignRolesToGroup: vi.fn(),
+    removeRolesFromGroup: vi.fn(),
+    getRolesByGroupId: vi.fn(),
   };
 }
 
@@ -1393,6 +1396,462 @@ describe('GroupService', () => {
 
       expect(result.attributes.tenantId.attributes.value).toBe(tenant1Id);
       expect(result.attributes.name).toBe('Updated Tenant 1 Group');
+    });
+  });
+
+  describe('assignRolesToGroup', () => {
+    const validGroupId = '550e8400-e29b-41d4-a716-446655440003';
+    const validActorId = '550e8400-e29b-41d4-a716-446655440004';
+    const roleId1 = '550e8400-e29b-41d4-a716-446655440005';
+    const roleId2 = '550e8400-e29b-41d4-a716-446655440006';
+    const roleId3 = '550e8400-e29b-41d4-a716-446655440007';
+
+    const mockRoles = [
+      { id: roleId1, name: 'Admin Role' },
+      { id: roleId2, name: 'User Role' },
+      { id: roleId3, name: 'Manager Role' },
+    ];
+
+    it('should assign roles to group successfully', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Test Group',
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(mockRoles);
+
+      const roleIds = [roleId1, roleId2, roleId3];
+      const result = await service.assignRolesToGroup(validGroupId, roleIds, validActorId);
+
+      expect(result).toBe(mockRoles);
+      expect(result).toHaveLength(3);
+      expect(result[0].id).toBe(roleId1);
+      expect(result[0].name).toBe('Admin Role');
+
+      // Verify repository method calls
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledWith(
+        new UUID(validGroupId),
+        [new UUID(roleId1), new UUID(roleId2), new UUID(roleId3)],
+        new UUID(validActorId),
+      );
+      expect(groupRepo.getRolesByGroupId).toHaveBeenCalledWith(new UUID(validGroupId));
+    });
+
+    it('should assign single role to group successfully', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Test Group',
+      });
+
+      const singleRole = [{ id: roleId1, name: 'Admin Role' }];
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(singleRole);
+
+      const roleIds = [roleId1];
+      const result = await service.assignRolesToGroup(validGroupId, roleIds, validActorId);
+
+      expect(result).toBe(singleRole);
+      expect(result).toHaveLength(1);
+      expect(result[0].id).toBe(roleId1);
+      expect(result[0].name).toBe('Admin Role');
+
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledWith(
+        new UUID(validGroupId),
+        [new UUID(roleId1)],
+        new UUID(validActorId),
+      );
+    });
+
+    it('should throw NotFoundError when group does not exist', async () => {
+      groupRepo.getById.mockResolvedValue(null);
+
+      const roleIds = [roleId1, roleId2];
+
+      await expect(service.assignRolesToGroup(validGroupId, roleIds, validActorId)).rejects.toThrow(
+        NotFoundError,
+      );
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).not.toHaveBeenCalled();
+      expect(groupRepo.assignRolesToGroup).not.toHaveBeenCalled();
+      expect(groupRepo.getRolesByGroupId).not.toHaveBeenCalled();
+    });
+
+    it('should include group ID in NotFoundError message', async () => {
+      groupRepo.getById.mockResolvedValue(null);
+
+      const roleIds = [roleId1];
+
+      await expect(service.assignRolesToGroup(validGroupId, roleIds, validActorId)).rejects.toThrow(
+        `Group with id ${validGroupId} not found`,
+      );
+    });
+
+    it('should throw BadValueError when role IDs array is empty', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(validGroupId),
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+
+      const emptyRoleIds: string[] = [];
+
+      await expect(
+        service.assignRolesToGroup(validGroupId, emptyRoleIds, validActorId),
+      ).rejects.toThrow('Role IDs cannot be empty');
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).not.toHaveBeenCalled();
+      expect(groupRepo.assignRolesToGroup).not.toHaveBeenCalled();
+      expect(groupRepo.getRolesByGroupId).not.toHaveBeenCalled();
+    });
+
+    it('should convert string IDs to UUIDs correctly', async () => {
+      const testGroupId = '550e8400-e29b-41d4-a716-446655440099';
+      const testActorId = '550e8400-e29b-41d4-a716-446655440100';
+      const testRoleId = '550e8400-e29b-41d4-a716-446655440101';
+
+      const existingGroup = createMockGroup({ id: new UUID(testGroupId) });
+      const mockRoles = [{ id: testRoleId, name: 'Test Role' }];
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(mockRoles);
+
+      await service.assignRolesToGroup(testGroupId, [testRoleId], testActorId);
+
+      // Verify UUIDs were properly constructed
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(testGroupId));
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledWith(new UUID(testGroupId));
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledWith(
+        new UUID(testGroupId),
+        [new UUID(testRoleId)],
+        new UUID(testActorId),
+      );
+      expect(groupRepo.getRolesByGroupId).toHaveBeenCalledWith(new UUID(testGroupId));
+    });
+
+    it('should handle invalid UUID format in group ID', async () => {
+      const invalidGroupId = 'invalid-uuid-format';
+      const roleIds = [roleId1];
+
+      await expect(
+        service.assignRolesToGroup(invalidGroupId, roleIds, validActorId),
+      ).rejects.toThrow('Invalid UUID: invalid-uuid-format');
+
+      expect(groupRepo.getById).not.toHaveBeenCalled();
+    });
+
+    it('should handle invalid UUID format in actor ID', async () => {
+      const invalidActorId = 'invalid-actor-uuid';
+      const roleIds = [roleId1];
+
+      await expect(
+        service.assignRolesToGroup(validGroupId, roleIds, invalidActorId),
+      ).rejects.toThrow('Invalid UUID: invalid-actor-uuid');
+
+      // getById should not be called since UUID validation happens first
+      expect(groupRepo.getById).not.toHaveBeenCalled();
+    });
+
+    it('should handle invalid UUID format in role ID', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const invalidRoleIds = ['valid-550e8400-e29b-41d4-a716-446655440005', 'invalid-uuid'];
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+
+      await expect(
+        service.assignRolesToGroup(validGroupId, invalidRoleIds, validActorId),
+      ).rejects.toThrow('Invalid UUID');
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.assignRolesToGroup).not.toHaveBeenCalled();
+      expect(groupRepo.getRolesByGroupId).not.toHaveBeenCalled();
+    });
+
+    it('should call repository methods in correct sequence', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const mockRoles = [{ id: roleId1, name: 'Admin Role' }];
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(mockRoles);
+
+      const roleIds = [roleId1];
+      await service.assignRolesToGroup(validGroupId, roleIds, validActorId);
+
+      // Verify methods were called in correct order
+      const getByIdOrder = (groupRepo.getById as unknown as Mock).mock.invocationCallOrder?.[0];
+      const removeRolesOrder = (groupRepo.removeRolesFromGroup as unknown as Mock).mock
+        .invocationCallOrder?.[0];
+      const assignRolesOrder = (groupRepo.assignRolesToGroup as unknown as Mock).mock
+        .invocationCallOrder?.[0];
+      const getRolesOrder = (groupRepo.getRolesByGroupId as unknown as Mock).mock
+        .invocationCallOrder?.[0];
+
+      expect(getByIdOrder).toBeDefined();
+      expect(removeRolesOrder).toBeDefined();
+      expect(assignRolesOrder).toBeDefined();
+      expect(getRolesOrder).toBeDefined();
+
+      expect(getByIdOrder).toBeLessThan(removeRolesOrder);
+      expect(removeRolesOrder).toBeLessThan(assignRolesOrder);
+      expect(assignRolesOrder).toBeLessThan(getRolesOrder);
+    });
+
+    it('should handle repository getById failure', async () => {
+      groupRepo.getById.mockRejectedValue(new Error('Database connection failed'));
+
+      const roleIds = [roleId1];
+
+      await expect(service.assignRolesToGroup(validGroupId, roleIds, validActorId)).rejects.toThrow(
+        'Database connection failed',
+      );
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).not.toHaveBeenCalled();
+      expect(groupRepo.assignRolesToGroup).not.toHaveBeenCalled();
+      expect(groupRepo.getRolesByGroupId).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository removeRolesFromGroup failure', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockRejectedValue(
+        new Error('Failed to remove existing roles'),
+      );
+
+      const roleIds = [roleId1];
+
+      await expect(service.assignRolesToGroup(validGroupId, roleIds, validActorId)).rejects.toThrow(
+        'Failed to remove existing roles',
+      );
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.assignRolesToGroup).not.toHaveBeenCalled();
+      expect(groupRepo.getRolesByGroupId).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository assignRolesToGroup failure', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockRejectedValue(new Error('Failed to assign roles'));
+
+      const roleIds = [roleId1];
+
+      await expect(service.assignRolesToGroup(validGroupId, roleIds, validActorId)).rejects.toThrow(
+        'Failed to assign roles',
+      );
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledWith(
+        new UUID(validGroupId),
+        [new UUID(roleId1)],
+        new UUID(validActorId),
+      );
+      expect(groupRepo.getRolesByGroupId).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository getRolesByGroupId failure', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockRejectedValue(new Error('Failed to retrieve assigned roles'));
+
+      const roleIds = [roleId1];
+
+      await expect(service.assignRolesToGroup(validGroupId, roleIds, validActorId)).rejects.toThrow(
+        'Failed to retrieve assigned roles',
+      );
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledWith(
+        new UUID(validGroupId),
+        [new UUID(roleId1)],
+        new UUID(validActorId),
+      );
+      expect(groupRepo.getRolesByGroupId).toHaveBeenCalledWith(new UUID(validGroupId));
+    });
+
+    it('should replace existing roles with new ones (remove then assign)', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const newRoles = [
+        { id: roleId2, name: 'User Role' },
+        { id: roleId3, name: 'Manager Role' },
+      ];
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(newRoles);
+
+      const roleIds = [roleId2, roleId3];
+      const result = await service.assignRolesToGroup(validGroupId, roleIds, validActorId);
+
+      expect(result).toBe(newRoles);
+      expect(result).toHaveLength(2);
+
+      // Verify that remove is called before assign (replacing behavior)
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledWith(new UUID(validGroupId));
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledWith(
+        new UUID(validGroupId),
+        [new UUID(roleId2), new UUID(roleId3)],
+        new UUID(validActorId),
+      );
+    });
+
+    it('should handle role assignment for different groups concurrently', async () => {
+      const groupId1 = '550e8400-e29b-41d4-a716-446655440001';
+      const groupId2 = '550e8400-e29b-41d4-a716-446655440002';
+
+      const group1 = createMockGroup({ id: new UUID(groupId1), name: 'Group 1' });
+      const group2 = createMockGroup({ id: new UUID(groupId2), name: 'Group 2' });
+
+      const group1Roles = [{ id: roleId1, name: 'Admin Role' }];
+      const group2Roles = [{ id: roleId2, name: 'User Role' }];
+
+      groupRepo.getById.mockResolvedValueOnce(group1).mockResolvedValueOnce(group2);
+
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+
+      groupRepo.getRolesByGroupId
+        .mockResolvedValueOnce(group1Roles)
+        .mockResolvedValueOnce(group2Roles);
+
+      const [result1, result2] = await Promise.all([
+        service.assignRolesToGroup(groupId1, [roleId1], validActorId),
+        service.assignRolesToGroup(groupId2, [roleId2], validActorId),
+      ]);
+
+      expect(result1).toBe(group1Roles);
+      expect(result2).toBe(group2Roles);
+
+      expect(groupRepo.getById).toHaveBeenCalledTimes(2);
+      expect(groupRepo.removeRolesFromGroup).toHaveBeenCalledTimes(2);
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledTimes(2);
+      expect(groupRepo.getRolesByGroupId).toHaveBeenCalledTimes(2);
+    });
+
+    it('should handle large number of role assignments', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+
+      // Create 50 mock role IDs
+      const manyRoleIds = Array(50)
+        .fill(null)
+        .map((_, index) => `550e8400-e29b-41d4-a716-4466554400${String(index).padStart(2, '0')}`);
+
+      const manyRoles = manyRoleIds.map((id, index) => ({
+        id,
+        name: `Role ${index + 1}`,
+      }));
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(manyRoles);
+
+      const result = await service.assignRolesToGroup(validGroupId, manyRoleIds, validActorId);
+
+      expect(result).toBe(manyRoles);
+      expect(result).toHaveLength(50);
+
+      // Verify correct UUID conversion for all role IDs
+      expect(groupRepo.assignRolesToGroup).toHaveBeenCalledWith(
+        new UUID(validGroupId),
+        manyRoleIds.map(id => new UUID(id)),
+        new UUID(validActorId),
+      );
+    });
+
+    it('should preserve role structure in return value', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const rolesWithDetails = [
+        { id: roleId1, name: 'Admin Role' },
+        { id: roleId2, name: 'User Role with Special Chars & "quotes"' },
+      ];
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(rolesWithDetails);
+
+      const result = await service.assignRolesToGroup(
+        validGroupId,
+        [roleId1, roleId2],
+        validActorId,
+      );
+
+      expect(result).toBe(rolesWithDetails);
+      expect(result[0]).toEqual({ id: roleId1, name: 'Admin Role' });
+      expect(result[1]).toEqual({ id: roleId2, name: 'User Role with Special Chars & "quotes"' });
+
+      // Verify structure properties
+      expect(typeof result[0].id).toBe('string');
+      expect(typeof result[0].name).toBe('string');
+      expect(typeof result[1].id).toBe('string');
+      expect(typeof result[1].name).toBe('string');
+    });
+
+    it('should handle assignment for inactive group', async () => {
+      const inactiveGroup = createMockGroup({
+        id: new UUID(validGroupId),
+        name: 'Inactive Group',
+        isActive: false,
+      });
+
+      const assignedRoles = [{ id: roleId1, name: 'Admin Role' }];
+
+      groupRepo.getById.mockResolvedValue(inactiveGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(assignedRoles);
+
+      const result = await service.assignRolesToGroup(validGroupId, [roleId1], validActorId);
+
+      // Should work even for inactive groups (no business rule preventing it in current implementation)
+      expect(result).toBe(assignedRoles);
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validGroupId));
+    });
+
+    it('should not modify returned roles array', async () => {
+      const existingGroup = createMockGroup({ id: new UUID(validGroupId) });
+      const originalRoles = [
+        { id: roleId1, name: 'Original Role 1' },
+        { id: roleId2, name: 'Original Role 2' },
+      ];
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.removeRolesFromGroup.mockResolvedValue(undefined);
+      groupRepo.assignRolesToGroup.mockResolvedValue(undefined);
+      groupRepo.getRolesByGroupId.mockResolvedValue(originalRoles);
+
+      const result = await service.assignRolesToGroup(
+        validGroupId,
+        [roleId1, roleId2],
+        validActorId,
+      );
+
+      // Verify the service returns the same reference (no unnecessary copying)
+      expect(result).toBe(originalRoles);
+      expect(result).toHaveLength(2);
     });
   });
 });

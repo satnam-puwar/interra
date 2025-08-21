@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import {
+  transformGroupRoleDTO,
   transformGroupToDTO,
   type CreateGroupRequestDTO,
   type UpdateGroupRequestDTO,
@@ -25,6 +26,18 @@ const createGroupSchema = Type.Object({
 const updateGroupSchema = Type.Object({
   name: Type.Optional(Type.Union([Type.String()])),
   description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+});
+
+const assignRolesToGroupSchema = Type.Object({
+  groupId: Type.String({ format: 'uuid' }),
+  roleIds: Type.Array(Type.String({ format: 'uuid' })),
+});
+
+const groupRoleSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  attributes: Type.Object({
+    name: Type.String(),
+  }),
 });
 
 const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -159,6 +172,30 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         userPayload.userId,
       );
       return reply.code(200).send(transformGroupToDTO(result));
+    },
+  );
+
+  // assign roles to group
+  fastify.post<{ Body: typeof assignRolesToGroupSchema }>(
+    '/assign-roles',
+    {
+      schema: {
+        body: assignRolesToGroupSchema,
+        response: {
+          200: Type.Array(groupRoleSchema),
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (request, reply) => {
+      const userPayload = getAuthenticatedUser(request);
+      const { groupId, roleIds } = request.body;
+      const result = await groupService.assignRolesToGroup(groupId, roleIds, userPayload.userId);
+      const transformedResult = result.map(transformGroupRoleDTO);
+
+      return reply.code(200).send(transformedResult);
     },
   );
 };

@@ -1,5 +1,9 @@
 import { Group } from '@domain/entities';
-import type { GroupPayload, GroupUpdatePayload } from '@domain/interfaces/group-service';
+import type {
+  GroupPayload,
+  GroupRoleResponse,
+  GroupUpdatePayload,
+} from '@domain/interfaces/group-service';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { IGroupService } from '@domain/interfaces/group-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -78,5 +82,30 @@ export class GroupService implements IGroupService {
     }
 
     return await this.groupRepo.save(group);
+  }
+
+  async assignRolesToGroup(
+    groupId: string,
+    roleIds: string[],
+    actorId: string,
+  ): Promise<GroupRoleResponse[]> {
+    const groupUuid = new UUID(groupId);
+    const actorUuid = new UUID(actorId);
+    // check if group exist or not
+    const group = await this.groupRepo.getById(groupUuid);
+    if (!group) {
+      throw new NotFoundError(`Group with id ${groupId} not found`);
+    }
+    if (roleIds.length === 0) {
+      throw new BadValueError('Role IDs cannot be empty');
+    }
+    await this.groupRepo.removeRolesFromGroup(groupUuid);
+    await this.groupRepo.assignRolesToGroup(
+      groupUuid,
+      roleIds.map(id => new UUID(id)),
+      actorUuid,
+    );
+    const roles = await this.groupRepo.getRolesByGroupId(groupUuid);
+    return roles;
   }
 }

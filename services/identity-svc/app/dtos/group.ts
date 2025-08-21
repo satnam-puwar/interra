@@ -39,3 +39,18 @@ export function transformGroupToDTO(group: Group): GroupDTO {
     },
   };
 }
+
+export interface GroupRoleDTO {
+  id: string;
+  attributes: {
+    name: string;
+  };
+}
+export function transformGroupRoleDTO(role: { id: string; name: string }): GroupRoleDTO {
+  return {
+    id: role.id,
+    attributes: {
+      name: role.name,
+    },
+  };
+}
