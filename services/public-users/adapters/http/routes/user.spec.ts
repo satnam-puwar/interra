@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import userProfileManagementRoutes from './userProfileManagementRoutes';
+import userProfileManagementRoutes from './user';
 
 describe('userProfileManagementRoutes', () => {
   let fastify: ReturnType<typeof Fastify>;

@@ -49,8 +49,8 @@ export interface IUserService {
   // verifyAccessToken: Verifies a JWT access token and returns the token payload.
   verifyAccessToken(token: string): Promise<TokenPayload>;
 
-  // updateProfile: Update user's profile attributes (first and last name).
-  updateProfile(id: UUID, firstName: string, lastName: string): Promise<User>;
+  // updateUserProfile: Update user's profile attributes (first and last name).
+  // Use the payload-based method to keep the interface surface minimal.
   /**
    * Updates a user's profile information.
    * @param userId - The ID of the user to update.

@@ -143,11 +143,6 @@ export class UserService implements IUserService {
     return this.userRepo.getById(id);
   }
 
-  async updateProfile(id: UUID, firstName: string, lastName: string): Promise<User> {
-    // Delegate to the payload-based update to keep a single implementation
-    return this.updateUserProfile(id, { firstName, lastName });
-  }
-
   async updateUserProfile(userId: UUID, payload: UpdateUserPayload): Promise<User> {
     const user = await this.userRepo.getById(userId);
     if (!user) throw new NotFoundError('User not found');
