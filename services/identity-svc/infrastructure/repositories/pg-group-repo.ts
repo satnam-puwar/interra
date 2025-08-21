@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import type { GroupRole, IGroupRepository } from '@domain/interfaces/group-repo';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -14,6 +14,7 @@ function reconstructGroup(groupData: {
   updatedAt: Date;
   createdBy: string;
   updatedBy: string;
+  roleIds?: string[];
 }): Group {
   return new Group(
     {
@@ -21,6 +22,7 @@ function reconstructGroup(groupData: {
       description: groupData.description,
       tenantId: new UUID(groupData.tenantId),
       isActive: groupData.isActive,
+      roleIds: groupData.roleIds?.map(id => new UUID(id)) ?? [],
     },
     {
       id: new UUID(groupData.id),
@@ -38,49 +40,93 @@ export class PgGroupRepo implements IGroupRepository {
     this._client = client;
   }
 
+  private async getRoleIdsByGroupId(groupId: string): Promise<string[]> {
+    const roleIds = await this._client
+      .selectFrom('identity.group_roles')
+      .where('groupId', '=', groupId)
+      .select('roleId')
+      .execute();
+
+    return roleIds.map(role => role.roleId);
+  }
+
   async save(group: Group): Promise<Group> {
-    const existingGroup = await this._client
-      .selectFrom('identity.groups')
-      .where('id', '=', group.id.attributes.value)
-      .selectAll()
-      .executeTakeFirst();
-
-    if (existingGroup) {
-      // UPDATE existing group
-      const updated = await this._client
-        .updateTable('identity.groups')
-        .set({
-          name: group.attributes.name,
-          description: group.attributes.description,
-          tenantId: group.attributes.tenantId.attributes.value,
-          isActive: group.attributes.isActive,
-          updatedBy: group.updatedBy.attributes.value,
-          updatedAt: new Date(),
-        })
+    return this._client.transaction().execute(async tx => {
+      const existingGroup = await tx
+        .selectFrom('identity.groups')
         .where('id', '=', group.id.attributes.value)
-        .returningAll()
-        .executeTakeFirstOrThrow();
+        .selectAll()
+        .executeTakeFirst();
 
-      return reconstructGroup(updated);
-    } else {
-      // INSERT new group
-      const inserted = await this._client
-        .insertInto('identity.groups')
-        .values({
-          id: group.id.attributes.value,
-          name: group.attributes.name,
-          description: group.attributes.description,
-          tenantId: group.attributes.tenantId.attributes.value,
-          isActive: group.attributes.isActive,
-          createdBy: group.createdBy.attributes.value,
-          createdAt: new Date(),
-          updatedBy: group.updatedBy.attributes.value,
-          updatedAt: new Date(),
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      return reconstructGroup(inserted);
-    }
+      let savedGroup: any;
+
+      if (existingGroup) {
+        // UPDATE existing group
+        savedGroup = await tx
+          .updateTable('identity.groups')
+          .set({
+            name: group.attributes.name,
+            description: group.attributes.description,
+            tenantId: group.attributes.tenantId.attributes.value,
+            isActive: group.attributes.isActive,
+            updatedBy: group.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          })
+          .where('id', '=', group.id.attributes.value)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      } else {
+        // INSERT new group
+        savedGroup = await tx
+          .insertInto('identity.groups')
+          .values({
+            id: group.id.attributes.value,
+            name: group.attributes.name,
+            description: group.attributes.description,
+            tenantId: group.attributes.tenantId.attributes.value,
+            isActive: group.attributes.isActive,
+            createdBy: group.createdBy.attributes.value,
+            createdAt: new Date(),
+            updatedBy: group.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      }
+
+      // Handle roles
+      const roleIds = group.getRoleIds();
+
+      if (roleIds.length > 0) {
+        // Remove existing roles
+        await tx
+          .deleteFrom('identity.group_roles')
+          .where('groupId', '=', group.id.attributes.value)
+          .execute();
+        // Insert new roles
+        await tx
+          .insertInto('identity.group_roles')
+          .values(
+            roleIds.map(roleId => ({
+              groupId: group.id.attributes.value,
+              roleId: roleId.attributes.value,
+              createdBy: group.updatedBy.attributes.value,
+              createdAt: new Date(),
+              updatedBy: group.updatedBy.attributes.value,
+              updatedAt: new Date(),
+            })),
+          )
+          .execute();
+      }
+
+      // Get the saved group with role IDs
+      const roleIdsArray = roleIds.map(roleId => roleId.attributes.value);
+
+      return reconstructGroup({
+        ...savedGroup,
+        roleIds: roleIdsArray,
+      });
+    });
   }
 
   async getByName(name: string, tenantId: UUID): Promise<Group | null> {
@@ -91,7 +137,15 @@ export class PgGroupRepo implements IGroupRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return group ? reconstructGroup(group) : null;
+    if (!group) return null;
+
+    // Get role IDs for this group
+    const roleIds = await this.getRoleIdsByGroupId(group.id);
+
+    return reconstructGroup({
+      ...group,
+      roleIds,
+    });
   }
 
   async getById(id: UUID): Promise<Group | null> {
@@ -101,7 +155,15 @@ export class PgGroupRepo implements IGroupRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return group ? reconstructGroup(group) : null;
+    if (!group) return null;
+
+    // Get role IDs for this group
+    const roleIds = await this.getRoleIdsByGroupId(group.id);
+
+    return reconstructGroup({
+      ...group,
+      roleIds,
+    });
   }
 
   async getByTenantId(tenantId: UUID): Promise<Group[]> {
@@ -111,53 +173,33 @@ export class PgGroupRepo implements IGroupRepository {
       .where('isActive', '=', true)
       .selectAll()
       .execute();
-    return groups.map(reconstructGroup);
-  }
 
-  async assignRolesToGroup(groupId: UUID, roleIds: UUID[], actorId: UUID): Promise<void> {
-    if (roleIds.length === 0) {
-      return Promise.resolve();
-    }
+    // Get role IDs for all groups
+    const groupIds = groups.map(group => group.id);
+    const groupRoles =
+      groupIds.length > 0
+        ? await this._client
+            .selectFrom('identity.group_roles')
+            .where('groupId', 'in', groupIds)
+            .select(['groupId', 'roleId'])
+            .execute()
+        : [];
 
-    return this._client.transaction().execute(async tx => {
-      await tx
-        .insertInto('identity.group_roles')
-        .values(
-          roleIds.map(roleId => ({
-            groupId: groupId.attributes.value,
-            roleId: roleId.attributes.value,
-            createdBy: actorId.attributes.value,
-            createdAt: new Date(),
-            updatedBy: actorId.attributes.value,
-            updatedAt: new Date(),
-            isActive: true,
-          })),
-        )
-        .execute();
-    });
-  }
+    // Group roles by groupId
+    const rolesByGroup = groupRoles.reduce(
+      (acc, role) => {
+        acc[role.groupId] ??= [];
+        acc[role.groupId].push(role.roleId);
+        return acc;
+      },
+      {} as Record<string, string[]>,
+    );
 
-  // delete group roles from this table
-  async removeRolesFromGroup(groupId: UUID): Promise<void> {
-    return this._client.transaction().execute(async tx => {
-      await tx
-        .deleteFrom('identity.group_roles')
-        .where('groupId', '=', groupId.attributes.value)
-        .execute();
-    });
-  }
-
-  // get roles by group id  and role ids and name
-  async getRolesByGroupId(groupId: UUID): Promise<GroupRole[]> {
-    const roles = await this._client
-      .selectFrom('identity.roles as r')
-      .innerJoin('identity.group_roles as gr', 'r.id', 'gr.roleId')
-      .where('gr.groupId', '=', groupId.attributes.value)
-      .select(['r.name', 'r.id'])
-      .execute();
-    return roles.map(role => ({
-      id: role.id,
-      name: role.name,
-    }));
+    return groups.map(group =>
+      reconstructGroup({
+        ...group,
+        roleIds: rolesByGroup[group.id] ?? [],
+      }),
+    );
   }
 }

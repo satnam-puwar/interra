@@ -83,6 +83,7 @@ describe('PgGroupRepo', () => {
         description: 'Test group description',
         tenantId: tenantId,
         isActive: true,
+        roleIds: [],
         ...overrides,
       },
       new UUID(systemUserId),
@@ -778,681 +779,213 @@ describe('PgGroupRepo', () => {
     });
   });
 
-  describe('assignRolesToGroup', () => {
-    let testRoleId1: string;
-    let testRoleId2: string;
-    let testRoleId3: string;
-    let testModuleId: string;
-
+  describe('roleIds functionality', () => {
     beforeEach(async () => {
-      // Create test module first for foreign key constraint
-      testModuleId = 'f47ac10b-58cc-4372-a567-0e02b2c3d490';
+      // Clean up any existing test module first
+      await db
+        .deleteFrom('identity.modules')
+        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
+        .execute();
+
+      // Create a test module for roles to reference
       await db
         .insertInto('identity.modules')
         .values({
-          id: testModuleId,
+          id: '123e4567-e89b-12d3-a456-426614174000',
           name: 'Test Module',
-          description: 'Test module for role assignments',
+          description: 'Test Module for Role Tests',
           isActive: true,
           createdBy: systemUserId,
           updatedBy: systemUserId,
         })
         .execute();
+    });
 
-      // Create test roles for role assignment tests
-      testRoleId1 = 'f47ac10b-58cc-4372-a567-0e02b2c3d491';
-      testRoleId2 = 'f47ac10b-58cc-4372-a567-0e02b2c3d492';
-      testRoleId3 = 'f47ac10b-58cc-4372-a567-0e02b2c3d493';
+    afterEach(async () => {
+      // Clean up roles and module after each test
+      await db
+        .deleteFrom('identity.roles')
+        .where('moduleId', '=', '123e4567-e89b-12d3-a456-426614174000')
+        .execute();
+      await db
+        .deleteFrom('identity.modules')
+        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
+        .execute();
+    });
+
+    it('should save and retrieve group with roleIds', async () => {
+      // Create test roles first
+      const role1Id = '550e8400-e29b-41d4-a716-446655440005';
+      const role2Id = '550e8400-e29b-41d4-a716-446655440006';
 
       await db
         .insertInto('identity.roles')
         .values([
           {
-            id: testRoleId1,
+            id: role1Id,
             name: 'Admin Role',
-            description: 'Administrator role',
-            moduleId: testModuleId,
-            isActive: true,
             createdBy: systemUserId,
             updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
           },
           {
-            id: testRoleId2,
+            id: role2Id,
             name: 'User Role',
-            description: 'Regular user role',
-            moduleId: testModuleId,
-            isActive: true,
             createdBy: systemUserId,
             updatedBy: systemUserId,
-          },
-          {
-            id: testRoleId3,
-            name: 'Manager Role',
-            description: 'Manager role',
-            moduleId: testModuleId,
-            isActive: true,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
           },
         ])
         .execute();
-    });
 
-    it('should assign single role to group', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      const roleIds = [new UUID(testRoleId1)];
-      const actorId = new UUID(systemUserId);
-
-      await groupRepo.assignRolesToGroup(savedGroup.id, roleIds, actorId);
-
-      // Verify role was assigned
-      const assignedRoles = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
-        .execute();
-
-      expect(assignedRoles).toHaveLength(1);
-      expect(assignedRoles[0].roleId).toBe(testRoleId1);
-      expect(assignedRoles[0].groupId).toBe(savedGroup.id.attributes.value);
-      expect(assignedRoles[0].createdBy).toBe(systemUserId);
-      expect(assignedRoles[0].isActive).toBe(true);
-    });
-
-    it('should assign multiple roles to group', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      const roleIds = [new UUID(testRoleId1), new UUID(testRoleId2), new UUID(testRoleId3)];
-      const actorId = new UUID(systemUserId);
-
-      await groupRepo.assignRolesToGroup(savedGroup.id, roleIds, actorId);
-
-      // Verify all roles were assigned
-      const assignedRoles = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
-        .execute();
-
-      expect(assignedRoles).toHaveLength(3);
-
-      const assignedRoleIds = assignedRoles.map(r => r.roleId).sort();
-      const expectedRoleIds = [testRoleId1, testRoleId2, testRoleId3].sort();
-      expect(assignedRoleIds).toEqual(expectedRoleIds);
-
-      // Verify all have correct metadata
-      assignedRoles.forEach(role => {
-        expect(role.groupId).toBe(savedGroup.id.attributes.value);
-        expect(role.createdBy).toBe(systemUserId);
-        expect(role.updatedBy).toBe(systemUserId);
-        expect(role.isActive).toBe(true);
-        expect(role.createdAt).toBeInstanceOf(Date);
-        expect(role.updatedAt).toBeInstanceOf(Date);
+      // Create group with roles
+      const roleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const group = createMockGroup({
+        name: 'Group with Roles',
+        roleIds,
       });
-    });
 
-    it('should handle empty role array gracefully', async () => {
-      const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
 
-      const roleIds: UUID[] = [];
-      const actorId = new UUID(systemUserId);
+      // Verify the group was saved with roles
+      expect(savedGroup.getRoleIds()).toHaveLength(2);
+      expect(savedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role1Id);
+      expect(savedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
 
-      await groupRepo.assignRolesToGroup(savedGroup.id, roleIds, actorId);
-
-      // Verify no roles were assigned
-      const assignedRoles = await db
+      // Verify roles are in the database
+      const dbRoles = await db
         .selectFrom('identity.group_roles')
         .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
+        .select(['roleId'])
         .execute();
 
-      expect(assignedRoles).toHaveLength(0);
+      expect(dbRoles).toHaveLength(2);
+      const dbRoleIds = dbRoles.map(r => r.roleId);
+      expect(dbRoleIds).toContain(role1Id);
+      expect(dbRoleIds).toContain(role2Id);
     });
 
-    it('should use transaction for role assignment', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      const roleIds = [new UUID(testRoleId1), new UUID(testRoleId2)];
-      const actorId = new UUID(systemUserId);
-
-      await groupRepo.assignRolesToGroup(savedGroup.id, roleIds, actorId);
-
-      // Verify both roles were assigned atomically
-      const assignedRoles = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
-        .execute();
-
-      expect(assignedRoles).toHaveLength(2);
-      expect(assignedRoles.map(r => r.roleId)).toContain(testRoleId1);
-      expect(assignedRoles.map(r => r.roleId)).toContain(testRoleId2);
-    });
-
-    it('should handle duplicate role assignments', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      const roleIds = [new UUID(testRoleId1), new UUID(testRoleId1)]; // Duplicate role
-      const actorId = new UUID(systemUserId);
-
-      // This should either succeed (ignoring duplicates) or throw appropriate error
-      try {
-        await groupRepo.assignRolesToGroup(savedGroup.id, roleIds, actorId);
-      } catch (error) {
-        // If it throws, it should be a meaningful error
-        expect(error).toBeDefined();
-      }
-    });
-
-    it('should handle assignment to non-existent group', async () => {
-      const nonExistentGroupId = new UUID();
-      const roleIds = [new UUID(testRoleId1)];
-      const actorId = new UUID(systemUserId);
-
-      await expect(
-        groupRepo.assignRolesToGroup(nonExistentGroupId, roleIds, actorId),
-      ).rejects.toThrow();
-    });
-  });
-
-  describe('removeRolesFromGroup', () => {
-    let testRoleId1: string;
-    let testRoleId2: string;
-    let testModuleId: string;
-
-    beforeEach(async () => {
-      // Create test module first for foreign key constraint
-      testModuleId = 'f47ac10b-58cc-4372-a567-0e02b2c3d490';
-      await db
-        .insertInto('identity.modules')
-        .values({
-          id: testModuleId,
-          name: 'Test Module',
-          description: 'Test module for role assignments',
-          isActive: true,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
+    it('should retrieve group with roleIds when fetching by ID', async () => {
       // Create test roles
-      testRoleId1 = 'f47ac10b-58cc-4372-a567-0e02b2c3d491';
-      testRoleId2 = 'f47ac10b-58cc-4372-a567-0e02b2c3d492';
+      const role1Id = '550e8400-e29b-41d4-a716-446655440007';
+      const role2Id = '550e8400-e29b-41d4-a716-446655440008';
 
       await db
         .insertInto('identity.roles')
         .values([
           {
-            id: testRoleId1,
-            name: 'Admin Role',
-            description: 'Administrator role',
-            moduleId: testModuleId,
-            isActive: true,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            id: testRoleId2,
-            name: 'User Role',
-            description: 'Regular user role',
-            moduleId: testModuleId,
-            isActive: true,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-        ])
-        .execute();
-    });
-
-    it('should remove all roles from group', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      // First assign roles
-      await db
-        .insertInto('identity.group_roles')
-        .values([
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId1,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId2,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-        ])
-        .execute();
-
-      // Verify roles were assigned
-      const rolesBeforeRemoval = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
-        .execute();
-      expect(rolesBeforeRemoval).toHaveLength(2);
-
-      // Remove all roles
-      await groupRepo.removeRolesFromGroup(savedGroup.id);
-
-      // Verify all roles were removed
-      const rolesAfterRemoval = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
-        .execute();
-      expect(rolesAfterRemoval).toHaveLength(0);
-    });
-
-    it('should handle removing roles from group with no roles', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      // Remove roles from group that has no roles assigned
-      await groupRepo.removeRolesFromGroup(savedGroup.id);
-
-      // Verify operation completed without error
-      const roles = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
-        .execute();
-      expect(roles).toHaveLength(0);
-    });
-
-    it('should use transaction for role removal', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      // Assign multiple roles
-      await db
-        .insertInto('identity.group_roles')
-        .values([
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId1,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId2,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-        ])
-        .execute();
-
-      // Remove all roles
-      await groupRepo.removeRolesFromGroup(savedGroup.id);
-
-      // Verify transaction was atomic - either all removed or none
-      const remainingRoles = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup.id.attributes.value)
-        .selectAll()
-        .execute();
-      expect(remainingRoles).toHaveLength(0);
-    });
-
-    it('should not affect roles of other groups', async () => {
-      const group1 = createMockGroup({ name: 'Group 1' });
-      const group2 = createMockGroup({ name: 'Group 2' });
-      const savedGroup1 = await groupRepo.save(group1);
-      const savedGroup2 = await groupRepo.save(group2);
-
-      // Assign same role to both groups
-      await db
-        .insertInto('identity.group_roles')
-        .values([
-          {
-            groupId: savedGroup1.id.attributes.value,
-            roleId: testRoleId1,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-          {
-            groupId: savedGroup2.id.attributes.value,
-            roleId: testRoleId1,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-        ])
-        .execute();
-
-      // Remove roles from group1 only
-      await groupRepo.removeRolesFromGroup(savedGroup1.id);
-
-      // Verify group1 has no roles
-      const group1Roles = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup1.id.attributes.value)
-        .selectAll()
-        .execute();
-      expect(group1Roles).toHaveLength(0);
-
-      // Verify group2 still has its role
-      const group2Roles = await db
-        .selectFrom('identity.group_roles')
-        .where('groupId', '=', savedGroup2.id.attributes.value)
-        .selectAll()
-        .execute();
-      expect(group2Roles).toHaveLength(1);
-      expect(group2Roles[0].roleId).toBe(testRoleId1);
-    });
-
-    it('should handle non-existent group gracefully', async () => {
-      const nonExistentGroupId = new UUID();
-
-      // Should not throw error when removing roles from non-existent group
-      await expect(groupRepo.removeRolesFromGroup(nonExistentGroupId)).resolves.not.toThrow();
-    });
-  });
-
-  describe('getRolesByGroupId', () => {
-    let testRoleId1: string;
-    let testRoleId2: string;
-    let testRoleId3: string;
-    let testModuleId: string;
-
-    beforeEach(async () => {
-      // Create test module first for foreign key constraint
-      testModuleId = 'f47ac10b-58cc-4372-a567-0e02b2c3d490';
-      await db
-        .insertInto('identity.modules')
-        .values({
-          id: testModuleId,
-          name: 'Test Module',
-          description: 'Test module for role assignments',
-          isActive: true,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
-      // Create test roles
-      testRoleId1 = 'f47ac10b-58cc-4372-a567-0e02b2c3d491';
-      testRoleId2 = 'f47ac10b-58cc-4372-a567-0e02b2c3d492';
-      testRoleId3 = 'f47ac10b-58cc-4372-a567-0e02b2c3d493';
-
-      await db
-        .insertInto('identity.roles')
-        .values([
-          {
-            id: testRoleId1,
-            name: 'Admin Role',
-            description: 'Administrator role',
-            moduleId: testModuleId,
-            isActive: true,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            id: testRoleId2,
-            name: 'User Role',
-            description: 'Regular user role',
-            moduleId: testModuleId,
-            isActive: true,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            id: testRoleId3,
+            id: role1Id,
             name: 'Manager Role',
-            description: 'Manager role',
-            moduleId: testModuleId,
-            isActive: true,
             createdBy: systemUserId,
             updatedBy: systemUserId,
-          },
-        ])
-        .execute();
-    });
-
-    it('should get all roles assigned to group', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      // Assign roles to group
-      await db
-        .insertInto('identity.group_roles')
-        .values([
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId1,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
           },
           {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId2,
+            id: role2Id,
+            name: 'Developer Role',
             createdBy: systemUserId,
             updatedBy: systemUserId,
-            isActive: true,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
           },
         ])
         .execute();
 
-      const roles = await groupRepo.getRolesByGroupId(savedGroup.id);
-
-      expect(roles).toHaveLength(2);
-      expect(roles).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: testRoleId1, name: 'Admin Role' }),
-          expect.objectContaining({ id: testRoleId2, name: 'User Role' }),
-        ]),
-      );
-    });
-
-    it('should return empty array for group with no roles', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      const roles = await groupRepo.getRolesByGroupId(savedGroup.id);
-
-      expect(roles).toHaveLength(0);
-      expect(Array.isArray(roles)).toBe(true);
-    });
-
-    it('should return correct role structure', async () => {
-      const group = createMockGroup();
-      const savedGroup = await groupRepo.save(group);
-
-      // Assign single role
-      await db
-        .insertInto('identity.group_roles')
-        .values({
-          groupId: savedGroup.id.attributes.value,
-          roleId: testRoleId1,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-          isActive: true,
-        })
-        .execute();
-
-      const roles = await groupRepo.getRolesByGroupId(savedGroup.id);
-
-      expect(roles).toHaveLength(1);
-      expect(roles[0]).toEqual({
-        id: testRoleId1,
-        name: 'Admin Role',
+      // Create and save group with roles
+      const roleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const group = createMockGroup({
+        name: 'Fetch Test Group',
+        roleIds,
       });
-      expect(typeof roles[0].id).toBe('string');
-      expect(typeof roles[0].name).toBe('string');
-    });
-
-    it('should not return roles from other groups', async () => {
-      const group1 = createMockGroup({ name: 'Group 1' });
-      const group2 = createMockGroup({ name: 'Group 2' });
-      const savedGroup1 = await groupRepo.save(group1);
-      const savedGroup2 = await groupRepo.save(group2);
-
-      // Assign different roles to each group
-      await db
-        .insertInto('identity.group_roles')
-        .values([
-          {
-            groupId: savedGroup1.id.attributes.value,
-            roleId: testRoleId1,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-          {
-            groupId: savedGroup2.id.attributes.value,
-            roleId: testRoleId2,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-        ])
-        .execute();
-
-      const group1Roles = await groupRepo.getRolesByGroupId(savedGroup1.id);
-      const group2Roles = await groupRepo.getRolesByGroupId(savedGroup2.id);
-
-      expect(group1Roles).toHaveLength(1);
-      expect(group1Roles[0].id).toBe(testRoleId1);
-      expect(group1Roles[0].name).toBe('Admin Role');
-
-      expect(group2Roles).toHaveLength(1);
-      expect(group2Roles[0].id).toBe(testRoleId2);
-      expect(group2Roles[0].name).toBe('User Role');
-    });
-
-    it('should handle multiple roles with proper sorting/ordering', async () => {
-      const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
 
-      // Assign all three roles
-      await db
-        .insertInto('identity.group_roles')
-        .values([
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId3, // Manager Role
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId1, // Admin Role
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-          {
-            groupId: savedGroup.id.attributes.value,
-            roleId: testRoleId2, // User Role
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            isActive: true,
-          },
-        ])
-        .execute();
+      // Fetch the group and verify roleIds
+      const fetchedGroup = await groupRepo.getById(savedGroup.id);
 
-      const roles = await groupRepo.getRolesByGroupId(savedGroup.id);
-
-      expect(roles).toHaveLength(3);
-
-      // Verify all expected roles are present
-      const roleIds = roles.map(r => r.id);
-      const roleNames = roles.map(r => r.name);
-
-      expect(roleIds).toContain(testRoleId1);
-      expect(roleIds).toContain(testRoleId2);
-      expect(roleIds).toContain(testRoleId3);
-
-      expect(roleNames).toContain('Admin Role');
-      expect(roleNames).toContain('User Role');
-      expect(roleNames).toContain('Manager Role');
+      expect(fetchedGroup).not.toBeNull();
+      expect(fetchedGroup!.getRoleIds()).toHaveLength(2);
+      expect(fetchedGroup!.getRoleIds().map(r => r.attributes.value)).toContain(role1Id);
+      expect(fetchedGroup!.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
     });
 
-    it('should handle non-existent group', async () => {
-      const nonExistentGroupId = new UUID();
-      const roles = await groupRepo.getRolesByGroupId(nonExistentGroupId);
+    it('should handle groups without roles', async () => {
+      const group = createMockGroup({
+        name: 'Group without Roles',
+        roleIds: [],
+      });
 
-      expect(roles).toHaveLength(0);
-      expect(Array.isArray(roles)).toBe(true);
-    });
-
-    it('should join correctly with roles table', async () => {
-      const group = createMockGroup();
       const savedGroup = await groupRepo.save(group);
+      expect(savedGroup.getRoleIds()).toHaveLength(0);
 
-      // Assign role to group
-      await db
-        .insertInto('identity.group_roles')
-        .values({
-          groupId: savedGroup.id.attributes.value,
-          roleId: testRoleId1,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-          isActive: true,
-        })
-        .execute();
-
-      const roles = await groupRepo.getRolesByGroupId(savedGroup.id);
-
-      // Verify the join worked correctly by checking role data comes from roles table
-      expect(roles).toHaveLength(1);
-      expect(roles[0].name).toBe('Admin Role'); // This comes from the roles table
-      expect(roles[0].id).toBe(testRoleId1);
+      const fetchedGroup = await groupRepo.getById(savedGroup.id);
+      expect(fetchedGroup!.getRoleIds()).toHaveLength(0);
     });
 
-    it('should handle roles with special characters and unicode', async () => {
-      // Create role with special characters
-      const specialRoleId = 'f47ac10b-58cc-4372-a567-0e02b2c3d494';
+    it('should update roleIds when saving existing group', async () => {
+      // Create test roles
+      const role1Id = '550e8400-e29b-41d4-a716-446655440009';
+      const role2Id = '550e8400-e29b-41d4-a716-446655440010';
+      const role3Id = '550e8400-e29b-41d4-a716-446655440011';
+
       await db
         .insertInto('identity.roles')
-        .values({
-          id: specialRoleId,
-          name: 'Special Role with "quotes" & émojis 🚀',
-          description: 'Role with special characters',
-          moduleId: testModuleId,
-          isActive: true,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
+        .values([
+          {
+            id: role1Id,
+            name: 'Role 1',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+          {
+            id: role2Id,
+            name: 'Role 2',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+          {
+            id: role3Id,
+            name: 'Role 3',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+        ])
         .execute();
 
-      const group = createMockGroup();
+      // Create group with initial roles
+      const initialRoleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const group = createMockGroup({
+        name: 'Update Roles Test',
+        roleIds: initialRoleIds,
+      });
       const savedGroup = await groupRepo.save(group);
 
-      // Assign special role to group
-      await db
-        .insertInto('identity.group_roles')
-        .values({
-          groupId: savedGroup.id.attributes.value,
-          roleId: specialRoleId,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-          isActive: true,
-        })
+      // Update with different roles
+      const updatedRoleIds = [new UUID(role2Id), new UUID(role3Id)];
+      const fetchedGroup = await groupRepo.getById(savedGroup.id);
+      fetchedGroup!.assignRoles(updatedRoleIds, new UUID(systemUserId));
+
+      const updatedGroup = await groupRepo.save(fetchedGroup!);
+
+      // Verify roles were updated
+      expect(updatedGroup.getRoleIds()).toHaveLength(2);
+      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
+      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role3Id);
+      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).not.toContain(role1Id);
+
+      // Verify in database
+      const dbRoles = await db
+        .selectFrom('identity.group_roles')
+        .where('groupId', '=', savedGroup.id.attributes.value)
+        .select(['roleId'])
         .execute();
 
-      const roles = await groupRepo.getRolesByGroupId(savedGroup.id);
-
-      expect(roles).toHaveLength(1);
-      expect(roles[0].name).toBe('Special Role with "quotes" & émojis 🚀');
-      expect(roles[0].id).toBe(specialRoleId);
+      expect(dbRoles).toHaveLength(2);
+      const dbRoleIds = dbRoles.map(r => r.roleId);
+      expect(dbRoleIds).toContain(role2Id);
+      expect(dbRoleIds).toContain(role3Id);
+      expect(dbRoleIds).not.toContain(role1Id);
     });
   });
 });

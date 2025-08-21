@@ -44,6 +44,7 @@ describe('group routes', () => {
       description: 'A test group',
       tenantId: '550e8400-e29b-41d4-a716-446655440001',
       isActive: true,
+      roleIds: [],
     },
   };
 
@@ -60,7 +61,9 @@ describe('group routes', () => {
         description: 'A test group',
         tenantId: { attributes: { value: '550e8400-e29b-41d4-a716-446655440001' } },
         isActive: true,
+        roleIds: [],
       },
+      getRoleIds: vi.fn().mockReturnValue([]),
     };
 
     // Mock the group service
@@ -70,7 +73,6 @@ describe('group routes', () => {
       getGroupById: vi.fn(),
       updateGroup: vi.fn(),
       getGroupsByTenantId: vi.fn(),
-      assignRolesToGroup: vi.fn(),
     };
 
     // Mock the complete DI container
@@ -1142,6 +1144,84 @@ describe('group routes', () => {
       // );
     });
 
+    it('should update group roleIds successfully', async () => {
+      const roleIds = [
+        '550e8400-e29b-41d4-a716-446655440003',
+        '550e8400-e29b-41d4-a716-446655440004',
+      ];
+      const updatedGroup = {
+        ...mockGroup,
+        attributes: {
+          ...mockGroup.attributes,
+          roleIds,
+        },
+        getRoleIds: vi.fn().mockReturnValue(roleIds.map(id => ({ attributes: { value: id } }))),
+      };
+
+      mockGroupService.updateGroup.mockResolvedValue(updatedGroup);
+
+      const updatePayload = {
+        roleIds,
+      };
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/${groupId}`,
+        payload: updatePayload,
+        headers: {
+          'content-type': 'application/json',
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(body.attributes.roleIds).toEqual(roleIds);
+
+      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(groupId, { roleIds }, validUUID);
+    });
+
+    it('should update name and roleIds together', async () => {
+      const roleIds = ['550e8400-e29b-41d4-a716-446655440005'];
+      const updatedGroup = {
+        ...mockGroup,
+        attributes: {
+          ...mockGroup.attributes,
+          name: 'Updated Group with Roles',
+          roleIds,
+        },
+        getRoleIds: vi.fn().mockReturnValue(roleIds.map(id => ({ attributes: { value: id } }))),
+      };
+
+      mockGroupService.updateGroup.mockResolvedValue(updatedGroup);
+
+      const updatePayload = {
+        name: 'Updated Group with Roles',
+        roleIds,
+      };
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/${groupId}`,
+        payload: updatePayload,
+        headers: {
+          'content-type': 'application/json',
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(body.attributes.name).toBe('Updated Group with Roles');
+      expect(body.attributes.roleIds).toEqual(roleIds);
+
+      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
+        groupId,
+        { name: 'Updated Group with Roles', roleIds },
+        validUUID,
+      );
+    });
+
     it('should return 400 for invalid UUID format', async () => {
       const invalidId = 'invalid-uuid';
 
@@ -1603,89 +1683,6 @@ describe('group routes', () => {
       expect(deleteRes.statusCode).toBe(200);
       expect(mockGroupService.createGroup).toHaveBeenCalledTimes(1);
       expect(mockGroupService.deleteGroup).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('POST /assign-roles', () => {
-    const validAssignRolesRequest = {
-      groupId: '550e8400-e29b-41d4-a716-446655440002',
-      roleIds: ['550e8400-e29b-41d4-a716-446655440003', '550e8400-e29b-41d4-a716-446655440004'],
-    };
-
-    const mockGroupRoles = [
-      {
-        id: '550e8400-e29b-41d4-a716-446655440005',
-        name: 'Admin Role',
-      },
-      {
-        id: '550e8400-e29b-41d4-a716-446655440006',
-        name: 'User Role',
-      },
-    ];
-
-    it('should assign roles to group successfully', async () => {
-      mockGroupService.assignRolesToGroup.mockResolvedValue(mockGroupRoles);
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/assign-roles',
-        payload: validAssignRolesRequest,
-        headers: {
-          'content-type': 'application/json',
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-
-      const body = JSON.parse(res.body);
-      expect(Array.isArray(body)).toBe(true);
-      expect(body).toHaveLength(2);
-      expect(body[0].attributes.name).toBe('Admin Role');
-      expect(body[1].attributes.name).toBe('User Role');
-
-      expect(mockGroupService.assignRolesToGroup).toHaveBeenCalledWith(
-        validAssignRolesRequest.groupId,
-        validAssignRolesRequest.roleIds,
-        validUUID,
-      );
-    });
-
-    it('should return 400 for invalid UUID format in groupId', async () => {
-      const invalidRequest = {
-        groupId: 'invalid-uuid',
-        roleIds: ['550e8400-e29b-41d4-a716-446655440003'],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/assign-roles',
-        payload: invalidRequest,
-        headers: {
-          'content-type': 'application/json',
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const body = JSON.parse(res.body);
-      expect(body.error).toBe('Bad Request');
-    });
-
-    it('should return 404 when group not found', async () => {
-      mockGroupService.assignRolesToGroup.mockRejectedValue(new NotFoundError('Group not found'));
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/assign-roles',
-        payload: validAssignRolesRequest,
-        headers: {
-          'content-type': 'application/json',
-        },
-      });
-
-      expect(res.statusCode).toBe(404);
-      const body = JSON.parse(res.body);
-      expect(body.error).toBe('Not Found');
-      expect(body.message).toBe('Group not found');
     });
   });
 });
