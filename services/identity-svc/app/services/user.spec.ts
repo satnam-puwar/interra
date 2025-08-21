@@ -145,6 +145,9 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getById: vi.fn(),
     getByName: vi.fn(),
     getByTenantId: vi.fn(),
+    assignRolesToGroup: vi.fn(),
+    removeRolesFromGroup: vi.fn(),
+    getRolesByGroupId: vi.fn(),
   };
 }
 

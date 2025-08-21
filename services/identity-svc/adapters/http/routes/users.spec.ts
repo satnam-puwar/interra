@@ -148,6 +148,7 @@ function buildFastifyWithUserService(
     getGroupById: vi.fn(),
     getGroupsByTenantId: vi.fn(),
     updateGroup: vi.fn(),
+    assignRolesToGroup: vi.fn(),
   };
 
   fastify.decorate('diContainer', {
