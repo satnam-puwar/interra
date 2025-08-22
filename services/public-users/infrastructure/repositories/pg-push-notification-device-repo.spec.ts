@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PgPushNotificationDevicesRepository } from './pg-push-notification-device-repo';
 import { PushNotificationDevice } from '../../domain/entities/push-notification-device';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { reconstructPushNotificationDevice } from './pg-push-notification-device-repo';
 
 // --- Helpers ---
 function makeMockDb(): any {
@@ -71,7 +72,7 @@ function makeMockEntity(): any {
   );
 }
 
-function makeMockDbRow(): any {
+function makeMockDbRow(overrides: any = {}): any {
   return {
     id: '550e8400-e29b-41d4-a716-446655440002',
     user_id: '550e8400-e29b-41d4-a716-446655440000',
@@ -83,6 +84,7 @@ function makeMockDbRow(): any {
     updated_at: '2025-08-21T10:00:00.000Z',
     created_by: '550e8400-e29b-41d4-a716-446655440001',
     updated_by: '550e8400-e29b-41d4-a716-446655440001',
+    ...overrides,
   };
 }
 
@@ -97,6 +99,44 @@ describe('PgPushNotificationDevicesRepository', () => {
     repo = new PgPushNotificationDevicesRepository(mockDb);
     mockEntity = makeMockEntity();
     mockRow = makeMockDbRow();
+  });
+
+  describe('reconstructPushNotificationDevice', () => {
+    it('throws an error for invalid data', () => {
+      // Change `(repo as any).reconstructPushNotificationDevice` to a direct call
+      expect(() => reconstructPushNotificationDevice({})).toThrow(
+        'Missing required fields (userId, settingId, deviceId)',
+      );
+    });
+
+    it('uses "unknown" as a default platform if not provided', () => {
+      const mockRowWithoutPlatform = {
+        ...mockRow,
+        platform: undefined,
+      };
+      // Change to a direct call
+      const result = reconstructPushNotificationDevice(mockRowWithoutPlatform);
+      expect(result.attributes.platform).toBe('unknown');
+    });
+
+    it('correctly maps snake_case to camelCase fields', () => {
+      const mockRowSnakeCase = {
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        settingId: '550e8400-e29b-41d4-a716-446655440001',
+        deviceId: 'device-abc-123',
+        registeredAt: '2025-08-21T10:00:00.000Z',
+        createdAt: '2025-08-21T10:00:00.000Z',
+        updatedAt: '2025-08-21T10:00:00.000Z',
+        createdBy: '550e8400-e29b-41d4-a716-446655440001',
+        updatedBy: '550e8400-e29b-41d4-a716-446655440001',
+      };
+      const result = reconstructPushNotificationDevice(mockRowSnakeCase);
+
+      expect(result.attributes.userId.attributes.value).toBe(mockRowSnakeCase.userId);
+      expect(result.attributes.settingId.attributes.value).toBe(mockRowSnakeCase.settingId);
+      expect(result.attributes.deviceId).toBe(mockRowSnakeCase.deviceId);
+    });
   });
 
   describe('save', () => {

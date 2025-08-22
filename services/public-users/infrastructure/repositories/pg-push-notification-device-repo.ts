@@ -5,7 +5,7 @@ import { PushNotificationDevice } from '@domain/entities/push-notification-devic
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper: reconstruct entity from DB row
-function reconstructPushNotificationDevice(data: any): PushNotificationDevice {
+export function reconstructPushNotificationDevice(data: any): PushNotificationDevice {
   if (typeof data !== 'object') {
     throw new Error('Invalid PushNotificationDevice data from database');
   }
