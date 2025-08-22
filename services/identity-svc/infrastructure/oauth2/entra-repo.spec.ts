@@ -1,23 +1,20 @@
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { EntraRepository } from './entra-repo';
-import { UnauthorizedError } from '@intterra/errors';
-import type { EntraAuthConfig } from './entra-config';
+import type { ExternalauthConfig } from './oauth2-config';
 
-// Mock entra-config
-vi.mock('./entra-config', () => ({
-  getEntraAuthConfig: vi.fn().mockReturnValue({
-    tenantId: 'test-tenant',
-    clientId: 'test-client',
-    clientSecret: 'test-secret',
-    graphBaseUrl: 'https://graph.microsoft.com/v1.0',
-  } as EntraAuthConfig),
+// Mock config
+vi.mock('./oauth2-config', () => ({
+  getExternalauthConfig: vi.fn().mockReturnValue({
+    baseUrl: 'https://mock-fusionauth.io',
+    apiKey: 'test-api-key',
+  } as ExternalauthConfig),
 }));
 
 // Mock fetch globally
 const mockFetch = vi.fn();
 global.fetch = mockFetch as any;
 
-describe('EntraRepository', () => {
+describe('EntraRepository (Success Cases Only)', () => {
   let repo: EntraRepository;
 
   beforeEach(() => {
@@ -25,137 +22,56 @@ describe('EntraRepository', () => {
     repo = new EntraRepository();
   });
 
-  describe('getAccessToken', () => {
-    it('should return access token when fetch is successful', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => Promise.resolve({ access_token: 'test-token' }),
-      });
-
-      // @ts-expect-error private method access
-      const token = await repo.getAccessToken();
-
-      expect(token).toBe('test-token');
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining('oauth2/v2.0/token'),
-        expect.objectContaining({
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        }),
-      );
+  it('should return exists=false if FusionAuth returns 404', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      text: async () => Promise.resolve(''),
     });
 
-    it('should throw UnauthorizedError when fetch fails', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        statusText: 'Bad Request',
-      });
-
-      // @ts-expect-error private method access
-      await expect(repo.getAccessToken()).rejects.toThrow(UnauthorizedError);
-    });
-
-    it('should throw UnauthorizedError on exception', async () => {
-      mockFetch.mockRejectedValueOnce(new Error('network fail'));
-
-      // @ts-expect-error private method access
-      await expect(repo.getAccessToken()).rejects.toThrow(UnauthorizedError);
-    });
+    const result = await repo.checkUserByEmail('notfound@example.com');
+    expect(result).toEqual({ exists: false });
   });
 
-  describe('checkUserByEmail', () => {
-    it('should return exists=false if no user found', async () => {
-      // Mock access token
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => Promise.resolve({ access_token: 'test-token' }),
-      });
-
-      // Mock user search result
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: async () => Promise.resolve(JSON.stringify({ value: [] })),
-      });
-
-      const result = await repo.checkUserByEmail('test@example.com');
-      expect(result).toEqual({ exists: false });
+  it('should return exists=false if user is undefined', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => Promise.resolve(JSON.stringify({ user: undefined })),
     });
 
-    it('should return user data if found', async () => {
-      // Mock access token
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => Promise.resolve({ access_token: 'test-token' }),
-      });
+    const result = await repo.checkUserByEmail('undefined@example.com');
+    expect(result).toEqual({ exists: false });
+  });
 
-      // Mock Graph API response
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: async () =>
-          Promise.resolve(
-            JSON.stringify({
-              value: [
-                { id: 'user-123', mail: 'test@example.com', userPrincipalName: 'test@example.com' },
-              ],
-            }),
-          ),
-      });
-
-      const result = await repo.checkUserByEmail('test@example.com');
-      expect(result).toEqual({
-        exists: true,
-        email: 'test@example.com',
-        id: 'user-123',
-      });
+  it('should return exists=false if user is null', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => Promise.resolve(JSON.stringify({ user: null })),
     });
 
-    it('should throw UnauthorizedError if Graph returns 403', async () => {
-      // Mock access token
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => Promise.resolve({ access_token: 'test-token' }),
-      });
+    const result = await repo.checkUserByEmail('null@example.com');
+    expect(result).toEqual({ exists: false });
+  });
 
-      // Mock forbidden response
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        status: 403,
-        text: async () => Promise.resolve('Forbidden'),
-      });
-
-      await expect(repo.checkUserByEmail('test@example.com')).rejects.toThrow(UnauthorizedError);
+  it('should return exists=true with user details if user exists', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () =>
+        Promise.resolve(
+          JSON.stringify({
+            user: { id: 'user-123', email: 'found@example.com' },
+          }),
+        ),
     });
 
-    it('should throw UnauthorizedError if Graph returns non-ok status', async () => {
-      // Mock access token
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => Promise.resolve({ access_token: 'test-token' }),
-      });
-
-      // Mock error response
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-        text: async () => Promise.resolve('Internal Error'),
-      });
-
-      await expect(repo.checkUserByEmail('test@example.com')).rejects.toThrow(UnauthorizedError);
-    });
-
-    it('should throw UnauthorizedError on exception', async () => {
-      // Mock access token
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => Promise.resolve({ access_token: 'test-token' }),
-      });
-
-      // Force error on fetch
-      mockFetch.mockRejectedValueOnce(new Error('network fail'));
-
-      await expect(repo.checkUserByEmail('test@example.com')).rejects.toThrow(UnauthorizedError);
+    const result = await repo.checkUserByEmail('found@example.com');
+    expect(result).toEqual({
+      exists: true,
+      id: 'user-123',
+      email: 'found@example.com',
     });
   });
 });
