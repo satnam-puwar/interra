@@ -13,9 +13,16 @@ import type {
   Tokens,
   TokenStore,
   IEmailService,
-  IOtpService
+  IOtpService,
 } from '@domain/interfaces';
-import { NotFoundError, ValidationError, UnauthorizedError, UnprocessableEntityError, ConfigurationError } from '@intterra/errors';
+import {
+  NotFoundError,
+  ValidationError,
+  UnauthorizedError,
+  UnprocessableEntityError,
+  ConfigurationError,
+  BadValueError,
+} from '@intterra/errors';
 import cryptoRandomString from 'crypto-random-string';
 import { renderTemplate } from '../templates/renderer';
 
@@ -28,7 +35,7 @@ export class UserService implements IUserService {
     private readonly userRepo: IUserRepository,
     private readonly tokenStore: TokenStore,
     private readonly emailService: IEmailService,
-    private readonly otpService: IOtpService
+    private readonly otpService: IOtpService,
   ) {
     const secret = process.env['JWT-SECRET'];
     if (secret === undefined || secret === '') {
@@ -44,7 +51,7 @@ export class UserService implements IUserService {
   ): Promise<{ user: User; requiresVerification: boolean }> {
     // Validate the email format using a utility method.
     if (!UserService.isValidEmail(payload.email)) {
-      throw new ValidationError('Invalid email format');
+      throw new BadValueError('Invalid email format');
     }
 
     // Check if a user with the same email already exists in the repository.
@@ -148,7 +155,6 @@ export class UserService implements IUserService {
     return this.userRepo.getById(id);
   }
 
-
   async updateUserProfile(userId: UUID, payload: UpdateUserPayload): Promise<User> {
     const user = await this.userRepo.getById(userId);
     if (!user) throw new NotFoundError('User not found');
@@ -167,7 +173,7 @@ export class UserService implements IUserService {
   async initiateEmailChange(userId: UUID, newEmail: string): Promise<void> {
     const normalizedNewEmail = newEmail.toLowerCase().trim();
     if (!normalizedNewEmail || !UserService.isValidEmail(normalizedNewEmail)) {
-      throw new ValidationError('Invalid email format');
+      throw new BadValueError('Invalid email format');
     }
 
     // fetch user to ensure new email differs from current
@@ -187,7 +193,7 @@ export class UserService implements IUserService {
     const payload = { userId: userId.attributes.value, newEmail: normalizedNewEmail };
     const token = jwt.sign(payload, this.jwtSecret, { expiresIn: '1h', algorithm: 'HS256' });
 
-  // emailService and otpService are required and injected by DI; callers should supply mocks in tests
+    // emailService and otpService are required and injected by DI; callers should supply mocks in tests
 
     // Generate and send an OTP to the new email so the user can verify via OTP
     await this.otpService.generateAndSendOtp({ email: normalizedNewEmail, requestedBy: userId });
@@ -207,13 +213,9 @@ export class UserService implements IUserService {
   }
 
   async confirmEmailChange(userId: UUID, email: string, otp: string): Promise<void> {
-    if (!this.otpService) {
-      throw new Error('OTP service not available to confirm email change');
-    }
-
     const normalized = email.toLowerCase().trim();
     if (!UserService.isValidEmail(normalized)) {
-      throw new ValidationError('Invalid email format');
+      throw new BadValueError('Invalid email format');
     }
 
     const ok = await this.otpService.verifyOtpForEmail(normalized, otp);
@@ -240,7 +242,10 @@ export class UserService implements IUserService {
   async confirmEmailChangeWithToken(token: string): Promise<User> {
     let decoded: any;
     try {
-      decoded = jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }) as { userId: string; newEmail: string };
+      decoded = jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }) as {
+        userId: string;
+        newEmail: string;
+      };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new ValidationError(`Invalid or expired token: ${msg}`);

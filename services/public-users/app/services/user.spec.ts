@@ -10,7 +10,13 @@ import type {
   Tokens,
   TokenStore,
 } from '@domain/interfaces';
-import { NotFoundError, ValidationError, UnauthorizedError, UnprocessableEntityError } from '@intterra/errors';
+import {
+  NotFoundError,
+  ValidationError,
+  UnauthorizedError,
+  UnprocessableEntityError,
+  BadValueError,
+} from '@intterra/errors';
 
 // Mock bcrypt
 vi.mock('bcryptjs', () => {
@@ -78,13 +84,13 @@ describe('UserService', () => {
   beforeEach(() => {
     userRepo = mockUserRepo();
     tokenStore = mockTokenStore();
-  // provide mocked email and otp services for all tests (injected by DI in production)
-  emailService = { sendEmail: vi.fn() } as any;
-  otpService = { generateAndSendOtp: vi.fn(), verifyOtpForEmail: vi.fn() } as any;
-  process.env['JWT-SECRET'] = 'test-secret';
-  process.env['JWT-EXPIRES-IN'] = '15m';
-  process.env['REFRESH-EXPIRES-IN'] = '7d';
-  service = new UserService(userRepo, tokenStore, emailService, otpService);
+    // provide mocked email and otp services for all tests (injected by DI in production)
+    emailService = { sendEmail: vi.fn() } as any;
+    otpService = { generateAndSendOtp: vi.fn(), verifyOtpForEmail: vi.fn() } as any;
+    process.env['JWT-SECRET'] = 'test-secret';
+    process.env['JWT-EXPIRES-IN'] = '15m';
+    process.env['REFRESH-EXPIRES-IN'] = '7d';
+    service = new UserService(userRepo, tokenStore, emailService, otpService);
   });
 
   afterEach(() => {
@@ -123,10 +129,10 @@ describe('UserService', () => {
       expect(userRepo.save).not.toHaveBeenCalled();
     });
 
-    it('should throw ValidationError for invalid email format', async () => {
+    it('should throw BadValueError for invalid email format', async () => {
       const payload: CreateUserPayload = { email: 'invalid-email' };
 
-      await expect(service.registerUser(payload)).rejects.toThrow(ValidationError);
+      await expect(service.registerUser(payload)).rejects.toThrow(BadValueError);
     });
   });
 
@@ -396,9 +402,7 @@ describe('UserService', () => {
       } as any);
       userRepo.getById.mockResolvedValue(domainUser);
 
-      await expect(svc.initiateEmailChange(userId, 'not-an-email')).rejects.toThrow(
-        ValidationError,
-      );
+      await expect(svc.initiateEmailChange(userId, 'not-an-email')).rejects.toThrow(BadValueError);
     });
 
     it('initiateEmailChange should throw when new email equals current email', async () => {
@@ -418,7 +422,7 @@ describe('UserService', () => {
       );
     });
 
-  // Removed test for missing email/otp services because these are required and injected by DI
+    // Removed test for missing email/otp services because these are required and injected by DI
 
     it('confirmEmailChangeWithToken should throw for invalid token', async () => {
       const emailService = { sendEmail: vi.fn() } as any;
@@ -445,7 +449,7 @@ describe('UserService', () => {
     });
 
     it('updateUserProfile should persist and return updated user', async () => {
-  const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
       const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
       const domainUser = createMockUser({
         id: { attributes: { value: userId.attributes.value } },

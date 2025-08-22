@@ -28,5 +28,8 @@ export function renderTemplate(templateName: string, context: Record<string, any
 export function renderTemplateText(templateName: string, context: Record<string, any>): string {
   const html = renderTemplate(templateName, context);
   // Basic HTML tag stripper for simple email text fallback
-  return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
 }
