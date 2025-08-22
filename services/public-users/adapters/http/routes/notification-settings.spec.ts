@@ -1,4 +1,4 @@
-// push-notification-devices.spec.ts
+// services/public-users/adapters/http/routes/push-notification-devices.spec.ts
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import pushNotificationDevicesRoutes from './notification-settings';
@@ -51,13 +51,9 @@ describe('Push Notification Devices Routes', () => {
         },
       });
 
-      expect(response.statusCode).toBe(404);
       expect(response.statusCode).toBe(201);
       expect(JSON.parse(response.body)).toMatchObject({
         userId: mockDevice.userId,
-        // If your API returns `deviceId` instead of `deviceToken`, adjust the key accordingly:
-        // deviceId: mockDevice.deviceToken,
-        // Or if it returns `deviceToken`, keep:
         deviceToken: mockDevice.deviceToken,
         platform: mockDevice.platform,
       });
@@ -73,7 +69,7 @@ describe('Push Notification Devices Routes', () => {
       const response = await fastify.inject({
         method: 'POST',
         url: '/api/push-notification-devices',
-        payload: { deviceToken: '' }, // missing userId + platform
+        payload: { deviceToken: '' },
       });
 
       expect(response.statusCode).toBe(400);
@@ -128,7 +124,7 @@ describe('Push Notification Devices Routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/user/settings/notifications/push/${mockDevice.userId}`,
+        url: `/api/push-notification-devices/${mockDevice.userId}`,
       });
 
       expect(response.statusCode).toBe(500);
@@ -144,7 +140,7 @@ describe('Push Notification Devices Routes', () => {
         url: `/api/push-notification-devices/${mockDevice.id}`,
       });
 
-      expect(response.statusCode).toBe(200); // <- success instead of 404
+      expect(response.statusCode).toBe(200);
       expect(mockDeviceService.deleteDevice).toHaveBeenCalledWith(mockDevice.id);
     });
 
