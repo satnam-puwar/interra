@@ -55,11 +55,9 @@ describe('NotificationSettingsService', () => {
 
   describe('updateNotificationSetting', () => {
     it('should update enabled state when different', async () => {
-      const disabledSetting = Object.assign(
-        Object.create(Object.getPrototypeOf(mockSetting)),
-        mockSetting,
-        { enabled: false },
-      );
+      const disabledSetting = Object.create(Object.getPrototypeOf(mockSetting));
+      Object.assign(disabledSetting, mockSetting, { enabled: false });
+
       dependencies.repo.getById.mockResolvedValue(disabledSetting);
       dependencies.repo.save.mockImplementation(async s => Promise.resolve(s));
 
@@ -74,15 +72,16 @@ describe('NotificationSettingsService', () => {
     });
 
     it('should return existing setting when enabled is unchanged', async () => {
+      // Ensure repo.getById returns exactly mockSetting
       dependencies.repo.getById.mockResolvedValue(mockSetting);
 
       const result = await service.updateNotificationSetting(
         mockSetting.id,
-        true,
+        mockSetting.enabled, // same value
         new UUID('550e8400-e29b-41d4-a716-446655440000'),
       );
 
-      expect(result).toBe(mockSetting);
+      expect(result).toBe(mockSetting); // should return the same instance
       expect(dependencies.repo.save).not.toHaveBeenCalled();
     });
 

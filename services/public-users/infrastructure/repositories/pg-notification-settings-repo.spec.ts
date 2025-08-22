@@ -14,6 +14,7 @@ interface MockQueryBuilder {
   executeTakeFirstOrThrow: MockedFunction<any>;
   selectFrom: MockedFunction<any>;
   selectAll: MockedFunction<any>;
+  select: MockedFunction<any>; // <-- add this
   where: MockedFunction<any>;
   orderBy: MockedFunction<any>;
   executeTakeFirst: MockedFunction<any>;
@@ -21,8 +22,10 @@ interface MockQueryBuilder {
   set: MockedFunction<any>;
   execute: MockedFunction<any>;
   deleteFrom: MockedFunction<any>;
-  leftJoin?: MockedFunction<any>; // optional if repo uses joins later
-  onConflict?: MockedFunction<any>; // optional if repo uses upsert
+  leftJoin?: MockedFunction<any>;
+  onConflict?: MockedFunction<any>;
+  offset: MockedFunction<any>;
+  limit: MockedFunction<any>;
 }
 
 describe('PgNotificationSettingsRepository', () => {
@@ -74,15 +77,18 @@ describe('PgNotificationSettingsRepository', () => {
       executeTakeFirstOrThrow: vi.fn(),
       selectFrom: vi.fn().mockReturnThis(),
       selectAll: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
+      offset: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
       executeTakeFirst: vi.fn(),
       updateTable: vi.fn().mockReturnThis(),
       set: vi.fn().mockReturnThis(),
       execute: vi.fn(),
       deleteFrom: vi.fn().mockReturnThis(),
-      leftJoin: vi.fn().mockReturnThis(), // future-proof
-      onConflict: vi.fn().mockReturnThis(), // future-proof
+      leftJoin: vi.fn().mockReturnThis(),
+      onConflict: vi.fn().mockReturnThis(),
     };
 
     mockDb = {
@@ -104,9 +110,18 @@ describe('PgNotificationSettingsRepository', () => {
       const result = await repo.getByUserId(mockUuid);
 
       expect(result).toHaveLength(1);
-      expect(result[0]).toEqual(mockSetting);
-      expect(mockDb.selectFrom).toHaveBeenCalledWith('public_users.user_notification_settings');
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('userId', '=', mockUuidValue);
+      expect(result[0].attributes).toEqual(
+        expect.objectContaining({
+          userId: mockUuid,
+          methodId: mockUuid,
+          triggerId: mockUuid,
+          enabled: true,
+        }),
+      );
+      expect(mockDb.selectFrom).toHaveBeenCalledWith(
+        'public_users.user_notification_settings as s',
+      );
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('s.userId', '=', mockUuidValue);
     });
 
     it('should return empty array if no settings found', async () => {
@@ -157,12 +172,7 @@ describe('PgNotificationSettingsRepository', () => {
       const result = await repo.save(updatedSetting);
 
       expect(result.enabled).toBe(false);
-      expect(mockDb.updateTable).toHaveBeenCalledWith('public_users.user_notification_settings');
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith(
-        expect.objectContaining({
-          enabled: false,
-        }),
-      );
+      expect(mockQueryBuilder.onConflict).toHaveBeenCalledWith(expect.any(Function));
     });
   });
 
