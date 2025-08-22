@@ -63,10 +63,8 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         's.updatedAt',
         's.createdBy',
         's.updatedBy',
-        'm.id as method_id',
-        'm.name as method_name',
-        't.id as trigger_id',
-        't.name as trigger_name',
+        'm.name as methodName',
+        't.name as triggerName',
       ])
       .offset((page - 1) * perPage)
       .limit(perPage)
@@ -76,8 +74,8 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       return dbSettings.map(row =>
         reconstructNotificationSetting({
           ...row,
-          method: row.method_id ? { id: row.method_id, name: row.method_name } : undefined,
-          trigger: row.trigger_id ? { id: row.trigger_id, name: row.trigger_name } : undefined,
+          method: row.methodId ? { id: row.methodId, name: row.methodName } : undefined,
+          trigger: row.triggerId ? { id: row.triggerId, name: row.triggerName } : undefined,
         }),
       );
     }
@@ -93,11 +91,16 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       return [];
     }
 
-    // Get email method + user_action trigger
-    const [emailMethod, userActionTrigger] = await Promise.all([
+    // Get email method + push method + user_action trigger
+    const [emailMethod, pushMethod, userActionTrigger] = await Promise.all([
       this._client
         .selectFrom('public_users.notification_methods')
         .where('name', '=', 'email')
+        .select(['id', 'name'])
+        .executeTakeFirst(),
+      this._client
+        .selectFrom('public_users.notification_methods')
+        .where('name', '=', 'push')
         .select(['id', 'name'])
         .executeTakeFirst(),
       this._client
@@ -107,20 +110,34 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         .executeTakeFirst(),
     ]);
 
-    if (!emailMethod || !userActionTrigger) {
+    if (!emailMethod || !pushMethod || !userActionTrigger) {
       throw new Error('Required notification method or trigger not found');
     }
 
     const now = new Date();
-    const newId = new UUID();
-
-    const inserted = await this._client
+    const insertedEmailSetting = await this._client
       .insertInto('public_users.user_notification_settings')
       .values({
-        id: newId.attributes.value,
+        id: new UUID().attributes.value,
         userId: userId.attributes.value,
-        methodId: emailMethod.id.attributes.value,
-        triggerId: userActionTrigger.id.attributes.value,
+        methodId: emailMethod.id,
+        triggerId: userActionTrigger.id,
+        enabled: true,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const insertedPushSetting = await this._client
+      .insertInto('public_users.user_notification_settings')
+      .values({
+        id: new UUID().attributes.value,
+        userId: userId.attributes.value,
+        methodId: pushMethod.id,
+        triggerId: userActionTrigger.id,
         enabled: true,
         createdAt: now,
         updatedAt: now,
@@ -133,8 +150,13 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
     // 5. Hydrate inserted with method + trigger for reconstruction
     return [
       reconstructNotificationSetting({
-        ...inserted,
+        ...insertedEmailSetting,
         method: { id: emailMethod.id, name: emailMethod.name },
+        trigger: { id: userActionTrigger.id, name: userActionTrigger.name },
+      }),
+      reconstructNotificationSetting({
+        ...insertedPushSetting,
+        method: { id: pushMethod.id, name: pushMethod.name },
         trigger: { id: userActionTrigger.id, name: userActionTrigger.name },
       }),
     ];

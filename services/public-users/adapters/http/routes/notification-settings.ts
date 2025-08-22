@@ -26,6 +26,18 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
               methodId: Type.String({ format: 'uuid' }),
               triggerId: Type.String({ format: 'uuid' }),
               enabled: Type.Boolean(),
+              method: Type.Optional(
+                Type.Object({
+                  id: Type.String({ format: 'uuid' }),
+                  name: Type.String(),
+                }),
+              ),
+              trigger: Type.Optional(
+                Type.Object({
+                  id: Type.String({ format: 'uuid' }),
+                  name: Type.String(),
+                }),
+              ),
               createdAt: Type.String({ format: 'date-time' }),
               updatedAt: Type.String({ format: 'date-time' }),
             }),
@@ -61,6 +73,17 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
           200: Type.Object({
             success: Type.Boolean(),
             message: Type.Optional(Type.String()),
+            data: Type.Optional(
+              Type.Object({
+                id: Type.String({ format: 'uuid' }),
+                userId: Type.String({ format: 'uuid' }),
+                methodId: Type.String({ format: 'uuid' }),
+                triggerId: Type.String({ format: 'uuid' }),
+                enabled: Type.Boolean(),
+                createdAt: Type.String({ format: 'date-time' }),
+                updatedAt: Type.String({ format: 'date-time' }),
+              }),
+            ),
           }),
         },
       },
@@ -68,11 +91,11 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     async (request, reply) => {
       const { enabled, notificationSettingId } = request.body;
 
-      await notificationSettingsService.updateNotificationSetting(
+      const data = await notificationSettingsService.updateNotificationSetting(
         new UUID(notificationSettingId),
         enabled,
       );
-      return reply.send({ success: true });
+      return reply.send({ success: true, data: transformNotificationSettingToDTO(data) });
     },
   );
 
@@ -84,7 +107,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     };
     Headers: { userPayload: { userId: string } };
   }>(
-    '/user/settings/notifications/push/register',
+    '/settings/notifications/push/register',
     {
       schema: {
         body: Type.Object({
