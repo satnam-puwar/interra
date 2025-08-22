@@ -186,7 +186,7 @@ export class UserService implements IUserService {
     // ensure not already used
     const existing = await this.userRepo.getByEmail(normalizedNewEmail);
     if (existing) {
-      throw new UniqueConstaintValidationError('Email already in use');
+      throw new UnprocessableEntityError('Email already in use');
     }
 
     // create a short-lived token for email verification
