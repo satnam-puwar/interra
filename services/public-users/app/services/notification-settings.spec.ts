@@ -55,8 +55,22 @@ describe('NotificationSettingsService', () => {
 
   describe('updateNotificationSetting', () => {
     it('should update enabled state when different', async () => {
-      const disabledSetting = Object.create(Object.getPrototypeOf(mockSetting));
-      Object.assign(disabledSetting, mockSetting, { enabled: false });
+      const disabledSetting = new NotificationSetting(
+        {
+          userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+          methodId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+          triggerId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+          enabled: false,
+        },
+        {
+          id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+          updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        },
+      );
+      // Object.assign(disabledSetting, mockSetting, { enabled: false });
 
       dependencies.repo.getById.mockResolvedValue(disabledSetting);
       dependencies.repo.save.mockImplementation(async s => Promise.resolve(s));
@@ -64,7 +78,7 @@ describe('NotificationSettingsService', () => {
       const result = await service.updateNotificationSetting(
         disabledSetting.id,
         true,
-        new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        mockSetting.userId,
       );
 
       expect(result.enabled).toBe(true);
