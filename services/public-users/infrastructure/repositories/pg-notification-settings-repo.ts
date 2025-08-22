@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotificationSetting } from '@domain/entities/notification-setting';
-import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo';
+import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo.interface';
 import type { PublicUsersDB } from '../database/database';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
 import { NotificationMethod } from '@domain/entities/notification-method';
@@ -198,10 +198,11 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
     return setting ? reconstructNotificationSetting(setting) : null;
   }
 
-  async delete(id: UUID): Promise<void> {
+  async delete(id: UUID, userId: UUID): Promise<void> {
     await this._client
       .deleteFrom('public_users.user_notification_settings')
       .where('id', '=', id.attributes.value)
+      .where('userId', '=', userId.attributes.value)
       .execute();
   }
 }

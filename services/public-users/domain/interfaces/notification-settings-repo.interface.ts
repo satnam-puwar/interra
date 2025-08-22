@@ -4,6 +4,6 @@ import type { NotificationSetting } from '../entities/notification-setting';
 export interface INotificationSettingsRepository {
   getByUserId(userId: UUID, page?: number, perPage?: number): Promise<NotificationSetting[]>;
   save(setting: NotificationSetting): Promise<NotificationSetting>;
-  delete(id: UUID): Promise<void>;
+  delete(id: UUID, userId: UUID): Promise<void>;
   getById(id: UUID): Promise<NotificationSetting | null>;
 }

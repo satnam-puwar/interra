@@ -1,8 +1,8 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import { NotificationSetting } from '@domain/entities/notification-setting';
-import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service';
-import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo';
+import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service.interface';
+import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo.interface';
 
 export class NotificationSettingsService implements INotificationSettingsService {
   constructor(private readonly notificationSettingsRepo: INotificationSettingsRepository) {}
@@ -11,10 +11,20 @@ export class NotificationSettingsService implements INotificationSettingsService
     return this.notificationSettingsRepo.getByUserId(userId);
   }
 
-  async updateNotificationSetting(id: UUID, enabled: boolean): Promise<NotificationSetting> {
+  async updateNotificationSetting(
+    id: UUID,
+    enabled: boolean,
+    userId: UUID,
+  ): Promise<NotificationSetting> {
     const setting = await this.notificationSettingsRepo.getById(id);
     if (!setting) {
       throw new NotFoundError(`Notification setting with ID ${id.attributes.value} not found`);
+    }
+
+    if (setting.userId.attributes.value !== userId.attributes.value) {
+      throw new NotFoundError(
+        `Notification setting with ID ${id.attributes.value} does not belong to user ${userId.attributes.value}`,
+      );
     }
 
     if (setting.enabled !== enabled) {
@@ -43,7 +53,7 @@ export class NotificationSettingsService implements INotificationSettingsService
     return this.notificationSettingsRepo.save(setting);
   }
 
-  async deleteNotificationSetting(id: UUID): Promise<void> {
-    await this.notificationSettingsRepo.delete(id);
+  async deleteNotificationSetting(id: UUID, userId: UUID): Promise<void> {
+    await this.notificationSettingsRepo.delete(id, userId);
   }
 }

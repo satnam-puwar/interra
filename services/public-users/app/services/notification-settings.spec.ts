@@ -1,7 +1,7 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { NotificationSettingsService } from './notification-settings';
-import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo';
+import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo.interface';
 import { NotificationSetting } from '@domain/entities/notification-setting';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -63,7 +63,11 @@ describe('NotificationSettingsService', () => {
       dependencies.repo.getById.mockResolvedValue(disabledSetting);
       dependencies.repo.save.mockImplementation(async s => Promise.resolve(s));
 
-      const result = await service.updateNotificationSetting(disabledSetting.id, true);
+      const result = await service.updateNotificationSetting(
+        disabledSetting.id,
+        true,
+        new UUID('550e8400-e29b-41d4-a716-446655440000'),
+      );
 
       expect(result.enabled).toBe(true);
       expect(dependencies.repo.save).toHaveBeenCalledWith(disabledSetting);
@@ -72,7 +76,11 @@ describe('NotificationSettingsService', () => {
     it('should return existing setting when enabled is unchanged', async () => {
       dependencies.repo.getById.mockResolvedValue(mockSetting);
 
-      const result = await service.updateNotificationSetting(mockSetting.id, true);
+      const result = await service.updateNotificationSetting(
+        mockSetting.id,
+        true,
+        new UUID('550e8400-e29b-41d4-a716-446655440000'),
+      );
 
       expect(result).toBe(mockSetting);
       expect(dependencies.repo.save).not.toHaveBeenCalled();
@@ -81,9 +89,13 @@ describe('NotificationSettingsService', () => {
     it('should throw NotFoundError if setting does not exist', async () => {
       dependencies.repo.getById.mockResolvedValue(null);
 
-      await expect(service.updateNotificationSetting(new UUID(), true)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        service.updateNotificationSetting(
+          new UUID(),
+          true,
+          new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        ),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -109,7 +121,7 @@ describe('NotificationSettingsService', () => {
     it('should call repo.delete with correct id', async () => {
       const id = new UUID('550e8400-e29b-41d4-a716-446655440099');
 
-      await service.deleteNotificationSetting(id);
+      await service.deleteNotificationSetting(id, new UUID('550e8400-e29b-41d4-a716-446655440000'));
 
       expect(dependencies.repo.delete).toHaveBeenCalledWith(id);
     });

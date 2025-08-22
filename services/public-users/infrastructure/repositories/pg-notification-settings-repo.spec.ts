@@ -189,7 +189,7 @@ describe('PgNotificationSettingsRepository', () => {
     it('should delete by id', async () => {
       mockQueryBuilder.execute.mockResolvedValue(undefined);
 
-      await repo.delete(mockUuid);
+      await repo.delete(mockUuid, mockUuid);
 
       expect(mockDb.deleteFrom).toHaveBeenCalledWith('public_users.user_notification_settings');
       expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', mockUuidValue);

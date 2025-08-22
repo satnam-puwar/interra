@@ -20,7 +20,7 @@ import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
 import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
 import { NotificationSettingsService } from '@app/services/notification-settings';
 import { PgNotificationSettingsRepository } from '@infrastructure/repositories/pg-notification-settings-repo';
-import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service';
+import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service.interface';
 import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
 import { PushNotificationDeviceServiceImpl } from '@app/services/push-notification-device';
 import { PgPushNotificationDevicesRepository } from '@infrastructure/repositories/pg-push-notification-device-repo';
