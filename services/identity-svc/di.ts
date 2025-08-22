@@ -5,6 +5,7 @@ import type {
   IOauth2Repository,
   IUserService,
   IGroupService,
+  IRoleService,
 } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -15,7 +16,7 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgGroupRepo, PgUserRepo } from '@infrastructure/repositories';
-import { GroupService, TenantService, UserService } from '@app/services';
+import { GroupService, TenantService, UserService, RoleService } from '@app/services';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
@@ -28,6 +29,7 @@ export interface IdentityServiceDIContainer {
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
+  roleService: IRoleService;
 }
 
 // Create and configure the DI container
@@ -79,6 +81,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userService = new UserService(userRepo, roleRepo, groupRepo);
   const groupService = new GroupService(groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
+  const roleService = new RoleService(roleRepo);
 
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -88,5 +91,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     tenantService,
     userService,
     groupService,
+    roleService,
   };
 }
