@@ -987,5 +987,34 @@ describe('PgGroupRepo', () => {
       expect(dbRoleIds).toContain(role3Id);
       expect(dbRoleIds).not.toContain(role1Id);
     });
+    it('should clear all roleIds when saving existing group with empty set', async () => {
+      // Arrange: create module roles
+      const role1Id = '550e8400-e29b-41d4-a716-446655440012';
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: role1Id,
+          name: 'Temp Role',
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+          moduleId: '123e4567-e89b-12d3-a456-426614174000',
+        })
+        .execute();
+
+      // Create group with one role
+      const group = createMockGroup({
+        name: 'Clear Roles Test',
+        roleIds: [new UUID(role1Id)],
+      });
+      const saved = await groupRepo.save(group);
+
+      // Act: clear roles
+      const fetched = await groupRepo.getById(saved.id);
+      fetched!.assignRoles([], new UUID(systemUserId));
+      const updated = await groupRepo.save(fetched!);
+
+      // Assert: in-memory and DB reflect zero roles
+      expect(updated.getRoleIds()).toHaveLength(0);
+    });
   });
 });

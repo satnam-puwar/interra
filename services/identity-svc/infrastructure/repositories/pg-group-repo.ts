@@ -97,25 +97,27 @@ export class PgGroupRepo implements IGroupRepository {
       // Handle roles
       const roleIds = group.getRoleIds();
 
-      if (roleIds.length > 0) {
-        // Remove existing roles
-        await tx
-          .deleteFrom('identity.group_roles')
-          .where('groupId', '=', group.id.attributes.value)
-          .execute();
+      await tx
+        .deleteFrom('identity.group_roles')
+        .where('groupId', '=', group.id.attributes.value)
+        .execute();
+
+      const uniqueRoleIds = Array.from(new Set(roleIds.map(r => r.attributes.value)));
+      if (uniqueRoleIds.length > 0) {
         // Insert new roles
         await tx
           .insertInto('identity.group_roles')
           .values(
-            roleIds.map(roleId => ({
+            uniqueRoleIds.map(roleId => ({
               groupId: group.id.attributes.value,
-              roleId: roleId.attributes.value,
+              roleId,
               createdBy: group.updatedBy.attributes.value,
               createdAt: new Date(),
               updatedBy: group.updatedBy.attributes.value,
               updatedAt: new Date(),
             })),
           )
+          .onConflict(oc => oc.columns(['groupId', 'roleId']).doNothing())
           .execute();
       }
 
