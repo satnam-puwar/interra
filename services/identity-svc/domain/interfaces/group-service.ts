@@ -1,6 +1,6 @@
-import type { Group } from "@domain/entities";
-import type { Principal} from "@intterra/authz";
-import type { UUID } from "@intterra/shared-domain/value-objects";
+import type { Group } from '@domain/entities';
+import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface GroupPayload {
   name: string;
@@ -9,9 +9,15 @@ export interface GroupPayload {
   isActive: boolean;
 }
 
+export interface GroupUpdatePayload {
+  name?: string;
+  description?: string | null;
+}
+
 export interface IGroupService {
   createGroup(payload: GroupPayload, principal: Principal): Promise<Group>;
   deleteGroup(id: UUID, principal: Principal): Promise<Group>;
   getGroupsByTenantId(tenantId: UUID, principal: Principal): Promise<Group[]>;
   getGroupById(id: UUID, principal: Principal): Promise<Group | null>;
+  updateGroup(id: string, payload: GroupUpdatePayload, principal: Principal): Promise<Group>;
 }

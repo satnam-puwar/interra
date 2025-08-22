@@ -1,4 +1,4 @@
-import type {UUID} from "@intterra/shared-domain/value-objects";
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 /**
  * Represents a principal (user) within the system.
@@ -36,7 +36,6 @@ export type Resource = {
   [k: string]: unknown;
 };
 
-
 /**
  * Interface for an authorization service that determines whether a principal
  * is permitted to perform specific actions on a resource.
@@ -56,7 +55,7 @@ export interface IAuthorizationService {
     principal: Principal,
     act: string,
     obj: Resource,
-    level?: AuthorizationGranularity
+    level?: AuthorizationGranularity,
   ): Promise<boolean>;
 
   /**
@@ -75,6 +74,6 @@ export interface IAuthorizationService {
     principal: Principal,
     act: string,
     obj: Resource,
-    level?: AuthorizationGranularity
+    level?: AuthorizationGranularity,
   ): Promise<void>;
 }

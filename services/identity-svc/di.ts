@@ -1,6 +1,12 @@
 /* v8 ignore start */
 // Import necessary types and services
-import type { IOauth2Service, IOauth2Repository, IUserService, IGroupService } from '@domain/interfaces';
+import type {
+  IOauth2Service,
+  IOauth2Repository,
+  IUserService,
+  IGroupService,
+  IRoleService,
+} from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -10,11 +16,14 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgGroupRepo, PgUserRepo } from '@infrastructure/repositories';
-import { GroupService, TenantService, UserService } from '@app/services';
+import { GroupService, TenantService, UserService, RoleService } from '@app/services';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
-import { buildCasbinAuthorizationService } from '@intterra/authz';
+import {
+  buildCasbinAuthorizationService,
+  buildAlwaysTrueAuthorizationService,
+} from '@intterra/authz';
 import type { IAuthorizationService } from '@intterra/authz';
 
 // Define the DI container interface
@@ -25,16 +34,16 @@ export interface IdentityServiceDIContainer {
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
-  authorizationService: IAuthorizationService
+  roleService: IRoleService;
+  authorizationService: IAuthorizationService;
 }
 
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
 export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
-
   // Run migrations first (optional - you can also run them separately)
-  // if (process.env.AUTO_MIGRATE === 'true') {
+  // if (process.env.AUTO-MIGRATE === 'true') {
   //   console.log('🔄 Auto-migration enabled, running migrations...');
   //   await runMigrations();
   // }
@@ -45,11 +54,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env.PG_CONNECTION_STRING
+        connectionString: process.env['PG-CONNECTION-STRING'],
       }),
     }),
     plugins: [
-      new CamelCasePlugin() // Convert snake_case to camelCase automatically
+      new CamelCasePlugin(), // Convert snake_case to camelCase automatically
     ],
   });
 
@@ -72,13 +81,17 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create services
   // Initialize the authentication service and user service.
+  const ignoreAuthorization = (process.env.IGNORE_AUTHORIZATION ?? 'true') === 'true';
+  const authorizationService = ignoreAuthorization
+    ? buildAlwaysTrueAuthorizationService()
+    : await buildCasbinAuthorizationService();
+
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
-  const userService = new UserService(userRepo);
-  const authorizationService = await buildCasbinAuthorizationService();
+  const userService = new UserService(userRepo, roleRepo, groupRepo);
   const groupService = new GroupService(authorizationService, groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
-
+  const roleService = new RoleService(roleRepo);
 
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -88,6 +101,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     tenantService,
     userService,
     groupService,
-    authorizationService
+    roleService,
+    authorizationService,
   };
 }

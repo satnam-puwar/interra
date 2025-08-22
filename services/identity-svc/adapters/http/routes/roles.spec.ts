@@ -1,0 +1,140 @@
+import type { MockedObject } from 'vitest';
+import { describe, it, beforeEach, expect, vi } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import roleRoutes from './roles';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import type { IRoleService } from '@domain/interfaces/role-service';
+import type { IdentityServiceDIContainer } from '../../../di';
+import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+
+// Mock the getAuthenticatedUser function to control tenant scoping
+vi.mock('@intterra/http', async () => {
+  const actual = await vi.importActual('@intterra/http');
+  return {
+    ...actual,
+    getAuthenticatedUser: vi.fn(),
+  };
+});
+
+describe('role routes', () => {
+  let fastify: FastifyInstance;
+  let mockRoleService: MockedObject<IRoleService>;
+  let mockGetAuthenticatedUser: any;
+  let tenantPayload: AppTokenPayload;
+
+  const fixedUserId = new UUID().attributes.value;
+  const fixedTenantId = new UUID().attributes.value;
+  const fixedModuleId = new UUID().attributes.value;
+
+  function buildMockRole(overrides: Partial<any> = {}): any {
+    return {
+      id: { attributes: { value: new UUID().attributes.value } },
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      createdBy: { attributes: { value: fixedUserId } },
+      updatedBy: { attributes: { value: fixedUserId } },
+      attributes: {
+        name: 'Admin',
+        description: 'Administrator role',
+        moduleId: { attributes: { value: fixedModuleId } },
+        isActive: true,
+        ...overrides,
+      },
+    };
+  }
+
+  beforeEach(async () => {
+    mockRoleService = {
+      getRolesByTenantId: vi.fn(),
+    };
+
+    tenantPayload = {
+      sessionId: 'session-123',
+      userId: fixedUserId,
+      externalAuthUserId: 'external-auth-123',
+      iat: Math.floor(Date.now() / 1000),
+      tenantId: fixedTenantId,
+    };
+
+    const { getAuthenticatedUser } = await import('@intterra/http');
+    mockGetAuthenticatedUser = getAuthenticatedUser as any;
+    mockGetAuthenticatedUser.mockReturnValue(tenantPayload);
+
+    const di: IdentityServiceDIContainer = {
+      externalUserService: {} as any,
+      externalAuthRepo: {} as any,
+      tenantService: {} as any,
+      userService: {} as any,
+      groupService: {} as any,
+      roleService: mockRoleService,
+    };
+
+    fastify = buildFastifyTestServer();
+    fastify.decorate('diContainer', di);
+    fastify.register(roleRoutes, { prefix: '/roles' }); // ensure route prefix for clarity
+    await fastify.ready();
+  });
+
+  describe('GET /roles', () => {
+    it('returns roles for tenant', async () => {
+      const role1 = buildMockRole();
+      const role2 = buildMockRole({
+        name: 'Viewer',
+        description: null,
+        isActive: false,
+      });
+      mockRoleService.getRolesByTenantId.mockResolvedValue([role1, role2]);
+
+      const res = await fastify.inject({ method: 'GET', url: '/roles' });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body).toHaveLength(2);
+      expect(body[0]).toMatchObject({
+        attributes: { name: 'Admin', description: 'Administrator role', isActive: true },
+      });
+      expect(body[1]).toMatchObject({
+        attributes: { name: 'Viewer', description: null, isActive: false },
+      });
+      expect(mockRoleService.getRolesByTenantId).toHaveBeenCalledWith(fixedTenantId);
+    });
+
+    it('returns empty array when no roles exist', async () => {
+      mockRoleService.getRolesByTenantId.mockResolvedValue([]);
+      const res = await fastify.inject({ method: 'GET', url: '/roles' });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual([]);
+    });
+
+    it('structure of role DTO matches contract', async () => {
+      const role = buildMockRole();
+      mockRoleService.getRolesByTenantId.mockResolvedValue([role]);
+      const res = await fastify.inject({ method: 'GET', url: '/roles' });
+      const [dto] = JSON.parse(res.body);
+      expect(dto).toHaveProperty('id');
+      expect(dto).toHaveProperty('createdAt');
+      expect(dto).toHaveProperty('updatedAt');
+      expect(dto).toHaveProperty('createdBy');
+      expect(dto).toHaveProperty('updatedBy');
+      expect(dto).toHaveProperty('attributes');
+      expect(dto.attributes).toEqual(
+        expect.objectContaining({
+          name: expect.any(String),
+          description: expect.anything(),
+          moduleId: expect.any(String),
+          isActive: expect.any(Boolean),
+        }),
+      );
+      // Data type assertions
+      expect(typeof dto.id).toBe('string');
+      expect(typeof dto.createdAt).toBe('string');
+      expect(typeof dto.updatedAt).toBe('string');
+      expect(typeof dto.createdBy).toBe('string');
+      expect(typeof dto.updatedBy).toBe('string');
+      expect(typeof dto.attributes.name).toBe('string');
+      expect(typeof dto.attributes.moduleId).toBe('string');
+      expect(typeof dto.attributes.isActive).toBe('boolean');
+    });
+  });
+});

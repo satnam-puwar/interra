@@ -48,7 +48,7 @@ describe('health routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: '/healthy',
-        headers: {} // No auth headers
+        headers: {}, // No auth headers
       });
 
       expect(res.statusCode).toBe(200);
@@ -93,7 +93,7 @@ describe('health routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: '/ready',
-        headers: {} // No auth headers
+        headers: {}, // No auth headers
       });
 
       expect(res.statusCode).toBe(200);
@@ -135,7 +135,7 @@ describe('health routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: '/ping',
-        headers: {} // No auth headers
+        headers: {}, // No auth headers
       });
 
       expect(res.statusCode).toBe(200);
@@ -155,9 +155,9 @@ describe('health routes', () => {
 
   describe('multiple requests', () => {
     it('health endpoint handles multiple concurrent requests', async () => {
-      const requests = Array(5).fill(null).map(async () =>
-        fastify.inject({ method: 'GET', url: '/healthy' })
-      );
+      const requests = Array(5)
+        .fill(null)
+        .map(async () => fastify.inject({ method: 'GET', url: '/healthy' }));
 
       const responses = await Promise.all(requests);
 
@@ -186,7 +186,7 @@ describe('health routes', () => {
       const requests = [
         fastify.inject({ method: 'GET', url: '/healthy' }),
         fastify.inject({ method: 'GET', url: '/ready' }),
-        fastify.inject({ method: 'GET', url: '/ping' })
+        fastify.inject({ method: 'GET', url: '/ping' }),
       ];
 
       const [healthRes, readyRes, pingRes] = await Promise.all(requests);
@@ -233,7 +233,7 @@ describe('health routes', () => {
       expect(body).toMatchObject({
         status: expect.any(String),
         uptime: expect.any(Number),
-        timestamp: expect.any(String)
+        timestamp: expect.any(String),
       });
 
       expect(body.status).toBe('ok');
@@ -245,7 +245,7 @@ describe('health routes', () => {
 
       expect(body).toMatchObject({
         status: expect.any(String),
-        timestamp: expect.any(String)
+        timestamp: expect.any(String),
       });
 
       expect(body.status).toBe('ready');
@@ -257,7 +257,7 @@ describe('health routes', () => {
 
       expect(body).toMatchObject({
         status: expect.any(String),
-        timestamp: expect.any(String)
+        timestamp: expect.any(String),
       });
 
       expect(body.status).toBe('alive');

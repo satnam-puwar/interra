@@ -1,6 +1,11 @@
-import type { AuthorizationGranularity, IAuthorizationService, Resource, Principal } from "@intterra/authz";
-import type { UUID } from "@intterra/shared-domain/value-objects";
-import type { FastifyRequest } from "fastify";
+import type {
+  AuthorizationGranularity,
+  IAuthorizationService,
+  Resource,
+  Principal,
+} from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyRequest } from 'fastify';
 
 /**
  * A single permission check. Map this to your Casbin model tuple (principal, obj, act).
@@ -20,11 +25,9 @@ export type AuthzRequirement = {
  * - "any" (default): pass if ANY requirement is granted.
  * - "all": pass only if ALL requirements are granted.
  */
-export type AuthzMode = "any" | "all";
-
+export type AuthzMode = 'any' | 'all';
 
 export interface IAuthConfig {
-
   /**
    * Allow anonymous access to this route.
    */
@@ -48,7 +51,7 @@ export interface IAuthConfig {
   /**
    * Build a base resource you’ll spread into your domain objects
    */
-  resourceBase(req: FastifyRequest): Pick<Resource, "dom">;
+  resourceBase(req: FastifyRequest): Pick<Resource, 'dom'>;
 }
 
 export interface FastifyAuthzPluginOptions {
@@ -66,7 +69,7 @@ export interface FastifyAuthzPluginOptions {
   /**
    * Optional hook order position. Defaults to preHandler.
    */
-  hook?: "onRequest" | "preParsing" | "preValidation" | "preHandler";
+  hook?: 'onRequest' | 'preParsing' | 'preValidation' | 'preHandler';
 
   /**
    * The authorization granularity level. Default is "coarse".
@@ -74,8 +77,7 @@ export interface FastifyAuthzPluginOptions {
   authorizationCheckLevel?: AuthorizationGranularity;
 }
 
-
-declare module "fastify" {
+declare module 'fastify' {
   interface FastifyRequest {
     principal: Principal;
   }

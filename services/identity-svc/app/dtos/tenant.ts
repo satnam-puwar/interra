@@ -1,6 +1,5 @@
 import type { Tenant } from '@domain/entities/tenant';
 
-
 export interface CreateTenantRequestDTO {
   name: string;
   contactEmail: string;
@@ -13,6 +12,7 @@ export interface CreateTenantRequestDTO {
     username: string;
     firstName: string;
     lastName: string;
+    phoneNumber?: string;
   };
 }
 
@@ -56,5 +56,5 @@ export interface TenantWithModulesDTO {
     name: string;
     description: string | null;
     isActive: boolean;
-  }>
-};
+  }>;
+}

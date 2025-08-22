@@ -1,9 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
-import type {
-  AuthUrlDTO,
-  ExchangeCodeResponseDTO
-} from '@app/dtos';
+import type { AuthUrlDTO, ExchangeCodeResponseDTO } from '@app/dtos';
 import { allowAnonymous } from '@intterra/http';
 
 const exchangeCodeResponseSchema = Type.Object({
@@ -13,7 +10,7 @@ const exchangeCodeResponseSchema = Type.Object({
 });
 
 const authUrlSchemaResponse = Type.Object({
-  authUrl: Type.String()
+  authUrl: Type.String(),
 });
 
 const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -37,9 +34,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const result = await externalUserService.externalAuthUrl();
 
       return {
-        authUrl: result.authUrl
+        authUrl: result.authUrl,
       };
-    }
+    },
   );
 
   // handle callback
@@ -69,7 +66,7 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { code } = request.query;
       const result = await externalUserService.handleCallback({ code });
       return Promise.resolve(result);
-    }
+    },
   );
 };
 

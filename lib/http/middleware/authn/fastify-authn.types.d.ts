@@ -1,4 +1,4 @@
-import type { UUID } from "@intterra/shared-domain/value-objects";
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface AppTokenPayloadDTO {
   userId: string;
@@ -33,11 +33,11 @@ export interface FastifyAuthnPluginOptions {
   /**
    * Optional hook order position. Defaults to onRequest.
    */
-  hook?: "onRequest" | "preParsing" | "preValidation" | "preHandler";
+  hook?: 'onRequest' | 'preParsing' | 'preValidation' | 'preHandler';
 }
 
 // Extend Fastify types
-declare module "fastify" {
+declare module 'fastify' {
   interface FastifyRequest {
     userPayload?: AppTokenPayload;
   }

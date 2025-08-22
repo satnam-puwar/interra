@@ -10,7 +10,7 @@ import type {
   ExchangeCodeResponse,
   AuthUserData,
   Oauth2CreatePayload,
-  Oauth2CreateResponseData
+  Oauth2CreateResponseData,
 } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
@@ -19,8 +19,8 @@ import jwt from 'jsonwebtoken';
 // Mock jwt module
 vi.mock('jsonwebtoken', () => ({
   default: {
-    sign: vi.fn(() => 'mocked-token')
-  }
+    sign: vi.fn(() => 'mocked-token'),
+  },
 }));
 
 const mockJwt = vi.mocked(jwt);
@@ -38,20 +38,18 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     username: 'johndoe',
+    phoneNumber: '+1234567890',
     isActive: true,
-    ...overrides
+    ...overrides,
   };
 
-  return new User(
-    attributes,
-    {
-      id: new UUID(),
-      createdAt: new Date('2024-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID(),
-      updatedBy: new UUID()
-    }
-  );
+  return new User(attributes, {
+    id: new UUID(),
+    createdAt: new Date('2024-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+    createdBy: new UUID(),
+    updatedBy: new UUID(),
+  });
 }
 
 function mockOauth2Repo(): MockedObject<IOauth2Repository> {
@@ -71,6 +69,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
     delete: vi.fn(),
+    getUsers: vi.fn(),
   };
 }
 
@@ -87,7 +86,7 @@ describe('ExternalAuthUserService', () => {
     // Set up environment variable
     process.env = {
       ...originalEnv,
-      JWT_SECRET: MOCK_JWT_SECRET
+      ['JWT-SECRET']: MOCK_JWT_SECRET,
     };
 
     oauth2Repo = mockOauth2Repo();
@@ -100,19 +99,19 @@ describe('ExternalAuthUserService', () => {
   });
 
   describe('constructor', () => {
-    it('throws ConfigurationError when JWT_SECRET is not set', () => {
-      delete process.env.JWT_SECRET;
+    it('throws ConfigurationError when JWT-SECRET is not set', () => {
+      delete process.env['JWT-SECRET'];
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
       }).toThrow(ConfigurationError);
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
-      }).toThrow('JWT_SECRET environment variable is not set');
+      }).toThrow('JWT-SECRET environment variable is not set');
     });
 
-    it('initializes successfully when JWT_SECRET is set', () => {
-      process.env.JWT_SECRET = MOCK_JWT_SECRET;
+    it('initializes successfully when JWT-SECRET is set', () => {
+      process.env['JWT-SECRET'] = MOCK_JWT_SECRET;
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
@@ -123,7 +122,7 @@ describe('ExternalAuthUserService', () => {
   describe('externalAuthUrl', () => {
     it('returns auth URL with generated state', async () => {
       const mockAuthResponse: AuthUrlResponse = {
-        authUrl: 'https://auth.example.com/oauth/authorize?state=test-state'
+        authUrl: 'https://auth.example.com/oauth/authorize?state=test-state',
       };
 
       oauth2Repo.getAuthUrl.mockResolvedValue(mockAuthResponse);
@@ -131,7 +130,7 @@ describe('ExternalAuthUserService', () => {
       const result = await service.externalAuthUrl();
 
       expect(result).toEqual({
-        authUrl: mockAuthResponse.authUrl
+        authUrl: mockAuthResponse.authUrl,
       });
       expect(oauth2Repo.getAuthUrl).toHaveBeenCalledOnce();
       expect(oauth2Repo.getAuthUrl).toHaveBeenCalledWith(expect.any(String));
@@ -147,7 +146,7 @@ describe('ExternalAuthUserService', () => {
 
   describe('handleCallback', () => {
     const mockCodePayload: CodePayload = {
-      code: 'auth-code-123'
+      code: 'auth-code-123',
     };
 
     const mockExchangeResponse: ExchangeCodeResponse = {
@@ -155,7 +154,7 @@ describe('ExternalAuthUserService', () => {
       idToken: 'id-token',
       userId: 'user-123',
       scope: 'openid email',
-      tokenType: 'Bearer'
+      tokenType: 'Bearer',
     };
 
     const mockAuthUserData: AuthUserData = {
@@ -168,14 +167,14 @@ describe('ExternalAuthUserService', () => {
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + 3600,
       iss: 'https://auth.example.com',
-      aud: 'client-id'
+      aud: 'client-id',
     };
 
     it('successfully handles callback for active user', async () => {
       const mockUser = createMockUser({
         authId: new UUID(mockAuthUserData.sub),
         email: 'user@example.com',
-        isActive: true
+        isActive: true,
       });
 
       oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
@@ -187,7 +186,7 @@ describe('ExternalAuthUserService', () => {
       expect(result).toEqual({
         accessToken: 'mocked-token',
         email: mockUser.attributes.email,
-        userId: mockUser.id.attributes.value
+        userId: mockUser.id.attributes.value,
       });
 
       expect(oauth2Repo.exchangeCodeForTokens).toHaveBeenCalledWith(mockCodePayload.code);
@@ -199,10 +198,10 @@ describe('ExternalAuthUserService', () => {
           userId: mockUser.id.attributes.value,
           externalAuthUserId: mockAuthUserData.sub,
           email: mockAuthUserData.email,
-          iat: expect.any(Number)
+          iat: expect.any(Number),
         }),
         MOCK_JWT_SECRET,
-        { expiresIn: '8h' }
+        { expiresIn: '8h' },
       );
     });
 
@@ -212,13 +211,15 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(null);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(NotFoundError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('User profile not found');
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
+        'User profile not found',
+      );
     });
 
     it('throws ForbiddenError when user account is deactivated', async () => {
       const mockInactiveUser = createMockUser({
         authId: new UUID(mockAuthUserData.sub),
-        isActive: false
+        isActive: false,
       });
 
       oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
@@ -226,7 +227,9 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(mockInactiveUser);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(ForbiddenError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('Account is deactivated');
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
+        'Account is deactivated',
+      );
     });
 
     it('propagates oauth2 repository errors', async () => {
@@ -259,12 +262,12 @@ describe('ExternalAuthUserService', () => {
       email: 'newuser@example.com',
       password: 'securepassword123',
       firstName: 'Jane',
-      lastName: 'Smith'
+      lastName: 'Smith',
     };
 
     const mockCreateResponse: Oauth2CreateResponseData = {
       authId: 'new-auth-id-123',
-      email: 'newuser@example.com'
+      email: 'newuser@example.com',
     };
 
     it('successfully creates external auth user', async () => {
@@ -274,7 +277,7 @@ describe('ExternalAuthUserService', () => {
 
       expect(result).toEqual({
         authId: mockCreateResponse.authId,
-        email: mockCreateResponse.email
+        email: mockCreateResponse.email,
       });
       expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(mockCreatePayload);
     });
@@ -298,7 +301,7 @@ describe('ExternalAuthUserService', () => {
         iat: Math.floor(Date.now() / 1000),
         exp: Math.floor(Date.now() / 1000) + 3600,
         iss: 'https://auth.example.com',
-        aud: 'client-id'
+        aud: 'client-id',
       };
 
       const mockExchangeResponse: ExchangeCodeResponse = {
@@ -306,7 +309,7 @@ describe('ExternalAuthUserService', () => {
         idToken: 'id-token',
         userId: 'user-123',
         scope: 'openid email',
-        tokenType: 'Bearer'
+        tokenType: 'Bearer',
       };
 
       oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
@@ -322,10 +325,10 @@ describe('ExternalAuthUserService', () => {
           userId: mockUser.id.attributes.value,
           externalAuthUserId: mockAuthUserData.sub,
           email: mockAuthUserData.email,
-          iat: expect.any(Number)
+          iat: expect.any(Number),
         }),
         MOCK_JWT_SECRET,
-        { expiresIn: '8h' }
+        { expiresIn: '8h' },
       );
     });
   });

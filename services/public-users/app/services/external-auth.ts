@@ -4,7 +4,7 @@ import type {
   ExternalAuthResponse,
   IGoogleAuthService,
   IFirebaseAuthService,
-  IUserRepository
+  IUserRepository,
 } from '@domain/interfaces';
 import { User } from '@domain/entities';
 import { ValidationError } from '@intterra/errors';
@@ -15,10 +15,12 @@ export class ExternalAuthService implements IExternalAuthService {
   constructor(
     private readonly userRepo: IUserRepository,
     private readonly googleAuthService: IGoogleAuthService,
-    private readonly firebaseAuthService: IFirebaseAuthService
-  ) { }
+    private readonly firebaseAuthService: IFirebaseAuthService,
+  ) {}
 
-  public async processExternalSignup(payload: ExternalSignupPayload): Promise<ExternalAuthResponse> {
+  public async processExternalSignup(
+    payload: ExternalSignupPayload,
+  ): Promise<ExternalAuthResponse> {
     // Validate supported providers
     if (!['google', 'apple', 'microsoft'].includes(payload.provider)) {
       throw new ValidationError('Provider not supported');
@@ -37,9 +39,13 @@ export class ExternalAuthService implements IExternalAuthService {
 
       // Use object destructuring for Google profile
 
-      const { email: googleEmail, firstName: googleFirstName,
-        lastName: googleLastName, providerId: googleProviderId,
-        picture: googlePicture } = googleProfile;
+      const {
+        email: googleEmail,
+        firstName: googleFirstName,
+        lastName: googleLastName,
+        providerId: googleProviderId,
+        picture: googlePicture,
+      } = googleProfile;
 
       email = googleEmail;
       firstName = googleFirstName;
@@ -48,7 +54,9 @@ export class ExternalAuthService implements IExternalAuthService {
       picture = googlePicture ?? null;
     } else if (payload.provider === 'apple') {
       // For Apple, assume the providerToken is a Firebase ID token
-      const firebaseProfile = await this.firebaseAuthService.verifyFirebaseToken(payload.providerToken);
+      const firebaseProfile = await this.firebaseAuthService.verifyFirebaseToken(
+        payload.providerToken,
+      );
 
       // Validate that it's actually from Apple
       if (firebaseProfile.provider !== 'apple.com') {
@@ -66,7 +74,8 @@ export class ExternalAuthService implements IExternalAuthService {
 
       email = appleEmail;
       firstName = appleFirstName ?? payload.providerUserData?.name?.split(' ')[0] ?? '';
-      lastName = appleLastName ?? payload.providerUserData?.name?.split(' ').slice(1).join(' ') ?? '';
+      lastName =
+        appleLastName ?? payload.providerUserData?.name?.split(' ').slice(1).join(' ') ?? '';
 
       providerId = appleProviderId;
       picture = applePicture ?? null;
@@ -79,15 +88,20 @@ export class ExternalAuthService implements IExternalAuthService {
 
     if (!user) {
       // 3. If user does not exist, create a new user account
-      user = await this.userRepo.save(User.create({
-        providerId: providerId,
-        password: "", // TODO: do we even need this? Thought we were going passwordless
-        email,
-        firstName,
-        lastName,
-        lastLoginAt: new Date(),
-        picture,
-      }, new UUID()));
+      user = await this.userRepo.save(
+        User.create(
+          {
+            providerId: providerId,
+            password: '', // TODO: do we even need this? Thought we were going passwordless
+            email,
+            firstName,
+            lastName,
+            lastLoginAt: new Date(),
+            picture,
+          },
+          new UUID(),
+        ),
+      );
       /**
        * TODO: Replace this with an actual createdBy uuid
        * We may also not need this for public since there isn't an admin creating a user
@@ -119,13 +133,12 @@ export class ExternalAuthService implements IExternalAuthService {
       email: user.email,
     };
 
-    const secret = process.env.JWT_SECRET;
+    // Use hyphenated env key only (project convention).
+    const secret = process.env['JWT-SECRET'];
 
-    /**
-     * FIX: Explicitly check for null/undefined or empty string to satisfy linter.
-     */
+    // Explicitly check for null/undefined or empty string to satisfy linter.
     if (secret == null || secret === '') {
-      throw new Error('JWT_SECRET environment variable is not set.');
+      throw new Error('JWT-SECRET environment variable is not set.');
     }
 
     // The secret and expiry should come from environment variables.

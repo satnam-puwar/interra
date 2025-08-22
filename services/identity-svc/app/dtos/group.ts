@@ -1,23 +1,27 @@
 import type { Group } from '@domain/entities';
 
-
 export interface CreateGroupRequestDTO {
   name: string;
   description?: string | null;
 }
 
+export interface UpdateGroupRequestDTO {
+  name?: string;
+  description?: string | null;
+}
+
 export interface GroupDTO {
-  id: string
-  createdAt: string
-  updatedAt: string
-  createdBy: string
-  updatedBy: string
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
   attributes: {
-    name: string
-    description: string | null
-    tenantId: string
-    isActive: boolean
-  }
+    name: string;
+    description: string | null;
+    tenantId: string;
+    isActive: boolean;
+  };
 }
 
 export function transformGroupToDTO(group: Group): GroupDTO {
@@ -30,7 +34,7 @@ export function transformGroupToDTO(group: Group): GroupDTO {
     attributes: {
       name: group.attributes.name,
       description: group.attributes.description ?? null,
-      isActive: group.attributes.isActive ?? false,
+      isActive: group.attributes.isActive ?? true,
       tenantId: group.attributes.tenantId.attributes.value,
     },
   };

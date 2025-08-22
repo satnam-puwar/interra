@@ -1,16 +1,9 @@
-import type { Principal } from "@intterra/authz";
-import {
-  ConfigurationError,
-  ForbiddenError,
-  UnauthorizedError,
-} from "@intterra/errors";
-import type { FastifyPluginCallback, FastifyRequest } from "fastify";
-import fp from "fastify-plugin";
-import type {
-  FastifyAuthzPluginOptions,
-  IAuthConfig,
-} from "./fastify-authz.types";
-import { mapAppTokenPayloadToPrincipal } from "./map-app-token-payload-to-principal";
+import type { Principal } from '@intterra/authz';
+import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import fp from 'fastify-plugin';
+import type { FastifyAuthzPluginOptions, IAuthConfig } from './fastify-authz.types';
+import { mapAppTokenPayloadToPrincipal } from './map-app-token-payload-to-principal';
 
 /**
  * Fastify plugin for authorization (authz) middleware.
@@ -44,25 +37,19 @@ import { mapAppTokenPayloadToPrincipal } from "./map-app-token-payload-to-princi
  *   }
  * }
  */
-const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
-  fastify,
-  opts,
-  done
-) => {
+const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts, done) => {
   const {
     authorizationService,
     // default strategy to fetch the user principal
     getPrincipal = (req): Principal | Promise<Principal> => {
       return mapAppTokenPayloadToPrincipal(req.userPayload);
     },
-    hook = "preHandler",
-    authorizationCheckLevel = "coarse",
+    hook = 'preHandler',
+    authorizationCheckLevel = 'coarse',
   } = opts;
 
   if (authorizationService === undefined || authorizationService === null) {
-    throw new ConfigurationError(
-      "authorizationService must be provided to fastify-authz"
-    );
+    throw new ConfigurationError('authorizationService must be provided to fastify-authz');
   }
 
   async function checkAuthz(req: FastifyRequest): Promise<void> {
@@ -83,7 +70,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
     }
 
     if (!principal.authenticated) {
-      throw new UnauthorizedError("User is not authenticated");
+      throw new UnauthorizedError('User is not authenticated');
     }
 
     const requirements =
@@ -93,44 +80,33 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
           ? config.requires
           : [config.requires];
 
-    const mode = config.mode ?? "any";
+    const mode = config.mode ?? 'any';
 
     if (requirements.length > 0) {
       // Run all enforcements
       const results = await Promise.all(
-        requirements.map(async (r) => {
-          const resourceOrPromise =
-            typeof r.resource === "function" ? r.resource(req) : r.resource;
+        requirements.map(async r => {
+          const resourceOrPromise = typeof r.resource === 'function' ? r.resource(req) : r.resource;
           // Await if resourceOrPromise is a Promise
           const resource =
-            resourceOrPromise instanceof Promise
-              ? await resourceOrPromise
-              : resourceOrPromise;
-          return authorizationService.can(
-            principal,
-            r.action,
-            resource,
-            authorizationCheckLevel
-          );
-        })
+            resourceOrPromise instanceof Promise ? await resourceOrPromise : resourceOrPromise;
+          return authorizationService.can(principal, r.action, resource, authorizationCheckLevel);
+        }),
       );
 
-      const allowed =
-        mode === "all" ? results.every(Boolean) : results.some(Boolean);
+      const allowed = mode === 'all' ? results.every(Boolean) : results.some(Boolean);
       if (!allowed) {
-        throw new ForbiddenError(
-          "You are not authorized to perform this action."
-        );
+        throw new ForbiddenError('You are not authorized to perform this action.');
       }
     }
   }
 
   // extend the fastify instance to include the authorizationService
-  fastify.decorate("authz", opts.authorizationService);
+  fastify.decorate('authz', opts.authorizationService);
 
   // Decorate request with principal if not already present
-  if (!fastify.hasRequestDecorator("principal")) {
-    fastify.decorateRequest("principal");
+  if (!fastify.hasRequestDecorator('principal')) {
+    fastify.decorateRequest('principal');
   }
 
   // Register the hook at the selected lifecycle stage
@@ -140,5 +116,5 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
 };
 
 export default fp(plugin, {
-  name: "fastify-authz",
+  name: 'fastify-authz',
 });

@@ -1,5 +1,5 @@
-import type { EntityTable } from "./entity-table";
-import type { Generated } from "kysely";
+import type { EntityTable } from './entity-table';
+import type { Generated } from 'kysely';
 
 // UsersTable: Represents the schema for the "users" table in the database.
 // Extends the base EntityTable schema to include user-specific fields.

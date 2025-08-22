@@ -1,0 +1,35 @@
+# Stage 1: Build
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+# Enable pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy entire monorepo (includes lock/workspace files)
+COPY ../../ ./
+
+# Set working directory to public-users service
+WORKDIR /app/services/public-users
+
+# Install only service-specific dependencies
+RUN pnpm install
+
+
+# Stage 2: Runtime
+FROM node:22-alpine AS runtime
+
+WORKDIR /app
+
+# Enable pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy built service (or entire monorepo if no build)
+COPY --from=builder /app .
+
+WORKDIR /app/services/public-users
+
+EXPOSE 3000
+
+# TODO: Build the public-users service, copy it into a clean node container, and run the output dist there
+CMD ["pnpm", "run", "serve:public-users"]

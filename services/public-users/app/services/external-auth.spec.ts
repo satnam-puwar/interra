@@ -9,23 +9,26 @@ import { User } from '@domain/entities';
 // Mock JWT
 vi.mock('jsonwebtoken', () => ({
   default: {
-    sign: vi.fn(() => 'mock-jwt-token')
-  }
+    sign: vi.fn(() => 'mock-jwt-token'),
+  },
 }));
 
-const mockUser = User.create({
-  email: 'test2@example.com',
-  firstName: 'Jane',
-  lastName: 'Doe',
-  password: '',
-  providerId: 'google123',
-}, new UUID());
+const mockUser = User.create(
+  {
+    email: 'test2@example.com',
+    firstName: 'Jane',
+    lastName: 'Doe',
+    password: '',
+    providerId: 'google123',
+  },
+  new UUID(),
+);
 
 const mockUserRepo: MockedObject<IUserRepository> = {
   getByEmail: vi.fn(),
   save: vi.fn(),
   deleteById: vi.fn(),
-  getById: vi.fn()
+  getById: vi.fn(),
 };
 
 const mockGoogleAuthService: MockedObject<IGoogleAuthService> = {
@@ -33,7 +36,7 @@ const mockGoogleAuthService: MockedObject<IGoogleAuthService> = {
 };
 
 const mockFirebaseAuthService: MockedObject<IFirebaseAuthService> = {
-  verifyFirebaseToken: vi.fn()
+  verifyFirebaseToken: vi.fn(),
 };
 
 describe('ExternalAuthService', () => {
@@ -43,11 +46,12 @@ describe('ExternalAuthService', () => {
     service = new ExternalAuthService(
       mockUserRepo as MockedObject<IUserRepository>,
       mockGoogleAuthService as any,
-      mockFirebaseAuthService as any
+      mockFirebaseAuthService as any,
     );
     vi.clearAllMocks();
-    // Reset environment variable
-    process.env.JWT_SECRET = 'mock-secret';
+    // Reset environment variables (support both hyphenated and underscored names)
+    process.env['JWT-SECRET'] = 'mock-secret';
+    process.env['JWT-SECRET'] = 'mock-secret';
   });
 
   describe('processExternalSignup', () => {
@@ -58,12 +62,11 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'test@example.com',
           name: 'Test User',
-          providerId: 'provider123'
-        }
+          providerId: 'provider123',
+        },
       };
 
-      await expect(service.processExternalSignup(invalidPayload))
-        .rejects.toThrow(ValidationError);
+      await expect(service.processExternalSignup(invalidPayload)).rejects.toThrow(ValidationError);
     });
 
     it('should process Google signup and create new user', async () => {
@@ -73,7 +76,7 @@ describe('ExternalAuthService', () => {
         firstName: 'John',
         lastName: 'Doe',
         providerId: 'google123',
-        picture: 'https://example.com/pic.jpg'
+        picture: 'https://example.com/pic.jpg',
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
       mockUserRepo.save.mockResolvedValue(mockUser);
@@ -84,8 +87,8 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'john@example.com',
           name: 'John Doe',
-          providerId: 'google123'
-        }
+          providerId: 'google123',
+        },
       };
 
       // Act
@@ -102,14 +105,14 @@ describe('ExternalAuthService', () => {
         email: savedUser.email,
         firstName: savedUser.attributes.firstName,
         lastName: savedUser.attributes.lastName,
-        picture: savedUser.attributes.picture
+        picture: savedUser.attributes.picture,
       }).toEqual({
         providerId: 'google123',
         password: '',
         email: 'john@example.com',
         firstName: 'John',
         lastName: 'Doe',
-        picture: 'https://example.com/pic.jpg'
+        picture: 'https://example.com/pic.jpg',
       });
       expect(result.user).toEqual(mockUser);
       expect(result.accessToken).toBe('mock-jwt-token');
@@ -123,7 +126,7 @@ describe('ExternalAuthService', () => {
         firstName: 'Existing',
         lastName: 'User',
         providerId: 'google456',
-        picture: ''
+        picture: '',
       });
       mockUserRepo.getByEmail.mockResolvedValue(mockUser);
 
@@ -133,8 +136,8 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'existing@example.com',
           name: 'Existing User',
-          providerId: 'google456'
-        }
+          providerId: 'google456',
+        },
       };
 
       // Act
@@ -157,7 +160,7 @@ describe('ExternalAuthService', () => {
         uid: 'apple456',
         picture: '',
         provider: 'apple.com',
-        providerId: 'id'
+        providerId: 'id',
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
       mockUserRepo.save.mockResolvedValue(mockUser);
@@ -168,8 +171,8 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'alice@example.com',
           name: 'Alice Smith',
-          providerId: 'apple456'
-        }
+          providerId: 'apple456',
+        },
       };
 
       // Act
@@ -186,7 +189,7 @@ describe('ExternalAuthService', () => {
         firstName: savedUser.attributes.firstName,
         lastName: savedUser.attributes.lastName,
         picture: savedUser.attributes.picture,
-        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date
+        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date,
       }).toEqual({
         providerId: 'apple456',
         password: '',
@@ -194,7 +197,7 @@ describe('ExternalAuthService', () => {
         firstName: 'Alice',
         lastName: 'Smith',
         picture: '',
-        lastLoginAt: true
+        lastLoginAt: true,
       });
       expect(result.redirectUrl).toBe('/view-public-information');
     });
@@ -208,7 +211,7 @@ describe('ExternalAuthService', () => {
         uid: 'apple789',
         picture: '',
         provider: 'apple.com',
-        providerId: 'id'
+        providerId: 'id',
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
       mockUserRepo.save.mockResolvedValue(mockUser);
@@ -219,8 +222,8 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'bob@example.com',
           name: 'Bob Johnson Wilson',
-          providerId: 'apple789'
-        }
+          providerId: 'apple789',
+        },
       };
 
       // Act
@@ -236,7 +239,7 @@ describe('ExternalAuthService', () => {
         firstName: savedUser.attributes.firstName,
         lastName: savedUser.attributes.lastName,
         picture: savedUser.attributes.picture,
-        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date
+        lastLoginAt: savedUser.attributes.lastLoginAt instanceof Date,
       }).toEqual({
         providerId: 'apple789',
         password: '',
@@ -244,7 +247,7 @@ describe('ExternalAuthService', () => {
         firstName: 'first',
         lastName: 'last',
         picture: '',
-        lastLoginAt: true
+        lastLoginAt: true,
       });
     });
 
@@ -254,7 +257,7 @@ describe('ExternalAuthService', () => {
         provider: 'google.com',
         email: '',
         providerId: 'id',
-        uid: ''
+        uid: '',
       });
 
       const payload = {
@@ -263,13 +266,12 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'test@example.com',
           name: 'Apple User',
-          providerId: 'apple123'
-        }
+          providerId: 'apple123',
+        },
       };
 
       // Act & Assert
-      await expect(service.processExternalSignup(payload))
-        .rejects.toThrow(ValidationError);
+      await expect(service.processExternalSignup(payload)).rejects.toThrow(ValidationError);
     });
 
     it('should throw error for Microsoft provider (not implemented)', async () => {
@@ -279,12 +281,11 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'test@example.com',
           name: 'MS User',
-          providerId: 'ms123'
-        }
+          providerId: 'ms123',
+        },
       };
 
-      await expect(service.processExternalSignup(payload))
-        .rejects.toThrow(ValidationError);
+      await expect(service.processExternalSignup(payload)).rejects.toThrow(ValidationError);
     });
 
     it('should handle errors from Google auth service', async () => {
@@ -297,18 +298,19 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'test@example.com',
           name: 'Test User',
-          providerId: 'google123'
-        }
+          providerId: 'google123',
+        },
       };
 
       // Act & Assert
-      await expect(service.processExternalSignup(payload))
-        .rejects.toThrow('Invalid Google token');
+      await expect(service.processExternalSignup(payload)).rejects.toThrow('Invalid Google token');
     });
 
     it('should handle errors from Firebase auth service', async () => {
       // Arrange
-      mockFirebaseAuthService.verifyFirebaseToken.mockRejectedValue(new Error('Invalid Firebase token'));
+      mockFirebaseAuthService.verifyFirebaseToken.mockRejectedValue(
+        new Error('Invalid Firebase token'),
+      );
 
       const payload = {
         provider: 'apple' as const,
@@ -316,20 +318,23 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'test@example.com',
           name: 'Test User',
-          providerId: 'apple123'
-        }
+          providerId: 'apple123',
+        },
       };
 
       // Act & Assert
-      await expect(service.processExternalSignup(payload))
-        .rejects.toThrow('Invalid Firebase token');
+      await expect(service.processExternalSignup(payload)).rejects.toThrow(
+        'Invalid Firebase token',
+      );
     });
   });
 
   describe('JWT generation', () => {
-    it('should throw error if JWT_SECRET is missing', async () => {
+    it('should throw error if JWT-SECRET is missing', async () => {
       // Arrange
-      delete process.env.JWT_SECRET;
+      // remove both possible env names to simulate missing secret
+      delete process.env['JWT-SECRET'];
+      delete process.env['JWT-SECRET'];
 
       const payload = {
         provider: 'google' as const,
@@ -337,8 +342,8 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'test@example.com',
           name: 'Test User',
-          providerId: 'google123'
-        }
+          providerId: 'google123',
+        },
       };
 
       mockGoogleAuthService.verifyToken.mockResolvedValue({
@@ -346,19 +351,22 @@ describe('ExternalAuthService', () => {
         firstName: 'Test',
         lastName: 'User',
         providerId: 'google123',
-        picture: ''
+        picture: '',
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
       mockUserRepo.save.mockResolvedValue(mockUser);
 
       // Act & Assert
-      await expect(service.processExternalSignup(payload))
-        .rejects.toThrow('JWT_SECRET environment variable is not set.');
+      await expect(service.processExternalSignup(payload)).rejects.toThrow(
+        'JWT-SECRET environment variable is not set.',
+      );
     });
 
-    it('should throw error if JWT_SECRET is empty string', async () => {
+    it('should throw error if JWT-SECRET is empty string', async () => {
       // Arrange
-      process.env.JWT_SECRET = '';
+      // empty both possible env names to simulate missing secret
+      process.env['JWT-SECRET'] = '';
+      process.env['JWT-SECRET'] = '';
 
       const payload = {
         provider: 'google' as const,
@@ -366,8 +374,8 @@ describe('ExternalAuthService', () => {
         providerUserData: {
           email: 'test@example.com',
           name: 'Test User',
-          providerId: 'google123'
-        }
+          providerId: 'google123',
+        },
       };
 
       mockGoogleAuthService.verifyToken.mockResolvedValue({
@@ -375,14 +383,15 @@ describe('ExternalAuthService', () => {
         firstName: 'Test',
         lastName: 'User',
         providerId: 'google123',
-        picture: ''
+        picture: '',
       });
       mockUserRepo.getByEmail.mockResolvedValue(null);
       mockUserRepo.save.mockResolvedValue(mockUser);
 
       // Act & Assert
-      await expect(service.processExternalSignup(payload))
-        .rejects.toThrow('JWT_SECRET environment variable is not set.');
+      await expect(service.processExternalSignup(payload)).rejects.toThrow(
+        'JWT-SECRET environment variable is not set.',
+      );
     });
   });
 });

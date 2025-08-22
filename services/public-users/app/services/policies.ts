@@ -1,5 +1,5 @@
-import type { PoliciesRepository } from "@infrastructure/repositories/policies-repo";
-import type { Policy } from "@domain/entities/policy";
+import type { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
+import type { Policy } from '@domain/entities/policy';
 
 export class PoliciesService {
   constructor(private readonly policiesRepo: PoliciesRepository) {}

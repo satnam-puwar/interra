@@ -1,7 +1,14 @@
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
-import type { IGroupService, IOauth2Repository, IOauth2Service, ITenantService, IUserService } from '@domain/interfaces';
+import type {
+  IGroupService,
+  IOauth2Repository,
+  IOauth2Service,
+  ITenantService,
+  IUserService,
+  IRoleService,
+} from '@domain/interfaces';
 import { type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
@@ -27,8 +34,8 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
       createdBy: new UUID(),
-      updatedBy: new UUID()
-    }
+      updatedBy: new UUID(),
+    },
   );
 }
 
@@ -39,7 +46,7 @@ function createMockUserPayload(): AppTokenPayload {
     externalAuthUserId: 'external-id',
     iat: Math.floor(Date.now() / 1000),
     tenantId: new UUID(),
-    roles: []
+    roles: [],
   };
 }
 
@@ -49,16 +56,16 @@ function generateAuthToken(userId: UUID): string {
       sessionId: 'test-session',
       userId: userId.attributes.value,
       externalAuthUserId: 'external-id',
-      iat: Math.floor(Date.now() / 1000)
+      iat: Math.floor(Date.now() / 1000),
     },
-    'test'
+    'test',
   );
 }
 
 // Helper to create a Fastify instance with mocked services
 function buildFastifyWithTenantService(
   tenantService: MockedObject<ITenantService>,
-  userPayload: AppTokenPayload
+  userPayload: AppTokenPayload,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
   const mockUserService: MockedObject<IUserService> = {
@@ -66,29 +73,35 @@ function buildFastifyWithTenantService(
     getUserById: vi.fn(),
     getUserByEmail: vi.fn(),
     updateUser: vi.fn(),
-    setUserStatus: vi.fn()
+    setUserStatus: vi.fn(),
+    getUsers: vi.fn(),
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn()
+    externalAuthUserCreate: vi.fn(),
   };
   const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn()
+    createAuthExternalUser: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
     deleteGroup: vi.fn(),
     getGroupById: vi.fn(),
-    getGroupsByTenantId: vi.fn()
+    updateGroup: vi.fn(),
+    getGroupsByTenantId: vi.fn(),
+  };
+
+  const mockRoleService: MockedObject<IRoleService> = {
+    getRolesByTenantId: vi.fn(),
   };
 
   const mockAuthorizationService = {
     can: vi.fn(),
-    enforceOrThrow: vi.fn()
+    enforceOrThrow: vi.fn(),
   };
 
   fastify.decorate('diContainer', {
@@ -97,7 +110,8 @@ function buildFastifyWithTenantService(
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
     groupService: mockGroupService,
-    authorizationService: mockAuthorizationService
+    authorizationService: mockAuthorizationService,
+    roleService: mockRoleService,
   });
 
   fastify.decorateRequest('diContainer', {
@@ -107,8 +121,9 @@ function buildFastifyWithTenantService(
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
       groupService: mockGroupService,
-      authorizationService: mockAuthorizationService
-    })
+      authorizationService: mockAuthorizationService,
+      roleService: mockRoleService,
+    }),
   });
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
@@ -141,13 +156,17 @@ describe('tenant routes', () => {
 
   describe('POST /', () => {
     it('creates a tenant successfully', async () => {
-      tenantService.createTenant.mockResolvedValue(transformTenantToDTO(createMockTenant({
-        name: 'Test Tenant',
-        contactEmail: 'admin@testtenant.com',
-        isActive: true,
-        contactNumber: '+1234567890',
-        address: '123 Test Street',
-      })));
+      tenantService.createTenant.mockResolvedValue(
+        transformTenantToDTO(
+          createMockTenant({
+            name: 'Test Tenant',
+            contactEmail: 'admin@testtenant.com',
+            isActive: true,
+            contactNumber: '+1234567890',
+            address: '123 Test Street',
+          }),
+        ),
+      );
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -163,8 +182,9 @@ describe('tenant routes', () => {
           temporaryPassword: 'tempPass123',
           username: 'admin',
           firstName: 'Admin',
-          lastName: 'User'
-        }
+          lastName: 'User',
+          phoneNumber: '+1234567890',
+        },
       };
 
       const res = await fastify.inject({
@@ -172,8 +192,8 @@ describe('tenant routes', () => {
         url: '/',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -184,13 +204,17 @@ describe('tenant routes', () => {
     });
 
     it('creates a tenant without optional fields', async () => {
-      tenantService.createTenant.mockResolvedValue(transformTenantToDTO(createMockTenant({
-        name: 'Minimal Tenant',
-        contactEmail: 'contact@minimal.com',
-        isActive: true,
-        contactNumber: '+1234567890',
-        address: '123 Test Street'
-      })));
+      tenantService.createTenant.mockResolvedValue(
+        transformTenantToDTO(
+          createMockTenant({
+            name: 'Minimal Tenant',
+            contactEmail: 'contact@minimal.com',
+            isActive: true,
+            contactNumber: '+1234567890',
+            address: '123 Test Street',
+          }),
+        ),
+      );
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -204,8 +228,9 @@ describe('tenant routes', () => {
           temporaryPassword: 'tempPass123',
           username: 'admin',
           firstName: 'Admin',
-          lastName: 'User'
-        }
+          lastName: 'User',
+          phoneNumber: '+1234567890',
+        },
       };
 
       const res = await fastify.inject({
@@ -213,8 +238,8 @@ describe('tenant routes', () => {
         url: '/',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(200);
@@ -228,9 +253,10 @@ describe('tenant routes', () => {
             email: 'admin@minimal.com',
             username: 'admin',
             firstName: 'Admin',
-            lastName: 'User'
-          })
-        })
+            lastName: 'User',
+            phoneNumber: '+1234567890',
+          }),
+        }),
       );
     });
 
@@ -239,7 +265,7 @@ describe('tenant routes', () => {
       const token = generateAuthToken(userId);
 
       const invalidPayload = {
-        name: 'Test Tenant'
+        name: 'Test Tenant',
         // Missing contactEmail and modules
       };
 
@@ -248,8 +274,8 @@ describe('tenant routes', () => {
         url: '/',
         payload: invalidPayload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -264,7 +290,7 @@ describe('tenant routes', () => {
       const payload = {
         name: 'Test Tenant',
         contactEmail: 'invalid-email',
-        modules: []
+        modules: [],
       };
 
       const res = await fastify.inject({
@@ -272,8 +298,8 @@ describe('tenant routes', () => {
         url: '/',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -292,8 +318,8 @@ describe('tenant routes', () => {
         initialAdmin: {
           email: 'invalid-email',
           temporaryPassword: 'tempPass123',
-          username: 'admin'
-        }
+          username: 'admin',
+        },
       };
 
       const res = await fastify.inject({
@@ -301,8 +327,8 @@ describe('tenant routes', () => {
         url: '/',
         payload,
         headers: {
-          authorization: `Bearer ${token}`
-        }
+          authorization: `Bearer ${token}`,
+        },
       });
 
       expect(res.statusCode).toBe(400);
@@ -348,14 +374,14 @@ describe('tenant routes', () => {
           id: new UUID(),
           name: 'Module 1',
           description: 'First module',
-          isActive: true
+          isActive: true,
         },
         {
           id: new UUID(),
           name: 'Module 2',
           description: 'Second module',
-          isActive: false
-        }
+          isActive: false,
+        },
       ];
 
       tenantService.getTenantModules.mockResolvedValue(mockModules);
@@ -384,7 +410,11 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true, expect.any(String));
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(
+        tenant.id.attributes.value,
+        true,
+        expect.any(String),
+      );
     });
   });
 
@@ -401,7 +431,11 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false, expect.any(String));
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(
+        tenant.id.attributes.value,
+        false,
+        expect.any(String),
+      );
     });
   });
 
@@ -455,9 +489,9 @@ describe('tenant routes', () => {
               id: new UUID().attributes.value,
               name: 'Module 1',
               description: 'First module',
-              isActive: true
-            }
-          ]
+              isActive: true,
+            },
+          ],
         },
         {
           id: tenant2.id.attributes.value,
@@ -467,10 +501,10 @@ describe('tenant routes', () => {
               id: new UUID().attributes.value,
               name: 'Module 2',
               description: 'Second module',
-              isActive: false
-            }
-          ]
-        }
+              isActive: false,
+            },
+          ],
+        },
       ];
 
       tenantService.searchTenantsWithModules.mockResolvedValue(mockTenants);
@@ -491,8 +525,8 @@ describe('tenant routes', () => {
         {
           id: new UUID().attributes.value,
           name: 'Test Tenant',
-          modules: []
-        }
+          modules: [],
+        },
       ];
 
       tenantService.searchTenantsWithModules.mockResolvedValue(mockTenants);

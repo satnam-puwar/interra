@@ -10,15 +10,17 @@ import { createIdentityServiceContainer } from '../../di';
 import groupRoutes from './routes/groups';
 import healthRoutes from './routes/health';
 import oauth2Routes from './routes/oauth2';
+import roleRoutes from './routes/roles';
 import intterraTenantRoutes from './routes/tenants';
 import userRoutes from './routes/users';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
-  if (process.env.JWT_SECRET === undefined || process.env.JWT_SECRET === '') throw new ConfigurationError('JWT_SECRET must be set');
+  if (process.env['JWT-SECRET'] === undefined || process.env['JWT-SECRET'] === '')
+    throw new ConfigurationError('JWT-SECRET must be set');
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
-    logger: true // Enable logging for debugging and monitoring
+    logger: true, // Enable logging for debugging and monitoring
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   // Register Swagger and Swagger-UI
@@ -27,18 +29,18 @@ export async function buildServer(): Promise<FastifyInstance> {
       openapi: '3.1.0',
       info: {
         title: 'Horizon Core API',
-        version: '1.0.0'
+        version: '1.0.0',
       },
-    }
+    },
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env['NODE-ENV'] !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
         docExpansion: 'none',
-        deepLinking: false
-      }
+        deepLinking: false,
+      },
     });
   }
 
@@ -47,20 +49,21 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Decorate Fastify instance with DI container (makes it available globally)
   fastify.decorate('diContainer', {
-    getter: () => diContainer // Provides access to the DI container globally
+    getter: () => diContainer, // Provides access to the DI container globally
   });
 
   // Decorate request with DI container (makes it available per request)
   fastify.decorateRequest('diContainer', {
-    getter: () => diContainer // Provides access to the DI container per request
+    getter: () => diContainer, // Provides access to the DI container per request
   });
 
   // Set custom error handler plugin for handling errors
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  const corsOrigins = process.env.ALLOWED_ORIGINS?.split(',');
-  if (!Array.isArray(corsOrigins) || corsOrigins.length === 0) throw new ConfigurationError('ALLOWED_ORIGINS must be set');
+  const corsOrigins = process.env['ALLOWED-ORIGINS']?.split(',');
+  if (!Array.isArray(corsOrigins) || corsOrigins.length === 0)
+    throw new ConfigurationError('ALLOWED-ORIGINS must be set');
   await fastify.register(import('@fastify/cors'), {
     origin: corsOrigins,
     credentials: true, // Enable credentials for CORS
@@ -71,12 +74,12 @@ export async function buildServer(): Promise<FastifyInstance> {
     // Skip auth for docs routes
     ignoreRoute: (request: FastifyRequest) => {
       return request.url.startsWith('/docs');
-    }
+    },
   });
 
   // Apply authorization middleware
   fastify.register(fastifyAuthz, {
-    authorizationService: diContainer.authorizationService
+    authorizationService: diContainer.authorizationService,
   });
 
   // register application routes
@@ -85,6 +88,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });
   fastify.register(userRoutes, { prefix: '/users' });
   fastify.register(groupRoutes, { prefix: '/groups' });
+  fastify.register(roleRoutes, { prefix: '/roles' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

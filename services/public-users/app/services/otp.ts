@@ -1,7 +1,16 @@
 import type { User } from '@domain/entities';
 import { Otp } from '@domain/entities';
-import type { IOtpService, GenerateOtpPayload, VerifyOtpPayload, VerifyOtpResponse, OtpRepository, IEmailService, Tokens, IUserRepository } from '@domain/interfaces';
-import { ValidationError, NotFoundError } from '@intterra/errors';
+import type {
+  IOtpService,
+  GenerateOtpPayload,
+  VerifyOtpPayload,
+  VerifyOtpResponse,
+  OtpRepository,
+  IEmailService,
+  Tokens,
+  IUserRepository,
+} from '@domain/interfaces';
+import { ValidationError, NotFoundError, ConfigurationError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
@@ -13,17 +22,28 @@ export class OtpService implements IOtpService {
   private readonly accessTokenExpiry: string | undefined;
   private readonly refreshTokenExpiry: string | undefined;
   private readonly redisClient = createClient({
-    url: process.env.REDIS_URL ?? 'redis://localhost:6379'
+    url: ((): string => {
+      const url = process.env['REDIS-URL'] ?? process.env.REDIS_URL;
+      // Handle null/undefined explicitly before using string methods
+      if (url == null || url.trim() === '') {
+        // Allow a local default only for tests
+        if ((process.env['NODE-ENV'] ?? process.env.NODE_ENV) === 'test') {
+          return 'redis://localhost:6379';
+        }
+        throw new ConfigurationError('Missing REDIS-URL environment variable');
+      }
+      return url;
+    })(),
   });
+
   constructor(
     private readonly otpRepo: OtpRepository,
     private readonly emailService: IEmailService,
     private readonly userRepo: IUserRepository,
-
   ) {
-    this.jwtSecret = process.env.JWT_SECRET ?? 'horizonplatform123';
-    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN;
-    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN;
+    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
+    this.accessTokenExpiry = process.env['JWT-EXPIRES-IN'];
+    this.refreshTokenExpiry = process.env['REFRESH-EXPIRES-IN'];
     this.initializeRedis().catch((err: unknown) => {
       console.error('Redis initialization failed:', err);
     });
@@ -41,7 +61,9 @@ export class OtpService implements IOtpService {
   }
 
   async generateAndSendOtp(payload: GenerateOtpPayload): Promise<void> {
-    const otpCode = crypto.randomInt(10 ** (this.OTP_LENGTH - 1), 10 ** this.OTP_LENGTH - 1).toString();
+    const otpCode = crypto
+      .randomInt(10 ** (this.OTP_LENGTH - 1), 10 ** this.OTP_LENGTH - 1)
+      .toString();
     const expiresAt = new Date(Date.now() + this.OTP_EXPIRY_MINUTES * 60 * 1000);
 
     // First, invalidate any existing active OTPs for this email
@@ -52,9 +74,9 @@ export class OtpService implements IOtpService {
       {
         email: payload.email,
         otpCode,
-        expiresAt
+        expiresAt,
       },
-      payload.requestedBy ?? new UUID() // Use provided UUID or generate new one
+      payload.requestedBy ?? new UUID(), // Use provided UUID or generate new one
     );
 
     // SAVE via repository
@@ -93,10 +115,9 @@ export class OtpService implements IOtpService {
     if (!otpRecord || otpRecord.isValid() !== true) {
       return {
         accessToken: '',
-        isValid: false
+        isValid: false,
       };
     }
-
 
     // USE domain method to mark as used
     otpRecord.markAsUsed();
@@ -110,11 +131,11 @@ export class OtpService implements IOtpService {
     await this.redisClient.set(
       `accessToken:${tokens.accessToken}`,
       user.email, // Safe string conversion
-      { EX: 60 * 15 } // 15 mins
+      { EX: 60 * 15 }, // 15 mins
     );
     return {
       accessToken: tokens.accessToken,
-      isValid: true
+      isValid: true,
     };
   }
 
@@ -145,42 +166,34 @@ export class OtpService implements IOtpService {
     // Ensure we have plain string values for JWT payload
     const payload = {
       userId: String(user.id.attributes.value), // Extract UUID string value
-      email: String(user.email) // Force string conversion
+      email: String(user.email), // Force string conversion
     };
 
     const accessTokenExpiry: string = this.accessTokenExpiry ?? '15m';
     const refreshTokenExpiry: string = this.refreshTokenExpiry ?? '7d';
 
     // Access token (short-lived)
-    const accessToken = jwt.sign(
-      payload,
-      this.jwtSecret,
-      {
-        expiresIn: accessTokenExpiry, // 15 minutes default
-        algorithm: 'HS256'
-      } as jwt.SignOptions
-    );
+    const accessToken = jwt.sign(payload, this.jwtSecret, {
+      expiresIn: accessTokenExpiry, // 15 minutes default
+      algorithm: 'HS256',
+    } as jwt.SignOptions);
 
     // Refresh token (long-lived)
-    const refreshToken = jwt.sign(
-      payload,
-      this.jwtSecret,
-      {
-        expiresIn: refreshTokenExpiry, // 7 days default
-        algorithm: 'HS256'
-      } as jwt.SignOptions
-    );
+    const refreshToken = jwt.sign(payload, this.jwtSecret, {
+      expiresIn: refreshTokenExpiry, // 7 days default
+      algorithm: 'HS256',
+    } as jwt.SignOptions);
 
     // Store refresh token in Redis with longer expiry
     await this.redisClient.set(
       `refreshToken:${refreshToken}`,
       String(user.email), // Force string conversion
-      { EX: 60 * 60 * 24 * 7 }
+      { EX: 60 * 60 * 24 * 7 },
     );
 
     return {
       accessToken,
-      refreshToken
+      refreshToken,
     };
   }
 }

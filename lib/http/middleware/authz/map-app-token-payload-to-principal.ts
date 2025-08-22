@@ -9,15 +9,15 @@
  * @returns A `Principal` object representing the authenticated or unauthenticated user.
  * @throws {UnauthorizedError} If the payload is missing `userId` or `tenantId`.
  */
-import type { Principal } from "@intterra/authz";
-import { UnauthorizedError } from "@intterra/errors";
-import { UUID } from "@intterra/shared-domain/value-objects";
-import type { AppTokenPayload } from "../authn";
+import type { Principal } from '@intterra/authz';
+import { UnauthorizedError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { AppTokenPayload } from '../authn';
 
 /**
  * Default UUID value (all zeros).
  */
-export const DEFAULT_UUID = new UUID("00000000-0000-0000-0000-000000000000");
+export const DEFAULT_UUID = new UUID('00000000-0000-0000-0000-000000000000');
 
 /**
  * Default Principal instance: unauthenticated, with default UUIDs.
@@ -28,19 +28,17 @@ export const DEFAULT_PRINCIPAL: Principal = {
   tenantId: DEFAULT_UUID,
 };
 
-export function mapAppTokenPayloadToPrincipal(
-  user?: AppTokenPayload
-): Principal {
+export function mapAppTokenPayloadToPrincipal(user?: AppTokenPayload): Principal {
   if (user === undefined || user === null) {
     return DEFAULT_PRINCIPAL;
   }
 
   if (user.userId === undefined || user.userId === null) {
-    throw new UnauthorizedError("User is not authenticated: missing userId");
+    throw new UnauthorizedError('User is not authenticated: missing userId');
   }
 
   if (user.tenantId === undefined || user.tenantId === null) {
-    throw new UnauthorizedError("User is not authenticated: missing tenantId");
+    throw new UnauthorizedError('User is not authenticated: missing tenantId');
   }
 
   return {

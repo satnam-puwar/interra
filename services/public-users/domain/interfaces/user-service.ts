@@ -28,7 +28,6 @@ export interface Tokens {
 }
 // IUserService: Interface defining methods for user-related operations.
 export interface IUserService {
-
   // registerUser: Registers a new user.
   // Accepts a payload containing user details and returns the created user along with
   //  a flag indicating if email verification is required.

@@ -20,14 +20,13 @@ const readinessSchema = Type.Object({
 export const PUBLIC_ROUTE_CONFIG = { config: { auth: allowAnonymous } } as const;
 
 const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done: () => void) => {
-
   // Health endpoint - checks if service is alive
   fastify.get<{
     Reply: {
       status: 'ok';
       uptime: number;
       timestamp: string;
-    }
+    };
   }>(
     '/healthy',
     {
@@ -38,7 +37,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
         },
         tags: ['Health'],
         summary: 'Health check endpoint',
-        description: 'Returns service health status'
+        description: 'Returns service health status',
       },
     },
     () => {
@@ -47,7 +46,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
         uptime: process.uptime(),
         timestamp: new Date().toISOString(),
       };
-    }
+    },
   );
 
   // Readiness endpoint - checks if service is ready to accept traffic
@@ -55,7 +54,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
     Reply: {
       status: 'ready';
       timestamp: string;
-    }
+    };
   }>(
     '/ready',
     {
@@ -66,7 +65,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
         },
         tags: ['Health'],
         summary: 'Readiness check endpoint',
-        description: 'Returns service readiness status'
+        description: 'Returns service readiness status',
       },
     },
     () => {
@@ -74,14 +73,14 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
         status: 'ready',
         timestamp: new Date().toISOString(),
       };
-    }
+    },
   );
 
   fastify.get<{
     Reply: {
       status: 'alive';
       timestamp: string;
-    }
+    };
   }>(
     '/ping',
     {
@@ -95,7 +94,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
         },
         tags: ['Health'],
         summary: 'Ping endpoint',
-        description: 'Simple alive check'
+        description: 'Simple alive check',
       },
     },
     () => {
@@ -103,7 +102,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
         status: 'alive',
         timestamp: new Date().toISOString(),
       };
-    }
+    },
   );
 
   done();

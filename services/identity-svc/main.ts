@@ -14,18 +14,21 @@ async function startServer(): Promise<void> {
     const fastify = await buildServer();
 
     // Start the server and listen on the specified port and host.
-    fastify.listen({
-      port: parseInt(process.env.PORT ?? '3001'), // Port is retrieved from environment variables or defaults to 3001.
-      host: '0.0.0.0' // Host is set to allow connections from all network interfaces.
-    }, (err, address) => {
-      // Handle errors during server startup.
-      if (err != null) {
-        fastify.log.error(err); // Log the error using Fastify's logger.
-        process.exit(1); // Exit the process with a failure code.
-      }
-      // Log the server's listening address.
-      fastify.log.info(`Intterra Commercial API is now listening on ${address}`);
-    });
+    fastify.listen(
+      {
+        port: parseInt(process.env.PORT ?? '3001'), // Port is retrieved from environment variables or defaults to 3001.
+        host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
+      },
+      (err, address) => {
+        // Handle errors during server startup.
+        if (err != null) {
+          fastify.log.error(err); // Log the error using Fastify's logger.
+          process.exit(1); // Exit the process with a failure code.
+        }
+        // Log the server's listening address.
+        fastify.log.info(`Intterra Commercial API is now listening on ${address}`);
+      },
+    );
   } catch (error) {
     // Handle unexpected errors during server initialization.
     console.error('Error starting server:', error); // Log the error to the console.

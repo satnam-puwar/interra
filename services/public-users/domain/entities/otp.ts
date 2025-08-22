@@ -37,7 +37,7 @@ export class Otp extends Entity<OtpAttributes> {
       otpCode: string;
       expiresAt: Date;
     },
-    createdBy: UUID
+    createdBy: UUID,
   ): Otp {
     // Domain validation logic
     if (!attributes.email.includes('@')) {
@@ -69,8 +69,8 @@ export class Otp extends Entity<OtpAttributes> {
       },
       {
         createdBy,
-        updatedBy: createdBy
-      }
+        updatedBy: createdBy,
+      },
     );
   }
 }

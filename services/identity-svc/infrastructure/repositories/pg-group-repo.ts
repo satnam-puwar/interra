@@ -1,8 +1,8 @@
-import type { Kysely } from "kysely";
-import type { IGroupRepository } from "@domain/interfaces/group-repo";
-import { Group } from "@domain/entities/group";
-import type { IdentityDatabase } from "@infrastructure/database/database";
-import { UUID } from "@intterra/shared-domain/value-objects";
+import type { Kysely } from 'kysely';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import { Group } from '@domain/entities/group';
+import type { IdentityDatabase } from '@infrastructure/database/database';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 function reconstructGroup(groupData: {
   id: string;
@@ -28,7 +28,7 @@ function reconstructGroup(groupData: {
       updatedAt: groupData.updatedAt,
       createdBy: new UUID(groupData.createdBy),
       updatedBy: new UUID(groupData.updatedBy),
-    }
+    },
   );
 }
 
@@ -38,8 +38,7 @@ export class PgGroupRepo implements IGroupRepository {
     this._client = client;
   }
 
-  async save(group: Group):Promise<Group> {
-
+  async save(group: Group): Promise<Group> {
     const existingGroup = await this._client
       .selectFrom('identity.groups')
       .where('id', '=', group.id.attributes.value)
@@ -92,7 +91,7 @@ export class PgGroupRepo implements IGroupRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return group ? mapData(group) : null;
+    return group ? reconstructGroup(group) : null;
   }
 
   async getById(id: UUID): Promise<Group | null> {
@@ -102,7 +101,7 @@ export class PgGroupRepo implements IGroupRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return group ? mapData(group) : null;
+    return group ? reconstructGroup(group) : null;
   }
 
   async getByTenantId(tenantId: UUID): Promise<Group[]> {
@@ -112,38 +111,6 @@ export class PgGroupRepo implements IGroupRepository {
       .where('isActive', '=', true)
       .selectAll()
       .execute();
-    return groups.map(mapData);
+    return groups.map(reconstructGroup);
   }
-}
-
-
-
-
-
-function mapData(data:{
-  id: string;
-  name: string;
-  description: string | null;
-  tenantId: string;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
-}): Group {
-  return new Group(
-    {
-      name: data.name,
-      description: data.description,
-      tenantId: new UUID(data.tenantId),
-      isActive: data.isActive,
-    },
-    {
-      id: new UUID(data.id),
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-      createdBy: new UUID(data.createdBy),
-      updatedBy: new UUID(data.updatedBy),
-    }
-  );
 }

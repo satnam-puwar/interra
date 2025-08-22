@@ -157,7 +157,9 @@ describe('PoliciesRepository', () => {
       mockQueryBuilder.executeTakeFirst.mockRejectedValue(dbError);
 
       // Act & Assert
-      await expect(repository.getLatestPolicy('TERMS_OF_SERVICE', 'en')).rejects.toThrow('Database connection failed');
+      await expect(repository.getLatestPolicy('TERMS_OF_SERVICE', 'en')).rejects.toThrow(
+        'Database connection failed',
+      );
     });
 
     it('should handle empty string type parameter', async () => {
@@ -256,7 +258,9 @@ describe('PoliciesRepository', () => {
       mockQueryBuilder.executeTakeFirst.mockRejectedValue(timeoutError);
 
       // Act & Assert
-      await expect(repository.getLatestPolicy('TERMS_OF_SERVICE', 'en')).rejects.toThrow('Query timeout');
+      await expect(repository.getLatestPolicy('TERMS_OF_SERVICE', 'en')).rejects.toThrow(
+        'Query timeout',
+      );
     });
   });
 
@@ -442,10 +446,7 @@ describe('PoliciesRepository', () => {
 
     it('should preserve policy object integrity', async () => {
       // Arrange
-      const mockPolicies = [
-        mockPolicyRecord,
-        mockAnotherPolicyRecord
-      ];
+      const mockPolicies = [mockPolicyRecord, mockAnotherPolicyRecord];
 
       mockQueryBuilder.execute.mockResolvedValue(mockPolicies);
 
@@ -474,7 +475,7 @@ describe('PoliciesRepository', () => {
       // Act
       const [latestPolicy, allPolicies] = await Promise.all([
         repository.getLatestPolicy('TERMS_OF_SERVICE', 'en'),
-        repository.getAllPolicies()
+        repository.getAllPolicies(),
       ]);
 
       // Assert
@@ -492,7 +493,9 @@ describe('PoliciesRepository', () => {
       const firstCall = await repository.getLatestPolicy('TERMS_OF_SERVICE', 'en');
       expect(firstCall).toBeInstanceOf(Policy);
 
-      await expect(repository.getLatestPolicy('TERMS_OF_SERVICE', 'fr')).rejects.toThrow('Database error');
+      await expect(repository.getLatestPolicy('TERMS_OF_SERVICE', 'fr')).rejects.toThrow(
+        'Database error',
+      );
     });
 
     it('should maintain database client reference', () => {

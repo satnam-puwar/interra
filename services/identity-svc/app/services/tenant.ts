@@ -1,6 +1,10 @@
 import { Tenant } from '@domain/entities/tenant';
 import { User } from '@domain/entities/user';
-import type { ITenantService, TenantPayload, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
+import type {
+  ITenantService,
+  TenantPayload,
+  UpdateTenantPayload,
+} from '@domain/interfaces/tenant-service';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -19,12 +23,12 @@ export function transformToDTO(input: {
     name: string;
     description: string | null;
     isActive: boolean;
-  }>
+  }>;
 }): TenantWithModulesDTO {
   return {
     id: input.id.attributes.value,
     name: input.name,
-    modules: input.modules.map((module) => ({
+    modules: input.modules.map(module => ({
       id: module.id.attributes.value,
       name: module.name ?? '',
       description: module.description,
@@ -39,8 +43,11 @@ export class TenantService implements ITenantService {
   private readonly externalAuthRepository: IOauth2Repository;
   private readonly roleRepository: IRoleRepository;
 
-  constructor(tenantRepo: ITenantRepository, userRepo: IUserRepository,
-    externalAuthRepo: IOauth2Repository, roleRepo: IRoleRepository,
+  constructor(
+    tenantRepo: ITenantRepository,
+    userRepo: IUserRepository,
+    externalAuthRepo: IOauth2Repository,
+    roleRepo: IRoleRepository,
   ) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
@@ -59,7 +66,7 @@ export class TenantService implements ITenantService {
         isActive: true,
       },
       new UUID(payload.createdBy),
-      new UUID(payload.createdBy)
+      new UUID(payload.createdBy),
     );
 
     const existTenant = await this.tenantRepository.getByName(tenant.attributes.name);
@@ -87,8 +94,8 @@ export class TenantService implements ITenantService {
             tenantId: savedTenant.id,
             moduleId: new UUID(moduleId),
             enabledBy: new UUID(payload.createdBy),
-          })
-        )
+          }),
+        ),
       );
     }
 
@@ -100,13 +107,11 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
-
     // TODO: Arup Replace this once we have a way to assign default admin roles without hard coding -> important
     const adminRoles = await this.roleRepository.getRolesByNames(
       ['User Admin', 'Role Admin', 'Tenant Admin'],
-      savedTenant.id
+      savedTenant.id,
     );
-
 
     if (adminRoles === undefined || adminRoles.length === 0) {
       throw new Error('Required admin roles not found for tenant');
@@ -120,27 +125,30 @@ export class TenantService implements ITenantService {
         lastName: payload.initialAdmin.lastName,
         email: payload.initialAdmin.email,
         username: payload.initialAdmin.username,
+        ...(payload.initialAdmin.phoneNumber != null && {
+          phoneNumber: payload.initialAdmin.phoneNumber,
+        }),
         middleName: null,
         isActive: true,
       },
       adminRoles,
       new UUID(payload.createdBy),
-      new UUID(payload.updatedBy)
+      new UUID(payload.updatedBy),
     );
 
     await this.userRepository.save(adminUser);
 
-
-
     return transformTenantToDTO(savedTenant);
   }
 
-  async getTenantModules(id: string): Promise<{
-    id: UUID;
-    name: string;
-    description: string | null;
-    isActive: boolean;
-  }[]> {
+  async getTenantModules(id: string): Promise<
+    {
+      id: UUID;
+      name: string;
+      description: string | null;
+      isActive: boolean;
+    }[]
+  > {
     const uuid = new UUID(id);
     return this.tenantRepository.getTenantModules(uuid);
   }
@@ -164,12 +172,18 @@ export class TenantService implements ITenantService {
       existingTenant.renameTenant(updates.name, actorUuid);
     }
 
-    if (updates.contactEmail != null || updates.contactNumber !== undefined || updates.address !== undefined) {
+    if (
+      updates.contactEmail != null ||
+      updates.contactNumber !== undefined ||
+      updates.address !== undefined
+    ) {
       existingTenant.updateContactDetails(
         updates.contactEmail ?? existingTenant.attributes.contactEmail,
-        updates.contactNumber !== undefined ? updates.contactNumber : existingTenant.attributes.contactNumber,
+        updates.contactNumber !== undefined
+          ? updates.contactNumber
+          : existingTenant.attributes.contactNumber,
         updates.address !== undefined ? updates.address : existingTenant.attributes.address,
-        actorUuid
+        actorUuid,
       );
     }
 

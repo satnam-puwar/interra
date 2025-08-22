@@ -23,7 +23,7 @@ const validJwtPayload: AppTokenPayloadDTO = {
   sessionId: 'session',
   externalAuthUserId: 'external',
   iat: 123,
-  roles: ['user']
+  roles: ['user'],
 };
 
 const validUserPayload: AppTokenPayload = {
@@ -33,7 +33,7 @@ const validUserPayload: AppTokenPayload = {
   sessionId: 'session',
   externalAuthUserId: 'external',
   iat: 123,
-  roles: ['user']
+  roles: ['user'],
 };
 
 describe('fastify-authn plugin', () => {
@@ -55,7 +55,7 @@ describe('fastify-authn plugin', () => {
   it('should skip auth if ignoreRoute returns true', async () => {
     await fastify.register(fastifyAuthn, {
       jwtSecret: TEST_SECRET,
-      ignoreRoute: () => true
+      ignoreRoute: () => true,
     });
     fastify.get('/skip', async (_req: FastifyRequest, _reply: FastifyReply) => {
       return { ok: true };
@@ -68,11 +68,15 @@ describe('fastify-authn plugin', () => {
 
   it('should skip auth if route config allows anonymous (no header)', async () => {
     await fastify.register(fastifyAuthn, { jwtSecret: TEST_SECRET });
-    fastify.get('/anon', {
-      config: { auth: { allowAnonymous: true } }
-    }, async (_req: FastifyRequest, _reply: FastifyReply) => {
-      return { ok: true };
-    });
+    fastify.get(
+      '/anon',
+      {
+        config: { auth: { allowAnonymous: true } },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
     const res = await fastify.inject({ method: 'GET', url: '/anon' });
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({ ok: true });
@@ -80,12 +84,20 @@ describe('fastify-authn plugin', () => {
 
   it('should skip auth if route config allows anonymous (with header)', async () => {
     await fastify.register(fastifyAuthn, { jwtSecret: TEST_SECRET });
-    fastify.get('/anon2', {
-      config: { auth: { allowAnonymous: true } }
-    }, async (_req: FastifyRequest, _reply: FastifyReply) => {
-      return { ok: true };
+    fastify.get(
+      '/anon2',
+      {
+        config: { auth: { allowAnonymous: true } },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/anon2',
+      headers: { Authorization: 'Bearer ' + VALID_TOKEN },
     });
-    const res = await fastify.inject({ method: 'GET', url: '/anon2', headers: { Authorization: 'Bearer ' + VALID_TOKEN } });
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({ ok: true });
   });
@@ -105,40 +117,62 @@ describe('fastify-authn plugin', () => {
     fastify.get('/protected2', async (_req: FastifyRequest, _reply: FastifyReply) => {
       return { ok: true };
     });
-    const res = await fastify.inject({ method: 'GET', url: '/protected2', headers: { Authorization: 'Basic abc' } });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/protected2',
+      headers: { Authorization: 'Basic abc' },
+    });
     expect(res.statusCode).toBe(401);
     expect(res.json().message).toMatch(/Authorization header must start with Bearer/);
   });
 
   it('should return 401 if token is expired', async () => {
-    verifySpy.mockImplementation(() => { throw new jwt.TokenExpiredError('jwt expired', new Date()); });
+    verifySpy.mockImplementation(() => {
+      throw new jwt.TokenExpiredError('jwt expired', new Date());
+    });
     await fastify.register(fastifyAuthn, { jwtSecret: TEST_SECRET });
     fastify.get('/expired', async (_req: FastifyRequest, _reply: FastifyReply) => {
       return { ok: true };
     });
-    const res = await fastify.inject({ method: 'GET', url: '/expired', headers: { Authorization: 'Bearer ' + EXPIRED_TOKEN } });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/expired',
+      headers: { Authorization: 'Bearer ' + EXPIRED_TOKEN },
+    });
     expect(res.statusCode).toBe(401);
     expect(res.json().message).toMatch(/Access token has expired/);
   });
 
   it('should return 401 if token is invalid', async () => {
-    verifySpy.mockImplementation(() => { throw new jwt.JsonWebTokenError('invalid'); });
+    verifySpy.mockImplementation(() => {
+      throw new jwt.JsonWebTokenError('invalid');
+    });
     await fastify.register(fastifyAuthn, { jwtSecret: TEST_SECRET });
     fastify.get('/invalid', async (_req: FastifyRequest, _reply: FastifyReply) => {
       return { ok: true };
     });
-    const res = await fastify.inject({ method: 'GET', url: '/invalid', headers: { Authorization: 'Bearer ' + INVALID_TOKEN } });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/invalid',
+      headers: { Authorization: 'Bearer ' + INVALID_TOKEN },
+    });
     expect(res.statusCode).toBe(401);
     expect(res.json().message).toMatch(/Invalid access token/);
   });
 
   it('should return 401 for generic jwt verify error', async () => {
-    verifySpy.mockImplementation(() => { throw new Error('fail'); });
+    verifySpy.mockImplementation(() => {
+      throw new Error('fail');
+    });
     await fastify.register(fastifyAuthn, { jwtSecret: TEST_SECRET });
     fastify.get('/fail', async (_req: FastifyRequest, _reply: FastifyReply) => {
       return { ok: true };
     });
-    const res = await fastify.inject({ method: 'GET', url: '/fail', headers: { Authorization: 'Bearer ' + INVALID_TOKEN } });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/fail',
+      headers: { Authorization: 'Bearer ' + INVALID_TOKEN },
+    });
     expect(res.statusCode).toBe(401);
     expect(res.json().message).toMatch(/Authentication failed/);
   });
@@ -150,7 +184,11 @@ describe('fastify-authn plugin', () => {
       expect(req.userPayload).toEqual(validUserPayload);
       return { ok: true };
     });
-    const res = await fastify.inject({ method: 'GET', url: '/ok', headers: { Authorization: 'Bearer ' + VALID_TOKEN } });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/ok',
+      headers: { Authorization: 'Bearer ' + VALID_TOKEN },
+    });
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({ ok: true });
   });

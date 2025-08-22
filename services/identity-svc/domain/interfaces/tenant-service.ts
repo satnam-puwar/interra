@@ -3,7 +3,7 @@ import type { TenantDTO } from '@app/dtos/tenant';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>
+export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>;
 
 export interface TenantPayload {
   name: string;
@@ -17,6 +17,7 @@ export interface TenantPayload {
     username: string;
     firstName: string;
     lastName: string;
+    phoneNumber?: string;
   };
   createdBy: string;
   updatedBy: string;
@@ -30,9 +31,7 @@ export interface ITenantService {
   updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   setTenantStatus(id: string, status: boolean, actorId: string): Promise<void>;
   setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void>;
-  getTenantModules(
-    tenantId: string
-  ): Promise<
+  getTenantModules(tenantId: string): Promise<
     Array<{
       id: UUID;
       name: string;
