@@ -17,7 +17,6 @@ function reconstructNotificationSetting(data: any): NotificationSetting {
         data.method !== null && data.method !== undefined
           ? NotificationMethod.create(new UUID(data.method.id), data.method.name)
           : undefined,
-
       trigger:
         data.trigger !== null && data.trigger !== undefined
           ? NotificationTrigger.create(new UUID(data.trigger.id), data.trigger.name)
@@ -36,23 +35,19 @@ function reconstructNotificationSetting(data: any): NotificationSetting {
 }
 
 export class PgNotificationSettingsRepository implements INotificationSettingsRepository {
-  private readonly _client: Kysely<PublicUsersDB>;
-
-  constructor(client: Kysely<PublicUsersDB>) {
-    this._client = client;
-  }
+  constructor(private readonly _client: Kysely<PublicUsersDB>) {}
 
   async getByUserId(
     userId: UUID,
     page: number = 1,
     perPage: number = 10,
   ): Promise<NotificationSetting[]> {
-    // 1. Fetch settings with left join on method + trigger
+    const userIdStr = userId.attributes.value; // unwrap here
     const dbSettings = await this._client
       .selectFrom('public_users.user_notification_settings as s')
       .leftJoin('public_users.notification_methods as m', 'm.id', 's.methodId')
       .leftJoin('public_users.notification_triggers as t', 't.id', 's.triggerId')
-      .where('s.userId', '=', userId.attributes.value)
+      .where('s.userId', '=', userIdStr)
       .select([
         's.id',
         's.userId',
@@ -80,7 +75,11 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       );
     }
 
-    // No settings → check user
+    // fallback path
+    return this.seedDefaults(userId);
+  }
+
+  private async seedDefaults(userId: UUID): Promise<NotificationSetting[]> {
     const user = await this._client
       .selectFrom('public_users.users')
       .where('id', '=', userId.attributes.value)
@@ -91,7 +90,6 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       return [];
     }
 
-    // Get email method + push method + user_action trigger
     const [emailMethod, pushMethod, userActionTrigger] = await Promise.all([
       this._client
         .selectFrom('public_users.notification_methods')
@@ -115,47 +113,47 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
     }
 
     const now = new Date();
-    const insertedEmailSetting = await this._client
-      .insertInto('public_users.user_notification_settings')
-      .values({
-        id: new UUID().attributes.value,
-        userId: userId.attributes.value,
-        methodId: emailMethod.id as unknown as string,
-        triggerId: userActionTrigger.id as unknown as string,
-        enabled: true,
-        createdAt: now,
-        updatedAt: now,
-        createdBy: userId.attributes.value,
-        updatedBy: userId.attributes.value,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    const inserted = await Promise.all([
+      this._client
+        .insertInto('public_users.user_notification_settings')
+        .values({
+          id: new UUID().attributes.value,
+          userId: userId.attributes.value,
+          methodId: emailMethod.id as unknown as string,
+          triggerId: userActionTrigger.id as unknown as string,
+          enabled: true,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+      this._client
+        .insertInto('public_users.user_notification_settings')
+        .values({
+          id: new UUID().attributes.value,
+          userId: userId.attributes.value,
+          methodId: pushMethod.id as unknown as string,
+          triggerId: userActionTrigger.id as unknown as string,
+          enabled: true,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+    ]);
 
-    const insertedPushSetting = await this._client
-      .insertInto('public_users.user_notification_settings')
-      .values({
-        id: new UUID().attributes.value,
-        userId: userId.attributes.value,
-        methodId: pushMethod.id as unknown as string,
-        triggerId: userActionTrigger.id as unknown as string,
-        enabled: true,
-        createdAt: now,
-        updatedAt: now,
-        createdBy: userId.attributes.value,
-        updatedBy: userId.attributes.value,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
-
-    // 5. Hydrate inserted with method + trigger for reconstruction
     return [
       reconstructNotificationSetting({
-        ...insertedEmailSetting,
+        ...inserted[0],
         method: { id: emailMethod.id, name: emailMethod.name },
         trigger: { id: userActionTrigger.id, name: userActionTrigger.name },
       }),
       reconstructNotificationSetting({
-        ...insertedPushSetting,
+        ...inserted[1],
         method: { id: pushMethod.id, name: pushMethod.name },
         trigger: { id: userActionTrigger.id, name: userActionTrigger.name },
       }),

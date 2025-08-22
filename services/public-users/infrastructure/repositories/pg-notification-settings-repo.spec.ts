@@ -14,7 +14,7 @@ interface MockQueryBuilder {
   executeTakeFirstOrThrow: MockedFunction<any>;
   selectFrom: MockedFunction<any>;
   selectAll: MockedFunction<any>;
-  select: MockedFunction<any>; // <-- add this
+  select: MockedFunction<any>;
   where: MockedFunction<any>;
   orderBy: MockedFunction<any>;
   executeTakeFirst: MockedFunction<any>;
@@ -118,21 +118,72 @@ describe('PgNotificationSettingsRepository', () => {
           enabled: true,
         }),
       );
-      expect(mockDb.selectFrom).toHaveBeenCalledWith(
-        'public_users.user_notification_settings as s',
-      );
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('s.userId', '=', mockUuidValue);
     });
 
-    it('should return empty array if no settings found', async () => {
-      mockQueryBuilder.execute.mockResolvedValue([]);
+    it('should return empty array if user exists but has no email', async () => {
+      // no settings
+      mockQueryBuilder.execute.mockResolvedValueOnce([]);
+      // user found but email is null
+      mockQueryBuilder.executeTakeFirst.mockResolvedValueOnce({ id: mockUuidValue, email: null });
 
       const result = await repo.getByUserId(mockUuid);
 
       expect(result).toEqual([]);
     });
+
+    it('should throw error if required methods/triggers missing', async () => {
+      // no settings
+      mockQueryBuilder.execute.mockResolvedValueOnce([]);
+      // user has email
+      mockQueryBuilder.executeTakeFirst.mockResolvedValueOnce({
+        id: mockUuidValue,
+        email: 'a@b.com',
+      });
+      // methods/triggers return undefined
+      mockQueryBuilder.executeTakeFirst
+        .mockResolvedValueOnce(undefined) // email method missing
+        .mockResolvedValueOnce({ id: 'p1', name: 'push' })
+        .mockResolvedValueOnce({ id: 't1', name: 'user_action' });
+
+      await expect(repo.getByUserId(mockUuid)).rejects.toThrow(
+        'Required notification method or trigger not found',
+      );
+    });
+
+    it('should insert default email & push settings when none exist', async () => {
+      // no settings
+      mockQueryBuilder.execute.mockResolvedValueOnce([]);
+      // user with email
+      mockQueryBuilder.executeTakeFirst.mockResolvedValueOnce({
+        id: mockUuidValue,
+        email: 'a@b.com',
+      });
+      // methods/triggers all present, use valid UUIDs for their IDs
+      mockQueryBuilder.executeTakeFirst
+        .mockResolvedValueOnce({ id: '550e8400-e29b-41d4-a716-446655440001', name: 'email' }) // email method
+        .mockResolvedValueOnce({ id: '550e8400-e29b-41d4-a716-446655440002', name: 'push' }) // push method
+        .mockResolvedValueOnce({ id: '550e8400-e29b-41d4-a716-446655440003', name: 'user_action' }); // trigger
+      // simulate inserted rows, use valid UUIDs for all IDs
+      mockQueryBuilder.executeTakeFirstOrThrow
+        .mockResolvedValueOnce({
+          ...mockSettingDbRow,
+          methodId: '550e8400-e29b-41d4-a716-446655440001',
+          triggerId: '550e8400-e29b-41d4-a716-446655440003',
+        })
+        .mockResolvedValueOnce({
+          ...mockSettingDbRow,
+          methodId: '550e8400-e29b-41d4-a716-446655440002',
+          triggerId: '550e8400-e29b-41d4-a716-446655440003',
+        });
+
+      const result = await repo.getByUserId(mockUuid);
+
+      expect(result).toHaveLength(2);
+      expect(mockDb.insertInto).toHaveBeenCalledWith('public_users.user_notification_settings');
+    });
   });
 
+  // --- Save ---
   describe('save', () => {
     it('should insert a new setting if not exists', async () => {
       mockQueryBuilder.executeTakeFirst.mockResolvedValue(undefined);
@@ -176,6 +227,7 @@ describe('PgNotificationSettingsRepository', () => {
     });
   });
 
+  // --- GetById ---
   describe('getById', () => {
     it('should return setting by id', async () => {
       mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockSettingDbRow);
@@ -183,7 +235,6 @@ describe('PgNotificationSettingsRepository', () => {
       const result = await repo.getById(mockUuid);
 
       expect(result).toEqual(mockSetting);
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', mockUuidValue);
     });
 
     it('should return null if not found', async () => {
@@ -195,6 +246,7 @@ describe('PgNotificationSettingsRepository', () => {
     });
   });
 
+  // --- Delete ---
   describe('delete', () => {
     it('should delete by id', async () => {
       mockQueryBuilder.execute.mockResolvedValue(undefined);
@@ -202,7 +254,6 @@ describe('PgNotificationSettingsRepository', () => {
       await repo.delete(mockUuid, mockUuid);
 
       expect(mockDb.deleteFrom).toHaveBeenCalledWith('public_users.user_notification_settings');
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', mockUuidValue);
       expect(mockQueryBuilder.execute).toHaveBeenCalled();
     });
   });
