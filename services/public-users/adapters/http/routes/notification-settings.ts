@@ -159,7 +159,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     Params: { deviceId: string };
     Headers: { userPayload: { userId: string } };
   }>(
-    '/user/settings/notifications/push/:deviceId',
+    '/settings/notifications/push/:deviceId',
     {
       schema: {
         params: Type.Object({
@@ -192,7 +192,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     Body: { enabled: boolean };
     Headers: { userPayload: { userId: string } };
   }>(
-    '/user/settings/notifications/push/:deviceId',
+    '/settings/notifications/push/:deviceId',
     {
       schema: {
         params: Type.Object({

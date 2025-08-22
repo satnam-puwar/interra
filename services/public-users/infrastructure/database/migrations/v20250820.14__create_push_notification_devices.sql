@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS "public_users"."push_notification_devices" (
 
     -- Device information
     device_id TEXT NOT NULL,
+    platform TEXT NOT NULL,
     enabled BOOLEAN NOT NULL DEFAULT true,
     registered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 

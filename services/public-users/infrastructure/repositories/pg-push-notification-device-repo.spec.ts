@@ -5,58 +5,84 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // --- Helpers ---
 function makeMockDb(): any {
-  return {
-    selectFrom: vi.fn().mockReturnThis(),
-    selectAll: vi.fn().mockReturnThis(),
+  const mockOnConflict = {
+    column: vi.fn().mockReturnThis(),
+    doUpdateSet: vi.fn().mockReturnThis(),
+  };
+
+  const selectChain = {
+    leftJoin: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
+    selectAll: vi.fn().mockReturnThis(),
     execute: vi.fn(),
     executeTakeFirst: vi.fn(),
     executeTakeFirstOrThrow: vi.fn(),
+  };
 
-    insertInto: vi.fn().mockReturnThis(),
+  const insertChain = {
     values: vi.fn().mockReturnThis(),
     returningAll: vi.fn().mockReturnThis(),
+    onConflict: vi.fn().mockImplementation(() => mockOnConflict),
+    execute: vi.fn(),
+    executeTakeFirst: vi.fn(),
+    executeTakeFirstOrThrow: vi.fn(),
+  };
 
-    updateTable: vi.fn().mockReturnThis(),
+  const updateChain = {
     set: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    returningAll: vi.fn().mockReturnThis(),
+    execute: vi.fn(),
+    executeTakeFirst: vi.fn(),
+    executeTakeFirstOrThrow: vi.fn(),
+  };
 
-    deleteFrom: vi.fn().mockReturnThis(),
+  const deleteChain = {
+    where: vi.fn().mockReturnThis(),
+    execute: vi.fn(),
+  };
+
+  return {
+    selectFrom: vi.fn().mockReturnValue(selectChain),
+    insertInto: vi.fn().mockReturnValue(insertChain),
+    updateTable: vi.fn().mockReturnValue(updateChain),
+    deleteFrom: vi.fn().mockReturnValue(deleteChain),
   };
 }
 
 function makeMockEntity(): any {
   return new PushNotificationDevice(
     {
-      userId: new UUID('11111111-1111-1111-1111-111111111111'),
-      settingId: new UUID('22222222-2222-2222-2222-222222222222'),
+      userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+      settingId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
       deviceId: 'device-abc-123',
       platform: 'web',
       enabled: true,
       registeredAt: new Date('2025-08-21T10:00:00Z'),
     },
     {
-      id: new UUID('33333333-3333-3333-3333-333333333333'),
+      id: new UUID('550e8400-e29b-41d4-a716-446655440002'),
       createdAt: new Date('2025-08-21T10:00:00Z'),
       updatedAt: new Date('2025-08-21T10:00:00Z'),
-      createdBy: new UUID('11111111-1111-1111-1111-111111111111'),
-      updatedBy: new UUID('11111111-1111-1111-1111-111111111111'),
+      createdBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+      updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
     },
   );
 }
 
 function makeMockDbRow(): any {
   return {
-    id: '33333333-3333-3333-3333-333333333333',
-    user_id: '11111111-1111-1111-1111-111111111111',
-    setting_id: '22222222-2222-2222-2222-222222222222',
+    id: '550e8400-e29b-41d4-a716-446655440002',
+    user_id: '550e8400-e29b-41d4-a716-446655440000',
+    setting_id: '550e8400-e29b-41d4-a716-446655440001',
     device_id: 'device-abc-123',
     enabled: true,
     registered_at: '2025-08-21T10:00:00.000Z',
     created_at: '2025-08-21T10:00:00.000Z',
     updated_at: '2025-08-21T10:00:00.000Z',
-    created_by: '11111111-1111-1111-1111-111111111111',
-    updated_by: '11111111-1111-1111-1111-111111111111',
+    created_by: '550e8400-e29b-41d4-a716-446655440001',
+    updated_by: '550e8400-e29b-41d4-a716-446655440001',
   };
 }
 
@@ -75,8 +101,8 @@ describe('PgPushNotificationDevicesRepository', () => {
 
   describe('save', () => {
     it('inserts a new device if not exists', async () => {
-      mockDb.executeTakeFirst.mockResolvedValueOnce(undefined); // no existing
-      mockDb.executeTakeFirstOrThrow.mockResolvedValueOnce(mockRow);
+      (mockDb.selectFrom().executeTakeFirst as any).mockResolvedValueOnce(undefined); // no existing
+      (mockDb.insertInto().executeTakeFirstOrThrow as any).mockResolvedValueOnce(mockRow);
 
       const result = await repo.save(mockEntity);
 
@@ -85,8 +111,11 @@ describe('PgPushNotificationDevicesRepository', () => {
     });
 
     it('updates an existing device if found', async () => {
-      mockDb.executeTakeFirst.mockResolvedValueOnce(mockRow); // found existing
-      mockDb.executeTakeFirstOrThrow.mockResolvedValueOnce({ ...mockRow, enabled: false });
+      (mockDb.selectFrom().executeTakeFirst as any).mockResolvedValueOnce(mockRow); // found existing
+      (mockDb.updateTable().executeTakeFirstOrThrow as any).mockResolvedValueOnce({
+        ...mockRow,
+        enabled: false,
+      });
 
       const result = await repo.save(mockEntity);
 
@@ -97,7 +126,7 @@ describe('PgPushNotificationDevicesRepository', () => {
 
   describe('findByUserId', () => {
     it('returns devices for a user', async () => {
-      mockDb.execute.mockResolvedValueOnce([mockRow]);
+      (mockDb.selectFrom().execute as any).mockResolvedValueOnce([mockRow]);
 
       const results = await repo.findByUserId(new UUID(mockRow.user_id));
 
@@ -107,7 +136,7 @@ describe('PgPushNotificationDevicesRepository', () => {
     });
 
     it('returns empty array if no devices', async () => {
-      mockDb.execute.mockResolvedValueOnce([]);
+      (mockDb.selectFrom().execute as any).mockResolvedValueOnce([]);
 
       const results = await repo.findByUserId(new UUID(mockRow.user_id));
 
@@ -117,10 +146,10 @@ describe('PgPushNotificationDevicesRepository', () => {
 
   describe('findByDeviceId', () => {
     it('returns a device if found', async () => {
-      mockDb.executeTakeFirst.mockResolvedValueOnce(mockRow);
+      (mockDb.selectFrom().executeTakeFirst as any).mockResolvedValueOnce(mockRow);
 
       const result = await repo.findByUserAndDeviceId(
-        new UUID('11111111-1111-1111-1111-111111111111'),
+        new UUID('550e8400-e29b-41d4-a716-446655440001'),
         'device-abc-123',
       );
 
@@ -129,10 +158,10 @@ describe('PgPushNotificationDevicesRepository', () => {
     });
 
     it('returns null if not found', async () => {
-      mockDb.executeTakeFirst.mockResolvedValueOnce(undefined);
+      (mockDb.selectFrom().executeTakeFirst as any).mockResolvedValueOnce(undefined);
 
       const result = await repo.findByUserAndDeviceId(
-        new UUID('11111111-1111-1111-1111-111111111111'),
+        new UUID('550e8400-e29b-41d4-a716-446655440001'),
         'unknown',
       );
 
@@ -151,7 +180,7 @@ describe('PgPushNotificationDevicesRepository', () => {
   describe('deleteByDeviceId', () => {
     it('deletes a device by deviceId', async () => {
       await repo.deleteByDeviceId(
-        new UUID('11111111-1111-1111-1111-111111111111'),
+        new UUID('550e8400-e29b-41d4-a716-446655440001'),
         'device-abc-123',
       );
 

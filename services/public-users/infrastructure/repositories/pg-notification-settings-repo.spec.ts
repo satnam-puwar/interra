@@ -6,7 +6,7 @@ import { NotificationSetting } from '@domain/entities/notification-setting';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
 
-// Mock Kysely query builder interface
+// --- Mock Kysely query builder interface ---
 interface MockQueryBuilder {
   insertInto: MockedFunction<any>;
   values: MockedFunction<any>;
@@ -21,6 +21,8 @@ interface MockQueryBuilder {
   set: MockedFunction<any>;
   execute: MockedFunction<any>;
   deleteFrom: MockedFunction<any>;
+  leftJoin?: MockedFunction<any>; // optional if repo uses joins later
+  onConflict?: MockedFunction<any>; // optional if repo uses upsert
 }
 
 describe('PgNotificationSettingsRepository', () => {
@@ -79,6 +81,8 @@ describe('PgNotificationSettingsRepository', () => {
       set: vi.fn().mockReturnThis(),
       execute: vi.fn(),
       deleteFrom: vi.fn().mockReturnThis(),
+      leftJoin: vi.fn().mockReturnThis(), // future-proof
+      onConflict: vi.fn().mockReturnThis(), // future-proof
     };
 
     mockDb = {
@@ -90,6 +94,8 @@ describe('PgNotificationSettingsRepository', () => {
 
     repo = new PgNotificationSettingsRepository(mockDb);
   });
+
+  // --- Tests ---
 
   describe('getByUserId', () => {
     it('should return notification settings for a user', async () => {
