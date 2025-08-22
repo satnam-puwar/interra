@@ -41,7 +41,11 @@ export class OtpService implements IOtpService {
     private readonly emailService: IEmailService,
     private readonly userRepo: IUserRepository,
   ) {
-    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
+    const secret = process.env['JWT-SECRET'];
+    if (secret === undefined || secret === '') {
+      throw new ConfigurationError('JWT-SECRET environment variable is not set');
+    }
+    this.jwtSecret = secret;
     this.accessTokenExpiry = process.env['JWT-EXPIRES-IN'];
     this.refreshTokenExpiry = process.env['REFRESH-EXPIRES-IN'];
     this.initializeRedis().catch((err: unknown) => {

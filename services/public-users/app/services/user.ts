@@ -13,10 +13,11 @@ import type {
   Tokens,
   TokenStore,
   IEmailService,
-  IOtpService,
+  IOtpService
 } from '@domain/interfaces';
-import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
+import { NotFoundError, ValidationError, UnauthorizedError, UnprocessableEntityError, ConfigurationError } from '@intterra/errors';
 import cryptoRandomString from 'crypto-random-string';
+import { renderTemplate } from '../templates/renderer';
 
 // UserService class provides methods for user-related operations such as registration, login, and verification.
 export class UserService implements IUserService {
@@ -26,10 +27,14 @@ export class UserService implements IUserService {
   constructor(
     private readonly userRepo: IUserRepository,
     private readonly tokenStore: TokenStore,
-    private readonly emailService?: IEmailService,
-    private readonly otpService?: IOtpService,
+    private readonly emailService: IEmailService,
+    private readonly otpService: IOtpService
   ) {
-    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
+    const secret = process.env['JWT-SECRET'];
+    if (secret === undefined || secret === '') {
+      throw new ConfigurationError('JWT-SECRET environment variable is not set');
+    }
+    this.jwtSecret = secret as jwt.Secret;
   }
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
@@ -143,6 +148,7 @@ export class UserService implements IUserService {
     return this.userRepo.getById(id);
   }
 
+
   async updateUserProfile(userId: UUID, payload: UpdateUserPayload): Promise<User> {
     const user = await this.userRepo.getById(userId);
     if (!user) throw new NotFoundError('User not found');
@@ -168,7 +174,7 @@ export class UserService implements IUserService {
     const user = await this.userRepo.getById(userId);
     if (!user) throw new NotFoundError('User not found');
     if (user.email.toLowerCase() === normalizedNewEmail) {
-      throw new ValidationError('New email must be different from current email');
+      throw new UnprocessableEntityError('New email must be different from current email');
     }
 
     // ensure not already used
@@ -181,23 +187,23 @@ export class UserService implements IUserService {
     const payload = { userId: userId.attributes.value, newEmail: normalizedNewEmail };
     const token = jwt.sign(payload, this.jwtSecret, { expiresIn: '1h', algorithm: 'HS256' });
 
-    // Ensure services are available
-    if (!this.emailService) {
-      throw new Error('Email service not configured');
-    }
-    if (!this.otpService) {
-      // OTP service is required so the POST /profile/email/verify endpoint has an OTP to validate
-      throw new Error('OTP service not configured');
-    }
+  // emailService and otpService are required and injected by DI; callers should supply mocks in tests
 
     // Generate and send an OTP to the new email so the user can verify via OTP
     await this.otpService.generateAndSendOtp({ email: normalizedNewEmail, requestedBy: userId });
 
     const verifyUrl = `${process.env.APP_URL ?? 'http://localhost:3000'}/user/profile/email/verify?token=${token}`;
     const subject = 'Confirm your new email address';
-    const html = `<p>Please confirm your new email by clicking the link below:</p><p><a href="${verifyUrl}">Confirm email</a></p>`;
+    const html = renderTemplate('confirm-email', {
+      intro: 'Please confirm your new email by clicking the link below:',
+      verifyUrl,
+      cta: 'Confirm email',
+      footer: 'If you did not request this change, please ignore this message.',
+    });
 
-    await this.emailService.sendEmail({ to: normalizedNewEmail, subject, html });
+    const text = `Please confirm your new email by visiting: ${verifyUrl}\nIf you did not request this change, ignore this message.`;
+
+    await this.emailService.sendEmail({ to: normalizedNewEmail, subject, html, text });
   }
 
   async confirmEmailChange(userId: UUID, email: string, otp: string): Promise<void> {
@@ -234,10 +240,7 @@ export class UserService implements IUserService {
   async confirmEmailChangeWithToken(token: string): Promise<User> {
     let decoded: any;
     try {
-      decoded = jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }) as {
-        userId: string;
-        newEmail: string;
-      };
+      decoded = jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }) as { userId: string; newEmail: string };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new ValidationError(`Invalid or expired token: ${msg}`);
