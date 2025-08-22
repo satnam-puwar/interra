@@ -80,6 +80,14 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
                 methodId: Type.String({ format: 'uuid' }),
                 triggerId: Type.String({ format: 'uuid' }),
                 enabled: Type.Boolean(),
+                method: Type.Object({
+                  id: Type.String({ format: 'uuid' }),
+                  name: Type.String(),
+                }),
+                trigger: Type.Object({
+                  id: Type.String({ format: 'uuid' }),
+                  name: Type.String(),
+                }),
                 createdAt: Type.String({ format: 'date-time' }),
                 updatedAt: Type.String({ format: 'date-time' }),
               }),
