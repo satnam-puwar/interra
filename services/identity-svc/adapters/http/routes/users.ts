@@ -332,7 +332,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // make user active 
+  // make user active
   fastify.patch<{
     Params: { id: string };
     Reply: Static<typeof userSchema>;
