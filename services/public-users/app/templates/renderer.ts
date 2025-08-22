@@ -1,11 +1,22 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Handlebars from 'handlebars';
 
 const templatesCache = new Map<string, Handlebars.TemplateDelegate>();
 
 function findTemplatePath(templateName: string): { filePath: string; usedFallback: boolean } {
-  // Canonical location - templates are in the same directory as renderer
+  // Derive ESM-safe directory equivalent each call (cheap) to avoid relying on CommonJS globals
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  const __filename = fileURLToPath(import.meta.url);
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  const __dirname = path.dirname(__filename);
+
+  // Guard against path traversal and enforce simple names like "confirm-email"
+  if (!/^[\w-]+$/.test(templateName)) {
+    throw new Error(`Invalid template name: ${templateName}`);
+  }
+
   const templatePath = path.join(__dirname, `${templateName}.hbs`);
   if (fs.existsSync(templatePath)) return { filePath: templatePath, usedFallback: false };
 
