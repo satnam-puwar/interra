@@ -120,8 +120,8 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       .values({
         id: new UUID().attributes.value,
         userId: userId.attributes.value,
-        methodId: emailMethod.id,
-        triggerId: userActionTrigger.id,
+        methodId: emailMethod.id as unknown as string,
+        triggerId: userActionTrigger.id as unknown as string,
         enabled: true,
         createdAt: now,
         updatedAt: now,
@@ -136,8 +136,8 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       .values({
         id: new UUID().attributes.value,
         userId: userId.attributes.value,
-        methodId: pushMethod.id,
-        triggerId: userActionTrigger.id,
+        methodId: pushMethod.id as unknown as string,
+        triggerId: userActionTrigger.id as unknown as string,
         enabled: true,
         createdAt: now,
         updatedAt: now,
