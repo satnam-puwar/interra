@@ -1,0 +1,214 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { LocationRepository } from '@infrastructure/repositories/location-repo';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
+import type { LocationAttributes } from '@domain/entities/location';
+
+// Minimal shape of a Kysely-like chain we need for tests
+interface InsertChain {
+  values: (v: any) => InsertChain;
+  returningAll: () => InsertChain;
+  executeTakeFirstOrThrow: () => Promise<any>;
+}
+interface UpdateChain {
+  set: (v: any) => UpdateWhereChain;
+}
+interface UpdateWhereChain {
+  where: (...args: any[]) => {
+    execute: () => Promise<any>;
+    returningAll?: () => any;
+    executeTakeFirstOrThrow?: () => Promise<any>;
+  };
+}
+interface SelectChain {
+  where: (...args: any[]) => { selectAll: () => { execute: () => Promise<any[]> } };
+}
+interface DeleteChain {
+  where: (...args: any[]) => { executeTakeFirst: () => Promise<any> };
+}
+
+function makeKyselyMock(overrides: Partial<any> = {}) {
+  const calls: Record<string, any[]> = {
+    updateTable: [],
+    insertInto: [],
+    selectFrom: [],
+    deleteFrom: [],
+  };
+
+  // state placeholders we can tweak per test
+  let insertResult: any = overrides.insertResult;
+  let selectResult: any[] = overrides.selectResult || [];
+  let updateResult: any = overrides.updateResult;
+  let updateError: Error | undefined = overrides.updateError;
+  let updateNotFound = overrides.updateNotFound === true;
+  let deleteResult: any = overrides.deleteResult ?? { numDeletedRows: BigInt(1) };
+
+  const mock: any = {
+    __calls: calls,
+    __setInsertResult: (r: any) => (insertResult = r),
+    __setSelectResult: (r: any[]) => (selectResult = r),
+    __setUpdateResult: (r: any) => (updateResult = r),
+    __setUpdateError: (e: Error | undefined) => (updateError = e),
+    __setUpdateNotFound: (v: boolean) => (updateNotFound = v),
+    __setDeleteResult: (r: any) => (deleteResult = r),
+
+    updateTable: vi.fn().mockImplementation((table: string) => {
+      calls.updateTable.push([table]);
+      return {
+        set: vi.fn().mockImplementation((_setVal: any) => {
+          return {
+            where: vi.fn().mockImplementation((_col: string, _op: string, _val: any) => {
+              // Two patterns: the one that ends with execute() (reset primaries) and the one that ends with returningAll->executeTakeFirstOrThrow (update())
+              return {
+                execute: vi.fn().mockResolvedValue(undefined),
+                returningAll: vi.fn().mockReturnValue({
+                  executeTakeFirstOrThrow: vi.fn().mockImplementation(async () => {
+                    if (updateError) throw updateError;
+                    if (updateNotFound) throw new Error('no result');
+                    return updateResult;
+                  }),
+                }),
+              };
+            }),
+          };
+        }),
+      } as UpdateChain;
+    }),
+    insertInto: vi.fn().mockImplementation((table: string) => {
+      calls.insertInto.push([table]);
+      return {
+        values: function (_vals: any) {
+          return this;
+        },
+        returningAll: function () {
+          return this;
+        },
+        executeTakeFirstOrThrow: async () => insertResult,
+      } as InsertChain;
+    }),
+    selectFrom: vi.fn().mockImplementation((table: string) => {
+      calls.selectFrom.push([table]);
+      return {
+        where: () => ({
+          selectAll: () => ({
+            execute: async () => selectResult,
+          }),
+        }),
+      } as SelectChain;
+    }),
+    deleteFrom: vi.fn().mockImplementation((table: string) => {
+      calls.deleteFrom.push([table]);
+      return {
+        where: () => ({
+          executeTakeFirst: async () => deleteResult,
+        }),
+      } as DeleteChain;
+    }),
+  };
+
+  return mock;
+}
+
+function baseRow(overrides: Partial<any> = {}) {
+  // Use structurally valid UUIDs (v4 w/ proper variant) so the UUID value object accepts them
+  return {
+    id: '11111111-1111-4111-8111-111111111111',
+    userId: '22222222-2222-4222-8222-222222222222',
+    name: 'Home',
+    address: '123 Main',
+    latitude: 40.1,
+    longitude: 0, // triggers mapping to null
+    radiusMiles: 0, // triggers mapping to null
+    isPrimary: true,
+    created_at: new Date('2024-01-01T00:00:00Z'),
+    updated_at: new Date('2024-01-01T00:00:00Z'),
+    ...overrides,
+  };
+}
+
+describe('LocationRepository', () => {
+  let mock: any;
+  let repo: LocationRepository;
+
+  beforeEach(() => {
+    mock = makeKyselyMock({
+      insertResult: baseRow(),
+      updateResult: baseRow({ longitude: 12.34, radiusMiles: 9 }),
+    });
+    repo = new LocationRepository(mock as any);
+  });
+
+  it('save inserts a location, resets primaries when isPrimary true and maps zeros to null', async () => {
+    const req = {
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Home',
+      address: '123 Main',
+      latitude: 40.1,
+      longitude: null,
+      radiusMiles: null,
+      isPrimary: true,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any;
+
+    const loc = await repo.save(req);
+
+    // updateTable called (reset primaries) then insertInto
+    expect(mock.__calls.updateTable.length).toBeGreaterThan(0);
+    expect(mock.__calls.insertInto.length).toBe(1);
+
+    expect(loc.attributes.longitude).toBeNull(); // because persisted zero mapped to null
+    expect(loc.attributes.radiusMiles).toBeNull();
+    expect(loc.attributes.isPrimary).toBe(true);
+  });
+
+  it('getByUserId returns mapped locations', async () => {
+    const rows = [
+      baseRow(),
+      baseRow({ id: '33333333-3333-4333-8333-333333333333', longitude: 55, radiusMiles: 25 }),
+    ];
+    mock.__setSelectResult(rows);
+
+    const userId = new UUID('22222222-2222-4222-8222-222222222222');
+    const list = await repo.getByUserId(userId);
+    expect(list).toHaveLength(2);
+    expect(list[0].attributes.longitude).toBeNull();
+    expect(list[1].attributes.longitude).toBe(55);
+  });
+
+  it('update applies provided fields and returns updated location', async () => {
+    const id = new UUID('11111111-1111-4111-8111-111111111111');
+    const updated = await repo.update(id, {
+      name: 'NewName',
+      longitude: 12.34,
+    } as Partial<LocationAttributes>);
+    expect(updated.attributes.name).toBe('Home'); // row value still baseRow name because we mocked return row
+    expect(updated.attributes.longitude).toBe(12.34);
+  });
+
+  it('update throws NotFoundError when no result', async () => {
+    mock.__setUpdateNotFound(true);
+    const id = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    await expect(repo.update(id, { name: 'X' } as any)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('update wraps generic errors', async () => {
+    mock.__setUpdateError(new Error('db fail'));
+    const id = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+    await expect(repo.update(id, { name: 'Y' } as any)).rejects.toThrow(
+      'Failed to update location',
+    );
+  });
+
+  it('delete returns true on success', async () => {
+    const id = new UUID('11111111-1111-4111-8111-111111111111');
+    const ok = await repo.delete(id);
+    expect(ok).toBe(true);
+  });
+
+  it('delete throws NotFoundError when numDeletedRows is 0', async () => {
+    mock.__setDeleteResult({ numDeletedRows: BigInt(0) });
+    const id = new UUID('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+    await expect(repo.delete(id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

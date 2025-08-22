@@ -1,0 +1,210 @@
+import { describe, it, beforeEach, expect } from 'vitest';
+import { LocationRepository } from './location-repo';
+import { NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+
+// Helper to make ISO dates consistent
+const now = new Date();
+
+// Factory to build a fake Kysely chain object
+function createRepoWithFakes() {
+  const calls: any = {
+    updateTable: [],
+    insertInto: [],
+    selectFrom: [],
+    deleteFrom: [],
+  };
+
+  // Stubs data configured by each test
+  let insertRow: any = null;
+  let selectRows: any[] = [];
+  let updateRow: any = null;
+  const deleteResult: any = { numDeletedRows: BigInt(1) };
+  let updateShouldThrowNoResult = false;
+  let deleteZero = false;
+
+  const fakeClient: any = {
+    updateTable: (table: string) => {
+      const chain: any = {
+        _table: table,
+        _set: undefined,
+        set(values: any) {
+          chain._set = values;
+          return chain;
+        },
+        where(column: string, _op: string, value: any) {
+          calls.updateTable.push({ table, set: chain._set, where: { column, value } });
+          return {
+            execute: async () => undefined,
+            returningAll: () => ({
+              executeTakeFirstOrThrow: async () => {
+                if (updateShouldThrowNoResult) throw new Error('no result');
+                return updateRow;
+              },
+            }),
+          };
+        },
+      };
+      return chain;
+    },
+    insertInto: (table: string) => ({
+      values(v: any) {
+        calls.insertInto.push({ table, values: v });
+        return {
+          returningAll: () => ({
+            executeTakeFirstOrThrow: async () => insertRow,
+          }),
+        };
+      },
+    }),
+    selectFrom: (table: string) => ({
+      where(column: string, _op: string, value: any) {
+        return {
+          selectAll: () => ({
+            execute: async () => {
+              calls.selectFrom.push({ table, where: { column, value } });
+              return selectRows;
+            },
+          }),
+        };
+      },
+    }),
+    deleteFrom: (table: string) => ({
+      where(column: string, _op: string, value: any) {
+        calls.deleteFrom.push({ table, where: { column, value } });
+        return {
+          executeTakeFirst: async () => (deleteZero ? null : deleteResult),
+        };
+      },
+    }),
+  };
+
+  const repository = new LocationRepository(fakeClient);
+
+  return {
+    repository,
+    calls,
+    control: {
+      setInsertRow: (row: any) => (insertRow = row),
+      setSelectRows: (rows: any[]) => (selectRows = rows),
+      setUpdateRow: (row: any) => (updateRow = row),
+      throwUpdateNoResult: () => (updateShouldThrowNoResult = true),
+      setDeleteZero: () => (deleteZero = true),
+    },
+  };
+}
+
+function dbRow(overrides: Partial<any> = {}) {
+  return {
+    id: new UUID().attributes.value,
+    userId: new UUID().attributes.value,
+    name: 'Home',
+    address: '',
+    latitude: 40,
+    longitude: 0,
+    radiusMiles: 0,
+    isPrimary: true,
+    created_at: now,
+    updated_at: now,
+    ...overrides,
+  };
+}
+
+describe('LocationRepository', () => {
+  let repo: LocationRepository;
+  let control: any;
+  let calls: any;
+
+  beforeEach(() => {
+    const setup = createRepoWithFakes();
+    repo = setup.repository;
+    control = setup.control;
+    calls = setup.calls;
+  });
+
+  describe('save', () => {
+    it('saves with primary=true resetting others and maps 0 values to null in entity', async () => {
+      const row = dbRow();
+      control.setInsertRow(row);
+
+      const entity = await repo.save({
+        userId: { attributes: { value: row.userId } }, // mimic VO shape minimal
+        name: row.name,
+        address: null,
+        latitude: row.latitude,
+        longitude: null,
+        radiusMiles: null,
+        isPrimary: true,
+        isActive: true,
+        createdBy: new UUID(row.userId),
+      } as any);
+
+      expect(calls.updateTable.length).toBe(1); // primary reset
+      expect(calls.insertInto[0].values).toMatchObject({ name: row.name });
+      expect(entity.attributes.longitude).toBeNull();
+      expect(entity.attributes.radiusMiles).toBeNull();
+      expect(entity.attributes.address).toBeNull();
+    });
+
+    it('saves with isPrimary=false (no primary reset call)', async () => {
+      const row = dbRow({ isPrimary: false });
+      control.setInsertRow(row);
+
+      await repo.save({
+        userId: { attributes: { value: row.userId } },
+        name: row.name,
+        address: 'Addr',
+        latitude: row.latitude,
+        isPrimary: false,
+        isActive: true,
+        createdBy: new UUID(row.userId),
+      } as any);
+      expect(calls.updateTable.length).toBe(0);
+    });
+  });
+
+  describe('getByUserId', () => {
+    it('returns mapped entities with normalization', async () => {
+      const row1 = dbRow({ longitude: 0, radiusMiles: 0, address: '' });
+      const row2 = dbRow({ longitude: 10, radiusMiles: 25, address: 'Addr' });
+      control.setSelectRows([row1, row2]);
+
+      const list = await repo.getByUserId(new UUID(row1.userId));
+      expect(list.length).toBe(2);
+      const [e1, e2] = list;
+      expect(e1.attributes.longitude).toBeNull();
+      expect(e1.attributes.address).toBeNull();
+      expect(e2.attributes.longitude).toBe(10);
+      expect(e2.attributes.radiusMiles).toBe(25);
+    });
+  });
+
+  describe('update', () => {
+    it('updates and maps returned row', async () => {
+      const row = dbRow({ name: 'Office', longitude: 5, radiusMiles: 12 });
+      control.setUpdateRow(row);
+      const id = new UUID(row.id);
+      const updated = await repo.update(id, { name: 'Office' } as any);
+      expect(updated.attributes.name).toBe('Office');
+    });
+
+    it('throws NotFoundError when no result', async () => {
+      control.throwUpdateNoResult();
+      await expect(repo.update(new UUID(), { name: 'X' } as any)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+  });
+
+  describe('delete', () => {
+    it('returns true when row deleted', async () => {
+      const ok = await repo.delete(new UUID());
+      expect(ok).toBe(true);
+    });
+
+    it('throws NotFoundError when nothing deleted', async () => {
+      control.setDeleteZero();
+      await expect(repo.delete(new UUID())).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+});
