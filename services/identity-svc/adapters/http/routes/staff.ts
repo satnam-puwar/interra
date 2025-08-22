@@ -3,7 +3,7 @@ import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { transformUserToDTO } from '@app/dtos';
-import { NotFoundError, AlreadyExistsError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -89,7 +89,9 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       // #region Check Email exist in DB
       const isEmailExist = await userService.getUserByEmail(payload.email);
       if (isEmailExist !== null) {
-        throw new AlreadyExistsError(`Staff with Email ${payload.email} already exists`);
+        throw new UniqueConstraintViolationError(
+          `Staff with Email ${payload.email} already exists`,
+        );
       }
 
       // #region Check Email exist in Entra

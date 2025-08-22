@@ -30,7 +30,7 @@ describe('errorHandlerPlugin', () => {
     expect(reply.send).toHaveBeenCalledWith(
       expect.objectContaining({
         statusCode: 404,
-        error: 'NotFoundError',
+        error: 'Not Found',
         message: 'User not found',
       }),
     );

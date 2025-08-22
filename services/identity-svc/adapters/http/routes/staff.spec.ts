@@ -229,7 +229,7 @@ describe('staff routes', () => {
         headers: { authorization: `Bearer ${token}` },
       });
 
-      expect(res.statusCode).toBe(400);
+      expect(res.statusCode).toBe(409);
       const error = JSON.parse(res.body);
       expect(error.message).toMatch(/already exists/i);
     });
