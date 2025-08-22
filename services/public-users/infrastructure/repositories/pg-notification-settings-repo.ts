@@ -7,7 +7,7 @@ import type { PushNotificationDevice } from '@domain/entities/push-notification-
 import { NotificationMethod } from '@domain/entities/notification-method';
 import { NotificationTrigger } from '@domain/entities/notification-trigger';
 
-function reconstructNotificationSetting(data: any): NotificationSetting {
+export function reconstructNotificationSetting(data: any): NotificationSetting {
   return new NotificationSetting(
     {
       userId: new UUID(data.userId),

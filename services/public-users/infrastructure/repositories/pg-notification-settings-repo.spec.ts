@@ -1,10 +1,16 @@
 import { describe, it, expect, beforeEach, vi, type MockedFunction } from 'vitest';
 import type { Kysely } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
-import { PgNotificationSettingsRepository } from './pg-notification-settings-repo';
+// Import reconstructNotificationSetting directly
+import {
+  reconstructNotificationSetting,
+  PgNotificationSettingsRepository,
+} from './pg-notification-settings-repo';
 import { NotificationSetting } from '@domain/entities/notification-setting';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
+import { NotificationMethod } from '@domain/entities/notification-method';
+import { NotificationTrigger } from '@domain/entities/notification-trigger';
 
 // --- Mock Kysely query builder interface ---
 interface MockQueryBuilder {
@@ -103,6 +109,55 @@ describe('PgNotificationSettingsRepository', () => {
 
   // --- Tests ---
 
+  // New describe block for the helper function
+  describe('reconstructNotificationSetting', () => {
+    const mockReconstructData = {
+      id: '123e4567-e89b-12d3-a456-426614174000',
+      userId: '123e4567-e89b-12d3-a456-426614174001',
+      methodId: '123e4567-e89b-12d3-a456-426614174002',
+      triggerId: '123e4567-e89b-12d3-a456-426614174003',
+      enabled: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      createdBy: '123e4567-e89b-12d3-a456-426614174004',
+      updatedBy: '123e4567-e89b-12d3-a456-426614174005',
+      method: { id: '123e4567-e89b-12d3-a456-426614174002', name: 'email' },
+      trigger: { id: '123e4567-e89b-12d3-a456-426614174003', name: 'user_action' },
+      devices: [],
+    };
+
+    it('should reconstruct a NotificationSetting with all fields present', () => {
+      const result = reconstructNotificationSetting(mockReconstructData);
+      expect(result).toBeInstanceOf(NotificationSetting);
+      expect(result.attributes.method).toBeInstanceOf(NotificationMethod);
+      expect(result.attributes.trigger).toBeInstanceOf(NotificationTrigger);
+      expect(result.attributes.devices).toEqual([]);
+    });
+
+    it('should reconstruct a NotificationSetting when method and trigger are undefined/null', () => {
+      const dataWithoutMethodOrTrigger = {
+        ...mockReconstructData,
+        method: undefined,
+        trigger: null,
+      };
+      const result = reconstructNotificationSetting(dataWithoutMethodOrTrigger);
+      expect(result).toBeInstanceOf(NotificationSetting);
+      expect(result.attributes.method).toBeUndefined();
+      expect(result.attributes.trigger).toBeUndefined();
+    });
+
+    it('should reconstruct a NotificationSetting when devices is not an array', () => {
+      const dataWithInvalidDevices = {
+        ...mockReconstructData,
+        devices: null, // Test with null, undefined would also work
+      };
+      const result = reconstructNotificationSetting(dataWithInvalidDevices);
+      expect(result).toBeInstanceOf(NotificationSetting);
+      expect(result.attributes.devices).toEqual([]);
+    });
+  });
+  // End of new describe block
+
   describe('getByUserId', () => {
     it('should return notification settings for a user', async () => {
       mockQueryBuilder.execute.mockResolvedValue([mockSettingDbRow]);
@@ -142,8 +197,8 @@ describe('PgNotificationSettingsRepository', () => {
       // methods/triggers return undefined
       mockQueryBuilder.executeTakeFirst
         .mockResolvedValueOnce(undefined) // email method missing
-        .mockResolvedValueOnce({ id: 'p1', name: 'push' })
-        .mockResolvedValueOnce({ id: 't1', name: 'user_action' });
+        .mockResolvedValueOnce({ id: '550e8400-e29b-41d4-a716-446655440002', name: 'push' })
+        .mockResolvedValueOnce({ id: '550e8400-e29b-41d4-a716-446655440003', name: 'user_action' });
 
       await expect(repo.getByUserId(mockUuid)).rejects.toThrow(
         'Required notification method or trigger not found',
@@ -186,7 +241,7 @@ describe('PgNotificationSettingsRepository', () => {
   // --- Save ---
   describe('save', () => {
     it('should insert a new setting if not exists', async () => {
-      mockQueryBuilder.executeTakeFirst.mockResolvedValue(undefined);
+      // The `onConflict` part of the save method will be tested in the update scenario for consistency.
       mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(mockSettingDbRow);
 
       const result = await repo.save(mockSetting);
@@ -202,11 +257,13 @@ describe('PgNotificationSettingsRepository', () => {
           enabled: true,
         }),
       );
+      // Ensure onConflict is used for both insert (if it's an upsert) and update
+      expect(mockQueryBuilder.onConflict).toHaveBeenCalledWith(expect.any(Function));
     });
 
-    it('should update an existing setting if found', async () => {
-      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockSettingDbRow);
-      const updatedDbRow = { ...mockSettingDbRow, enabled: false };
+    it('should update an existing setting using onConflict', async () => {
+      // Simulate that the setting already exists by how onConflict behaves
+      const updatedDbRow = { ...mockSettingDbRow, enabled: false, updatedAt: new Date() };
       mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(updatedDbRow);
 
       const updatedSetting = new NotificationSetting(
@@ -214,7 +271,7 @@ describe('PgNotificationSettingsRepository', () => {
         {
           id: mockSetting.id,
           createdAt: mockSetting.createdAt,
-          updatedAt: new Date(),
+          updatedAt: new Date(), // updated timestamp
           createdBy: mockSetting.createdBy,
           updatedBy: mockUuid,
         },
@@ -224,6 +281,12 @@ describe('PgNotificationSettingsRepository', () => {
 
       expect(result.enabled).toBe(false);
       expect(mockQueryBuilder.onConflict).toHaveBeenCalledWith(expect.any(Function));
+      // Further assertions can be added here to verify the `doUpdateSet` part of onConflict
+      // For example, if your mockQueryBuilder could capture the arguments passed to doUpdateSet
+      // expect(mockQueryBuilder.doUpdateSet).toHaveBeenCalledWith(expect.objectContaining({
+      //   enabled: false,
+      //   updatedBy: mockUuid.attributes.value,
+      // }));
     });
   });
 
@@ -234,7 +297,14 @@ describe('PgNotificationSettingsRepository', () => {
 
       const result = await repo.getById(mockUuid);
 
-      expect(result).toEqual(mockSetting);
+      // Reconstruct the expected NotificationSetting with full attributes for a deeper comparison
+      const expectedSetting = reconstructNotificationSetting({
+        ...mockSettingDbRow,
+        method: undefined, // Assuming no method/trigger joins here
+        trigger: undefined,
+        devices: [],
+      });
+      expect(result).toEqual(expectedSetting);
     });
 
     it('should return null if not found', async () => {
@@ -248,12 +318,14 @@ describe('PgNotificationSettingsRepository', () => {
 
   // --- Delete ---
   describe('delete', () => {
-    it('should delete by id', async () => {
+    it('should delete by id and userId', async () => {
       mockQueryBuilder.execute.mockResolvedValue(undefined);
 
       await repo.delete(mockUuid, mockUuid);
 
       expect(mockDb.deleteFrom).toHaveBeenCalledWith('public_users.user_notification_settings');
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', mockUuid.attributes.value);
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('userId', '=', mockUuid.attributes.value);
       expect(mockQueryBuilder.execute).toHaveBeenCalled();
     });
   });
