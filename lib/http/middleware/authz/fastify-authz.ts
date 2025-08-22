@@ -1,14 +1,49 @@
 import type { Principal } from "@intterra/authz";
-import { ForbiddenError, ConfigurationError } from "@intterra/errors";
+import {
+  ConfigurationError,
+  ForbiddenError,
+  UnauthorizedError,
+} from "@intterra/errors";
 import type { FastifyPluginCallback, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
-import { getAuthenticatedUser } from "../authn/";
 import type {
   FastifyAuthzPluginOptions,
-  IAuthzConfig,
+  IAuthConfig,
 } from "./fastify-authz.types";
 import { mapAppTokenPayloadToPrincipal } from "./map-app-token-payload-to-principal";
 
+/**
+ * Fastify plugin for authorization (authz) middleware.
+ *
+ * This plugin integrates an authorization service into Fastify, allowing you to enforce
+ * authorization requirements on routes using a configurable strategy.
+ *
+ * @param fastify - The Fastify instance.
+ * @param opts - Plugin options, including:
+ *   - authorizationService: The service used to check permissions.
+ *   - getPrincipal: (optional) Function to extract the Principal from the request.
+ *   - hook: (optional) Fastify lifecycle hook to register the middleware (default: "preHandler").
+ *   - authorizationCheckLevel: (optional) Level of authorization check (default: "coarse").
+ *
+ * Usage:
+ * fastify.register(fastifyAuthz, {
+ *   authorizationService,
+ *   getPrincipal: (req) => ...,
+ *   hook: "preHandler",
+ *   authorizationCheckLevel: "coarse"
+ * });
+ *
+ * Route-level config example:
+ * {
+ *   config: {
+ *     auth: {
+ *       requires: [{ action: "read", resource: "document" }],
+ *       mode: "all", // or "any"
+ *       allowAnonymous: false
+ *     }
+ *   }
+ * }
+ */
 const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
   fastify,
   opts,
@@ -16,10 +51,9 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
 ) => {
   const {
     authorizationService,
+    // default strategy to fetch the user principal
     getPrincipal = (req): Principal | Promise<Principal> => {
-      // default strategy to fetch the authenticated user
-      const userPayload = getAuthenticatedUser(req);
-      return mapAppTokenPayloadToPrincipal(userPayload);
+      return mapAppTokenPayloadToPrincipal(req.userPayload);
     },
     hook = "preHandler",
     authorizationCheckLevel = "coarse",
@@ -32,19 +66,25 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
   }
 
   async function checkAuthz(req: FastifyRequest): Promise<void> {
-    // Skip the check if the endpoint allows users to skip authorization checks
-    if (req.routeOptions?.config?.skipAuth === true) {
-      return;
-    }
-
-    const config: IAuthzConfig | undefined = req?.routeOptions?.config?.authz;
-    if (!config) return; // no authz config => skip
-
-    const resolvePrincipal = config.getPrincipal ?? getPrincipal;
-    const principal: Principal = await resolvePrincipal(req);
+    // grab the principal
+    const principal: Principal = await getPrincipal(req);
 
     // capture the principal so it can be used downstream in requests
     req.principal = principal;
+
+    // Retrieve the authorization configuration for the current route
+    const config: IAuthConfig | undefined = req?.routeOptions?.config?.auth;
+    if (!config) {
+      return;
+    }
+    // Skip the check if the endpoint allows anonymous access
+    if (config.allowAnonymous == true) {
+      return;
+    }
+
+    if (!principal.authenticated) {
+      throw new UnauthorizedError("User is not authenticated");
+    }
 
     const requirements =
       config.requires === undefined
@@ -59,14 +99,19 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
       // Run all enforcements
       const results = await Promise.all(
         requirements.map(async (r) => {
-          const resourceOrPromise = typeof r.resource === "function"
-            ? r.resource(req)
-            : r.resource;
+          const resourceOrPromise =
+            typeof r.resource === "function" ? r.resource(req) : r.resource;
           // Await if resourceOrPromise is a Promise
-          const resource = resourceOrPromise instanceof Promise
-            ? await resourceOrPromise
-            : resourceOrPromise;
-          return authorizationService.can(principal, r.action, resource, authorizationCheckLevel);
+          const resource =
+            resourceOrPromise instanceof Promise
+              ? await resourceOrPromise
+              : resourceOrPromise;
+          return authorizationService.can(
+            principal,
+            r.action,
+            resource,
+            authorizationCheckLevel
+          );
         })
       );
 
@@ -85,7 +130,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (
 
   // Decorate request with principal if not already present
   if (!fastify.hasRequestDecorator("principal")) {
-    fastify.decorateRequest("principal", { authenticated: false } as Principal);
+    fastify.decorateRequest("principal");
   }
 
   // Register the hook at the selected lifecycle stage

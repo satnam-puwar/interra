@@ -22,7 +22,14 @@ export type AuthzRequirement = {
  */
 export type AuthzMode = "any" | "all";
 
-export interface IAuthzConfig {
+
+export interface IAuthConfig {
+
+  /**
+   * Allow anonymous access to this route.
+   */
+  allowAnonymous?: boolean;
+
   /**
    * One or more requirements for this route.
    */
@@ -34,12 +41,7 @@ export interface IAuthzConfig {
   mode?: AuthzMode;
 
   /**
-   * Optional override to derive principal for this route (else plugin default is used).
-   */
-  getPrincipal?: (req: FastifyRequest) => Principal | Promise<Principal>;
-
-  /**
-   * Get the tenant ID for the request (optional).
+   * Optional override to get the tenant ID for the request.
    */
   getTenantId?: (req: FastifyRequest) => UUID | undefined;
 
@@ -83,10 +85,10 @@ declare module "fastify" {
   }
 
   interface FastifyRouteConfig {
-    authz?: IAuthzConfig;
+    auth?: IAuthConfig;
   }
 
   interface FastifyContextConfig {
-    authz?: IAuthzConfig;
+    auth?: IAuthConfig;
   }
 }

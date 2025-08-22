@@ -15,6 +15,7 @@ export class GroupService implements IGroupService {
   ) {}
 
   async createGroup(payload: GroupPayload, principal: Principal): Promise<Group> {
+    const { userId } = principal;
     await this.authz.enforceOrThrow(principal, "group:create", {
       kind: "group",
       name: payload.name,
@@ -38,8 +39,8 @@ export class GroupService implements IGroupService {
         tenantId: payload.tenantId,
         isActive: true,
       },
-      principal.userId,
-      principal.userId
+      userId,
+      userId
     );
     return this.groupRepo.save(group);
   }

@@ -1,14 +1,14 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import userRoutes from './users';
-import type { FastifyInstance } from 'fastify';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IUserService, IOauth2Service, IOauth2Repository, ITenantService, IGroupService } from '@domain/interfaces';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import jwt from 'jsonwebtoken';
+import type { IGroupService, IOauth2Repository, IOauth2Service, ITenantService, IUserService } from '@domain/interfaces';
 import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import userRoutes from './users';
 
 const jwtSecret = 'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
 
@@ -41,18 +41,19 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
-    userId: new UUID().attributes.value,
+    userId: new UUID(),
     externalAuthUserId: value.attributes.value,
     iat: Math.floor(Date.now() / 1000),
-    tenantId: new UUID().attributes.value
+    tenantId: new UUID(),
+    roles: []
   };
 }
 
-function generateAuthToken(userId: string): string {
+function generateAuthToken(userId: UUID): string {
   return jwt.sign(
     {
       sessionId: 'test-session',
-      userId: { attributes: { value: userId } },
+      userId: userId.attributes.value,
       externalAuthUserId: value.attributes.value,
       iat: Math.floor(Date.now() / 1000)
     },
@@ -93,13 +94,18 @@ function buildFastifyWithUserService(
     getGroupsByTenantId: vi.fn()
   };
 
+  const mockAuthorizationService = {
+    can: vi.fn(),
+    enforceOrThrow: vi.fn()
+  };
+
   fastify.decorate('diContainer', {
     userService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
     tenantService: mockTenantService,
-    groupService: mockGroupService
-
+    groupService: mockGroupService,
+    authorizationService: mockAuthorizationService
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -107,8 +113,8 @@ function buildFastifyWithUserService(
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
       tenantService: mockTenantService,
-      groupService: mockGroupService
-
+      groupService: mockGroupService,
+      authorizationService: mockAuthorizationService
     })
   });
   fastify.decorateRequest('userPayload', {
@@ -208,7 +214,7 @@ describe('user routes', () => {
     it('validates required fields', async () => {
       const testFastify = buildFastifyWithUserService(userService, {} as AppTokenPayload);
       await testFastify.ready();
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const invalidPayload = {
@@ -231,7 +237,7 @@ describe('user routes', () => {
     });
 
     it('validates email format', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
@@ -258,7 +264,7 @@ describe('user routes', () => {
     });
 
     it('validates UUID format for tenantId', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {

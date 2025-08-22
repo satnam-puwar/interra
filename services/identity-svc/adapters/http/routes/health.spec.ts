@@ -44,7 +44,7 @@ describe('health routes', () => {
     });
 
     it('skips authentication', async () => {
-      // This test ensures the skipAuth config works
+      // This test ensures the allowAnonymous config works
       const res = await fastify.inject({
         method: 'GET',
         url: '/healthy',

@@ -1,3 +1,5 @@
+import { allowAnonymous } from '@intterra/http';
+
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
@@ -14,7 +16,10 @@ const readinessSchema = Type.Object({
   timestamp: Type.String({ format: 'date-time' }),
 });
 
-const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+// Shared config for public (anonymous) routes
+export const PUBLIC_ROUTE_CONFIG = { config: { auth: allowAnonymous } } as const;
+
+const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done: () => void) => {
 
   // Health endpoint - checks if service is alive
   fastify.get<{
@@ -26,7 +31,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/healthy',
     {
-      config: { skipAuth: true },
+      ...PUBLIC_ROUTE_CONFIG,
       schema: {
         response: {
           200: healthSchema,
@@ -54,7 +59,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/ready',
     {
-      config: { skipAuth: true },
+      ...PUBLIC_ROUTE_CONFIG,
       schema: {
         response: {
           200: readinessSchema,
@@ -80,7 +85,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/ping',
     {
-      config: { skipAuth: true },
+      ...PUBLIC_ROUTE_CONFIG,
       schema: {
         response: {
           200: Type.Object({
@@ -100,6 +105,8 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       };
     }
   );
+
+  done();
 };
 
 export default healthRoutes;

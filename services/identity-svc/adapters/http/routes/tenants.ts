@@ -1,9 +1,9 @@
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
-import { Type } from '@sinclair/typebox';
 import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
 import { transformTenantToDTO } from '@app/dtos/tenant';
 import { NotFoundError } from '@intterra/errors';
-import { getAuthenticatedUser, createEntitySchema, errorResponseSchemas } from '@intterra/http';
+import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import { Type } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
 // === SCHEMAS ===
 const tenantAttributes = Type.Object({
@@ -126,7 +126,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     }
   }, async (request, reply) => {
     const userPayload = getAuthenticatedUser(request);
-    await tenantService.setTenantStatus(request.params.id, true, userPayload.userId);
+    await tenantService.setTenantStatus(request.params.id, true, userPayload.userId.attributes.value);
     reply.code(204).send();
   });
 
@@ -145,7 +145,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     }
   }, async (request, reply) => {
     const userPayload = getAuthenticatedUser(request);
-    await tenantService.setTenantStatus(request.params.id, false, userPayload.userId);
+    await tenantService.setTenantStatus(request.params.id, false, userPayload.userId.attributes.value);
     return reply.code(204).send();
   });
 

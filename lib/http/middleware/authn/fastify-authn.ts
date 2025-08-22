@@ -1,8 +1,5 @@
-import {
-  ConfigurationError,
-  UnauthorizedError,
-} from "@intterra/errors";
-import * as dotenv from "dotenv";
+import { ConfigurationError, UnauthorizedError } from "@intterra/errors";
+import { UUID } from "@intterra/shared-domain/value-objects";
 import type {
   FastifyPluginCallback,
   FastifyReply,
@@ -12,12 +9,17 @@ import fp from "fastify-plugin";
 import jwt from "jsonwebtoken";
 import type {
   AppTokenPayload,
+  AppTokenPayloadDTO,
   FastifyAuthnPluginOptions,
 } from "./fastify-authn.types";
 
-dotenv.config();
-const jwtSecret = process.env.JWT_SECRET;
-
+/**
+ * Retrieves the authenticated user's token payload from the Fastify request.
+ *
+ * @param request - The Fastify request object containing the user payload.
+ * @returns The authenticated user's `AppTokenPayload`.
+ * @throws {UnauthorizedError} If the user is not authenticated or the payload is missing.
+ */
 export function getAuthenticatedUser(request: FastifyRequest): AppTokenPayload {
   if (!request.userPayload) {
     throw new UnauthorizedError("User not authenticated");
@@ -25,11 +27,85 @@ export function getAuthenticatedUser(request: FastifyRequest): AppTokenPayload {
   return request.userPayload;
 }
 
+/**
+ * Creates an `AppTokenPayload` from the provided DTO.
+ *
+ * @param payload - The AppTokenPayloadDTO to convert.
+ * @returns The converted AppTokenPayload.
+ * @throws {UnauthorizedError} If the payload is missing required fields.
+ */
+function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
+  if (
+    !payload.sessionId ||
+    !payload.externalAuthUserId ||
+    payload.userId === undefined
+  ) {
+    throw new UnauthorizedError("Invalid token payload");
+  }
+
+  return {
+    userId: new UUID(payload.userId),
+    tenantId: new UUID(payload.tenantId),
+    sessionId: payload.sessionId,
+    email: payload.email ?? "",
+    externalAuthUserId: payload.externalAuthUserId,
+    iat: payload.iat,
+    roles: payload.roles,
+  };
+}
+
+/**
+ * Fastify authentication middleware plugin for validating JWT Bearer tokens.
+ *
+ * Registers a Fastify lifecycle hook (default: "onRequest") to enforce authentication.
+ * The middleware checks for an Authorization header with a Bearer token, verifies the JWT
+ * using the configured `jwtSecret`, and attaches the decoded payload to `request.userPayload`.
+ *
+ * Plugin Options:
+ * - `hook`: Fastify lifecycle hook to use for authentication (default: "onRequest").
+ * - `ignoreRoute`: Optional function to skip authentication for specific requests.
+ *
+ * Throws:
+ * - `ConfigurationError` if `jwtSecret` is missing.
+ * - `UnauthorizedError` if the Authorization header is missing, malformed, or the token is invalid/expired.
+ *
+ * To allow anonymous access to specific endpoints, set `config.auth.allowAnonymous = true` in the route options:
+ *
+ * @example
+ * fastify.route({
+ *   method: "GET",
+ *   url: "/public",
+ *   handler: async (request, reply) => {
+ *     reply.send({ message: "This endpoint allows anonymous access." });
+ *   },
+ *   config: {
+ *     auth: {
+ *       allowAnonymous: true
+ *     }
+ *   }
+ * });
+ *
+ * @param fastify - Fastify instance.
+ * @param opts - Plugin options.
+ * @param done - Callback to signal plugin registration completion.
+ */
+
 const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (
   fastify,
   opts,
   done
 ) => {
+  const jwtSecret: string | undefined =
+    opts?.jwtSecret ?? process.env.JWT_SECRET;
+  if (jwtSecret === undefined || jwtSecret === "") {
+    // Log error and stop registration
+    fastify.log.error(
+      "JWT_SECRET must be set in environment variables or provided as plugin option"
+    );
+    done(new ConfigurationError("JWT_SECRET must be set"));
+    return;
+  }
+
   const {
     hook = "onRequest",
     ignoreRoute = (_: FastifyRequest): boolean => false,
@@ -37,60 +113,75 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (
 
   function checkAuthentication(
     request: FastifyRequest,
-    _reply: FastifyReply
+    _reply: FastifyReply,
+    done: (err?: Error) => void
   ): void {
+    // opt-out of processing if this route is ignored
     if (ignoreRoute?.(request) === true) {
+      done();
       return;
-    }
-
-    // Handle nullable boolean explicitly for strict-boolean-expressions
-    const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
-    if (skipAuth) {
-      return;
-    }
-
-    if (jwtSecret === undefined || jwtSecret === "") {
-      throw new ConfigurationError("JWT_SECRET must be set");
     }
 
     const authHeader = request.headers.authorization;
-
-    if (authHeader == null) {
-      throw new UnauthorizedError("Authorization header is missing");
+    const skipAuth: boolean =
+      request.routeOptions?.config?.auth?.allowAnonymous ?? false;
+    if (authHeader == null && !skipAuth) {
+      // if the header is missing and this route allows anonymous access, skip authentication
+      if (!skipAuth) {
+        // otherwise, throw an error
+        throw new UnauthorizedError("Authorization header is missing");
+      }
     }
 
-    if (!authHeader.startsWith("Bearer ")) {
+    // Robust Bearer token parsing (case-insensitive, whitespace-tolerant)
+    const bearerMatch = authHeader?.trim().match(/^Bearer\s+(.+)$/i);
+    if (!skipAuth && (!bearerMatch || bearerMatch[1]?.trim() === "")) {
       throw new UnauthorizedError(
-        "Authorization header must start with Bearer"
+        "Authorization header must start with Bearer and include a token"
       );
     }
 
-    const token = authHeader.slice(7); // Remove 'Bearer ' prefix
+    // if the bearer token is present, try to parse it even if the skipAuth is enabled
+    if (bearerMatch) {
+      try {
+        const token = bearerMatch[1].trim();
 
-    try {
-      // Forcing type safety because we check for undefined above
-      const payload = jwt.verify(token, jwtSecret!) as AppTokenPayload;
+        // Forcing type safety because we check for undefined above
+        const payload = jwt.verify(
+          token,
+          jwtSecret as string
+        ) as unknown as AppTokenPayloadDTO;
 
-      if (
-        !payload.sessionId ||
-        !payload.externalAuthUserId ||
-        payload.userId === undefined
-      ) {
-        throw new UnauthorizedError("Invalid token payload");
+        if (
+          !payload?.sessionId ||
+          !payload?.externalAuthUserId ||
+          payload?.userId === undefined
+        ) {
+          throw new UnauthorizedError("Invalid token payload");
+        }
+
+        // map the payload
+        const userPayload: AppTokenPayload = createAppTokenFromDTO(payload);
+        request.userPayload = userPayload;
+      } catch (error) {
+        // if the route has opt-ed out of authentication, do not throw errors
+        // since the extraction of the userPayload is optional and informational only
+        if (!skipAuth) {
+          if (error instanceof jwt.TokenExpiredError) {
+            throw new UnauthorizedError("Access token has expired");
+          }
+
+          if (error instanceof jwt.JsonWebTokenError) {
+            throw new UnauthorizedError("Invalid access token");
+          }
+
+          request.log.error({ err: error }, "JWT verification error");
+          throw new UnauthorizedError("Authentication failed");
+        }
       }
-
-      request.userPayload = payload;
-    } catch (error) {
-      if (error instanceof jwt.TokenExpiredError) {
-        throw new UnauthorizedError("Access token has expired");
-      }
-      if (error instanceof jwt.JsonWebTokenError) {
-        throw new UnauthorizedError("Invalid access token");
-      }
-
-      console.error("JWT verification error:", error);
-      throw new UnauthorizedError("Authentication failed");
     }
+
+    done();
   }
 
   // Decorate request with userPayload if not already present

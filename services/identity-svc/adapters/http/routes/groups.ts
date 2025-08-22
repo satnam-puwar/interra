@@ -1,13 +1,13 @@
 import { transformGroupToDTO, type CreateGroupRequestDTO } from "@app/dtos";
-import { BadValueError, NotFoundError, UnauthorizedError } from "@intterra/errors";
+import { BadValueError, NotFoundError } from "@intterra/errors";
 import {
-  authzConfig,
+  defaultAuth,
   createEntitySchema,
   errorResponseSchemas
 } from "@intterra/http";
 import { UUID } from "@intterra/shared-domain/value-objects";
 import { Type } from "@sinclair/typebox";
-import type { FastifyInstance, FastifyPluginCallback } from "fastify";
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from "fastify";
 
 const groupAttributes = Type.Object({
   name: Type.String(),
@@ -43,12 +43,12 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       },
       config: {
-        authz: {
-          ...authzConfig,
+        auth: {
+          ...defaultAuth,
           requires: {
             action: "group:create",
-            resource: (req) => ({
-              ...authzConfig.resourceBase(req),
+            resource: (req: FastifyRequest) => ({
+              ...defaultAuth.resourceBase(req),
               kind: "group",
             }),
           },
@@ -57,7 +57,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const tenantId = request.routeOptions.config.authz?.getTenantId?.(request) ?? principal.tenantId;
+      const tenantId = request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const result = await groupService.createGroup(
         {
           ...request.body,
@@ -87,12 +87,12 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       },
       config: {
-        authz: {
-          ...authzConfig,
+        auth: {
+          ...defaultAuth,
           requires: {
             action: "group:delete",
-            resource: (req) => ({
-              ...authzConfig.resourceBase(req),
+            resource: (req: FastifyRequest) => ({
+              ...defaultAuth.resourceBase(req),
               kind: "group",
             }),
           },
@@ -120,12 +120,12 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       },
       config: {
-        authz: {
-          ...authzConfig,
+        auth: {
+          ...defaultAuth,
           requires: {
             action: "group:read",
-            resource: (req) => ({
-              ...authzConfig.resourceBase(req),
+            resource: (req: FastifyRequest) => ({
+              ...defaultAuth.resourceBase(req),
               kind: "group",
             }),
           },
@@ -134,8 +134,9 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
+      const tenantId = request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const result = await groupService.getGroupsByTenantId(
-        principal.tenantId,
+        tenantId,
         principal
       );
       return reply.code(200).send(result.map(transformGroupToDTO));
@@ -158,14 +159,14 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       },
       config: {
-        authz: {
-          ...authzConfig,
+        auth: {
+          ...defaultAuth,
           requires: {
-            action: "group:create",
-            resource: (req) => {
+            action: "group:read",
+            resource: (req: FastifyRequest) => {
               const { id } = (req as { params: { id: string } }).params;
               return {
-                ...authzConfig.resourceBase(req),
+                ...defaultAuth.resourceBase(req),
                 kind: "group",
                 id,
               };

@@ -4,6 +4,7 @@ import type {
   AuthUrlDTO,
   ExchangeCodeResponseDTO
 } from '@app/dtos';
+import { allowAnonymous } from '@intterra/http';
 
 const exchangeCodeResponseSchema = Type.Object({
   accessToken: Type.String(),
@@ -23,7 +24,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/login',
     {
-      config: { skipAuth: true },
+      config: {
+        auth: allowAnonymous,
+      },
       schema: {
         response: {
           200: authUrlSchemaResponse,
@@ -46,7 +49,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/token',
     {
-      config: { skipAuth: true },
+      config: {
+        auth: allowAnonymous,
+      },
       schema: {
         querystring: {
           type: 'object',

@@ -1,5 +1,15 @@
 import type { UUID } from "@intterra/shared-domain/value-objects";
 
+export interface AppTokenPayloadDTO {
+  userId: string;
+  tenantId: string;
+  sessionId: string;
+  email?: string;
+  externalAuthUserId: string;
+  iat: number;
+  roles: string[];
+}
+
 export interface AppTokenPayload {
   userId: UUID;
   tenantId: UUID;
@@ -11,6 +21,10 @@ export interface AppTokenPayload {
 }
 
 export interface FastifyAuthnPluginOptions {
+  /**
+   * Optional JWT secret for testing or local override. If not provided, process.env.JWT_SECRET is used.
+   */
+  jwtSecret?: string;
   /**
    * How to determine if this plugin should ignore a route
    */
@@ -29,10 +43,10 @@ declare module "fastify" {
   }
 
   interface FastifyRouteConfig {
-    skipAuth?: boolean;
+    auth?: IAuthConfig;
   }
 
   interface FastifyContextConfig {
-    skipAuth?: boolean;
+    auth?: IAuthConfig;
   }
 }

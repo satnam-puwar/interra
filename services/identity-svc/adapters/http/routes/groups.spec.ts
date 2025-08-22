@@ -38,6 +38,7 @@ describe('group routes', () => {
   };
 
   const principal : Principal = {
+    authenticated: true,
     userId: user1Id,
     tenantId: tenant1Id
   };

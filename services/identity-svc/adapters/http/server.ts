@@ -1,17 +1,17 @@
 /* v8 ignore start */
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import Fastify from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import oauth2Routes from './routes/oauth2';
-import intterraTenantRoutes from './routes/tenants';
-import { createIdentityServiceContainer } from '../../di';
-import { errorHandlerPlugin } from '@intterra/http';
-import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
-import healthRoutes from './routes/health';
-import groupRoutes from './routes/groups';
+import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import Fastify from 'fastify';
+import { createIdentityServiceContainer } from '../../di';
+import groupRoutes from './routes/groups';
+import healthRoutes from './routes/health';
+import oauth2Routes from './routes/oauth2';
+import intterraTenantRoutes from './routes/tenants';
+import userRoutes from './routes/users';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -44,8 +44,6 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Create dependency injection container
   const diContainer = await createIdentityServiceContainer();
-
-  fastify.decorateRequest('userPayload', undefined);
 
   // Decorate Fastify instance with DI container (makes it available globally)
   fastify.decorate('diContainer', {
