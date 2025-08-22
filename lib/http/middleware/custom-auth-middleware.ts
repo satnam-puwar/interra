@@ -28,7 +28,7 @@ const redisClient = createClient({
 
 redisClient.on('error', err => console.error('Redis Client Error', err));
 redisClient.on('connect', () => console.log('Redis Client Connected'));
-redisClient.connect().catch(err => {
+redisClient.connect().catch((err: unknown) => {
   console.error('Failed to connect to Redis:', err);
   process.exit(1);
 });

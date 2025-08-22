@@ -13,15 +13,13 @@ export class FirebaseFCMService {
   }
 
   public static getInstance(): FirebaseFCMService {
-    if (!FirebaseFCMService.instance) {
-      FirebaseFCMService.instance = new FirebaseFCMService();
-    }
+    FirebaseFCMService.instance ??= new FirebaseFCMService();
     return FirebaseFCMService.instance;
   }
 
   async sendNotification(
     token: string,
-    payload: Omit<Message, 'token' | 'topic' | 'condition'>
+    payload: Omit<Message, 'token' | 'topic' | 'condition'>,
   ): Promise<string> {
     try {
       const message: Message = {
@@ -34,13 +32,15 @@ export class FirebaseFCMService {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       // Node 16+/TS lib ES2022 supports ErrorOptions.cause
-      throw new Error(`Failed to send FCM notification: ${errorMessage}`, { cause: error as Error });
+      throw new Error(`Failed to send FCM notification: ${errorMessage}`, {
+        cause: error as Error,
+      });
     }
   }
 
   async sendMulticastNotification(
     tokens: string[],
-    payload: Omit<MulticastMessage, "tokens">
+    payload: Omit<MulticastMessage, 'tokens'>,
   ): Promise<BatchResponse[]> {
     if (!tokens.length) {
       return [];
@@ -67,19 +67,14 @@ export class FirebaseFCMService {
         if (res.failureCount > 0) {
           res.responses.forEach((r, idx) => {
             if (!r.success) {
-              console.error(
-                `Failed to send to token ${chunk[idx]}: ${r.error?.message}`
-              );
+              console.error(`Failed to send to token ${chunk[idx]}: ${r.error?.message}`);
             }
           });
         }
         results.push(res);
       } catch (err) {
-        const errorMessage =
-          err instanceof Error ? err.message : "Unknown error occurred";
-        console.error(
-          `Chunk failed (${chunk.length}): ${errorMessage}`
-        );
+        const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+        console.error(`Chunk failed (${chunk.length}): ${errorMessage}`);
       }
     }
 

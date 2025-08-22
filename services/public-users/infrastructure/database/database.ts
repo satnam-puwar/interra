@@ -16,6 +16,5 @@ export interface PublicUsersDB {
   'public_users.notification_triggers': NotificationTriggersTable;
   'public_users.user_notification_settings': UserNotificationSettingsTable;
   'public_users.push_notification_devices': PushNotificationDevicesTable;
-  'migrations': MigrationsTable;
+  migrations: MigrationsTable;
 }
-

@@ -1,13 +1,17 @@
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { PushNotificationDevice } from './push-notification-device';
+import type { NotificationMethod } from './notification-method';
+import type { NotificationTrigger } from './notification-trigger';
 
 export interface NotificationSettingAttributes {
   userId: UUID;
   methodId: UUID;
   triggerId: UUID;
   enabled: boolean;
-  devices?: PushNotificationDevice[]; // relation
+  method?: NotificationMethod | undefined; // relation to notification method
+  trigger?: NotificationTrigger | undefined; // relation to notification trigger
+  devices?: PushNotificationDevice[]; // relation to push notification devices
 }
 
 export class NotificationSetting extends Entity<NotificationSettingAttributes> {
@@ -25,6 +29,14 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
 
   get enabled(): boolean {
     return this.attributes.enabled;
+  }
+
+  get method(): NotificationMethod | undefined {
+    return this.attributes.method;
+  }
+
+  get trigger(): NotificationTrigger | undefined {
+    return this.attributes.trigger ?? undefined;
   }
 
   get devices(): PushNotificationDevice[] {
@@ -50,9 +62,11 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
       methodId: UUID;
       triggerId: UUID;
       enabled?: boolean;
+      method?: NotificationMethod;
+      trigger?: NotificationTrigger;
       devices?: PushNotificationDevice[];
     },
-    createdBy: UUID
+    createdBy: UUID,
   ): NotificationSetting {
     return new NotificationSetting(
       {
@@ -60,12 +74,14 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
         methodId: attributes.methodId,
         triggerId: attributes.triggerId,
         enabled: attributes.enabled ?? true,
+        method: attributes.method,
+        trigger: attributes.trigger,
         devices: attributes.devices ?? [],
       },
       {
         createdBy,
         updatedBy: createdBy,
-      }
+      },
     );
   }
 }

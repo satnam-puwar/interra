@@ -5,9 +5,7 @@ import type { INotificationSettingsService } from '@domain/interfaces/notificati
 import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo';
 
 export class NotificationSettingsService implements INotificationSettingsService {
-  constructor(
-    private readonly notificationSettingsRepo: INotificationSettingsRepository
-  ) {}
+  constructor(private readonly notificationSettingsRepo: INotificationSettingsRepository) {}
 
   async getUserNotificationSettings(userId: UUID): Promise<NotificationSetting[]> {
     return this.notificationSettingsRepo.getByUserId(userId);
@@ -30,7 +28,7 @@ export class NotificationSettingsService implements INotificationSettingsService
   async createNotificationSetting(
     userId: UUID,
     methodId: UUID,
-    triggerId: UUID
+    triggerId: UUID,
   ): Promise<NotificationSetting> {
     const setting = NotificationSetting.create(
       {
@@ -39,7 +37,7 @@ export class NotificationSettingsService implements INotificationSettingsService
         triggerId,
         enabled: true,
       },
-      userId // Using userId as createdBy for now
+      userId, // Using userId as createdBy for now
     );
 
     return this.notificationSettingsRepo.save(setting);

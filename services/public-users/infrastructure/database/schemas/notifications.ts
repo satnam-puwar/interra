@@ -1,4 +1,4 @@
-import type { Generated } from "kysely";
+import type { Generated } from 'kysely';
 
 // NotificationsTable: Represents the schema for the "notifications" table in the database.
 export interface NotificationsTable {

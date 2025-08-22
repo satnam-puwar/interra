@@ -4,6 +4,8 @@ import { NotificationSetting } from '@domain/entities/notification-setting';
 import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo';
 import type { PublicUsersDB } from '../database/database';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
+import { NotificationMethod } from '@domain/entities/notification-method';
+import { NotificationTrigger } from '@domain/entities/notification-trigger';
 
 function reconstructNotificationSetting(data: any): NotificationSetting {
   return new NotificationSetting(
@@ -11,6 +13,15 @@ function reconstructNotificationSetting(data: any): NotificationSetting {
       userId: new UUID(data.userId),
       methodId: new UUID(data.methodId),
       triggerId: new UUID(data.triggerId),
+      method:
+        data.method !== null && data.method !== undefined
+          ? NotificationMethod.create(new UUID(data.method.id), data.method.name)
+          : undefined,
+
+      trigger:
+        data.trigger !== null && data.trigger !== undefined
+          ? NotificationTrigger.create(new UUID(data.trigger.id), data.trigger.name)
+          : undefined,
       devices: (Array.isArray(data.devices) ? data.devices : []) as PushNotificationDevice[],
       enabled: data.enabled,
     },
@@ -31,15 +42,44 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
     this._client = client;
   }
 
-  async getByUserId(userId: UUID): Promise<NotificationSetting[]> {
+  async getByUserId(
+    userId: UUID,
+    page: number = 1,
+    perPage: number = 10,
+  ): Promise<NotificationSetting[]> {
+    // 1. Fetch settings with left join on method + trigger
     const dbSettings = await this._client
-      .selectFrom('public_users.user_notification_settings')
-      .where('userId', '=', userId.attributes.value)
-      .selectAll()
+      .selectFrom('public_users.user_notification_settings as s')
+      .leftJoin('public_users.notification_methods as m', 'm.id', 's.methodId')
+      .leftJoin('public_users.notification_triggers as t', 't.id', 's.triggerId')
+      .where('s.userId', '=', userId.attributes.value)
+      .select([
+        's.id',
+        's.userId',
+        's.methodId',
+        's.triggerId',
+        's.enabled',
+        's.createdAt',
+        's.updatedAt',
+        's.createdBy',
+        's.updatedBy',
+        'm.id as method_id',
+        'm.name as method_name',
+        't.id as trigger_id',
+        't.name as trigger_name',
+      ])
+      .offset((page - 1) * perPage)
+      .limit(perPage)
       .execute();
 
     if (dbSettings.length > 0) {
-      return dbSettings.map(reconstructNotificationSetting);
+      return dbSettings.map(row =>
+        reconstructNotificationSetting({
+          ...row,
+          method: row.method_id ? { id: row.method_id, name: row.method_name } : undefined,
+          trigger: row.trigger_id ? { id: row.trigger_id, name: row.trigger_name } : undefined,
+        }),
+      );
     }
 
     // No settings → check user
@@ -58,12 +98,12 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       this._client
         .selectFrom('public_users.notification_methods')
         .where('name', '=', 'email')
-        .select('id')
+        .select(['id', 'name'])
         .executeTakeFirst(),
       this._client
         .selectFrom('public_users.notification_triggers')
         .where('name', '=', 'user_action')
-        .select('id')
+        .select(['id', 'name'])
         .executeTakeFirst(),
     ]);
 
@@ -90,7 +130,14 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return [reconstructNotificationSetting(inserted)];
+    // 5. Hydrate inserted with method + trigger for reconstruction
+    return [
+      reconstructNotificationSetting({
+        ...inserted,
+        method: { id: emailMethod.id, name: emailMethod.name },
+        trigger: { id: userActionTrigger.id, name: userActionTrigger.name },
+      }),
+    ];
   }
 
   async save(setting: NotificationSetting): Promise<NotificationSetting> {
