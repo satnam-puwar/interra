@@ -271,6 +271,32 @@ export class UserService implements IUserService {
     return saved;
   }
 
+  async deleteUserAccount(
+    userId: UUID,
+    accessToken?: string,
+    refreshToken?: string,
+  ): Promise<void> {
+    const user = await this.userRepo.getById(userId);
+    if (!user) {
+      // Idempotent: silently return if already deleted
+      return;
+    }
+
+    // Delete user record first (cascade / FKs handled at DB layer). Could be swapped for soft-delete later.
+    await this.userRepo.deleteById(userId);
+
+    const revocations: Promise<unknown>[] = [];
+    if (typeof accessToken === 'string' && accessToken.length > 0) {
+      revocations.push(this.tokenStore.revokeAccessToken(accessToken));
+    }
+    if (typeof refreshToken === 'string' && refreshToken.length > 0) {
+      revocations.push(this.tokenStore.revokeRefreshToken(refreshToken));
+    }
+    if (revocations.length > 0) {
+      await Promise.allSettled(revocations);
+    }
+  }
+
   async generateTokens(user: User): Promise<Tokens> {
     const payload: TokenPayload = {
       userId: user.id.attributes.value, // Use UUID value for token payload

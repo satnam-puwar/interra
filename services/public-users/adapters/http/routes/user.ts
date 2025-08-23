@@ -33,6 +33,8 @@ const verifyEmailBodySchema = Type.Object({
   otp: Type.String(),
 });
 
+// Delete profile endpoint intentionally takes no request body per API contract
+
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done) => {
   const { userService } = fastify.diContainer;
 
@@ -97,6 +99,34 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
       }
     },
   );
+
+  // DELETE /profile
+  fastify.delete('/profile', {
+    schema: {
+      description: 'Permanently delete the authenticated user account. Idempotent.',
+      summary: 'Delete authenticated user account',
+      tags: ['User'],
+      response: {
+        204: Type.Null(),
+        401: Type.Object({ message: Type.String() }),
+      },
+    },
+    async handler(request, reply) {
+      try {
+        const authHeader = request.headers.authorization ?? '';
+        const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+        if (!accessToken) return reply.code(401).send({ message: 'Unauthorized' });
+
+        const payload = await userService.verifyAccessToken(accessToken);
+        await userService.deleteUserAccount(new UUID(payload.userId), accessToken);
+
+        return reply.code(204).send();
+      } catch (error) {
+        request.log.error({ err: error }, 'Error deleting user account');
+        throw error;
+      }
+    },
+  });
 
   fastify.put<{ Body: UpdateUserPayload }>(
     '/profile',

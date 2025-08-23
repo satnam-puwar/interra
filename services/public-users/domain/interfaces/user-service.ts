@@ -72,4 +72,10 @@ export interface IUserService {
    * Confirm an email change using a signed token (from verification link).
    */
   confirmEmailChangeWithToken(token: string): Promise<User>;
+
+  /**
+   * Permanently deletes the user account identified by userId. Should be idempotent.
+   * Implementations may ignore missing users. Tokens (if provided) can be revoked.
+   */
+  deleteUserAccount(userId: UUID, accessToken?: string, refreshToken?: string): Promise<void>;
 }

@@ -31,6 +31,7 @@ describe('userProfileManagementRoutes', () => {
       initiateEmailChange: vi.fn().mockResolvedValue(undefined),
       confirmEmailChange: vi.fn().mockResolvedValue(undefined),
       confirmEmailChangeWithToken: vi.fn().mockResolvedValue(mockUser),
+      deleteUserAccount: vi.fn().mockResolvedValue(undefined),
     } as any;
 
     // attach a fake diContainer used by the route
@@ -133,5 +134,15 @@ describe('userProfileManagementRoutes', () => {
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
     expect(body.attributes.email).toBe('test@example.com');
+  });
+
+  it('DELETE /user/profile succeeds (204)', async () => {
+    const res = await fastify.inject({
+      method: 'DELETE',
+      url: '/user/profile',
+      headers: { Authorization: 'Bearer token' },
+    });
+    expect(res.statusCode).toBe(204);
+    expect(res.payload).toBe('');
   });
 });
