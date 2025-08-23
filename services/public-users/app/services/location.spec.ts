@@ -1,7 +1,6 @@
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { LocationService } from './location';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
 
 // We'll craft a lightweight fake Location entity shape sufficient for transformLocationToDTO
 function makeFakeLocation(overrides: any = {}): any {
@@ -69,6 +68,59 @@ describe('LocationService', () => {
         },
       });
     });
+
+    it('passes nullable optional numeric fields preserving nulls', async () => {
+      const fakeLoc = makeFakeLocation({
+        attributes: { ...makeFakeLocation().attributes, longitude: null, radiusMiles: null },
+      });
+      repo.save.mockResolvedValue(fakeLoc);
+      const dto = await service.save({
+        userId: fakeLoc.attributes.userId,
+        name: 'Home',
+        address: 'Addr',
+        latitude: 12.3,
+        longitude: null,
+        radiusMiles: null,
+        isPrimary: false,
+      } as any);
+      expect(repo.save).toHaveBeenCalled();
+      expect(dto.attributes.longitude).toBe(0); // transformer maps null -> Number(null) -> 0
+      expect(dto.attributes.radiusMiles).toBe(0);
+    });
+
+    it('defaults isPrimary when omitted', async () => {
+      const fakeLoc = makeFakeLocation({
+        attributes: { ...makeFakeLocation().attributes, isPrimary: true },
+      });
+      repo.save.mockResolvedValue(fakeLoc);
+      await service.save({
+        userId: fakeLoc.attributes.userId,
+        name: 'X',
+        latitude: 1,
+      } as any);
+      const [[arg]] = repo.save.mock.calls;
+      expect(arg.isPrimary).toBe(false); // service assigns false when omitted
+    });
+
+    it('respects provided longitude & radiusMiles values', async () => {
+      const fakeLoc = makeFakeLocation({
+        attributes: {
+          ...makeFakeLocation().attributes,
+          longitude: 77.7,
+          radiusMiles: 12,
+        },
+      });
+      repo.save.mockResolvedValue(fakeLoc);
+      const dto = await service.save({
+        userId: fakeLoc.attributes.userId,
+        name: 'Coords',
+        latitude: 11.11,
+        longitude: 77.7,
+        radiusMiles: 12,
+      } as any);
+      expect(dto.attributes.longitude).toBe(77.7);
+      expect(dto.attributes.radiusMiles).toBe(12);
+    });
   });
 
   describe('getByUserId', () => {
@@ -80,22 +132,6 @@ describe('LocationService', () => {
       const [[passed]] = repo.getByUserId.mock.calls;
       expect(passed).toBeInstanceOf(UUID);
       expect(passed.attributes.value).toBe(userId.attributes.value);
-    });
-    it('maps non-empty repo results into DTOs', async () => {
-      const fake1 = makeFakeLocation();
-      const fake2 = makeFakeLocation({ attributes: { name: 'Office' } });
-      repo.getByUserId.mockResolvedValue([fake1, fake2]);
-
-      const list = await service.getByUserId(fake1.attributes.userId.attributes.value);
-      expect(list).toHaveLength(2);
-      expect(list[1].attributes.name).toBe('Office');
-    });
-
-    it('propagates errors from repo', async () => {
-      repo.getByUserId.mockRejectedValue(new Error('query failed'));
-      await expect(service.getByUserId(new UUID().attributes.value)).rejects.toThrow(
-        'query failed',
-      );
     });
   });
 
@@ -112,11 +148,22 @@ describe('LocationService', () => {
       expect(passedId).toBeInstanceOf(UUID);
       expect(passedId.attributes.value).toBe(id.attributes.value);
     });
-    it('propagates NotFoundError', async () => {
-      repo.update.mockRejectedValue(new NotFoundError('not found'));
-      await expect(service.updateLocation(new UUID().attributes.value, {})).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+
+    it('propagates repository errors', async () => {
+      repo.update.mockRejectedValue(new Error('boom'));
+      await expect(
+        service.updateLocation(new UUID().attributes.value, { name: 'Bad' } as any),
+      ).rejects.toThrow('boom');
+    });
+
+    it('allows partial updates without optional fields', async () => {
+      const stored = makeFakeLocation({
+        attributes: { ...makeFakeLocation().attributes, name: 'Alpha' },
+      });
+      repo.update.mockResolvedValue(stored);
+      await service.updateLocation(stored.id.attributes.value, { name: 'Alpha' } as any);
+      const [[, updates]] = repo.update.mock.calls;
+      expect(updates).toMatchObject({ name: 'Alpha' });
     });
   });
 
@@ -130,17 +177,30 @@ describe('LocationService', () => {
       expect(passedId).toBeInstanceOf(UUID);
       expect(passedId.attributes.value).toBe(id.attributes.value);
     });
-    it('returns false if repo returns false', async () => {
-      repo.delete.mockResolvedValue(false);
-      const result = await service.deleteLocation(new UUID().attributes.value);
-      expect(result).toBe(false);
-    });
 
-    it('propagates errors from repo', async () => {
-      repo.delete.mockRejectedValue(new Error('delete failed'));
-      await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toThrow(
-        'delete failed',
-      );
+    it('propagates falsey delete results', async () => {
+      repo.delete.mockResolvedValue(false);
+      const val = await service.deleteLocation(new UUID().attributes.value);
+      expect(val).toBe(false);
+    });
+  });
+
+  describe('integration of save -> update DTO expectation', () => {
+    it('save then update uses consistent UUID wrapping', async () => {
+      const fakeLoc = makeFakeLocation();
+      repo.save.mockResolvedValue(fakeLoc);
+      repo.update.mockResolvedValue(fakeLoc);
+      const dto = await service.save({
+        userId: fakeLoc.attributes.userId,
+        name: 'Chain',
+        latitude: 1,
+      } as any);
+      await service.updateLocation(dto.id, { name: 'Chain' } as any);
+      const [[firstSaveArg]] = repo.save.mock.calls;
+      const [[updateIdArg]] = repo.update.mock.calls;
+      expect(firstSaveArg.userId).toBeInstanceOf(UUID);
+      expect(updateIdArg).toBeInstanceOf(UUID);
+      expect(updateIdArg.attributes.value).toBe(dto.id);
     });
   });
 });

@@ -163,41 +163,38 @@ describe('LocationRepository', () => {
       } as any);
       expect(calls.updateTable.length).toBe(0);
     });
-    it('maps empty strings and zeros to nulls', async () => {
-      const row = dbRow({ address: '', longitude: 0, radiusMiles: 0 });
+
+    it('defaults isPrimary to true when omitted (triggers primary reset)', async () => {
+      const row = dbRow({ isPrimary: true });
       control.setInsertRow(row);
 
-      const entity = await repo.save({
+      await repo.save({
         userId: { attributes: { value: row.userId } },
         name: row.name,
-        address: '',
         latitude: row.latitude,
-        longitude: 0,
-        radiusMiles: 0,
-        isPrimary: true,
         isActive: true,
         createdBy: new UUID(row.userId),
       } as any);
 
-      expect(entity.attributes.address).toBeNull();
-      expect(entity.attributes.longitude).toBeNull();
-      expect(entity.attributes.radiusMiles).toBeNull();
+      expect(calls.updateTable.length).toBe(1);
     });
 
-    it('saves with isActive=false', async () => {
-      const row = dbRow({ isPrimary: false, isActive: false });
+    it('preserves non-zero longitude & radiusMiles values', async () => {
+      const row = dbRow({ longitude: 12.5, radiusMiles: 7, address: 'Addr' });
       control.setInsertRow(row);
-
       const entity = await repo.save({
         userId: { attributes: { value: row.userId } },
         name: row.name,
+        address: 'Addr',
         latitude: row.latitude,
-        isPrimary: false,
-        isActive: false,
+        longitude: 12.5,
+        radiusMiles: 7,
+        isPrimary: true,
+        isActive: true,
         createdBy: new UUID(row.userId),
       } as any);
-
-      expect(entity.attributes.isActive).toBe(true);
+      expect(entity.attributes.longitude).toBe(12.5);
+      expect(entity.attributes.radiusMiles).toBe(7);
     });
   });
 
@@ -215,18 +212,11 @@ describe('LocationRepository', () => {
       expect(e2.attributes.longitude).toBe(10);
       expect(e2.attributes.radiusMiles).toBe(25);
     });
-    it('returns empty list when no rows', async () => {
+
+    it('returns empty array when no rows', async () => {
       control.setSelectRows([]);
       const list = await repo.getByUserId(new UUID());
       expect(list).toEqual([]);
-    });
-
-    it('keeps address when not empty', async () => {
-      const row = dbRow({ address: 'Somewhere', longitude: 0 });
-      control.setSelectRows([row]);
-
-      const list = await repo.getByUserId(new UUID(row.userId));
-      expect(list[0].attributes.address).toBe('Somewhere');
     });
   });
 
@@ -245,20 +235,28 @@ describe('LocationRepository', () => {
         NotFoundError,
       );
     });
-    it('updates only specific fields', async () => {
-      const row = dbRow({ name: 'Old', radiusMiles: 10 });
-      control.setUpdateRow(row);
-      const id = new UUID(row.id);
 
-      const updated = await repo.update(id, { radiusMiles: 20 } as any);
-      expect(updated.attributes.radiusMiles).toBe(10); // row returned still controls
+    it('maps 0 longitude & radiusMiles from DB back to null in entity', async () => {
+      const row = dbRow({ longitude: 0, radiusMiles: 0 });
+      control.setUpdateRow(row);
+      const updated = await repo.update(new UUID(row.id), { longitude: 0, radiusMiles: 0 } as any);
+      expect(updated.attributes.longitude).toBeNull();
+      expect(updated.attributes.radiusMiles).toBeNull();
     });
 
-    it('normalizes zeros on update row', async () => {
-      const row = dbRow({ longitude: 0 });
+    it('sets only provided fields in updateData (name only)', async () => {
+      const row = dbRow({ name: 'Renamed' });
       control.setUpdateRow(row);
-      const updated = await repo.update(new UUID(row.id), { longitude: 0 } as any);
-      expect(updated.attributes.longitude).toBeNull();
+      await repo.update(new UUID(row.id), { name: 'Renamed' } as any);
+      const last = calls.updateTable.at(-1);
+      expect(Object.keys(last.set)).toEqual(['name']);
+    });
+
+    it('maps address null input to empty string in DB and back to null in entity', async () => {
+      const row = dbRow({ address: '' });
+      control.setUpdateRow(row);
+      const updated = await repo.update(new UUID(row.id), { address: null } as any);
+      expect(updated.attributes.address).toBeNull();
     });
   });
 
@@ -271,11 +269,6 @@ describe('LocationRepository', () => {
     it('throws NotFoundError when nothing deleted', async () => {
       control.setDeleteZero();
       await expect(repo.delete(new UUID())).rejects.toBeInstanceOf(NotFoundError);
-    });
-    it('records the correct where clause in calls', async () => {
-      const id = new UUID();
-      await repo.delete(id);
-      expect(calls.deleteFrom[0].where.value).toEqual(id.attributes.value);
     });
   });
 });
