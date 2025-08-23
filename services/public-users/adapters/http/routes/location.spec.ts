@@ -27,7 +27,7 @@ interface DeleteChain {
   where: (...args: any[]) => { executeTakeFirst: () => Promise<any> };
 }
 
-function makeKyselyMock(overrides: Partial<any> = {}) {
+function makeKyselyMock(overrides: Partial<any> = {}): any {
   const calls: Record<string, any[]> = {
     updateTable: [],
     insertInto: [],
@@ -37,7 +37,7 @@ function makeKyselyMock(overrides: Partial<any> = {}) {
 
   // state placeholders we can tweak per test
   let insertResult: any = overrides.insertResult;
-  let selectResult: any[] = overrides.selectResult || [];
+  let selectResult: any[] = overrides.selectResult ?? [];
   let updateResult: any = overrides.updateResult;
   let updateError: Error | undefined = overrides.updateError;
   let updateNotFound = overrides.updateNotFound === true;
@@ -63,9 +63,9 @@ function makeKyselyMock(overrides: Partial<any> = {}) {
                 execute: vi.fn().mockResolvedValue(undefined),
                 returningAll: vi.fn().mockReturnValue({
                   executeTakeFirstOrThrow: vi.fn().mockImplementation(async () => {
-                    if (updateError) throw updateError;
-                    if (updateNotFound) throw new Error('no result');
-                    return updateResult;
+                    if (updateError) return Promise.reject(updateError);
+                    if (updateNotFound) return Promise.reject(new Error('no result'));
+                    return Promise.resolve(updateResult);
                   }),
                 }),
               };
@@ -83,7 +83,7 @@ function makeKyselyMock(overrides: Partial<any> = {}) {
         returningAll: function () {
           return this;
         },
-        executeTakeFirstOrThrow: async () => insertResult,
+        executeTakeFirstOrThrow: () => insertResult,
       } as InsertChain;
     }),
     selectFrom: vi.fn().mockImplementation((table: string) => {
@@ -91,7 +91,7 @@ function makeKyselyMock(overrides: Partial<any> = {}) {
       return {
         where: () => ({
           selectAll: () => ({
-            execute: async () => selectResult,
+            execute: async () => Promise.resolve(selectResult),
           }),
         }),
       } as SelectChain;
@@ -100,7 +100,7 @@ function makeKyselyMock(overrides: Partial<any> = {}) {
       calls.deleteFrom.push([table]);
       return {
         where: () => ({
-          executeTakeFirst: async () => deleteResult,
+          executeTakeFirst: async () => Promise.resolve(deleteResult),
         }),
       } as DeleteChain;
     }),
@@ -109,7 +109,7 @@ function makeKyselyMock(overrides: Partial<any> = {}) {
   return mock;
 }
 
-function baseRow(overrides: Partial<any> = {}) {
+function baseRow(overrides: Partial<any> = {}): any {
   // Use structurally valid UUIDs (v4 w/ proper variant) so the UUID value object accepts them
   return {
     id: '11111111-1111-4111-8111-111111111111',

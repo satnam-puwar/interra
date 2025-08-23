@@ -3,7 +3,7 @@ import { LocationService } from './location';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // We'll craft a lightweight fake Location entity shape sufficient for transformLocationToDTO
-function makeFakeLocation(overrides: any = {}) {
+function makeFakeLocation(overrides: any = {}): any {
   const userId = new UUID();
   const id = new UUID();
   const base = {
@@ -56,7 +56,7 @@ describe('LocationService', () => {
       } as any);
 
       expect(repo.save).toHaveBeenCalledTimes(1);
-      const arg = repo.save.mock.calls[0][0];
+      const [[arg]] = repo.save.mock.calls;
       expect(arg.userId.attributes.value).toBe(userIdVO.attributes.value); // UUID wrapped again
       expect(dto).toMatchObject({
         id: fakeLoc.id.attributes.value,
@@ -76,7 +76,7 @@ describe('LocationService', () => {
       repo.getByUserId.mockResolvedValue([]);
       await service.getByUserId(userId.attributes.value);
       expect(repo.getByUserId).toHaveBeenCalled();
-      const passed = repo.getByUserId.mock.calls[0][0];
+      const [[passed]] = repo.getByUserId.mock.calls;
       expect(passed).toBeInstanceOf(UUID);
       expect(passed.attributes.value).toBe(userId.attributes.value);
     });
@@ -91,7 +91,7 @@ describe('LocationService', () => {
       const id = new UUID();
       await service.updateLocation(id.attributes.value, { name: 'Office' } as any);
       expect(repo.update).toHaveBeenCalled();
-      const passedId = repo.update.mock.calls[0][0];
+      const [[passedId]] = repo.update.mock.calls;
       expect(passedId).toBeInstanceOf(UUID);
       expect(passedId.attributes.value).toBe(id.attributes.value);
     });
@@ -103,7 +103,7 @@ describe('LocationService', () => {
       const id = new UUID();
       const result = await service.deleteLocation(id.attributes.value);
       expect(result).toBe(true);
-      const passedId = repo.delete.mock.calls[0][0];
+      const [[passedId]] = repo.delete.mock.calls;
       expect(passedId).toBeInstanceOf(UUID);
       expect(passedId.attributes.value).toBe(id.attributes.value);
     });

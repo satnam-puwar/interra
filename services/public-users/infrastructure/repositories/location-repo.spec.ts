@@ -7,7 +7,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 const now = new Date();
 
 // Factory to build a fake Kysely chain object
-function createRepoWithFakes() {
+function createRepoWithFakes(): any {
   const calls: any = {
     updateTable: [],
     insertInto: [],
@@ -35,9 +35,9 @@ function createRepoWithFakes() {
         where(column: string, _op: string, value: any) {
           calls.updateTable.push({ table, set: chain._set, where: { column, value } });
           return {
-            execute: async () => undefined,
+            execute: () => undefined,
             returningAll: () => ({
-              executeTakeFirstOrThrow: async () => {
+              executeTakeFirstOrThrow: (): any => {
                 if (updateShouldThrowNoResult) throw new Error('no result');
                 return updateRow;
               },
@@ -47,21 +47,21 @@ function createRepoWithFakes() {
       };
       return chain;
     },
-    insertInto: (table: string) => ({
-      values(v: any) {
+    insertInto: (table: string): any => ({
+      values(v: any): any {
         calls.insertInto.push({ table, values: v });
         return {
           returningAll: () => ({
-            executeTakeFirstOrThrow: async () => insertRow,
+            executeTakeFirstOrThrow: () => insertRow,
           }),
         };
       },
     }),
-    selectFrom: (table: string) => ({
-      where(column: string, _op: string, value: any) {
+    selectFrom: (table: string): any => ({
+      where(column: string, _op: string, value: any): any {
         return {
           selectAll: () => ({
-            execute: async () => {
+            execute: (): any => {
               calls.selectFrom.push({ table, where: { column, value } });
               return selectRows;
             },
@@ -69,11 +69,11 @@ function createRepoWithFakes() {
         };
       },
     }),
-    deleteFrom: (table: string) => ({
-      where(column: string, _op: string, value: any) {
+    deleteFrom: (table: string): any => ({
+      where(column: string, _op: string, value: any): any {
         calls.deleteFrom.push({ table, where: { column, value } });
         return {
-          executeTakeFirst: async () => (deleteZero ? null : deleteResult),
+          executeTakeFirst: () => (deleteZero ? null : deleteResult),
         };
       },
     }),
@@ -94,7 +94,7 @@ function createRepoWithFakes() {
   };
 }
 
-function dbRow(overrides: Partial<any> = {}) {
+function dbRow(overrides: Partial<any> = {}): any {
   return {
     id: new UUID().attributes.value,
     userId: new UUID().attributes.value,
@@ -114,12 +114,9 @@ describe('LocationRepository', () => {
   let repo: LocationRepository;
   let control: any;
   let calls: any;
-
   beforeEach(() => {
     const setup = createRepoWithFakes();
-    repo = setup.repository;
-    control = setup.control;
-    calls = setup.calls;
+    ({ repository: repo, control, calls } = setup);
   });
 
   describe('save', () => {
