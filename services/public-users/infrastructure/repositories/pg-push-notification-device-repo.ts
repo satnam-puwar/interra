@@ -10,34 +10,58 @@ export function reconstructPushNotificationDevice(data: any): PushNotificationDe
     throw new Error('Invalid PushNotificationDevice data from database');
   }
 
-  const userId = data.userId ?? data.user_id;
-  const settingId = data.settingId ?? data.setting_id;
-  const deviceId = data.deviceId ?? data.device_id;
-  const platform = data.platform ?? data.platform ?? 'unknown'; // Default to 'unknown' if not provided
+  const idRaw = data.id;
+  const userIdRaw = data.userId ?? data.user_id;
+  const settingIdRaw = data.settingId ?? data.setting_id;
+  const deviceIdRaw = data.deviceId ?? data.device_id;
+  const platform = data.platform ?? 'unknown';
   const enabled = data.enabled ?? true;
-  const registeredAt = data.registeredAt ?? data.registered_at;
-  const createdAt = data.createdAt ?? data.created_at;
-  const updatedAt = data.updatedAt ?? data.updated_at;
+  const registeredAtRaw = data.registeredAt ?? data.registered_at;
+  const createdAtRaw = data.createdAt ?? data.created_at;
+  const updatedAtRaw = data.updatedAt ?? data.updated_at;
+  const createdByRaw = data.createdBy ?? data.created_by;
+  const updatedByRaw = data.updatedBy ?? data.updated_by;
 
-  if (userId === undefined || settingId === undefined || deviceId === undefined) {
-    throw new Error('Missing required fields (userId, settingId, deviceId)');
+  if (!Boolean(idRaw) || !Boolean(userIdRaw) || !Boolean(settingIdRaw) || !Boolean(deviceIdRaw)) {
+    throw new Error('Missing required fields (id, userId, settingId, deviceId)');
+  }
+  if (
+    !Boolean(createdAtRaw) ||
+    !Boolean(updatedAtRaw) ||
+    !Boolean(registeredAtRaw) ||
+    !Boolean(createdByRaw) ||
+    !Boolean(updatedByRaw)
+  ) {
+    throw new Error(
+      'Missing audit fields (createdAt, updatedAt, registeredAt, createdBy, updatedBy)',
+    );
+  }
+  const registeredAt = new Date(registeredAtRaw);
+  const createdAt = new Date(createdAtRaw);
+  const updatedAt = new Date(updatedAtRaw);
+  if (
+    Number.isNaN(registeredAt.getTime()) ||
+    Number.isNaN(createdAt.getTime()) ||
+    Number.isNaN(updatedAt.getTime())
+  ) {
+    throw new Error('Invalid date values in push_notification_devices row');
   }
 
   return new PushNotificationDevice(
     {
-      userId: new UUID(userId),
-      settingId: new UUID(settingId),
-      deviceId,
+      userId: new UUID(userIdRaw),
+      settingId: new UUID(settingIdRaw),
+      deviceId: deviceIdRaw,
       platform,
       enabled,
-      registeredAt: new Date(registeredAt),
+      registeredAt,
     },
     {
-      id: new UUID(data.id),
-      createdAt: createdAt !== undefined && createdAt !== null ? new Date(createdAt) : new Date(),
-      updatedAt: updatedAt !== undefined && updatedAt !== null ? new Date(updatedAt) : new Date(),
-      createdBy: new UUID(data.created_by ?? data.createdBy),
-      updatedBy: new UUID(data.updated_by ?? data.updatedBy),
+      id: new UUID(idRaw),
+      createdAt,
+      updatedAt,
+      createdBy: new UUID(createdByRaw),
+      updatedBy: new UUID(updatedByRaw),
     },
   );
 }

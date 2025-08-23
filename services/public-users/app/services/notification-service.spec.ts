@@ -13,7 +13,7 @@ const { mockSendNotification, mockSendMulticastNotification, mockGetInstance } =
   return { mockSendNotification, mockSendMulticastNotification, mockGetInstance };
 });
 
-vi.mock('@infrastructure/push-notification/firebase-fcm.service', () => ({
+vi.mock('../../infrastructure/push-notification/firebase-fcm.service', () => ({
   FirebaseFCMService: {
     getInstance: mockGetInstance,
   },

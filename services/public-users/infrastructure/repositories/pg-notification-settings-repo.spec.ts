@@ -29,6 +29,7 @@ interface MockQueryBuilder {
   execute: MockedFunction<any>;
   deleteFrom: MockedFunction<any>;
   leftJoin?: MockedFunction<any>;
+  innerJoin: MockedFunction<any>;
   onConflict?: MockedFunction<any>;
   offset: MockedFunction<any>;
   limit: MockedFunction<any>;
@@ -94,6 +95,7 @@ describe('PgNotificationSettingsRepository', () => {
       execute: vi.fn(),
       deleteFrom: vi.fn().mockReturnThis(),
       leftJoin: vi.fn().mockReturnThis(),
+      innerJoin: vi.fn().mockReturnThis(),
       onConflict: vi.fn().mockReturnThis(),
     };
 
@@ -102,8 +104,13 @@ describe('PgNotificationSettingsRepository', () => {
       selectFrom: vi.fn(() => mockQueryBuilder),
       updateTable: vi.fn(() => mockQueryBuilder),
       deleteFrom: vi.fn(() => mockQueryBuilder),
+      transaction: vi.fn().mockReturnValue({
+        execute: (cb: any) => {
+          // Pass the same query builder back to simulate a trx
+          return cb(mockQueryBuilder);
+        },
+      }),
     } as any;
-
     repo = new PgNotificationSettingsRepository(mockDb);
   });
 
@@ -306,10 +313,40 @@ describe('PgNotificationSettingsRepository', () => {
     });
 
     it('should update an existing setting using onConflict', async () => {
-      // Simulate that the setting already exists by how onConflict behaves
-      const updatedDbRow = { ...mockSettingDbRow, enabled: false, updatedAt: new Date() };
-      mockQueryBuilder.executeTakeFirstOrThrow.mockResolvedValue(updatedDbRow);
+      // Capture the `onConflict` argument
+      let onConflictUpdateArg: any;
+      const mockDoUpdateSet = vi.fn(updateArg => {
+        onConflictUpdateArg = updateArg;
+        return mockQueryBuilder;
+      });
+      const mockExecuteTakeFirstOrThrow = vi.fn();
+      const mockReturningAll = vi.fn().mockReturnValue({
+        executeTakeFirstOrThrow: mockExecuteTakeFirstOrThrow,
+      });
+      const mockOc = {
+        column: vi.fn(() => ({ doUpdateSet: mockDoUpdateSet })),
+      };
 
+      const mockOnConflict = vi.fn(cb => {
+        cb(mockOc);
+        return {
+          returningAll: mockReturningAll,
+          doUpdateSet: mockDoUpdateSet,
+        };
+      });
+
+      mockDb.insertInto = vi.fn().mockReturnValue({
+        values: vi.fn().mockReturnThis(),
+        onConflict: mockOnConflict,
+        returningAll: mockReturningAll,
+        executeTakeFirstOrThrow: vi.fn().mockResolvedValue({
+          ...mockSettingDbRow,
+          enabled: false,
+          updatedAt: new Date(),
+        }),
+      });
+      const updatedDbRow = { ...mockSettingDbRow, enabled: false, updatedAt: new Date() };
+      mockExecuteTakeFirstOrThrow.mockResolvedValue(updatedDbRow);
       const updatedSetting = new NotificationSetting(
         { ...mockSetting.attributes, enabled: false },
         {
@@ -324,13 +361,15 @@ describe('PgNotificationSettingsRepository', () => {
       const result = await repo.save(updatedSetting);
 
       expect(result.enabled).toBe(false);
-      expect(mockQueryBuilder.onConflict).toHaveBeenCalledWith(expect.any(Function));
-      // Further assertions can be added here to verify the `doUpdateSet` part of onConflict
-      // For example, if your mockQueryBuilder could capture the arguments passed to doUpdateSet
-      // expect(mockQueryBuilder.doUpdateSet).toHaveBeenCalledWith(expect.objectContaining({
-      //   enabled: false,
-      //   updatedBy: mockUuid.attributes.value,
-      // }));
+      expect(mockOnConflict).toHaveBeenCalledWith(expect.any(Function));
+
+      // Assert the upsert update payload (enabled/updatedBy) to fully validate save()
+      expect(onConflictUpdateArg).toEqual(
+        expect.objectContaining({
+          enabled: false,
+          updatedBy: mockUuid.attributes.value,
+        }),
+      );
     });
   });
 
@@ -351,6 +390,7 @@ describe('PgNotificationSettingsRepository', () => {
         set: vi.fn().mockReturnThis(),
         deleteFrom: vi.fn().mockReturnThis(),
         execute: vi.fn(),
+        innerJoin: vi.fn().mockReturnThis(),
         offset: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(),
         executeTakeFirstOrThrow: vi.fn(),

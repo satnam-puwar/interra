@@ -158,18 +158,31 @@ describe('notificationSettingsRoutes', () => {
   });
 
   it('PUT /settings/notifications/push/:deviceId should enable device', async () => {
-    pushNotificationDeviceService.enableDevice(
-      new UUID('550e8400-e29b-41d4-a716-446655440001'),
-      'device-456',
+    const device = new PushNotificationDevice(
+      {
+        userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+        settingId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+        deviceId: 'device-456',
+        platform: 'web',
+        enabled: true,
+        registeredAt: new Date(),
+      },
+      {
+        id: new UUID(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+        updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      },
     );
-
+    pushNotificationDeviceService.enableDevice.mockResolvedValue(device);
     const res = await fastify.inject({
       method: 'PUT',
       url: '/settings/notifications/push/device-456',
       payload: { enabled: true },
     });
-
-    expect(res.statusCode).toBe(500);
-    // expect(res.json().device.deviceId).toBe('device-456');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().device.deviceId).toBe('device-456');
+    expect(pushNotificationDeviceService.enableDevice).toHaveBeenCalledTimes(1);
   });
 });

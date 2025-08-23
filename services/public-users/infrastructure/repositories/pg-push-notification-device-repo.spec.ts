@@ -102,40 +102,73 @@ describe('PgPushNotificationDevicesRepository', () => {
   });
 
   describe('reconstructPushNotificationDevice', () => {
-    it('throws an error for invalid data', () => {
-      // Change `(repo as any).reconstructPushNotificationDevice` to a direct call
+    it('throws an error for completely invalid data', () => {
       expect(() => reconstructPushNotificationDevice({})).toThrow(
-        'Missing required fields (userId, settingId, deviceId)',
+        'Missing required fields (id, userId, settingId, deviceId)',
       );
     });
 
-    it('uses "unknown" as a default platform if not provided', () => {
-      const mockRowWithoutPlatform = {
-        ...mockRow,
-        platform: undefined,
-      };
-      // Change to a direct call
-      const result = reconstructPushNotificationDevice(mockRowWithoutPlatform);
+    it('throws an error if audit fields are missing', () => {
+      const rowMissingAudit = { ...mockRow, createdAt: undefined, created_at: undefined };
+      expect(() => reconstructPushNotificationDevice(rowMissingAudit)).toThrow(
+        'Missing audit fields (createdAt, updatedAt, registeredAt, createdBy, updatedBy)',
+      );
+    });
+
+    it('uses "unknown" as default platform if not provided', () => {
+      const rowWithoutPlatform = { ...mockRow, platform: undefined };
+      const result = reconstructPushNotificationDevice(rowWithoutPlatform);
       expect(result.attributes.platform).toBe('unknown');
     });
 
-    it('correctly maps snake_case to camelCase fields', () => {
-      const mockRowSnakeCase = {
-        id: '550e8400-e29b-41d4-a716-446655440002',
-        userId: '550e8400-e29b-41d4-a716-446655440000',
-        settingId: '550e8400-e29b-41d4-a716-446655440001',
+    it('correctly maps camelCase fields', () => {
+      const rowCamelCase = {
+        id: '9d8f5715-2e7c-4e64-8e34-35f510c12e55',
+        userId: '9d8f5715-2e7c-4e64-8e34-35f510c12e66',
+        settingId: '9d8f5715-2e7c-4e64-8e34-35f510c12e77',
         deviceId: 'device-abc-123',
+        platform: 'ios',
+        enabled: true,
         registeredAt: '2025-08-21T10:00:00.000Z',
         createdAt: '2025-08-21T10:00:00.000Z',
         updatedAt: '2025-08-21T10:00:00.000Z',
         createdBy: '550e8400-e29b-41d4-a716-446655440001',
         updatedBy: '550e8400-e29b-41d4-a716-446655440001',
       };
-      const result = reconstructPushNotificationDevice(mockRowSnakeCase);
+      const result = reconstructPushNotificationDevice(rowCamelCase);
+      expect(result.attributes.userId.attributes.value).toBe(rowCamelCase.userId);
+      expect(result.attributes.settingId.attributes.value).toBe(rowCamelCase.settingId);
+      expect(result.attributes.deviceId).toBe(rowCamelCase.deviceId);
+      expect(result.attributes.platform).toBe(rowCamelCase.platform);
+    });
 
-      expect(result.attributes.userId.attributes.value).toBe(mockRowSnakeCase.userId);
-      expect(result.attributes.settingId.attributes.value).toBe(mockRowSnakeCase.settingId);
-      expect(result.attributes.deviceId).toBe(mockRowSnakeCase.deviceId);
+    it('correctly maps snake_case fields', () => {
+      const rowSnakeCase = {
+        id: '550e8400-e29b-41d4-a716-446655440010',
+        user_id: '550e8400-e29b-41d4-a716-446655440011',
+        setting_id: '550e8400-e29b-41d4-a716-446655440012',
+        device_id: 'device-snake-456',
+        registered_at: '2025-08-21T10:00:00.000Z',
+        created_at: '2025-08-21T10:00:00.000Z',
+        updated_at: '2025-08-21T10:00:00.000Z',
+        created_by: '550e8400-e29b-41d4-a716-446655440013',
+        updated_by: '550e8400-e29b-41d4-a716-446655440014',
+        enabled: false,
+      };
+
+      const result = reconstructPushNotificationDevice(rowSnakeCase);
+
+      expect(result.attributes.userId.attributes.value).toBe(rowSnakeCase.user_id);
+      expect(result.attributes.settingId.attributes.value).toBe(rowSnakeCase.setting_id);
+      expect(result.attributes.deviceId).toBe(rowSnakeCase.device_id);
+      expect(result.attributes.enabled).toBe(false);
+    });
+
+    it('throws an error if date fields are invalid', () => {
+      const rowWithInvalidDates = { ...mockRow, registeredAt: 'invalid-date' };
+      expect(() => reconstructPushNotificationDevice(rowWithInvalidDates)).toThrow(
+        'Invalid date values in push_notification_devices row',
+      );
     });
   });
 

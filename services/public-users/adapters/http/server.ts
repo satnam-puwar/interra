@@ -47,10 +47,12 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(externalAuthRoutes, { prefix: '/auth' });
   fastify.register(policiesRoutes, { prefix: '/policies' });
 
-  // Register notification routes with OTP auth middleware
   fastify.register(instance => {
     // Apply middleware to all notification routes
-    instance.addHook('onRequest', otpAuthMiddleware);
+    instance.addHook('onRequest', async (request, reply) => {
+      if (request.method === 'OPTIONS') return;
+      return otpAuthMiddleware(request, reply);
+    });
     // Register routes need authentication
     instance.register(notificationRoutes, { prefix: '/user' });
   });

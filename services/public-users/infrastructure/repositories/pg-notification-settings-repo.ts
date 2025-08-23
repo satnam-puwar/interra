@@ -69,8 +69,9 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       return dbSettings.map(row =>
         reconstructNotificationSetting({
           ...row,
-          method: row.methodId ? { id: row.methodId, name: row.methodName } : undefined,
-          trigger: row.triggerId ? { id: row.triggerId, name: row.triggerName } : undefined,
+          method: row.methodName != null ? { id: row.methodId, name: row.methodName } : undefined,
+          trigger:
+            row.triggerName != null ? { id: row.triggerId, name: row.triggerName } : undefined,
         }),
       );
     }
@@ -136,7 +137,7 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
           userId: userId.attributes.value,
           methodId: pushMethod.id as unknown as string,
           triggerId: userActionTrigger.id as unknown as string,
-          enabled: true,
+          enabled: false,
           createdAt: now,
           updatedAt: now,
           createdBy: userId.attributes.value,

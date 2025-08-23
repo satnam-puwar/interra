@@ -15,18 +15,25 @@ declare module 'fastify' {
   }
 }
 
-const jwtSecret = process.env['JWT-SECRET'];
+function getJwtSecret(): string {
+  // Keep hyphenated name per project convention; optionally add underscore fallback if desired
+  const secret = process.env['JWT-SECRET'];
+  if (secret == null) throw new ConfigurationError('JWT-SECRET must be set');
+  return secret;
+}
 
 export async function otpAuthMiddleware(
   request: FastifyRequest,
   _reply: FastifyReply,
 ): Promise<void> {
-  if (jwtSecret == null) {
+  // Route-level opt-out and CORS preflight must be honored first
+  const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
+  if (skipAuth || request.method === 'OPTIONS') return;
+
+  // Validate configuration only when auth is required for this request
+  if (getJwtSecret() == null) {
     throw new ConfigurationError('JWT-SECRET must be set');
   }
-
-  const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
-  if (skipAuth) return;
 
   const authHeader = request.headers.authorization;
 
@@ -41,7 +48,7 @@ export async function otpAuthMiddleware(
   const token = authHeader.slice(7);
 
   try {
-    const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
+    const payload = jwt.verify(token, getJwtSecret()) as AppTokenPayload;
     if (!payload.userId || payload.email == null) {
       throw new UnauthorizedError('Invalid token payload');
     }

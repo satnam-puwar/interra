@@ -1,4 +1,4 @@
-import type { MockedObject } from 'vitest';
+import type { Mocked } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { NotificationSettingsService } from './notification-settings';
 import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo.interface';
@@ -6,15 +6,14 @@ import { NotificationSetting } from '@domain/entities/notification-setting';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-function mockDependencies(): { repo: MockedObject<INotificationSettingsRepository> } {
-  return {
-    repo: {
-      getByUserId: vi.fn(),
-      getById: vi.fn(),
-      save: vi.fn(),
-      delete: vi.fn(),
-    } as unknown as MockedObject<INotificationSettingsRepository>,
-  };
+function mockDependencies(): { repo: Mocked<INotificationSettingsRepository> } {
+  const repo: Mocked<INotificationSettingsRepository> = {
+    getByUserId: vi.fn<INotificationSettingsRepository['getByUserId']>(),
+    getById: vi.fn<INotificationSettingsRepository['getById']>(),
+    save: vi.fn<INotificationSettingsRepository['save']>(),
+    delete: vi.fn<INotificationSettingsRepository['delete']>(),
+  } as unknown as Mocked<INotificationSettingsRepository>;
+  return { repo };
 }
 
 describe('NotificationSettingsService', () => {
