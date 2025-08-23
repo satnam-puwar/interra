@@ -83,6 +83,7 @@ describe('group routes', () => {
       userService: {} as any,
       groupService: mockGroupService,
       roleService: {} as any, // Mock role service if needed
+      moduleService: {} as any,
     };
 
     // Mock getAuthenticatedUser function
