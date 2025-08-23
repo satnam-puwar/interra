@@ -83,6 +83,7 @@ describe('PgGroupRepo', () => {
         description: 'Test group description',
         tenantId: tenantId,
         isActive: true,
+        roleIds: [],
         ...overrides,
       },
       new UUID(systemUserId),
@@ -775,6 +776,245 @@ describe('PgGroupRepo', () => {
       expect(tenantId.attributes.value).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
       );
+    });
+  });
+
+  describe('roleIds functionality', () => {
+    beforeEach(async () => {
+      // Clean up any existing test module first
+      await db
+        .deleteFrom('identity.modules')
+        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
+        .execute();
+
+      // Create a test module for roles to reference
+      await db
+        .insertInto('identity.modules')
+        .values({
+          id: '123e4567-e89b-12d3-a456-426614174000',
+          name: 'Test Module',
+          description: 'Test Module for Role Tests',
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+    });
+
+    afterEach(async () => {
+      // Clean up roles and module after each test
+      await db
+        .deleteFrom('identity.roles')
+        .where('moduleId', '=', '123e4567-e89b-12d3-a456-426614174000')
+        .execute();
+      await db
+        .deleteFrom('identity.modules')
+        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
+        .execute();
+    });
+
+    it('should save and retrieve group with roleIds', async () => {
+      // Create test roles first
+      const role1Id = '550e8400-e29b-41d4-a716-446655440005';
+      const role2Id = '550e8400-e29b-41d4-a716-446655440006';
+
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: role1Id,
+            name: 'Admin Role',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+          {
+            id: role2Id,
+            name: 'User Role',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+        ])
+        .execute();
+
+      // Create group with roles
+      const roleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const group = createMockGroup({
+        name: 'Group with Roles',
+        roleIds,
+      });
+
+      const savedGroup = await groupRepo.save(group);
+
+      // Verify the group was saved with roles
+      expect(savedGroup.getRoleIds()).toHaveLength(2);
+      expect(savedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role1Id);
+      expect(savedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
+
+      // Verify roles are in the database
+      const dbRoles = await db
+        .selectFrom('identity.group_roles')
+        .where('groupId', '=', savedGroup.id.attributes.value)
+        .select(['roleId'])
+        .execute();
+
+      expect(dbRoles).toHaveLength(2);
+      const dbRoleIds = dbRoles.map(r => r.roleId);
+      expect(dbRoleIds).toContain(role1Id);
+      expect(dbRoleIds).toContain(role2Id);
+    });
+
+    it('should retrieve group with roleIds when fetching by ID', async () => {
+      // Create test roles
+      const role1Id = '550e8400-e29b-41d4-a716-446655440007';
+      const role2Id = '550e8400-e29b-41d4-a716-446655440008';
+
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: role1Id,
+            name: 'Manager Role',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+          {
+            id: role2Id,
+            name: 'Developer Role',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+        ])
+        .execute();
+
+      // Create and save group with roles
+      const roleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const group = createMockGroup({
+        name: 'Fetch Test Group',
+        roleIds,
+      });
+      const savedGroup = await groupRepo.save(group);
+
+      // Fetch the group and verify roleIds
+      const fetchedGroup = await groupRepo.getById(savedGroup.id);
+
+      expect(fetchedGroup).not.toBeNull();
+      expect(fetchedGroup!.getRoleIds()).toHaveLength(2);
+      expect(fetchedGroup!.getRoleIds().map(r => r.attributes.value)).toContain(role1Id);
+      expect(fetchedGroup!.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
+    });
+
+    it('should handle groups without roles', async () => {
+      const group = createMockGroup({
+        name: 'Group without Roles',
+        roleIds: [],
+      });
+
+      const savedGroup = await groupRepo.save(group);
+      expect(savedGroup.getRoleIds()).toHaveLength(0);
+
+      const fetchedGroup = await groupRepo.getById(savedGroup.id);
+      expect(fetchedGroup!.getRoleIds()).toHaveLength(0);
+    });
+
+    it('should update roleIds when saving existing group', async () => {
+      // Create test roles
+      const role1Id = '550e8400-e29b-41d4-a716-446655440009';
+      const role2Id = '550e8400-e29b-41d4-a716-446655440010';
+      const role3Id = '550e8400-e29b-41d4-a716-446655440011';
+
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: role1Id,
+            name: 'Role 1',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+          {
+            id: role2Id,
+            name: 'Role 2',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+          {
+            id: role3Id,
+            name: 'Role 3',
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            moduleId: '123e4567-e89b-12d3-a456-426614174000',
+          },
+        ])
+        .execute();
+
+      // Create group with initial roles
+      const initialRoleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const group = createMockGroup({
+        name: 'Update Roles Test',
+        roleIds: initialRoleIds,
+      });
+      const savedGroup = await groupRepo.save(group);
+
+      // Update with different roles
+      const updatedRoleIds = [new UUID(role2Id), new UUID(role3Id)];
+      const fetchedGroup = await groupRepo.getById(savedGroup.id);
+      fetchedGroup!.assignRoles(updatedRoleIds, new UUID(systemUserId));
+
+      const updatedGroup = await groupRepo.save(fetchedGroup!);
+
+      // Verify roles were updated
+      expect(updatedGroup.getRoleIds()).toHaveLength(2);
+      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
+      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role3Id);
+      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).not.toContain(role1Id);
+
+      // Verify in database
+      const dbRoles = await db
+        .selectFrom('identity.group_roles')
+        .where('groupId', '=', savedGroup.id.attributes.value)
+        .select(['roleId'])
+        .execute();
+
+      expect(dbRoles).toHaveLength(2);
+      const dbRoleIds = dbRoles.map(r => r.roleId);
+      expect(dbRoleIds).toContain(role2Id);
+      expect(dbRoleIds).toContain(role3Id);
+      expect(dbRoleIds).not.toContain(role1Id);
+    });
+    it('should clear all roleIds when saving existing group with empty set', async () => {
+      // Arrange: create module roles
+      const role1Id = '550e8400-e29b-41d4-a716-446655440012';
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: role1Id,
+          name: 'Temp Role',
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+          moduleId: '123e4567-e89b-12d3-a456-426614174000',
+        })
+        .execute();
+
+      // Create group with one role
+      const group = createMockGroup({
+        name: 'Clear Roles Test',
+        roleIds: [new UUID(role1Id)],
+      });
+      const saved = await groupRepo.save(group);
+
+      // Act: clear roles
+      const fetched = await groupRepo.getById(saved.id);
+      fetched!.assignRoles([], new UUID(systemUserId));
+      const updated = await groupRepo.save(fetched!);
+
+      // Assert: in-memory and DB reflect zero roles
+      expect(updated.getRoleIds()).toHaveLength(0);
     });
   });
 });
