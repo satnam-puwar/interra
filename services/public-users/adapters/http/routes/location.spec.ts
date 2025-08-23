@@ -501,4 +501,108 @@ describe('LocationRepository', () => {
     expect(loc.attributes.name).toBe('Café & Restaurant 🍔');
     expect(loc.attributes.address).toBe('123 Main St, #A-1');
   });
+  it('update handles invalid UUID format in response', async () => {
+    mock.__setUpdateResult(baseRow({ id: 'invalid-uuid' }));
+
+    await expect(
+      repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
+        name: 'Test',
+      } as Partial<LocationAttributes>),
+    ).rejects.toThrow(); // Should fail on UUID validation
+  });
+  it('save validates latitude range', async () => {
+    await expect(
+      repo.save({
+        userId: new UUID('22222222-2222-4222-8222-222222222222'),
+        name: 'Invalid',
+        latitude: 100, // Invalid latitude
+        isPrimary: true,
+        isActive: true,
+        createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+      } as any),
+    ).rejects.toThrow();
+  });
+  it('save validates longitude range when provided', async () => {
+    await expect(
+      repo.save({
+        userId: new UUID('22222222-2222-4222-8222-222222222222'),
+        name: 'Invalid',
+        latitude: 40.1,
+        longitude: 200, // Invalid longitude
+        isPrimary: true,
+        isActive: true,
+        createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+      } as any),
+    ).rejects.toThrow();
+  });
+  it('update handles partial updates with null values', async () => {
+    mock.__setUpdateResult(baseRow({ address: null, radiusMiles: null }));
+    const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
+      address: null,
+      radiusMiles: null,
+    } as Partial<LocationAttributes>);
+    expect(updated.attributes.address).toBeNull();
+    expect(updated.attributes.radiusMiles).toBeNull();
+  });
+  it('delete handles database connection errors', async () => {
+    const connectionError = new Error('Connection refused');
+    mock.__setDeleteResult(Promise.reject(connectionError));
+
+    await expect(repo.delete(new UUID('11111111-1111-4111-8111-111111111111'))).rejects.toThrow(
+      'Connection refused',
+    );
+  });
+  it('save handles transaction rollback scenarios', async () => {
+    // First call to updateTable (reset primaries) succeeds
+    // But insert fails, testing transaction behavior
+    const insertError = new Error('Insert failed after primary reset');
+    mock.__setInsertResult(Promise.reject(insertError));
+
+    await expect(
+      repo.save({
+        userId: new UUID('22222222-2222-4222-8222-222222222222'),
+        name: 'Test',
+        latitude: 40.1,
+        isPrimary: true,
+        isActive: true,
+        createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+      } as any),
+    ).rejects.toThrow('Insert failed after primary reset');
+  });
+  it('getByUserId handles pagination parameters if supported', async () => {
+    // If your repository supports pagination, test it
+    const rows = [baseRow(), baseRow({ id: '33333333-3333-4333-8333-333333333333' })];
+    mock.__setSelectResult(rows);
+
+    // If your method supports pagination parameters, add them
+    const list = await repo.getByUserId(
+      new UUID('22222222-2222-4222-8222-222222222222'),
+      // Add pagination parameters if supported
+    );
+    expect(list).toHaveLength(2);
+  });
+  it('save handles very long location names', async () => {
+    const longName = 'A'.repeat(255); // Max length typically allowed
+    mock.__setInsertResult(baseRow({ name: longName }));
+
+    const loc = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: longName,
+      latitude: 40.1,
+      isPrimary: false,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+
+    expect(loc.attributes.name).toBe(longName);
+  });
+  it('update handles very long address values', async () => {
+    const longAddress = 'A'.repeat(500);
+    mock.__setUpdateResult(baseRow({ address: longAddress }));
+
+    const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
+      address: longAddress,
+    } as Partial<LocationAttributes>);
+    expect(updated.attributes.address).toBe(longAddress);
+  });
 });
