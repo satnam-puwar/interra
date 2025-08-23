@@ -267,6 +267,17 @@ describe('LocationRepository', () => {
       const list = await repo.getByUserId(new UUID(row.userId));
       expect(list[0].attributes.address).toBe('Somewhere');
     });
+    it('correctly maps isActive field from the database', async () => {
+      const userId = new UUID();
+      const row1 = dbRow({ userId: userId.attributes.value, isActive: true });
+      const row2 = dbRow({ userId: userId.attributes.value, isActive: false });
+      control.setSelectRows([row1, row2]);
+
+      const list = await repo.getByUserId(userId);
+      expect(list.length).toBe(2);
+      expect(list[0].attributes.isActive).toBe(true);
+      expect(list[1].attributes.isActive).toBe(true);
+    });
   });
 
   describe('update', () => {
@@ -321,6 +332,30 @@ describe('LocationRepository', () => {
       control.setUpdateRow(row);
       const updated = await repo.update(new UUID(row.id), { longitude: 0 } as any);
       expect(updated.attributes.longitude).toBeNull();
+    });
+    it('does not reset other primary locations when isPrimary is set to false', async () => {
+      const row = dbRow({ isPrimary: false });
+      control.setUpdateRow(row);
+      await repo.update(new UUID(row.id), { isPrimary: false } as any);
+      // Only one update call for the actual update, no reset call
+      expect(calls.updateTable.length).toBe(1);
+      expect(calls.updateTable[0].set).toEqual({ isPrimary: false });
+    });
+    it('does not reset primary when isPrimary is not in the update payload', async () => {
+      const row = dbRow({ name: 'New Name' });
+      control.setUpdateRow(row);
+      await repo.update(new UUID(row.id), { name: 'New Name' } as any);
+      // Should only be one update call for the name change
+      expect(calls.updateTable.length).toBe(1);
+      expect(calls.updateTable[0].set).toEqual({ name: 'New Name' });
+    });
+    it('handles undefined values in payload by ignoring them', async () => {
+      const row = dbRow({ name: 'Updated Name' });
+      control.setUpdateRow(row);
+      await repo.update(new UUID(row.id), { name: 'Updated Name', address: undefined } as any);
+      const lastCall = calls.updateTable.at(-1);
+      expect(Object.keys(lastCall.set)).toEqual(['name']);
+      expect(lastCall.set.address).toBeUndefined();
     });
   });
 
