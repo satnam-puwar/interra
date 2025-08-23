@@ -27,7 +27,7 @@ interface CustomTestContext extends TestContext {
   userPayload: AppTokenPayload;
 }
 
-// --- Helpers ---
+// --- Helper ---
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   return new User(
     {
