@@ -11,6 +11,7 @@ export interface GroupPayload {
 export interface GroupUpdatePayload {
   name?: string;
   description?: string | null;
+  roleIds?: string[];
 }
 
 export interface IGroupService {

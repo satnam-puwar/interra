@@ -6,6 +6,7 @@ export interface GroupAttributes {
   description?: string | null;
   tenantId: UUID;
   isActive: boolean;
+  roleIds?: UUID[];
 }
 
 export class Group extends Entity<GroupAttributes> {
@@ -15,6 +16,7 @@ export class Group extends Entity<GroupAttributes> {
       description?: string | null;
       tenantId: UUID;
       isActive?: boolean;
+      roleIds?: UUID[];
     },
     createdBy: UUID,
     updatedBy: UUID,
@@ -29,6 +31,7 @@ export class Group extends Entity<GroupAttributes> {
         description: attributes.description ?? null,
         tenantId: attributes.tenantId,
         isActive: attributes.isActive ?? true,
+        roleIds: attributes.roleIds ?? [],
       },
       {
         createdBy,
@@ -55,5 +58,14 @@ export class Group extends Entity<GroupAttributes> {
   updateDescription(description: string | null, actorId: UUID): void {
     this.attributes.description = description;
     this.touch(actorId);
+  }
+
+  assignRoles(roleIds: UUID[], actorId: UUID): void {
+    this.attributes.roleIds = roleIds;
+    this.touch(actorId);
+  }
+
+  getRoleIds(): UUID[] {
+    return this.attributes.roleIds ?? [];
   }
 }
