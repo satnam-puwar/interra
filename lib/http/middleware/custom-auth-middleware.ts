@@ -1,6 +1,3 @@
-import * as dotenv from 'dotenv';
-dotenv.config();
-
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
@@ -33,7 +30,7 @@ export async function publicAuthMiddleware(
   _reply: FastifyReply,
 ): Promise<void> {
   if (jwtSecret == null || jwtSecret === '') {
-    throw new ConfigurationError('JWT_SECRET must be set');
+    throw new ConfigurationError('JWT-SECRET must be set');
   }
 
   const skipAuth = request.routeOptions?.config?.skipAuth ?? false;
@@ -61,7 +58,12 @@ export async function publicAuthMiddleware(
     ) {
       throw new UnauthorizedError('Access token is expired or revoked');
     }
-
+    // 🔹 Then check Redis to ensure token is still valid
+    const redisKey = `accessToken:${token}`;
+    const exists = await redisClient.get(redisKey);
+    if (exists == null || exists == '') {
+      throw new UnauthorizedError('Access token is not valid or has been revoked');
+    }
     request.userPayload = payload;
     await Promise.resolve();
   } catch (error) {

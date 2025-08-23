@@ -211,4 +211,150 @@ describe('LocationRepository', () => {
     const id = new UUID('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
     await expect(repo.delete(id)).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  // ===== Additional Coverage Tests =====
+
+  it('save (isPrimary false) does not trigger primary reset updateTable call', async () => {
+    const localMock = makeKyselyMock({ insertResult: baseRow({ isPrimary: false }) });
+    const localRepo = new LocationRepository(localMock as any);
+    await localRepo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Office',
+      address: 'Suite 10',
+      latitude: 10.5,
+      longitude: 50.12,
+      radiusMiles: 7,
+      isPrimary: false,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    // For isPrimary false we expect NO reset call
+    expect(localMock.__calls.updateTable.length).toBe(0);
+  });
+
+  it('save maps non-zero numeric fields (longitude/radiusMiles) directly', async () => {
+    mock.__setInsertResult(baseRow({ longitude: 44.4, radiusMiles: 12 }));
+    const loc = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Home',
+      address: '123 Main',
+      latitude: 40.1,
+      longitude: 44.4,
+      radiusMiles: 12,
+      isPrimary: true,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    expect(loc.attributes.longitude).toBe(44.4);
+    expect(loc.attributes.radiusMiles).toBe(12);
+  });
+
+  it('getByUserId returns empty array when no rows', async () => {
+    mock.__setSelectResult([]);
+    const list = await repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222'));
+    expect(list).toHaveLength(0);
+  });
+
+  it('update maps 0 longitude & radiusMiles back to null', async () => {
+    mock.__setUpdateResult(baseRow({ longitude: 0, radiusMiles: 0 }));
+    const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
+      longitude: 0,
+      radiusMiles: 0,
+    } as any);
+    expect(updated.attributes.longitude).toBeNull();
+    expect(updated.attributes.radiusMiles).toBeNull();
+  });
+
+  it('delete throws NotFoundError when delete result is null', async () => {
+    mock.__setDeleteResult(null);
+    await expect(
+      repo.delete(new UUID('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('multiple consecutive saves respect updated insertResult each time', async () => {
+    const first = baseRow({ id: '44444444-4444-4444-8444-444444444444' });
+    const second = baseRow({ id: '55555555-5555-4555-8555-555555555555', longitude: 33 });
+    mock.__setInsertResult(first);
+    const loc1 = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'First',
+      latitude: 1,
+      isPrimary: true,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    mock.__setInsertResult(second);
+    const loc2 = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Second',
+      latitude: 2,
+      longitude: 33,
+      isPrimary: true,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    expect(loc1.id.attributes.value).toBe('44444444-4444-4444-8444-444444444444');
+    expect(loc2.id.attributes.value).toBe('55555555-5555-4555-8555-555555555555');
+    expect(loc2.attributes.longitude).toBe(33);
+  });
+
+  // === New additional coverage cases ===
+
+  it('save defaults isPrimary true when omitted (triggers primary reset)', async () => {
+    mock.__setInsertResult(baseRow());
+    await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'PrimaryDefault',
+      latitude: 10,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    expect(mock.__calls.updateTable.length).toBeGreaterThan(0);
+  });
+
+  it('save trims whitespace from name', async () => {
+    mock.__setInsertResult(baseRow({ name: 'Office' }));
+    const loc = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: '   Office   ',
+      latitude: 15,
+      isPrimary: true,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    expect(loc.attributes.name).toBe('Office');
+  });
+
+  it('save rejects when name is only whitespace', async () => {
+    await expect(
+      repo.save({
+        userId: new UUID('22222222-2222-4222-8222-222222222222'),
+        name: '   ',
+        latitude: 5,
+        isPrimary: true,
+        isActive: true,
+        createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+      } as any),
+    ).rejects.toThrow('Location name cannot be empty');
+  });
+
+  it('getByUserId normalizes radiusMiles 0 to null', async () => {
+    const rows = [
+      baseRow({ radiusMiles: 0 }),
+      baseRow({ id: '77777777-7777-4777-8777-777777777777', radiusMiles: 15 }),
+    ];
+    mock.__setSelectResult(rows);
+    const list = await repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222'));
+    expect(list[0].attributes.radiusMiles).toBeNull();
+    expect(list[1].attributes.radiusMiles).toBe(15);
+  });
+
+  it('update maps blank address string from DB back to null', async () => {
+    mock.__setUpdateResult(baseRow({ address: '' }));
+    const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
+      address: null,
+    } as any);
+    expect(updated.attributes.address).toBeNull();
+  });
 });

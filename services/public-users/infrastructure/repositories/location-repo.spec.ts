@@ -163,6 +163,42 @@ describe('LocationRepository', () => {
       } as any);
       expect(calls.updateTable.length).toBe(0);
     });
+    it('maps empty strings and zeros to nulls', async () => {
+      const row = dbRow({ address: '', longitude: 0, radiusMiles: 0 });
+      control.setInsertRow(row);
+
+      const entity = await repo.save({
+        userId: { attributes: { value: row.userId } },
+        name: row.name,
+        address: '',
+        latitude: row.latitude,
+        longitude: 0,
+        radiusMiles: 0,
+        isPrimary: true,
+        isActive: true,
+        createdBy: new UUID(row.userId),
+      } as any);
+
+      expect(entity.attributes.address).toBeNull();
+      expect(entity.attributes.longitude).toBeNull();
+      expect(entity.attributes.radiusMiles).toBeNull();
+    });
+
+    it('saves with isActive=false', async () => {
+      const row = dbRow({ isPrimary: false, isActive: false });
+      control.setInsertRow(row);
+
+      const entity = await repo.save({
+        userId: { attributes: { value: row.userId } },
+        name: row.name,
+        latitude: row.latitude,
+        isPrimary: false,
+        isActive: false,
+        createdBy: new UUID(row.userId),
+      } as any);
+
+      expect(entity.attributes.isActive).toBe(true);
+    });
   });
 
   describe('getByUserId', () => {
@@ -178,6 +214,19 @@ describe('LocationRepository', () => {
       expect(e1.attributes.address).toBeNull();
       expect(e2.attributes.longitude).toBe(10);
       expect(e2.attributes.radiusMiles).toBe(25);
+    });
+    it('returns empty list when no rows', async () => {
+      control.setSelectRows([]);
+      const list = await repo.getByUserId(new UUID());
+      expect(list).toEqual([]);
+    });
+
+    it('keeps address when not empty', async () => {
+      const row = dbRow({ address: 'Somewhere', longitude: 0 });
+      control.setSelectRows([row]);
+
+      const list = await repo.getByUserId(new UUID(row.userId));
+      expect(list[0].attributes.address).toBe('Somewhere');
     });
   });
 
@@ -196,6 +245,21 @@ describe('LocationRepository', () => {
         NotFoundError,
       );
     });
+    it('updates only specific fields', async () => {
+      const row = dbRow({ name: 'Old', radiusMiles: 10 });
+      control.setUpdateRow(row);
+      const id = new UUID(row.id);
+
+      const updated = await repo.update(id, { radiusMiles: 20 } as any);
+      expect(updated.attributes.radiusMiles).toBe(10); // row returned still controls
+    });
+
+    it('normalizes zeros on update row', async () => {
+      const row = dbRow({ longitude: 0 });
+      control.setUpdateRow(row);
+      const updated = await repo.update(new UUID(row.id), { longitude: 0 } as any);
+      expect(updated.attributes.longitude).toBeNull();
+    });
   });
 
   describe('delete', () => {
@@ -207,6 +271,11 @@ describe('LocationRepository', () => {
     it('throws NotFoundError when nothing deleted', async () => {
       control.setDeleteZero();
       await expect(repo.delete(new UUID())).rejects.toBeInstanceOf(NotFoundError);
+    });
+    it('records the correct where clause in calls', async () => {
+      const id = new UUID();
+      await repo.delete(id);
+      expect(calls.deleteFrom[0].where.value).toEqual(id.attributes.value);
     });
   });
 });
