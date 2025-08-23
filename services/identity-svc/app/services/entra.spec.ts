@@ -82,8 +82,8 @@ describe('EntraUserService', () => {
       // RECOMMENDED: Update EntraCheckUserResponse interface instead.
       const mockResponse: EntraCheckUserResponse = {
         exists: true,
-        userPrincipalName: testEmail,
-      } as EntraCheckUserResponse;
+        email: testEmail,
+      };
       mockEntraRepository.checkUserByEmail.mockResolvedValue(mockResponse);
 
       // Act

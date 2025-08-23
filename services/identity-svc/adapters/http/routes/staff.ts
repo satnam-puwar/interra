@@ -20,10 +20,10 @@ export const createUserSchema = Type.Object({
 });
 
 export const updateUserSchema = Type.Object({
-  firstName: Type.String(),
+  firstName: Type.Optional(Type.String()),
   middleName: Type.Optional(Type.String()),
-  lastName: Type.String(),
-  phoneNumber: Type.String(),
+  lastName: Type.Optional(Type.String()),
+  phoneNumber: Type.Optional(Type.String()),
   isActive: Type.Optional(Type.Boolean()),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
@@ -96,13 +96,17 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       // #region Check Email exist in Entra
       const entraLookup = await entraUserService.checkUserExists(payload.email);
-      if (!entraLookup.exists) {
-        throw new NotFoundError(`User with Email ${payload.email} not found in Microsoft Entra ID`);
+      if (
+        !entraLookup.exists ||
+        entraLookup.id === null ||
+        entraLookup.id === undefined ||
+        entraLookup.id.trim() === ''
+      ) {
+        throw new NotFoundError(
+          `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
+        );
       }
-
-      // Proceed if Entra user exists and not in our DB
-      const authId = entraLookup.id != null && entraLookup.id !== '' ? entraLookup.id : '';
-
+      const authId = entraLookup.id;
       const user = await userService.createUser({
         ...payload,
         authId,

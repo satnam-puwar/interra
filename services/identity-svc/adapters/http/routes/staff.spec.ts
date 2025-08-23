@@ -179,8 +179,9 @@ describe('staff routes', () => {
       userPayload,
     }) => {
       const mockUser = createMockUser();
+      const entraId = new UUID().attributes.value;
       userService.getUserByEmail.mockResolvedValue(null);
-      entraUserService.checkUserExists.mockResolvedValue({ exists: true });
+      entraUserService.checkUserExists.mockResolvedValue({ exists: true, id: entraId });
       userService.createUser.mockResolvedValue(mockUser);
 
       const token = generateAuthToken(userPayload.userId);
@@ -206,6 +207,8 @@ describe('staff routes', () => {
 
       expect(res.statusCode).toBe(201);
       expect(userService.createUser).toHaveBeenCalled();
+      const createArg = userService.createUser.mock.calls[0]?.[0];
+      expect(createArg?.authId).toBe(entraId);
     });
 
     it<CustomTestContext>('returns 409 if email already exists in DB', async ({ userPayload }) => {
