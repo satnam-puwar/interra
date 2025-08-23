@@ -35,11 +35,13 @@ function createRepoWithFakes(): any {
         where(column: string, _op: string, value: any) {
           calls.updateTable.push({ table, set: chain._set, where: { column, value } });
           return {
-            execute: () => undefined,
+            execute: async () => Promise.resolve(undefined),
             returningAll: () => ({
-              executeTakeFirstOrThrow: (): any => {
-                if (updateShouldThrowNoResult) throw new Error('no result');
-                return updateRow;
+              executeTakeFirstOrThrow: async (): Promise<any> => {
+                if (updateShouldThrowNoResult) {
+                  return Promise.reject(new NotFoundError('no result'));
+                }
+                return Promise.resolve(updateRow);
               },
             }),
           };
@@ -52,7 +54,7 @@ function createRepoWithFakes(): any {
         calls.insertInto.push({ table, values: v });
         return {
           returningAll: () => ({
-            executeTakeFirstOrThrow: () => insertRow,
+            executeTakeFirstOrThrow: async () => Promise.resolve(insertRow),
           }),
         };
       },
@@ -61,9 +63,9 @@ function createRepoWithFakes(): any {
       where(column: string, _op: string, value: any): any {
         return {
           selectAll: () => ({
-            execute: (): any => {
+            execute: async (): Promise<any[]> => {
               calls.selectFrom.push({ table, where: { column, value } });
-              return selectRows;
+              return Promise.resolve(selectRows);
             },
           }),
         };
@@ -73,7 +75,10 @@ function createRepoWithFakes(): any {
       where(column: string, _op: string, value: any): any {
         calls.deleteFrom.push({ table, where: { column, value } });
         return {
-          executeTakeFirst: () => (deleteZero ? null : deleteResult),
+          executeTakeFirst: async (): Promise<any> => {
+            if (deleteZero) return Promise.resolve(null);
+            return Promise.resolve(deleteResult);
+          },
         };
       },
     }),
