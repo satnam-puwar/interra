@@ -24,7 +24,7 @@ export class LocationService implements ILocationService {
       radiusMiles: payload.radiusMiles ?? null,
       isPrimary: payload.isPrimary ?? false,
       isActive: true,
-      createdBy: new UUID('a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'), // Default createdBy
+      createdBy: new UUID(payload.userId.attributes.value),
     });
 
     // Convert Location entity to LocationDTO using transformer

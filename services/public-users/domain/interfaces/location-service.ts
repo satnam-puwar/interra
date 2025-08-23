@@ -9,7 +9,7 @@ export interface CreateLocationPayload {
   latitude: number;
   longitude?: number;
   radiusMiles?: number;
-  isPrimary?: number;
+  isPrimary?: boolean;
   modules?: string[];
 }
 
