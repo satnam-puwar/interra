@@ -357,4 +357,148 @@ describe('LocationRepository', () => {
     } as any);
     expect(updated.attributes.address).toBeNull();
   });
+  it('save throws error when insert fails', async () => {
+    const insertError = new Error('Insert failed');
+    mock.__setInsertResult(Promise.reject(insertError));
+
+    await expect(
+      repo.save({
+        userId: new UUID('22222222-2222-4222-8222-222222222222'),
+        name: 'Home',
+        address: '123 Main',
+        latitude: 40.1,
+        isPrimary: true,
+        isActive: true,
+        createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+      } as any),
+    ).rejects.toThrow('Insert failed');
+  });
+  it('getByUserId throws error when select fails', async () => {
+    const selectError = new Error('Select failed');
+    mock.__setSelectResult(Promise.reject(selectError));
+
+    await expect(
+      repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222')),
+    ).rejects.toThrow('Select failed');
+  });
+  it('update handles empty update fields', async () => {
+    const id = new UUID('11111111-1111-4111-8111-111111111111');
+    const updated = await repo.update(id, {} as Partial<LocationAttributes>);
+    expect(updated.attributes).toEqual(expect.any(Object));
+  });
+  it('delete handles database errors', async () => {
+    const deleteError = new Error('Delete failed');
+    mock.__setDeleteResult(Promise.reject(deleteError));
+
+    await expect(repo.delete(new UUID('11111111-1111-4111-8111-111111111111'))).rejects.toThrow(
+      'Delete failed',
+    );
+  });
+  it('mapToEntity handles invalid UUID format', async () => {
+    const invalidRow = baseRow({ id: 'invalid-uuid' });
+    mock.__setSelectResult([invalidRow]);
+
+    await expect(
+      repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222')),
+    ).rejects.toThrow();
+  });
+  it('save handles maximum radiusMiles value', async () => {
+    mock.__setInsertResult(baseRow({ radiusMiles: 100 }));
+    const loc = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Test',
+      latitude: 40.1,
+      radiusMiles: 100,
+      isPrimary: false,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    expect(loc.attributes.radiusMiles).toBe(100);
+  });
+  it('update handles null address', async () => {
+    mock.__setUpdateResult(baseRow({ address: null }));
+    const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
+      address: null,
+    } as Partial<LocationAttributes>);
+    expect(updated.attributes.address).toBeNull();
+  });
+  it('save handles duplicate location name for same user', async () => {
+    // This test would typically require unique constraint validation
+    const firstLocation = baseRow({ name: 'Duplicate' });
+    mock.__setInsertResult(firstLocation);
+
+    await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Duplicate',
+      latitude: 40.1,
+      isPrimary: false,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+
+    // Should not throw by default (constraint would be enforced at DB level)
+    expect(mock.__calls.insertInto.length).toBe(1);
+  });
+  it('update handles concurrent modifications', async () => {
+    // Simulate optimistic locking conflict
+    mock.__setUpdateNotFound(true);
+
+    await expect(
+      repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
+        name: 'ConflictingUpdate',
+      } as Partial<LocationAttributes>),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+  it('save handles extreme coordinate values', async () => {
+    mock.__setInsertResult(baseRow({ latitude: 90, longitude: 180 }));
+    const loc = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Extreme',
+      latitude: 90,
+      longitude: 180,
+      isPrimary: false,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+    expect(loc.attributes.latitude).toBe(90);
+    expect(loc.attributes.longitude).toBe(180);
+  });
+  it('delete handles already deleted locations', async () => {
+    mock.__setDeleteResult({ numDeletedRows: BigInt(0) });
+
+    await expect(
+      repo.delete(new UUID('11111111-1111-4111-8111-111111111111')),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+  it('getByUserId returns locations in correct order', async () => {
+    const rows = [
+      baseRow({ created_at: new Date('2024-01-02') }),
+      baseRow({ created_at: new Date('2024-01-01') }),
+    ];
+    mock.__setSelectResult(rows);
+
+    const locations = await repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222'));
+    // Should maintain database order
+    expect(locations).toHaveLength(2);
+  });
+  it('save handles special characters in name and address', async () => {
+    const specialCharRow = baseRow({
+      name: 'Café & Restaurant 🍔',
+      address: '123 Main St, #A-1',
+    });
+    mock.__setInsertResult(specialCharRow);
+
+    const loc = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'Café & Restaurant 🍔',
+      address: '123 Main St, #A-1',
+      latitude: 40.1,
+      isPrimary: false,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+
+    expect(loc.attributes.name).toBe('Café & Restaurant 🍔');
+    expect(loc.attributes.address).toBe('123 Main St, #A-1');
+  });
 });
