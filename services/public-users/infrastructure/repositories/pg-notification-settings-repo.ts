@@ -187,13 +187,17 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
   }
 
   async getById(id: UUID): Promise<NotificationSetting | null> {
-    const setting = await this._client
-      .selectFrom('public_users.user_notification_settings')
-      .where('id', '=', id.attributes.value)
-      .selectAll()
-      .executeTakeFirst();
+    try {
+      const setting = await this._client
+        .selectFrom('public_users.user_notification_settings')
+        .where('id', '=', id.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
 
-    return setting ? reconstructNotificationSetting(setting) : null;
+      return setting ? reconstructNotificationSetting(setting) : null;
+    } catch {
+      return null;
+    }
   }
 
   async delete(id: UUID, userId: UUID): Promise<void> {

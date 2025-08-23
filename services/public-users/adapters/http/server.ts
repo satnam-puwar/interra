@@ -42,28 +42,18 @@ export async function buildServer(): Promise<FastifyInstance> {
     credentials: true, // Enable credentials for CORS
   });
 
-  // Apply auth middleware to all routes except docs
-  fastify.addHook('onRequest', async (request, reply) => {
-    // Skip auth for docs routes
-    if (
-      request.url.startsWith('/docs') ||
-      request.url.startsWith('/auth') ||
-      request.url.startsWith('/health') ||
-      request.url.startsWith('/readyz') ||
-      request.url.startsWith('/livez') ||
-      request.url.startsWith('/metrics')
-    ) {
-      return;
-    }
-    return otpAuthMiddleware(request, reply);
-  });
-
-  // Register authentication routes with the '/auth' prefix
+  // Register routes without global auth
   fastify.register(authRoutes, { prefix: '/auth' });
-  fastify.register(externalAuthRoutes, { prefix: '/auth' }); // ---> Register new
-  //routes
-  fastify.register(policiesRoutes, { prefix: '/policies' }); // Register policies routes with the '/policies' prefix
-  fastify.register(notificationRoutes, { prefix: '/user' }); // Register notification routes with the '/user' prefix
+  fastify.register(externalAuthRoutes, { prefix: '/auth' });
+  fastify.register(policiesRoutes, { prefix: '/policies' });
+
+  // Register notification routes with OTP auth middleware
+  fastify.register(instance => {
+    // Apply middleware to all notification routes
+    instance.addHook('onRequest', otpAuthMiddleware);
+    // Register routes need authentication
+    instance.register(notificationRoutes, { prefix: '/user' });
+  });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

@@ -236,6 +236,50 @@ describe('PgNotificationSettingsRepository', () => {
       expect(result).toHaveLength(2);
       expect(mockDb.insertInto).toHaveBeenCalledWith('public_users.user_notification_settings');
     });
+    it('should return an empty array if the user does not exist', async () => {
+      // Arrange: Mock no settings and no user found
+      mockQueryBuilder.execute.mockResolvedValueOnce([]);
+      mockQueryBuilder.executeTakeFirst.mockResolvedValueOnce(null);
+
+      // Act
+      const result = await repo.getByUserId(mockUuid);
+
+      // Assert
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id', '=', mockUuid.attributes.value);
+      expect(mockQueryBuilder.executeTakeFirst).toHaveBeenCalledTimes(1); // Only the user lookup should happen
+      expect(result).toEqual([]);
+    });
+
+    it('should correctly apply pagination', async () => {
+      const page = 2;
+      const perPage = 10;
+      const expectedOffset = (page - 1) * perPage;
+
+      // Arrange: Mock settings to be returned
+      mockQueryBuilder.execute.mockResolvedValue([mockSettingDbRow]);
+
+      // Act
+      await repo.getByUserId(mockUuid, page, perPage);
+
+      // Assert
+      expect(mockQueryBuilder.offset).toHaveBeenCalledWith(expectedOffset);
+      expect(mockQueryBuilder.limit).toHaveBeenCalledWith(perPage);
+    });
+
+    it('should handle database error during fetching of methods/triggers gracefully', async () => {
+      // Arrange: no settings, user found with email
+      mockQueryBuilder.execute.mockResolvedValueOnce([]);
+      mockQueryBuilder.executeTakeFirst.mockResolvedValueOnce({
+        id: mockUuidValue,
+        email: 'a@b.com',
+      });
+
+      // Simulate a database error during the fetch of `emailMethod`
+      mockQueryBuilder.executeTakeFirst.mockRejectedValue(new Error('DB connection failed'));
+
+      // Act & Assert: expect the error to be thrown
+      await expect(repo.getByUserId(mockUuid)).rejects.toThrow('DB connection failed');
+    });
   });
 
   // --- Save ---
@@ -292,6 +336,34 @@ describe('PgNotificationSettingsRepository', () => {
 
   // --- GetById ---
   describe('getById', () => {
+    beforeEach(() => {
+      // Re-initialize mocks for this describe block to ensure isolation
+      mockQueryBuilder = {
+        selectFrom: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        selectAll: vi.fn().mockReturnThis(),
+        insertInto: vi.fn().mockReturnThis(),
+        values: vi.fn().mockReturnThis(),
+        returningAll: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockReturnThis(),
+        updateTable: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
+        deleteFrom: vi.fn().mockReturnThis(),
+        execute: vi.fn(),
+        offset: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        executeTakeFirstOrThrow: vi.fn(),
+        executeTakeFirst: vi.fn(),
+      };
+
+      mockDb = {
+        selectFrom: vi.fn(() => mockQueryBuilder),
+      } as any;
+
+      repo = new PgNotificationSettingsRepository(mockDb);
+    });
+
     it('should return setting by id', async () => {
       mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockSettingDbRow);
 
@@ -300,7 +372,7 @@ describe('PgNotificationSettingsRepository', () => {
       // Reconstruct the expected NotificationSetting with full attributes for a deeper comparison
       const expectedSetting = reconstructNotificationSetting({
         ...mockSettingDbRow,
-        method: undefined, // Assuming no method/trigger joins here
+        method: undefined,
         trigger: undefined,
         devices: [],
       });
@@ -312,6 +384,60 @@ describe('PgNotificationSettingsRepository', () => {
 
       const result = await repo.getById(mockUuid);
 
+      expect(result).toBeNull();
+    });
+
+    // NEW TEST CASE 1: Test with full joined data
+    it('should return setting with method and trigger data if available', async () => {
+      // Arrange a mock row that mimics a database JOIN result
+      const mockJoinedRow = {
+        ...mockSettingDbRow,
+        method: {
+          id: '550e8400-e29b-41d4-a716-446655440001',
+          name: 'email',
+        },
+        trigger: {
+          id: '550e8400-e29b-41d4-a716-446655440002',
+          name: 'user_action',
+        },
+      };
+      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockJoinedRow);
+
+      // Act
+      const result = await repo.getById(mockUuid);
+
+      // Assert
+      expect(result).toBeDefined();
+      expect(result?.attributes.method?.name).toBe('email');
+      expect(result?.attributes.trigger?.name).toBe('user_action');
+    });
+
+    // NEW TEST CASE 2: Test with null devices
+    it('should handle null devices gracefully and return an empty array', async () => {
+      // Arrange a mock row with null devices
+      const mockRowWithNullDevices = {
+        ...mockSettingDbRow,
+        devices: null,
+      };
+      mockQueryBuilder.executeTakeFirst.mockResolvedValue(mockRowWithNullDevices);
+
+      // Act
+      const result = await repo.getById(mockUuid);
+
+      // Assert
+      expect(result).toBeDefined();
+      expect(result?.attributes.devices).toEqual([]);
+    });
+
+    // NEW TEST CASE 3: Test for a database error
+    it('should return null if a database error occurs', async () => {
+      // Arrange to simulate a database error
+      mockQueryBuilder.executeTakeFirst.mockRejectedValue(new Error('Database connection failed'));
+
+      // Act
+      const result = await repo.getById(mockUuid);
+
+      // Assert
       expect(result).toBeNull();
     });
   });

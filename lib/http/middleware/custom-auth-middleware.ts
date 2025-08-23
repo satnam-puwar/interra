@@ -1,10 +1,6 @@
-import * as dotenv from 'dotenv';
-dotenv.config();
-
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
-import { createClient } from 'redis';
 import type { AppTokenPayload } from './auth-middleware';
 
 declare module 'fastify' {
@@ -20,18 +16,6 @@ declare module 'fastify' {
 }
 
 const jwtSecret = process.env['JWT-SECRET'];
-
-// 🔹 Create Redis client (singleton)
-const redisClient = createClient({
-  url: process.env.REDIS_URL ?? 'redis://localhost:6379',
-});
-
-redisClient.on('error', err => console.error('Redis Client Error', err));
-redisClient.on('connect', () => console.log('Redis Client Connected'));
-redisClient.connect().catch((err: unknown) => {
-  console.error('Failed to connect to Redis:', err);
-  process.exit(1);
-});
 
 export async function otpAuthMiddleware(
   request: FastifyRequest,
