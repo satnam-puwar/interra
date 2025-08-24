@@ -12,3 +12,5 @@ export type * from './entra-service';
 export type * from './email-service';
 export type * from './role-repo';
 export type * from './role-service';
+export type * from './module-repo';
+export type * from './module-service';

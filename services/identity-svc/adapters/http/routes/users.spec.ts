@@ -14,6 +14,7 @@ import type {
   IGroupService,
   IRoleService,
   IEmailService,
+  IModuleService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -164,7 +165,10 @@ function buildFastifyWithUserService(
     sendEmail: vi.fn(),
     getTemplateString: vi.fn(),
   };
-
+  const mockModuleService: MockedObject<IModuleService> = {
+    getAllModules: vi.fn(),
+    getModuleById: vi.fn(),
+  };
   const diContainer = {
     userService,
     externalUserService: mockExternalUserService,
@@ -175,6 +179,7 @@ function buildFastifyWithUserService(
     entraAuthRepo: mockEntraAuthRepo,
     emailService: mockEmailService,
     roleService: mockRoleService,
+    moduleService: mockModuleService,
   };
 
   fastify.decorate('diContainer', diContainer);

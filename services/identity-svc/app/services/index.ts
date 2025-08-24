@@ -5,3 +5,4 @@ export * from './tenant';
 export * from './group';
 export * from './entra';
 export * from './role';
+export * from './module';

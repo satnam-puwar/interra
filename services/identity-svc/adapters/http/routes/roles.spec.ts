@@ -71,6 +71,7 @@ describe('role routes', () => {
       entraUserService: {} as any,
       entraAuthRepo: {} as any,
       roleService: mockRoleService,
+      moduleService: {} as any,
     };
 
     fastify = buildFastifyTestServer();

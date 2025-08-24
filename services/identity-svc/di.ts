@@ -7,6 +7,7 @@ import type {
   IGroupService,
   IEmailService,
   IRoleService,
+  IModuleService,
 } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -16,8 +17,14 @@ import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { PgGroupRepo, PgUserRepo } from '@infrastructure/repositories';
-import { GroupService, TenantService, UserService, RoleService } from '@app/services';
+import { PgGroupRepo, PgModuleRepo, PgUserRepo } from '@infrastructure/repositories';
+import {
+  GroupService,
+  TenantService,
+  UserService,
+  RoleService,
+  ModuleService,
+} from '@app/services';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
@@ -39,6 +46,7 @@ export interface IdentityServiceDIContainer {
   groupService: IGroupService;
   emailService: IEmailService;
   roleService: IRoleService;
+  moduleService: IModuleService;
 }
 
 // Create and configure the DI container
@@ -81,6 +89,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
+  const moduleRepo = new PgModuleRepo(db);
 
   // Create services
   // Initialize the authentication service and user service.
@@ -98,6 +107,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const groupService = new GroupService(groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
+  const moduleService = new ModuleService(moduleRepo);
 
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -111,5 +121,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     groupService,
     emailService,
     roleService,
+    moduleService,
   };
 }
