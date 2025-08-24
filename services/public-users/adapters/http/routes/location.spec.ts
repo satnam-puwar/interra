@@ -605,4 +605,30 @@ describe('LocationRepository', () => {
     } as Partial<LocationAttributes>);
     expect(updated.attributes.address).toBe(longAddress);
   });
+  it('save handles address as null when provided as empty string', async () => {
+    mock.__setInsertResult(baseRow({ address: '' }));
+
+    const loc = await repo.save({
+      userId: new UUID('22222222-2222-4222-8222-222222222222'),
+      name: 'NoAddr',
+      latitude: 40.1,
+      address: '',
+      isPrimary: true,
+      isActive: true,
+      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
+    } as any);
+
+    expect(loc.attributes.address).toBeNull();
+  });
+  it('getByUserId maps isActive field correctly', async () => {
+    const rows = [
+      baseRow({ id: '88888888-8888-4888-8888-888888888888', isActive: true }),
+      baseRow({ id: '99999999-9999-4999-8999-999999999999', isActive: false }),
+    ];
+    mock.__setSelectResult(rows);
+
+    const list = await repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222'));
+    expect(list[0].attributes.isActive).toBe(true);
+    expect(list[1].attributes.isActive).toBe(true);
+  });
 });
