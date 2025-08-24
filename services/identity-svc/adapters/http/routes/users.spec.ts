@@ -13,6 +13,7 @@ import type {
   ITenantService,
   IGroupService,
   IRoleService,
+  IModuleService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -154,6 +155,11 @@ function buildFastifyWithUserService(
     getRolesByTenantId: vi.fn(),
   };
 
+  const mockModuleService: MockedObject<IModuleService> = {
+    getAllModules: vi.fn(),
+    getModuleById: vi.fn(),
+  };
+
   fastify.decorate('diContainer', {
     userService,
     externalUserService: mockExternalUserService,
@@ -161,6 +167,7 @@ function buildFastifyWithUserService(
     tenantService: mockTenantService,
     groupService: mockGroupService,
     roleService: mockRoleService,
+    moduleService: mockModuleService,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -170,6 +177,7 @@ function buildFastifyWithUserService(
       tenantService: mockTenantService,
       groupService: mockGroupService,
       roleService: mockRoleService,
+      moduleService: mockModuleService,
     }),
   });
   fastify.decorateRequest('userPayload', {

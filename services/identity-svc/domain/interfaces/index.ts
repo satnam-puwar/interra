@@ -10,3 +10,5 @@ export type * from './group-service';
 export type * from './group-repo';
 export type * from './role-repo';
 export type * from './role-service';
+export type * from './module-repo';
+export type * from './module-service';
