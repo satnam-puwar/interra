@@ -88,6 +88,22 @@ describe('publicAuthMiddleware (success paths)', () => {
     expect(redisClientMock.get).toHaveBeenCalledWith(`accessToken:${token}`);
     expect(req.userPayload).toEqual(expect.objectContaining(payload));
   });
+  it('rejects when Redis does not contain the token (revoked)', async () => {
+    redisClientMock.get.mockResolvedValueOnce(null);
+    const { publicAuthMiddleware } = await loadMiddleware();
+
+    const payload = { userId: 'abc', email: 'a@b.com' };
+    const token = jwt.sign(payload, SECRET);
+
+    const req = {
+      routeOptions: { config: {} },
+      headers: { authorization: `Bearer ${token}` },
+    } as unknown as FastifyRequest;
+
+    await expect(publicAuthMiddleware(req, fakeReply)).rejects.toThrowError(
+      'Authentication failed',
+    );
+  });
 });
 
 describe('getAuthenticatedPublicUser (success path)', () => {

@@ -38,7 +38,7 @@ export function transformLocationToDTO(location: Location): LocationDTO {
     updatedBy: userId,
     attributes: {
       userId: userId,
-      name: location.attributes.name,
+      name: location.attributes.name ?? '',
       address: location.attributes.address ?? '', // Use nullish coalescing operator
       latitude: location.attributes.latitude,
       longitude: Number(location.attributes.longitude),
@@ -53,7 +53,7 @@ export interface LocationWithModulesDTO {
   name: string;
   modules: Array<{
     id: string;
-    userId: UUID;
+    userId: string;
     name: string;
     latitude: number | null;
     longitude: number | null;

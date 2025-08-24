@@ -50,12 +50,7 @@ export async function publicAuthMiddleware(
 
   try {
     const payload = jwt.verify(token, jwtSecret) as AppTokenPayload;
-    if (
-      payload.userId == null ||
-      payload.userId === '' ||
-      payload.email == null ||
-      payload.email === ''
-    ) {
+    if (payload.userId == null || payload.userId === '') {
       throw new UnauthorizedError('Access token is expired or revoked');
     }
     // 🔹 Then check Redis to ensure token is still valid

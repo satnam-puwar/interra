@@ -52,9 +52,9 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       schema: {
         body: createLocationSchema,
         response: {
-          200: locationSchema,
-          400: errorResponseSchemas[400],
-          409: errorResponseSchemas[409],
+          201: locationSchema,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
     },
@@ -65,7 +65,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         ...payload,
         userId: new UUID(authenticatedUser.userId), // enforce userId from auth
       });
-      return reply.status(200).send(location);
+      return reply.status(201).send(location);
     },
   );
 
@@ -77,8 +77,9 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       schema: {
         response: {
-          200: Type.Array(locationSchema), // ✅ expect array of locations
-          404: errorResponseSchemas[404],
+          200: Type.Array(locationSchema),
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
     },
@@ -92,7 +93,8 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       // ✅ return array of DTOs
-      return locations != null ? locations.map(transformLocationToDTO) : [];
+      const list = locations ?? [];
+      return list.map(transformLocationToDTO);
     },
   );
   // PUT /locations/:id — Update location
@@ -107,9 +109,8 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         params: locationIdParam,
         body: updateLocationSchema,
         response: {
-          200: locationSchema,
-          400: errorResponseSchemas[400],
-          404: errorResponseSchemas[404],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
     },
