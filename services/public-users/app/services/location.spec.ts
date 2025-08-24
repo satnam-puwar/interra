@@ -142,157 +142,192 @@ describe('LocationService', () => {
   });
 
   describe('getByUserId', () => {
-    it('delegates to repo.getByUserId with UUID', async () => {
-      const userId = new UUID();
-      repo.getByUserId.mockResolvedValue([]);
-      await service.getByUserId(userId.attributes.value);
-      expect(repo.getByUserId).toHaveBeenCalled();
-      const [[passed]] = repo.getByUserId.mock.calls;
-      expect(passed).toBeInstanceOf(UUID);
-      expect(passed.attributes.value).toBe(userId.attributes.value);
-    });
-    it('maps non-empty repo results into DTOs', async () => {
-      const fake1 = makeFakeLocation();
-      const fake2 = makeFakeLocation({ attributes: { name: 'Office' } });
-      repo.getByUserId.mockResolvedValue([fake1, fake2]);
+    describe('delegation', () => {
+      it('calls repo.getByUserId with a UUID instance', async () => {
+        const userId = new UUID();
+        repo.getByUserId.mockResolvedValue([]);
 
-      const list = await service.getByUserId(fake1.attributes.userId.attributes.value);
-      expect(list).toHaveLength(2);
-      expect(list[1].attributes.name).toBe('Office');
-    });
+        await service.getByUserId(userId.attributes.value);
 
-    it('propagates errors from repo', async () => {
-      repo.getByUserId.mockRejectedValue(new Error('query failed'));
-      await expect(service.getByUserId(new UUID().attributes.value)).rejects.toThrow(
-        'query failed',
-      );
-    });
-    it('getByUserId handles empty results', async () => {
-      repo.getByUserId.mockResolvedValue([]);
-      const result = await service.getByUserId(new UUID().attributes.value);
-      expect(result).toEqual([]);
-    });
-    it('getByUserId handles repository errors with proper error message', async () => {
-      const dbError = new Error('Database connection failed');
-      repo.getByUserId.mockRejectedValue(dbError);
-
-      await expect(service.getByUserId(new UUID().attributes.value)).rejects.toThrow(
-        'Database connection failed',
-      );
-    });
-    it('getByUserId preserves order of results from repository', async () => {
-      const fakeLoc1 = makeFakeLocation({
-        id: { attributes: { value: new UUID().attributes.value } },
-        attributes: { ...makeFakeLocation().attributes, name: 'First' },
+        expect(repo.getByUserId).toHaveBeenCalled();
+        const [[passed]] = repo.getByUserId.mock.calls;
+        expect(passed).toBeInstanceOf(UUID);
+        expect(passed.attributes.value).toBe(userId.attributes.value);
       });
-      const fakeLoc2 = makeFakeLocation({
-        id: { attributes: { value: new UUID().attributes.value } },
-        attributes: { ...makeFakeLocation().attributes, name: 'Second' },
-      });
-      repo.getByUserId.mockResolvedValue([fakeLoc1, fakeLoc2]);
+    });
 
-      const result = await service.getByUserId(new UUID().attributes.value);
-      expect(result[0].attributes.name).toBe('First');
-      expect(result[1].attributes.name).toBe('Second');
+    describe('result mapping', () => {
+      it('maps non-empty repo results into DTOs', async () => {
+        const fake1 = makeFakeLocation();
+        const fake2 = makeFakeLocation({ attributes: { name: 'Office' } });
+        repo.getByUserId.mockResolvedValue([fake1, fake2]);
+
+        const list = await service.getByUserId(fake1.attributes.userId.attributes.value);
+        expect(list).toHaveLength(2);
+        expect(list[1].attributes.name).toBe('Office');
+      });
+
+      it('returns empty array when repo returns no rows', async () => {
+        repo.getByUserId.mockResolvedValue([]);
+        const result = await service.getByUserId(new UUID().attributes.value);
+        expect(result).toEqual([]);
+      });
+
+      it('preserves order of results from repository', async () => {
+        const fakeLoc1 = makeFakeLocation({
+          id: { attributes: { value: new UUID().attributes.value } },
+          attributes: { ...makeFakeLocation().attributes, name: 'First' },
+        });
+        const fakeLoc2 = makeFakeLocation({
+          id: { attributes: { value: new UUID().attributes.value } },
+          attributes: { ...makeFakeLocation().attributes, name: 'Second' },
+        });
+        repo.getByUserId.mockResolvedValue([fakeLoc1, fakeLoc2]);
+
+        const result = await service.getByUserId(new UUID().attributes.value);
+        expect(result[0].attributes.name).toBe('First');
+        expect(result[1].attributes.name).toBe('Second');
+      });
+    });
+
+    describe('error handling', () => {
+      it('propagates generic errors from repo', async () => {
+        repo.getByUserId.mockRejectedValue(new Error('query failed'));
+        await expect(service.getByUserId(new UUID().attributes.value)).rejects.toThrow(
+          'query failed',
+        );
+      });
+
+      it('propagates specific DB connection errors with message', async () => {
+        const dbError = new Error('Database connection failed');
+        repo.getByUserId.mockRejectedValue(dbError);
+
+        await expect(service.getByUserId(new UUID().attributes.value)).rejects.toThrow(
+          'Database connection failed',
+        );
+      });
     });
   });
 
   describe('updateLocation', () => {
-    it('wraps id and forwards updates', async () => {
-      const stored = makeFakeLocation({
-        attributes: { ...makeFakeLocation().attributes, name: 'Office' },
+    describe('delegation', () => {
+      it('wraps id and forwards updates', async () => {
+        const stored = makeFakeLocation({
+          attributes: { ...makeFakeLocation().attributes, name: 'Office' },
+        });
+        repo.update.mockResolvedValue(stored);
+        const id = new UUID();
+
+        await service.updateLocation(id.attributes.value, { name: 'Office' } as any);
+
+        expect(repo.update).toHaveBeenCalled();
+        const [[passedId]] = repo.update.mock.calls;
+        expect(passedId).toBeInstanceOf(UUID);
+        expect(passedId.attributes.value).toBe(id.attributes.value);
       });
-      repo.update.mockResolvedValue(stored);
-      const id = new UUID();
-      await service.updateLocation(id.attributes.value, { name: 'Office' } as any);
-      expect(repo.update).toHaveBeenCalled();
-      const [[passedId]] = repo.update.mock.calls;
-      expect(passedId).toBeInstanceOf(UUID);
-      expect(passedId.attributes.value).toBe(id.attributes.value);
-    });
 
-    it('propagates repository errors', async () => {
-      repo.update.mockRejectedValue(new Error('boom'));
-      await expect(
-        service.updateLocation(new UUID().attributes.value, { name: 'Bad' } as any),
-      ).rejects.toThrow('boom');
-    });
+      it('allows partial updates without optional fields', async () => {
+        const stored = makeFakeLocation({
+          attributes: { ...makeFakeLocation().attributes, name: 'Alpha' },
+        });
+        repo.update.mockResolvedValue(stored);
 
-    it('allows partial updates without optional fields', async () => {
-      const stored = makeFakeLocation({
-        attributes: { ...makeFakeLocation().attributes, name: 'Alpha' },
+        await service.updateLocation(stored.id.attributes.value, { name: 'Alpha' } as any);
+
+        const [[, updates]] = repo.update.mock.calls;
+        expect(updates).toMatchObject({ name: 'Alpha' });
       });
-      repo.update.mockResolvedValue(stored);
-      await service.updateLocation(stored.id.attributes.value, { name: 'Alpha' } as any);
-      const [[, updates]] = repo.update.mock.calls;
-      expect(updates).toMatchObject({ name: 'Alpha' });
-    });
-    it('updateLocation validates input parameters', async () => {
-      await expect(
-        service.updateLocation('invalid-uuid', { name: 'Test' } as any),
-      ).rejects.toThrow(); // Invalid UUID
-    });
-    it('updateLocation handles NotFoundError from repository', async () => {
-      const notFoundError = new NotFoundError('Location not found');
-      repo.update.mockRejectedValue(notFoundError);
 
-      await expect(
-        service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
-      ).rejects.toThrow('Location not found');
+      it('validates input parameters (invalid UUID)', async () => {
+        await expect(
+          service.updateLocation('invalid-uuid', { name: 'Test' } as any),
+        ).rejects.toThrow(); // Invalid UUID
+      });
     });
-    it('updateLocation handles concurrent modification scenarios', async () => {
-      const conflictError = new Error('Version conflict');
-      repo.update.mockRejectedValue(conflictError);
 
-      await expect(
-        service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
-      ).rejects.toThrow('Version conflict');
+    describe('error handling', () => {
+      it('propagates generic repository errors', async () => {
+        repo.update.mockRejectedValue(new Error('boom'));
+
+        await expect(
+          service.updateLocation(new UUID().attributes.value, { name: 'Bad' } as any),
+        ).rejects.toThrow('boom');
+      });
+
+      it('handles NotFoundError from repository', async () => {
+        const notFoundError = new NotFoundError('Location not found');
+        repo.update.mockRejectedValue(notFoundError);
+
+        await expect(
+          service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
+        ).rejects.toThrow('Location not found');
+      });
+
+      it('handles concurrent modification scenarios', async () => {
+        const conflictError = new Error('Version conflict');
+        repo.update.mockRejectedValue(conflictError);
+
+        await expect(
+          service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
+        ).rejects.toThrow('Version conflict');
+      });
     });
   });
 
   describe('deleteLocation', () => {
-    it('wraps id and returns repo result', async () => {
-      repo.delete.mockResolvedValue(true);
-      const id = new UUID();
-      const result = await service.deleteLocation(id.attributes.value);
-      expect(result).toBe(true);
-      const [[passedId]] = repo.delete.mock.calls;
-      expect(passedId).toBeInstanceOf(UUID);
-      expect(passedId.attributes.value).toBe(id.attributes.value);
+    describe('delegation', () => {
+      it('wraps id and returns repo result', async () => {
+        repo.delete.mockResolvedValue(true);
+        const id = new UUID();
+
+        const result = await service.deleteLocation(id.attributes.value);
+
+        expect(result).toBe(true);
+        const [[passedId]] = repo.delete.mock.calls;
+        expect(passedId).toBeInstanceOf(UUID);
+        expect(passedId.attributes.value).toBe(id.attributes.value);
+      });
+
+      it('validates input parameters (invalid UUID)', async () => {
+        await expect(service.deleteLocation('invalid-uuid')).rejects.toThrow(); // Invalid UUID format
+      });
     });
 
-    it('propagates falsey delete results', async () => {
-      repo.delete.mockResolvedValue(false);
-      const val = await service.deleteLocation(new UUID().attributes.value);
-      expect(val).toBe(false);
-    });
-    it('returns false if repo returns false', async () => {
-      repo.delete.mockResolvedValue(false);
-      const result = await service.deleteLocation(new UUID().attributes.value);
-      expect(result).toBe(false);
+    describe('result mapping', () => {
+      it('returns false when repo returns false', async () => {
+        repo.delete.mockResolvedValue(false);
+
+        const result = await service.deleteLocation(new UUID().attributes.value);
+
+        expect(result).toBe(false);
+      });
+
+      it('propagates falsey delete results', async () => {
+        repo.delete.mockResolvedValue(false);
+
+        const val = await service.deleteLocation(new UUID().attributes.value);
+
+        expect(val).toBe(false);
+      });
     });
 
-    it('propagates errors from repo', async () => {
-      repo.delete.mockRejectedValue(new Error('delete failed'));
-      await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toThrow(
-        'delete failed',
-      );
-    });
-    it('deleteLocation handles NotFoundError from repository', async () => {
-      const notFoundError = new NotFoundError('Location not found');
-      repo.delete.mockRejectedValue(notFoundError);
+    describe('error handling', () => {
+      it('propagates errors from repo', async () => {
+        repo.delete.mockRejectedValue(new Error('delete failed'));
 
-      await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toThrow(
-        'Location not found',
-      );
-    });
-    it('deleteLocation handles invalid UUID format', async () => {
-      await expect(service.deleteLocation('invalid-uuid')).rejects.toThrow(); // Invalid UUID format
-    });
-    it('deleteLocation returns false when repository returns false', async () => {
-      repo.delete.mockResolvedValue(false);
-      const result = await service.deleteLocation(new UUID().attributes.value);
-      expect(result).toBe(false);
+        await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toThrow(
+          'delete failed',
+        );
+      });
+
+      it('handles NotFoundError from repository', async () => {
+        const notFoundError = new NotFoundError('Location not found');
+        repo.delete.mockRejectedValue(notFoundError);
+
+        await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toThrow(
+          'Location not found',
+        );
+      });
     });
   });
 

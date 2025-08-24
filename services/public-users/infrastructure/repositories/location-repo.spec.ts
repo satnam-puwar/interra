@@ -281,98 +281,140 @@ describe('LocationRepository', () => {
   });
 
   describe('update', () => {
-    it('updates and maps returned row', async () => {
-      const row = dbRow({ name: 'Office', longitude: 5, radiusMiles: 12 });
-      control.setUpdateRow(row);
-      const id = new UUID(row.id);
-      const updated = await repo.update(id, { name: 'Office' } as any);
-      expect(updated.attributes.name).toBe('Office');
+    describe('mapping & normalization', () => {
+      it('updates and maps returned row', async () => {
+        const row = dbRow({ name: 'Office', longitude: 5, radiusMiles: 12 });
+        control.setUpdateRow(row);
+        const id = new UUID(row.id);
+
+        const updated = await repo.update(id, { name: 'Office' } as any);
+
+        expect(updated.attributes.name).toBe('Office');
+      });
+
+      it('maps 0 longitude & radiusMiles from DB back to null in entity', async () => {
+        const row = dbRow({ longitude: 0, radiusMiles: 0 });
+        control.setUpdateRow(row);
+
+        const updated = await repo.update(new UUID(row.id), {
+          longitude: 0,
+          radiusMiles: 0,
+        } as any);
+
+        expect(updated.attributes.longitude).toBeNull();
+        expect(updated.attributes.radiusMiles).toBeNull();
+      });
+
+      it('maps address null input to empty string in DB and back to null in entity', async () => {
+        const row = dbRow({ address: '' });
+        control.setUpdateRow(row);
+
+        const updated = await repo.update(new UUID(row.id), { address: null } as any);
+
+        expect(updated.attributes.address).toBeNull();
+      });
+
+      it('normalizes zeros on update row', async () => {
+        const row = dbRow({ longitude: 0 });
+        control.setUpdateRow(row);
+
+        const updated = await repo.update(new UUID(row.id), { longitude: 0 } as any);
+
+        expect(updated.attributes.longitude).toBeNull();
+      });
     });
 
-    it('throws NotFoundError when no result', async () => {
-      control.throwUpdateNoResult();
-      await expect(repo.update(new UUID(), { name: 'X' } as any)).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+    describe('field selection & delegation', () => {
+      it('sets only provided fields in updateData (name only)', async () => {
+        const row = dbRow({ name: 'Renamed' });
+        control.setUpdateRow(row);
+
+        await repo.update(new UUID(row.id), { name: 'Renamed' } as any);
+
+        const last = calls.updateTable.at(-1);
+        expect(Object.keys(last.set)).toEqual(['name']);
+      });
+
+      it('updates only specific fields', async () => {
+        const row = dbRow({ name: 'Old', radiusMiles: 10 });
+        control.setUpdateRow(row);
+        const id = new UUID(row.id);
+
+        const updated = await repo.update(id, { radiusMiles: 20 } as any);
+
+        // returned row controls the mapped value
+        expect(updated.attributes.radiusMiles).toBe(10);
+      });
+
+      it('handles undefined values in payload by ignoring them', async () => {
+        const row = dbRow({ name: 'Updated Name' });
+        control.setUpdateRow(row);
+
+        await repo.update(new UUID(row.id), { name: 'Updated Name', address: undefined } as any);
+
+        const lastCall = calls.updateTable.at(-1);
+        expect(Object.keys(lastCall.set)).toEqual(['name']);
+        expect(lastCall.set.address).toBeUndefined();
+      });
     });
 
-    it('maps 0 longitude & radiusMiles from DB back to null in entity', async () => {
-      const row = dbRow({ longitude: 0, radiusMiles: 0 });
-      control.setUpdateRow(row);
-      const updated = await repo.update(new UUID(row.id), { longitude: 0, radiusMiles: 0 } as any);
-      expect(updated.attributes.longitude).toBeNull();
-      expect(updated.attributes.radiusMiles).toBeNull();
+    describe('primary flag behavior', () => {
+      it('does not reset other primary locations when isPrimary is set to false', async () => {
+        const row = dbRow({ isPrimary: false });
+        control.setUpdateRow(row);
+
+        await repo.update(new UUID(row.id), { isPrimary: false } as any);
+
+        // Only one update call for the actual update, no reset call
+        expect(calls.updateTable.length).toBe(1);
+        expect(calls.updateTable[0].set).toEqual({ isPrimary: false });
+      });
+
+      it('does not reset primary when isPrimary is not in the update payload', async () => {
+        const row = dbRow({ name: 'New Name' });
+        control.setUpdateRow(row);
+
+        await repo.update(new UUID(row.id), { name: 'New Name' } as any);
+
+        // Should only be one update call for the name change
+        expect(calls.updateTable.length).toBe(1);
+        expect(calls.updateTable[0].set).toEqual({ name: 'New Name' });
+      });
     });
 
-    it('sets only provided fields in updateData (name only)', async () => {
-      const row = dbRow({ name: 'Renamed' });
-      control.setUpdateRow(row);
-      await repo.update(new UUID(row.id), { name: 'Renamed' } as any);
-      const last = calls.updateTable.at(-1);
-      expect(Object.keys(last.set)).toEqual(['name']);
-    });
+    describe('error handling', () => {
+      it('throws NotFoundError when no result', async () => {
+        control.throwUpdateNoResult();
 
-    it('maps address null input to empty string in DB and back to null in entity', async () => {
-      const row = dbRow({ address: '' });
-      control.setUpdateRow(row);
-      const updated = await repo.update(new UUID(row.id), { address: null } as any);
-      expect(updated.attributes.address).toBeNull();
-    });
-    it('updates only specific fields', async () => {
-      const row = dbRow({ name: 'Old', radiusMiles: 10 });
-      control.setUpdateRow(row);
-      const id = new UUID(row.id);
-
-      const updated = await repo.update(id, { radiusMiles: 20 } as any);
-      expect(updated.attributes.radiusMiles).toBe(10); // row returned still controls
-    });
-
-    it('normalizes zeros on update row', async () => {
-      const row = dbRow({ longitude: 0 });
-      control.setUpdateRow(row);
-      const updated = await repo.update(new UUID(row.id), { longitude: 0 } as any);
-      expect(updated.attributes.longitude).toBeNull();
-    });
-    it('does not reset other primary locations when isPrimary is set to false', async () => {
-      const row = dbRow({ isPrimary: false });
-      control.setUpdateRow(row);
-      await repo.update(new UUID(row.id), { isPrimary: false } as any);
-      // Only one update call for the actual update, no reset call
-      expect(calls.updateTable.length).toBe(1);
-      expect(calls.updateTable[0].set).toEqual({ isPrimary: false });
-    });
-    it('does not reset primary when isPrimary is not in the update payload', async () => {
-      const row = dbRow({ name: 'New Name' });
-      control.setUpdateRow(row);
-      await repo.update(new UUID(row.id), { name: 'New Name' } as any);
-      // Should only be one update call for the name change
-      expect(calls.updateTable.length).toBe(1);
-      expect(calls.updateTable[0].set).toEqual({ name: 'New Name' });
-    });
-    it('handles undefined values in payload by ignoring them', async () => {
-      const row = dbRow({ name: 'Updated Name' });
-      control.setUpdateRow(row);
-      await repo.update(new UUID(row.id), { name: 'Updated Name', address: undefined } as any);
-      const lastCall = calls.updateTable.at(-1);
-      expect(Object.keys(lastCall.set)).toEqual(['name']);
-      expect(lastCall.set.address).toBeUndefined();
+        await expect(repo.update(new UUID(), { name: 'X' } as any)).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+      });
     });
   });
 
   describe('delete', () => {
-    it('returns true when row deleted', async () => {
-      const ok = await repo.delete(new UUID());
-      expect(ok).toBe(true);
+    describe('success cases', () => {
+      it('returns true when row deleted', async () => {
+        const ok = await repo.delete(new UUID());
+        expect(ok).toBe(true);
+      });
+
+      it('records the correct where clause in calls', async () => {
+        const id = new UUID();
+
+        await repo.delete(id);
+
+        expect(calls.deleteFrom[0].where.value).toEqual(id.attributes.value);
+      });
     });
 
-    it('throws NotFoundError when nothing deleted', async () => {
-      control.setDeleteZero();
-      await expect(repo.delete(new UUID())).rejects.toBeInstanceOf(NotFoundError);
-    });
-    it('records the correct where clause in calls', async () => {
-      const id = new UUID();
-      await repo.delete(id);
-      expect(calls.deleteFrom[0].where.value).toEqual(id.attributes.value);
+    describe('error handling', () => {
+      it('throws NotFoundError when nothing deleted', async () => {
+        control.setDeleteZero();
+
+        await expect(repo.delete(new UUID())).rejects.toBeInstanceOf(NotFoundError);
+      });
     });
   });
 });
