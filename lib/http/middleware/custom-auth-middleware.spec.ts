@@ -12,7 +12,7 @@ vi.mock('redis', () => ({
   createClient: vi.fn(() => redisClientMock),
 }));
 
-// Helper to (re)load the module after setting env & resetting cache
+//Helper to (re)load the module after setting env & resetting cache
 import type * as CustomAuthMiddleware from './custom-auth-middleware';
 
 async function loadMiddleware(): Promise<typeof CustomAuthMiddleware> {
