@@ -189,7 +189,7 @@ describe('ModuleService', () => {
       const result = await moduleService.getModuleById(moduleId);
 
       expect(mockModuleRepo.getModuleById).toHaveBeenCalledTimes(1);
-      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(moduleId);
+      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(new UUID(moduleId));
       expect(result).toBe(mockModule);
       expect(result?.attributes.name).toBe('Found Module');
     });
@@ -202,7 +202,7 @@ describe('ModuleService', () => {
       const result = await moduleService.getModuleById(moduleId);
 
       expect(mockModuleRepo.getModuleById).toHaveBeenCalledTimes(1);
-      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(moduleId);
+      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(new UUID(moduleId));
       expect(result).toBeNull();
     });
 
@@ -214,7 +214,7 @@ describe('ModuleService', () => {
 
       const result = await moduleService.getModuleById(moduleId);
 
-      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(moduleId);
+      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(new UUID(moduleId));
       expect(result).toBe(mockModule);
     });
 
@@ -260,29 +260,7 @@ describe('ModuleService', () => {
         'Database connection failed',
       );
       expect(mockModuleRepo.getModuleById).toHaveBeenCalledTimes(1);
-      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(moduleId);
-    });
-
-    it('should handle empty string as id parameter', async () => {
-      const moduleId = '';
-
-      mockModuleRepo.getModuleById.mockResolvedValue(null);
-
-      const result = await moduleService.getModuleById(moduleId);
-
-      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(moduleId);
-      expect(result).toBeNull();
-    });
-
-    it('should handle malformed UUID strings', async () => {
-      const moduleId = 'invalid-uuid-format';
-
-      mockModuleRepo.getModuleById.mockResolvedValue(null);
-
-      const result = await moduleService.getModuleById(moduleId);
-
-      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(moduleId);
-      expect(result).toBeNull();
+      expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(new UUID(moduleId));
     });
 
     it('should maintain referential integrity of returned module', async () => {
@@ -319,9 +297,9 @@ describe('ModuleService', () => {
       const mockModule1 = createMockModule({ name: 'Module 1' });
       const mockModule2 = createMockModule({ name: 'Module 2' });
 
-      mockModuleRepo.getModuleById.mockImplementation(async (id: string) => {
-        if (id === moduleId1) return Promise.resolve(mockModule1);
-        if (id === moduleId2) return Promise.resolve(mockModule2);
+      mockModuleRepo.getModuleById.mockImplementation(async (id: UUID) => {
+        if (id.attributes.value === moduleId1) return Promise.resolve(mockModule1);
+        if (id.attributes.value === moduleId2) return Promise.resolve(mockModule2);
         return Promise.resolve(null);
       });
 

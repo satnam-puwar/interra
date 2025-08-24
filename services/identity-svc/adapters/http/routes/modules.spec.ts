@@ -1,5 +1,5 @@
 import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
+import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import moduleRoutes from './modules';
 import type { FastifyInstance } from 'fastify';
 import type { ModuleAttributes } from '@domain/entities/module';
@@ -149,6 +149,10 @@ describe('module routes', () => {
     userPayload = createMockUserPayload();
     fastify = buildFastifyWithModuleService(moduleService, userPayload);
     await fastify.ready();
+  });
+
+  afterEach(async () => {
+    await fastify.close();
   });
 
   describe('GET /', () => {

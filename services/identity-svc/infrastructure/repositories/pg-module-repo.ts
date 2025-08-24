@@ -7,6 +7,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 export class PgModuleRepo implements IModuleRepo {
   private readonly _client: Kysely<IdentityDatabase>;
   constructor(client: Kysely<IdentityDatabase>) {
+    if (client === null) {
+      throw new Error('PgModuleRepo: database client is required');
+    }
     this._client = client;
   }
 
@@ -15,26 +18,13 @@ export class PgModuleRepo implements IModuleRepo {
     return modules.map(reconstructModule);
   }
 
-  async getModuleById(id: string): Promise<Module | null> {
-    // Handle null, undefined, or empty strings
-    if (!id || typeof id !== 'string' || id.trim() === '') {
-      return null;
-    }
-
-    try {
-      const module = await this._client
-        .selectFrom('identity.modules')
-        .where('id', '=', id)
-        .selectAll()
-        .executeTakeFirst();
-      return module ? reconstructModule(module) : null;
-    } catch (error) {
-      // Handle PostgreSQL UUID format errors
-      if (error instanceof Error && error.message.includes('invalid input syntax for type uuid')) {
-        return null;
-      }
-      throw error;
-    }
+  async getModuleById(id: UUID): Promise<Module | null> {
+    const module = await this._client
+      .selectFrom('identity.modules')
+      .where('id', '=', id.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    return module ? reconstructModule(module) : null;
   }
 }
 

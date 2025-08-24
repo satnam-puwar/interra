@@ -200,7 +200,7 @@ describe('PgModuleRepo', async () => {
 
   describe('getModuleById', () => {
     it('should return module when found by valid id', async () => {
-      const module = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(testModuleId);
 
       expect(module).not.toBeNull();
       expect(module).toBeInstanceOf(Module);
@@ -211,7 +211,7 @@ describe('PgModuleRepo', async () => {
     });
 
     it('should return null when module not found', async () => {
-      const nonExistentId = new UUID().attributes.value;
+      const nonExistentId = new UUID();
 
       const module = await moduleRepo.getModuleById(nonExistentId);
 
@@ -219,7 +219,7 @@ describe('PgModuleRepo', async () => {
     });
 
     it('should return inactive modules when found by id', async () => {
-      const module = await moduleRepo.getModuleById(inactiveModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(inactiveModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.attributes.isActive).toBe(false);
@@ -227,14 +227,14 @@ describe('PgModuleRepo', async () => {
     });
 
     it('should return modules with null descriptions', async () => {
-      const module = await moduleRepo.getModuleById(inactiveModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(inactiveModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.attributes.description).toBeNull();
     });
 
     it('should return module with proper entity metadata', async () => {
-      const module = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(testModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.id).toBeInstanceOf(UUID);
@@ -245,39 +245,15 @@ describe('PgModuleRepo', async () => {
       expect(module!.createdBy.attributes.value).toBe(systemUserId.attributes.value);
     });
 
-    it('should handle empty string id', async () => {
-      const module = await moduleRepo.getModuleById('');
-
-      expect(module).toBeNull();
-    });
-
-    it('should handle malformed UUID strings', async () => {
-      const module = await moduleRepo.getModuleById('invalid-uuid');
-
-      expect(module).toBeNull();
-    });
-
-    it('should handle null id parameter', async () => {
-      const module = await moduleRepo.getModuleById(null as any);
-
-      expect(module).toBeNull();
-    });
-
-    it('should handle undefined id parameter', async () => {
-      const module = await moduleRepo.getModuleById(undefined as any);
-
-      expect(module).toBeNull();
-    });
-
     it('should handle database connection errors', async () => {
       await db.destroy();
 
-      await expect(moduleRepo.getModuleById(testModuleId.attributes.value)).rejects.toThrow();
+      await expect(moduleRepo.getModuleById(testModuleId)).rejects.toThrow();
     });
 
     it('should return consistent results on multiple calls', async () => {
-      const module1 = await moduleRepo.getModuleById(testModuleId.attributes.value);
-      const module2 = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module1 = await moduleRepo.getModuleById(testModuleId);
+      const module2 = await moduleRepo.getModuleById(testModuleId);
 
       expect(module1).not.toBeNull();
       expect(module2).not.toBeNull();
@@ -287,7 +263,7 @@ describe('PgModuleRepo', async () => {
 
     it('should handle concurrent requests for same id', async () => {
       const promises = Array.from({ length: 5 }, async () =>
-        moduleRepo.getModuleById(testModuleId.attributes.value),
+        moduleRepo.getModuleById(testModuleId),
       );
 
       const modules = await Promise.all(promises);
@@ -300,30 +276,14 @@ describe('PgModuleRepo', async () => {
 
     it('should handle concurrent requests for different ids', async () => {
       const [module1, module2] = await Promise.all([
-        moduleRepo.getModuleById(testModuleId.attributes.value),
-        moduleRepo.getModuleById(testModuleId2.attributes.value),
+        moduleRepo.getModuleById(testModuleId),
+        moduleRepo.getModuleById(testModuleId2),
       ]);
 
       expect(module1).not.toBeNull();
       expect(module2).not.toBeNull();
       expect(module1!.attributes.name).toBe('User Management');
       expect(module2!.attributes.name).toBe('Tenant Management');
-    });
-
-    it('should handle very long UUID strings gracefully', async () => {
-      const longId = 'a'.repeat(1000);
-
-      const module = await moduleRepo.getModuleById(longId);
-
-      expect(module).toBeNull();
-    });
-
-    it('should handle special characters in id parameter', async () => {
-      const specialId = 'test-id-with-special-chars-!@#$%';
-
-      const module = await moduleRepo.getModuleById(specialId);
-
-      expect(module).toBeNull();
     });
   });
 
@@ -334,14 +294,14 @@ describe('PgModuleRepo', async () => {
       expect(repo).toBeInstanceOf(PgModuleRepo);
     });
 
-    it('should handle null database client', () => {
-      expect(() => new PgModuleRepo(null as any)).not.toThrow();
+    it('should throw on null database client', () => {
+      expect(() => new PgModuleRepo(null as any)).toThrow(/database client is required/i);
     });
   });
 
   describe('reconstructModule function integration', () => {
     it('should properly reconstruct module with all fields', async () => {
-      const module = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(testModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.attributes).toEqual({
@@ -352,14 +312,14 @@ describe('PgModuleRepo', async () => {
     });
 
     it('should handle null description in reconstruction', async () => {
-      const module = await moduleRepo.getModuleById(inactiveModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(inactiveModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.attributes.description).toBeNull();
     });
 
     it('should properly convert database dates to Date objects', async () => {
-      const module = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(testModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.createdAt).toBeInstanceOf(Date);
@@ -368,7 +328,7 @@ describe('PgModuleRepo', async () => {
     });
 
     it('should properly convert string UUIDs to UUID objects', async () => {
-      const module = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(testModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.id).toBeInstanceOf(UUID);
@@ -391,7 +351,7 @@ describe('PgModuleRepo', async () => {
         .where('id', '=', testModuleId.attributes.value)
         .execute();
 
-      const module = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(testModuleId);
 
       expect(module).not.toBeNull();
       expect(module!.attributes.name).toBe('Updated User Management');
@@ -406,7 +366,7 @@ describe('PgModuleRepo', async () => {
         .where('id', '=', testModuleId.attributes.value)
         .execute();
 
-      const module = await moduleRepo.getModuleById(testModuleId.attributes.value);
+      const module = await moduleRepo.getModuleById(testModuleId);
 
       expect(module).toBeNull();
 
