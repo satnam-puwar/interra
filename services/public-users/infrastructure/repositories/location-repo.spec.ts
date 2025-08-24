@@ -278,6 +278,25 @@ describe('LocationRepository', () => {
       expect(list[0].attributes.isActive).toBe(true);
       expect(list[1].attributes.isActive).toBe(true);
     });
+    it('records the correct where clause in selectFrom calls', async () => {
+      const userId = new UUID();
+      control.setSelectRows([]);
+
+      await repo.getByUserId(userId);
+
+      expect(calls.selectFrom[0].where.value).toBe(userId.attributes.value);
+    });
+    it('normalizes multiple rows consistently', async () => {
+      const row1 = dbRow({ address: '', longitude: 0, radiusMiles: 0 });
+      const row2 = dbRow({ address: 'Addr', longitude: 5, radiusMiles: 10 });
+      control.setSelectRows([row1, row2]);
+
+      const list = await repo.getByUserId(new UUID());
+      expect(list[0].attributes.address).toBeNull();
+      expect(list[0].attributes.longitude).toBeNull();
+      expect(list[1].attributes.address).toBe('Addr');
+      expect(list[1].attributes.radiusMiles).toBe(10);
+    });
   });
 
   describe('update', () => {
@@ -391,6 +410,17 @@ describe('LocationRepository', () => {
         );
       });
     });
+    describe('field selection & delegation', () => {
+      it('ignores null values by converting to DB-friendly representation', async () => {
+        const row = dbRow({ address: '' });
+        control.setUpdateRow(row);
+
+        await repo.update(new UUID(row.id), { address: null } as any);
+
+        const lastCall = calls.updateTable.at(-1);
+        expect(lastCall.set.address).toBe(''); // normalized for DB
+      });
+    });
   });
 
   describe('delete', () => {
@@ -408,7 +438,17 @@ describe('LocationRepository', () => {
         expect(calls.deleteFrom[0].where.value).toEqual(id.attributes.value);
       });
     });
+    it('handles multiple delete calls correctly', async () => {
+      const id1 = new UUID();
+      const id2 = new UUID();
 
+      await repo.delete(id1);
+      await repo.delete(id2);
+
+      expect(calls.deleteFrom.length).toBe(2);
+      expect(calls.deleteFrom[0].where.value).toBe(id1.attributes.value);
+      expect(calls.deleteFrom[1].where.value).toBe(id2.attributes.value);
+    });
     describe('error handling', () => {
       it('throws NotFoundError when nothing deleted', async () => {
         control.setDeleteZero();
