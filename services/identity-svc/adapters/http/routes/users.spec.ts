@@ -15,6 +15,8 @@ import type {
   IRoleService,
   IEmailService,
   IModuleService,
+  IEntraService,
+  IEntraRepository,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -159,8 +161,8 @@ function buildFastifyWithUserService(
   };
 
   // 🔹 Add missing DI dependencies
-  const mockEntraUserService = { checkUser: vi.fn(), createUser: vi.fn() } as any;
-  const mockEntraAuthRepo = { exchangeCode: vi.fn(), getUserInfo: vi.fn() } as any;
+  const mockEntraUserService: MockedObject<IEntraService> = { checkUserExists: vi.fn() };
+  const mockEntraAuthRepo: MockedObject<IEntraRepository> = { checkUserByEmail: vi.fn() };
   const mockEmailService: IEmailService = {
     sendEmail: vi.fn(),
     getTemplateString: vi.fn(),
