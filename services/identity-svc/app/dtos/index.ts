@@ -4,3 +4,4 @@ export * from './tenant';
 export * from './user';
 export * from './group';
 export * from './role';
+export * from './module';
