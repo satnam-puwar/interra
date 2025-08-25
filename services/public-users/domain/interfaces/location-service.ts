@@ -17,11 +17,11 @@ export interface LocationPayload {
   userId: UUID;
   name: string;
   latitude: number;
-  longitude?: number;
+  longitude: number;
   modules: string[];
-  address?: string;
-  radiusMiles?: number;
-  isPrimary?: boolean;
+  address: string;
+  radiusMiles: number;
+  isPrimary: boolean;
 }
 
 export type UpdateLocationPayload = Partial<LocationAttributes>;

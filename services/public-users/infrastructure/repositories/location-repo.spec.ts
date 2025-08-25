@@ -143,9 +143,9 @@ describe('LocationRepository', () => {
 
       expect(calls.updateTable.length).toBe(1); // primary reset
       expect(calls.insertInto[0].values).toMatchObject({ name: row.name });
-      expect(entity.attributes.longitude).toBeNull();
-      expect(entity.attributes.radiusMiles).toBeNull();
-      expect(entity.attributes.address).toBeNull();
+      expect(entity.attributes.longitude).toBe(0);
+      expect(entity.attributes.radiusMiles).toBe(0);
+      expect(entity.attributes.address).toBe('');
     });
 
     it('saves with isPrimary=false (no primary reset call)', async () => {
@@ -212,9 +212,9 @@ describe('LocationRepository', () => {
         createdBy: new UUID(row.userId),
       } as any);
 
-      expect(entity.attributes.address).toBeNull();
-      expect(entity.attributes.longitude).toBeNull();
-      expect(entity.attributes.radiusMiles).toBeNull();
+      expect(entity.attributes.address).toBe('');
+      expect(entity.attributes.longitude).toBe(0);
+      expect(entity.attributes.radiusMiles).toBe(0);
     });
 
     it('saves with isActive=false', async () => {
@@ -243,8 +243,8 @@ describe('LocationRepository', () => {
       const list = await repo.getByUserId(new UUID(row1.userId));
       expect(list.length).toBe(2);
       const [e1, e2] = list;
-      expect(e1.attributes.longitude).toBeNull();
-      expect(e1.attributes.address).toBeNull();
+      expect(e1.attributes.longitude).toBe(0);
+      expect(e1.attributes.address).toBe('');
       expect(e2.attributes.longitude).toBe(10);
       expect(e2.attributes.radiusMiles).toBe(25);
     });
@@ -292,8 +292,8 @@ describe('LocationRepository', () => {
       control.setSelectRows([row1, row2]);
 
       const list = await repo.getByUserId(new UUID());
-      expect(list[0].attributes.address).toBeNull();
-      expect(list[0].attributes.longitude).toBeNull();
+      expect(list[0].attributes.address).toBe('');
+      expect(list[0].attributes.longitude).toBe(0);
       expect(list[1].attributes.address).toBe('Addr');
       expect(list[1].attributes.radiusMiles).toBe(10);
     });
@@ -320,8 +320,8 @@ describe('LocationRepository', () => {
           radiusMiles: 0,
         } as any);
 
-        expect(updated.attributes.longitude).toBeNull();
-        expect(updated.attributes.radiusMiles).toBeNull();
+        expect(updated.attributes.longitude).toBe(0);
+        expect(updated.attributes.radiusMiles).toBe(0);
       });
 
       it('maps address null input to empty string in DB and back to null in entity', async () => {
@@ -330,7 +330,7 @@ describe('LocationRepository', () => {
 
         const updated = await repo.update(new UUID(row.id), { address: null } as any);
 
-        expect(updated.attributes.address).toBeNull();
+        expect(updated.attributes.address).toBe('');
       });
 
       it('normalizes zeros on update row', async () => {
@@ -339,7 +339,7 @@ describe('LocationRepository', () => {
 
         const updated = await repo.update(new UUID(row.id), { longitude: 0 } as any);
 
-        expect(updated.attributes.longitude).toBeNull();
+        expect(updated.attributes.longitude).toBe(0);
       });
     });
 

@@ -6,12 +6,12 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 export type CreateLocationRequest = {
   userId: UUID;
   name: string;
-  address?: string | null;
+  address: string;
   latitude: number;
-  longitude?: number | null;
-  radiusMiles?: number | null;
-  isPrimary?: boolean;
-  isActive?: boolean;
+  longitude: number;
+  radiusMiles: number;
+  isPrimary: boolean;
+  isActive: boolean;
   createdBy: UUID;
 };
 

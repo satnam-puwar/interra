@@ -9,11 +9,11 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 // === SCHEMAS ===
 export const createLocationSchema = Type.Object({
   name: Type.String(),
-  address: Type.Optional(Type.String()),
+  address: Type.String(),
   latitude: Type.Number(),
-  longitude: Type.Optional(Type.Number()),
-  radiusMiles: Type.Optional(Type.Number()),
-  isPrimary: Type.Optional(Type.Boolean()),
+  longitude: Type.Number(),
+  radiusMiles: Type.Number(),
+  isPrimary: Type.Boolean(),
   modules: Type.Array(Type.String()),
 });
 

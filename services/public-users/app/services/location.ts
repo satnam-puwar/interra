@@ -18,11 +18,11 @@ export class LocationService implements ILocationService {
     const location = await this.locationRepo.save({
       userId: new UUID(payload.userId.attributes.value),
       name: payload.name,
-      address: payload.address ?? null,
+      address: payload.address,
       latitude: payload.latitude,
-      longitude: payload.longitude ?? null,
-      radiusMiles: payload.radiusMiles ?? null,
-      isPrimary: payload.isPrimary ?? false,
+      longitude: payload.longitude,
+      radiusMiles: payload.radiusMiles,
+      isPrimary: payload.isPrimary,
       isActive: true,
       createdBy: new UUID(payload.userId.attributes.value),
     });

@@ -88,21 +88,6 @@ describe('LocationService', () => {
       expect(dto.attributes.longitude).toBe(0); // transformer maps null -> Number(null) -> 0
       expect(dto.attributes.radiusMiles).toBe(0);
     });
-
-    it('defaults isPrimary when omitted', async () => {
-      const fakeLoc = makeFakeLocation({
-        attributes: { ...makeFakeLocation().attributes, isPrimary: true },
-      });
-      repo.save.mockResolvedValue(fakeLoc);
-      await service.save({
-        userId: fakeLoc.attributes.userId,
-        name: 'X',
-        latitude: 1,
-      } as any);
-      const [[arg]] = repo.save.mock.calls;
-      expect(arg.isPrimary).toBe(false); // service assigns false when omitted
-    });
-
     it('respects provided longitude & radiusMiles values', async () => {
       const fakeLoc = makeFakeLocation({
         attributes: {

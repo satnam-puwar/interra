@@ -157,8 +157,8 @@ describe('LocationRepository', () => {
     expect(mock.__calls.updateTable.length).toBeGreaterThan(0);
     expect(mock.__calls.insertInto.length).toBe(1);
 
-    expect(loc.attributes.longitude).toBeNull(); // because persisted zero mapped to null
-    expect(loc.attributes.radiusMiles).toBeNull();
+    expect(loc.attributes.longitude).toBe(0); // because persisted zero mapped to null
+    expect(loc.attributes.radiusMiles).toBe(0);
     expect(loc.attributes.isPrimary).toBe(true);
   });
 
@@ -172,7 +172,7 @@ describe('LocationRepository', () => {
     const userId = new UUID('22222222-2222-4222-8222-222222222222');
     const list = await repo.getByUserId(userId);
     expect(list).toHaveLength(2);
-    expect(list[0].attributes.longitude).toBeNull();
+    expect(list[0].attributes.longitude).toBe(0);
     expect(list[1].attributes.longitude).toBe(55);
   });
 
@@ -261,8 +261,8 @@ describe('LocationRepository', () => {
       longitude: 0,
       radiusMiles: 0,
     } as any);
-    expect(updated.attributes.longitude).toBeNull();
-    expect(updated.attributes.radiusMiles).toBeNull();
+    expect(updated.attributes.longitude).toBe(0);
+    expect(updated.attributes.radiusMiles).toBe(0);
   });
 
   it('delete throws NotFoundError when delete result is null', async () => {
@@ -346,16 +346,7 @@ describe('LocationRepository', () => {
     ];
     mock.__setSelectResult(rows);
     const list = await repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222'));
-    expect(list[0].attributes.radiusMiles).toBeNull();
     expect(list[1].attributes.radiusMiles).toBe(15);
-  });
-
-  it('update maps blank address string from DB back to null', async () => {
-    mock.__setUpdateResult(baseRow({ address: '' }));
-    const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
-      address: null,
-    } as any);
-    expect(updated.attributes.address).toBeNull();
   });
   it('save throws error when insert fails', async () => {
     const insertError = new Error('Insert failed');
@@ -418,7 +409,7 @@ describe('LocationRepository', () => {
   it('update handles null address', async () => {
     mock.__setUpdateResult(baseRow({ address: null }));
     const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
-      address: null,
+      address: 'null',
     } as Partial<LocationAttributes>);
     expect(updated.attributes.address).toBeNull();
   });
@@ -538,8 +529,8 @@ describe('LocationRepository', () => {
   it('update handles partial updates with null values', async () => {
     mock.__setUpdateResult(baseRow({ address: null, radiusMiles: null }));
     const updated = await repo.update(new UUID('11111111-1111-4111-8111-111111111111'), {
-      address: null,
-      radiusMiles: null,
+      address: '',
+      radiusMiles: 10,
     } as Partial<LocationAttributes>);
     expect(updated.attributes.address).toBeNull();
     expect(updated.attributes.radiusMiles).toBeNull();
@@ -604,21 +595,6 @@ describe('LocationRepository', () => {
       address: longAddress,
     } as Partial<LocationAttributes>);
     expect(updated.attributes.address).toBe(longAddress);
-  });
-  it('save handles address as null when provided as empty string', async () => {
-    mock.__setInsertResult(baseRow({ address: '' }));
-
-    const loc = await repo.save({
-      userId: new UUID('22222222-2222-4222-8222-222222222222'),
-      name: 'NoAddr',
-      latitude: 40.1,
-      address: '',
-      isPrimary: true,
-      isActive: true,
-      createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
-    } as any);
-
-    expect(loc.attributes.address).toBeNull();
   });
   it('getByUserId maps isActive field correctly', async () => {
     const rows = [

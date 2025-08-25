@@ -22,10 +22,10 @@ function constructLocation(locationData: {
     {
       userId: locationData.userId,
       name: locationData.name,
-      address: locationData.address || null,
+      address: locationData.address,
       latitude: locationData.latitude,
-      longitude: locationData.longitude === 0 ? null : locationData.longitude,
-      radiusMiles: locationData.radiusMiles === 0 ? null : locationData.radiusMiles,
+      longitude: locationData.longitude,
+      radiusMiles: locationData.radiusMiles,
       isPrimary: locationData.isPrimary, // Default to active for existing records
       isActive: true, // Default to active for existing records
     },
