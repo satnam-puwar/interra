@@ -8,7 +8,7 @@ import { errorHandlerPlugin } from '@intterra/http';
 import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
 import locationRoutes from './routes/location';
-import { publicAuthMiddleware } from '@intterra/http/middleware/custom-auth-middleware';
+import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -48,7 +48,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     if (request.url.startsWith('/docs')) {
       return;
     }
-    return publicAuthMiddleware(request, reply);
+    return globalAuthMiddleware(request, reply);
   });
   // Register authentication routes with the '/auth' prefix
   fastify.register(authRoutes, { prefix: '/auth' });
