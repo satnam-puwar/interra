@@ -33,14 +33,6 @@ export class UserService implements IUserService {
       throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
     }
 
-    // Create external auth user first
-    const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
-      email: payload.email,
-      password: payload.password,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-    });
-
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
@@ -86,6 +78,13 @@ export class UserService implements IUserService {
         throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
       }
     }
+
+    const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
+      email: payload.email,
+      password: payload.password,
+      firstName: payload.firstName,
+      lastName: payload.lastName,
+    });
 
     // CREATE entity in domain layer using the authId from external auth
     const user = User.create(
