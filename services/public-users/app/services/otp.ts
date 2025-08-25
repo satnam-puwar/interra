@@ -41,7 +41,11 @@ export class OtpService implements IOtpService {
     private readonly emailService: IEmailService,
     private readonly userRepo: IUserRepository,
   ) {
-    this.jwtSecret = process.env['JWT-SECRET'] ?? 'horizonplatform123';
+    const secret = process.env['JWT-SECRET'];
+    if (secret === undefined || secret === '') {
+      throw new ConfigurationError('JWT-SECRET environment variable is not set');
+    }
+    this.jwtSecret = secret;
     this.accessTokenExpiry = process.env['JWT-EXPIRES-IN'];
     this.refreshTokenExpiry = process.env['REFRESH-EXPIRES-IN'];
     this.initializeRedis().catch((err: unknown) => {
@@ -110,7 +114,6 @@ export class OtpService implements IOtpService {
 
     // FIND existing OTP entity
     const otpRecord = await this.otpRepo.findByEmailAndCode(email, otpCode);
-    console.log('OTP Record:', otpRecord);
 
     if (!otpRecord || otpRecord.isValid() !== true) {
       return {
@@ -137,6 +140,38 @@ export class OtpService implements IOtpService {
       accessToken: tokens.accessToken,
       isValid: true,
     };
+  }
+
+  async verifyOtpForEmail(email: string, otpCode: string): Promise<boolean> {
+    // Normalize email to avoid case mismatches
+    const normalizedEmail = String(email).toLowerCase().trim();
+
+    // Prefer an atomic consume operation in the repository which marks the
+    // OTP as used only if it exists, is unused, and not expired. The repo
+    // implementation should return whether a row was affected.
+    if (typeof (this.otpRepo as any).consumeByEmailAndCode === 'function') {
+      try {
+        const consumed = await (this.otpRepo as any).consumeByEmailAndCode(
+          normalizedEmail,
+          otpCode,
+        );
+        return consumed === true;
+      } catch {
+        return false;
+      }
+    }
+
+    // Fallback: existing two-step find/validate/save flow (legacy repositories)
+    const otpRecord = await this.otpRepo.findByEmailAndCode(normalizedEmail, otpCode);
+    // Explicitly handle null/undefined first to satisfy strict-boolean-expressions
+    if (otpRecord === null || otpRecord === undefined) return false;
+
+    const isValid = otpRecord.isValid();
+    if (isValid !== true) return false;
+
+    otpRecord.markAsUsed();
+    await this.otpRepo.save(otpRecord);
+    return true;
   }
 
   private async sendOtpEmail(email: string, otpCode: string): Promise<void> {
