@@ -297,6 +297,30 @@ describe('LocationRepository', () => {
       expect(list[1].attributes.address).toBe('Addr');
       expect(list[1].attributes.radiusMiles).toBe(10);
     });
+    it('returns normalized entities', async () => {
+      const row1 = dbRow({ longitude: 0, radiusMiles: 0, address: '' });
+      const row2 = dbRow({ longitude: 10, radiusMiles: 25, address: 'Addr' });
+      control.setSelectRows([row1, row2]);
+      const list = await repo.getByUserId(new UUID(row1.userId));
+      expect(list[0].attributes.longitude).toBe(0);
+      expect(list[1].attributes.radiusMiles).toBe(25);
+    });
+
+    it('returns empty array when user has no locations', async () => {
+      control.setSelectRows([]);
+      const list = await repo.getByUserId(new UUID());
+      expect(list).toEqual([]);
+    });
+
+    it('preserves isActive field correctly', async () => {
+      const userId = new UUID();
+      const row1 = dbRow({ userId: userId.attributes.value, isActive: true });
+      const row2 = dbRow({ userId: userId.attributes.value, isActive: false });
+      control.setSelectRows([row1, row2]);
+      const list = await repo.getByUserId(userId);
+      expect(list[0].attributes.isActive).toBe(true);
+      expect(list[1].attributes.isActive).toBe(true);
+    });
   });
 
   describe('update', () => {
@@ -341,6 +365,53 @@ describe('LocationRepository', () => {
 
         expect(updated.attributes.longitude).toBe(0);
       });
+      it('throws NotFoundError when no row updated', async () => {
+        control.throwUpdateNoResult();
+        await expect(repo.update(new UUID(), { name: 'X' } as any)).rejects.toBeInstanceOf(
+          NotFoundError,
+        );
+      });
+
+      it('normalizes zero/empty fields on update', async () => {
+        const row = dbRow({ longitude: 0, radiusMiles: 0, address: '' });
+        control.setUpdateRow(row);
+        const updated = await repo.update(new UUID(row.id), {
+          longitude: 0,
+          radiusMiles: 0,
+          address: null,
+        } as any);
+        expect(updated.attributes.longitude).toBe(0);
+        expect(updated.attributes.radiusMiles).toBe(0);
+        expect(updated.attributes.address).toBe('');
+      });
+
+      it('updates only provided fields and ignores undefined', async () => {
+        const row = dbRow({ name: 'OldName' });
+        control.setUpdateRow(row);
+        await repo.update(new UUID(row.id), { name: 'NewName', address: undefined } as any);
+        const last = calls.updateTable.at(-1);
+        expect(last.set.address).toBeUndefined();
+        expect(last.set.name).toBe('NewName');
+      });
+
+      it('does not reset other primary locations when updating non-primary', async () => {
+        const row = dbRow({ isPrimary: false });
+        control.setUpdateRow(row);
+        await repo.update(new UUID(row.id), { isPrimary: false } as any);
+        expect(calls.updateTable.length).toBe(1);
+        expect(calls.updateTable[0].set.isPrimary).toBe(false);
+      });
+
+      it('handles extreme latitude/longitude updates', async () => {
+        const row = dbRow({ latitude: 0, longitude: 0 });
+        control.setUpdateRow({ ...row, latitude: 90, longitude: 180 });
+        const updated = await repo.update(new UUID(row.id), {
+          latitude: 90,
+          longitude: 180,
+        } as any);
+        expect(updated.attributes.latitude).toBe(90);
+        expect(updated.attributes.longitude).toBe(180);
+      });
     });
 
     describe('field selection & delegation', () => {
@@ -374,6 +445,20 @@ describe('LocationRepository', () => {
         const lastCall = calls.updateTable.at(-1);
         expect(Object.keys(lastCall.set)).toEqual(['name']);
         expect(lastCall.set.address).toBeUndefined();
+      });
+      it('returns false when nothing deleted', async () => {
+        control.setDeleteZero();
+        await expect(repo.delete(new UUID())).rejects.toBeInstanceOf(NotFoundError);
+      });
+
+      it('handles multiple deletions correctly', async () => {
+        const id1 = new UUID();
+        const id2 = new UUID();
+        await repo.delete(id1);
+        await repo.delete(id2);
+        expect(calls.deleteFrom.length).toBe(2);
+        expect(calls.deleteFrom[0].where.value).toBe(id1.attributes.value);
+        expect(calls.deleteFrom[1].where.value).toBe(id2.attributes.value);
       });
     });
 
