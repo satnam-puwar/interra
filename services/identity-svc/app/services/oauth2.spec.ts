@@ -56,11 +56,9 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   const attributes = {
-    authId: new UUID(),
     name: 'Test Tenant',
     address: '123 Test Street',
     contactNumber: '+1234567890',
-    email: 'test@tenant.com',
     contactEmail: 'test@tenant.com', // Add this line
     isActive: true,
     ...overrides,
