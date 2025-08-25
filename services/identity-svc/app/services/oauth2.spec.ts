@@ -303,6 +303,133 @@ describe('ExternalAuthUserService', () => {
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(error);
     });
+
+    it('handles agency tenant URL determination', async () => {
+      const mockUser = createMockUser({
+        authId: new UUID(mockAuthUserData.sub),
+        email: 'user@example.com',
+        isActive: true,
+      });
+      const mockTenant = createMockTenant({ name: 'agency' });
+
+      // Set up environment variables for URL determination
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
+
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
+
+      const result = await service.handleCallback(mockCodePayload);
+
+      expect(result).toEqual({
+        accessToken: 'mocked-token',
+        email: mockUser.attributes.email,
+        userId: mockUser.id.attributes.value,
+        appUrl: 'https://agency.example.com',
+      });
+    });
+
+    it('handles admin tenant URL determination', async () => {
+      const mockUser = createMockUser({
+        authId: new UUID(mockAuthUserData.sub),
+        email: 'user@example.com',
+        isActive: true,
+      });
+      const mockTenant = createMockTenant({ name: 'admin' });
+
+      // Set up environment variables for URL determination
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
+
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
+
+      const result = await service.handleCallback(mockCodePayload);
+
+      expect(result).toEqual({
+        accessToken: 'mocked-token',
+        email: mockUser.attributes.email,
+        userId: mockUser.id.attributes.value,
+        appUrl: 'https://admin.example.com',
+      });
+    });
+
+    it('handles missing environment URLs gracefully', async () => {
+      const mockUser = createMockUser({
+        authId: new UUID(mockAuthUserData.sub),
+        email: 'user@example.com',
+        isActive: true,
+      });
+      const mockTenant = createMockTenant({ name: 'agency' });
+
+      // Remove environment variables
+      delete process.env['TENANT-TYPE'];
+      delete process.env['ADMIN-URL'];
+      delete process.env['AGENCY-URL'];
+
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
+
+      const result = await service.handleCallback(mockCodePayload);
+
+      expect(result).toEqual({
+        accessToken: 'mocked-token',
+        email: mockUser.attributes.email,
+        userId: mockUser.id.attributes.value,
+        appUrl: '',
+      });
+    });
+
+    it('handles null tenant gracefully', async () => {
+      const mockUser = createMockUser({
+        authId: new UUID(mockAuthUserData.sub),
+        email: 'user@example.com',
+        isActive: true,
+      });
+
+      // Set up environment variables
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
+
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(null);
+
+      const result = await service.handleCallback(mockCodePayload);
+
+      expect(result).toEqual({
+        accessToken: 'mocked-token',
+        email: mockUser.attributes.email,
+        userId: mockUser.id.attributes.value,
+        appUrl: 'https://agency.example.com',
+      });
+    });
+
+    it('propagates tenant repository errors', async () => {
+      const mockUser = createMockUser({
+        authId: new UUID(mockAuthUserData.sub),
+        email: 'user@example.com',
+        isActive: true,
+      });
+
+      const error = new Error('Tenant repository error');
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockRejectedValue(error);
+
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(error);
+    });
   });
 
   describe('externalAuthUserCreate', () => {
@@ -335,6 +462,53 @@ describe('ExternalAuthUserService', () => {
       oauth2Repo.createAuthExternalUser.mockRejectedValue(error);
 
       await expect(service.externalAuthUserCreate(mockCreatePayload)).rejects.toThrow(error);
+    });
+
+    it('handles payload with minimal required fields', async () => {
+      const minimalPayload: Oauth2CreatePayload = {
+        email: 'minimal@example.com',
+        password: 'password123',
+        firstName: 'John',
+        lastName: 'Doe',
+      };
+
+      const mockResponse: Oauth2CreateResponseData = {
+        authId: 'minimal-auth-id',
+        email: 'minimal@example.com',
+      };
+
+      oauth2Repo.createAuthExternalUser.mockResolvedValue(mockResponse);
+
+      const result = await service.externalAuthUserCreate(minimalPayload);
+
+      expect(result).toEqual({
+        authId: mockResponse.authId,
+        email: mockResponse.email,
+      });
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(minimalPayload);
+    });
+
+    it('handles payload with optional fields', async () => {
+      const fullPayload = {
+        ...mockCreatePayload,
+        middleName: 'Middle',
+        phoneNumber: '+1234567890',
+      };
+
+      const mockResponse: Oauth2CreateResponseData = {
+        authId: 'full-auth-id',
+        email: 'newuser@example.com',
+      };
+
+      oauth2Repo.createAuthExternalUser.mockResolvedValue(mockResponse);
+
+      const result = await service.externalAuthUserCreate(fullPayload);
+
+      expect(result).toEqual({
+        authId: mockResponse.authId,
+        email: mockResponse.email,
+      });
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(fullPayload);
     });
   });
 
@@ -386,6 +560,168 @@ describe('ExternalAuthUserService', () => {
         MOCK_JWT_SECRET,
         { expiresIn: '8h' },
       );
+    });
+
+    it('generates unique session IDs for multiple calls', async () => {
+      const mockUser = createMockUser({ isActive: true });
+      const mockTenant = createMockTenant({ name: 'agency' });
+
+      const mockAuthUserData: AuthUserData = {
+        sub: MOCK_AUTH_USER_ID,
+        email: 'user@example.com',
+        emailVerified: true,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        iss: 'https://auth.example.com',
+        aud: 'client-id',
+      };
+
+      const mockExchangeResponse: ExchangeCodeResponse = {
+        accessToken: 'access-token',
+        idToken: 'id-token',
+        userId: 'user-123',
+        scope: 'openid email',
+        tokenType: 'Bearer',
+      };
+
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
+
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
+
+      // Call twice to verify unique session IDs
+      await service.handleCallback({ code: 'test-code-1' });
+      const [firstCall] = mockJwt.sign.mock.calls;
+
+      await service.handleCallback({ code: 'test-code-2' });
+      const [, secondCall] = mockJwt.sign.mock.calls;
+
+      // Extract session IDs from the payloads
+      const firstSessionId = (firstCall[0] as any).sessionId;
+      const secondSessionId = (secondCall[0] as any).sessionId;
+
+      expect(firstSessionId).not.toBe(secondSessionId);
+      expect(firstSessionId).toMatch(/^[0-9a-f-]{36}$/); // UUID format
+      expect(secondSessionId).toMatch(/^[0-9a-f-]{36}$/); // UUID format
+    });
+  });
+
+  describe('externalAuthUrl edge cases', () => {
+    it('generates unique state for each call', async () => {
+      const mockAuthResponse1: AuthUrlResponse = {
+        authUrl: 'https://auth.example.com/oauth/authorize?state=state-1',
+      };
+      const mockAuthResponse2: AuthUrlResponse = {
+        authUrl: 'https://auth.example.com/oauth/authorize?state=state-2',
+      };
+
+      oauth2Repo.getAuthUrl
+        .mockResolvedValueOnce(mockAuthResponse1)
+        .mockResolvedValueOnce(mockAuthResponse2);
+
+      await service.externalAuthUrl();
+      await service.externalAuthUrl();
+
+      const [firstCall, secondCall] = oauth2Repo.getAuthUrl.mock.calls;
+
+      expect(firstCall[0]).not.toBe(secondCall[0]);
+      expect(firstCall[0]).toMatch(/^[0-9a-f-]{36}$/); // UUID format
+      expect(secondCall[0]).toMatch(/^[0-9a-f-]{36}$/); // UUID format
+    });
+  });
+
+  describe('handleCallback edge cases', () => {
+    const mockCodePayload: CodePayload = {
+      code: 'auth-code-123',
+    };
+
+    const mockExchangeResponse: ExchangeCodeResponse = {
+      accessToken: 'access-token',
+      idToken: 'id-token',
+      userId: 'user-123',
+      scope: 'openid email',
+      tokenType: 'Bearer',
+    };
+
+    it('handles AuthUserData with minimal required fields', async () => {
+      const minimalAuthUserData: AuthUserData = {
+        sub: MOCK_AUTH_USER_ID,
+        email: 'minimal@example.com',
+        emailVerified: false,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        iss: 'https://auth.example.com',
+        aud: 'client-id',
+      };
+
+      const mockUser = createMockUser({
+        authId: new UUID(minimalAuthUserData.sub),
+        email: 'minimal@example.com',
+        isActive: true,
+      });
+      const mockTenant = createMockTenant({ name: 'agency' });
+
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
+
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(minimalAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
+
+      const result = await service.handleCallback(mockCodePayload);
+
+      expect(result).toEqual({
+        accessToken: 'mocked-token',
+        email: mockUser.attributes.email,
+        userId: mockUser.id.attributes.value,
+        appUrl: 'https://agency.example.com',
+      });
+    });
+
+    it('handles AuthUserData with all optional fields', async () => {
+      const fullAuthUserData: AuthUserData = {
+        sub: MOCK_AUTH_USER_ID,
+        email: 'full@example.com',
+        emailVerified: true,
+        givenName: 'Full',
+        familyName: 'User',
+        preferredUsername: 'fulluser',
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        iss: 'https://auth.example.com',
+        aud: 'client-id',
+      };
+
+      const mockUser = createMockUser({
+        authId: new UUID(fullAuthUserData.sub),
+        email: 'full@example.com',
+        isActive: true,
+      });
+      const mockTenant = createMockTenant({ name: 'agency' });
+
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
+
+      oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
+      oauth2Repo.decodeIdToken.mockResolvedValue(fullAuthUserData);
+      userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
+
+      const result = await service.handleCallback(mockCodePayload);
+
+      expect(result).toEqual({
+        accessToken: 'mocked-token',
+        email: mockUser.attributes.email,
+        userId: mockUser.id.attributes.value,
+        appUrl: 'https://agency.example.com',
+      });
     });
   });
 });
