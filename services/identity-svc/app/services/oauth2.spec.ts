@@ -2,9 +2,11 @@ import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import { ExternalAuthUserService } from './oauth2';
 import { User, type UserAttributes } from '@domain/entities/user';
+import { Tenant, type TenantAttributes } from '@domain/entities/tenant';
 import type {
   IOauth2Repository,
   IUserRepository,
+  ITenantRepository,
   CodePayload,
   AuthUrlResponse,
   ExchangeCodeResponse,
@@ -52,6 +54,27 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   });
 }
 
+function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
+  const attributes = {
+    authId: new UUID(),
+    name: 'Test Tenant',
+    address: '123 Test Street',
+    contactNumber: '+1234567890',
+    email: 'test@tenant.com',
+    contactEmail: 'test@tenant.com', // Add this line
+    isActive: true,
+    ...overrides,
+  };
+
+  return new Tenant(attributes, {
+    id: new UUID(),
+    createdAt: new Date('2024-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+    createdBy: new UUID(),
+    updatedBy: new UUID(),
+  });
+}
+
 function mockOauth2Repo(): MockedObject<IOauth2Repository> {
   return {
     getAuthUrl: vi.fn(),
@@ -73,9 +96,23 @@ function mockUserRepo(): MockedObject<IUserRepository> {
   };
 }
 
+function mockTenantRepo(): MockedObject<ITenantRepository> {
+  return {
+    save: vi.fn(),
+    getById: vi.fn(),
+    getByName: vi.fn(),
+    searchTenantsWithModules: vi.fn(),
+    enableModuleForTenant: vi.fn(),
+    getTenantModules: vi.fn(),
+    setTenantModuleStatus: vi.fn(),
+    delete: vi.fn(),
+  };
+}
+
 describe('ExternalAuthUserService', () => {
   let oauth2Repo: MockedObject<IOauth2Repository>;
   let userRepo: MockedObject<IUserRepository>;
+  let tenantRepo: MockedObject<ITenantRepository>;
   let service: ExternalAuthUserService;
 
   const originalEnv = process.env;
@@ -91,7 +128,8 @@ describe('ExternalAuthUserService', () => {
 
     oauth2Repo = mockOauth2Repo();
     userRepo = mockUserRepo();
-    service = new ExternalAuthUserService(oauth2Repo, userRepo);
+    tenantRepo = mockTenantRepo();
+    service = new ExternalAuthUserService(oauth2Repo, userRepo, tenantRepo);
   });
 
   afterEach(() => {
@@ -103,10 +141,10 @@ describe('ExternalAuthUserService', () => {
       delete process.env['JWT-SECRET'];
 
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, tenantRepo);
       }).toThrow(ConfigurationError);
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, tenantRepo);
       }).toThrow('JWT-SECRET environment variable is not set');
     });
 
@@ -114,7 +152,7 @@ describe('ExternalAuthUserService', () => {
       process.env['JWT-SECRET'] = MOCK_JWT_SECRET;
 
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, tenantRepo);
       }).not.toThrow();
     });
   });
@@ -176,10 +214,17 @@ describe('ExternalAuthUserService', () => {
         email: 'user@example.com',
         isActive: true,
       });
+      const mockTenant = createMockTenant({ name: 'admin' });
+
+      // Set up environment variables for URL determination
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
 
       oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
       oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
       userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
 
       const result = await service.handleCallback(mockCodePayload);
 
@@ -187,11 +232,13 @@ describe('ExternalAuthUserService', () => {
         accessToken: 'mocked-token',
         email: mockUser.attributes.email,
         userId: mockUser.id.attributes.value,
+        appUrl: 'https://admin.example.com',
       });
 
       expect(oauth2Repo.exchangeCodeForTokens).toHaveBeenCalledWith(mockCodePayload.code);
       expect(oauth2Repo.decodeIdToken).toHaveBeenCalledWith(mockExchangeResponse.idToken);
       expect(userRepo.getByAuthId).toHaveBeenCalledWith(new UUID(mockAuthUserData.sub));
+      expect(tenantRepo.getById).toHaveBeenCalledWith(mockUser.attributes.tenantId);
       expect(mockJwt.sign).toHaveBeenCalledWith(
         expect.objectContaining({
           sessionId: expect.any(String),
@@ -199,6 +246,7 @@ describe('ExternalAuthUserService', () => {
           externalAuthUserId: mockAuthUserData.sub,
           email: mockAuthUserData.email,
           iat: expect.any(Number),
+          tenantId: mockUser.attributes.tenantId.attributes.value,
         }),
         MOCK_JWT_SECRET,
         { expiresIn: '8h' },
@@ -293,6 +341,7 @@ describe('ExternalAuthUserService', () => {
   describe('generateAppToken (private method)', () => {
     it('generates token with correct payload and options', async () => {
       const mockUser = createMockUser({ isActive: true });
+      const mockTenant = createMockTenant({ name: 'agency' });
 
       const mockAuthUserData: AuthUserData = {
         sub: MOCK_AUTH_USER_ID,
@@ -312,9 +361,15 @@ describe('ExternalAuthUserService', () => {
         tokenType: 'Bearer',
       };
 
+      // Set up environment variables for URL determination
+      process.env['TENANT-TYPE'] = 'admin';
+      process.env['ADMIN-URL'] = 'https://admin.example.com';
+      process.env['AGENCY-URL'] = 'https://agency.example.com';
+
       oauth2Repo.exchangeCodeForTokens.mockResolvedValue(mockExchangeResponse);
       oauth2Repo.decodeIdToken.mockResolvedValue(mockAuthUserData);
       userRepo.getByAuthId.mockResolvedValue(mockUser);
+      tenantRepo.getById.mockResolvedValue(mockTenant);
 
       await service.handleCallback({ code: 'test-code' });
 
@@ -326,6 +381,7 @@ describe('ExternalAuthUserService', () => {
           externalAuthUserId: mockAuthUserData.sub,
           email: mockAuthUserData.email,
           iat: expect.any(Number),
+          tenantId: mockUser.attributes.tenantId.attributes.value,
         }),
         MOCK_JWT_SECRET,
         { expiresIn: '8h' },

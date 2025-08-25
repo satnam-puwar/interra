@@ -7,6 +7,7 @@ import type {
   ExchangeCodeResponseData,
   Oauth2CreatePayload,
   Oauth2CreateResponse,
+  ITenantRepository,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
@@ -16,9 +17,15 @@ import type { AppTokenPayload } from '@intterra/http';
 export class ExternalAuthUserService implements IOauth2Service {
   private readonly authRepo: IOauth2Repository;
   private readonly userRepo: IUserRepository;
+  private readonly tenantRepo: ITenantRepository;
   private readonly jwtSecret: string;
 
-  constructor(authRepo: IOauth2Repository, userRepo: IUserRepository) {
+  constructor(
+    authRepo: IOauth2Repository,
+    userRepo: IUserRepository,
+    tenantRepo: ITenantRepository,
+  ) {
+    this.tenantRepo = tenantRepo;
     this.authRepo = authRepo;
     this.userRepo = userRepo;
     if (process.env['JWT-SECRET'] === undefined) {
@@ -62,10 +69,20 @@ export class ExternalAuthUserService implements IOauth2Service {
         iat: Math.floor(Date.now() / 1000),
         tenantId: user.attributes.tenantId.attributes.value,
       });
+      const tenant = await this.tenantRepo.getById(
+        new UUID(user.attributes.tenantId.attributes.value),
+      );
+      let appUrl = '';
+      if (tenant?.attributes.name === process.env['TENANT-TYPE']) {
+        appUrl = process.env['ADMIN-URL'] ?? '';
+      } else {
+        appUrl = process.env['AGENCY-URL'] ?? '';
+      }
       return {
         accessToken: appToken,
         email: user.attributes.email,
         userId: user.id.attributes.value,
+        appUrl,
       };
     } catch (error) {
       throw error;

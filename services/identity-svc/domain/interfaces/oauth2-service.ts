@@ -23,6 +23,7 @@ export interface ExchangeCodeResponseData {
   accessToken: string;
   email: string;
   userId: string;
+  appUrl: string;
 }
 
 export interface Oauth2CreatePayload {

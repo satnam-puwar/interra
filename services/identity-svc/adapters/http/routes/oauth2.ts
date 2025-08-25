@@ -57,10 +57,11 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       },
     },
-    async (request, _reply) => {
+    async (request, reply) => {
       const { code } = request.query;
       const result = await externalUserService.handleCallback({ code });
-      return Promise.resolve(result);
+      const data = Promise.resolve(result);
+      reply.redirect(`${(await data).appUrl}auth/callback?token=${(await data).accessToken}`);
     },
   );
 };
