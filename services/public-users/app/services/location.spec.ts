@@ -139,6 +139,35 @@ describe('LocationService', () => {
         expect(passed).toBeInstanceOf(UUID);
         expect(passed.attributes.value).toBe(userId.attributes.value);
       });
+      it('calls repo.getByUserId with UUID instance', async () => {
+        const userId = new UUID();
+        repo.getByUserId.mockResolvedValue([]);
+        await service.getByUserId(userId.attributes.value);
+        const [[passed]] = repo.getByUserId.mock.calls;
+        expect(passed).toBeInstanceOf(UUID);
+        expect(passed.attributes.value).toBe(userId.attributes.value);
+      });
+
+      it('maps repo results correctly', async () => {
+        const fake1 = makeFakeLocation();
+        const fake2 = makeFakeLocation({ attributes: { ...fake1.attributes, name: 'Office' } });
+        repo.getByUserId.mockResolvedValue([fake1, fake2]);
+        const list = await service.getByUserId(fake1.attributes.userId.attributes.value);
+        expect(list).toHaveLength(2);
+        expect(list[1].attributes.name).toBe('Office');
+      });
+      it('returns empty array when no results', async () => {
+        repo.getByUserId.mockResolvedValue([]);
+        const result = await service.getByUserId(new UUID().attributes.value);
+        expect(result).toEqual([]);
+      });
+
+      it('propagates repository errors', async () => {
+        repo.getByUserId.mockRejectedValue(new Error('query failed'));
+        await expect(service.getByUserId(new UUID().attributes.value)).rejects.toThrow(
+          'query failed',
+        );
+      });
     });
 
     describe('result mapping', () => {
@@ -228,6 +257,20 @@ describe('LocationService', () => {
           service.updateLocation('invalid-uuid', { name: 'Test' } as any),
         ).rejects.toThrow(); // Invalid UUID
       });
+
+      it('handles repository errors', async () => {
+        repo.update.mockRejectedValue(new Error('boom'));
+        await expect(
+          service.updateLocation(new UUID().attributes.value, { name: 'Bad' } as any),
+        ).rejects.toThrow('boom');
+      });
+
+      it('handles NotFoundError from repository', async () => {
+        repo.update.mockRejectedValue(new NotFoundError('Location not found'));
+        await expect(
+          service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
+        ).rejects.toThrow('Location not found');
+      });
     });
 
     describe('error handling', () => {
@@ -255,6 +298,19 @@ describe('LocationService', () => {
         await expect(
           service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
         ).rejects.toThrow('Version conflict');
+      });
+      it('propagates repository errors', async () => {
+        repo.delete.mockRejectedValue(new Error('delete failed'));
+        await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toThrow(
+          'delete failed',
+        );
+      });
+
+      it('handles NotFoundError from repository', async () => {
+        repo.delete.mockRejectedValue(new NotFoundError('Location not found'));
+        await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toThrow(
+          'Location not found',
+        );
       });
     });
   });
