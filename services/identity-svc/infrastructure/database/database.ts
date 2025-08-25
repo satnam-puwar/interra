@@ -8,6 +8,7 @@ import type { UserRolesTable } from './schemas/user-roles-table';
 import type { PermissionsTable } from './schemas/permissions-table';
 import type { RolePermissionsTable } from './schemas/role-permissions-table';
 import type { UsersGroupsTable } from './schemas/users-groups-table';
+import type { GroupRolesTable } from './schemas/group-roles-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -20,4 +21,5 @@ export interface IdentityDatabase {
   'identity.permissions': PermissionsTable;
   'identity.role_permissions': RolePermissionsTable;
   'identity.users_groups': UsersGroupsTable;
+  'identity.group_roles': GroupRolesTable;
 }

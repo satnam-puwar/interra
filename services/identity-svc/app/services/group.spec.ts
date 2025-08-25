@@ -35,6 +35,7 @@ function createMockGroup(
     description: 'Test Description',
     tenantId,
     isActive: true,
+    roleIds: [],
     ...attributeOverrides,
   };
 
@@ -1393,6 +1394,44 @@ describe('GroupService', () => {
 
       expect(result.attributes.tenantId.attributes.value).toBe(tenant1Id);
       expect(result.attributes.name).toBe('Updated Tenant 1 Group');
+    });
+  });
+
+  describe('updateGroup with roleIds', () => {
+    const groupId = '550e8400-e29b-41d4-a716-446655440003';
+    const actorId = '550e8400-e29b-41d4-a716-446655440004';
+
+    it('should update group with roleIds successfully', async () => {
+      const existingGroup = createMockGroup({
+        id: new UUID(groupId),
+        name: 'Original Group',
+        roleIds: [],
+      });
+
+      const roleIds = [
+        '550e8400-e29b-41d4-a716-446655440005',
+        '550e8400-e29b-41d4-a716-446655440006',
+      ];
+      const updatedGroup = createMockGroup({
+        id: new UUID(groupId),
+        name: 'Updated Group',
+        roleIds: roleIds.map(id => new UUID(id)),
+      });
+
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+
+      const result = await service.updateGroup(
+        groupId,
+        {
+          name: 'Updated Group',
+          roleIds,
+        },
+        actorId,
+      );
+
+      expect(result).toBe(updatedGroup);
+      expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
     });
   });
 });

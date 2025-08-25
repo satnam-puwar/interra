@@ -77,6 +77,13 @@ export class GroupService implements IGroupService {
       group.updateDescription(payload.description, actorUuid);
     }
 
+    if (payload.roleIds !== undefined) {
+      group.assignRoles(
+        payload.roleIds.map(id => new UUID(id)),
+        actorUuid,
+      );
+    }
+
     return await this.groupRepo.save(group);
   }
 }
