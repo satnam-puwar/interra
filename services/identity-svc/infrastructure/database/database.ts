@@ -9,7 +9,7 @@ import type { PermissionsTable } from './schemas/permissions-table';
 import type { RolePermissionsTable } from './schemas/role-permissions-table';
 import type { UsersGroupsTable } from './schemas/users-groups-table';
 import type { GroupRolesTable } from './schemas/group-roles-table';
-
+import type { UserMfaTable } from './schemas/user-mfa-table';
 export interface IdentityDatabase {
   'identity.users': UsersTable;
   'identity.tenants': TenantsTable;
@@ -22,4 +22,5 @@ export interface IdentityDatabase {
   'identity.role_permissions': RolePermissionsTable;
   'identity.users_groups': UsersGroupsTable;
   'identity.group_roles': GroupRolesTable;
+  'identity.user_mfa': UserMfaTable;
 }

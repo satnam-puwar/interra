@@ -13,6 +13,7 @@ import healthRoutes from './routes/health';
 import groupRoutes from './routes/groups';
 import roleRoutes from './routes/roles';
 import moduleRoutes from './routes/modules';
+import userMfaRoutes from './routes/user-mfa';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -86,7 +87,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(groupRoutes, { prefix: '/groups' });
   fastify.register(roleRoutes, { prefix: '/roles' });
   fastify.register(moduleRoutes, { prefix: '/modules' });
-
+  fastify.register(userMfaRoutes, { prefix: '/userMfa' });
   // Ensure the server is fully ready before returning
   await fastify.ready();
 
