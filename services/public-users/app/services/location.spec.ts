@@ -168,6 +168,15 @@ describe('LocationService', () => {
           'query failed',
         );
       });
+      it('handles null fields in repo results gracefully', async () => {
+        const fakeLoc = makeFakeLocation({
+          attributes: { ...makeFakeLocation().attributes, address: null, radiusMiles: null },
+        });
+        repo.getByUserId.mockResolvedValue([fakeLoc]);
+        const list = await service.getByUserId(fakeLoc.attributes.userId.attributes.value);
+        expect(list[0].attributes.address).toBeNull();
+        expect(list[0].attributes.radiusMiles).toBeNull();
+      });
     });
 
     describe('result mapping', () => {
@@ -271,6 +280,14 @@ describe('LocationService', () => {
           service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
         ).rejects.toThrow('Location not found');
       });
+      it('allows partial numeric updates', async () => {
+        const fakeLoc = makeFakeLocation();
+        repo.update.mockResolvedValue(fakeLoc);
+
+        await service.updateLocation(fakeLoc.id.attributes.value, { radiusMiles: 10 } as any);
+        const [[, updates]] = repo.update.mock.calls;
+        expect(updates.radiusMiles).toBe(10);
+      });
     });
 
     describe('error handling', () => {
@@ -331,6 +348,12 @@ describe('LocationService', () => {
 
       it('validates input parameters (invalid UUID)', async () => {
         await expect(service.deleteLocation('invalid-uuid')).rejects.toThrow(); // Invalid UUID format
+      });
+      it('handles unexpected error objects', async () => {
+        repo.delete.mockRejectedValue({ message: 'weird error object' });
+        await expect(service.deleteLocation(new UUID().attributes.value)).rejects.toMatchObject({
+          message: 'weird error object',
+        });
       });
     });
 
