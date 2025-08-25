@@ -161,7 +161,11 @@ describe('LocationRepository', () => {
     expect(loc.attributes.radiusMiles).toBe(0);
     expect(loc.attributes.isPrimary).toBe(true);
   });
-
+  it('rejects if the name is empty or only whitespace', async () => {
+    const promise = repo.save({ name: '   ', userId: new UUID() } as any);
+    // This error likely comes from the domain entity constructor
+    await expect(promise).rejects.toThrow('Location name cannot be empty');
+  });
   it('getByUserId returns mapped locations', async () => {
     const rows = [
       baseRow(),
@@ -175,7 +179,33 @@ describe('LocationRepository', () => {
     expect(list[0].attributes.longitude).toBe(0);
     expect(list[1].attributes.longitude).toBe(55);
   });
+  it('returns a list of mapped locations for a user', async () => {
+    const rows = [
+      baseRow({ longitude: 0, radiusMiles: 0, isActive: true }),
+      baseRow({
+        id: '33333333-3333-4333-8333-333333333333',
+        longitude: 55.5,
+        radiusMiles: 25,
+        isActive: false,
+      }),
+    ];
+    mock.__setSelectResult(rows);
+    const userId = new UUID('22222222-2222-4222-8222-222222222222');
 
+    const list = await repo.getByUserId(userId);
+
+    expect(list).toHaveLength(2);
+    expect(list[0].attributes.longitude).toBe(0);
+    expect(list[0].attributes.isActive).toBe(true);
+    expect(list[1].attributes.longitude).toBe(55.5);
+    expect(list[1].attributes.isActive).toBe(true);
+  });
+
+  it('returns an empty array when no locations are found', async () => {
+    mock.__setSelectResult([]);
+    const list = await repo.getByUserId(new UUID());
+    expect(list).toEqual([]);
+  });
   it('update applies provided fields and returns updated location', async () => {
     const id = new UUID('11111111-1111-4111-8111-111111111111');
     const updated = await repo.update(id, {
@@ -199,7 +229,33 @@ describe('LocationRepository', () => {
       'Failed to update location',
     );
   });
+  it('applies provided fields and returns the updated location', async () => {
+    const id = new UUID('11111111-1111-4111-8111-111111111111');
+    mock.__setUpdateResult(baseRow({ name: 'NewName', longitude: 12.34 }));
 
+    const updated = await repo.update(id, {
+      name: 'NewName',
+      longitude: 12.34,
+    } as Partial<LocationAttributes>);
+
+    expect(updated.attributes.name).toBe('NewName');
+    expect(updated.attributes.longitude).toBe(12.34);
+  });
+  it('wraps and throws a generic error if the database update fails', async () => {
+    const dbError = new Error('DB update failed');
+    mock.__setUpdateError(dbError);
+    const id = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+
+    const promise = repo.update(id, { name: 'Y' } as any);
+
+    await expect(promise).rejects.toThrow('Failed to update location');
+    await expect(promise).rejects.toHaveProperty('cause', dbError);
+  });
+  it('throws NotFoundError when the location to update does not exist', async () => {
+    mock.__setUpdateNotFound(true);
+    const id = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    await expect(repo.update(id, { name: 'X' } as any)).rejects.toBeInstanceOf(NotFoundError);
+  });
   it('delete returns true on success', async () => {
     const id = new UUID('11111111-1111-4111-8111-111111111111');
     const ok = await repo.delete(id);
@@ -271,7 +327,24 @@ describe('LocationRepository', () => {
       repo.delete(new UUID('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
+  it('returns true on a successful deletion', async () => {
+    const id = new UUID('11111111-1111-4111-8111-111111111111');
+    const ok = await repo.delete(id);
+    expect(ok).toBe(true);
+    expect(mock.__calls.deleteFrom.length).toBe(1);
+  });
 
+  it('throws NotFoundError when the location to delete is not found', async () => {
+    mock.__setDeleteResult({ numDeletedRows: BigInt(0) });
+    const id = new UUID('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+    await expect(repo.delete(id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('throws NotFoundError when the delete result is null', async () => {
+    mock.__setDeleteResult(null);
+    const id = new UUID('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
+    await expect(repo.delete(id)).rejects.toBeInstanceOf(NotFoundError);
+  });
   it('multiple consecutive saves respect updated insertResult each time', async () => {
     const first = baseRow({ id: '44444444-4444-4444-8444-444444444444' });
     const second = baseRow({ id: '55555555-5555-4555-8555-555555555555', longitude: 33 });
