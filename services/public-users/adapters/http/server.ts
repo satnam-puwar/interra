@@ -9,6 +9,7 @@ import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
 import locationRoutes from './routes/location';
 import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
+import userRoutes from './routes/user';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -52,8 +53,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
   // Register authentication routes with the '/auth' prefix
   fastify.register(authRoutes, { prefix: '/auth' });
-  fastify.register(externalAuthRoutes, { prefix: '/auth' }); // ---> Register new
-  //routes
+  fastify.register(externalAuthRoutes, { prefix: '/auth' });
+  fastify.register(userRoutes, { prefix: '/user' });
   fastify.register(policiesRoutes, { prefix: '/policies' }); // Register policies routes with the '/policies' prefix
   fastify.register(locationRoutes, { prefix: '/user' }); // Register policies routes with the '/policies' prefix
 

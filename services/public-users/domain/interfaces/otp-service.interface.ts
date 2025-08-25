@@ -19,4 +19,9 @@ export interface VerifyOtpResponse {
 export interface IOtpService {
   generateAndSendOtp(payload: GenerateOtpPayload): Promise<void>;
   verifyOtp(payload: VerifyOtpPayload): Promise<VerifyOtpResponse>;
+  /**
+   * Verify an OTP for a given email (used for email-change flows).
+   * Marks the OTP as used when valid and returns true, false otherwise.
+   */
+  verifyOtpForEmail(email: string, otpCode: string): Promise<boolean>;
 }
