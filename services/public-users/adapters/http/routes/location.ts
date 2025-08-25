@@ -76,6 +76,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           200: Type.Array(locationSchema),
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
     },
