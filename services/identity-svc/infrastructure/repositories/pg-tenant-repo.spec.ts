@@ -334,20 +334,26 @@ describe('PgTenantRepo', async () => {
       });
 
       // Search by tenant name
-      const results1 = await tenantRepo.searchTenantsWithModules('SearchTest');
-      expect(results1).toHaveLength(2);
+      const results1 = await tenantRepo.searchTenantsWithModules({
+        filters: { search: 'SearchTest' },
+      });
+      expect(results1.tenants).toHaveLength(2);
 
       // Search by email
-      const results2 = await tenantRepo.searchTenantsWithModules('search1@test.com');
-      expect(results2).toHaveLength(1);
-      expect(results2[0].name).toBe('SearchTest Tenant 1');
-      expect(results2[0].modules).toHaveLength(1);
-      expect(results2[0].modules[0].id.attributes.value).toBe(moduleId1.attributes.value);
+      const results2 = await tenantRepo.searchTenantsWithModules({
+        filters: { search: 'search1@test.com' },
+      });
+      expect(results2.tenants).toHaveLength(1);
+      expect(results2.tenants[0].name).toBe('SearchTest Tenant 1');
+      expect(results2.tenants[0].modules).toHaveLength(1);
+      expect(results2.tenants[0].modules[0].id).toBe(moduleId1.attributes.value);
     });
 
     it('should return empty array when no tenants match search', async () => {
-      const results = await tenantRepo.searchTenantsWithModules('nonexistent');
-      expect(results).toHaveLength(0);
+      const results = await tenantRepo.searchTenantsWithModules({
+        filters: { search: 'nonexistent' },
+      });
+      expect(results.tenants).toHaveLength(0);
     });
   });
 });
