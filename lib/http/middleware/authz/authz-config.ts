@@ -1,5 +1,7 @@
+import type { Resource } from '@intterra/authz';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyRequest } from 'fastify';
 import type { IAuthConfig } from './fastify-authz.types';
 
 /**
@@ -7,35 +9,39 @@ import type { IAuthConfig } from './fastify-authz.types';
  */
 export const TENANT_ID_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
 
-export const defaultAuth: IAuthConfig = {
-  allowAnonymous: false,
-  getTenantId(req) {
-    // Node/Fastify lower-cases header keys:
-    const raw = req.headers['x-tenant-id'];
-    if (typeof raw === 'string' && raw.trim() !== '') {
-      const tenantId = raw.trim();
-      // validate the value
-      if (!TENANT_ID_REGEX.test(tenantId)) {
-        throw new BadValueError('Invalid x-tenant-id');
-      }
-
-      // Validate UUID format
-      try {
-        return new UUID(tenantId);
-      } catch {
-        throw new BadValueError('Invalid x-tenant-id: must be a valid UUID');
-      }
+export function getTenantIdFromRequest(req: FastifyRequest): UUID | undefined {
+  // Node/Fastify lower-cases header keys:
+  const raw = req.headers['x-tenant-id'];
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const tenantId = raw.trim();
+    // validate the value
+    if (!TENANT_ID_REGEX.test(tenantId)) {
+      throw new BadValueError('Invalid x-tenant-id');
     }
 
-    // pull from the current user if this header is not found
-    return req.principal.tenantId;
-  },
+    // Validate UUID format
+    try {
+      return new UUID(tenantId);
+    } catch {
+      throw new BadValueError('Invalid x-tenant-id: must be a valid UUID');
+    }
+  }
 
-  resourceBase(req) {
-    // If getTenantId is not defined, return dom as undefined
-    const tenantId = typeof this.getTenantId === 'function' ? this.getTenantId(req) : undefined;
-    return { dom: tenantId };
-  },
+  // Pull from the current user if this header is not found (principal may be absent)
+  return req.principal?.tenantId;
+}
+
+export function describeResource(req: FastifyRequest, kind: string): Resource {
+  // If getTenantId is not defined, return dom as undefined
+  const tenantId = getTenantIdFromRequest(req);
+  return {
+    kind,
+    dom: tenantId?.attributes.value,
+  };
+}
+
+export const defaultAuth: IAuthConfig = {
+  allowAnonymous: false,
 };
 
 export const allowAnonymous: IAuthConfig = {

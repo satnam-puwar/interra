@@ -156,8 +156,8 @@ function buildFastifyWithUserService(
   };
 
   const mockAuthorizationService = {
-    can: vi.fn(),
-    enforceOrThrow: vi.fn(),
+    can: vi.fn().mockResolvedValue(true),
+    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
   };
 
   fastify.decorate('diContainer', {

@@ -7,7 +7,7 @@ import type {
 } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects/uuid';
+import type { UUID } from '@intterra/shared-domain/value-objects/uuid';
 
 export class GroupService implements IGroupService {
   constructor(
@@ -20,7 +20,8 @@ export class GroupService implements IGroupService {
     await this.authz.enforceOrThrow(principal, 'group:create', {
       kind: 'group',
       name: payload.name,
-      dom: payload.tenantId,
+      dom: payload.tenantId.attributes.value,
+      uri: `tenant/${payload.tenantId.attributes.value}/group`,
     });
 
     const existingGroup = await this.groupRepo.getByName(payload.name, payload.tenantId);
@@ -53,24 +54,56 @@ export class GroupService implements IGroupService {
       throw new Error(`Group with id ${id.attributes.value} is already inactive`);
     }
 
+    const groupId = group.id.attributes.value;
+    const tenantId = group.attributes.tenantId.attributes.value;
+    await this.authz.enforceOrThrow(principal, 'group:delete', {
+      kind: 'group',
+      dom: tenantId,
+      uri: `tenant/${tenantId}/group/${groupId}`,
+    });
+
     group.deactivate(principal.userId);
     return await this.groupRepo.save(group);
   }
 
-  async getGroupsByTenantId(tenantId: UUID, _sub: Principal): Promise<Group[]> {
+  async getGroupsByTenantId(tenantId: UUID, _principal: Principal): Promise<Group[]> {
     return await this.groupRepo.getByTenantId(tenantId);
   }
 
-  async getGroupById(id: UUID, _sub: Principal): Promise<Group | null> {
-    return await this.groupRepo.getById(id);
+  async getGroupById(id: UUID, principal: Principal): Promise<Group | null> {
+    const group = await this.groupRepo.getById(id);
+
+    if (!group) {
+      return null;
+    }
+
+    const groupId = group.id.attributes.value;
+    const tenantId = group.attributes.tenantId.attributes.value;
+    await this.authz.enforceOrThrow(principal, 'group:read', {
+      kind: 'group',
+      dom: tenantId,
+      uri: `tenant/${tenantId}/group/${groupId}`,
+    });
+
+    return group;
   }
 
-  async updateGroup(id: string, payload: GroupUpdatePayload, principal: Principal): Promise<Group> {
+  async updateGroup(id: UUID, payload: GroupUpdatePayload, principal: Principal): Promise<Group> {
     const { userId } = principal;
-    const group = await this.groupRepo.getById(new UUID(id));
+    const group = await this.groupRepo.getById(id);
     if (!group) {
-      throw new NotFoundError(`Group with id ${id} not found`);
+      throw new NotFoundError(`Group with id ${id.attributes.value} not found`);
     }
+
+    const groupId = group.id.attributes.value;
+    const tenantId = group.attributes.tenantId.attributes.value;
+    await this.authz.enforceOrThrow(principal, 'group:update', {
+      kind: 'group',
+      dom: tenantId,
+      uri: `tenant/${tenantId}/group/${groupId}`,
+      name: payload.name,
+      description: payload.description,
+    });
 
     if (payload.name !== undefined) {
       const newName = payload.name.trim();

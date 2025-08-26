@@ -7,7 +7,6 @@
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
     "casbin": "^5.38.0",
-    "fastify-casbin": "^4.0.0",
     "fastify-plugin": "^5.0.1",
     "jsonwebtoken": "^9.0.2"
   },

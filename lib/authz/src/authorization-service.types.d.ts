@@ -31,7 +31,7 @@ export type AuthorizationGranularity = 'coarse' | 'fine';
 export type Resource = {
   kind: string;
   id?: string;
-  dom?: UUID | undefined;
+  dom?: string | undefined;
   ownerId?: string;
   [k: string]: unknown;
 };

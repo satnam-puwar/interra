@@ -75,7 +75,6 @@ describe('group routes', () => {
       },
     };
 
-    // todo - this is how you mock the authentication service
     const mockAuthorizationService: IAuthorizationService = {
       can: vi.fn().mockResolvedValue(true),
       enforceOrThrow: vi.fn().mockResolvedValue(undefined),
@@ -1069,7 +1068,7 @@ describe('group routes', () => {
       expect(body.attributes.description).toBe(sampleGroupData.attributes.description);
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
-        groupId,
+        new UUID(groupId),
         { name: 'Updated Group Name' },
         principal,
       );
@@ -1106,7 +1105,7 @@ describe('group routes', () => {
       expect(body.attributes.name).toBe(sampleGroupData.attributes.name); // Should preserve original name
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
-        groupId,
+        new UUID(groupId),
         { description: 'Updated description' },
         principal,
       );
@@ -1145,7 +1144,7 @@ describe('group routes', () => {
       expect(body.attributes.description).toBe('New Description');
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
-        groupId,
+        new UUID(groupId),
         { name: 'New Name', description: 'New Description' },
         principal,
       );
@@ -1238,7 +1237,7 @@ describe('group routes', () => {
 
       expect(res.statusCode).toBe(200);
 
-      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(groupId, {}, principal);
+      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(new UUID(groupId), {}, principal);
     });
 
     it('should return correct response structure', async () => {

@@ -1,4 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { IAuthConfig } from '../authz/fastify-authz.types';
 
 export interface AppTokenPayloadDTO {
   userId: string;
@@ -42,11 +43,13 @@ declare module 'fastify' {
     userPayload?: AppTokenPayload;
   }
 
-  interface FastifyRouteConfig {
-    auth?: IAuthConfig;
-  }
+  declare module 'fastify' {
+    interface FastifyRouteConfig {
+      auth?: IAuthConfig;
+    }
 
-  interface FastifyContextConfig {
-    auth?: IAuthConfig;
+    interface FastifyContextConfig {
+      auth?: IAuthConfig;
+    }
   }
 }

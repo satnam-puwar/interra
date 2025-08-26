@@ -19,5 +19,5 @@ export interface IGroupService {
   deleteGroup(id: UUID, principal: Principal): Promise<Group>;
   getGroupsByTenantId(tenantId: UUID, principal: Principal): Promise<Group[]>;
   getGroupById(id: UUID, principal: Principal): Promise<Group | null>;
-  updateGroup(id: string, payload: GroupUpdatePayload, principal: Principal): Promise<Group>;
+  updateGroup(id: UUID, payload: GroupUpdatePayload, principal: Principal): Promise<Group>;
 }

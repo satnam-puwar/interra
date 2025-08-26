@@ -4,7 +4,7 @@ import {
   type UpdateGroupRequestDTO,
 } from '@app/dtos';
 import { BadValueError, NotFoundError } from '@intterra/errors';
-import { defaultAuth, createEntitySchema, errorResponseSchemas } from '@intterra/http';
+import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
@@ -49,13 +49,9 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       config: {
         auth: {
-          ...defaultAuth,
           requires: {
             action: 'group:create',
-            resource: (req: FastifyRequest) => ({
-              ...defaultAuth.resourceBase(req),
-              kind: 'group',
-            }),
+            resource: (req: FastifyRequest) => describeResource(req, 'group'),
           },
         },
       },
@@ -88,19 +84,17 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         response: {
           200: groupSchema,
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
         },
       },
       config: {
         auth: {
-          ...defaultAuth,
           requires: {
             action: 'group:delete',
-            resource: (req: FastifyRequest) => ({
-              ...defaultAuth.resourceBase(req),
-              kind: 'group',
-            }),
+            resource: (req: FastifyRequest) => describeResource(req, 'group'),
           },
         },
       },
@@ -127,13 +121,9 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       config: {
         auth: {
-          ...defaultAuth,
           requires: {
             action: 'group:read',
-            resource: (req: FastifyRequest) => ({
-              ...defaultAuth.resourceBase(req),
-              kind: 'group',
-            }),
+            resource: (req: FastifyRequest) => describeResource(req, 'group'),
           },
         },
       },
@@ -158,20 +148,20 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         response: {
           200: groupSchema,
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
         },
       },
       config: {
         auth: {
-          ...defaultAuth,
           requires: {
             action: 'group:read',
             resource: (req: FastifyRequest) => {
               const { id } = (req as { params: { id: string } }).params;
               return {
-                ...defaultAuth.resourceBase(req),
-                kind: 'group',
+                ...describeResource(req, 'group'),
                 id,
               };
             },
@@ -211,15 +201,38 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         response: {
           200: groupSchema,
           400: errorResponseSchemas[400],
-          409: errorResponseSchemas[409],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+      config: {
+        auth: {
+          requires: {
+            action: 'group:update',
+            resource: (req: FastifyRequest) => {
+              const { id } = (req as { params: { id: string } }).params;
+              return {
+                ...describeResource(req, 'group'),
+                id,
+              };
+            },
+          },
         },
       },
     },
     async (request, reply) => {
       const { principal } = request;
+      let groupId: UUID;
+
+      try {
+        groupId = new UUID(request.params.id);
+      } catch {
+        throw new BadValueError(`Invalid group ID: ${request.params.id}`);
+      }
       const result = await groupService.updateGroup(
-        request.params.id,
+        groupId,
         {
           ...request.body,
         },

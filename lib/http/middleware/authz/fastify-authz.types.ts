@@ -47,11 +47,6 @@ export interface IAuthConfig {
    * Optional override to get the tenant ID for the request.
    */
   getTenantId?: (req: FastifyRequest) => UUID | undefined;
-
-  /**
-   * Build a base resource you’ll spread into your domain objects
-   */
-  resourceBase(req: FastifyRequest): Pick<Resource, 'dom'>;
 }
 
 export interface FastifyAuthzPluginOptions {

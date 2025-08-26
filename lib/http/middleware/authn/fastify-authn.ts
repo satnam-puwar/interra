@@ -109,11 +109,7 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (fastify, opts,
     const authHeader = request.headers.authorization;
     const skipAuth: boolean = request.routeOptions?.config?.auth?.allowAnonymous ?? false;
     if (authHeader == null && !skipAuth) {
-      // if the header is missing and this route allows anonymous access, skip authentication
-      if (!skipAuth) {
-        // otherwise, throw an error
-        throw new UnauthorizedError('Authorization header is missing');
-      }
+      throw new UnauthorizedError('Authorization header is missing');
     }
 
     // Robust Bearer token parsing (case-insensitive, whitespace-tolerant)
