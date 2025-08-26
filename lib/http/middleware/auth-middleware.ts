@@ -53,7 +53,7 @@ export async function globalAuthMiddleware(
   const token = authHeader.slice(7); // Remove 'Bearer ' prefix
 
   try {
-    // Forcing type safety because we check for undefined above
+    //Forcing type safety because we check for undefined above
     const payload = jwt.verify(token, jwtSecret!) as AppTokenPayload;
 
     if (payload.userId === undefined) {
