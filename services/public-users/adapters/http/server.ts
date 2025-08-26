@@ -9,6 +9,7 @@ import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
 import notificationRoutes from './routes/notification-settings';
 import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
+import userRoutes from './routes/user';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -56,6 +57,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     // Register routes need authentication
     instance.register(notificationRoutes, { prefix: '/user' });
   });
+  fastify.register(userRoutes, { prefix: '/user' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

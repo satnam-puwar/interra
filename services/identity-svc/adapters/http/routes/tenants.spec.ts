@@ -391,7 +391,27 @@ describe('tenant routes', () => {
 
       expect(res.statusCode).toBe(200);
       expect(tenantService.getTenantModules).toHaveBeenCalledWith(tenantId);
-      expect(JSON.parse(res.body)).toEqual(mockModules);
+
+      // Expected transformed response with attributes structure
+      const expectedResponse = [
+        {
+          id: mockModules[0].id.attributes.value,
+          attributes: {
+            name: 'Module 1',
+            description: 'First module',
+            isActive: true,
+          },
+        },
+        {
+          id: mockModules[1].id.attributes.value,
+          attributes: {
+            name: 'Module 2',
+            description: 'Second module',
+            isActive: false,
+          },
+        },
+      ];
+      expect(JSON.parse(res.body)).toEqual(expectedResponse);
     });
   });
 
@@ -478,34 +498,53 @@ describe('tenant routes', () => {
       const tenant1 = createMockTenant({ name: 'Tenant 1' });
       const tenant2 = createMockTenant({ name: 'Tenant 2' });
 
-      const mockTenants = [
-        {
-          id: tenant1.id.attributes.value,
-          name: tenant1.attributes.name,
-          modules: [
-            {
-              id: new UUID().attributes.value,
-              name: 'Module 1',
-              description: 'First module',
-              isActive: true,
-            },
-          ],
+      const mockResponse = {
+        tenants: [
+          {
+            id: tenant1.id.attributes.value,
+            name: tenant1.attributes.name,
+            description: null,
+            contactEmail: 'test1@example.com',
+            status: 'active' as const,
+            isActive: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            modules: [
+              {
+                id: new UUID().attributes.value,
+                name: 'Module 1',
+                description: 'First module',
+                isActive: true,
+              },
+            ],
+          },
+          {
+            id: tenant2.id.attributes.value,
+            name: tenant2.attributes.name,
+            description: null,
+            contactEmail: 'test2@example.com',
+            status: 'active' as const,
+            isActive: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            modules: [
+              {
+                id: new UUID().attributes.value,
+                name: 'Module 2',
+                description: 'Second module',
+                isActive: false,
+              },
+            ],
+          },
+        ],
+        pagination: {
+          total: 2,
+          page: 1,
+          limit: 20,
         },
-        {
-          id: tenant2.id.attributes.value,
-          name: tenant2.attributes.name,
-          modules: [
-            {
-              id: new UUID().attributes.value,
-              name: 'Module 2',
-              description: 'Second module',
-              isActive: false,
-            },
-          ],
-        },
-      ];
+      };
 
-      tenantService.searchTenantsWithModules.mockResolvedValue(mockTenants);
+      tenantService.searchTenantsWithModules.mockResolvedValue(mockResponse);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -513,21 +552,90 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(tenantService.searchTenantsWithModules).toHaveBeenCalledWith('');
-      expect(JSON.parse(res.body)).toEqual(mockTenants);
+      expect(tenantService.searchTenantsWithModules).toHaveBeenCalledWith({
+        pagination: { page: 1, limit: 20 },
+        filters: {},
+      });
+
+      // Expected transformed response with attributes structure
+      const expectedResponse = {
+        tenants: [
+          {
+            id: tenant1.id.attributes.value,
+            createdAt: mockResponse.tenants[0].createdAt.toISOString(),
+            updatedAt: mockResponse.tenants[0].updatedAt.toISOString(),
+            attributes: {
+              name: tenant1.attributes.name,
+              contactEmail: 'test1@example.com',
+              contactNumber: null,
+              address: null,
+              isActive: true,
+              status: 'active',
+              modules: [
+                {
+                  id: mockResponse.tenants[0].modules[0].id,
+                  name: 'Module 1',
+                  description: 'First module',
+                  isActive: true,
+                },
+              ],
+            },
+          },
+          {
+            id: tenant2.id.attributes.value,
+            createdAt: mockResponse.tenants[1].createdAt.toISOString(),
+            updatedAt: mockResponse.tenants[1].updatedAt.toISOString(),
+            attributes: {
+              name: tenant2.attributes.name,
+              contactEmail: 'test2@example.com',
+              contactNumber: null,
+              address: null,
+              isActive: true,
+              status: 'active',
+              modules: [
+                {
+                  id: mockResponse.tenants[1].modules[0].id,
+                  name: 'Module 2',
+                  description: 'Second module',
+                  isActive: false,
+                },
+              ],
+            },
+          },
+        ],
+        pagination: {
+          total: 2,
+          page: 1,
+          limit: 20,
+        },
+      };
+      expect(JSON.parse(res.body)).toEqual(expectedResponse);
     });
 
     it('returns filtered tenants when search query provided', async () => {
       const searchQuery = 'test';
-      const mockTenants = [
-        {
-          id: new UUID().attributes.value,
-          name: 'Test Tenant',
-          modules: [],
+      const mockResponse = {
+        tenants: [
+          {
+            id: new UUID().attributes.value,
+            name: 'Test Tenant',
+            description: null,
+            contactEmail: 'test@example.com',
+            status: 'active' as const,
+            isActive: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            modules: [],
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
         },
-      ];
+      };
 
-      tenantService.searchTenantsWithModules.mockResolvedValue(mockTenants);
+      tenantService.searchTenantsWithModules.mockResolvedValue(mockResponse);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -535,12 +643,48 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(tenantService.searchTenantsWithModules).toHaveBeenCalledWith(searchQuery);
-      expect(JSON.parse(res.body)).toEqual(mockTenants);
+      expect(tenantService.searchTenantsWithModules).toHaveBeenCalledWith({
+        pagination: { page: 1, limit: 20 },
+        filters: { search: searchQuery },
+      });
+
+      // Expected transformed response with attributes structure
+      const expectedResponse = {
+        tenants: [
+          {
+            id: mockResponse.tenants[0].id,
+            createdAt: mockResponse.tenants[0].createdAt.toISOString(),
+            updatedAt: mockResponse.tenants[0].updatedAt.toISOString(),
+            attributes: {
+              name: 'Test Tenant',
+              contactEmail: 'test@example.com',
+              contactNumber: null,
+              address: null,
+              isActive: true,
+              status: 'active',
+              modules: [],
+            },
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+      expect(JSON.parse(res.body)).toEqual(expectedResponse);
     });
 
     it('handles empty search results', async () => {
-      tenantService.searchTenantsWithModules.mockResolvedValue([]);
+      const emptyResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+      tenantService.searchTenantsWithModules.mockResolvedValue(emptyResponse);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -548,7 +692,11 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(JSON.parse(res.body)).toEqual([]);
+      expect(tenantService.searchTenantsWithModules).toHaveBeenCalledWith({
+        pagination: { page: 1, limit: 20 },
+        filters: { search: 'nonexistent' },
+      });
+      expect(JSON.parse(res.body)).toEqual(emptyResponse);
     });
   });
 });

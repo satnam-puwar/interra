@@ -65,20 +65,26 @@ export class User extends Entity<UserAttributes> {
     this.attributes.isActive = false;
   }
 
-  // updateProfile: Updates user profile information
-  updateProfile(firstName: string, lastName: string, picture?: string | null): void {
-    if (firstName.trim().length === 0) {
-      throw new Error('First name cannot be empty');
+  /**
+   * Updates the user's profile information.
+   * @param data - The profile data to update.
+   * @param updatedBy - The ID of the user performing the update.
+   */
+  public updateProfile(data: { firstName?: string; lastName?: string }, updatedBy: UUID): void {
+    if (data.firstName !== undefined) {
+      if (data.firstName.trim().length === 0) {
+        throw new Error('First name cannot be empty');
+      }
+      this.attributes.firstName = data.firstName;
     }
-    if (lastName.trim().length === 0) {
-      throw new Error('Last name cannot be empty');
+    if (data.lastName !== undefined) {
+      if (data.lastName.trim().length === 0) {
+        throw new Error('Last name cannot be empty');
+      }
+      this.attributes.lastName = data.lastName;
     }
-
-    this.attributes.firstName = firstName.trim();
-    this.attributes.lastName = lastName.trim();
-    if (picture !== undefined) {
-      this.attributes.picture = picture;
-    }
+    this.updatedBy = updatedBy; // Update the user who made the changes
+    this.touch(updatedBy); // This will update the `updatedAt` timestamp
   }
 
   // Static factory method for creating new users
