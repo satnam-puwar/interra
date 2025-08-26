@@ -1,5 +1,10 @@
-import type { Kysely } from 'kysely';
-import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { Kysely, SelectQueryBuilder } from 'kysely';
+import type {
+  ITenantRepository,
+  TenantListQueryData,
+  TenantListResponseData,
+  TenantSortFieldData,
+} from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -159,76 +164,161 @@ export class PgTenantRepo implements ITenantRepository {
       .execute();
   }
 
-  async searchTenantsWithModules(searchText: string): Promise<
+  async searchTenantsWithModules(query: TenantListQueryData): Promise<TenantListResponseData> {
+    const { filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
+    const offset = (pagination.page - 1) * pagination.limit;
+
+    // Build base query function to apply common filters
+    const buildBaseQuery = (): SelectQueryBuilder<IdentityDatabase, 'identity.tenants', {}> => {
+      let baseQuery = this._client.selectFrom('identity.tenants');
+
+      // Apply filters
+      if (filters.status && filters.status.length > 0) {
+        const statusConditions = filters.status.map(status => {
+          switch (status) {
+            case 'active':
+              return ['identity.tenants.isActive', '=', true] as const;
+            case 'inactive':
+              return ['identity.tenants.isActive', '=', false] as const;
+            default:
+              return ['identity.tenants.isActive', '=', true] as const;
+          }
+        });
+
+        if (statusConditions.length === 1) {
+          baseQuery = baseQuery.where(
+            statusConditions[0][0],
+            statusConditions[0][1],
+            statusConditions[0][2],
+          );
+        } else {
+          baseQuery = baseQuery.where(eb => {
+            const condition = eb.or(statusConditions.map(([col, op, val]) => eb(col, op, val)));
+            return condition;
+          });
+        }
+      }
+
+      // Apply search filter
+      const searchText = filters.search?.trim();
+      if (searchText !== undefined && searchText !== null && searchText.length > 0) {
+        const searchTerm = `%${searchText}%`;
+        baseQuery = baseQuery.where(eb =>
+          eb.or([
+            eb('identity.tenants.name', 'ilike', searchTerm),
+            eb('identity.tenants.contactEmail', 'ilike', searchTerm),
+            eb('identity.tenants.contactNumber', 'ilike', searchTerm),
+            eb('identity.tenants.address', 'ilike', searchTerm),
+          ]),
+        );
+      }
+
+      return baseQuery;
+    };
+
+    // Get total count
+    const totalResult = await buildBaseQuery()
+      .select(({ fn }) => [fn.countAll().as('total')])
+      .executeTakeFirst();
+
+    const total = Number(totalResult?.total ?? 0);
+
+    // Build query for data fetch
+    let dataQuery = buildBaseQuery();
+
+    // Apply sorting
+    if (sort) {
+      const sortColumn = PgTenantRepo.mapSortField(sort.field) as any;
+      dataQuery = dataQuery.orderBy(sortColumn, sort.direction);
+    } else {
+      // Default sort by name
+      dataQuery = dataQuery.orderBy('identity.tenants.name', 'asc');
+    }
+
+    // Apply pagination and select fields
+    const tenants = await dataQuery
+      .select([
+        'identity.tenants.id',
+        'identity.tenants.name',
+        'identity.tenants.contactEmail',
+        'identity.tenants.contactNumber',
+        'identity.tenants.address',
+        'identity.tenants.isActive',
+        'identity.tenants.createdAt',
+        'identity.tenants.updatedAt',
+      ])
+      .limit(pagination.limit)
+      .offset(offset)
+      .execute();
+
+    // Fetch modules for each tenant
+    const tenantListItems = await Promise.all(
+      tenants.map(async tenant => {
+        const modules = await this.getTenantModulesData(tenant.id);
+
+        return {
+          id: tenant.id,
+          name: tenant.name,
+          description: null, // Not in current schema, but expected by interface
+          contactEmail: tenant.contactEmail,
+          ...(tenant.contactNumber != null &&
+            tenant.contactNumber.trim() !== '' && { contactNumber: tenant.contactNumber }),
+          ...(tenant.address != null &&
+            tenant.address.trim() !== '' && { address: tenant.address }),
+          status: (tenant.isActive ? 'active' : 'inactive') as 'active' | 'inactive',
+          isActive: tenant.isActive,
+          createdAt: tenant.createdAt,
+          updatedAt: tenant.updatedAt,
+          modules,
+        };
+      }),
+    );
+
+    return {
+      tenants: tenantListItems,
+      pagination: {
+        total,
+        page: pagination.page,
+        limit: pagination.limit,
+      },
+    };
+  }
+
+  private async getTenantModulesData(tenantId: string): Promise<
     Array<{
-      id: UUID;
+      id: string;
       name: string;
-      modules: Array<{
-        id: UUID;
-        name: string;
-        description: string | null;
-        isActive: boolean;
-      }>;
+      description: string | null;
+      isActive: boolean;
     }>
   > {
-    const rows = await this._client
-      .selectFrom('identity.tenants')
-      .leftJoin(
-        'identity.tenant_modules',
-        'identity.tenants.id',
-        'identity.tenant_modules.tenantId',
-      )
-      .leftJoin('identity.modules', 'identity.tenant_modules.moduleId', 'identity.modules.id')
+    const modules = await this._client
+      .selectFrom('identity.tenant_modules')
+      .innerJoin('identity.modules', 'identity.tenant_modules.moduleId', 'identity.modules.id')
       .select([
-        'identity.tenants.id as tenantId',
-        'identity.tenants.name as tenantName',
-        'identity.modules.id as moduleId',
-        'identity.modules.name as moduleName',
+        'identity.modules.id as id',
+        'identity.modules.name',
         'identity.modules.description',
         'identity.tenant_modules.isActive',
       ])
-      .where(eb =>
-        eb.or([
-          eb('identity.tenants.name', 'ilike', `%${searchText}%`),
-          eb('identity.tenants.contactEmail', 'ilike', `%${searchText}%`),
-        ]),
-      )
+      .where('identity.tenant_modules.tenantId', '=', tenantId)
       .execute();
 
-    const grouped = new Map<
-      string,
-      {
-        id: UUID;
-        name: string;
-        modules: Array<{
-          id: UUID;
-          name: string;
-          description: string | null;
-          isActive: boolean;
-        }>;
-      }
-    >();
+    return modules.map(module => ({
+      id: module.id,
+      name: module.name,
+      description: module.description,
+      isActive: module.isActive,
+    }));
+  }
 
-    for (const row of rows) {
-      if (!grouped.has(row.tenantId)) {
-        grouped.set(row.tenantId, {
-          id: new UUID(row.tenantId),
-          name: row.tenantName,
-          modules: [],
-        });
-      }
-
-      if (row.moduleId !== null && row.moduleId !== undefined && row.moduleId !== '') {
-        grouped.get(row.tenantId)!.modules.push({
-          id: new UUID(row.moduleId),
-          name: row.moduleName ?? '',
-          description: row.description,
-          isActive: row.isActive ?? false,
-        });
-      }
-    }
-
-    return Array.from(grouped.values());
+  private static mapSortField(field: TenantSortFieldData): string {
+    const fieldMap: Record<TenantSortFieldData, string> = {
+      createdAt: 'identity.tenants.createdAt',
+      updatedAt: 'identity.tenants.updatedAt',
+      isActive: 'identity.tenants.isActive',
+    };
+    return fieldMap[field];
   }
 
   async delete(id: UUID): Promise<void> {
