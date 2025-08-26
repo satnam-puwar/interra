@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformNotificationSettingToDTO } from '@app/dtos/notification-setting';
-import { getAuthenticatedOtpUser } from '@intterra/http/middleware/custom-auth-middleware';
+import { getAuthenticatedUser } from '@intterra/http/middleware/auth-middleware';
 import { transformPushNotificationDeviceToDTO } from '@app/dtos/push-notification-device';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
 
@@ -46,7 +46,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
       },
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedOtpUser(request);
+      const userPayload = getAuthenticatedUser(request);
       // console.log(`Fetching notification settings for user:`,userPayload);
       const userId = new UUID(userPayload?.userId);
       const settings = await notificationSettingsService.getUserNotificationSettings(userId);
@@ -98,7 +98,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     },
     async (request, reply) => {
       const { enabled, notificationSettingId } = request.body;
-      const userPayload = getAuthenticatedOtpUser(request);
+      const userPayload = getAuthenticatedUser(request);
       const userId = new UUID(userPayload?.userId);
       const data = await notificationSettingsService.updateNotificationSetting(
         new UUID(notificationSettingId),
@@ -145,7 +145,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     },
     async (request, reply) => {
       const { settingId, deviceId, platform } = request.body;
-      const userPayload = getAuthenticatedOtpUser(request);
+      const userPayload = getAuthenticatedUser(request);
       const userId = new UUID(userPayload?.userId);
 
       const device = await pushNotificationDeviceService.registerDevice(
@@ -184,7 +184,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     },
     async (request, reply) => {
       const { deviceId } = request.params;
-      const userPayload = getAuthenticatedOtpUser(request);
+      const userPayload = getAuthenticatedUser(request);
       const userId = new UUID(userPayload?.userId);
 
       await pushNotificationDeviceService.removeDeviceByDeviceId(userId, deviceId);
@@ -235,7 +235,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInsta
     async (request, reply) => {
       const { deviceId } = request.params;
       const { enabled } = request.body;
-      const userPayload = getAuthenticatedOtpUser(request);
+      const userPayload = getAuthenticatedUser(request);
       const userId = new UUID(userPayload?.userId);
 
       let updated: PushNotificationDevice | null;

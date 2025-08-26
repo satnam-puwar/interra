@@ -8,7 +8,7 @@ import { errorHandlerPlugin } from '@intterra/http';
 import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
 import notificationRoutes from './routes/notification-settings';
-import { otpAuthMiddleware } from '@intterra/http/middleware/custom-auth-middleware';
+import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -51,7 +51,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     // Apply middleware to all notification routes
     instance.addHook('onRequest', async (request, reply) => {
       if (request.method === 'OPTIONS') return;
-      return otpAuthMiddleware(request, reply);
+      return globalAuthMiddleware(request, reply);
     });
     // Register routes need authentication
     instance.register(notificationRoutes, { prefix: '/user' });

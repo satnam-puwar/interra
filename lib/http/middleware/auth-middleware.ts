@@ -56,7 +56,7 @@ export async function globalAuthMiddleware(
     // Forcing type safety because we check for undefined above
     const payload = jwt.verify(token, jwtSecret!) as AppTokenPayload;
 
-    if (!payload.sessionId || !payload.externalAuthUserId || payload.userId === undefined) {
+    if (payload.userId === undefined) {
       throw new UnauthorizedError('Invalid token payload');
     }
 
