@@ -14,7 +14,8 @@
     "prepare": "husky",
     "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json --inspect=0.0.0.0:9230 services/public-users/main.ts",
     "serve:identity-svc": "tsx watch --tsconfig ./services/identity-svc/tsconfig.json --inspect=0.0.0.0:9229 services/identity-svc/main.ts",
-    "build:identity-svc": "esbuild services/identity-svc/main.ts --bundle --platform=node --outfile=dist/identity-svc.cjs"
+    "build:identity-svc": "esbuild services/identity-svc/main.ts --bundle --platform=node --outfile=dist/identity-svc.cjs",
+    "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts"
   },
   "keywords": [],
   "author": "",
