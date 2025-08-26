@@ -38,6 +38,10 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'Create a new group',
+        description: 'Creates a new group with the provided details.',
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         body: createGroupSchema,
         response: {
           200: groupSchema,
@@ -78,6 +82,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -111,6 +117,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         response: {
           200: Type.Array(groupSchema),
           400: errorResponseSchemas[400],
@@ -142,6 +150,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -194,6 +204,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),

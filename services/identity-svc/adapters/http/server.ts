@@ -23,7 +23,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     logger: true, // Enable logging for debugging and monitoring
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  // Register Swagger and Swagger-UI
+  // Register Swagger and Swagger-UI with Bearer authentication
   await fastify.register(import('@fastify/swagger'), {
     openapi: {
       openapi: '3.1.0',
@@ -31,6 +31,20 @@ export async function buildServer(): Promise<FastifyInstance> {
         title: 'Horizon Core API',
         version: '1.0.0',
       },
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+          },
+        },
+      },
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
     },
   });
 

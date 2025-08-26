@@ -32,12 +32,13 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
     {
       ...PUBLIC_ROUTE_CONFIG,
       schema: {
+        summary: 'Health check endpoint',
+        description: 'Returns service health status',
+        tags: ['Health'],
+        security: [],
         response: {
           200: healthSchema,
         },
-        tags: ['Health'],
-        summary: 'Health check endpoint',
-        description: 'Returns service health status',
       },
     },
     () => {
@@ -60,12 +61,13 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
     {
       ...PUBLIC_ROUTE_CONFIG,
       schema: {
+        summary: 'Readiness check endpoint',
+        description: 'Returns service readiness status',
+        tags: ['Health'],
+        security: [],
         response: {
           200: readinessSchema,
         },
-        tags: ['Health'],
-        summary: 'Readiness check endpoint',
-        description: 'Returns service readiness status',
       },
     },
     () => {
@@ -86,15 +88,16 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
     {
       ...PUBLIC_ROUTE_CONFIG,
       schema: {
+        summary: 'Ping endpoint',
+        description: 'Simple alive check',
+        tags: ['Health'],
+        security: [],
         response: {
           200: Type.Object({
             status: Type.Literal('alive'),
             timestamp: Type.String({ format: 'date-time' }),
           }),
         },
-        tags: ['Health'],
-        summary: 'Ping endpoint',
-        description: 'Simple alive check',
       },
     },
     () => {
