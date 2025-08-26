@@ -1,5 +1,5 @@
 import type { Enforcer } from 'casbin';
-import { newEnforcer } from 'casbin';
+import { newCachedEnforcer } from 'casbin';
 import path from 'node:path';
 
 export async function buildEnforcer(): Promise<Enforcer> {
@@ -21,5 +21,5 @@ export async function buildEnforcer(): Promise<Enforcer> {
     policyPath = path.resolve(__dirname, '../policy/policy.csv');
   }
 
-  return await newEnforcer(modelPath, policyPath);
+  return await newCachedEnforcer(modelPath, policyPath);
 }
