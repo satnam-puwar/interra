@@ -1,12 +1,11 @@
 import type { Location } from '@domain/entities/location';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreateLocationRequestDTO {
-  userId: UUID;
+  userId: string;
   name: string;
   address: string;
   latitude: number;
-  longitude?: number;
+  longitude: number;
   radiusMiles: number;
   isPrimary: boolean;
 }
