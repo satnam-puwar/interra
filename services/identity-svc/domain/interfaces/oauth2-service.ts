@@ -1,5 +1,6 @@
 export interface CodePayload {
   code: string;
+  state: string;
 }
 
 export interface AuthUrlResponseData {
@@ -39,7 +40,7 @@ export interface Oauth2CreateResponse {
 }
 
 export interface IOauth2Service {
-  externalAuthUrl(): Promise<AuthUrlResponseData>;
+  externalAuthUrl(sate: string): Promise<AuthUrlResponseData>;
   handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData>;
   externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse>;
 }

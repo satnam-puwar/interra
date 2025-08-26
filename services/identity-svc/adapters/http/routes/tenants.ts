@@ -20,19 +20,6 @@ const tenantAttributes = Type.Object({
 // Define the Tenant schema.
 const tenantSchema = createEntitySchema(tenantAttributes);
 
-// Define the TenantWithModules schema for search results
-// const tenantWithModulesSchema = Type.Object({
-//   id: Type.String({ format: 'uuid' }),
-//   name: Type.String(),
-//   modules: Type.Array(
-//     Type.Object({
-//       id: Type.String({ format: 'uuid' }),
-//       name: Type.String(),
-//       description: Type.Union([Type.String(), Type.Null()]),
-//       isActive: Type.Boolean(),
-//     }),
-//   ),
-// });
 const tenantListItemSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   createdAt: Type.String({ format: 'date-time' }),
