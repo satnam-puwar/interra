@@ -1,9 +1,12 @@
 import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
 import type { TenantDTO } from '@app/dtos/tenant';
-import type { TenantWithModulesDTO } from '@app/dtos';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>;
+export type TenantStatus = 'active' | 'inactive';
+export type TenantSortDirection = 'asc' | 'desc';
+
+export type TenantSortField = 'createdAt' | 'updatedAt' | 'isActive';
 
 export interface TenantPayload {
   name: string;
@@ -23,6 +26,55 @@ export interface TenantPayload {
   updatedBy: string;
 }
 
+export interface TenantListFilters {
+  status?: TenantStatus[];
+  search?: string;
+}
+
+export interface TenantListSort {
+  field: TenantSortField;
+  direction: TenantSortDirection;
+}
+
+export interface TenantListPagination {
+  page: number;
+  limit: number;
+}
+
+export interface TenantListQuery {
+  filters?: TenantListFilters;
+  sort?: TenantListSort;
+  pagination?: TenantListPagination;
+}
+
+export interface TenantListItem {
+  id: string;
+  name: string;
+  description: string | null;
+  contactEmail: string;
+  contactNumber?: string;
+  address?: string;
+  status: TenantStatus;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  modules: {
+    id: string;
+    name: string;
+    description: string | null;
+    isActive: boolean;
+  }[];
+}
+
+export interface TenantListResponse {
+  tenants: TenantListItem[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export type UpdateTenantPayload = Partial<TenantAttributes> & { updatedBy: string };
 
 export interface ITenantService {
@@ -40,5 +92,5 @@ export interface ITenantService {
     }>
   >;
 
-  searchTenantsWithModules(query: string): Promise<TenantWithModulesDTO[]>;
+  searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse>;
 }

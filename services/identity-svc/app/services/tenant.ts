@@ -2,10 +2,12 @@ import { Tenant } from '@domain/entities/tenant';
 import { User } from '@domain/entities/user';
 import type {
   ITenantService,
+  TenantListQuery,
+  TenantListResponse,
   TenantPayload,
   UpdateTenantPayload,
 } from '@domain/interfaces/tenant-service';
-import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { ITenantRepository, TenantListQueryData } from '@domain/interfaces/tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { TenantDTO } from '@app/dtos';
@@ -14,6 +16,7 @@ import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import { validatePagination } from '@intterra/http';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -222,8 +225,34 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.setTenantModuleStatus(tenantUuid, moduleUuid, status);
   }
 
-  async searchTenantsWithModules(query: string): Promise<TenantWithModulesDTO[]> {
-    const data = await this.tenantRepository.searchTenantsWithModules(query);
-    return data.map(transformToDTO);
+  async searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse> {
+    validatePagination(query.pagination);
+
+    // Map service types to repository types
+    const repoQuery: TenantListQueryData = {
+      ...(query.filters && {
+        filters: {
+          ...(query.filters.status && { status: query.filters.status }),
+          ...(query.filters.search != null &&
+            query.filters.search.trim() !== '' && { search: query.filters.search }),
+        },
+      }),
+      ...(query.sort && {
+        sort: {
+          field: query.sort.field,
+          direction: query.sort.direction,
+        },
+      }),
+      ...(query.pagination && {
+        pagination: query.pagination,
+      }),
+    };
+
+    const data = await this.tenantRepository.searchTenantsWithModules(repoQuery);
+
+    return {
+      tenants: data.tenants,
+      pagination: data.pagination,
+    };
   }
 }
