@@ -106,6 +106,13 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (fastify, opts,
       return;
     }
 
+    const url = request.routeOptions?.url;
+    if (url == null || url == undefined) {
+      // Route not found
+      done();
+      return;
+    }
+
     const authHeader = request.headers.authorization;
     const skipAuth: boolean = request.routeOptions?.config?.auth?.allowAnonymous ?? false;
     if (authHeader == null && !skipAuth) {
