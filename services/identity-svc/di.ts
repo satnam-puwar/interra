@@ -21,10 +21,12 @@ import { GroupService, TenantService, UserService, RoleService } from '@app/serv
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import {
+  buildEnforcer,
   buildCasbinAuthorizationService,
   buildAlwaysTrueAuthorizationService,
+  buildCasbinAuthorizationManagementService,
 } from '@intterra/authz';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -36,6 +38,7 @@ export interface IdentityServiceDIContainer {
   groupService: IGroupService;
   roleService: IRoleService;
   authorizationService: IAuthorizationService;
+  authorizationManagementService: IAuthorizationManagementService;
 }
 
 // Create and configure the DI container
@@ -81,10 +84,12 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create services
   // Initialize the authentication service and user service.
-  const ignoreAuthorization = (process.env.IGNORE_AUTHORIZATION ?? 'true') === 'true';
+  const enforcer = await buildEnforcer('pg');
+  const ignoreAuthorization = (process.env.IGNORE_AUTHORIZATION ?? 'false') === 'true';
   const authorizationService = ignoreAuthorization
     ? buildAlwaysTrueAuthorizationService()
-    : await buildCasbinAuthorizationService();
+    : await buildCasbinAuthorizationService(enforcer);
+  const authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
@@ -103,5 +108,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     groupService,
     roleService,
     authorizationService,
+    authorizationManagementService,
   };
 }

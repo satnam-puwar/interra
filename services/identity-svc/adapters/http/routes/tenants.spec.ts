@@ -5,9 +5,9 @@ import type {
   IGroupService,
   IOauth2Repository,
   IOauth2Service,
+  IRoleService,
   ITenantService,
   IUserService,
-  IRoleService,
 } from '@domain/interfaces';
 import { type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -112,6 +112,7 @@ function buildFastifyWithTenantService(
     groupService: mockGroupService,
     authorizationService: mockAuthorizationService,
     roleService: mockRoleService,
+    authorizationManagementService: {} as any,
   });
 
   fastify.decorateRequest('diContainer', {
@@ -123,6 +124,7 @@ function buildFastifyWithTenantService(
       groupService: mockGroupService,
       authorizationService: mockAuthorizationService,
       roleService: mockRoleService,
+      authorizationManagementService: {} as any,
     }),
   });
   fastify.decorateRequest('userPayload', {

@@ -1,16 +1,16 @@
 import type { CreateGroupRequestDTO, GroupDTO } from '@app/dtos';
-import type { Principal, IAuthorizationService } from '@intterra/authz';
+import type { IGroupService } from '@domain/interfaces';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IGroupService } from '@domain/interfaces';
 
 // Mock the getAuthenticatedUser function
 vi.mock('@intterra/http', async () => {
@@ -98,6 +98,7 @@ describe('group routes', () => {
       groupService: mockGroupService,
       roleService: {} as any, // Mock role service if needed,
       authorizationService: mockAuthorizationService,
+      authorizationManagementService: {} as any,
     };
 
     // Mock getAuthenticatedUser function

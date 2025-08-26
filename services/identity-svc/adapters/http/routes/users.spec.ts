@@ -17,6 +17,7 @@ import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import userRoutes from './users';
+import type { IAuthorizationManagementService } from '@intterra/authz';
 
 const jwtSecret =
   'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
@@ -160,6 +161,15 @@ function buildFastifyWithUserService(
     enforceOrThrow: vi.fn().mockResolvedValue(undefined),
   };
 
+  const mockAuthorizationManagementService: MockedObject<IAuthorizationManagementService> = {
+    addUserToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
+    createFineGrainedPolicy: vi.fn(),
+    deleteFineGrainedPolicy: vi.fn(),
+    createCoarseGrainedPolicy: vi.fn(),
+    deleteCoarseGrainedPolicy: vi.fn(),
+  };
+
   fastify.decorate('diContainer', {
     userService,
     externalUserService: mockExternalUserService,
@@ -168,6 +178,7 @@ function buildFastifyWithUserService(
     groupService: mockGroupService,
     roleService: mockRoleService,
     authorizationService: mockAuthorizationService,
+    authorizationManagementService: mockAuthorizationManagementService,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -178,6 +189,7 @@ function buildFastifyWithUserService(
       groupService: mockGroupService,
       roleService: mockRoleService,
       authorizationService: mockAuthorizationService,
+      authorizationManagementService: mockAuthorizationManagementService,
     }),
   });
   fastify.decorateRequest('userPayload', {
