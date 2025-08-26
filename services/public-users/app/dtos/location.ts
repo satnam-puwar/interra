@@ -47,17 +47,3 @@ export function transformLocationToDTO(location: Location): LocationDTO {
     },
   };
 }
-
-export interface LocationWithModulesDTO {
-  id: string;
-  name: string;
-  modules: Array<{
-    id: string;
-    userId: string;
-    name: string;
-    latitude: number | null;
-    longitude: number | null;
-    radiusMiles: number | null;
-    isPrimary: boolean | null;
-  }>;
-}

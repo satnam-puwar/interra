@@ -27,7 +27,6 @@ function constructLocation(locationData: {
       longitude: locationData.longitude,
       radiusMiles: locationData.radiusMiles,
       isPrimary: locationData.isPrimary, // Default to active for existing records
-      isActive: true, // Default to active for existing records
     },
     {
       id: new UUID(locationData.id),
@@ -56,7 +55,6 @@ export class LocationRepository implements ILocationRepository {
         longitude: request.longitude ?? null,
         radiusMiles: request.radiusMiles ?? null,
         isPrimary: request.isPrimary ?? true,
-        isActive: request.isActive ?? true,
       },
       request.createdBy,
     );

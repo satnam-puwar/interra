@@ -5,12 +5,11 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 export interface CreateLocationPayload {
   userId: UUID;
   name: string;
-  address?: string;
+  address: string;
   latitude: number;
-  longitude?: number;
-  radiusMiles?: number;
-  isPrimary?: boolean;
-  modules?: string[];
+  longitude: number;
+  radiusMiles: number;
+  isPrimary: boolean;
 }
 
 export interface LocationPayload {
@@ -18,7 +17,6 @@ export interface LocationPayload {
   name: string;
   latitude: number;
   longitude: number;
-  modules: string[];
   address: string;
   radiusMiles: number;
   isPrimary: boolean;

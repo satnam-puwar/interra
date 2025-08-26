@@ -21,7 +21,6 @@ function makeFakeLocation(overrides: any = {}): any {
       longitude: null,
       radiusMiles: null,
       isPrimary: true,
-      isActive: true,
     },
   };
   return Object.assign(base, overrides);

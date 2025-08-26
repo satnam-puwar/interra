@@ -137,7 +137,6 @@ describe('LocationRepository', () => {
         longitude: null,
         radiusMiles: null,
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID(row.userId),
       } as any);
 
@@ -158,7 +157,6 @@ describe('LocationRepository', () => {
         address: 'Addr',
         latitude: row.latitude,
         isPrimary: false,
-        isActive: true,
         createdBy: new UUID(row.userId),
       } as any);
       expect(calls.updateTable.length).toBe(0);
@@ -172,7 +170,6 @@ describe('LocationRepository', () => {
         userId: { attributes: { value: row.userId } },
         name: row.name,
         latitude: row.latitude,
-        isActive: true,
         createdBy: new UUID(row.userId),
       } as any);
 
@@ -190,7 +187,6 @@ describe('LocationRepository', () => {
         longitude: 12.5,
         radiusMiles: 7,
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID(row.userId),
       } as any);
       expect(entity.attributes.longitude).toBe(12.5);
@@ -208,29 +204,12 @@ describe('LocationRepository', () => {
         longitude: 0,
         radiusMiles: 0,
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID(row.userId),
       } as any);
 
       expect(entity.attributes.address).toBe('');
       expect(entity.attributes.longitude).toBe(0);
       expect(entity.attributes.radiusMiles).toBe(0);
-    });
-
-    it('saves with isActive=false', async () => {
-      const row = dbRow({ isPrimary: false, isActive: false });
-      control.setInsertRow(row);
-
-      const entity = await repo.save({
-        userId: { attributes: { value: row.userId } },
-        name: row.name,
-        latitude: row.latitude,
-        isPrimary: false,
-        isActive: false,
-        createdBy: new UUID(row.userId),
-      } as any);
-
-      expect(entity.attributes.isActive).toBe(true);
     });
   });
 
@@ -267,17 +246,6 @@ describe('LocationRepository', () => {
       const list = await repo.getByUserId(new UUID(row.userId));
       expect(list[0].attributes.address).toBe('Somewhere');
     });
-    it('correctly maps isActive field from the database', async () => {
-      const userId = new UUID();
-      const row1 = dbRow({ userId: userId.attributes.value, isActive: true });
-      const row2 = dbRow({ userId: userId.attributes.value, isActive: false });
-      control.setSelectRows([row1, row2]);
-
-      const list = await repo.getByUserId(userId);
-      expect(list.length).toBe(2);
-      expect(list[0].attributes.isActive).toBe(true);
-      expect(list[1].attributes.isActive).toBe(true);
-    });
     it('records the correct where clause in selectFrom calls', async () => {
       const userId = new UUID();
       control.setSelectRows([]);
@@ -310,16 +278,6 @@ describe('LocationRepository', () => {
       control.setSelectRows([]);
       const list = await repo.getByUserId(new UUID());
       expect(list).toEqual([]);
-    });
-
-    it('preserves isActive field correctly', async () => {
-      const userId = new UUID();
-      const row1 = dbRow({ userId: userId.attributes.value, isActive: true });
-      const row2 = dbRow({ userId: userId.attributes.value, isActive: false });
-      control.setSelectRows([row1, row2]);
-      const list = await repo.getByUserId(userId);
-      expect(list[0].attributes.isActive).toBe(true);
-      expect(list[1].attributes.isActive).toBe(true);
     });
     it('returns multiple locations preserving order from DB', async () => {
       const row1 = dbRow({ name: 'First' });

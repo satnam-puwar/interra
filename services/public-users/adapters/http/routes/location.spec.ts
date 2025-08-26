@@ -147,7 +147,6 @@ describe('LocationRepository', () => {
       longitude: null,
       radiusMiles: null,
       isPrimary: true,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any;
 
@@ -181,12 +180,11 @@ describe('LocationRepository', () => {
   });
   it('returns a list of mapped locations for a user', async () => {
     const rows = [
-      baseRow({ longitude: 0, radiusMiles: 0, isActive: true }),
+      baseRow({ longitude: 0, radiusMiles: 0 }),
       baseRow({
         id: '33333333-3333-4333-8333-333333333333',
         longitude: 55.5,
         radiusMiles: 25,
-        isActive: false,
       }),
     ];
     mock.__setSelectResult(rows);
@@ -196,9 +194,7 @@ describe('LocationRepository', () => {
 
     expect(list).toHaveLength(2);
     expect(list[0].attributes.longitude).toBe(0);
-    expect(list[0].attributes.isActive).toBe(true);
     expect(list[1].attributes.longitude).toBe(55.5);
-    expect(list[1].attributes.isActive).toBe(true);
   });
 
   it('returns an empty array when no locations are found', async () => {
@@ -281,7 +277,6 @@ describe('LocationRepository', () => {
       longitude: 50.12,
       radiusMiles: 7,
       isPrimary: false,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     // For isPrimary false we expect NO reset call
@@ -298,7 +293,6 @@ describe('LocationRepository', () => {
       longitude: 44.4,
       radiusMiles: 12,
       isPrimary: true,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     expect(loc.attributes.longitude).toBe(44.4);
@@ -354,7 +348,6 @@ describe('LocationRepository', () => {
       name: 'First',
       latitude: 1,
       isPrimary: true,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     mock.__setInsertResult(second);
@@ -364,7 +357,6 @@ describe('LocationRepository', () => {
       latitude: 2,
       longitude: 33,
       isPrimary: true,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     expect(loc1.id.attributes.value).toBe('44444444-4444-4444-8444-444444444444');
@@ -380,7 +372,6 @@ describe('LocationRepository', () => {
       userId: new UUID('22222222-2222-4222-8222-222222222222'),
       name: 'PrimaryDefault',
       latitude: 10,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     expect(mock.__calls.updateTable.length).toBeGreaterThan(0);
@@ -393,7 +384,6 @@ describe('LocationRepository', () => {
       name: '   Office   ',
       latitude: 15,
       isPrimary: true,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     expect(loc.attributes.name).toBe('Office');
@@ -406,7 +396,6 @@ describe('LocationRepository', () => {
         name: '   ',
         latitude: 5,
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
       } as any),
     ).rejects.toThrow('Location name cannot be empty');
@@ -432,7 +421,6 @@ describe('LocationRepository', () => {
         address: '123 Main',
         latitude: 40.1,
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
       } as any),
     ).rejects.toThrow('Insert failed');
@@ -474,7 +462,6 @@ describe('LocationRepository', () => {
       latitude: 40.1,
       radiusMiles: 100,
       isPrimary: false,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     expect(loc.attributes.radiusMiles).toBe(100);
@@ -496,7 +483,6 @@ describe('LocationRepository', () => {
       name: 'Duplicate',
       latitude: 40.1,
       isPrimary: false,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
 
@@ -521,7 +507,6 @@ describe('LocationRepository', () => {
       latitude: 90,
       longitude: 180,
       isPrimary: false,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
     expect(loc.attributes.latitude).toBe(90);
@@ -558,7 +543,6 @@ describe('LocationRepository', () => {
       address: '123 Main St, #A-1',
       latitude: 40.1,
       isPrimary: false,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
 
@@ -581,7 +565,6 @@ describe('LocationRepository', () => {
         name: 'Invalid',
         latitude: 100, // Invalid latitude
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
       } as any),
     ).rejects.toThrow();
@@ -594,7 +577,6 @@ describe('LocationRepository', () => {
         latitude: 40.1,
         longitude: 200, // Invalid longitude
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
       } as any),
     ).rejects.toThrow();
@@ -628,7 +610,6 @@ describe('LocationRepository', () => {
         name: 'Test',
         latitude: 40.1,
         isPrimary: true,
-        isActive: true,
         createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
       } as any),
     ).rejects.toThrow('Insert failed after primary reset');
@@ -654,7 +635,6 @@ describe('LocationRepository', () => {
       name: longName,
       latitude: 40.1,
       isPrimary: false,
-      isActive: true,
       createdBy: new UUID('99999999-9999-4999-8999-999999999999'),
     } as any);
 
@@ -668,16 +648,5 @@ describe('LocationRepository', () => {
       address: longAddress,
     } as Partial<LocationAttributes>);
     expect(updated.attributes.address).toBe(longAddress);
-  });
-  it('getByUserId maps isActive field correctly', async () => {
-    const rows = [
-      baseRow({ id: '88888888-8888-4888-8888-888888888888', isActive: true }),
-      baseRow({ id: '99999999-9999-4999-8999-999999999999', isActive: false }),
-    ];
-    mock.__setSelectResult(rows);
-
-    const list = await repo.getByUserId(new UUID('22222222-2222-4222-8222-222222222222'));
-    expect(list[0].attributes.isActive).toBe(true);
-    expect(list[1].attributes.isActive).toBe(true);
   });
 });

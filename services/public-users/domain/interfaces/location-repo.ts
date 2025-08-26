@@ -11,7 +11,6 @@ export type CreateLocationRequest = {
   longitude: number;
   radiusMiles: number;
   isPrimary: boolean;
-  isActive: boolean;
   createdBy: UUID;
 };
 

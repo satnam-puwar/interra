@@ -1,7 +1,11 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { errorResponseSchemas, createEntitySchema, getAuthenticatedUser } from '@intterra/http';
+import {
+  errorResponseSchemas,
+  createEntitySchema,
+  getAuthenticatedPublicUser,
+} from '@intterra/http';
 import { NotFoundError } from '@intterra/errors';
 import { transformLocationToDTO } from '@app/dtos/location';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -14,7 +18,6 @@ export const createLocationSchema = Type.Object({
   longitude: Type.Number(),
   radiusMiles: Type.Number(),
   isPrimary: Type.Boolean(),
-  modules: Type.Array(Type.String()),
 });
 
 const locationAttributes = Type.Object({
@@ -56,7 +59,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const payload = req.body;
-      const authenticatedUser = getAuthenticatedUser(req);
+      const authenticatedUser = getAuthenticatedPublicUser(req);
       const location = await locationService.save({
         ...payload,
         userId: new UUID(authenticatedUser.userId), // enforce userId from auth
@@ -81,7 +84,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async req => {
-      const userPayload = getAuthenticatedUser(req);
+      const userPayload = getAuthenticatedPublicUser(req);
 
       const locations = await locationService.getByUserId(userPayload.userId);
 

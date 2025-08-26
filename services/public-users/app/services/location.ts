@@ -23,7 +23,6 @@ export class LocationService implements ILocationService {
       longitude: payload.longitude,
       radiusMiles: payload.radiusMiles,
       isPrimary: payload.isPrimary,
-      isActive: true,
       createdBy: new UUID(payload.userId.attributes.value),
     });
 
