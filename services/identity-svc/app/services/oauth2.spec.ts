@@ -246,7 +246,9 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(null);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(NotFoundError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('User profile not found');
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
+        'User profile not found',
+      );
     });
 
     it('throws ForbiddenError when user account is deactivated', async () => {
@@ -261,7 +263,9 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(inactiveUser);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(ForbiddenError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('Account is deactivated');
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
+        'Account is deactivated',
+      );
     });
 
     it('propagates oauth2 repository errors', async () => {
@@ -327,14 +331,14 @@ describe('ExternalAuthUserService', () => {
 
       // Call twice to verify unique session IDs
       await service.handleCallback({ code: 'test-code-1', state: 'https://app.com/1' });
-      const firstCall = mockedJwt.sign.mock.calls[0];
+      const [firstCallArgs] = mockedJwt.sign.mock.calls;
 
       await service.handleCallback({ code: 'test-code-2', state: 'https://app.com/2' });
-      const secondCall = mockedJwt.sign.mock.calls[1];
+      const [, secondCallArgs] = mockedJwt.sign.mock.calls;
 
       // Extract session IDs from the payloads
-      const firstSessionId = (firstCall[0] as any).sessionId;
-      const secondSessionId = (secondCall[0] as any).sessionId;
+      const firstSessionId = (firstCallArgs[0] as any).sessionId;
+      const secondSessionId = (secondCallArgs[0] as any).sessionId;
 
       expect(firstSessionId).not.toBe(secondSessionId);
       expect(firstSessionId).toMatch(/^[0-9a-f-]{36}$/); // UUID format
