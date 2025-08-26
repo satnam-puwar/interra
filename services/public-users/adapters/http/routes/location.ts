@@ -128,6 +128,8 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         params: locationIdParam,
         response: {
           200: Type.Object({ success: Type.Boolean() }),
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
         },
       },
