@@ -49,7 +49,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
   } = opts;
 
   if (authorizationService === undefined || authorizationService === null) {
-    throw new ConfigurationError('authorizationService must be provided to fastify-authz');
+    done(new ConfigurationError('authorizationService must be provided to fastify-authz'));
   }
 
   async function checkAuthz(req: FastifyRequest): Promise<void> {

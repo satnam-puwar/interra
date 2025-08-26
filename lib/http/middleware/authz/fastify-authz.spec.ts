@@ -1,180 +1,287 @@
-// import { describe, it, expect, vi, beforeEach } from 'vitest';
-// import plugin from './fastify-authz';
-// import { ConfigurationError, UnauthorizedError, ForbiddenError } from '@intterra/errors';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { errorHandlerPlugin } from '../../plugins';
+import fastifyAuthz from './fastify-authz';
+import type { IAuthConfig } from './fastify-authz.types';
 
-// // lib/http/middleware/authz/fastify-authz.test.ts
+// Mocks and stubs
+const user1Id = 'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d';
+const tenant1Id = '67498291-cd19-4d59-a9a9-826c467812de';
 
-// // const ConfigurationError = class extends Error {};
-// // const ForbiddenError = class extends Error {};
-// // const UnauthorizedError = class extends Error {};
+const mockPrincipal: Principal = {
+  authenticated: true,
+  userId: new UUID(user1Id),
+  tenantId: new UUID(tenant1Id),
+};
+const mockAuthorizationService = {
+  can: vi.fn().mockResolvedValue(true),
+  enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+};
 
-// // vi.mock('@intterra/errors', () => ({
-// //   ConfigurationError,
-// //   ForbiddenError,
-// //   UnauthorizedError,
-// // }));
+const defaultAuthConfig: IAuthConfig = {
+  allowAnonymous: false,
+  requires: {
+    action: 'read',
+    resource: {
+      kind: 'document',
+      id: 'document-id',
+      dom: tenant1Id,
+    },
+  },
+  mode: 'all',
+};
 
-// const fakePrincipal = { authenticated: true };
-// const fakePrincipalUnauth = { authenticated: false };
+describe('fastify-authz plugin', () => {
+  let fastify: FastifyInstance = Fastify();
 
-// const mapAppTokenPayloadToPrincipal = vi.fn(() => fakePrincipal);
+  beforeEach(() => {
+    fastify = Fastify();
+    fastify.setErrorHandler(errorHandlerPlugin);
+    mockAuthorizationService.can.mockClear();
+  });
 
-// vi.mock('./map-app-token-payload-to-principal', () => ({
-//   mapAppTokenPayloadToPrincipal,
-// }));
+  afterEach(async () => {
+    await fastify.close();
+  });
 
-// describe('fastify-authz plugin', () => {
-//   let fastify: any;
-//   let addHook: any;
-//   let decorate: any;
-//   let decorateRequest: any;
-//   let hasRequestDecorator: any;
-//   let authorizationService: any;
+  it('should allow access if authorizationService.can returns true', async () => {
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => mockPrincipal,
+    });
 
-//   beforeEach(() => {
-//     addHook = vi.fn();
-//     decorate = vi.fn();
-//     decorateRequest = vi.fn();
-//     hasRequestDecorator = vi.fn(() => false);
-//     authorizationService = { can: vi.fn() };
-//     fastify = {
-//       decorate,
-//       decorateRequest,
-//       hasRequestDecorator,
-//       addHook,
-//     };
-//   });
+    fastify.get(
+      '/allowed',
+      {
+        config: { auth: defaultAuthConfig },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/allowed' });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ ok: true });
+    expect(mockAuthorizationService.can).toHaveBeenCalled();
+  });
 
-//   it('throws ConfigurationError if authorizationService is missing', () => {
-//     expect(() =>
-//       // @ts-expect-error
-//       plugin(fastify, {}, () => {}),
-//     ).toThrow(ConfigurationError);
-//   });
+  it('should deny access if authorizationService.can returns false', async () => {
+    mockAuthorizationService.can.mockResolvedValueOnce(false);
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => mockPrincipal,
+    });
+    fastify.get(
+      '/forbidden',
+      {
+        config: { auth: defaultAuthConfig },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/forbidden' });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().message).toMatch(/not authorized/i);
+  });
 
-//   it('registers hook at correct lifecycle', () => {
-//     plugin(fastify, { authorizationService }, () => {});
-//     expect(addHook).toHaveBeenCalledWith('preHandler', expect.any(Function));
-//   });
+  it('should skip authz if route config is missing', async () => {
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => mockPrincipal,
+    });
 
-//   it('sets up authz and principal decorators', () => {
-//     plugin(fastify, { authorizationService }, () => {});
-//     expect(decorate).toHaveBeenCalledWith('authz', authorizationService);
-//     expect(decorateRequest).toHaveBeenCalledWith('principal');
-//   });
+    fastify.get('/no-authz', async (_req: FastifyRequest, _reply: FastifyReply) => {
+      return { ok: true };
+    });
+    const res = await fastify.inject({ method: 'GET', url: '/no-authz' });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ ok: true });
+  });
 
-//   it('does not decorate request if already present', () => {
-//     hasRequestDecorator.mockReturnValue(true);
-//     plugin(fastify, { authorizationService }, () => {});
-//     expect(decorateRequest).not.toHaveBeenCalled();
-//   });
+  it('should skip authz if allowAnonymous is true', async () => {
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => ({ ...mockPrincipal, authenticated: false }),
+    });
 
-//   it('allows anonymous access if allowAnonymous is true', async () => {
-//     plugin(fastify, { authorizationService }, () => {});
-//     const hook = addHook.mock.calls[0][1];
-//     const req: any = {
-//       userPayload: {},
-//       routeOptions: { config: { auth: { allowAnonymous: true } } },
-//     };
-//     await expect(hook(req)).resolves.toBeUndefined();
-//   });
+    fastify.get(
+      '/anon',
+      {
+        config: { auth: { ...defaultAuthConfig, allowAnonymous: true } },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/anon' });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ ok: true });
+  });
 
-//   it('throws UnauthorizedError if principal is not authenticated', async () => {
-//     mapAppTokenPayloadToPrincipal.mockReturnValueOnce(fakePrincipalUnauth);
-//     plugin(fastify, { authorizationService }, () => {});
-//     const hook = addHook.mock.calls[0][1];
-//     const req: any = {
-//       userPayload: {},
-//       routeOptions: { config: { auth: { allowAnonymous: false } } },
-//     };
-//     await expect(hook(req)).rejects.toBeInstanceOf(UnauthorizedError);
-//   });
+  it('should return 401 if principal is not authenticated', async () => {
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => ({ ...mockPrincipal, authenticated: false }),
+    });
 
-//   it('throws ForbiddenError if requirements are not met', async () => {
-//     authorizationService.can.mockResolvedValue(false);
-//     plugin(fastify, { authorizationService }, () => {});
-//     const hook = addHook.mock.calls[0][1];
-//     const req: any = {
-//       userPayload: {},
-//       routeOptions: {
-//         config: {
-//           auth: {
-//             requires: [{ action: 'read', resource: 'doc' }],
-//             mode: 'all',
-//             allowAnonymous: false,
-//           },
-//         },
-//       },
-//     };
-//     await expect(hook(req)).rejects.toBeInstanceOf(ForbiddenError);
-//   });
+    fastify.get(
+      '/unauthenticated',
+      {
+        config: { auth: defaultAuthConfig },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/unauthenticated' });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().message).toMatch(/not authenticated/i);
+  });
 
-//   it('passes if requirements are met (mode: all)', async () => {
-//     authorizationService.can.mockResolvedValue(true);
-//     plugin(fastify, { authorizationService }, () => {});
-//     const hook = addHook.mock.calls[0][1];
-//     const req: any = {
-//       userPayload: {},
-//       routeOptions: {
-//         config: {
-//           auth: {
-//             requires: [{ action: 'read', resource: 'doc' }],
-//             mode: 'all',
-//             allowAnonymous: false,
-//           },
-//         },
-//       },
-//     };
-//     await expect(hook(req)).resolves.toBeUndefined();
-//   });
+  it('should throw ConfigurationError if authorizationService is missing', async () => {
+    // @ts-expect-error
+    await expect(fastify.register(fastifyAuthz, {})).rejects.toThrow(/authorizationService/);
+  });
 
-//   it('passes if any requirement is met (mode: any)', async () => {
-//     authorizationService.can.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-//     plugin(fastify, { authorizationService }, () => {});
-//     const hook = addHook.mock.calls[0][1];
-//     const req: any = {
-//       userPayload: {},
-//       routeOptions: {
-//         config: {
-//           auth: {
-//             requires: [
-//               { action: 'read', resource: 'doc1' },
-//               { action: 'read', resource: 'doc2' },
-//             ],
-//             mode: 'any',
-//             allowAnonymous: false,
-//           },
-//         },
-//       },
-//     };
-//     await expect(hook(req)).resolves.toBeUndefined();
-//   });
+  it('should handle resource as a function', async () => {
+    const resourceFn = vi.fn().mockReturnValue('dynamic-resource');
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => mockPrincipal,
+    });
+    fastify.get(
+      '/resource-fn',
+      {
+        config: {
+          auth: { ...defaultAuthConfig, requires: [{ action: 'read', resource: resourceFn }] },
+        },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/resource-fn' });
+    expect(res.statusCode).toBe(200);
+    expect(resourceFn).toHaveBeenCalled();
+    expect(mockAuthorizationService.can).toHaveBeenCalledWith(
+      mockPrincipal,
+      'read',
+      'dynamic-resource',
+      expect.any(String),
+    );
+  });
 
-//   it('supports async resource functions', async () => {
-//     authorizationService.can.mockResolvedValue(true);
-//     const asyncResource = vi.fn().mockResolvedValue('asyncDoc');
-//     plugin(fastify, { authorizationService }, () => {});
-//     const hook = addHook.mock.calls[0][1];
-//     const req: any = {
-//       userPayload: {},
-//       routeOptions: {
-//         config: {
-//           auth: {
-//             requires: [{ action: 'read', resource: asyncResource }],
-//             mode: 'all',
-//             allowAnonymous: false,
-//           },
-//         },
-//       },
-//     };
-//     await expect(hook(req)).resolves.toBeUndefined();
-//     expect(asyncResource).toHaveBeenCalledWith(req);
-//   });
+  it('should handle mode="any" and allow if any requirement passes', async () => {
+    mockAuthorizationService.can.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => mockPrincipal,
+    });
+    fastify.get(
+      '/any-mode',
+      {
+        config: {
+          auth: {
+            ...defaultAuthConfig,
+            mode: 'any',
+            requires: [
+              {
+                action: 'read',
+                resource: {
+                  kind: 'document',
+                  id: 'document-id',
+                  dom: tenant1Id,
+                },
+              },
+              {
+                action: 'write',
+                resource: {
+                  kind: 'document-2',
+                  id: 'document-id-2',
+                  dom: tenant1Id,
+                },
+              },
+            ],
+          },
+        },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/any-mode' });
+    expect(res.statusCode).toBe(200);
+  });
 
-//   it('skips check if no config', async () => {
-//     plugin(fastify, { authorizationService }, () => {});
-//     const hook = addHook.mock.calls[0][1];
-//     const req: any = { userPayload: {}, routeOptions: {} };
-//     await expect(hook(req)).resolves.toBeUndefined();
-//   });
-// });
+  it('should handle mode="all" and deny if any requirement fails', async () => {
+    mockAuthorizationService.can.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => mockPrincipal,
+    });
+
+    fastify.get(
+      '/all-mode',
+      {
+        config: {
+          auth: {
+            ...defaultAuthConfig,
+            mode: 'all',
+            requires: [
+              {
+                action: 'read',
+                resource: {
+                  kind: 'document',
+                  id: 'document-id',
+                  dom: tenant1Id,
+                },
+              },
+              {
+                action: 'write',
+                resource: {
+                  kind: 'document-2',
+                  id: 'document-id-2',
+                  dom: tenant1Id,
+                },
+              },
+            ],
+          },
+        },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/all-mode' });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('should log and deny if resource function throws', async () => {
+    const resourceFn = vi.fn().mockImplementation(() => {
+      throw new Error('fail');
+    });
+
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+      getPrincipal: () => mockPrincipal,
+    });
+
+    fastify.get(
+      '/resource-error',
+      {
+        config: {
+          auth: { ...defaultAuthConfig, requires: [{ action: 'read', resource: resourceFn }] },
+        },
+      },
+      async (_req: FastifyRequest, _reply: FastifyReply) => {
+        return { ok: true };
+      },
+    );
+    const res = await fastify.inject({ method: 'GET', url: '/resource-error' });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().message).toMatch(/not authorized/i);
+  });
+});
