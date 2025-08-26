@@ -321,6 +321,25 @@ describe('LocationRepository', () => {
       expect(list[0].attributes.isActive).toBe(true);
       expect(list[1].attributes.isActive).toBe(true);
     });
+    it('returns multiple locations preserving order from DB', async () => {
+      const row1 = dbRow({ name: 'First' });
+      const row2 = dbRow({ name: 'Second' });
+      control.setSelectRows([row1, row2]);
+
+      const list = await repo.getByUserId(new UUID(row1.userId));
+      expect(list[0].attributes.name).toBe('First');
+      expect(list[1].attributes.name).toBe('Second');
+    });
+
+    it('handles mixed normalization in same result set', async () => {
+      const row1 = dbRow({ address: '', longitude: 0, radiusMiles: 0 });
+      const row2 = dbRow({ address: 'Addr', longitude: 20, radiusMiles: 15 });
+      control.setSelectRows([row1, row2]);
+
+      const list = await repo.getByUserId(new UUID(row1.userId));
+      expect(list[0].attributes.longitude).toBe(0);
+      expect(list[1].attributes.longitude).toBe(20);
+    });
   });
 
   describe('update', () => {
