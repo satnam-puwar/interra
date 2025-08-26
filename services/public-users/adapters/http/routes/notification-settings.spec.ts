@@ -4,6 +4,8 @@ import notificationSettingsRoutes from './notification-settings';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotificationSetting } from '@domain/entities/notification-setting';
 import { PushNotificationDevice } from '@domain/entities/push-notification-device';
+import { NotificationTrigger } from '@domain/entities/notification-trigger';
+import { NotificationMethod } from '@domain/entities/notification-method';
 
 // --- Mock DTO transformers ---
 vi.mock('@app/dtos/notification-setting', () => ({
@@ -12,8 +14,8 @@ vi.mock('@app/dtos/notification-setting', () => ({
 vi.mock('@app/dtos/push-notification-device', () => ({
   transformPushNotificationDeviceToDTO: (d: any): any => d,
 }));
-vi.mock('@intterra/http/middleware/custom-auth-middleware', () => ({
-  getAuthenticatedOtpUser: (): { userId: string } => ({
+vi.mock('@intterra/http/middleware/auth-middleware', () => ({
+  getAuthenticatedUser: (): { userId: string } => ({
     userId: '550e8400-e29b-41d4-a716-446655440000',
   }),
 }));
@@ -67,7 +69,6 @@ describe('notificationSettingsRoutes', () => {
     const res = await fastify.inject({
       method: 'GET',
       url: '/settings/notifications',
-      headers: { userPayload: { userId: mockSetting.userId.attributes.value } } as any,
     });
 
     expect(res.statusCode).toBe(200);
@@ -77,24 +78,34 @@ describe('notificationSettingsRoutes', () => {
   });
 
   it('PATCH /settings/notifications should update enabled state', async () => {
+    // 1. FIX TS2739: Create instances of NotificationMethod and NotificationTrigger
+    const mockMethod = new NotificationMethod(
+      new UUID('550e8400-e29b-41d4-a716-446655440002'),
+      'Email',
+    );
+    const mockTrigger = new NotificationTrigger(
+      new UUID('550e8400-e29b-41d4-a716-446655440003'),
+      'OnLogin',
+    );
+
     const mockSetting = new NotificationSetting(
       {
         userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-        methodId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-        triggerId: new UUID('550e8400-e29b-41d4-a716-446655440003'),
+        methodId: mockMethod.id,
+        triggerId: mockTrigger.id,
         enabled: true,
+        method: mockMethod, // Use the created instance
+        trigger: mockTrigger, // Use the created instance
       },
       {
         createdBy: new UUID('550e8400-e29b-41d4-a716-446655440003'),
         updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440003'),
       },
     );
-    notificationSettingsService.updateNotificationSetting(
-      new UUID('550e8400-e29b-41d4-a716-446655440001'),
-      true,
-      new UUID('550e8400-e29b-41d4-a716-446655440000'),
-    );
 
+    notificationSettingsService.updateNotificationSetting.mockResolvedValue(mockSetting);
+
+    // 2. FIX TS2740: Explicitly type the response to FastifyInjectResponse
     const res = await fastify.inject({
       method: 'PATCH',
       url: '/settings/notifications',
@@ -102,11 +113,22 @@ describe('notificationSettingsRoutes', () => {
         notificationSettingId: mockSetting.id.attributes.value,
         enabled: true,
       },
+      headers: {
+        // Your code may require the userPayload to be a stringified JSON
+        userPayload: JSON.stringify({ userId: mockSetting.userId.attributes.value }),
+      },
     });
 
+    console.log('res.body', res.body);
+
+    // 3. FIX TS2339: The `json()` method is on the `res` object, but it returns a promise.
+    // You need to `await` it before accessing its properties.
+    const json = await res.json();
+
     expect(res.statusCode).toBe(200);
-    const json = res.json();
     expect(json.success).toBe(true);
+    expect(json.data.method).toBeDefined();
+    expect(json.data.trigger).toBeDefined();
   });
 
   it('POST /settings/notifications/push/register should register device', async () => {
@@ -120,7 +142,7 @@ describe('notificationSettingsRoutes', () => {
         registeredAt: new Date(),
       },
       {
-        id: new UUID(), // generate new id
+        id: new UUID(),
         createdAt: new Date(),
         updatedAt: new Date(),
         createdBy: new UUID('550e8400-e29b-41d4-a716-446655440001'),
@@ -146,7 +168,7 @@ describe('notificationSettingsRoutes', () => {
   });
 
   it('DELETE /settings/notifications/push/:deviceId should remove device', async () => {
-    pushNotificationDeviceService.removeDeviceByDeviceId.mockResolvedValue();
+    pushNotificationDeviceService.removeDeviceByDeviceId.mockResolvedValue({ success: true });
 
     const res = await fastify.inject({
       method: 'DELETE',
@@ -176,11 +198,13 @@ describe('notificationSettingsRoutes', () => {
       },
     );
     pushNotificationDeviceService.enableDevice.mockResolvedValue(device);
+
     const res = await fastify.inject({
       method: 'PUT',
       url: '/settings/notifications/push/device-456',
       payload: { enabled: true },
     });
+
     expect(res.statusCode).toBe(200);
     expect(res.json().device.deviceId).toBe('device-456');
     expect(pushNotificationDeviceService.enableDevice).toHaveBeenCalledTimes(1);
