@@ -1,13 +1,18 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { TenantService } from './tenant';
+import { TenantService, transformToDTO } from './tenant';
 import { Tenant, type TenantAttributes } from '@domain/entities';
 import { User } from '@domain/entities';
 import { Role } from '@domain/entities';
 import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { TenantPayload } from '@domain/interfaces/tenant-service';
+import type {
+  TenantPayload,
+  TenantListQuery,
+  UpdateTenantPayload,
+} from '@domain/interfaces/tenant-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   const attributes: TenantAttributes = {
@@ -337,6 +342,916 @@ describe('TenantService', () => {
       );
 
       expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(tenant.id, moduleId, false);
+    });
+  });
+
+  describe('getTenantById', () => {
+    it('returns tenant when found', async () => {
+      const tenant = createMockTenant();
+      const tenantId = tenant.id.attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+
+      const result = await service.getTenantById(tenantId);
+
+      expect(result).toBe(tenant);
+      expect(tenantRepo.getById).toHaveBeenCalledWith(new UUID(tenantId));
+    });
+
+    it('returns null when tenant not found', async () => {
+      const tenantId = new UUID().attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(null);
+
+      const result = await service.getTenantById(tenantId);
+
+      expect(result).toBeNull();
+      expect(tenantRepo.getById).toHaveBeenCalledWith(new UUID(tenantId));
+    });
+
+    it('handles invalid UUID gracefully', async () => {
+      const invalidId = 'invalid-uuid';
+
+      await expect(service.getTenantById(invalidId)).rejects.toThrow();
+    });
+  });
+
+  describe('getTenantModules', () => {
+    it('returns tenant modules when found', async () => {
+      const tenantId = new UUID().attributes.value;
+      const modules = [
+        {
+          id: new UUID(),
+          name: 'Module 1',
+          description: 'Test module',
+          isActive: true,
+        },
+        {
+          id: new UUID(),
+          name: 'Module 2',
+          description: null,
+          isActive: false,
+        },
+      ];
+
+      tenantRepo.getTenantModules.mockResolvedValue(modules);
+
+      const result = await service.getTenantModules(tenantId);
+
+      expect(result).toEqual(modules);
+      expect(tenantRepo.getTenantModules).toHaveBeenCalledWith(new UUID(tenantId));
+    });
+
+    it('returns empty array when no modules found', async () => {
+      const tenantId = new UUID().attributes.value;
+
+      tenantRepo.getTenantModules.mockResolvedValue([]);
+
+      const result = await service.getTenantModules(tenantId);
+
+      expect(result).toEqual([]);
+      expect(tenantRepo.getTenantModules).toHaveBeenCalledWith(new UUID(tenantId));
+    });
+
+    it('handles invalid UUID gracefully', async () => {
+      const invalidId = 'invalid-uuid';
+
+      await expect(service.getTenantModules(invalidId)).rejects.toThrow();
+    });
+  });
+
+  describe('updateTenant', () => {
+    const updatedBy = new UUID().attributes.value;
+
+    it('updates tenant name successfully', async () => {
+      const tenant = createMockTenant({ name: 'Old Name' });
+      const updatedTenant = createMockTenant({ name: 'New Name' });
+      const updatePayload: UpdateTenantPayload = {
+        name: 'New Name',
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(updatedTenant);
+
+      const result = await service.updateTenant(tenant.id.attributes.value, updatePayload);
+
+      expect(result).toBe(updatedTenant);
+      expect(tenantRepo.getById).toHaveBeenCalledWith(tenant.id);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+
+    it('updates contact details successfully', async () => {
+      const tenant = createMockTenant();
+      const updatedTenant = createMockTenant({
+        contactEmail: 'new@example.com',
+        contactNumber: '+9876543210',
+        address: 'New Address',
+      });
+      const updatePayload: UpdateTenantPayload = {
+        contactEmail: 'new@example.com',
+        contactNumber: '+9876543210',
+        address: 'New Address',
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(updatedTenant);
+
+      const result = await service.updateTenant(tenant.id.attributes.value, updatePayload);
+
+      expect(result).toBe(updatedTenant);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+
+    it('updates contact details with null values', async () => {
+      const tenant = createMockTenant();
+      const updatedTenant = createMockTenant({
+        contactNumber: null,
+        address: null,
+      });
+      const updatePayload: UpdateTenantPayload = {
+        contactNumber: null,
+        address: null,
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(updatedTenant);
+
+      const result = await service.updateTenant(tenant.id.attributes.value, updatePayload);
+
+      expect(result).toBe(updatedTenant);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+
+    it('activates tenant when isActive is true', async () => {
+      const tenant = createMockTenant({ isActive: false });
+      const updatedTenant = createMockTenant({ isActive: true });
+      const updatePayload: UpdateTenantPayload = {
+        isActive: true,
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(updatedTenant);
+
+      const result = await service.updateTenant(tenant.id.attributes.value, updatePayload);
+
+      expect(result).toBe(updatedTenant);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+
+    it('deactivates tenant when isActive is false', async () => {
+      const tenant = createMockTenant({ isActive: true });
+      const updatedTenant = createMockTenant({ isActive: false });
+      const updatePayload: UpdateTenantPayload = {
+        isActive: false,
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(updatedTenant);
+
+      const result = await service.updateTenant(tenant.id.attributes.value, updatePayload);
+
+      expect(result).toBe(updatedTenant);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+
+    it('updates multiple fields at once', async () => {
+      const tenant = createMockTenant();
+      const updatedTenant = createMockTenant({
+        name: 'Updated Name',
+        contactEmail: 'updated@example.com',
+        isActive: false,
+      });
+      const updatePayload: UpdateTenantPayload = {
+        name: 'Updated Name',
+        contactEmail: 'updated@example.com',
+        isActive: false,
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(updatedTenant);
+
+      const result = await service.updateTenant(tenant.id.attributes.value, updatePayload);
+
+      expect(result).toBe(updatedTenant);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+
+    it('throws NotFoundError when tenant does not exist', async () => {
+      const tenantId = new UUID().attributes.value;
+      const updatePayload: UpdateTenantPayload = {
+        name: 'New Name',
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(null);
+
+      await expect(service.updateTenant(tenantId, updatePayload)).rejects.toThrow(NotFoundError);
+      await expect(service.updateTenant(tenantId, updatePayload)).rejects.toThrow(
+        `Tenant with ID ${tenantId} not found`,
+      );
+    });
+
+    it('handles empty update payload gracefully', async () => {
+      const tenant = createMockTenant();
+      const updatePayload: UpdateTenantPayload = {
+        updatedBy,
+      };
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(tenant);
+
+      const result = await service.updateTenant(tenant.id.attributes.value, updatePayload);
+
+      expect(result).toBe(tenant);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+  });
+
+  describe('setTenantStatus', () => {
+    it('throws NotFoundError when tenant does not exist', async () => {
+      const tenantId = new UUID().attributes.value;
+      const actorId = new UUID().attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(null);
+
+      await expect(service.setTenantStatus(tenantId, true, actorId)).rejects.toThrow(NotFoundError);
+      await expect(service.setTenantStatus(tenantId, true, actorId)).rejects.toThrow(
+        `Tenant with ID ${tenantId} not found`,
+      );
+    });
+
+    it('handles activate operation correctly', async () => {
+      const tenant = createMockTenant({ isActive: false });
+      const actorId = new UUID().attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(tenant);
+
+      await service.setTenantStatus(tenant.id.attributes.value, true, actorId);
+
+      expect(tenantRepo.getById).toHaveBeenCalledWith(tenant.id);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+
+    it('handles deactivate operation correctly', async () => {
+      const tenant = createMockTenant({ isActive: true });
+      const actorId = new UUID().attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(tenant);
+      tenantRepo.save.mockResolvedValue(tenant);
+
+      await service.setTenantStatus(tenant.id.attributes.value, false, actorId);
+
+      expect(tenantRepo.getById).toHaveBeenCalledWith(tenant.id);
+      expect(tenantRepo.save).toHaveBeenCalledWith(tenant);
+    });
+  });
+
+  describe('searchTenantsWithModules', () => {
+    it('searches tenants with basic query', async () => {
+      const query: TenantListQuery = {
+        pagination: { page: 1, limit: 10 },
+      };
+
+      const mockResponse = {
+        tenants: [],
+        pagination: { page: 1, limit: 10, total: 0 },
+      };
+
+      tenantRepo.searchTenantsWithModules.mockResolvedValue(mockResponse);
+
+      const result = await service.searchTenantsWithModules(query);
+
+      expect(result).toEqual(mockResponse);
+      expect(tenantRepo.searchTenantsWithModules).toHaveBeenCalledWith({
+        pagination: { page: 1, limit: 10 },
+      });
+    });
+
+    it('searches tenants with filters and sorting', async () => {
+      const query: TenantListQuery = {
+        filters: {
+          status: ['active'] as any,
+          search: 'test',
+        },
+        sort: {
+          field: 'tenantName' as any,
+          direction: 'asc',
+        },
+        pagination: { page: 1, limit: 10 },
+      };
+
+      const mockResponse = {
+        tenants: [],
+        pagination: { page: 1, limit: 10, total: 0 },
+      };
+
+      tenantRepo.searchTenantsWithModules.mockResolvedValue(mockResponse);
+
+      const result = await service.searchTenantsWithModules(query);
+
+      expect(result).toEqual(mockResponse);
+      expect(tenantRepo.searchTenantsWithModules).toHaveBeenCalledWith({
+        filters: {
+          status: ['active'],
+          search: 'test',
+        },
+        sort: {
+          field: 'tenantName',
+          direction: 'asc',
+        },
+        pagination: { page: 1, limit: 10 },
+      });
+    });
+
+    it('handles empty search string in filters', async () => {
+      const query: TenantListQuery = {
+        filters: {
+          search: '',
+        },
+        pagination: { page: 1, limit: 10 },
+      };
+
+      const mockResponse = {
+        tenants: [],
+        pagination: { page: 1, limit: 10, total: 0 },
+      };
+
+      tenantRepo.searchTenantsWithModules.mockResolvedValue(mockResponse);
+
+      const result = await service.searchTenantsWithModules(query);
+
+      expect(result).toEqual(mockResponse);
+      expect(tenantRepo.searchTenantsWithModules).toHaveBeenCalledWith({
+        filters: {},
+        pagination: { page: 1, limit: 10 },
+      });
+    });
+
+    it('handles whitespace-only search string in filters', async () => {
+      const query: TenantListQuery = {
+        filters: {
+          search: '   ',
+        },
+        pagination: { page: 1, limit: 10 },
+      };
+
+      const mockResponse = {
+        tenants: [],
+        pagination: { page: 1, limit: 10, total: 0 },
+      };
+
+      tenantRepo.searchTenantsWithModules.mockResolvedValue(mockResponse);
+
+      const result = await service.searchTenantsWithModules(query);
+
+      expect(result).toEqual(mockResponse);
+      expect(tenantRepo.searchTenantsWithModules).toHaveBeenCalledWith({
+        filters: {},
+        pagination: { page: 1, limit: 10 },
+      });
+    });
+
+    it('handles filters with only pagination', async () => {
+      const query: TenantListQuery = {
+        filters: {},
+        pagination: { page: 1, limit: 10 },
+      };
+
+      const mockResponse = {
+        tenants: [],
+        pagination: { page: 1, limit: 10, total: 0 },
+      };
+
+      tenantRepo.searchTenantsWithModules.mockResolvedValue(mockResponse);
+
+      const result = await service.searchTenantsWithModules(query);
+
+      expect(result).toEqual(mockResponse);
+      expect(tenantRepo.searchTenantsWithModules).toHaveBeenCalledWith({
+        filters: {},
+        pagination: { page: 1, limit: 10 },
+      });
+    });
+
+    it('throws validation error for invalid pagination', async () => {
+      const query: TenantListQuery = {
+        pagination: { page: 0, limit: -1 },
+      };
+
+      await expect(service.searchTenantsWithModules(query)).rejects.toThrow();
+    });
+  });
+
+  describe('createTenant - error scenarios', () => {
+    const basePayload: TenantPayload = {
+      name: 'New Tenant',
+      contactEmail: 'admin@newtenant.com',
+      modules: [],
+      initialAdmin: {
+        email: 'admin@newtenant.com',
+        temporaryPassword: 'tempPass123',
+        username: 'admin',
+        firstName: 'Admin',
+        lastName: 'User',
+        phoneNumber: '+1234567890',
+      },
+      createdBy: new UUID().attributes.value,
+      updatedBy: new UUID().attributes.value,
+    };
+
+    it('throws UniqueConstraintViolationError when tenant name already exists', async () => {
+      const existingTenant = createMockTenant({ name: 'New Tenant' });
+
+      tenantRepo.getByName.mockResolvedValue(existingTenant);
+
+      await expect(service.createTenant(basePayload)).rejects.toThrow(
+        UniqueConstraintViolationError,
+      );
+      await expect(service.createTenant(basePayload)).rejects.toThrow('Tenant name already exists');
+    });
+
+    it('throws UniqueConstraintViolationError when admin email already exists', async () => {
+      const existingUser = new User(
+        {
+          authId: new UUID(),
+          tenantId: new UUID(),
+          firstName: 'Existing',
+          middleName: null,
+          lastName: 'User',
+          email: 'admin@newtenant.com',
+          username: 'existinguser',
+          phoneNumber: '+1234567890',
+          isActive: true,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID(),
+          updatedBy: new UUID(),
+        },
+      );
+
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(existingUser);
+
+      await expect(service.createTenant(basePayload)).rejects.toThrow(
+        UniqueConstraintViolationError,
+      );
+      await expect(service.createTenant(basePayload)).rejects.toThrow(
+        'Agency admin with this email already exists',
+      );
+    });
+
+    it('throws UniqueConstraintViolationError when username already exists', async () => {
+      const existingUser = new User(
+        {
+          authId: new UUID(),
+          tenantId: new UUID(),
+          firstName: 'Existing',
+          middleName: null,
+          lastName: 'User',
+          email: 'different@email.com',
+          username: 'admin',
+          phoneNumber: '+1234567890',
+          isActive: true,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID(),
+          updatedBy: new UUID(),
+        },
+      );
+
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(existingUser);
+
+      await expect(service.createTenant(basePayload)).rejects.toThrow(
+        UniqueConstraintViolationError,
+      );
+      await expect(service.createTenant(basePayload)).rejects.toThrow('Username already exists');
+    });
+
+    it('handles external auth user creation failure', async () => {
+      const tenant = createMockTenant();
+
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      tenantRepo.save.mockResolvedValue(tenant);
+      externalAuthRepo.createAuthExternalUser.mockRejectedValue(
+        new Error('External auth service failed'),
+      );
+
+      await expect(service.createTenant(basePayload)).rejects.toThrow(
+        'External auth service failed',
+      );
+    });
+
+    it('creates tenant without modules when modules array is empty', async () => {
+      const tenant = createMockTenant();
+      const mockUser = new User(
+        {
+          authId: new UUID(),
+          tenantId: tenant.id,
+          firstName: 'Admin',
+          middleName: null,
+          lastName: 'User',
+          email: 'admin@newtenant.com',
+          username: 'admin',
+          phoneNumber: '+1234567890',
+          isActive: true,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID(),
+          updatedBy: new UUID(),
+        },
+      );
+
+      const moduleId = new UUID();
+      const createdBy = new UUID();
+      const updatedBy = new UUID();
+
+      const mockAdminRoles = [
+        Role.create(
+          {
+            name: 'User Admin',
+            description: 'User administration role',
+            moduleId: moduleId,
+            isActive: true,
+          },
+          createdBy,
+          updatedBy,
+        ),
+      ];
+
+      const payloadWithoutModules = { ...basePayload, modules: [] };
+
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      tenantRepo.save.mockResolvedValue(tenant);
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue({
+        authId: mockUser.attributes.authId.attributes.value,
+        email: mockUser.attributes.email,
+      });
+      roleRepo.getRolesByNames.mockResolvedValue(mockAdminRoles);
+      userRepo.save.mockResolvedValue(mockUser);
+
+      const result = await service.createTenant(payloadWithoutModules);
+
+      expect(result).toBeDefined();
+      expect(tenantRepo.enableModuleForTenant).not.toHaveBeenCalled();
+    });
+
+    it('creates tenant without phone number when not provided', async () => {
+      const tenant = createMockTenant();
+      const mockUser = new User(
+        {
+          authId: new UUID(),
+          tenantId: tenant.id,
+          firstName: 'Admin',
+          middleName: null,
+          lastName: 'User',
+          email: 'admin@newtenant.com',
+          username: 'admin',
+          phoneNumber: undefined,
+          isActive: true,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID(),
+          updatedBy: new UUID(),
+        },
+      );
+
+      const moduleId = new UUID();
+      const createdBy = new UUID();
+      const updatedBy = new UUID();
+
+      const mockAdminRoles = [
+        Role.create(
+          {
+            name: 'User Admin',
+            description: 'User administration role',
+            moduleId: moduleId,
+            isActive: true,
+          },
+          createdBy,
+          updatedBy,
+        ),
+      ];
+
+      const payloadWithoutPhone: TenantPayload = {
+        ...basePayload,
+        initialAdmin: {
+          email: 'admin@newtenant.com',
+          temporaryPassword: 'tempPass123',
+          username: 'admin',
+          firstName: 'Admin',
+          lastName: 'User',
+          // phoneNumber is omitted
+        },
+      };
+
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      tenantRepo.save.mockResolvedValue(tenant);
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue({
+        authId: mockUser.attributes.authId.attributes.value,
+        email: mockUser.attributes.email,
+      });
+      roleRepo.getRolesByNames.mockResolvedValue(mockAdminRoles);
+      userRepo.save.mockResolvedValue(mockUser);
+
+      const result = await service.createTenant(payloadWithoutPhone);
+
+      expect(result).toBeDefined();
+      expect(userRepo.save).toHaveBeenCalledTimes(1);
+      const savedUser: User = userRepo.save.mock.calls[0][0];
+      // When phoneNumber is not provided in payload, it should be null in the created user
+      expect(savedUser.attributes.phoneNumber).toBeUndefined();
+    });
+
+    it('creates tenant with optional contact details', async () => {
+      const tenant = createMockTenant();
+      const mockUser = new User(
+        {
+          authId: new UUID(),
+          tenantId: tenant.id,
+          firstName: 'Admin',
+          middleName: null,
+          lastName: 'User',
+          email: 'admin@newtenant.com',
+          username: 'admin',
+          phoneNumber: '+1234567890',
+          isActive: true,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID(),
+          updatedBy: new UUID(),
+        },
+      );
+
+      const moduleId = new UUID();
+      const createdBy = new UUID();
+      const updatedBy = new UUID();
+
+      const mockAdminRoles = [
+        Role.create(
+          {
+            name: 'User Admin',
+            description: 'User administration role',
+            moduleId: moduleId,
+            isActive: true,
+          },
+          createdBy,
+          updatedBy,
+        ),
+      ];
+
+      const payloadWithOptionalDetails = {
+        ...basePayload,
+        contactNumber: '+9876543210',
+        address: '456 Optional St',
+      };
+
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      tenantRepo.save.mockResolvedValue(tenant);
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue({
+        authId: mockUser.attributes.authId.attributes.value,
+        email: mockUser.attributes.email,
+      });
+      roleRepo.getRolesByNames.mockResolvedValue(mockAdminRoles);
+      userRepo.save.mockResolvedValue(mockUser);
+
+      const result = await service.createTenant(payloadWithOptionalDetails);
+
+      expect(result).toBeDefined();
+    });
+  });
+
+  describe('transformToDTO', () => {
+    it('transforms tenant with modules to DTO correctly', () => {
+      const input = {
+        id: new UUID(),
+        name: 'Test Tenant',
+        modules: [
+          {
+            id: new UUID(),
+            name: 'Module 1',
+            description: 'Test module description',
+            isActive: true,
+          },
+          {
+            id: new UUID(),
+            name: 'Module 2',
+            description: null,
+            isActive: false,
+          },
+        ],
+      };
+
+      const result = transformToDTO(input);
+
+      expect(result).toEqual({
+        id: input.id.attributes.value,
+        name: input.name,
+        modules: [
+          {
+            id: input.modules[0].id.attributes.value,
+            name: 'Module 1',
+            description: 'Test module description',
+            isActive: true,
+          },
+          {
+            id: input.modules[1].id.attributes.value,
+            name: 'Module 2',
+            description: null,
+            isActive: false,
+          },
+        ],
+      });
+    });
+
+    it('handles tenant with no modules', () => {
+      const input = {
+        id: new UUID(),
+        name: 'Empty Tenant',
+        modules: [],
+      };
+
+      const result = transformToDTO(input);
+
+      expect(result).toEqual({
+        id: input.id.attributes.value,
+        name: input.name,
+        modules: [],
+      });
+    });
+
+    it('handles module with null name and isActive', () => {
+      const input = {
+        id: new UUID(),
+        name: 'Test Tenant',
+        modules: [
+          {
+            id: new UUID(),
+            name: null as any,
+            description: 'Has null name',
+            isActive: null as any,
+          },
+        ],
+      };
+
+      const result = transformToDTO(input);
+
+      expect(result).toEqual({
+        id: input.id.attributes.value,
+        name: input.name,
+        modules: [
+          {
+            id: input.modules[0].id.attributes.value,
+            name: '',
+            description: 'Has null name',
+            isActive: false,
+          },
+        ],
+      });
+    });
+
+    it('handles module with undefined name and isActive', () => {
+      const input = {
+        id: new UUID(),
+        name: 'Test Tenant',
+        modules: [
+          {
+            id: new UUID(),
+            name: undefined as any,
+            description: 'Has undefined name',
+            isActive: undefined as any,
+          },
+        ],
+      };
+
+      const result = transformToDTO(input);
+
+      expect(result).toEqual({
+        id: input.id.attributes.value,
+        name: input.name,
+        modules: [
+          {
+            id: input.modules[0].id.attributes.value,
+            name: '',
+            description: 'Has undefined name',
+            isActive: false,
+          },
+        ],
+      });
+    });
+  });
+
+  describe('edge cases and repository errors', () => {
+    it('handles repository errors in getTenantModules', async () => {
+      const tenantId = new UUID().attributes.value;
+      const error = new Error('Repository connection failed');
+
+      tenantRepo.getTenantModules.mockRejectedValue(error);
+
+      await expect(service.getTenantModules(tenantId)).rejects.toThrow(error);
+    });
+
+    it('handles repository errors in updateTenant', async () => {
+      const tenantId = new UUID().attributes.value;
+      const updatePayload: UpdateTenantPayload = {
+        name: 'New Name',
+        updatedBy: new UUID().attributes.value,
+      };
+      const error = new Error('Repository save failed');
+
+      tenantRepo.getById.mockRejectedValue(error);
+
+      await expect(service.updateTenant(tenantId, updatePayload)).rejects.toThrow(error);
+    });
+
+    it('handles repository errors in setTenantStatus', async () => {
+      const tenantId = new UUID().attributes.value;
+      const actorId = new UUID().attributes.value;
+      const error = new Error('Repository get failed');
+
+      tenantRepo.getById.mockRejectedValue(error);
+
+      await expect(service.setTenantStatus(tenantId, true, actorId)).rejects.toThrow(error);
+    });
+
+    it('handles repository errors in setTenantModuleStatus', async () => {
+      const tenantId = new UUID().attributes.value;
+      const moduleId = new UUID().attributes.value;
+      const error = new Error('Repository module status update failed');
+
+      tenantRepo.setTenantModuleStatus.mockRejectedValue(error);
+
+      await expect(service.setTenantModuleStatus(tenantId, moduleId, true)).rejects.toThrow(error);
+    });
+
+    it('handles repository errors in searchTenantsWithModules', async () => {
+      const query: TenantListQuery = {
+        pagination: { page: 1, limit: 10 },
+      };
+      const error = new Error('Search repository failed');
+
+      tenantRepo.searchTenantsWithModules.mockRejectedValue(error);
+
+      await expect(service.searchTenantsWithModules(query)).rejects.toThrow(error);
+    });
+
+    it('handles createTenant with module enabling failure', async () => {
+      const tenant = createMockTenant();
+
+      const payload: TenantPayload = {
+        name: 'New Tenant',
+        contactEmail: 'admin@newtenant.com',
+        modules: [new UUID().attributes.value],
+        initialAdmin: {
+          email: 'admin@newtenant.com',
+          temporaryPassword: 'tempPass123',
+          username: 'admin',
+          firstName: 'Admin',
+          lastName: 'User',
+          phoneNumber: '+1234567890',
+        },
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      tenantRepo.save.mockResolvedValue(tenant);
+      tenantRepo.enableModuleForTenant.mockRejectedValue(new Error('Module enabling failed'));
+
+      await expect(service.createTenant(payload)).rejects.toThrow('Module enabling failed');
     });
   });
 });
