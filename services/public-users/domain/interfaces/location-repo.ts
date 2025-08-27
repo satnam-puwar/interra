@@ -16,6 +16,7 @@ export type CreateLocationRequest = {
 
 export interface ILocationRepository {
   save(request: CreateLocationRequest): Promise<Location>;
+  getById(id: UUID): Promise<Location | null>;
   getByUserId(id: UUID): Promise<Location[]>;
   update(id: UUID, updates: Partial<LocationAttributes>): Promise<Location>;
   delete(id: UUID): Promise<boolean>;

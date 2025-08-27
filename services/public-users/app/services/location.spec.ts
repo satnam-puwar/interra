@@ -32,6 +32,7 @@ describe('LocationService', () => {
   beforeEach(() => {
     repo = {
       save: vi.fn(),
+      getById: vi.fn(),
       getByUserId: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
@@ -237,6 +238,7 @@ describe('LocationService', () => {
         const stored = makeFakeLocation({
           attributes: { ...makeFakeLocation().attributes, name: 'Office' },
         });
+        repo.getById.mockResolvedValue(stored);
         repo.update.mockResolvedValue(stored);
         const id = new UUID();
 
@@ -252,6 +254,7 @@ describe('LocationService', () => {
         const stored = makeFakeLocation({
           attributes: { ...makeFakeLocation().attributes, name: 'Alpha' },
         });
+        repo.getById.mockResolvedValue(stored);
         repo.update.mockResolvedValue(stored);
 
         await service.updateLocation(stored.id.attributes.value, { name: 'Alpha' } as any);
@@ -267,6 +270,7 @@ describe('LocationService', () => {
       });
 
       it('handles repository errors', async () => {
+        repo.getById.mockResolvedValue(makeFakeLocation());
         repo.update.mockRejectedValue(new Error('boom'));
         await expect(
           service.updateLocation(new UUID().attributes.value, { name: 'Bad' } as any),
@@ -274,6 +278,7 @@ describe('LocationService', () => {
       });
 
       it('handles NotFoundError from repository', async () => {
+        repo.getById.mockResolvedValue(makeFakeLocation());
         repo.update.mockRejectedValue(new NotFoundError('Location not found'));
         await expect(
           service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
@@ -281,6 +286,7 @@ describe('LocationService', () => {
       });
       it('allows partial numeric updates', async () => {
         const fakeLoc = makeFakeLocation();
+        repo.getById.mockResolvedValue(fakeLoc);
         repo.update.mockResolvedValue(fakeLoc);
 
         await service.updateLocation(fakeLoc.id.attributes.value, { radiusMiles: 10 } as any);
@@ -291,6 +297,7 @@ describe('LocationService', () => {
 
     describe('error handling', () => {
       it('propagates generic repository errors', async () => {
+        repo.getById.mockResolvedValue(makeFakeLocation());
         repo.update.mockRejectedValue(new Error('boom'));
 
         await expect(
@@ -300,6 +307,7 @@ describe('LocationService', () => {
 
       it('handles NotFoundError from repository', async () => {
         const notFoundError = new NotFoundError('Location not found');
+        repo.getById.mockResolvedValue(makeFakeLocation());
         repo.update.mockRejectedValue(notFoundError);
 
         await expect(
@@ -309,11 +317,18 @@ describe('LocationService', () => {
 
       it('handles concurrent modification scenarios', async () => {
         const conflictError = new Error('Version conflict');
+        repo.getById.mockResolvedValue(makeFakeLocation());
         repo.update.mockRejectedValue(conflictError);
 
         await expect(
           service.updateLocation(new UUID().attributes.value, { name: 'Test' } as any),
         ).rejects.toThrow('Version conflict');
+      });
+      it('throws NotFoundError when location does not exist', async () => {
+        repo.getById.mockResolvedValue(null);
+        await expect(
+          service.updateLocation(new UUID().attributes.value, { name: 'Missing' } as any),
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
       it('propagates repository errors', async () => {
         repo.delete.mockRejectedValue(new Error('delete failed'));
@@ -398,6 +413,7 @@ describe('LocationService', () => {
     it('save then update uses consistent UUID wrapping', async () => {
       const fakeLoc = makeFakeLocation();
       repo.save.mockResolvedValue(fakeLoc);
+      repo.getById.mockResolvedValue(fakeLoc);
       repo.update.mockResolvedValue(fakeLoc);
       const dto = await service.save({
         userId: fakeLoc.attributes.userId,

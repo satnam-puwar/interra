@@ -90,6 +90,21 @@ export class LocationRepository implements ILocationRepository {
     });
   }
 
+  async getById(id: UUID): Promise<Location | null> {
+    const row = await this._client
+      .selectFrom('public_users.location')
+      .where('id', '=', id.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!row) return null;
+
+    return constructLocation({
+      ...row,
+      userId: new UUID(row.userId),
+    });
+  }
+
   async getByUserId(userId: UUID): Promise<Location[]> {
     const rows = await this._client
       .selectFrom('public_users.location')
