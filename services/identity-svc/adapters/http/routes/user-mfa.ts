@@ -42,7 +42,7 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         userId: request.body.userId,
         mfaType: request.body.mfaType,
         mfaValue: request.body.mfaValue ?? null,
-        isEnabled: request.body.isEnabled ?? false,
+        isEnabled: request.body.isEnabled,
         createdBy: userPayload.userId,
       });
 
