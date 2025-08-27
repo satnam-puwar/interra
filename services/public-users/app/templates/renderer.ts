@@ -25,7 +25,9 @@ function findTemplatePath(templateName: string): { filePath: string; usedFallbac
 
 export function renderTemplate(templateName: string, context: Record<string, any>): string {
   const cached = templatesCache.get(templateName);
-  if (cached) return cached(context);
+  if (cached != null) {
+    return cached(context);
+  }
 
   const { filePath } = findTemplatePath(templateName);
 
