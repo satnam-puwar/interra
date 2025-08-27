@@ -75,6 +75,7 @@ function buildFastifyWithModuleService(
     updateUser: vi.fn(),
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
+    deleteUser: vi.fn(),
   };
   const mockTenantService: MockedObject<ITenantService> = {
     createTenant: vi.fn(),
@@ -95,6 +96,7 @@ function buildFastifyWithModuleService(
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),

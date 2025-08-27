@@ -100,4 +100,5 @@ export interface IUserService {
   updateUser(id: string, updates: UpdateUserPayload): Promise<User>;
   setUserStatus(id: string, status: boolean, actorId: string): Promise<User>;
   getUsers(query: UserListQuery): Promise<UserListResponse>;
+  deleteUser(id: string, actorId: string): Promise<User>;
 }

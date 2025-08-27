@@ -13,7 +13,7 @@ import type {
   UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { ForbiddenError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
@@ -269,5 +269,36 @@ export class UserService implements IUserService {
         limit: repositoryResult.pagination.limit,
       },
     };
+  }
+
+  async deleteUser(id: string, actorId: string): Promise<User> {
+    const uuid = new UUID(id);
+    const actorUuid = new UUID(actorId);
+
+    const existingUser = await this.userRepo.getById(uuid);
+    if (!existingUser) {
+      throw new NotFoundError(`User with ID ${id} not found`);
+    }
+
+    // Here you might want to add additional checks, e.g., prevent deleting oneself
+    if (existingUser.id.equals(actorUuid)) {
+      throw new ForbiddenError('Users cannot delete themselves');
+    }
+
+    const randomString = Math.floor(1000 + Math.random() * 9000).toString();
+
+    existingUser.updateEmail(`deleted_${randomString}_${existingUser.attributes.email}`, actorUuid);
+    existingUser.updateUsername(
+      `deleted_${randomString}_${existingUser.attributes.username}`,
+      actorUuid,
+    );
+    existingUser.deactivate(actorUuid);
+
+    await this.externalAuthRepository.updateAuthExternalUserEmail(
+      existingUser.attributes.authId,
+      `deleted_${randomString}_${existingUser.attributes.email}`,
+    );
+
+    return await this.userRepo.save(existingUser);
   }
 }

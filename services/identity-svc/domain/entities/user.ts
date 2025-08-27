@@ -230,4 +230,15 @@ export class User extends Entity<UserAttributes> {
     }
     this.touch(actorId);
   }
+
+  updateEmail(email: string, actorId: UUID): void {
+    User.validateEmail(email);
+    this.attributes.email = email.toLowerCase().trim();
+    this.touch(actorId);
+  }
+
+  updateUsername(username: string, actorId: UUID): void {
+    this.attributes.username = username.trim();
+    this.touch(actorId);
+  }
 }

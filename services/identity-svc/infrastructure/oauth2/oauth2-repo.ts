@@ -10,6 +10,7 @@ import type {
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
   private readonly config: ExternalauthConfig;
@@ -128,6 +129,34 @@ export class ExternalAuthRepository implements IOauth2Repository {
       };
     } catch {
       throw new UnauthorizedError('Failed to create external auth user');
+    }
+  }
+
+  async updateAuthExternalUserEmail(authId: UUID, email: string): Promise<void> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new UnauthorizedError('API key is not configured or is invalid');
+    }
+    try {
+      const userData = {
+        user: {
+          email: email,
+        },
+      };
+      const response = await fetch(`${this.config.baseUrl}/api/user/${authId.attributes.value}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: this.config.apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(userData),
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return Promise.resolve();
+    } catch {
+      throw new UnauthorizedError('Failed to update external auth user email');
     }
   }
 }

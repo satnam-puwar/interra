@@ -220,6 +220,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('id', '=', id.attributes.value)
+      .where('email', 'not like', 'deleted_%')
       .selectAll()
       .executeTakeFirst();
 
@@ -230,6 +231,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('authId', '=', id.attributes.value)
+      .where('email', 'not like', 'deleted_%')
       .selectAll()
       .executeTakeFirst();
 
@@ -240,6 +242,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('email', '=', email)
+      .where('email', 'not like', 'deleted_%')
       .selectAll()
       .executeTakeFirst();
 
@@ -250,6 +253,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('username', '=', username)
+      .where('email', 'not like', 'deleted_%')
       .selectAll()
       .executeTakeFirst();
 
@@ -440,6 +444,8 @@ export class PgUserRepo implements IUserRepository {
         ]),
       );
     }
+
+    baseQuery = baseQuery.where('email', 'not like', 'deleted_%');
 
     // Get total count
     const totalResult = await baseQuery
