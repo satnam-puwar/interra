@@ -10,7 +10,13 @@ import type {
   Tokens,
   TokenStore,
 } from '@domain/interfaces';
-import { NotFoundError, ValidationError, UnauthorizedError } from '@intterra/errors';
+import {
+  NotFoundError,
+  ValidationError,
+  UnauthorizedError,
+  UnprocessableEntityError,
+  BadValueError,
+} from '@intterra/errors';
 
 // Mock bcrypt
 vi.mock('bcryptjs', () => {
@@ -42,6 +48,7 @@ function createMockUser(overrides: Partial<User> = {}): User {
     lastLoginAt: null,
     picture: null,
     updateLastLogin: vi.fn(), // ✅ Domain method
+    updateProfile: vi.fn(),
     touch: vi.fn(), // Required by User entity
     ...overrides,
   };
@@ -71,15 +78,19 @@ describe('UserService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let tokenStore: MockedObject<TokenStore>;
   let service: UserService;
+  let emailService: any;
+  let otpService: any;
 
   beforeEach(() => {
     userRepo = mockUserRepo();
     tokenStore = mockTokenStore();
-    service = new UserService(userRepo, tokenStore);
-
+    // provide mocked email and otp services for all tests (injected by DI in production)
+    emailService = { sendEmail: vi.fn() } as any;
+    otpService = { generateAndSendOtp: vi.fn(), verifyOtpForEmail: vi.fn() } as any;
     process.env['JWT-SECRET'] = 'test-secret';
     process.env['JWT-EXPIRES-IN'] = '15m';
     process.env['REFRESH-EXPIRES-IN'] = '7d';
+    service = new UserService(userRepo, tokenStore, emailService, otpService);
   });
 
   afterEach(() => {
@@ -118,10 +129,10 @@ describe('UserService', () => {
       expect(userRepo.save).not.toHaveBeenCalled();
     });
 
-    it('should throw ValidationError for invalid email format', async () => {
+    it('should throw BadValueError for invalid email format', async () => {
       const payload: CreateUserPayload = { email: 'invalid-email' };
 
-      await expect(service.registerUser(payload)).rejects.toThrow(ValidationError);
+      await expect(service.registerUser(payload)).rejects.toThrow(BadValueError);
     });
   });
 
@@ -269,6 +280,194 @@ describe('UserService', () => {
       await service.revokeRefreshToken(refreshToken);
 
       expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
+    });
+  });
+
+  describe('email change flows', () => {
+    it('initiateEmailChange should call otpService and emailService', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { generateAndSendOtp: vi.fn().mockResolvedValue(undefined) } as any;
+
+      // new service with email and otp injected
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+
+      // Ensure repository returns the current user by id so initiation can proceed
+      const domainUser = createMockUser({
+        id: { attributes: { value: userId.attributes.value } },
+        email: 'old@example.com',
+      } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+      userRepo.getByEmail.mockResolvedValue(null);
+
+      await svc.initiateEmailChange(userId, 'new@example.com');
+
+      expect(otpService.generateAndSendOtp).toHaveBeenCalledWith({
+        email: 'new@example.com',
+        requestedBy: userId,
+      });
+      expect(emailService.sendEmail).toHaveBeenCalled();
+    });
+
+    it('confirmEmailChange should validate OTP and update user email', async () => {
+      const otpService = { verifyOtpForEmail: vi.fn().mockResolvedValue(true) } as any;
+      const emailService = { sendEmail: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const domainUser = createMockUser({
+        attributes: { email: 'old@example.com' } as any,
+        providerId: 'email',
+        password: '$2a$10$hashed',
+        firstName: 'Old',
+        lastName: 'Name',
+        isActive: true,
+        email: 'old@example.com',
+      } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+
+      await svc.confirmEmailChange(userId, 'new@example.com', '123456');
+
+      expect(otpService.verifyOtpForEmail).toHaveBeenCalledWith('new@example.com', '123456');
+      expect(userRepo.save).toHaveBeenCalled();
+      // ensure email was updated on the domain user
+      expect(domainUser.attributes.email).toBe('new@example.com');
+    });
+
+    it('confirmEmailChange should throw when OTP invalid', async () => {
+      const otpService = { verifyOtpForEmail: vi.fn().mockResolvedValue(false) } as any;
+      const svc = new UserService(userRepo, tokenStore, { sendEmail: vi.fn() } as any, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+
+      await expect(svc.confirmEmailChange(userId, 'new@example.com', '000000')).rejects.toThrow(
+        ValidationError,
+      );
+    });
+
+    it('confirmEmailChangeWithToken should verify token and update email', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { verifyOtpForEmail: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      // Prepare jwt.verify mock to return expected payload
+      const jwt = await import('jsonwebtoken');
+      // service may reference either the default export or named export depending on module shape
+      const payload = {
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        newEmail: 'confirmed@example.com',
+      };
+      if (typeof (jwt as any).verify === 'function') {
+        (jwt as any).verify = vi.fn(() => payload);
+      }
+      // Use explicit typeof checks to avoid using a possibly-`any` value in a boolean context
+      if (
+        typeof (jwt as any).default !== 'undefined' &&
+        typeof (jwt as any).default.verify === 'function'
+      ) {
+        (jwt as any).default.verify = vi.fn(() => payload);
+      }
+
+      userRepo.getByEmail.mockResolvedValue(null);
+      const domainUser = createMockUser({
+        attributes: { email: 'old@example.com' } as any,
+        providerId: 'email',
+        password: '$2a$10$hashed',
+        firstName: 'Old',
+        lastName: 'Name',
+        isActive: true,
+        email: 'old@example.com',
+      } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+      userRepo.save.mockResolvedValue(domainUser);
+
+      const result = await svc.confirmEmailChangeWithToken('sometoken');
+
+      expect(userRepo.save).toHaveBeenCalled();
+      expect(result).toBeDefined();
+      expect(domainUser.attributes.email).toBe('confirmed@example.com');
+    });
+
+    it('initiateEmailChange should throw for invalid new email format', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { generateAndSendOtp: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+      const domainUser = createMockUser({
+        id: { attributes: { value: userId.attributes.value } },
+        email: 'old@example.com',
+      } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+
+      await expect(svc.initiateEmailChange(userId, 'not-an-email')).rejects.toThrow(BadValueError);
+    });
+
+    it('initiateEmailChange should throw when new email equals current email', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { generateAndSendOtp: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+      const domainUser = createMockUser({
+        id: { attributes: { value: userId.attributes.value } },
+        email: 'same@example.com',
+      } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+
+      await expect(svc.initiateEmailChange(userId, 'same@example.com')).rejects.toThrow(
+        UnprocessableEntityError,
+      );
+    });
+
+    // Removed test for missing email/otp services because these are required and injected by DI
+
+    it('confirmEmailChangeWithToken should throw for invalid token', async () => {
+      const emailService = { sendEmail: vi.fn() } as any;
+      const otpService = { verifyOtpForEmail: vi.fn() } as any;
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+
+      // Make jwt.verify throw
+      const jwt = await import('jsonwebtoken');
+      if (typeof (jwt as any).verify === 'function') {
+        (jwt as any).verify = vi.fn(() => {
+          throw new Error('invalid token');
+        });
+      }
+      if (
+        typeof (jwt as any).default !== 'undefined' &&
+        typeof (jwt as any).default.verify === 'function'
+      ) {
+        (jwt as any).default.verify = vi.fn(() => {
+          throw new Error('invalid token');
+        });
+      }
+
+      await expect(svc.confirmEmailChangeWithToken('badtoken')).rejects.toThrow(ValidationError);
+    });
+
+    it('updateUserProfile should persist and return updated user', async () => {
+      const svc = new UserService(userRepo, tokenStore, emailService, otpService);
+      const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
+      const domainUser = createMockUser({
+        id: { attributes: { value: userId.attributes.value } },
+        firstName: 'Old',
+        lastName: 'Name',
+      } as any);
+      userRepo.getById.mockResolvedValue(domainUser);
+      const savedUser = Object.assign({}, domainUser, {
+        firstName: 'New',
+        lastName: 'Name2',
+      }) as any;
+      userRepo.save.mockResolvedValue(savedUser);
+
+      const result = await svc.updateUserProfile(userId, { firstName: 'New', lastName: 'Name2' });
+
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(userRepo.save).toHaveBeenCalled();
+      expect(result).toEqual(savedUser);
     });
   });
 });

@@ -16,19 +16,28 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { externalUserService } = fastify.diContainer;
 
   fastify.get<{
+    Querystring: { state: string };
     Reply: AuthUrlDTO;
   }>(
     '/login',
     {
       config: { skipAuth: true },
       schema: {
+        querystring: {
+          type: 'object',
+          properties: {
+            state: { type: 'string' },
+          },
+          required: ['state'],
+        },
         response: {
           200: authUrlSchemaResponse,
         },
       },
     },
-    async (_request, _reply) => {
-      const result = await externalUserService.externalAuthUrl();
+    async (request, _reply) => {
+      const { state } = request.query;
+      const result = await externalUserService.externalAuthUrl(state);
 
       return {
         authUrl: result.authUrl,
@@ -38,7 +47,7 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   // handle callback
   fastify.get<{
-    Querystring: { code: string };
+    Querystring: { code: string; state: string };
     Reply: ExchangeCodeResponseDTO;
   }>(
     '/token',
@@ -49,18 +58,21 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           type: 'object',
           properties: {
             code: { type: 'string' },
+            state: { type: 'string' },
           },
-          required: ['code'],
+          required: ['code', 'state'],
         },
         response: {
           200: exchangeCodeResponseSchema,
         },
       },
     },
-    async (request, _reply) => {
-      const { code } = request.query;
-      const result = await externalUserService.handleCallback({ code });
-      return Promise.resolve(result);
+    async (request, reply) => {
+      console.log('OAuth2 /token endpoint called with code:', request.query);
+      const { code, state } = request.query;
+      const result = await externalUserService.handleCallback({ code, state });
+      const data = Promise.resolve(result);
+      reply.redirect(`${(await data).appUrl}auth/callback?token=${(await data).accessToken}`);
     },
   );
 };

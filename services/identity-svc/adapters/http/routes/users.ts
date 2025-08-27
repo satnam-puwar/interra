@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { transformUserToDTO, transformUserListToDTO } from '@app/dtos';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
@@ -167,7 +166,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const user = await userService.createUser({
         ...payload,
-        authId: new UUID().attributes.value,
         createdBy: userPayload.userId,
         updatedBy: userPayload.userId,
         isActive: true,
