@@ -4,7 +4,7 @@ export interface UserMfaPayload {
   userId: string;
   mfaType: string; // e.g., "phone" | "email" | "authenticator" | "fusionauth"
   mfaValue?: string | null;
-  isEnabled: boolean;
+  isEnabled?: boolean;
   createdBy: string;
 }
 

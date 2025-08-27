@@ -33,7 +33,7 @@ describe('userMfa routes', () => {
       createdBy: { attributes: { value: fixedUserId } },
       updatedBy: { attributes: { value: fixedUserId } },
       attributes: {
-        userId: fixedUserId,
+        userId: { attributes: { value: fixedUserId } },
         mfaType: 'email',
         mfaValue: 'user@example.com',
         isEnabled: true,
