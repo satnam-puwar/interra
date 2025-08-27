@@ -12,7 +12,7 @@ export const createUserSchema = Type.Object({
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
-  phoneNumber: Type.String(),
+  phoneNumber: Type.Optional(Type.String()),
   password: Type.String({ minLength: 8 }), // optional: enforce tenant password policy
   tenantId: Type.String({ format: 'uuid' }),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
