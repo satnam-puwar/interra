@@ -1,58 +1,83 @@
 // application/services/location-service.ts
 
-import type { Location } from '@domain/entities/location';
+import { Location } from '@domain/entities/location';
 import type {
   ILocationService,
   LocationPayload,
   UpdateLocationPayload,
 } from '@domain/interfaces/location-service';
 import type { ILocationRepository } from '@domain/interfaces/location-repo';
-import type { LocationDTO } from '@app/dtos/location';
-import { transformLocationToDTO } from '@app/dtos/location';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 
 export class LocationService implements ILocationService {
   constructor(private readonly locationRepo: ILocationRepository) {}
 
-  async save(payload: LocationPayload): Promise<LocationDTO> {
-    const location = await this.locationRepo.save({
-      userId: new UUID(payload.userId.attributes.value),
-      name: payload.name,
-      address: payload.address,
-      latitude: payload.latitude,
-      longitude: payload.longitude,
-      radiusMiles: payload.radiusMiles,
-      isPrimary: payload.isPrimary,
-      createdBy: new UUID(payload.userId.attributes.value),
-    });
+  async createLocation(payload: LocationPayload): Promise<Location> {
+    const existingLocation = await this.locationRepo.getByUserId(payload.userId);
 
-    // Convert Location entity to LocationDTO using transformer
-    return transformLocationToDTO(location);
-  }
-
-  async getByUserId(id: string): Promise<Location[]> {
-    const uuid = new UUID(id);
-
-    return this.locationRepo.getByUserId(uuid);
-  }
-
-  async getById(id: string): Promise<Location | null> {
-    const uuid = new UUID(id);
-    return this.locationRepo.getById(uuid);
-  }
-
-  async updateLocation(id: string, updates: UpdateLocationPayload): Promise<Location> {
-    const uuid = new UUID(id);
-    const existing = await this.locationRepo.getById(uuid);
-    if (!existing) {
-      throw new NotFoundError(`Location with ID ${id} not found`);
+    if (existingLocation.find(loc => loc.attributes.name === payload.name)) {
+      throw new Error('Location with the same name already exists');
     }
-    return this.locationRepo.update(uuid, updates);
+
+    const location = Location.create(
+      {
+        userId: payload.userId,
+        name: payload.name,
+        address: payload.address,
+        latitude: payload.latitude,
+        longitude: payload.longitude,
+        radiusMiles: payload.radiusMiles,
+        isPrimary: payload.isPrimary,
+      },
+      payload.userId,
+    );
+
+    return this.locationRepo.save(location);
   }
 
-  async deleteLocation(id: string): Promise<boolean> {
-    const uuid = new UUID(id);
-    return this.locationRepo.delete(uuid);
+  async getLocationsByUserId(id: UUID): Promise<Location[]> {
+    return this.locationRepo.getByUserId(id);
+  }
+
+  async getLocationById(id: UUID): Promise<Location | null> {
+    return this.locationRepo.getById(id);
+  }
+
+  async updateLocation(id: UUID, updates: UpdateLocationPayload): Promise<Location> {
+    const location = await this.locationRepo.getById(id);
+    if (!location) {
+      throw new NotFoundError(`Location with ID ${id.attributes.value} not found`);
+    }
+
+    if (updates.name !== undefined) location.updateName(updates.name);
+
+    const locationGeometry = {
+      address: updates.address,
+      latitude: updates.latitude,
+      longitude: updates.longitude,
+      radiusMiles: updates.radiusMiles,
+    };
+    if (Object.values(locationGeometry).some(v => v !== undefined)) {
+      const geometryUpdates: Partial<{
+        address: string;
+        latitude: number;
+        longitude: number;
+        radiusMiles: number;
+      }> = {};
+      if (updates.address !== undefined) geometryUpdates.address = updates.address;
+      if (updates.latitude !== undefined) geometryUpdates.latitude = updates.latitude;
+      if (updates.longitude !== undefined) geometryUpdates.longitude = updates.longitude;
+      if (updates.radiusMiles !== undefined) geometryUpdates.radiusMiles = updates.radiusMiles;
+
+      location.updateLocationGeometry(geometryUpdates);
+    }
+    if (updates.isPrimary !== undefined) location.updatePrimaryStatus(updates.isPrimary);
+
+    return this.locationRepo.save(location);
+  }
+
+  async deleteLocation(id: UUID): Promise<boolean> {
+    return this.locationRepo.delete(id);
   }
 }

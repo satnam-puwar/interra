@@ -1,6 +1,6 @@
 // domain/interfaces/Location-repo.ts
 
-import type { Location, LocationAttributes } from '@domain/entities/location';
+import type { Location } from '@domain/entities/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type CreateLocationRequest = {
@@ -15,9 +15,8 @@ export type CreateLocationRequest = {
 };
 
 export interface ILocationRepository {
-  save(request: CreateLocationRequest): Promise<Location>;
+  save(location: Location): Promise<Location>;
   getById(id: UUID): Promise<Location | null>;
   getByUserId(id: UUID): Promise<Location[]>;
-  update(id: UUID, updates: Partial<LocationAttributes>): Promise<Location>;
   delete(id: UUID): Promise<boolean>;
 }

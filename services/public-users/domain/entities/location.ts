@@ -68,4 +68,31 @@ export class Location extends Entity<LocationAttributes> {
       },
     );
   }
+
+  updateName(name: string): void {
+    this.attributes.name = name.trim();
+    this.touch(this.createdBy);
+  }
+
+  updateLocationGeometry(
+    locationInfo: Partial<{
+      address: string;
+      latitude: number;
+      longitude: number;
+      radiusMiles: number;
+    }>,
+  ): void {
+    if (locationInfo.address !== undefined) this.attributes.address = locationInfo.address;
+    if (locationInfo.latitude !== undefined) this.attributes.latitude = locationInfo.latitude;
+    if (locationInfo.longitude !== undefined) this.attributes.longitude = locationInfo.longitude;
+    if (locationInfo.radiusMiles !== undefined) {
+      this.attributes.radiusMiles = locationInfo.radiusMiles;
+    }
+    this.touch(this.createdBy);
+  }
+
+  updatePrimaryStatus(isPrimary: boolean): void {
+    this.attributes.isPrimary = isPrimary;
+    this.touch(this.createdBy);
+  }
 }

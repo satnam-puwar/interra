@@ -1,5 +1,4 @@
 import type { Location, LocationAttributes } from '@domain/entities/location';
-import type { LocationDTO } from '@app/dtos/location';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreateLocationPayload {
@@ -25,8 +24,9 @@ export interface LocationPayload {
 export type UpdateLocationPayload = Partial<LocationAttributes>;
 
 export interface ILocationService {
-  save(payload: LocationPayload): Promise<LocationDTO>;
-  getById(id: string): Promise<Location | null>;
-  getByUserId(id: string): Promise<Location[]>;
-  updateLocation(id: string, updates: UpdateLocationPayload): Promise<Location>;
+  createLocation(payload: LocationPayload): Promise<Location>;
+  getLocationById(id: UUID): Promise<Location | null>;
+  getLocationsByUserId(id: UUID): Promise<Location[]>;
+  updateLocation(id: UUID, updates: UpdateLocationPayload): Promise<Location>;
+  deleteLocation(id: UUID): Promise<boolean>;
 }

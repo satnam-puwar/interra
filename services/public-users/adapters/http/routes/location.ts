@@ -60,11 +60,11 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const payload = req.body;
       const authenticatedUser = getAuthenticatedPublicUser(req);
-      const location = await locationService.save({
+      const location = await locationService.createLocation({
         ...payload,
         userId: new UUID(authenticatedUser.userId), // enforce userId from auth
       });
-      return reply.status(201).send(location);
+      return reply.status(201).send(transformLocationToDTO(location));
     },
   );
 
@@ -86,7 +86,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async req => {
       const userPayload = getAuthenticatedPublicUser(req);
 
-      const locations = await locationService.getByUserId(userPayload.userId);
+      const locations = await locationService.getLocationsByUserId(new UUID(userPayload.userId));
 
       if (locations != null && locations.length === 0) {
         throw new NotFoundError(`Locations of ${userPayload.userId} not found`);
@@ -115,7 +115,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async req => {
-      const updated = await locationService.updateLocation(req.params.id, req.body);
+      const updated = await locationService.updateLocation(new UUID(req.params.id), req.body);
       return transformLocationToDTO(updated);
     },
   );
@@ -138,8 +138,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (req, reply) => {
-      const deleted = await locationService.deleteLocation(req.params.id);
-      if (deleted === null) throw new NotFoundError(`Location with ID ${req.params.id} not found`);
+      await locationService.deleteLocation(new UUID(req.params.id));
       return reply.status(200).send({ success: true });
     },
   );
