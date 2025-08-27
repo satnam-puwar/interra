@@ -8,7 +8,7 @@ import type {
 } from '@domain/interfaces/location-service';
 import type { ILocationRepository } from '@domain/interfaces/location-repo';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 
 export class LocationService implements ILocationService {
   constructor(private readonly locationRepo: ILocationRepository) {}
@@ -16,8 +16,9 @@ export class LocationService implements ILocationService {
   async createLocation(payload: LocationPayload): Promise<Location> {
     const existingLocation = await this.locationRepo.getByUserId(payload.userId);
 
-    if (existingLocation.find(loc => loc.attributes.name === payload.name)) {
-      throw new Error('Location with the same name already exists');
+    const normalized = payload.name.trim().toLowerCase();
+    if (existingLocation.some(loc => loc.attributes.name.trim().toLowerCase() === normalized)) {
+      throw new BadValueError('Location with the same name already exists');
     }
 
     const location = Location.create(
