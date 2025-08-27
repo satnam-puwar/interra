@@ -10,6 +10,7 @@ import type { ILocationRepository } from '@domain/interfaces/location-repo';
 import type { LocationDTO } from '@app/dtos/location';
 import { transformLocationToDTO } from '@app/dtos/location';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 
 export class LocationService implements ILocationService {
   constructor(private readonly locationRepo: ILocationRepository) {}
@@ -36,8 +37,17 @@ export class LocationService implements ILocationService {
     return this.locationRepo.getByUserId(uuid);
   }
 
+  async getById(id: string): Promise<Location | null> {
+    const uuid = new UUID(id);
+    return this.locationRepo.getById(uuid);
+  }
+
   async updateLocation(id: string, updates: UpdateLocationPayload): Promise<Location> {
     const uuid = new UUID(id);
+    const existing = await this.locationRepo.getById(uuid);
+    if (!existing) {
+      throw new NotFoundError(`Location with ID ${id} not found`);
+    }
     return this.locationRepo.update(uuid, updates);
   }
 

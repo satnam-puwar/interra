@@ -26,6 +26,7 @@ export type UpdateLocationPayload = Partial<LocationAttributes>;
 
 export interface ILocationService {
   save(payload: LocationPayload): Promise<LocationDTO>;
+  getById(id: string): Promise<Location | null>;
   getByUserId(id: string): Promise<Location[]>;
   updateLocation(id: string, updates: UpdateLocationPayload): Promise<Location>;
 }
