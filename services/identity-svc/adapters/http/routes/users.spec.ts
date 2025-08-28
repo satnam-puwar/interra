@@ -37,6 +37,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       username: 'johndoe',
       phoneNumber: '+1234567890',
       isActive: true,
+      isDeleted: false,
+
       ...overrides,
     },
     {
@@ -135,6 +137,7 @@ function buildFastifyWithUserService(
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
