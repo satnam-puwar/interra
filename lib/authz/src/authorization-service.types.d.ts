@@ -33,7 +33,8 @@ export type EnforcerDriver = 'csv' | 'pg';
 export type Resource = {
   kind: string;
   id?: string;
-  dom?: string | undefined;
+  tenant?: string | undefined;
+  service?: string | undefined;
   ownerId?: string;
   [k: string]: unknown;
 };
@@ -110,64 +111,72 @@ export interface IAuthorizationManagementService {
   /**
    * Creates a fine-grained policy for a subject on a specific resource and action within a tenant.
    *
-   * @param subject - The subject (user or group) to which the policy applies.
    * @param tenantId - The unique identifier of the tenant.
+   * @param subject - The subject (user or group) to which the policy applies.
    * @param resourceUri - The URI of the resource to protect.
    * @param action - The action to allow (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    * @returns A promise that resolves when the policy is created.
    */
   createFineGrainedPolicy(
-    subject: string,
     tenantId: string,
+    subject: string,
     resourceUri: string,
     action: string,
+    service: string,
   ): Promise<void>;
 
   /**
    * Deletes a fine-grained policy for a subject on a specific resource and action within a tenant.
    *
-   * @param subject - The subject (user or group) whose policy should be deleted.
    * @param tenantId - The unique identifier of the tenant.
+   * @param subject - The subject (user or group) whose policy should be deleted.
    * @param resourceUri - The URI of the resource.
    * @param action - The action to remove (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    * @returns A promise that resolves when the policy is deleted.
    */
   deleteFineGrainedPolicy(
-    subject: string,
     tenantId: string,
+    subject: string,
     resourceUri: string,
     action: string,
+    service: string,
   ): Promise<void>;
 
   /**
    * Creates a coarse-grained policy for a role on a resource kind and action within a tenant.
    *
-   * @param role - The role to which the policy applies (e.g., 'admin').
    * @param tenantId - The unique identifier of the tenant.
+   * @param role - The role to which the policy applies (e.g., 'admin').
    * @param objKind - The kind of resource (e.g., 'document', 'project').
    * @param action - The action to allow (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    * @returns A promise that resolves when the policy is added.
    */
   createCoarseGrainedPolicy(
-    role: string,
     tenantId: string,
+    role: string,
     objKind: string,
     action: string,
+    service: string,
   ): Promise<void>;
 
   /**
    * Deletes a coarse-grained policy for a role on a resource kind and action within a tenant.
    *
-   * @param role - The role whose policy should be deleted.
    * @param tenantId - The unique identifier of the tenant.
+   * @param role - The role whose policy should be deleted.
    * @param objKind - The kind of resource (e.g., 'document', 'project').
    * @param action - The action to remove (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    * @returns A promise that resolves when the policy is deleted.
    */
   deleteCoarseGrainedPolicy(
-    role: string,
     tenantId: string,
+    role: string,
     objKind: string,
     action: string,
+    service: string,
   ): Promise<void>;
 }

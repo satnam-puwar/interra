@@ -9,7 +9,7 @@ This document explains how to implement and enforce authorization in the Horizon
 
 ## 1. Coarse-Grained Authorization (Endpoint Level)
 
-Coarse-grained authorization is enforced at the HTTP layer, typically in Fastify route handlers, to quickly check if a principal (user) with a given role can perform an action on a resource type within a domain/tenant.
+Coarse-grained authorization is enforced at the HTTP layer, typically in Fastify route handlers, to quickly check if a principal (user) with a given role can perform an action on a resource type within a tenant.
 
 ### Fastify Plugin: `fastify-authz`
 
@@ -31,7 +31,7 @@ fastify.post(
       auth: {
         requires: {
           action: 'group:create',
-          resource: (req) => describeResource(req, 'group'),
+          resource: (req) => describeResource(req, 'group', 'identity'),
         },
         // mode: 'all' | 'any' (default: 'any')
         // allowAnonymous: false (default)
@@ -69,14 +69,14 @@ In [`GroupService`](../services/identity-svc/app/services/group.ts), fine-graine
 await this.authz.enforceOrThrow(principal, 'group:create', {
   kind: 'group',
   name: payload.name,
-  dom: payload.tenantId.attributes.value,
+  tenant: payload.tenantId.attributes.value,
   uri: `tenant/${payload.tenantId.attributes.value}/group`,
 });
 ```
 
 - `principal`: The user or entity performing the action.
 - `'group:create'`: The action being performed.
-- The third argument is a resource object, which can include detailed attributes (e.g., `uri`, `kind`, `dom`). The fields `uri`, `kind`, `dom` are currently required. You can see the `model.conf` for more information.
+- The third argument is a resource object, which can include detailed attributes (e.g., `uri`, `kind`, `tenant`). The fields `uri`, `kind`, `tenant` are currently required. You can see the `model.conf` for more information.
 - The method will throw an error if the principal is not authorized according to your fine-grained (`p`) policies.
 
 #### **When to Use Fine-Grained Checks**
@@ -87,9 +87,9 @@ await this.authz.enforceOrThrow(principal, 'group:create', {
 
 ## 3. Policy and Model Overview
 
-- **Coarse-grained policies** (`p2`): Role-based, resource kind, domain/tenant, action. Used at the endpoint layer.
+- **Coarse-grained policies** (`p2`): Role-based, resource kind, tenant, action. Used at the endpoint layer.
 - **Fine-grained policies** (`p`): User/resource-instance-based, with URIs and detailed attributes. Used in service/business logic.
-- **Grouping policies** (`g`): Assign users to roles within a domain/tenant.
+- **Grouping policies** (`g`): Assign users to roles within a tenant.
 
 See [`model.conf`](../lib/authz/model/model.conf) and [`policy.csv`](../lib/authz/policy/policy.csv) for details and examples.
 

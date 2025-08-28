@@ -8,6 +8,7 @@ import { createEntitySchema, describeResource, errorResponseSchemas } from '@int
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
+import { SERVICE_NAME } from 'service-name';
 
 const groupAttributes = Type.Object({
   name: Type.String(),
@@ -55,7 +56,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: {
             action: 'group:create',
-            resource: (req: FastifyRequest) => describeResource(req, 'group'),
+            resource: (req: FastifyRequest) => describeResource(req, 'group', SERVICE_NAME),
           },
         },
       },
@@ -100,7 +101,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: {
             action: 'group:delete',
-            resource: (req: FastifyRequest) => describeResource(req, 'group'),
+            resource: (req: FastifyRequest) => describeResource(req, 'group', SERVICE_NAME),
           },
         },
       },
@@ -131,7 +132,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: {
             action: 'group:read',
-            resource: (req: FastifyRequest) => describeResource(req, 'group'),
+            resource: (req: FastifyRequest) => describeResource(req, 'group', SERVICE_NAME),
           },
         },
       },
@@ -171,7 +172,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             resource: (req: FastifyRequest) => {
               const { id } = (req as { params: { id: string } }).params;
               return {
-                ...describeResource(req, 'group'),
+                ...describeResource(req, 'group', SERVICE_NAME),
                 id,
               };
             },
@@ -226,7 +227,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             resource: (req: FastifyRequest) => {
               const { id } = (req as { params: { id: string } }).params;
               return {
-                ...describeResource(req, 'group'),
+                ...describeResource(req, 'group', SERVICE_NAME),
                 id,
               };
             },

@@ -8,6 +8,7 @@ import type {
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects/uuid';
+import { SERVICE_NAME } from 'service-name';
 
 export class GroupService implements IGroupService {
   constructor(
@@ -20,7 +21,8 @@ export class GroupService implements IGroupService {
     await this.authz.enforceOrThrow(principal, 'group:create', {
       kind: 'group',
       name: payload.name,
-      dom: payload.tenantId.attributes.value,
+      tenant: payload.tenantId.attributes.value,
+      service: SERVICE_NAME,
       uri: `tenant/${payload.tenantId.attributes.value}/group`,
     });
 
@@ -58,7 +60,8 @@ export class GroupService implements IGroupService {
     const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:delete', {
       kind: 'group',
-      dom: tenantId,
+      tenant: tenantId,
+      service: SERVICE_NAME,
       uri: `tenant/${tenantId}/group/${groupId}`,
     });
 
@@ -81,7 +84,8 @@ export class GroupService implements IGroupService {
     const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:read', {
       kind: 'group',
-      dom: tenantId,
+      tenant: tenantId,
+      service: SERVICE_NAME,
       uri: `tenant/${tenantId}/group/${groupId}`,
     });
 
@@ -99,7 +103,8 @@ export class GroupService implements IGroupService {
     const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:update', {
       kind: 'group',
-      dom: tenantId,
+      tenant: tenantId,
+      service: SERVICE_NAME,
       uri: `tenant/${tenantId}/group/${groupId}`,
       name: payload.name,
       description: payload.description,

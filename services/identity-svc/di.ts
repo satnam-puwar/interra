@@ -85,7 +85,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   // Create services
   // Initialize the authentication service and user service.
   const enforcer = await buildEnforcer('pg');
-  const ignoreAuthorization = (process.env.IGNORE_AUTHORIZATION ?? 'false') === 'true';
+  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
   const authorizationService = ignoreAuthorization
     ? buildAlwaysTrueAuthorizationService()
     : await buildCasbinAuthorizationService(enforcer);

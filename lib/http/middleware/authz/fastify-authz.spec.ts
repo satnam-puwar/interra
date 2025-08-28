@@ -27,7 +27,7 @@ const defaultAuthConfig: IAuthConfig = {
     resource: {
       kind: 'document',
       id: 'document-id',
-      dom: tenant1Id,
+      tenant: tenant1Id,
     },
   },
   mode: 'all',
@@ -193,7 +193,7 @@ describe('fastify-authz plugin', () => {
                 resource: {
                   kind: 'document',
                   id: 'document-id',
-                  dom: tenant1Id,
+                  tenant: tenant1Id,
                 },
               },
               {
@@ -201,7 +201,7 @@ describe('fastify-authz plugin', () => {
                 resource: {
                   kind: 'document-2',
                   id: 'document-id-2',
-                  dom: tenant1Id,
+                  tenant: tenant1Id,
                 },
               },
             ],
@@ -236,7 +236,7 @@ describe('fastify-authz plugin', () => {
                 resource: {
                   kind: 'document',
                   id: 'document-id',
-                  dom: tenant1Id,
+                  tenant: tenant1Id,
                 },
               },
               {
@@ -244,7 +244,7 @@ describe('fastify-authz plugin', () => {
                 resource: {
                   kind: 'document-2',
                   id: 'document-id-2',
-                  dom: tenant1Id,
+                  tenant: tenant1Id,
                 },
               },
             ],

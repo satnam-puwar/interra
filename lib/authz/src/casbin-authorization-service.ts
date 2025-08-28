@@ -79,17 +79,24 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    */
   async canCoarse(principal: Principal, act: string, obj: Resource): Promise<boolean> {
     const ctx = CasbinAuthorizationService.getEnforcementContext('coarse');
-    const tenantId: string = obj.dom ?? principal.tenantId?.attributes?.value;
+    const tenantId: string = obj.tenant ?? principal.tenantId?.attributes?.value;
     const userId: string = principal.userId?.attributes?.value;
 
     if (!tenantId || !userId) {
       throw new ConfigurationError('Invalid principal attributes');
     }
 
+    if (!obj.kind || typeof obj.kind !== 'string' || obj.kind.trim() === '') {
+      throw new ConfigurationError('Resource kind is missing or empty');
+    }
+
+    if (obj.service == null || typeof obj.service !== 'string' || obj.service.trim() === '') {
+      throw new ConfigurationError('Resource service is missing or empty');
+    }
     const roles = await this.enforcer.getRolesForUser(userId, tenantId);
 
     for (const role of roles) {
-      const allowed = await this.enforcer.enforce(ctx, role, tenantId, obj.kind, act);
+      const allowed = await this.enforcer.enforce(ctx, tenantId, role, obj.kind, act, obj.service);
       if (allowed === true) return true;
       if (typeof allowed !== 'boolean') {
         throw new ConfigurationError(`Enforcer returned non-boolean for role ${role}`);
@@ -110,7 +117,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    * @throws {ConfigurationError} If the principal's attributes are invalid or if the Casbin enforcer returns a non-boolean result.
    */
   async canFine(principal: Principal, act: string, obj: Resource): Promise<boolean> {
-    const tenantId: string = obj.dom ?? principal.tenantId?.attributes?.value;
+    const tenantId: string = obj.tenant ?? principal.tenantId?.attributes?.value;
     const userId: string = principal.userId?.attributes?.value;
 
     if (!tenantId || !userId) {
@@ -119,13 +126,11 @@ export class CasbinAuthorizationService implements IAuthorizationService {
 
     const ctx = CasbinAuthorizationService.getEnforcementContext('fine');
 
-    // TODO - remove
-    // const sub = {
-    //   userId: principal.userId.attributes.value,
-    //   dom: principal.tenantId.attributes.value,
-    // };
+    if (obj.service == null || typeof obj.service !== 'string' || obj.service.trim() === '') {
+      throw new ConfigurationError('Resource service is missing or empty');
+    }
 
-    const result = await this.enforcer.enforce(ctx, userId, tenantId, obj, act);
+    const result = await this.enforcer.enforce(ctx, tenantId, userId, obj, act, obj.service);
     if (typeof result === 'boolean') {
       return result;
     } else {

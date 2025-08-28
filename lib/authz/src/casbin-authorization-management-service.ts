@@ -40,68 +40,76 @@ export class CasbinAuthorizationManagementService implements IAuthorizationManag
   /**
    * Creates a fine-grained policy for a subject on a specific resource and action within a tenant.
    *
-   * @param subject - The subject (user or group) to which the policy applies.
    * @param tenantId - The unique identifier of the tenant.
+   * @param subject - The subject (user or group) to which the policy applies.
    * @param resourceUri - The URI of the resource to protect.
    * @param action - The action to allow (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    */
   async createFineGrainedPolicy(
-    subject: string,
     tenantId: string,
+    subject: string,
     resourceUri: string,
     action: string,
+    service: string,
   ): Promise<void> {
-    await this.enforcer.addNamedPolicy('p', subject, tenantId, resourceUri, action);
+    await this.enforcer.addNamedPolicy('p', tenantId, subject, resourceUri, action, service);
   }
 
   /**
    * Deletes a fine-grained policy for a subject on a specific resource and action within a tenant.
    *
-   * @param subject - The subject (user or group) whose policy should be deleted.
    * @param tenantId - The unique identifier of the tenant.
+   * @param subject - The subject (user or group) whose policy should be deleted.
    * @param resourceUri - The URI of the resource.
    * @param action - The action to remove (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    */
   async deleteFineGrainedPolicy(
-    subject: string,
     tenantId: string,
+    subject: string,
     resourceUri: string,
     action: string,
+    service: string,
   ): Promise<void> {
-    await this.enforcer.removeNamedPolicy('p', subject, tenantId, resourceUri, action);
+    await this.enforcer.removeNamedPolicy('p', tenantId, subject, resourceUri, action, service);
   }
 
   /**
    * Adds a coarse-grained policy for a role on a resource kind and action within a tenant.
    *
-   * @param role - The role to which the policy applies (e.g., 'admin').
    * @param tenantId - The unique identifier of the tenant.
+   * @param role - The role to which the policy applies (e.g., 'admin').
    * @param objKind - The kind of resource (e.g., 'document', 'project').
    * @param action - The action to allow (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    */
   async createCoarseGrainedPolicy(
-    role: string,
     tenantId: string,
+    role: string,
     objKind: string,
     action: string,
+    service: string,
   ): Promise<void> {
-    await this.enforcer.addNamedPolicy('p2', role, tenantId, objKind, action);
+    await this.enforcer.addNamedPolicy('p2', tenantId, role, objKind, action, service);
   }
   /**
    * Deletes a coarse-grained policy for a role on a resource kind and action within a tenant.
    *
-   * @param role - The role whose policy should be deleted.
    * @param tenantId - The unique identifier of the tenant.
+   * @param role - The role whose policy should be deleted.
    * @param objKind - The kind of resource (e.g., 'document', 'project').
    * @param action - The action to remove (e.g., 'read', 'write').
+   * @param service - The service that the resource belongs to.
    */
 
   async deleteCoarseGrainedPolicy(
-    role: string,
     tenantId: string,
+    role: string,
     objKind: string,
     action: string,
+    service: string,
   ): Promise<void> {
-    await this.enforcer.removeNamedPolicy('p2', role, tenantId, objKind, action);
+    await this.enforcer.removeNamedPolicy('p2', tenantId, role, objKind, action, service);
   }
 }

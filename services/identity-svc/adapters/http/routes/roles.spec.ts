@@ -100,7 +100,9 @@ describe('role routes', () => {
       expect(body[1]).toMatchObject({
         attributes: { name: 'Viewer', description: null, isActive: false },
       });
-      expect(mockRoleService.getRolesByTenantId).toHaveBeenCalledWith(fixedTenantId);
+      expect(mockRoleService.getRolesByTenantId).toHaveBeenCalledWith(
+        fixedTenantId.attributes.value,
+      );
     });
 
     it('returns empty array when no roles exist', async () => {

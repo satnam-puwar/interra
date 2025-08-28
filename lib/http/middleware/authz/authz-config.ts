@@ -31,12 +31,13 @@ export function getTenantIdFromRequest(req: FastifyRequest): UUID | undefined {
   return req.principal?.tenantId;
 }
 
-export function describeResource(req: FastifyRequest, kind: string): Resource {
-  // If getTenantId is not defined, return dom as undefined
+export function describeResource(req: FastifyRequest, kind: string, service?: string): Resource {
+  // If getTenantId is not defined, return tenant as undefined
   const tenantId = getTenantIdFromRequest(req);
   return {
     kind,
-    dom: tenantId?.attributes.value,
+    tenant: tenantId?.attributes.value,
+    service,
   };
 }
 

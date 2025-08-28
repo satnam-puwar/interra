@@ -1,13 +1,14 @@
 import { ConfigurationError, ForbiddenError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Principal } from './authorization-service.types';
+import type { Principal, Resource } from './authorization-service.types';
 import { CasbinAuthorizationService } from './casbin-authorization-service';
 import { buildEnforcer } from './build-enforcer';
 
 const TEST_TENANT = '67498291-cd19-4d59-a9a9-826c467812de';
 const TEST_USER_ID_1 = 'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d';
 const TEST_USER_ID_2 = '550e8400-e29b-41d4-a716-446655440000';
+const SERVICE_NAME = 'identity';
 
 // Mocks for types
 const user1Id = new UUID(TEST_USER_ID_1);
@@ -18,7 +19,7 @@ const mockPrincipal: Principal = {
   userId: user1Id,
   tenantId: tenant1Id,
 };
-const mockResource = { kind: 'resource-kind' };
+const mockResource = { kind: 'resource-kind', service: SERVICE_NAME };
 
 const mockEnforcer = (): { enforce: ReturnType<typeof vi.fn> } => ({
   enforce: vi.fn(),
@@ -111,7 +112,7 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user1Id,
       tenantId: tenant1Id,
     };
-    const resource = { kind: 'group', dom: TEST_TENANT };
+    const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
     const allowed = await service.can(principal, 'group.create', resource, 'coarse');
     expect(allowed).toBe(true);
   });
@@ -123,9 +124,10 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user1Id,
       tenantId: tenant1Id,
     };
-    const resource = {
+    const resource: Resource = {
       kind: 'group',
-      dom: TEST_TENANT,
+      tenant: TEST_TENANT,
+      service: SERVICE_NAME,
       uri: `tenant/${tenant1Id.attributes.value}/group`,
       name: 'Test Group',
     };
@@ -140,7 +142,7 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user2Id,
       tenantId: tenant1Id,
     };
-    const resource = { kind: 'group', dom: TEST_TENANT };
+    const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
     const allowed = await service.can(principal, 'group.create', resource, 'coarse');
     expect(allowed).toBe(false);
   });
@@ -152,9 +154,10 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user2Id,
       tenantId: tenant1Id,
     };
-    const resource = {
+    const resource: Resource = {
       kind: 'group',
-      dom: TEST_TENANT,
+      tenant: TEST_TENANT,
+      service: SERVICE_NAME,
       uri: `tenant/${tenant1Id.attributes.value}/group`,
       name: 'Test Group',
     };
@@ -168,7 +171,7 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user2Id,
       tenantId: tenant1Id,
     };
-    const resource = { kind: 'group', dom: TEST_TENANT };
+    const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
     await expect(
       service.enforceOrThrow(principal, 'group.create', resource, 'coarse'),
     ).rejects.toThrowError(/not authorized/i);
@@ -180,9 +183,10 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user2Id,
       tenantId: tenant1Id,
     };
-    const resource = {
+    const resource: Resource = {
       kind: 'group',
-      dom: TEST_TENANT,
+      tenant: TEST_TENANT,
+      service: SERVICE_NAME,
       uri: `tenant/${tenant1Id.attributes.value}/group`,
       name: 'Test Group',
     };
@@ -197,7 +201,7 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user2Id,
       tenantId: tenant1Id,
     };
-    const resource = { kind: 'group', dom: TEST_TENANT };
+    const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
     await expect(
       service.enforceOrThrow(principal, 'group.read', resource, 'coarse'),
     ).rejects.toThrowError(/not authorized/i);
@@ -209,9 +213,10 @@ describe('CasbinAuthorizationService (integration)', () => {
       userId: user2Id,
       tenantId: tenant1Id,
     };
-    const resource = {
+    const resource: Resource = {
       kind: 'group',
-      dom: TEST_TENANT,
+      tenant: TEST_TENANT,
+      service: SERVICE_NAME,
       uri: `tenant/${tenant1Id.attributes.value}/group`,
       name: 'Test Group',
     };
