@@ -21,6 +21,14 @@ export interface AppTokenPayload {
   roles: string[];
 }
 
+/**
+ * Options for configuring the Fastify authentication plugin.
+ *
+ * @property jwtSecret - Optional JWT secret for testing or local override. If not provided, `process.env.JWT_SECRET` is used.
+ * @property ignoreRoute - Function to determine if the plugin should ignore a route. Receives the Fastify request and returns a boolean or a Promise resolving to a boolean.
+ * @property hook - Optional hook order position for the plugin. Can be one of `'onRequest'`, `'preParsing'`, `'preValidation'`, or `'preHandler'`. Defaults to `'onRequest'`.
+ * @property validateToken - Optional function to validate the decoded JWT token payload. Receives the token payload and returns a boolean or a Promise resolving to a boolean.
+ */
 export interface FastifyAuthnPluginOptions {
   /**
    * Optional JWT secret for testing or local override. If not provided, process.env.JWT_SECRET is used.
@@ -35,6 +43,11 @@ export interface FastifyAuthnPluginOptions {
    * Optional hook order position. Defaults to onRequest.
    */
   hook?: 'onRequest' | 'preParsing' | 'preValidation' | 'preHandler';
+
+  /**
+   * Optional function to validate the decoded JWT token payload.
+   */
+  validateToken?: (token: string, payload: AppTokenPayloadDTO) => boolean | Promise<boolean>;
 }
 
 // Extend Fastify types

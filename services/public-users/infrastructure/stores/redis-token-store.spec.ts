@@ -76,6 +76,29 @@ describe('RedisTokenStore', () => {
     });
   });
 
+  describe('getAccessToken', () => {
+    it('should retrieve user ID for valid access token', async () => {
+      const token = 'access-token-123';
+      const userId = 'user-id-456';
+      mockCacheService.get.mockResolvedValue(userId);
+
+      const result = await tokenStore.getAccessToken(token);
+
+      expect(mockCacheService.get).toHaveBeenCalledWith(`accessToken:${token}`);
+      expect(result).toBe(userId);
+    });
+
+    it('should return null for non-existent refresh token', async () => {
+      const token = 'non-existent-token';
+      mockCacheService.get.mockResolvedValue(null);
+
+      const result = await tokenStore.getAccessToken(token);
+
+      expect(mockCacheService.get).toHaveBeenCalledWith(`accessToken:${token}`);
+      expect(result).toBeNull();
+    });
+  });
+
   describe('getRefreshTokenUser', () => {
     it('should retrieve user ID for valid refresh token', async () => {
       const token = 'refresh-token-123';

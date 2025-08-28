@@ -258,7 +258,7 @@ describe('tenant routes', () => {
           name: 'Minimal Tenant',
           contactEmail: 'contact@minimal.com',
           modules: [],
-          createdBy: userId,
+          createdBy: userId.attributes.value,
           initialAdmin: expect.objectContaining({
             email: 'admin@minimal.com',
             username: 'admin',

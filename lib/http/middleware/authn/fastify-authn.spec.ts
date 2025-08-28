@@ -192,4 +192,61 @@ describe('fastify-authn plugin', () => {
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual({ ok: true });
   });
+
+  it('should return 401 if validateToken returns false', async () => {
+    verifySpy.mockImplementation(() => validJwtPayload);
+    await fastify.register(fastifyAuthn, {
+      jwtSecret: TEST_SECRET,
+      validateToken: () => false,
+    });
+    fastify.get('/invalid-payload', async (_req: FastifyRequest, _reply: FastifyReply) => {
+      return { ok: true };
+    });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/invalid-payload',
+      headers: { Authorization: 'Bearer ' + VALID_TOKEN },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().message).toMatch(/Invalid token payload/);
+  });
+
+  it('should call custom validateToken and respect its result', async () => {
+    verifySpy.mockImplementation(() => validJwtPayload);
+    const validateToken = vi.fn().mockReturnValue(true);
+    await fastify.register(fastifyAuthn, {
+      jwtSecret: TEST_SECRET,
+      validateToken,
+    });
+    fastify.get('/custom-validate', async (req: FastifyRequest, _reply: FastifyReply) => {
+      expect(validateToken).toHaveBeenCalled();
+      expect(req.userPayload).toEqual(validUserPayload);
+      return { ok: true };
+    });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/custom-validate',
+      headers: { Authorization: 'Bearer ' + VALID_TOKEN },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ ok: true });
+  });
+
+  it('should not set userPayload if token is invalid or validateToken fails', async () => {
+    verifySpy.mockImplementation(() => validJwtPayload);
+    await fastify.register(fastifyAuthn, {
+      jwtSecret: TEST_SECRET,
+      validateToken: () => false,
+    });
+    fastify.get('/no-userpayload', async (req: FastifyRequest, _reply: FastifyReply) => {
+      expect(req.userPayload).toBeUndefined();
+      return { ok: true };
+    });
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/no-userpayload',
+      headers: { Authorization: 'Bearer ' + VALID_TOKEN },
+    });
+    expect(res.statusCode).toBe(401);
+  });
 });

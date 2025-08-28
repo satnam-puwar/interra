@@ -286,8 +286,8 @@ describe('user routes', () => {
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
           isActive: true,
-          createdBy: userId,
-          updatedBy: userId,
+          createdBy: userId.attributes.value,
+          updatedBy: userId.attributes.value,
         }),
       );
 
@@ -1018,7 +1018,7 @@ describe('user routes', () => {
           isActive: true,
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
-          updatedBy: requestUserId,
+          updatedBy: requestUserId.attributes.value,
         }),
       );
     });
@@ -1198,7 +1198,7 @@ describe('user routes', () => {
           middleName: 'William',
           lastName: 'Doe',
           phoneNumber: '+1234567890',
-          updatedBy: requestUserId,
+          updatedBy: requestUserId.attributes.value,
         }),
       );
     });

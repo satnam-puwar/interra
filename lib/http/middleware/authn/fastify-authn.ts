@@ -1,6 +1,6 @@
 import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import jwt from 'jsonwebtoken';
 import type {
@@ -82,34 +82,52 @@ function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
  * @param done - Callback to signal plugin registration completion.
  */
 
-const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (fastify, opts, done) => {
+const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, opts) => {
   const jwtSecret: string | undefined = opts?.jwtSecret ?? process.env['JWT-SECRET'];
   if (jwtSecret === undefined || jwtSecret === '') {
     // Log error and stop registration
     fastify.log.error(
       'JWT-SECRET must be set in environment variables or provided as plugin option',
     );
-    done(new ConfigurationError('JWT-SECRET must be set'));
-    return;
+    throw new ConfigurationError('JWT-SECRET must be set');
   }
 
-  const { hook = 'onRequest', ignoreRoute = (_: FastifyRequest): boolean => false } = opts;
+  const {
+    hook = 'onRequest',
+    ignoreRoute = (_: FastifyRequest): boolean => false,
+    validateToken = (token: string, payload: AppTokenPayloadDTO): boolean => {
+      return (
+        // valid token
+        typeof token === 'string' &&
+        token.trim() !== '' &&
+        // sessionId provided
+        typeof payload?.sessionId === 'string' &&
+        payload.sessionId.trim() !== '' &&
+        // externalAuthUserId provided
+        typeof payload?.externalAuthUserId === 'string' &&
+        payload.externalAuthUserId.trim() !== '' &&
+        // userId provided
+        typeof payload?.userId === 'string' &&
+        payload.userId.trim() !== ''
+      );
+    },
+  } = opts;
 
-  function checkAuthentication(
-    request: FastifyRequest,
-    _reply: FastifyReply,
-    done: (err?: Error) => void,
-  ): void {
+  async function checkAuthentication(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
     // opt-out of processing if this route is ignored
-    if (ignoreRoute?.(request) === true) {
-      done();
+    if ((await ignoreRoute?.(request)) === true) {
+      return;
+    }
+
+    // If routeOptions
+    const { routeOptions } = request;
+    if (typeof routeOptions?.url === 'undefined') {
       return;
     }
 
     const url = request.routeOptions?.url;
     if (url == null || url == undefined) {
       // Route not found
-      done();
       return;
     }
 
@@ -129,19 +147,12 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (fastify, opts,
 
     // if the bearer token is present, try to parse it even if the skipAuth is enabled
     if (bearerMatch) {
+      let payload: AppTokenPayloadDTO | undefined;
+      let token: string | undefined;
       try {
-        const token = bearerMatch[1].trim();
-
+        token = bearerMatch[1].trim();
         // Forcing type safety because we check for undefined above
-        const payload = jwt.verify(token, jwtSecret as string) as unknown as AppTokenPayloadDTO;
-
-        if (!payload?.sessionId || !payload?.externalAuthUserId || payload?.userId === undefined) {
-          throw new UnauthorizedError('Invalid token payload');
-        }
-
-        // map the payload
-        const userPayload: AppTokenPayload = createAppTokenFromDTO(payload);
-        request.userPayload = userPayload;
+        payload = jwt.verify(token, jwtSecret as string) as unknown as AppTokenPayloadDTO;
       } catch (error) {
         // if the route has opt-ed out of authentication, do not throw errors
         // since the extraction of the userPayload is optional and informational only
@@ -158,9 +169,17 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (fastify, opts,
           throw new UnauthorizedError('Authentication failed');
         }
       }
-    }
 
-    done();
+      if (payload !== undefined && payload !== null && token !== undefined && token !== null) {
+        if (!(await validateToken(token, payload))) {
+          throw new UnauthorizedError('Invalid token payload');
+        }
+
+        // map the payload
+        const userPayload: AppTokenPayload = createAppTokenFromDTO(payload);
+        request.userPayload = userPayload;
+      }
+    }
   }
 
   // Decorate request with userPayload if not already present
@@ -170,7 +189,8 @@ const plugin: FastifyPluginCallback<FastifyAuthnPluginOptions> = (fastify, opts,
 
   // register the hook
   fastify.addHook(hook, checkAuthentication);
-  done();
+
+  return Promise.resolve();
 };
 
 export default fp(plugin, {

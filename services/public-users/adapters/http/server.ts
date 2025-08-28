@@ -1,15 +1,17 @@
 // Import necessary modules and types
-import type { FastifyInstance } from 'fastify';
-import Fastify from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import authRoutes from './routes/auth';
+import { type AppTokenPayloadDTO, errorHandlerPlugin } from '@intterra/http';
+import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
+import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import Fastify from 'fastify';
 import { createPublicUsersAPIContainer } from '../../di';
-import { errorHandlerPlugin } from '@intterra/http';
+import authRoutes from './routes/auth';
 import externalAuthRoutes from './routes/external-auth';
-import policiesRoutes from './routes/policies';
 import locationRoutes from './routes/location';
-import { publicAuthMiddleware } from '@intterra/http/middleware/public-auth-middleware';
+import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
+import { UnauthorizedError } from '@intterra/errors';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -43,20 +45,40 @@ export async function buildServer(): Promise<FastifyInstance> {
     credentials: true, // Enable credentials for CORS
   });
 
-  // Apply auth middleware to all routes except docs
-  fastify.addHook('onRequest', async (request, reply) => {
+  // Apply authentication middleware
+  fastify.register(fastifyAuthn, {
     // Skip auth for docs routes
-    if (request.url.startsWith('/docs')) {
-      return;
-    }
-    return publicAuthMiddleware(request, reply);
+    ignoreRoute: (request: FastifyRequest) => {
+      return request.url.startsWith('/docs');
+    },
+    validateToken: async (token: string, payload: AppTokenPayloadDTO) => {
+      const { userService } = diContainer;
+
+      // verify the token is still active
+      if (!(await userService.isTokenStillActive(token))) {
+        throw new UnauthorizedError('Access token is not valid or has been revoked');
+      }
+
+      // verify the payload has a valid userId
+      if (!payload.userId) {
+        throw new UnauthorizedError('Invalid token payload missing userId');
+      }
+
+      return true;
+    },
   });
+
+  // Apply authorization middleware
+  fastify.register(fastifyAuthz, {
+    authorizationService: diContainer.authorizationService,
+  });
+
   // Register authentication routes with the '/auth' prefix
   fastify.register(authRoutes, { prefix: '/auth' });
   fastify.register(externalAuthRoutes, { prefix: '/auth' });
   fastify.register(userRoutes, { prefix: '/user' });
-  fastify.register(policiesRoutes, { prefix: '/policies' }); // Register policies routes with the '/policies' prefix
-  fastify.register(locationRoutes, { prefix: '/user' }); // Register policies routes with the '/policies' prefix
+  fastify.register(policiesRoutes, { prefix: '/policies' });
+  fastify.register(locationRoutes, { prefix: '/user' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

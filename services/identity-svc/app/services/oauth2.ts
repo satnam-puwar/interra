@@ -11,7 +11,7 @@ import type {
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { AppTokenPayload } from '@intterra/http';
+import type { AppTokenPayloadDTO } from '@intterra/http';
 
 export class ExternalAuthUserService implements IOauth2Service {
   private readonly authRepo: IOauth2Repository;
@@ -61,6 +61,7 @@ export class ExternalAuthUserService implements IOauth2Service {
         email: externalAuthUser.email,
         iat: Math.floor(Date.now() / 1000),
         tenantId: user.attributes.tenantId.attributes.value,
+        roles: [],
       });
 
       const appUrl = payload.state;
@@ -86,7 +87,7 @@ export class ExternalAuthUserService implements IOauth2Service {
   }
 
   // Generate app token (JWT)
-  private generateAppToken(payload: AppTokenPayload): string {
+  private generateAppToken(payload: AppTokenPayloadDTO): string {
     return jwt.sign(payload, this.jwtSecret, { expiresIn: '8h' });
   }
 }

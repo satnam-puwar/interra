@@ -1187,7 +1187,7 @@ describe('group routes', () => {
       // expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
       //   groupId,
       //   { description: null },
-      //   validUUID
+      //   principal
       // );
     });
 
@@ -1225,7 +1225,11 @@ describe('group routes', () => {
       const body = JSON.parse(res.body);
       expect(body.attributes.roleIds).toEqual(roleIds);
 
-      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(groupId, { roleIds }, validUUID);
+      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
+        new UUID(groupId),
+        { roleIds },
+        principal,
+      );
     });
 
     it('should update name and roleIds together', async () => {
@@ -1263,9 +1267,9 @@ describe('group routes', () => {
       expect(body.attributes.roleIds).toEqual(roleIds);
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
-        groupId,
+        new UUID(groupId),
         { name: 'Updated Group with Roles', roleIds },
-        validUUID,
+        principal,
       );
     });
 

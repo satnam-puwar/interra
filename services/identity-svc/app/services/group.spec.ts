@@ -1327,12 +1327,11 @@ describe('GroupService', () => {
   });
 
   describe('updateGroup with roleIds', () => {
-    const groupId = '550e8400-e29b-41d4-a716-446655440003';
-    const actorId = '550e8400-e29b-41d4-a716-446655440004';
+    const groupId = new UUID('550e8400-e29b-41d4-a716-446655440003');
 
     it('should update group with roleIds successfully', async () => {
       const existingGroup = createMockGroup({
-        id: new UUID(groupId),
+        id: groupId,
         name: 'Original Group',
         roleIds: [],
       });
@@ -1342,7 +1341,7 @@ describe('GroupService', () => {
         '550e8400-e29b-41d4-a716-446655440006',
       ];
       const updatedGroup = createMockGroup({
-        id: new UUID(groupId),
+        id: groupId,
         name: 'Updated Group',
         roleIds: roleIds.map(id => new UUID(id)),
       });
@@ -1356,7 +1355,7 @@ describe('GroupService', () => {
           name: 'Updated Group',
           roleIds,
         },
-        actorId,
+        principal,
       );
 
       expect(result).toBe(updatedGroup);

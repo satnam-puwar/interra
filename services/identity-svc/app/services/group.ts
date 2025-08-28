@@ -7,7 +7,7 @@ import type {
 } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
-import type { UUID } from '@intterra/shared-domain/value-objects/uuid';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 
 export class GroupService implements IGroupService {
@@ -133,7 +133,7 @@ export class GroupService implements IGroupService {
     if (payload.roleIds !== undefined) {
       group.assignRoles(
         payload.roleIds.map(id => new UUID(id)),
-        actorUuid,
+        principal.userId,
       );
     }
 

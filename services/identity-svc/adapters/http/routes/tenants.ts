@@ -3,7 +3,9 @@ import { transformTenantToDTO } from '@app/dtos/tenant';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import type { QueryOptions } from '@intterra/http/filters/filter';
 import { QueryBuilder } from '@intterra/http/filters/filter';
+import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
@@ -114,8 +116,8 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const result = await tenantService.createTenant({
         ...request.body,
-        createdBy: userPayload.userId,
-        updatedBy: userPayload.userId,
+        createdBy: userPayload.userId.attributes.value,
+        updatedBy: userPayload.userId.attributes.value,
       });
 
       return reply.code(200).send(result);
@@ -294,7 +296,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async req => {
-      const queryParams = req.query;
+      const queryParams: QueryOptions = req.query as QueryOptions;
 
       const queryBuilder = new QueryBuilder({
         allowedSortFields: ['createdAt', 'updatedAt', 'isActive'],
