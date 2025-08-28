@@ -450,6 +450,197 @@ describe('ExternalAuthRepository', () => {
     });
   });
 
+  describe('deleteAuthExternalUser', () => {
+    const authId = new UUID();
+
+    it('should successfully delete user', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await expect(repository.deleteAuthExternalUser(authId)).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/user/${authId.attributes.value}?hardDelete=true`,
+        expect.objectContaining({
+          method: 'DELETE',
+          headers: {
+            Authorization: 'test-api-key',
+            'Content-Type': 'application/json',
+          },
+        }),
+      );
+    });
+
+    it('should throw UnauthorizedError when API key is not configured', async () => {
+      mockConfig.apiKey = undefined;
+
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+        'API key is not configured or is invalid',
+      );
+
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should throw UnauthorizedError when API key is empty string', async () => {
+      mockConfig.apiKey = '';
+
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+        'API key is not configured or is invalid',
+      );
+
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should throw UnauthorizedError when API key is whitespace only', async () => {
+      mockConfig.apiKey = '   ';
+
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+        'API key is not configured or is invalid',
+      );
+
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should throw UnauthorizedError when API key is not a string', async () => {
+      mockConfig.apiKey = 12345;
+
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+        'API key is not configured or is invalid',
+      );
+
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 400,
+      } as unknown as Response);
+
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+        'Failed to delete external auth user',
+      );
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/user/${authId.attributes.value}?hardDelete=true`,
+        expect.any(Object),
+      );
+    });
+
+    it('should throw UnauthorizedError when fetch throws network error', async () => {
+      mockFetch.mockRejectedValue(new Error('Network connection failed'));
+
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+        'Failed to delete external auth user',
+      );
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/user/${authId.attributes.value}?hardDelete=true`,
+        expect.any(Object),
+      );
+    });
+
+    it('should handle different HTTP error statuses', async () => {
+      const errorStatuses = [401, 403, 404, 500, 502, 503];
+
+      // Clear previous calls to get accurate count for this test
+      mockFetch.mockClear();
+
+      for (const status of errorStatuses) {
+        mockFetch.mockResolvedValue({
+          ok: false,
+          status,
+        } as unknown as Response);
+
+        await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+        await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+          'Failed to delete external auth user',
+        );
+      }
+
+      // Each loop iteration makes 2 calls (one for each expect)
+      expect(mockFetch).toHaveBeenCalledTimes(errorStatuses.length * 2);
+    });
+
+    it('should use correct URL with authId value and hardDelete parameter', async () => {
+      const specificAuthId = new UUID();
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.deleteAuthExternalUser(specificAuthId);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/user/${specificAuthId.attributes.value}?hardDelete=true`,
+        expect.any(Object),
+      );
+    });
+
+    it('should include correct headers in request', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.deleteAuthExternalUser(authId);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          method: 'DELETE',
+          headers: {
+            Authorization: mockConfig.apiKey,
+            'Content-Type': 'application/json',
+          },
+        }),
+      );
+    });
+
+    it('should use DELETE method for delete operation', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.deleteAuthExternalUser(authId);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          method: 'DELETE',
+        }),
+      );
+    });
+
+    it('should return void (undefined) on successful deletion', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      const result = await repository.deleteAuthExternalUser(authId);
+
+      expect(result).toBeUndefined();
+    });
+
+    it('should include hardDelete=true query parameter', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.deleteAuthExternalUser(authId);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('hardDelete=true'),
+        expect.any(Object),
+      );
+    });
+  });
+
   describe('error scenarios', () => {
     it('exchangeCodeForTokens should throw UnauthorizedError', async () => {
       mockFetch.mockRejectedValue(new Error('fail'));
@@ -473,6 +664,15 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.createAuthExternalUser(p)).rejects.toThrow(UnauthorizedError);
       await expect(repository.createAuthExternalUser(p)).rejects.toThrow(
         'Failed to create external auth user',
+      );
+    });
+
+    it('deleteAuthExternalUser should throw UnauthorizedError on network error', async () => {
+      mockFetch.mockRejectedValue(new Error('Network error'));
+      const authId = new UUID();
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
+        'Failed to delete external auth user',
       );
     });
   });

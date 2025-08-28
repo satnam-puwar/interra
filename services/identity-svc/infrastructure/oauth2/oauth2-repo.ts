@@ -127,7 +127,8 @@ export class ExternalAuthRepository implements IOauth2Repository {
         authId: data.user.id,
         email: payload.email,
       };
-    } catch {
+    } catch (error) {
+      console.error('Error creating external auth user:', error);
       throw new UnauthorizedError('Failed to create external auth user');
     }
   }
@@ -157,6 +158,32 @@ export class ExternalAuthRepository implements IOauth2Repository {
       return Promise.resolve();
     } catch {
       throw new UnauthorizedError('Failed to update external auth user email');
+    }
+  }
+
+  async deleteAuthExternalUser(authId: UUID): Promise<void> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new UnauthorizedError('API key is not configured or is invalid');
+    }
+    try {
+      const response = await fetch(
+        `${this.config.baseUrl}/api/user/${authId.attributes.value}?hardDelete=true`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: this.config.apiKey,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return Promise.resolve();
+    } catch {
+      throw new UnauthorizedError('Failed to delete external auth user');
     }
   }
 }

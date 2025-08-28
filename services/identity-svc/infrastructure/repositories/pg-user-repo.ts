@@ -24,6 +24,7 @@ function reconstructUser(userData: {
   username: string;
   phoneNumber: string | null;
   isActive: boolean;
+  isDeleted: boolean;
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
@@ -40,6 +41,7 @@ function reconstructUser(userData: {
       username: userData.username,
       ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
+      isDeleted: userData.isDeleted,
     },
     {
       id: new UUID(userData.id),
@@ -79,6 +81,7 @@ export class PgUserRepo implements IUserRepository {
           username: user.attributes.username,
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
+          isDeleted: user.attributes.isDeleted,
           updatedBy: user.updatedBy.attributes.value,
           updatedAt: new Date(),
         })
@@ -105,6 +108,7 @@ export class PgUserRepo implements IUserRepository {
           username: user.attributes.username,
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
+          isDeleted: user.attributes.isDeleted,
           createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
         })
@@ -220,7 +224,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('id', '=', id.attributes.value)
-      .where('email', 'not like', 'deleted_%')
+      .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
 
@@ -231,7 +235,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('authId', '=', id.attributes.value)
-      .where('email', 'not like', 'deleted_%')
+      .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
 
@@ -242,7 +246,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('email', '=', email)
-      .where('email', 'not like', 'deleted_%')
+      .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
 
@@ -253,7 +257,7 @@ export class PgUserRepo implements IUserRepository {
     const user = await this._client
       .selectFrom('identity.users')
       .where('username', '=', username)
-      .where('email', 'not like', 'deleted_%')
+      .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
 
@@ -349,6 +353,7 @@ export class PgUserRepo implements IUserRepository {
         username: userData.username,
         ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
         isActive: userData.isActive,
+        isDeleted: userData.isDeleted,
       },
       {
         id: new UUID(userData.id),
@@ -445,7 +450,7 @@ export class PgUserRepo implements IUserRepository {
       );
     }
 
-    baseQuery = baseQuery.where('email', 'not like', 'deleted_%');
+    baseQuery = baseQuery.where('isDeleted', '=', false);
 
     // Get total count
     const totalResult = await baseQuery

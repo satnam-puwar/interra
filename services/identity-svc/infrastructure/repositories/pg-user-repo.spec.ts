@@ -28,6 +28,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     username: 'johndoe',
     phoneNumber: '+1234567890',
     isActive: true,
+    isDeleted: false,
     ...overrides,
   };
 
@@ -247,6 +248,46 @@ describe('PgUserRepo', async () => {
       await expect(userRepo.save(user2)).rejects.toThrow();
     });
 
+    it('should allow creating user with same email as deleted user', async () => {
+      const user1 = createMockUser({ email: 'test@example.com' });
+      const savedUser1 = await userRepo.save(user1);
+
+      // Mark first user as deleted
+      savedUser1.deleteUser(systemUserId);
+      await userRepo.save(savedUser1);
+
+      // Should be able to create new user with same email
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'test@example.com',
+        username: 'differentusername',
+      });
+
+      const savedUser2 = await userRepo.save(user2);
+      expect(savedUser2.attributes.email).toBe('test@example.com');
+      expect(savedUser2.attributes.isDeleted).toBe(false);
+    });
+
+    it('should allow creating user with same username as deleted user', async () => {
+      const user1 = createMockUser({ username: 'testuser' });
+      const savedUser1 = await userRepo.save(user1);
+
+      // Mark first user as deleted
+      savedUser1.deleteUser(systemUserId);
+      await userRepo.save(savedUser1);
+
+      // Should be able to create new user with same username
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'different@example.com',
+        username: 'testuser',
+      });
+
+      const savedUser2 = await userRepo.save(user2);
+      expect(savedUser2.attributes.username).toBe('testuser');
+      expect(savedUser2.attributes.isDeleted).toBe(false);
+    });
+
     it('should update user with inactive status', async () => {
       const user = createMockUser();
       await userRepo.save(user);
@@ -292,6 +333,39 @@ describe('PgUserRepo', async () => {
       expect(updatedUser.roles.map(r => r.attributes.name)).toContain('Role3');
       expect(updatedUser.roles.map(r => r.attributes.name)).not.toContain('Role1');
     });
+
+    it('should save user with isDeleted field', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      expect(savedUser.attributes.isDeleted).toBe(false);
+
+      // Mark user as deleted and save
+      savedUser.deleteUser(systemUserId);
+      const deletedUser = await userRepo.save(savedUser);
+
+      expect(deletedUser.attributes.isDeleted).toBe(true);
+    });
+
+    it('should save new user with isDeleted field set to false by default', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      // Verify the user was created with isDeleted = false
+      expect(savedUser.attributes.isDeleted).toBe(false);
+
+      // Verify in database by retrieving user again
+      const retrievedUser = await userRepo.getById(savedUser.id);
+      expect(retrievedUser?.attributes.isDeleted).toBe(false);
+    });
+
+    it('should save new user that is already marked as deleted', async () => {
+      const user = createMockUser({ isDeleted: true });
+      const savedUser = await userRepo.save(user);
+
+      // Verify the user was created with isDeleted = true
+      expect(savedUser.attributes.isDeleted).toBe(true);
+    });
   });
 
   describe('getById', () => {
@@ -309,6 +383,19 @@ describe('PgUserRepo', async () => {
       const user = await userRepo.getById(nonExistentId);
       expect(user).toBeNull();
     });
+
+    it('should return null when getting deleted user', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.deleteUser(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getById(addedUser.id);
+      expect(foundUser).toBeNull();
+    });
   });
 
   describe('getByEmail', () => {
@@ -325,6 +412,19 @@ describe('PgUserRepo', async () => {
     it('should return null when getting by non-existent email', async () => {
       const user = await userRepo.getByEmail('nonexistent@example.com');
       expect(user).toBeNull();
+    });
+
+    it('should return null when getting deleted user by email', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.deleteUser(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getByEmail(user.attributes.email);
+      expect(foundUser).toBeNull();
     });
   });
 
@@ -345,6 +445,19 @@ describe('PgUserRepo', async () => {
       const nonExistentAuthId = new UUID();
       const user = await userRepo.getByAuthId(nonExistentAuthId);
       expect(user).toBeNull();
+    });
+
+    it('should return null when getting deleted user by auth ID', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.deleteUser(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getByAuthId(user.attributes.authId);
+      expect(foundUser).toBeNull();
     });
   });
 
@@ -369,6 +482,19 @@ describe('PgUserRepo', async () => {
       await userRepo.save(user);
 
       const foundUser = await userRepo.getByUsername('testuser');
+      expect(foundUser).toBeNull();
+    });
+
+    it('should return null when getting deleted user by username', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.deleteUser(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getByUsername(user.attributes.username);
       expect(foundUser).toBeNull();
     });
   });
@@ -918,6 +1044,29 @@ describe('PgUserRepo', async () => {
       expect(result.pagination.total).toBe(3);
       expect(result.pagination.page).toBe(10);
       expect(result.pagination.limit).toBe(20);
+    });
+
+    it('should exclude deleted users from results', async () => {
+      // Mark one user as deleted
+      const [userToDelete] = testUsers; // activeuser
+      userToDelete.deleteUser(systemUserId);
+      await userRepo.save(userToDelete);
+
+      const query: UserListQuery = {
+        tenantId: tenantId.attributes.value,
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should only return 2 users now (excluding the deleted one)
+      expect(result.users).toHaveLength(2);
+      expect(result.pagination.total).toBe(2);
+
+      // Should not include the deleted user
+      const usernames = result.users.map(u => u.username);
+      expect(usernames).not.toContain('activeuser');
+      expect(usernames).toContain('inactiveuser');
+      expect(usernames).toContain('searchable');
     });
   });
 });

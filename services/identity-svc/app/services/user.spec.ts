@@ -14,7 +14,7 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError, ForbiddenError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   const attributes = {
@@ -27,6 +27,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     username: 'johndoe',
     phoneNumber: '+1234567890',
     isActive: true,
+    isDeleted: false,
     ...overrides,
   };
 
@@ -157,6 +158,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
   };
 }
 
@@ -663,32 +665,20 @@ describe('UserService', () => {
         isActive: true,
       });
       const actorId = new UUID().attributes.value;
-      const deletedUser = createMockUser({
-        email: 'deleted_1234_user@example.com',
-        username: 'deleted_1234_user123',
-        isActive: false,
-      });
 
       userRepo.getById.mockResolvedValue(userToDelete);
-      userRepo.save.mockResolvedValue(deletedUser);
-      externalAuthRepo.updateAuthExternalUserEmail.mockResolvedValue(undefined);
+      userRepo.save.mockResolvedValue(userToDelete);
 
-      // Mock Math.random to return predictable result
-      const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.234); // Will generate 1234
-      const floorSpy = vi.spyOn(Math, 'floor');
+      const deleteUserSpy = vi.spyOn(userToDelete, 'deleteUser');
+      const deactivateSpy = vi.spyOn(userToDelete, 'deactivate');
 
       const result = await service.deleteUser(userToDelete.id.attributes.value, actorId);
 
-      expect(result).toBe(deletedUser);
+      expect(result).toBe(userToDelete);
       expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
+      expect(deleteUserSpy).toHaveBeenCalledWith(new UUID(actorId));
+      expect(deactivateSpy).toHaveBeenCalledWith(new UUID(actorId));
       expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
-      expect(externalAuthRepo.updateAuthExternalUserEmail).toHaveBeenCalledWith(
-        userToDelete.attributes.authId,
-        expect.stringContaining('deleted_'),
-      );
-
-      mathSpy.mockRestore();
-      floorSpy.mockRestore();
     });
 
     it('should throw NotFoundError when user does not exist', async () => {
@@ -704,90 +694,43 @@ describe('UserService', () => {
 
       expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userId));
       expect(userRepo.save).not.toHaveBeenCalled();
-      expect(externalAuthRepo.updateAuthExternalUserEmail).not.toHaveBeenCalled();
     });
 
-    it('should throw ForbiddenError when user tries to delete themselves', async () => {
-      const actorId = new UUID();
+    it('should handle user repository save errors', async () => {
       const userToDelete = createMockUser();
-      // Mock the user ID to be the same as actor ID
-      vi.spyOn(userToDelete.id, 'equals').mockReturnValue(true);
-
-      userRepo.getById.mockResolvedValue(userToDelete);
-
-      await expect(
-        service.deleteUser(userToDelete.id.attributes.value, actorId.attributes.value),
-      ).rejects.toThrow(ForbiddenError);
-      await expect(
-        service.deleteUser(userToDelete.id.attributes.value, actorId.attributes.value),
-      ).rejects.toThrow('Users cannot delete themselves');
-
-      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
-      expect(userRepo.save).not.toHaveBeenCalled();
-      expect(externalAuthRepo.updateAuthExternalUserEmail).not.toHaveBeenCalled();
-    });
-
-    it('should update email with deleted prefix and random suffix', async () => {
-      const userToDelete = createMockUser({
-        email: 'test@example.com',
-        username: 'testuser',
-      });
       const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(userToDelete);
-      userRepo.save.mockResolvedValue(userToDelete);
-      externalAuthRepo.updateAuthExternalUserEmail.mockResolvedValue(undefined);
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
+      userRepo.save.mockRejectedValue(new Error('Database save failed'));
 
-      // Mock Math.random to return a specific value
-      const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.567); // Will generate 5567
-
-      await service.deleteUser(userToDelete.id.attributes.value, actorId);
-
-      // Verify that updateEmail was called (indirectly through domain method)
-      expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
-      // Note: The implementation uses the already-updated email, causing double prefix
-      expect(externalAuthRepo.updateAuthExternalUserEmail).toHaveBeenCalledWith(
-        userToDelete.attributes.authId,
-        expect.stringMatching(/^deleted_\d+_deleted_\d+_test@example\.com$/),
+      await expect(service.deleteUser(userToDelete.id.attributes.value, actorId)).rejects.toThrow(
+        'Database save failed',
       );
 
-      mathSpy.mockRestore();
-    });
-
-    it('should update username with deleted prefix and random suffix', async () => {
-      const userToDelete = createMockUser({
-        email: 'test@example.com',
-        username: 'testuser',
-      });
-      const actorId = new UUID().attributes.value;
-
-      userRepo.getById.mockResolvedValue(userToDelete);
-      userRepo.save.mockResolvedValue(userToDelete);
-      externalAuthRepo.updateAuthExternalUserEmail.mockResolvedValue(undefined);
-
-      // Mock Math.random to return a specific value
-      const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.789); // Will generate 7789
-
-      await service.deleteUser(userToDelete.id.attributes.value, actorId);
-
+      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
+      );
       expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
-
-      mathSpy.mockRestore();
     });
 
-    it('should deactivate user after deletion', async () => {
-      const userToDelete = createMockUser({ isActive: true });
+    it('should handle user repository save errors', async () => {
+      const userToDelete = createMockUser();
       const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(userToDelete);
-      userRepo.save.mockResolvedValue(userToDelete);
-      externalAuthRepo.updateAuthExternalUserEmail.mockResolvedValue(undefined);
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
+      userRepo.save.mockRejectedValue(new Error('Database save failed'));
 
-      const deactivateSpy = vi.spyOn(userToDelete, 'deactivate');
+      await expect(service.deleteUser(userToDelete.id.attributes.value, actorId)).rejects.toThrow(
+        'Database save failed',
+      );
 
-      await service.deleteUser(userToDelete.id.attributes.value, actorId);
-
-      expect(deactivateSpy).toHaveBeenCalledWith(new UUID(actorId));
+      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
+      );
       expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
     });
 
@@ -796,7 +739,7 @@ describe('UserService', () => {
       const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(userToDelete);
-      externalAuthRepo.updateAuthExternalUserEmail.mockRejectedValue(
+      externalAuthRepo.deleteAuthExternalUser.mockRejectedValue(
         new Error('External auth service unavailable'),
       );
 
@@ -805,48 +748,9 @@ describe('UserService', () => {
       );
 
       expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
-      expect(externalAuthRepo.updateAuthExternalUserEmail).toHaveBeenCalled();
-    });
-
-    it('should handle user repository save errors', async () => {
-      const userToDelete = createMockUser();
-      const actorId = new UUID().attributes.value;
-
-      userRepo.getById.mockResolvedValue(userToDelete);
-      userRepo.save.mockRejectedValue(new Error('Database save failed'));
-      externalAuthRepo.updateAuthExternalUserEmail.mockResolvedValue(undefined);
-
-      await expect(service.deleteUser(userToDelete.id.attributes.value, actorId)).rejects.toThrow(
-        'Database save failed',
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
       );
-
-      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
-      expect(externalAuthRepo.updateAuthExternalUserEmail).toHaveBeenCalled();
-      expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
-    });
-
-    it('should generate different random numbers for different deletion calls', async () => {
-      const user1 = createMockUser({ email: 'user1@example.com' });
-      const user2 = createMockUser({ email: 'user2@example.com' });
-      const actorId = new UUID().attributes.value;
-
-      userRepo.getById.mockResolvedValueOnce(user1).mockResolvedValueOnce(user2);
-      userRepo.save.mockResolvedValueOnce(user1).mockResolvedValueOnce(user2);
-      externalAuthRepo.updateAuthExternalUserEmail.mockResolvedValue(undefined);
-
-      await service.deleteUser(user1.id.attributes.value, actorId);
-      await service.deleteUser(user2.id.attributes.value, actorId);
-
-      expect(externalAuthRepo.updateAuthExternalUserEmail).toHaveBeenCalledTimes(2);
-
-      // Verify different random strings were generated by checking they're different
-      const [[, firstCall]] = externalAuthRepo.updateAuthExternalUserEmail.mock.calls.slice(0, 1);
-      const [[, secondCall]] = externalAuthRepo.updateAuthExternalUserEmail.mock.calls.slice(1, 2);
-
-      // Both should have the double prefix pattern due to implementation
-      expect(firstCall).toMatch(/^deleted_\d+_deleted_\d+_user1@example\.com$/);
-      expect(secondCall).toMatch(/^deleted_\d+_deleted_\d+_user2@example\.com$/);
-      expect(firstCall).not.toBe(secondCall);
     });
 
     it('should use actor ID for all domain method calls', async () => {
@@ -855,20 +759,17 @@ describe('UserService', () => {
 
       userRepo.getById.mockResolvedValue(userToDelete);
       userRepo.save.mockResolvedValue(userToDelete);
-      externalAuthRepo.updateAuthExternalUserEmail.mockResolvedValue(undefined);
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
 
-      const updateEmailSpy = vi.spyOn(userToDelete, 'updateEmail');
-      const updateUsernameSpy = vi.spyOn(userToDelete, 'updateUsername');
+      const deleteUserSpy = vi.spyOn(userToDelete, 'deleteUser');
       const deactivateSpy = vi.spyOn(userToDelete, 'deactivate');
 
       await service.deleteUser(userToDelete.id.attributes.value, actorId);
 
-      expect(updateEmailSpy).toHaveBeenCalledWith(
-        expect.stringContaining('deleted_'),
-        expect.objectContaining({ attributes: { value: actorId } }),
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
       );
-      expect(updateUsernameSpy).toHaveBeenCalledWith(
-        expect.stringContaining('deleted_'),
+      expect(deleteUserSpy).toHaveBeenCalledWith(
         expect.objectContaining({ attributes: { value: actorId } }),
       );
       expect(deactivateSpy).toHaveBeenCalledWith(
