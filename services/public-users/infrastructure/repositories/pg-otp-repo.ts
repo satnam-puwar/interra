@@ -139,4 +139,22 @@ export class PgOtpRepository implements OtpRepository {
   async deleteById(id: UUID): Promise<void> {
     await this.db.deleteFrom('public_users.otps').where('id', '=', id.attributes.value).execute();
   }
+
+  async consumeByEmailAndCode(email: string, otpCode: string): Promise<boolean> {
+    // Perform an atomic update: mark is_used = true for a matching OTP that is not used and not expired.
+    // Use RETURNING to get the updated row on Postgres and determine whether
+    // any row was affected. This avoids relying on driver-specific count
+    // helpers that may not be present on the typed query builder.
+    const updated = await this.db
+      .updateTable('public_users.otps')
+      .set({ is_used: true, updated_at: new Date().toISOString() })
+      .where('email', '=', email)
+      .where('otp_code', '=', otpCode)
+      .where('is_used', '=', false)
+      .where('expires_at', '>', new Date())
+      .returningAll()
+      .executeTakeFirst();
+
+    return updated ? true : false;
+  }
 }

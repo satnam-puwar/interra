@@ -56,6 +56,7 @@ describe('group routes', () => {
       description: 'A test group',
       tenantId: tenant1Id.attributes.value,
       isActive: true,
+      roleIds: [],
     },
   };
 
@@ -72,7 +73,9 @@ describe('group routes', () => {
         description: 'A test group',
         tenantId: tenant1Id,
         isActive: true,
+        roleIds: [],
       },
+      getRoleIds: vi.fn().mockReturnValue([]),
     };
 
     const mockAuthorizationService: IAuthorizationService = {
@@ -99,6 +102,7 @@ describe('group routes', () => {
       roleService: {} as any, // Mock role service if needed,
       authorizationService: mockAuthorizationService,
       authorizationManagementService: {} as any,
+      moduleService: {} as any,
     };
 
     // Mock getAuthenticatedUser function
@@ -1185,6 +1189,84 @@ describe('group routes', () => {
       //   { description: null },
       //   validUUID
       // );
+    });
+
+    it('should update group roleIds successfully', async () => {
+      const roleIds = [
+        '550e8400-e29b-41d4-a716-446655440003',
+        '550e8400-e29b-41d4-a716-446655440004',
+      ];
+      const updatedGroup = {
+        ...mockGroup,
+        attributes: {
+          ...mockGroup.attributes,
+          roleIds,
+        },
+        getRoleIds: vi.fn().mockReturnValue(roleIds.map(id => ({ attributes: { value: id } }))),
+      };
+
+      mockGroupService.updateGroup.mockResolvedValue(updatedGroup);
+
+      const updatePayload = {
+        roleIds,
+      };
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/${groupId}`,
+        payload: updatePayload,
+        headers: {
+          'content-type': 'application/json',
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(body.attributes.roleIds).toEqual(roleIds);
+
+      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(groupId, { roleIds }, validUUID);
+    });
+
+    it('should update name and roleIds together', async () => {
+      const roleIds = ['550e8400-e29b-41d4-a716-446655440005'];
+      const updatedGroup = {
+        ...mockGroup,
+        attributes: {
+          ...mockGroup.attributes,
+          name: 'Updated Group with Roles',
+          roleIds,
+        },
+        getRoleIds: vi.fn().mockReturnValue(roleIds.map(id => ({ attributes: { value: id } }))),
+      };
+
+      mockGroupService.updateGroup.mockResolvedValue(updatedGroup);
+
+      const updatePayload = {
+        name: 'Updated Group with Roles',
+        roleIds,
+      };
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/${groupId}`,
+        payload: updatePayload,
+        headers: {
+          'content-type': 'application/json',
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      const body = JSON.parse(res.body);
+      expect(body.attributes.name).toBe('Updated Group with Roles');
+      expect(body.attributes.roleIds).toEqual(roleIds);
+
+      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
+        groupId,
+        { name: 'Updated Group with Roles', roleIds },
+        validUUID,
+      );
     });
 
     it('should return 400 for invalid UUID format', async () => {

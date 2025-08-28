@@ -1,7 +1,9 @@
 import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
 import { transformTenantToDTO } from '@app/dtos/tenant';
+import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import { QueryBuilder } from '@intterra/http/filters/filter';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
@@ -17,18 +19,26 @@ const tenantAttributes = Type.Object({
 // Define the Tenant schema.
 const tenantSchema = createEntitySchema(tenantAttributes);
 
-// Define the TenantWithModules schema for search results
-const tenantWithModulesSchema = Type.Object({
+const tenantListItemSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
-  name: Type.String(),
-  modules: Type.Array(
-    Type.Object({
-      id: Type.String({ format: 'uuid' }),
-      name: Type.String(),
-      description: Type.Union([Type.String(), Type.Null()]),
-      isActive: Type.Boolean(),
-    }),
-  ),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  attributes: Type.Object({
+    name: Type.String(),
+    contactEmail: Type.String({ format: 'email' }),
+    contactNumber: Type.Union([Type.String(), Type.Null()]),
+    address: Type.Union([Type.String(), Type.Null()]),
+    isActive: Type.Boolean(),
+    status: Type.Union([Type.Literal('active'), Type.Literal('inactive')]),
+    modules: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
+        isActive: Type.Boolean(),
+      }),
+    ),
+  }),
 });
 
 const createTenantSchema = Type.Object({
@@ -46,6 +56,39 @@ const createTenantSchema = Type.Object({
     phoneNumber: Type.Optional(Type.String()),
   }),
 });
+
+const tenantListQuerySchema = Type.Object({
+  // Pagination
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
+
+  // Filters
+  status: Type.Optional(Type.Array(Type.Union([Type.Literal('active'), Type.Literal('inactive')]))),
+
+  // Search
+  search: Type.Optional(Type.String({ minLength: 1 })),
+});
+
+const tenantListResponseSchema = Type.Object({
+  tenants: Type.Array(tenantListItemSchema),
+  pagination: Type.Object({
+    total: Type.Integer({ minimum: 0 }),
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+  }),
+});
+
+const moduleItemSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  attributes: Type.Object({
+    name: Type.String(),
+    description: Type.Union([Type.String(), Type.Null()]),
+    isActive: Type.Boolean(),
+  }),
+});
+
+const tenantModulesResponseSchema = Type.Array(moduleItemSchema);
 
 // === ROUTES ===
 const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -105,7 +148,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // TODO: Make module an entity
+  // === Get Tenant Modules ===
   fastify.get<{ Params: { id: string } }>(
     '/:id/modules',
     {
@@ -114,13 +157,25 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           id: Type.String({ format: 'uuid' }),
         }),
         response: {
-          200: Type.Any(), // TODO: Replace with DTO schema
+          200: tenantModulesResponseSchema,
           404: errorResponseSchemas[404],
         },
       },
     },
     async request => {
-      return tenantService.getTenantModules(request.params.id);
+      const modules = await tenantService.getTenantModules(request.params.id);
+
+      // Transform response to match expected schema structure
+      const transformedModules = modules.map(module => ({
+        id: module.id.attributes.value,
+        attributes: {
+          name: module.name,
+          description: module.description,
+          isActive: module.isActive,
+        },
+      }));
+
+      return transformedModules;
     },
   );
 
@@ -224,22 +279,71 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   );
 
   fastify.get<{
-    Querystring: { search?: string };
+    Querystring: Static<typeof tenantListQuerySchema>;
   }>(
     '/',
     {
       schema: {
-        querystring: Type.Object({
-          search: Type.Optional(Type.String()),
-        }),
+        querystring: tenantListQuerySchema,
         response: {
-          200: Type.Array(tenantWithModulesSchema),
+          200: tenantListResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
     },
     async req => {
-      const tenants = await tenantService.searchTenantsWithModules(req.query.search ?? '');
-      return tenants;
+      const queryParams = req.query;
+
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: ['createdAt', 'updatedAt', 'isActive'],
+        allowedFilterFields: ['status'],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
+      const processedQuery = queryBuilder.build(queryParams);
+
+      // Build the query with search parameter
+      const query: TenantListQuery = {
+        pagination: processedQuery.pagination,
+        filters: {
+          ...processedQuery.filters,
+          ...(queryParams.search != null &&
+            queryParams.search.trim() !== '' && { search: queryParams.search }),
+        },
+      };
+
+      if (processedQuery.sort) {
+        query.sort = {
+          field: processedQuery.sort.field as TenantListSort['field'],
+          direction: processedQuery.sort.direction,
+        };
+      }
+
+      const response = await tenantService.searchTenantsWithModules(query);
+
+      // Transform response to match expected schema structure
+      const transformedResponse = {
+        tenants: response.tenants.map(tenant => ({
+          id: tenant.id,
+          createdAt: tenant.createdAt.toISOString(),
+          updatedAt: tenant.updatedAt.toISOString(),
+          attributes: {
+            name: tenant.name,
+            contactEmail: tenant.contactEmail,
+            contactNumber: tenant.contactNumber ?? null,
+            address: tenant.address ?? null,
+            isActive: tenant.isActive,
+            status: tenant.status,
+            modules: tenant.modules,
+          },
+        })),
+        pagination: response.pagination,
+      };
+
+      return transformedResponse;
     },
   );
 };

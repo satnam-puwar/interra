@@ -6,6 +6,7 @@ import {
   ConfigurationError,
   UniqueConstraintViolationError,
   BadValueError,
+  UnprocessableEntityError,
 } from '@intterra/errors';
 
 interface ErrorResponse {
@@ -49,6 +50,15 @@ function mapErrorToResponse(error: Error): ErrorResponse {
       statusCode: 409,
       error: 'Conflict',
       message: error.message || 'Resource already exists',
+    };
+  }
+
+  // 422 Unprocessable Entity: semantic errors like 'same email' input
+  if (error instanceof UnprocessableEntityError) {
+    return {
+      statusCode: 422,
+      error: 'Unprocessable Entity',
+      message: error.message || 'Request could not be processed',
     };
   }
 

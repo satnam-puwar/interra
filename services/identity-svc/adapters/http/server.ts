@@ -13,6 +13,7 @@ import oauth2Routes from './routes/oauth2';
 import roleRoutes from './routes/roles';
 import intterraTenantRoutes from './routes/tenants';
 import userRoutes from './routes/users';
+import moduleRoutes from './routes/modules';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -103,6 +104,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(userRoutes, { prefix: '/users' });
   fastify.register(groupRoutes, { prefix: '/groups' });
   fastify.register(roleRoutes, { prefix: '/roles' });
+  fastify.register(moduleRoutes, { prefix: '/modules' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

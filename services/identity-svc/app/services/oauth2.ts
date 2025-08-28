@@ -27,8 +27,8 @@ export class ExternalAuthUserService implements IOauth2Service {
     this.jwtSecret = process.env['JWT-SECRET'];
   }
 
-  async externalAuthUrl(): Promise<AuthUrlResponseData> {
-    const state = new UUID().attributes.value;
+  async externalAuthUrl(stateType: string): Promise<AuthUrlResponseData> {
+    const state = stateType;
     const externalauthResponse = await this.authRepo.getAuthUrl(state);
     return {
       authUrl: externalauthResponse.authUrl,
@@ -62,10 +62,14 @@ export class ExternalAuthUserService implements IOauth2Service {
         iat: Math.floor(Date.now() / 1000),
         tenantId: user.attributes.tenantId.attributes.value,
       });
+
+      const appUrl = payload.state;
+
       return {
         accessToken: appToken,
         email: user.attributes.email,
         userId: user.id.attributes.value,
+        appUrl,
       };
     } catch (error) {
       throw error;

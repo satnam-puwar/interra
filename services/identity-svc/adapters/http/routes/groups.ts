@@ -15,6 +15,7 @@ const groupAttributes = Type.Object({
   description: Type.Union([Type.String(), Type.Null()]),
   tenantId: Type.String({ format: 'uuid' }),
   isActive: Type.Optional(Type.Boolean()),
+  roleIds: Type.Array(Type.String({ format: 'uuid' })),
 });
 
 const groupSchema = createEntitySchema(groupAttributes);
@@ -27,6 +28,7 @@ const createGroupSchema = Type.Object({
 const updateGroupSchema = Type.Object({
   name: Type.Optional(Type.Union([Type.String()])),
   description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 });
 
 const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
