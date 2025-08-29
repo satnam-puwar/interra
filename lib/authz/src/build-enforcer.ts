@@ -13,64 +13,85 @@ import type { EnforcerDriver } from './authorization-service.types';
  * Redis watcher will be added to the enforcer to allow multiple applications to stay
  * notified of policy updates.
  */
-let enforcerPromise: Promise<Enforcer> | null = null;
+const enforcerPromiseMap: Map<string, Promise<Enforcer>> = new Map();
+
+function getEnforcerCacheKey(driver?: EnforcerDriver | string): string {
+  driver ??= 'csv';
+  if (driver === 'pg') {
+    // Include connection string and table name in key for pg
+    return `pg:${process.env.CASBIN_PG_CONNECTION_STRING ?? ''}:${
+      process.env.CASBIN_TABLE_NAME ?? 'casbin_policies'
+    }`;
+  }
+  if (driver === 'csv') {
+    // Include policy path in key for csv
+    return `csv:${process.env.CASBIN_ENFORCER_POLICY_PATH ?? ''}`;
+  }
+  return String(driver);
+}
 
 export async function buildEnforcer(driver?: EnforcerDriver | string): Promise<Enforcer> {
-  enforcerPromise ??= (async (): Promise<Enforcer> => {
-    driver ??= 'csv';
+  const cacheKey = getEnforcerCacheKey(driver);
+  if (!enforcerPromiseMap.has(cacheKey)) {
+    enforcerPromiseMap.set(
+      cacheKey,
+      (async (): Promise<Enforcer> => {
+        driver ??= 'csv';
 
-    // Load the model .conf file
-    const modelEnv = process.env.CASBIN_ENFORCER_MODEL_PATH;
-    let modelPath: string;
-    if (typeof modelEnv === 'string' && modelEnv.trim() !== '') {
-      modelPath = path.isAbsolute(modelEnv) ? modelEnv : path.resolve(process.cwd(), modelEnv);
-    } else {
-      modelPath = path.resolve(__dirname, '../config/model.conf');
-    }
+        // Load the model .conf file
+        const modelEnv = process.env.CASBIN_ENFORCER_MODEL_PATH;
+        let modelPath: string;
+        if (typeof modelEnv === 'string' && modelEnv.trim() !== '') {
+          modelPath = path.isAbsolute(modelEnv) ? modelEnv : path.resolve(process.cwd(), modelEnv);
+        } else {
+          modelPath = path.resolve(__dirname, '../config/model.conf');
+        }
 
-    let enforcer: Enforcer;
+        let enforcer: Enforcer;
 
-    if (driver === 'pg') {
-      // Use Postgres adapter
-      const pgConnection = process.env.CASBIN_PG_CONNECTION_STRING;
-      if (pgConnection == null || pgConnection.trim() === '') {
-        throw new Error('CASBIN_PG_CONNECTION_STRING environment variable is not set');
-      }
+        if (driver === 'pg') {
+          // Use Postgres adapter
+          const pgConnection = process.env.CASBIN_PG_CONNECTION_STRING;
+          if (pgConnection == null || pgConnection.trim() === '') {
+            throw new Error('CASBIN_PG_CONNECTION_STRING environment variable is not set');
+          }
 
-      // You can also use a connection string if you prefer.
-      const client = new Client({
-        connectionString: pgConnection,
-      });
+          // You can also use a connection string if you prefer.
+          const client = new Client({
+            connectionString: pgConnection,
+          });
 
-      // Create the BasicAdapter for 'pg'. By default it uses/creates a table named "casbin_rule".
-      const tableName = process.env.CASBIN_TABLE_NAME ?? 'casbin_policies';
-      const adapter = await BasicAdapter.newAdapter('pg', client, tableName);
+          // Create the BasicAdapter for 'pg'. By default it uses/creates a table named "casbin_rule".
+          const tableName = process.env.CASBIN_TABLE_NAME ?? 'casbin_policies';
+          const adapter = await BasicAdapter.newAdapter('pg', client, tableName);
 
-      // Initialize the enforcer with your model and the adapter.
-      enforcer = await newEnforcer(modelPath, adapter);
-    } else if (driver === 'csv') {
-      // Load the csv file
-      const policyEnv = process.env.CASBIN_ENFORCER_POLICY_PATH;
-      let policyPath: string;
-      if (typeof policyEnv === 'string' && policyEnv.trim() !== '') {
-        policyPath = path.isAbsolute(policyEnv)
-          ? policyEnv
-          : path.resolve(process.cwd(), policyEnv);
-      } else {
-        policyPath = path.resolve(__dirname, '../config/policy.csv');
-      }
+          // Initialize the enforcer with your model and the adapter.
+          enforcer = await newEnforcer(modelPath, adapter);
+        } else if (driver === 'csv') {
+          // Load the csv file
+          const policyEnv = process.env.CASBIN_ENFORCER_POLICY_PATH;
+          let policyPath: string;
+          if (typeof policyEnv === 'string' && policyEnv.trim() !== '') {
+            policyPath = path.isAbsolute(policyEnv)
+              ? policyEnv
+              : path.resolve(process.cwd(), policyEnv);
+          } else {
+            policyPath = path.resolve(__dirname, '../config/policy.csv');
+          }
 
-      // Initialize the enforcer with your model and the adapter.
-      enforcer = await newEnforcer(modelPath, policyPath);
-    } else {
-      throw new ConfigurationError(`Unknown driver provided: ${driver}`);
-    }
+          // Initialize the enforcer with your model and the adapter.
+          enforcer = await newEnforcer(modelPath, policyPath);
+        } else {
+          throw new ConfigurationError(`Unknown driver provided: ${driver}`);
+        }
 
-    await addWatcherToEnforcer(enforcer);
+        await addWatcherToEnforcer(enforcer);
 
-    return enforcer;
-  })();
-  return enforcerPromise;
+        return enforcer;
+      })(),
+    );
+  }
+  return enforcerPromiseMap.get(cacheKey)!;
 }
 
 /**
@@ -87,7 +108,7 @@ export async function addWatcherToEnforcer(
   loadPolicyCallback?: (e: Enforcer) => Promise<void>,
 ): Promise<void> {
   const watcherConnectionEnv = process.env.CASBIN_REDIS;
-  if (watcherConnectionEnv != null) {
+  if (typeof watcherConnectionEnv === 'string' && watcherConnectionEnv.trim() !== '') {
     console.log('Adding Redis watcher to Casbin enforcer');
     const watcher = await RedisWatcher.newWatcher(watcherConnectionEnv);
     enforcer.setWatcher(watcher);
@@ -107,5 +128,5 @@ export async function addWatcherToEnforcer(
 // For testing only: reset memoization
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export function __resetEnforcerMemo__(): void {
-  enforcerPromise = null;
+  enforcerPromiseMap.clear();
 }
