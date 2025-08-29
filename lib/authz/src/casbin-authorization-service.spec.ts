@@ -2,7 +2,7 @@ import { ConfigurationError, ForbiddenError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Principal, Resource } from './authorization-service.types';
-import { buildEnforcer } from './build-enforcer';
+import { buildEnforcer, getDefaultCSVEnforcerOptions } from './build-enforcer';
 import { CasbinAuthorizationService } from './casbin-authorization-service';
 
 const TEST_TENANT = '67498291-cd19-4d59-a9a9-826c467812de';
@@ -142,7 +142,7 @@ describe('CasbinAuthorizationService', () => {
     let service: CasbinAuthorizationService;
 
     beforeEach(async () => {
-      const enforcer = await buildEnforcer();
+      const enforcer = await buildEnforcer('csv', getDefaultCSVEnforcerOptions());
       service = new CasbinAuthorizationService(enforcer);
     });
 

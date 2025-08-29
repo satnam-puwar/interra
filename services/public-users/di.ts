@@ -17,9 +17,12 @@ import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
 import {
+  addWatcherToEnforcer,
   buildAlwaysTrueAuthorizationService,
   buildCasbinAuthorizationService,
   buildEnforcer,
+  buildRedisWatcher,
+  getDefaultPGEnforcerOptions,
   type IAuthorizationService,
 } from '@intterra/authz';
 import pg from 'pg';
@@ -91,8 +94,12 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     firebaseAuthService,
   );
   const policiesService = new PoliciesService(policiesRepo);
+
   // Initialize the authentication service and user service.
-  const enforcer = await buildEnforcer('pg');
+  const enforcerSettings = getDefaultPGEnforcerOptions();
+  const enforcer = await buildEnforcer('pg', enforcerSettings);
+  const watcher = await buildRedisWatcher(process.env.CASBIN_REDIS);
+  addWatcherToEnforcer(enforcer, watcher);
 
   // Example method to load only policies that apply to this service
   // For this to work, this adapter that enables filtered policies

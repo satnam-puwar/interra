@@ -1,7 +1,11 @@
-import { ConfigurationError } from '@intterra/errors';
 import * as casbin from 'casbin';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetEnforcerMemo__, addWatcherToEnforcer, buildEnforcer } from './build-enforcer';
+import {
+  buildEnforcer,
+  getDefaultCSVEnforcerOptions,
+  getDefaultPGEnforcerOptions,
+} from './build-enforcer';
+import { ConfigurationError } from '@intterra/errors';
 
 vi.mock('casbin', () => ({
   newEnforcer: vi.fn((...args) => ({ args, setWatcher: vi.fn(), loadPolicy: vi.fn() })),
@@ -25,7 +29,6 @@ vi.mock('@casbin/redis-watcher', () => ({
 
 describe('buildEnforcer', () => {
   beforeEach(() => {
-    __resetEnforcerMemo__();
     vi.clearAllMocks();
   });
 
@@ -36,7 +39,7 @@ describe('buildEnforcer', () => {
   it('should build a csv enforcer with default paths', async () => {
     vi.stubEnv('CASBIN_ENFORCER_MODEL_PATH', '');
     vi.stubEnv('CASBIN_ENFORCER_POLICY_PATH', '');
-    const enforcer = await buildEnforcer('csv');
+    const enforcer = await buildEnforcer('csv', getDefaultCSVEnforcerOptions());
     expect(casbin.newEnforcer).toHaveBeenCalled();
     expect(enforcer).toHaveProperty('args');
   });
@@ -45,44 +48,88 @@ describe('buildEnforcer', () => {
     vi.stubEnv('CASBIN_ENFORCER_MODEL_PATH', 'model.conf');
     vi.stubEnv('CASBIN_ENFORCER_POLICY_PATH', 'policy.csv');
 
-    const enforcer = await buildEnforcer('csv');
+    const enforcer = await buildEnforcer('csv', getDefaultCSVEnforcerOptions());
     expect(casbin.newEnforcer).toHaveBeenCalled();
     expect(enforcer).toHaveProperty('args');
   });
 
-  it('should throw if unknown driver is provided', async () => {
-    await expect(buildEnforcer('foo')).rejects.toThrow(ConfigurationError);
-  });
-
-  it('should throw if pg driver and no connection string', async () => {
+  it('should throw if pg driver and no connection string', () => {
     vi.stubEnv('CASBIN_ENFORCER_MODEL_PATH', '');
-    await expect(buildEnforcer('pg')).rejects.toThrow();
+    expect(getDefaultPGEnforcerOptions).toThrow(ConfigurationError);
   });
 
   it('should build a pg enforcer with connection string', async () => {
     vi.stubEnv('CASBIN_PG_CONNECTION_STRING', 'postgres://user:pass@localhost/db');
-    const enforcer = await buildEnforcer('pg');
+    const enforcer = await buildEnforcer('pg', getDefaultPGEnforcerOptions());
     expect(casbin.newEnforcer).toHaveBeenCalled();
     expect(enforcer).toHaveProperty('args');
   });
+
+  it('should throw ConfigurationError for unknown driver', async () => {
+    await expect(
+      buildEnforcer('unknown' as any, getDefaultCSVEnforcerOptions())
+    ).rejects.toThrow(ConfigurationError);
+  });
+
+  it('should throw ConfigurationError for invalid CSV options', async () => {
+    // @ts-expect-error purposely missing policyPath
+    const badOptions = { modelPath: 'foo' };
+    await expect(
+      buildEnforcer('csv', badOptions)
+    ).rejects.toThrow(ConfigurationError);
+  });
+
+  it('should throw ConfigurationError for invalid PG options', async () => {
+    // @ts-expect-error purposely missing client and tableName
+    const badOptions = { modelPath: 'foo' };
+    await expect(
+      buildEnforcer('pg', badOptions)
+    ).rejects.toThrow(ConfigurationError);
+  });
+
+  it('should cache enforcer instances for same driver/options', async () => {
+    vi.stubEnv('CASBIN_ENFORCER_MODEL_PATH', 'model.conf');
+    vi.stubEnv('CASBIN_ENFORCER_POLICY_PATH', 'policy.csv');
+    const opts = getDefaultCSVEnforcerOptions();
+    const e1 = await buildEnforcer('csv', opts);
+    const e2 = await buildEnforcer('csv', opts);
+    expect(e1).toBe(e2);
+  });
+});
+describe('getDefaultEnforcerOptions', () => {
+  const originalEnv = process.env.CASBIN_ENFORCER_MODEL_PATH;
+  afterEach(() => {
+    process.env.CASBIN_ENFORCER_MODEL_PATH = originalEnv;
+  });
+
+  it('should use env var if set', () => {
+    process.env.CASBIN_ENFORCER_MODEL_PATH = 'custom-model.conf';
+    const opts = getDefaultEnforcerOptions();
+    expect(opts.modelPath.endsWith('custom-model.conf')).toBe(true);
+  });
+
+  it('should use default if env var not set', () => {
+    process.env.CASBIN_ENFORCER_MODEL_PATH = '';
+    const opts = getDefaultEnforcerOptions();
+    expect(opts.modelPath.endsWith('model.conf')).toBe(true);
+  });
 });
 
-describe('addWatcherToEnforcer', () => {
-  beforeEach(() => {
-    vi.unstubAllEnvs();
+describe('getDefaultCSVEnforcerOptions', () => {
+  const originalEnv = process.env.CASBIN_ENFORCER_POLICY_PATH;
+  afterEach(() => {
+    process.env.CASBIN_ENFORCER_POLICY_PATH = originalEnv;
   });
 
-  it('should add a Redis watcher if CASBIN_REDIS is set', async () => {
-    vi.stubEnv('CASBIN_REDIS', 'redis://localhost:6379');
-    const enforcer = { setWatcher: vi.fn(), loadPolicy: vi.fn() } as any;
-    await addWatcherToEnforcer(enforcer);
-    expect(enforcer.setWatcher).toHaveBeenCalled();
+  it('should use env var if set', () => {
+    process.env.CASBIN_ENFORCER_POLICY_PATH = 'custom-policy.csv';
+    const opts = getDefaultCSVEnforcerOptions();
+    expect(opts.policyPath.endsWith('custom-policy.csv')).toBe(true);
   });
 
-  it('should not add a watcher if CASBIN_REDIS is not set', async () => {
-    vi.stubEnv('CASBIN_REDIS', undefined);
-    const enforcer = { setWatcher: vi.fn(), loadPolicy: vi.fn() } as any;
-    await expect(addWatcherToEnforcer(enforcer)).resolves.toBeUndefined();
-    expect(enforcer.setWatcher).not.toHaveBeenCalled();
+  it('should use default if env var not set', () => {
+    process.env.CASBIN_ENFORCER_POLICY_PATH = '';
+    const opts = getDefaultCSVEnforcerOptions();
+    expect(opts.policyPath.endsWith('policy.csv')).toBe(true);
   });
 });

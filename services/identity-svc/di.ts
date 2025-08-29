@@ -32,6 +32,10 @@ import {
   buildCasbinAuthorizationService,
   buildAlwaysTrueAuthorizationService,
   buildCasbinAuthorizationManagementService,
+  getDefaultPGEnforcerOptions,
+  buildRedisWatcher,
+  addWatcherToEnforcer,
+  buildNoOptAuthorizationManagementService,
 } from '@intterra/authz';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 
@@ -92,13 +96,23 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleRepo = new PgModuleRepo(db);
 
   // Create services
-  // Initialize the authentication service and user service.
-  const enforcer = await buildEnforcer('pg');
+
   const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-  const authorizationService = ignoreAuthorization
-    ? buildAlwaysTrueAuthorizationService()
-    : await buildCasbinAuthorizationService(enforcer);
-  const authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
+
+  let authorizationService: IAuthorizationService;
+  let authorizationManagementService: IAuthorizationManagementService;
+  if (ignoreAuthorization) {
+    authorizationService = buildAlwaysTrueAuthorizationService();
+    authorizationManagementService = buildNoOptAuthorizationManagementService();
+  } else {
+    // Initialize the authentication service and user service.
+    const enforcerSettings = getDefaultPGEnforcerOptions();
+    const enforcer = await buildEnforcer('pg', enforcerSettings);
+    const watcher = await buildRedisWatcher(process.env.CASBIN_REDIS);
+    addWatcherToEnforcer(enforcer, watcher);
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
+    authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
+  }
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
