@@ -37,7 +37,7 @@ export interface PGEnforcerOptions extends EnforcerOptions {
  * @property policyPath - Optional file path to the CSV policy definition.
  */
 export interface CSVEnforcerOptions extends EnforcerOptions {
-  policyPath?: string;
+  policyPath: string;
 }
 
 /**

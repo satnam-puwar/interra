@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildEnforcer,
   getDefaultCSVEnforcerOptions,
+  getDefaultEnforcerOptions,
   getDefaultPGEnforcerOptions,
 } from './build-enforcer';
 import { ConfigurationError } from '@intterra/errors';
@@ -66,25 +67,23 @@ describe('buildEnforcer', () => {
   });
 
   it('should throw ConfigurationError for unknown driver', async () => {
-    await expect(
-      buildEnforcer('unknown' as any, getDefaultCSVEnforcerOptions())
-    ).rejects.toThrow(ConfigurationError);
+    await expect(buildEnforcer('unknown' as any, getDefaultCSVEnforcerOptions())).rejects.toThrow(
+      ConfigurationError,
+    );
   });
 
   it('should throw ConfigurationError for invalid CSV options', async () => {
-    // @ts-expect-error purposely missing policyPath
     const badOptions = { modelPath: 'foo' };
-    await expect(
-      buildEnforcer('csv', badOptions)
-    ).rejects.toThrow(ConfigurationError);
+    // purposely missing policyPath
+    // @ts-expect-error
+    await expect(buildEnforcer('csv', badOptions)).rejects.toThrow(ConfigurationError);
   });
 
   it('should throw ConfigurationError for invalid PG options', async () => {
-    // @ts-expect-error purposely missing client and tableName
+    // purposely missing client and tableName
     const badOptions = { modelPath: 'foo' };
-    await expect(
-      buildEnforcer('pg', badOptions)
-    ).rejects.toThrow(ConfigurationError);
+    // @ts-expect-error
+    await expect(buildEnforcer('pg', badOptions)).rejects.toThrow(ConfigurationError);
   });
 
   it('should cache enforcer instances for same driver/options', async () => {
