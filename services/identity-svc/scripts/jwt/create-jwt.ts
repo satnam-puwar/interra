@@ -19,14 +19,16 @@ const validJwtPayload: AppTokenPayloadDTO = {
   roles: ['user'],
 };
 
-function buildJwt(): void {
+export function buildJwt(): string | null {
   const secret = process.env['JWT-SECRET'] ?? '';
 
   if (secret === '') {
     console.error('JWT-SECRET environment variable is not set.');
+    return null;
   } else {
     const token = jwt.sign(validJwtPayload, secret);
     console.log('Generated JWT:', token);
+    return token;
   }
 }
 

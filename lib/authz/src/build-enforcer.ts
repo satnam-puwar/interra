@@ -103,3 +103,9 @@ export async function addWatcherToEnforcer(
     });
   }
 }
+
+// For testing only: reset memoization
+// eslint-disable-next-line @typescript-eslint/naming-convention
+export function __resetEnforcerMemo__(): void {
+  enforcerPromise = null;
+}
