@@ -31,7 +31,12 @@ export function getAuthenticatedUser(request: FastifyRequest): AppTokenPayload {
  * @throws {UnauthorizedError} If the payload is missing required fields.
  */
 function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
-  if (!payload.sessionId || !payload.externalAuthUserId || payload.userId === undefined) {
+  if (
+    !payload.sessionId ||
+    !payload.externalAuthUserId ||
+    typeof payload.userId !== 'string' ||
+    typeof payload.tenantId !== 'string'
+  ) {
     throw new UnauthorizedError('Invalid token payload');
   }
 
@@ -39,10 +44,10 @@ function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
     userId: new UUID(payload.userId),
     tenantId: new UUID(payload.tenantId),
     sessionId: payload.sessionId,
-    email: payload.email ?? '',
+    email: payload.email,
     externalAuthUserId: payload.externalAuthUserId,
     iat: payload.iat,
-    roles: payload.roles,
+    roles: Array.isArray(payload.roles) ? payload.roles : [],
   };
 }
 
@@ -108,7 +113,10 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, op
         payload.externalAuthUserId.trim() !== '' &&
         // userId provided
         typeof payload?.userId === 'string' &&
-        payload.userId.trim() !== ''
+        payload.userId.trim() !== '' &&
+        // tenantId provided
+        typeof payload?.tenantId === 'string' &&
+        payload.tenantId.trim() !== ''
       );
     },
   } = opts;

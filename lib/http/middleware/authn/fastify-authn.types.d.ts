@@ -1,4 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyRequest } from 'fastify';
 import type { IAuthConfig } from '../authz/fastify-authz.types';
 
 export interface AppTokenPayloadDTO {
@@ -15,7 +16,7 @@ export interface AppTokenPayload {
   userId: UUID;
   tenantId: UUID;
   sessionId: string;
-  email?: string;
+  email?: string | undefined;
   externalAuthUserId: string;
   iat: number;
   roles: string[];
@@ -56,13 +57,11 @@ declare module 'fastify' {
     userPayload?: AppTokenPayload;
   }
 
-  declare module 'fastify' {
-    interface FastifyRouteConfig {
-      auth?: IAuthConfig;
-    }
+  interface FastifyRouteConfig {
+    auth?: IAuthConfig;
+  }
 
-    interface FastifyContextConfig {
-      auth?: IAuthConfig;
-    }
+  interface FastifyContextConfig {
+    auth?: IAuthConfig;
   }
 }

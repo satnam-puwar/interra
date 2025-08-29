@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import type { TokenStore } from '../../domain/interfaces/token-store';
 import type { CacheService } from '../cache/cache-service';
 
@@ -32,11 +33,17 @@ export class RedisTokenStore implements TokenStore {
     await this.cacheService.del(RedisTokenStore.buildAccessTokenKey(token));
   }
 
-  private static buildAccessTokenKey(token: string): string {
-    return `accessToken:${token}`;
+  private static readonly ns = 'public-users:auth';
+
+  public static buildAccessTokenKey(token: string): string {
+    return `${this.ns}:accessToken:sha256:${this.hash(token)}`;
   }
 
-  private static buildRefreshTokenKey(token: string): string {
-    return `refreshToken:${token}`;
+  public static buildRefreshTokenKey(token: string): string {
+    return `${this.ns}:refreshToken:sha256:${this.hash(token)}`;
+  }
+
+  private static hash(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
   }
 }

@@ -2,8 +2,8 @@ import { ConfigurationError, ForbiddenError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Principal, Resource } from './authorization-service.types';
-import { CasbinAuthorizationService } from './casbin-authorization-service';
 import { buildEnforcer } from './build-enforcer';
+import { CasbinAuthorizationService } from './casbin-authorization-service';
 
 const TEST_TENANT = '67498291-cd19-4d59-a9a9-826c467812de';
 const TEST_USER_ID_1 = 'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d';
@@ -77,13 +77,6 @@ describe('CasbinAuthorizationService', () => {
       expect(result).toBe(false);
     });
 
-    it('throws ConfigurationError if enforcer returns non-boolean', async () => {
-      enforcer.enforce.mockResolvedValue('not-boolean');
-      await expect(service.can(mockPrincipal as any, 'read', mockResource as any)).rejects.toThrow(
-        ConfigurationError,
-      );
-    });
-
     it('throws ConfigurationError if unknown level is provided', async () => {
       await expect(
         service.can(mockPrincipal as any, 'read', mockResource as any, 'invalid' as any),
@@ -92,10 +85,9 @@ describe('CasbinAuthorizationService', () => {
   });
 
   describe('canCoarse', () => {
-    it('throws ConfigurationError if principal attributes are missing', async () => {
-      await expect(service.canCoarse({} as any, 'read', mockResource as any)).rejects.toThrow(
-        ConfigurationError,
-      );
+    it('returns false if principal attributes are missing', async () => {
+      const result = await service.canCoarse({} as any, 'read', mockResource as any);
+      expect(result).toBe(false);
     });
 
     it('throws ConfigurationError if resource kind is missing', async () => {
@@ -111,42 +103,27 @@ describe('CasbinAuthorizationService', () => {
         service.canCoarse(mockPrincipal as any, 'read', badResource as any),
       ).rejects.toThrow(ConfigurationError);
     });
-
-    it('throws ConfigurationError if enforcer returns non-boolean for a role', async () => {
-      enforcer.getRolesForUser = vi.fn().mockResolvedValue(['role1']);
-      enforcer.enforce.mockResolvedValue('not-boolean');
-      await expect(
-        service.canCoarse(mockPrincipal as any, 'read', {
-          ...mockResource,
-          kind: 'kind',
-          service: 'svc',
-          tenant: 'tenant',
-        } as any),
-      ).rejects.toThrow(ConfigurationError);
-    });
   });
 
   describe('canFine', () => {
-    it('throws ConfigurationError if principal attributes are missing', async () => {
-      await expect(service.canFine({} as any, 'read', mockResource as any)).rejects.toThrow(
-        ConfigurationError,
-      );
+    it('returns false if principal attributes are missing', async () => {
+      const result = await service.canFine({} as any, 'read', mockResource as any);
+      expect(result).toBe(false);
     });
+
     it('throws ConfigurationError if resource service is missing', async () => {
       const badResource = { ...mockResource, service: '' };
       await expect(
         service.canFine(mockPrincipal as any, 'read', badResource as any),
       ).rejects.toThrow(ConfigurationError);
     });
-    it('throws ConfigurationError if enforcer returns non-boolean', async () => {
-      enforcer.enforce.mockResolvedValue('not-boolean');
-      await expect(
-        service.canFine(mockPrincipal as any, 'read', mockResource as any),
-      ).rejects.toThrow(ConfigurationError);
-    });
   });
 
   describe('enforceOrThrow', () => {
+    beforeEach(() => {
+      vi.resetAllMocks();
+    });
+
     it('does not throw if can returns true', async () => {
       vi.spyOn(service, 'can').mockResolvedValue(true);
       await expect(

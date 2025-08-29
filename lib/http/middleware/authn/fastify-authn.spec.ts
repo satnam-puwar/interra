@@ -232,14 +232,14 @@ describe('fastify-authn plugin', () => {
     expect(JSON.parse(res.body)).toEqual({ ok: true });
   });
 
-  it('should not set userPayload if token is invalid or validateToken fails', async () => {
+  it('should return 401 and not call route if token is invalid or validateToken fails', async () => {
     verifySpy.mockImplementation(() => validJwtPayload);
     await fastify.register(fastifyAuthn, {
       jwtSecret: TEST_SECRET,
       validateToken: () => false,
     });
-    fastify.get('/no-userpayload', async (req: FastifyRequest, _reply: FastifyReply) => {
-      expect(req.userPayload).toBeUndefined();
+    fastify.get('/no-userpayload', async (_req: FastifyRequest, _reply: FastifyReply) => {
+      // will not be called
       return { ok: true };
     });
     const res = await fastify.inject({

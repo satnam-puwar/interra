@@ -90,6 +90,10 @@ export class CasbinAuthorizationService implements IAuthorizationService {
     }
     const roles = await this.enforcer.getRolesForUser(userId, tenantId);
 
+    if (roles === undefined || !Array.isArray(roles)) {
+      return false;
+    }
+
     for (const role of roles) {
       const allowed = await this.enforcer.enforce(ctx, tenantId, role, obj.kind, act, obj.service);
       if (allowed) {
@@ -111,15 +115,16 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    * @throws {ConfigurationError} If the principal's attributes are invalid or if the Casbin enforcer returns a non-boolean result.
    */
   async canFine(principal: Principal, act: string, obj: Resource): Promise<boolean> {
-    const tenantId: string = obj.tenant ?? principal.tenantId.attributes.value;
-    const userId: string = principal.userId.attributes.value;
+    const tenantId: string = obj.tenant ?? principal.tenantId?.attributes?.value;
+    const userId: string = principal.userId?.attributes?.value;
     const ctx = CasbinAuthorizationService.getEnforcementContext('fine');
 
     if (obj.service == null || typeof obj.service !== 'string' || obj.service.trim() === '') {
       throw new ConfigurationError('Resource service is missing or empty');
     }
 
-    return await this.enforcer.enforce(ctx, tenantId, userId, obj, act, obj.service);
+    const result = await this.enforcer.enforce(ctx, tenantId, userId, obj, act, obj.service);
+    return result ?? false;
   }
 
   /**
