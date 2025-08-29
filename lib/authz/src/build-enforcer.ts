@@ -25,7 +25,7 @@ export async function buildEnforcer(driver?: EnforcerDriver | string): Promise<E
     if (typeof modelEnv === 'string' && modelEnv.trim() !== '') {
       modelPath = path.isAbsolute(modelEnv) ? modelEnv : path.resolve(process.cwd(), modelEnv);
     } else {
-      modelPath = path.resolve(__dirname, '../model/model.conf');
+      modelPath = path.resolve(__dirname, '../config/model.conf');
     }
 
     let enforcer: Enforcer;
@@ -57,7 +57,7 @@ export async function buildEnforcer(driver?: EnforcerDriver | string): Promise<E
           ? policyEnv
           : path.resolve(process.cwd(), policyEnv);
       } else {
-        policyPath = path.resolve(__dirname, '../policy/policy.csv');
+        policyPath = path.resolve(__dirname, '../config/policy.csv');
       }
 
       // Initialize the enforcer with your model and the adapter.

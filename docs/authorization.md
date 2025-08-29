@@ -109,7 +109,7 @@ await this.authz.enforceOrThrow(principal, 'group:create', {
 - **Fine-grained policies** (`p`): User/resource-instance-based, with URIs and detailed attributes. Used in service/business logic.
 - **Grouping policies** (`g`): Assign users to roles within a tenant.
 
-See [`model.conf`](../lib/authz/model/model.conf) and [`policy.csv`](../lib/authz/policy/policy.csv) for details and examples.
+See [`model.conf`](../lib/authz/config/model.conf) and [`policy.csv`](../lib/authz/config/policy.csv) for details and examples.
 
 ---
 

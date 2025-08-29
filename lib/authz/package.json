@@ -2,7 +2,21 @@
   "name": "@intterra/authz",
   "version": "1.0.0",
   "description": "Authorization utilities and middleware for Horizon Platform",
-  "main": "index.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./config/model.conf": "./config/model.conf",
+    "./config/policy.csv": "./config/policy.csv"
+  },
+  "files": [
+    "dist/**",
+    "config/**"
+  ],
   "dependencies": {
     "@casbin/redis-watcher": "^1.0.2",
     "@intterra/errors": "workspace:*",
