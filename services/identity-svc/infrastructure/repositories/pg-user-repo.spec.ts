@@ -28,7 +28,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     username: 'johndoe',
     phoneNumber: '+1234567890',
     isActive: true,
-    isDeleted: false,
     ...overrides,
   };
 
@@ -253,7 +252,7 @@ describe('PgUserRepo', async () => {
       const savedUser1 = await userRepo.save(user1);
 
       // Mark first user as deleted
-      savedUser1.deleteUser(systemUserId);
+      savedUser1.delete(systemUserId);
       await userRepo.save(savedUser1);
 
       // Should be able to create new user with same email
@@ -265,7 +264,7 @@ describe('PgUserRepo', async () => {
 
       const savedUser2 = await userRepo.save(user2);
       expect(savedUser2.attributes.email).toBe('test@example.com');
-      expect(savedUser2.attributes.isDeleted).toBe(false);
+      expect(savedUser2.isDeleted).toBe(false);
     });
 
     it('should allow creating user with same username as deleted user', async () => {
@@ -273,7 +272,7 @@ describe('PgUserRepo', async () => {
       const savedUser1 = await userRepo.save(user1);
 
       // Mark first user as deleted
-      savedUser1.deleteUser(systemUserId);
+      savedUser1.delete(systemUserId);
       await userRepo.save(savedUser1);
 
       // Should be able to create new user with same username
@@ -285,7 +284,7 @@ describe('PgUserRepo', async () => {
 
       const savedUser2 = await userRepo.save(user2);
       expect(savedUser2.attributes.username).toBe('testuser');
-      expect(savedUser2.attributes.isDeleted).toBe(false);
+      expect(savedUser2.isDeleted).toBe(false);
     });
 
     it('should update user with inactive status', async () => {
@@ -338,13 +337,13 @@ describe('PgUserRepo', async () => {
       const user = createMockUser();
       const savedUser = await userRepo.save(user);
 
-      expect(savedUser.attributes.isDeleted).toBe(false);
+      expect(savedUser.isDeleted).toBe(false);
 
       // Mark user as deleted and save
-      savedUser.deleteUser(systemUserId);
+      savedUser.delete(systemUserId);
       const deletedUser = await userRepo.save(savedUser);
 
-      expect(deletedUser.attributes.isDeleted).toBe(true);
+      expect(deletedUser.isDeleted).toBe(true);
     });
 
     it('should save new user with isDeleted field set to false by default', async () => {
@@ -352,19 +351,21 @@ describe('PgUserRepo', async () => {
       const savedUser = await userRepo.save(user);
 
       // Verify the user was created with isDeleted = false
-      expect(savedUser.attributes.isDeleted).toBe(false);
+      expect(savedUser.isDeleted).toBe(false);
 
       // Verify in database by retrieving user again
       const retrievedUser = await userRepo.getById(savedUser.id);
-      expect(retrievedUser?.attributes.isDeleted).toBe(false);
+      expect(retrievedUser?.isDeleted).toBe(false);
     });
 
     it('should save new user that is already marked as deleted', async () => {
-      const user = createMockUser({ isDeleted: true });
+      const user = createMockUser();
+      // Mark user as deleted before saving
+      user.delete(systemUserId);
       const savedUser = await userRepo.save(user);
 
       // Verify the user was created with isDeleted = true
-      expect(savedUser.attributes.isDeleted).toBe(true);
+      expect(savedUser.isDeleted).toBe(true);
     });
   });
 
@@ -389,7 +390,7 @@ describe('PgUserRepo', async () => {
       const addedUser = await userRepo.save(user);
 
       // Mark user as deleted and save
-      addedUser.deleteUser(systemUserId);
+      addedUser.delete(systemUserId);
       await userRepo.save(addedUser);
 
       // Should not return deleted user
@@ -419,7 +420,7 @@ describe('PgUserRepo', async () => {
       const addedUser = await userRepo.save(user);
 
       // Mark user as deleted and save
-      addedUser.deleteUser(systemUserId);
+      addedUser.delete(systemUserId);
       await userRepo.save(addedUser);
 
       // Should not return deleted user
@@ -452,7 +453,7 @@ describe('PgUserRepo', async () => {
       const addedUser = await userRepo.save(user);
 
       // Mark user as deleted and save
-      addedUser.deleteUser(systemUserId);
+      addedUser.delete(systemUserId);
       await userRepo.save(addedUser);
 
       // Should not return deleted user
@@ -490,7 +491,7 @@ describe('PgUserRepo', async () => {
       const addedUser = await userRepo.save(user);
 
       // Mark user as deleted and save
-      addedUser.deleteUser(systemUserId);
+      addedUser.delete(systemUserId);
       await userRepo.save(addedUser);
 
       // Should not return deleted user
@@ -1049,7 +1050,7 @@ describe('PgUserRepo', async () => {
     it('should exclude deleted users from results', async () => {
       // Mark one user as deleted
       const [userToDelete] = testUsers; // activeuser
-      userToDelete.deleteUser(systemUserId);
+      userToDelete.delete(systemUserId);
       await userRepo.save(userToDelete);
 
       const query: UserListQuery = {

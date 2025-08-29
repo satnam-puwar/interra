@@ -664,70 +664,53 @@ describe('UserService', () => {
         username: 'user123',
         isActive: true,
       });
-      const actorId = new UUID().attributes.value;
+      const userId = new UUID();
+      const actorId = new UUID();
 
       userRepo.getById.mockResolvedValue(userToDelete);
       userRepo.save.mockResolvedValue(userToDelete);
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
 
-      const deleteUserSpy = vi.spyOn(userToDelete, 'deleteUser');
-      const deactivateSpy = vi.spyOn(userToDelete, 'deactivate');
+      const deleteSpy = vi.spyOn(userToDelete, 'delete');
 
-      const result = await service.deleteUser(userToDelete.id.attributes.value, actorId);
+      const result = await service.deleteUser(userId, actorId);
 
       expect(result).toBe(userToDelete);
-      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
-      expect(deleteUserSpy).toHaveBeenCalledWith(new UUID(actorId));
-      expect(deactivateSpy).toHaveBeenCalledWith(new UUID(actorId));
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
+      );
+      expect(deleteSpy).toHaveBeenCalledWith(actorId);
       expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
     });
 
     it('should throw NotFoundError when user does not exist', async () => {
-      const userId = new UUID().attributes.value;
-      const actorId = new UUID().attributes.value;
+      const userId = new UUID();
+      const actorId = new UUID();
 
       userRepo.getById.mockResolvedValue(null);
 
       await expect(service.deleteUser(userId, actorId)).rejects.toThrow(NotFoundError);
       await expect(service.deleteUser(userId, actorId)).rejects.toThrow(
-        `User with ID ${userId} not found`,
+        `User with ID ${userId.attributes.value} not found`,
       );
 
-      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userId));
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(userRepo.save).not.toHaveBeenCalled();
     });
 
     it('should handle user repository save errors', async () => {
       const userToDelete = createMockUser();
-      const actorId = new UUID().attributes.value;
+      const userId = new UUID();
+      const actorId = new UUID();
 
       userRepo.getById.mockResolvedValue(userToDelete);
       externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
       userRepo.save.mockRejectedValue(new Error('Database save failed'));
 
-      await expect(service.deleteUser(userToDelete.id.attributes.value, actorId)).rejects.toThrow(
-        'Database save failed',
-      );
+      await expect(service.deleteUser(userId, actorId)).rejects.toThrow('Database save failed');
 
-      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
-      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
-        userToDelete.attributes.authId,
-      );
-      expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
-    });
-
-    it('should handle user repository save errors', async () => {
-      const userToDelete = createMockUser();
-      const actorId = new UUID().attributes.value;
-
-      userRepo.getById.mockResolvedValue(userToDelete);
-      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
-      userRepo.save.mockRejectedValue(new Error('Database save failed'));
-
-      await expect(service.deleteUser(userToDelete.id.attributes.value, actorId)).rejects.toThrow(
-        'Database save failed',
-      );
-
-      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
         userToDelete.attributes.authId,
       );
@@ -736,63 +719,41 @@ describe('UserService', () => {
 
     it('should handle external auth repository errors', async () => {
       const userToDelete = createMockUser();
-      const actorId = new UUID().attributes.value;
+      const userId = new UUID();
+      const actorId = new UUID();
 
       userRepo.getById.mockResolvedValue(userToDelete);
       externalAuthRepo.deleteAuthExternalUser.mockRejectedValue(
         new Error('External auth service unavailable'),
       );
 
-      await expect(service.deleteUser(userToDelete.id.attributes.value, actorId)).rejects.toThrow(
+      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(
         'External auth service unavailable',
       );
 
-      expect(userRepo.getById).toHaveBeenCalledWith(new UUID(userToDelete.id.attributes.value));
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
         userToDelete.attributes.authId,
       );
     });
 
-    it('should use actor ID for all domain method calls', async () => {
+    it('should use actor ID for delete method call', async () => {
       const userToDelete = createMockUser();
-      const actorId = new UUID().attributes.value;
+      const userId = new UUID();
+      const actorId = new UUID();
 
       userRepo.getById.mockResolvedValue(userToDelete);
       userRepo.save.mockResolvedValue(userToDelete);
       externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
 
-      const deleteUserSpy = vi.spyOn(userToDelete, 'deleteUser');
-      const deactivateSpy = vi.spyOn(userToDelete, 'deactivate');
+      const deleteSpy = vi.spyOn(userToDelete, 'delete');
 
-      await service.deleteUser(userToDelete.id.attributes.value, actorId);
+      await service.deleteUser(userId, actorId);
 
       expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
         userToDelete.attributes.authId,
       );
-      expect(deleteUserSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ attributes: { value: actorId } }),
-      );
-      expect(deactivateSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ attributes: { value: actorId } }),
-      );
-    });
-
-    it('should validate UUID format for user ID parameter', async () => {
-      const invalidUserId = 'invalid-uuid';
-      const actorId = new UUID().attributes.value;
-
-      await expect(service.deleteUser(invalidUserId, actorId)).rejects.toThrow();
-
-      expect(userRepo.getById).not.toHaveBeenCalled();
-    });
-
-    it('should validate UUID format for actor ID parameter', async () => {
-      const userId = new UUID().attributes.value;
-      const invalidActorId = 'invalid-uuid';
-
-      await expect(service.deleteUser(userId, invalidActorId)).rejects.toThrow();
-
-      expect(userRepo.getById).not.toHaveBeenCalled();
+      expect(deleteSpy).toHaveBeenCalledWith(actorId);
     });
   });
 });

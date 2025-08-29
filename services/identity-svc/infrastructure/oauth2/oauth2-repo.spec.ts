@@ -174,12 +174,10 @@ describe('ExternalAuthRepository', () => {
       expect(res).toEqual({ authId: 'u1', email: 'test@example.com' });
     });
 
-    it('should throw when API key invalid', async () => {
-      mockConfig.apiKey = '   ';
-      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+    it('should throw when API key invalid', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
     });
 
     it('should throw when fetch returns non-ok', async () => {
@@ -229,54 +227,38 @@ describe('ExternalAuthRepository', () => {
       );
     });
 
-    it('should throw UnauthorizedError when API key is not configured', async () => {
-      mockConfig.apiKey = undefined;
+    it('should throw UnauthorizedError when API key is not configured', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: undefined });
 
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        UnauthorizedError,
-      );
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should throw UnauthorizedError when API key is empty string', async () => {
-      mockConfig.apiKey = '';
+    it('should throw UnauthorizedError when API key is empty string', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '' });
 
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        UnauthorizedError,
-      );
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should throw UnauthorizedError when API key is whitespace only', async () => {
-      mockConfig.apiKey = '   ';
+    it('should throw UnauthorizedError when API key is whitespace only', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
 
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        UnauthorizedError,
-      );
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should throw UnauthorizedError when API key is not a string', async () => {
-      mockConfig.apiKey = 12345;
+    it('should throw UnauthorizedError when API key is not a string', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: 12345 });
 
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        UnauthorizedError,
-      );
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });
@@ -472,46 +454,38 @@ describe('ExternalAuthRepository', () => {
       );
     });
 
-    it('should throw UnauthorizedError when API key is not configured', async () => {
-      mockConfig.apiKey = undefined;
+    it('should throw UnauthorizedError when API key is not configured', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: undefined });
 
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should throw UnauthorizedError when API key is empty string', async () => {
-      mockConfig.apiKey = '';
+    it('should throw UnauthorizedError when API key is empty string', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '' });
 
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should throw UnauthorizedError when API key is whitespace only', async () => {
-      mockConfig.apiKey = '   ';
+    it('should throw UnauthorizedError when API key is whitespace only', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
 
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should throw UnauthorizedError when API key is not a string', async () => {
-      mockConfig.apiKey = 12345;
+    it('should throw UnauthorizedError when API key is not a string', () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: 12345 });
 
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
+      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
 
       expect(mockFetch).not.toHaveBeenCalled();
     });

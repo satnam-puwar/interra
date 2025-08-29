@@ -41,7 +41,7 @@ function reconstructUser(userData: {
       username: userData.username,
       ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
-      isDeleted: userData.isDeleted,
+      // isDeleted: userData.isDeleted,
     },
     {
       id: new UUID(userData.id),
@@ -49,6 +49,7 @@ function reconstructUser(userData: {
       updatedAt: userData.updatedAt,
       createdBy: new UUID(userData.createdBy),
       updatedBy: new UUID(userData.updatedBy),
+      isDeleted: userData.isDeleted,
     },
   );
 }
@@ -81,7 +82,8 @@ export class PgUserRepo implements IUserRepository {
           username: user.attributes.username,
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
-          isDeleted: user.attributes.isDeleted,
+          // isDeleted: user.attributes.isDeleted,
+          isDeleted: user.isDeleted,
           updatedBy: user.updatedBy.attributes.value,
           updatedAt: new Date(),
         })
@@ -108,7 +110,7 @@ export class PgUserRepo implements IUserRepository {
           username: user.attributes.username,
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
-          isDeleted: user.attributes.isDeleted,
+          isDeleted: user.isDeleted,
           createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
         })
@@ -353,7 +355,7 @@ export class PgUserRepo implements IUserRepository {
         username: userData.username,
         ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
         isActive: userData.isActive,
-        isDeleted: userData.isDeleted,
+        // isDeleted: userData.isDeleted,
       },
       {
         id: new UUID(userData.id),
@@ -361,6 +363,7 @@ export class PgUserRepo implements IUserRepository {
         updatedAt: userData.updatedAt,
         createdBy: new UUID(userData.createdBy),
         updatedBy: new UUID(userData.updatedBy),
+        isDeleted: userData.isDeleted,
       },
     );
 

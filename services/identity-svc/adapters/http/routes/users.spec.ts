@@ -37,7 +37,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       username: 'johndoe',
       phoneNumber: '+1234567890',
       isActive: true,
-      isDeleted: false,
 
       ...overrides,
     },
@@ -1276,7 +1275,10 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
+      expect(userService.deleteUser).toHaveBeenCalledWith(
+        new UUID(userIdToDelete),
+        new UUID(userId),
+      );
 
       const response = JSON.parse(res.body);
       expect(response).toEqual({
@@ -1305,7 +1307,10 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(404);
-      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
+      expect(userService.deleteUser).toHaveBeenCalledWith(
+        new UUID(userIdToDelete),
+        new UUID(userId),
+      );
 
       const error = JSON.parse(res.body);
       expect(error).toHaveProperty('message');
@@ -1355,7 +1360,10 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(500);
-      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
+      expect(userService.deleteUser).toHaveBeenCalledWith(
+        new UUID(userIdToDelete),
+        new UUID(userId),
+      );
     });
 
     it('should handle user deletion with proper response format', async ({
@@ -1412,7 +1420,10 @@ describe('user routes', () => {
       });
 
       expect(res1.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete1, userId);
+      expect(userService.deleteUser).toHaveBeenCalledWith(
+        new UUID(userIdToDelete1),
+        new UUID(userId),
+      );
 
       // Test second UUID
       const res2 = await fastify.inject({
@@ -1424,7 +1435,10 @@ describe('user routes', () => {
       });
 
       expect(res2.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete2, userId);
+      expect(userService.deleteUser).toHaveBeenCalledWith(
+        new UUID(userIdToDelete2),
+        new UUID(userId),
+      );
     });
 
     it('should pass correct parameters to deleteUser service method', async ({
@@ -1449,7 +1463,10 @@ describe('user routes', () => {
       });
 
       expect(userService.deleteUser).toHaveBeenCalledTimes(1);
-      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
+      expect(userService.deleteUser).toHaveBeenCalledWith(
+        new UUID(userIdToDelete),
+        new UUID(userId),
+      );
     });
 
     it('should handle concurrent deletion requests', async ({

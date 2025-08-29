@@ -17,6 +17,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   constructor() {
     this.config = getExternalauthConfig();
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new UnauthorizedError('API key is not configured or is invalid');
+    }
   }
 
   async getAuthUrl(state: any): Promise<AuthUrlResponse> {
@@ -89,9 +92,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   async createAuthExternalUser(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
-    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
-    }
     try {
       const userData = {
         user: {
@@ -111,7 +111,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
-          Authorization: this.config.apiKey,
+          Authorization: this.config.apiKey!,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(userData),
@@ -134,9 +134,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   async updateAuthExternalUserEmail(authId: UUID, email: string): Promise<void> {
-    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
-    }
     try {
       const userData = {
         user: {
@@ -146,7 +143,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const response = await fetch(`${this.config.baseUrl}/api/user/${authId.attributes.value}`, {
         method: 'PUT',
         headers: {
-          Authorization: this.config.apiKey,
+          Authorization: this.config.apiKey!,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(userData),
@@ -162,16 +159,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   async deleteAuthExternalUser(authId: UUID): Promise<void> {
-    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
-    }
     try {
       const response = await fetch(
         `${this.config.baseUrl}/api/user/${authId.attributes.value}?hardDelete=true`,
         {
           method: 'DELETE',
           headers: {
-            Authorization: this.config.apiKey,
+            Authorization: this.config.apiKey!,
             'Content-Type': 'application/json',
           },
         },
