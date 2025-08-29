@@ -50,6 +50,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
 
   if (authorizationService === undefined || authorizationService === null) {
     done(new ConfigurationError('authorizationService must be provided to fastify-authz'));
+    return;
   }
 
   async function checkAuthz(req: FastifyRequest): Promise<void> {
@@ -69,7 +70,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
       return;
     }
 
-    if (!principal.authenticated) {
+    if (!Boolean(principal.authenticated)) {
       throw new UnauthorizedError('User is not authenticated');
     }
 
@@ -105,7 +106,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
       );
 
       const allowed = mode === 'all' ? results.every(Boolean) : results.some(Boolean);
-      if (!allowed) {
+      if (!Boolean(allowed)) {
         throw new ForbiddenError('You are not authorized to perform this action.');
       }
     }

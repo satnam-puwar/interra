@@ -31,11 +31,26 @@ export type EnforcerDriver = 'csv' | 'pg';
  * for extra properties. Avoid using the index signature for sensitive or critical fields.
  */
 export type Resource = {
+  /**
+   * Required - kind of resource for authorization check
+   */
   kind: string;
+  /**
+   * Optional - id of the resource used in authorization checks
+   */
   id?: string;
+  /**
+   * Optional - tenant of the resource used in authorization checks
+   */
   tenant?: string | undefined;
+  /**
+   * Optional - service that owns the resource
+   */
   service?: string | undefined;
-  ownerId?: string;
+  /**
+   * Optional canonical URI used by matchers (e.g., tenant/<tid>/group[/<gid>]).
+   */
+  uri?: string;
   [k: string]: unknown;
 };
 
