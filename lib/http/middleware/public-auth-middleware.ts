@@ -21,7 +21,7 @@ const jwtSecret = process.env['JWT-SECRET'];
 
 // 🔹 Create Redis client (singleton)
 const redisClient = createClient({
-  url: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  url: process.env['REDIS-URL'] ?? 'redis://localhost:6379',
 });
 redisClient.connect().catch(console.error);
 
