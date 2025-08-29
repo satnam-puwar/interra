@@ -61,9 +61,8 @@ export class CasbinAuthorizationService implements IAuthorizationService {
       return new EnforceContext('r2', 'p2', 'e2', 'm2');
     } else if (level === 'fine') {
       return new EnforceContext('r', 'p', 'e', 'm');
-    } else {
-      throw new ConfigurationError(`Unknown authorization level: ${String(level)}`);
     }
+    throw new ConfigurationError(`Unknown authorization level: ${String(level)}`);
   }
 
   /**
@@ -82,11 +81,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
     const tenantId: string = obj.tenant ?? principal.tenantId?.attributes?.value;
     const userId: string = principal.userId?.attributes?.value;
 
-    if (!tenantId || !userId) {
-      throw new ConfigurationError('Invalid principal attributes');
-    }
-
-    if (!obj.kind || typeof obj.kind !== 'string' || obj.kind.trim() === '') {
+    if (!obj.kind || obj.kind.trim() === '') {
       throw new ConfigurationError('Resource kind is missing or empty');
     }
 
@@ -97,9 +92,8 @@ export class CasbinAuthorizationService implements IAuthorizationService {
 
     for (const role of roles) {
       const allowed = await this.enforcer.enforce(ctx, tenantId, role, obj.kind, act, obj.service);
-      if (allowed === true) return true;
-      if (typeof allowed !== 'boolean') {
-        throw new ConfigurationError(`Enforcer returned non-boolean for role ${role}`);
+      if (allowed) {
+        return true;
       }
     }
     return false;
@@ -117,35 +111,15 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    * @throws {ConfigurationError} If the principal's attributes are invalid or if the Casbin enforcer returns a non-boolean result.
    */
   async canFine(principal: Principal, act: string, obj: Resource): Promise<boolean> {
-    const tenantId: string = obj.tenant ?? principal.tenantId?.attributes?.value;
-    const userId: string = principal.userId?.attributes?.value;
-
-    if (!tenantId || !userId) {
-      throw new ConfigurationError('Invalid principal attributes');
-    }
-
+    const tenantId: string = obj.tenant ?? principal.tenantId.attributes.value;
+    const userId: string = principal.userId.attributes.value;
     const ctx = CasbinAuthorizationService.getEnforcementContext('fine');
 
     if (obj.service == null || typeof obj.service !== 'string' || obj.service.trim() === '') {
       throw new ConfigurationError('Resource service is missing or empty');
     }
 
-    const result = await this.enforcer.enforce(ctx, tenantId, userId, obj, act, obj.service);
-    if (typeof result === 'boolean') {
-      return result;
-    } else {
-      // Add minimal principal context for debugging (userId and tenantId, avoid PII)
-      const { userId, tenantId } = principal;
-      const userIdStr = userId?.attributes?.value ?? '<unknown>';
-      const tenantIdStr = tenantId?.attributes?.value ?? '<unknown>';
-      throw new ConfigurationError(
-        `Casbin enforcer.enforce returned non-boolean value: ${JSON.stringify(
-          result,
-        )} action: ${act}, object: ${JSON.stringify(
-          obj,
-        )}, userId=${userIdStr} tenantId=${tenantIdStr}`,
-      );
-    }
+    return await this.enforcer.enforce(ctx, tenantId, userId, obj, act, obj.service);
   }
 
   /**
@@ -171,9 +145,8 @@ export class CasbinAuthorizationService implements IAuthorizationService {
       return await this.canCoarse(principal, act, obj);
     } else if (effectiveLevel === 'fine') {
       return await this.canFine(principal, act, obj);
-    } else {
-      throw new ConfigurationError(`Unknown authorization level: ${String(effectiveLevel)}`);
     }
+    throw new ConfigurationError(`Unknown authorization level: ${String(effectiveLevel)}`);
   }
 
   /**
@@ -194,14 +167,17 @@ export class CasbinAuthorizationService implements IAuthorizationService {
   ): Promise<void> {
     const effectiveLevel = level ?? 'fine';
     const ok = await this.can(principal, act, obj, effectiveLevel);
-    if (!ok) {
-      // Add minimal principal context for debugging (userId and tenantId, avoid PII)
-      const { userId, tenantId } = principal;
-      const userIdStr = userId?.attributes?.value ?? '<unknown>';
-      const tenantIdStr = tenantId?.attributes?.value ?? '<unknown>';
-      throw new ForbiddenError(
-        `You are not authorized to perform this action ${act} on ${obj.kind}. (userId=${userIdStr} tenantId=${tenantIdStr})`,
-      );
+
+    if (ok) {
+      return;
     }
+
+    // Add minimal principal context for debugging (userId and tenantId, avoid PII)
+    const { userId, tenantId } = principal;
+    const userIdStr = userId?.attributes?.value ?? '<unknown>';
+    const tenantIdStr = tenantId?.attributes?.value ?? '<unknown>';
+    throw new ForbiddenError(
+      `You are not authorized to perform this action ${act} on ${obj.kind}. (userId=${userIdStr} tenantId=${tenantIdStr})`,
+    );
   }
 }
