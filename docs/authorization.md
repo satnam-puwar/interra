@@ -19,6 +19,24 @@ The [`fastify-authz.ts`](../lib/http/middleware/authz/fastify-authz.ts) plugin i
 
 
 
+
+1. **Register the Plugin:**
+
+Register the `fastify-authz` plugin in your Fastify app, providing the required options:
+
+```typescript
+import { fastifyAuthz } from 'path-to-fastify-authz';
+
+fastify.register(fastifyAuthz, {
+  authorizationService, // your instance of the authorization service
+  getPrincipal: (req) => req.principal, // function to extract the principal from the request
+  hook: 'preHandler', // Fastify lifecycle hook to use
+  authorizationCheckLevel: 'coarse', // 'coarse' or 'fine'
+});
+```
+
+This ensures that authorization checks are enforced on your routes according to your configuration.
+
 2. **Decorate Endpoints:**
 
 Add an `auth` config to your route definition:

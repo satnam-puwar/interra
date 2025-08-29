@@ -61,7 +61,7 @@ export class ExternalAuthUserService implements IOauth2Service {
         email: externalAuthUser.email,
         iat: Math.floor(Date.now() / 1000),
         tenantId: user.attributes.tenantId.attributes.value,
-        roles: [],
+        roles: user.roles.map(r => r.attributes.name),
       });
 
       const appUrl = payload.state;
