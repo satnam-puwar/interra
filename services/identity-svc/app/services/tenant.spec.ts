@@ -107,7 +107,6 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
-          isDeleted: false,
         },
         {
           id: new UUID(),
@@ -792,7 +791,6 @@ describe('TenantService', () => {
           username: 'existinguser',
           phoneNumber: '+1234567890',
           isActive: true,
-          isDeleted: false,
         },
         {
           id: new UUID(),
@@ -826,7 +824,6 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
-          isDeleted: false,
         },
         {
           id: new UUID(),
@@ -876,7 +873,6 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
-          isDeleted: false,
         },
         {
           id: new UUID(),
@@ -936,7 +932,6 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: undefined,
           isActive: true,
-          isDeleted: false,
         },
         {
           id: new UUID(),
@@ -1009,7 +1004,6 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
-          isDeleted: false,
         },
         {
           id: new UUID(),
