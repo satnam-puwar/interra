@@ -47,10 +47,6 @@ export type Resource = {
    * Optional - service that owns the resource
    */
   service?: string | undefined;
-  /**
-   * Optional canonical URI used by matchers (e.g., tenant/<tid>/group[/<gid>]).
-   */
-  uri?: string;
   [k: string]: unknown;
 };
 
