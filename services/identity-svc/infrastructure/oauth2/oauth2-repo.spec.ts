@@ -305,21 +305,12 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockClear();
 
       for (const status of errorStatuses) {
-        mockFetch.mockResolvedValue({
-          ok: false,
-          status,
-        } as unknown as Response);
-
-        await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-          UnauthorizedError,
-        );
-        await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-          'Failed to update external auth user email',
-        );
+        mockFetch.mockResolvedValue({ ok: false, status } as unknown as Response);
+        const p = repository.updateAuthExternalUserEmail(authId, newEmail);
+        await expect(p).rejects.toThrow(UnauthorizedError);
+        await expect(p).rejects.toThrow('Failed to update external auth user email');
       }
-
-      // Each loop iteration makes 2 calls (one for each expect)
-      expect(mockFetch).toHaveBeenCalledTimes(errorStatuses.length * 2);
+      expect(mockFetch).toHaveBeenCalledTimes(errorStatuses.length);
     });
 
     it('should use correct URL with authId value', async () => {

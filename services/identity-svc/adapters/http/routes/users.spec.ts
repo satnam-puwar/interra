@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 import type { UserListResponse, UserListItem } from '@domain/interfaces/user-service';
 import type {
   IUserService,
@@ -1275,10 +1276,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
 
       const response = JSON.parse(res.body);
       expect(response).toEqual({
@@ -1293,7 +1291,9 @@ describe('user routes', () => {
     }) => {
       const userIdToDelete = new UUID().attributes.value;
 
-      userService.deleteUser.mockResolvedValue(null as any);
+      userService.deleteUser.mockRejectedValue(
+        new NotFoundError(`User with ID ${userIdToDelete} not found`),
+      );
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -1307,10 +1307,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(404);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
 
       const error = JSON.parse(res.body);
       expect(error).toHaveProperty('message');
@@ -1360,10 +1357,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(500);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
     });
 
     it('should handle user deletion with proper response format', async ({
@@ -1420,10 +1414,7 @@ describe('user routes', () => {
       });
 
       expect(res1.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete1),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete1, userId);
 
       // Test second UUID
       const res2 = await fastify.inject({
@@ -1435,10 +1426,7 @@ describe('user routes', () => {
       });
 
       expect(res2.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete2),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete2, userId);
     });
 
     it('should pass correct parameters to deleteUser service method', async ({
@@ -1463,10 +1451,7 @@ describe('user routes', () => {
       });
 
       expect(userService.deleteUser).toHaveBeenCalledTimes(1);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(userIdToDelete, userId);
     });
 
     it('should handle concurrent deletion requests', async ({

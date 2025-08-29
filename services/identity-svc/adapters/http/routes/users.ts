@@ -6,7 +6,6 @@ import { transformUserToDTO, transformUserListToDTO } from '@app/dtos';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import { NotFoundError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
-import { UUID } from '@intterra/shared-domain/value-objects';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -384,8 +383,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { id } = req.params;
       const userPayload = getAuthenticatedUser(req);
-      const result = await userService.deleteUser(new UUID(id), new UUID(userPayload.userId));
-      if (result === null) throw new NotFoundError(`User with ID ${id} not found`);
+      await userService.deleteUser(id, userPayload.userId);
       return reply.status(200).send({ message: `User with ID ${id} deleted successfully` });
     },
   );

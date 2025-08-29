@@ -673,7 +673,7 @@ describe('UserService', () => {
 
       const deleteSpy = vi.spyOn(userToDelete, 'delete');
 
-      const result = await service.deleteUser(userId, actorId);
+      const result = await service.deleteUser(userId.attributes.value, actorId.attributes.value);
 
       expect(result).toBe(userToDelete);
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
@@ -690,10 +690,12 @@ describe('UserService', () => {
 
       userRepo.getById.mockResolvedValue(null);
 
-      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(NotFoundError);
-      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(
-        `User with ID ${userId.attributes.value} not found`,
-      );
+      await expect(
+        service.deleteUser(userId.attributes.value, actorId.attributes.value),
+      ).rejects.toThrow(NotFoundError);
+      await expect(
+        service.deleteUser(userId.attributes.value, actorId.attributes.value),
+      ).rejects.toThrow(`User with ID ${userId.attributes.value} not found`);
 
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(userRepo.save).not.toHaveBeenCalled();
@@ -708,7 +710,9 @@ describe('UserService', () => {
       externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
       userRepo.save.mockRejectedValue(new Error('Database save failed'));
 
-      await expect(service.deleteUser(userId, actorId)).rejects.toThrow('Database save failed');
+      await expect(
+        service.deleteUser(userId.attributes.value, actorId.attributes.value),
+      ).rejects.toThrow('Database save failed');
 
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
@@ -727,9 +731,9 @@ describe('UserService', () => {
         new Error('External auth service unavailable'),
       );
 
-      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(
-        'External auth service unavailable',
-      );
+      await expect(
+        service.deleteUser(userId.attributes.value, actorId.attributes.value),
+      ).rejects.toThrow('External auth service unavailable');
 
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
@@ -748,7 +752,7 @@ describe('UserService', () => {
 
       const deleteSpy = vi.spyOn(userToDelete, 'delete');
 
-      await service.deleteUser(userId, actorId);
+      await service.deleteUser(userId.attributes.value, actorId.attributes.value);
 
       expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
         userToDelete.attributes.authId,
