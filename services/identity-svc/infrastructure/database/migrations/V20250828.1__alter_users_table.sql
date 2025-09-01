@@ -1,6 +1,6 @@
 
 ALTER TABLE "identity"."users"
-ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
+ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
 
 DROP INDEX IF EXISTS "identity".idx_users_email;
 
