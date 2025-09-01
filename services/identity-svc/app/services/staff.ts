@@ -94,7 +94,7 @@ export class StaffService implements IStaffService {
       },
       roles,
       new UUID(payload.createdBy),
-      new UUID(payload.createdBy),
+      new UUID(payload.updatedBy),
     );
 
     // Assign groups if any
