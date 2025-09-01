@@ -204,6 +204,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
           },
           body: JSON.stringify({
             userIds: [userId], // or recipientEmails: [payload.email] if no user yet
+            requestData: {
+              firstName: payload.firstName,
+              lastName: payload.lastName,
+            },
           }),
         },
       );
