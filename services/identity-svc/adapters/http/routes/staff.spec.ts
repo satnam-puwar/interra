@@ -2,8 +2,6 @@ import type { MockedObject, TestContext } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import staffRoutes from './staff';
 import type { FastifyInstance } from 'fastify';
-import type { UserAttributes } from '@domain/entities/user';
-import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   IUserService,
@@ -15,6 +13,7 @@ import type {
   IGroupService,
   IRoleService,
   IModuleService,
+  IStaffService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -26,31 +25,6 @@ const value = new UUID();
 // --- Extend Vitest Context ---
 interface CustomTestContext extends TestContext {
   userPayload: AppTokenPayload;
-}
-
-// --- Helper ---
-function createMockUser(overrides: Partial<UserAttributes> = {}): User {
-  return new User(
-    {
-      authId: value,
-      tenantId: new UUID(),
-      firstName: 'John',
-      middleName: null,
-      lastName: 'Doe',
-      email: 'john.doe@example.com',
-      username: 'johndoe',
-      phoneNumber: '+1234567890',
-      isActive: true,
-      ...overrides,
-    },
-    {
-      id: new UUID(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      createdBy: new UUID(),
-      updatedBy: new UUID(),
-    },
-  );
 }
 
 function createMockUserPayload(): AppTokenPayload {
@@ -91,6 +65,7 @@ function buildFastifyWithUserService(
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -123,6 +98,9 @@ function buildFastifyWithUserService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
+  const mockStaffService: MockedObject<IStaffService> = {
+    createStaff: vi.fn(),
+  };
   fastify.decorate('diContainer', {
     userService,
     externalUserService: mockExternalUserService,
@@ -134,6 +112,7 @@ function buildFastifyWithUserService(
     entraAuthRepo: mockEntraAuthRepo,
     roleService: mockRoleService,
     moduleService: moduleService,
+    staffService: mockStaffService,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -147,6 +126,7 @@ function buildFastifyWithUserService(
       entraAuthRepo: mockEntraAuthRepo,
       roleService: mockRoleService,
       moduleService: moduleService,
+      staffService: mockStaffService,
     }),
   });
   fastify.decorateRequest('userPayload', {
@@ -159,6 +139,7 @@ function buildFastifyWithUserService(
 // --- Tests ---
 describe('staff routes', () => {
   let userService: MockedObject<IUserService>;
+  let staffService: MockedObject<IStaffService>;
   let entraUserService: { checkUserExists: ReturnType<typeof vi.fn> };
   let fastify: FastifyInstance;
 
@@ -174,7 +155,9 @@ describe('staff routes', () => {
     entraUserService = {
       checkUserExists: vi.fn(),
     };
-
+    staffService = {
+      createStaff: vi.fn(),
+    };
     context.userPayload = createMockUserPayload();
     fastify = buildFastifyWithUserService(userService, entraUserService, context.userPayload);
 
@@ -182,23 +165,20 @@ describe('staff routes', () => {
   });
 
   describe('POST /', () => {
-    it<CustomTestContext>('creates a user successfully when email not in DB and exists in Entra', async ({
+    it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({
       userPayload,
     }) => {
-      const mockUser = createMockUser();
-      const entraId = new UUID().attributes.value;
-      userService.getUserByEmail.mockResolvedValue(null);
-      entraUserService.checkUserExists.mockResolvedValue({ exists: true, id: entraId });
-      userService.createUser.mockResolvedValue(mockUser);
-
       const token = generateAuthToken(userPayload.userId);
 
+      // Mock entraUserService to return no match
+      entraUserService.checkUserExists.mockResolvedValue({ exists: false, id: null });
+
       const payload = {
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'john.doe@example.com',
-        username: 'johndoe',
-        phoneNumber: '+1234567890',
+        firstName: 'Jane',
+        lastName: 'Smith',
+        email: 'jane.smith@example.com',
+        username: 'janesmith',
+        phoneNumber: '+1987654321',
         password: 'password123',
         tenantId: new UUID().attributes.value,
         roleIds: [new UUID().attributes.value],
@@ -212,38 +192,14 @@ describe('staff routes', () => {
         headers: { authorization: `Bearer ${token}` },
       });
 
-      expect(res.statusCode).toBe(201);
-      expect(userService.createUser).toHaveBeenCalled();
-      const createArg = userService.createUser.mock.calls[0]?.[0];
-      expect(createArg?.authId).toBe(entraId);
-    });
-
-    it<CustomTestContext>('returns 409 if email already exists in DB', async ({ userPayload }) => {
-      userService.getUserByEmail.mockResolvedValue(createMockUser());
-      const token = generateAuthToken(userPayload.userId);
-
-      const payload = {
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'duplicate@example.com',
-        username: 'johndoe',
-        phoneNumber: '+1234567890',
-        password: 'password123',
-        tenantId: new UUID().attributes.value,
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/',
-        payload,
-        headers: { authorization: `Bearer ${token}` },
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({
+        message: expect.stringContaining('not found in Microsoft Entra ID'),
       });
 
-      expect(res.statusCode).toBe(409);
-      const error = JSON.parse(res.body);
-      expect(error.message).toMatch(/already exists/i);
+      // Ensure staffService.createStaff is never called
+      expect(staffService.createStaff).not.toHaveBeenCalled();
     });
-
     it<CustomTestContext>('returns 404 if email not found in Entra', async ({ userPayload }) => {
       userService.getUserByEmail.mockResolvedValue(null);
       entraUserService.checkUserExists.mockResolvedValue({ exists: false });

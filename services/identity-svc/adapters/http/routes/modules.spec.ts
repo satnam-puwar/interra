@@ -16,6 +16,7 @@ import type {
   IEmailService,
   IEntraRepository,
   IEntraService,
+  IStaffService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -98,6 +99,7 @@ function buildFastifyWithModuleService(
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -119,6 +121,9 @@ function buildFastifyWithModuleService(
   const mockEntraUserService: MockedObject<IEntraService> = {
     checkUserExists: vi.fn(),
   };
+  const mockStaffService: MockedObject<IStaffService> = {
+    createStaff: vi.fn(),
+  };
   fastify.decorate('diContainer', {
     moduleService,
     userService: mockUserService,
@@ -130,6 +135,7 @@ function buildFastifyWithModuleService(
     emailService: mockEmailService,
     entraAuthRepo: mockEntraRepository,
     entraUserService: mockEntraUserService,
+    staffService: mockStaffService,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -143,6 +149,7 @@ function buildFastifyWithModuleService(
       emailService: mockEmailService,
       entraAuthRepo: mockEntraRepository,
       entraUserService: mockEntraUserService,
+      staffService: mockStaffService,
     }),
   });
   fastify.decorateRequest('userPayload', {

@@ -130,4 +130,96 @@ export class ExternalAuthRepository implements IOauth2Repository {
       throw new UnauthorizedError('Failed to create external auth user');
     }
   }
+
+  async createAuthExternalStaff(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new UnauthorizedError('API key is not configured or is invalid');
+    }
+
+    try {
+      // Step 1: Check if user already exists
+      const searchRes = await fetch(
+        `${this.config.baseUrl}/api/user?email=${encodeURIComponent(payload.email)}`,
+        {
+          headers: { Authorization: this.config.apiKey },
+        },
+      );
+
+      let userId: string | undefined;
+
+      if (searchRes.ok) {
+        const searchData = await searchRes.json();
+        if (typeof searchData.user === 'object' && searchData.user !== null) {
+          userId = searchData.user.id; // ✅ User already exists
+        }
+      }
+
+      // Step 2: If not found → create user
+      if (userId === null || userId === undefined || userId.trim() === '') {
+        const userData = {
+          user: {
+            email: payload.email,
+            password: payload.password,
+            firstName: payload.firstName,
+            lastName: payload.lastName,
+            passwordChangeRequired: true,
+          },
+          registration: {
+            applicationId: this.config.clientId,
+            verified: true,
+          },
+          sendSetPasswordEmail: false,
+        };
+
+        const createRes = await fetch(`${this.config.baseUrl}/api/user`, {
+          method: 'POST',
+          headers: {
+            Authorization: this.config.apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(userData),
+        });
+
+        if (!createRes.ok) {
+          const errText = await createRes.text();
+          throw new Error(`FusionAuth create user failed: ${createRes.status} - ${errText}`);
+        }
+
+        const createData = await createRes.json();
+        userId = createData.user.id;
+      }
+
+      if (userId === null || userId === undefined || userId.trim() === '') {
+        throw new UnauthorizedError('Failed to resolve FusionAuth user');
+      }
+
+      // Step 3: Send magic login email using template
+      const emailRes = await fetch(
+        `${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: this.config.apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            userIds: [userId], // or recipientEmails: [payload.email] if no user yet
+          }),
+        },
+      );
+
+      if (!emailRes.ok) {
+        const errText = await emailRes.text();
+        throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
+      }
+
+      return {
+        authId: userId,
+        email: payload.email,
+      };
+    } catch (err) {
+      console.error('FusionAuth error:', err);
+      throw new UnauthorizedError('Failed to create or send magic link to user');
+    }
+  }
 }

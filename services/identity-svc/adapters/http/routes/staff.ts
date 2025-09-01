@@ -3,7 +3,7 @@ import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { transformUserToDTO } from '@app/dtos';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -62,9 +62,7 @@ const userSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService } = fastify.diContainer;
-  const { entraUserService } = fastify.diContainer;
-
+  const { entraUserService, staffService } = fastify.diContainer;
   // create user route
   fastify.post<{
     Body: Static<typeof createUserSchema>;
@@ -85,15 +83,6 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const payload = req.body;
       const userPayload = getAuthenticatedUser(req);
-
-      // #region Check Email exist in DB
-      const isEmailExist = await userService.getUserByEmail(payload.email);
-      if (isEmailExist !== null) {
-        throw new UniqueConstraintViolationError(
-          `Staff with Email ${payload.email} already exists`,
-        );
-      }
-
       // #region Check Email exist in Entra
       const entraLookup = await entraUserService.checkUserExists(payload.email);
       if (
@@ -107,7 +96,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         );
       }
       const authId = entraLookup.id;
-      const user = await userService.createUser({
+      const user = await staffService.createStaff({
         ...payload,
         authId,
         createdBy: userPayload.userId,

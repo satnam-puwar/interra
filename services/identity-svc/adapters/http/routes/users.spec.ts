@@ -17,6 +17,7 @@ import type {
   IModuleService,
   IEntraService,
   IEntraRepository,
+  IStaffService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -139,6 +140,7 @@ function buildFastifyWithUserService(
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -171,6 +173,9 @@ function buildFastifyWithUserService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
+  const mockStaffService: MockedObject<IStaffService> = {
+    createStaff: vi.fn(),
+  };
   const diContainer = {
     userService,
     externalUserService: mockExternalUserService,
@@ -182,6 +187,7 @@ function buildFastifyWithUserService(
     emailService: mockEmailService,
     roleService: mockRoleService,
     moduleService: mockModuleService,
+    staffService: mockStaffService,
   };
 
   fastify.decorate('diContainer', diContainer);

@@ -8,6 +8,7 @@ import type {
   IEmailService,
   IRoleService,
   IModuleService,
+  IStaffService,
 } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -34,6 +35,7 @@ import type { IEntraService, IEntraRepository } from '@domain/interfaces';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
 import { EmailService } from '@infrastructure/email/email';
+import { StaffService } from '@app/services/staff';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -47,6 +49,7 @@ export interface IdentityServiceDIContainer {
   emailService: IEmailService;
   roleService: IRoleService;
   moduleService: IModuleService;
+  staffService: IStaffService;
 }
 
 // Create and configure the DI container
@@ -114,7 +117,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
-
+  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -128,5 +131,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     emailService,
     roleService,
     moduleService,
+    staffService,
   };
 }
