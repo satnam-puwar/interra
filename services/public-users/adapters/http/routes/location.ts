@@ -1,0 +1,147 @@
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import { Type } from '@sinclair/typebox';
+import type { Static } from '@sinclair/typebox';
+import {
+  errorResponseSchemas,
+  createEntitySchema,
+  getAuthenticatedPublicUser,
+} from '@intterra/http';
+import { NotFoundError } from '@intterra/errors';
+import { transformLocationToDTO } from '@app/dtos/location';
+import { UUID } from '@intterra/shared-domain/value-objects';
+
+// === SCHEMAS ===
+export const createLocationSchema = Type.Object({
+  name: Type.String(),
+  address: Type.String(),
+  latitude: Type.Number(),
+  longitude: Type.Number(),
+  radiusMiles: Type.Number(),
+  isPrimary: Type.Boolean(),
+});
+
+const locationAttributes = Type.Object({
+  userId: Type.String({ format: 'uuid' }),
+  name: Type.String(),
+  address: Type.String(),
+  latitude: Type.Number(),
+  longitude: Type.Number(),
+  radiusMiles: Type.Number(),
+  isPrimary: Type.Boolean(),
+});
+const locationSchema = createEntitySchema(locationAttributes);
+export const locationsSchema = Type.Array(locationSchema);
+const locationIdParam = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+});
+
+const updateLocationSchema = Type.Partial(createLocationSchema);
+
+// === ROUTES ===
+const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+  const { locationService } = fastify.diContainer;
+
+  // POST /locations — Create location
+  fastify.post<{
+    Body: Static<typeof createLocationSchema>;
+    Reply: Static<typeof locationSchema>;
+  }>(
+    '/locations',
+    {
+      schema: {
+        body: createLocationSchema,
+        response: {
+          201: locationSchema,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+    },
+    async (req, reply) => {
+      const payload = req.body;
+      const authenticatedUser = getAuthenticatedPublicUser(req);
+      const location = await locationService.createLocation({
+        ...payload,
+        userId: new UUID(authenticatedUser.userId), // enforce userId from auth
+      });
+      return reply.status(201).send(transformLocationToDTO(location));
+    },
+  );
+
+  // GET /locations — Fetch location by user
+  fastify.get<{
+    Reply: Static<typeof locationSchema>[];
+  }>(
+    '/locations',
+    {
+      schema: {
+        response: {
+          200: Type.Array(locationSchema),
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async req => {
+      const userPayload = getAuthenticatedPublicUser(req);
+
+      const locations = await locationService.getLocationsByUserId(new UUID(userPayload.userId));
+
+      if (locations != null && locations.length === 0) {
+        throw new NotFoundError(`Locations of ${userPayload.userId} not found`);
+      }
+
+      // ✅ return array of DTOs
+      const list = locations ?? [];
+      return list.map(transformLocationToDTO);
+    },
+  );
+  // PUT /locations/:id — Update location
+  fastify.put<{
+    Params: Static<typeof locationIdParam>;
+    Body: Static<typeof updateLocationSchema>;
+    Reply: Static<typeof locationSchema>;
+  }>(
+    '/locations/:id',
+    {
+      schema: {
+        params: locationIdParam,
+        body: updateLocationSchema,
+        response: {
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+    },
+    async req => {
+      const updated = await locationService.updateLocation(new UUID(req.params.id), req.body);
+      return transformLocationToDTO(updated);
+    },
+  );
+
+  // DELETE /locations/:id — Remove location
+  fastify.delete<{
+    Params: Static<typeof locationIdParam>;
+    Reply: { success: boolean };
+  }>(
+    '/locations/:id',
+    {
+      schema: {
+        params: locationIdParam,
+        response: {
+          200: Type.Object({ success: Type.Boolean() }),
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      await locationService.deleteLocation(new UUID(req.params.id));
+      return reply.status(200).send({ success: true });
+    },
+  );
+};
+
+export default locationRoutes;

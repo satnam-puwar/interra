@@ -7,6 +7,7 @@ import type { NotificationMethodsTable } from './schemas/notification-methods-ta
 import type { NotificationTriggersTable } from './schemas/notification-triggers-table';
 import type { UserNotificationSettingsTable } from './schemas/users-notification-settings-table';
 import type { PushNotificationDevicesTable } from './schemas/push-notification-devices';
+import type { LocationTable } from './schemas/location-table';
 
 export interface PublicUsersDB {
   'public_users.users': UsersTable;
@@ -16,5 +17,6 @@ export interface PublicUsersDB {
   'public_users.notification_triggers': NotificationTriggersTable;
   'public_users.user_notification_settings': UserNotificationSettingsTable;
   'public_users.push_notification_devices': PushNotificationDevicesTable;
+  'public_users.location': LocationTable;
   migrations: MigrationsTable;
 }

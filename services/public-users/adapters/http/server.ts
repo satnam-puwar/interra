@@ -9,6 +9,8 @@ import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
 import notificationRoutes from './routes/notification-settings';
 import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
+import locationRoutes from './routes/location';
+import { publicAuthMiddleware } from '@intterra/http/middleware/public-auth-middleware';
 import userRoutes from './routes/user';
 
 // Function to build and configure the Fastify server
@@ -44,20 +46,22 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   // Register routes without global auth
+  // Apply auth middleware to all routes except docs
+  fastify.addHook('onRequest', async (request, reply) => {
+    // Skip auth for docs routes
+    if (request.url.startsWith('/docs')) {
+      return;
+    }
+    return publicAuthMiddleware(request, reply);
+  });
+  // Register authentication routes with the '/auth' prefix
   fastify.register(authRoutes, { prefix: '/auth' });
   fastify.register(externalAuthRoutes, { prefix: '/auth' });
   fastify.register(policiesRoutes, { prefix: '/policies' });
-
-  fastify.register(instance => {
-    // Apply middleware to all notification routes
-    instance.addHook('onRequest', async (request, reply) => {
-      if (request.method === 'OPTIONS') return;
-      return globalAuthMiddleware(request, reply);
-    });
-    // Register routes need authentication
-    instance.register(notificationRoutes, { prefix: '/user' });
-  });
+  fastify.register(notificationRoutes, { prefix: '/user' });
   fastify.register(userRoutes, { prefix: '/user' });
+  fastify.register(policiesRoutes, { prefix: '/policies' }); // Register policies routes with the '/policies' prefix
+  fastify.register(locationRoutes, { prefix: '/user' }); // Register policies routes with the '/policies' prefix
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

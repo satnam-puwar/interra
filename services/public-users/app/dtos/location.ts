@@ -1,0 +1,48 @@
+import type { Location } from '@domain/entities/location';
+
+export interface CreateLocationRequestDTO {
+  userId: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  radiusMiles: number;
+  isPrimary: boolean;
+}
+
+export interface LocationDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    userId: string;
+    name: string;
+    latitude: number;
+    longitude: number;
+    address: string;
+    radiusMiles: number;
+    isPrimary: boolean;
+  };
+}
+
+export function transformLocationToDTO(location: Location): LocationDTO {
+  const userId = location.attributes.userId.attributes.value;
+  return {
+    id: location.id.attributes.value,
+    createdAt: location.createdAt.toISOString(),
+    updatedAt: location.updatedAt.toISOString(),
+    createdBy: userId,
+    updatedBy: userId,
+    attributes: {
+      userId: userId,
+      name: location.attributes.name ?? '',
+      address: location.attributes.address ?? '', // Use nullish coalescing operator
+      latitude: location.attributes.latitude,
+      longitude: Number(location.attributes.longitude),
+      radiusMiles: Number(location.attributes.radiusMiles),
+      isPrimary: location.attributes.isPrimary ?? false,
+    },
+  };
+}
