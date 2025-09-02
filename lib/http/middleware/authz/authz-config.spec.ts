@@ -58,6 +58,14 @@ describe('getTenantIdFromRequest', () => {
     const req: any = { headers: {} };
     expect(getTenantIdFromRequest(req)).toBeUndefined();
   });
+
+  it('should accept first non-empty value when x-tenant-id is an array', () => {
+    const otherUuid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const req: any = { headers: { 'x-tenant-id': [' ', otherUuid, 'ignored'] } };
+    const result = getTenantIdFromRequest(req);
+    expect(result).toBeInstanceOf(UUID);
+    expect((result as UUID).attributes.value).toBe(otherUuid);
+  });
 });
 
 describe('describeResource', () => {

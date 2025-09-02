@@ -143,7 +143,8 @@ describe('fastify-authz plugin', () => {
 
   it('should throw ConfigurationError if authorizationService is missing', async () => {
     // @ts-expect-error
-    await expect(fastify.register(fastifyAuthz, {})).rejects.toThrow(/authorizationService/);
+    fastify.register(fastifyAuthz, {});
+    await expect(fastify.ready()).rejects.toThrow(/authorizationService/);
   });
 
   it('should handle resource as a function', async () => {

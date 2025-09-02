@@ -47,7 +47,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         security: [{ bearerAuth: [] }],
         body: createGroupSchema,
         response: {
-          200: groupSchema,
+          201: groupSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],

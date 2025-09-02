@@ -2,15 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildJwt } from './create-jwt';
 
 describe('create-jwt script', () => {
-  const OLD_ENV = process.env;
-
   beforeEach(() => {
     vi.resetModules();
-    process.env = { ...OLD_ENV };
+    vi.unstubAllEnvs();
   });
 
   it('should log error if JWT-SECRET is not set', () => {
-    process.env['JWT-SECRET'] = '';
+    vi.stubEnv('JWT-SECRET', '');
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(_ => {
       /* mock */
     });
@@ -21,7 +19,7 @@ describe('create-jwt script', () => {
   });
 
   it('should generate a JWT if JWT-SECRET is set', () => {
-    process.env['JWT-SECRET'] = 'test-secret';
+    vi.stubEnv('JWT-SECRET', 'test-secret');
     const logSpy = vi.spyOn(console, 'log').mockImplementation(_ => {
       /* mock */
     });

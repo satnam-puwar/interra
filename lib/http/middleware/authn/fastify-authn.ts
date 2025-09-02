@@ -31,24 +31,34 @@ export function getAuthenticatedUser(request: FastifyRequest): AppTokenPayload {
  * @throws {UnauthorizedError} If the payload is missing required fields.
  */
 function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
+  // Strict checks (defense in depth; validateToken can be overridden)
   if (
-    !payload.sessionId ||
-    !payload.externalAuthUserId ||
+    typeof payload.sessionId !== 'string' ||
+    payload.sessionId.trim() === '' ||
+    typeof payload.externalAuthUserId !== 'string' ||
+    payload.externalAuthUserId.trim() === '' ||
     typeof payload.userId !== 'string' ||
-    typeof payload.tenantId !== 'string'
+    payload.userId.trim() === '' ||
+    typeof payload.tenantId !== 'string' ||
+    payload.tenantId.trim() === ''
   ) {
     throw new UnauthorizedError('Invalid token payload');
   }
 
-  return {
-    userId: new UUID(payload.userId),
-    tenantId: new UUID(payload.tenantId),
-    sessionId: payload.sessionId,
-    email: payload.email,
-    externalAuthUserId: payload.externalAuthUserId,
-    iat: payload.iat,
-    roles: Array.isArray(payload.roles) ? payload.roles : [],
-  };
+  try {
+    return {
+      userId: new UUID(payload.userId),
+      tenantId: new UUID(payload.tenantId),
+      sessionId: payload.sessionId,
+      email: payload.email,
+      externalAuthUserId: payload.externalAuthUserId,
+      iat: payload.iat,
+      roles: Array.isArray(payload.roles) ? payload.roles : [],
+    };
+  } catch {
+    // Avoid propagating internal error types/messages (e.g., BadValueError)
+    throw new UnauthorizedError('Invalid token payload');
+  }
 }
 
 /**

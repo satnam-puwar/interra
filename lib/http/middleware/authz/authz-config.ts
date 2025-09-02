@@ -9,21 +9,19 @@ import type { IAuthConfig } from './fastify-authz.types';
  */
 export const TENANT_ID_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
 
-export function getTenantIdFromRequest(req: FastifyRequest): UUID | undefined {
+export function getTenantIdFromRequest(req: FastifyRequest): UUID {
   // Node/Fastify lower-cases header keys:
   const raw = req.headers['x-tenant-id'];
-  if (typeof raw === 'string' && raw.trim() !== '') {
-    const tenantId = raw.trim();
-    // validate the value
-    if (!TENANT_ID_REGEX.test(tenantId)) {
-      throw new BadValueError('Invalid x-tenant-id');
-    }
-
-    // Validate UUID format
+  // headers may be string[] | string here
+  const candidate = Array.isArray(raw)
+    ? raw.find(v => typeof v === 'string' && v.trim() !== '')
+    : raw;
+  if (typeof candidate === 'string' && candidate.trim() !== '') {
+    const tenantId = candidate.trim();
     try {
       return new UUID(tenantId);
     } catch {
-      throw new BadValueError('Invalid x-tenant-id: must be a valid UUID');
+      throw new BadValueError('Invalid x-tenant-id: must be a valid UUID string');
     }
   }
 

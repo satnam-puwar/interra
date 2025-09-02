@@ -57,7 +57,6 @@ export interface FastifyAuthzPluginOptions {
 
   /**
    * How to produce the principal from a request (e.g., user id or role).
-   * You can override per-route via config.principal.
    */
   getPrincipal?: (req: FastifyRequest) => Principal | Promise<Principal>;
 

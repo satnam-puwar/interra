@@ -22,11 +22,11 @@ export const DEFAULT_UUID = new UUID('00000000-0000-0000-0000-000000000000');
 /**
  * Default Principal instance: unauthenticated, with default UUIDs.
  */
-export const DEFAULT_PRINCIPAL: Principal = {
+export const DEFAULT_PRINCIPAL: Principal = Object.freeze({
   authenticated: false,
   userId: DEFAULT_UUID,
   tenantId: DEFAULT_UUID,
-};
+} as Principal);
 
 export function mapAppTokenPayloadToPrincipal(user?: AppTokenPayload): Principal {
   if (user === undefined || user === null) {
