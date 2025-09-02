@@ -1,25 +1,26 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
-import moduleRoutes from './modules';
-import type { FastifyInstance } from 'fastify';
 import type { ModuleAttributes } from '@domain/entities/module';
 import { Module } from '@domain/entities/module';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
-  IModuleService,
-  IOauth2Service,
-  IOauth2Repository,
-  IUserService,
-  ITenantService,
-  IGroupService,
-  IRoleService,
   IEntraRepository,
   IEntraService,
+  IGroupService,
+  IModuleService,
+  IOauth2Repository,
+  IOauth2Service,
+  IRoleService,
   IStaffService,
+  ITenantService,
+  IUserService,
 } from '@domain/interfaces';
-import { buildFastifyTestServer } from '../tests/server-factory';
+import type { AppTokenPayload, AppTokenPayloadDTO } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IdentityServiceDIContainer } from 'di';
+import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
-import type { AppTokenPayload } from '@intterra/http';
+import type { MockedObject } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import moduleRoutes from './modules';
 
 const jwtSecret =
   'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
@@ -46,23 +47,25 @@ function createMockModule(overrides: Partial<ModuleAttributes> = {}): Module {
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
-    userId: new UUID().attributes.value,
+    userId: new UUID(),
+    roles: [],
     externalAuthUserId: 'external-id',
     iat: Math.floor(Date.now() / 1000),
-    tenantId: new UUID().attributes.value,
+    tenantId: new UUID(),
   };
 }
 
-function generateAuthToken(userId: string): string {
-  return jwt.sign(
-    {
-      sessionId: 'test-session',
-      userId,
-      externalAuthUserId: 'external-id',
-      iat: Math.floor(Date.now() / 1000),
-    },
-    jwtSecret,
-  );
+function generateAuthToken(userId: UUID): string {
+  const payload: AppTokenPayloadDTO = {
+    sessionId: 'test-session',
+    userId: userId.attributes.value,
+    externalAuthUserId: 'external-id',
+    iat: Math.floor(Date.now() / 1000),
+    roles: [],
+    tenantId: new UUID().attributes.value,
+    email: 'test@example.com',
+  };
+  return jwt.sign(payload, jwtSecret);
 }
 
 // Helper to create a Fastify instance with mocked services
@@ -122,7 +125,7 @@ function buildFastifyWithModuleService(
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
   };
-  fastify.decorate('diContainer', {
+  const diContainer: IdentityServiceDIContainer = {
     moduleService,
     userService: mockUserService,
     tenantService: mockTenantService,
@@ -133,24 +136,23 @@ function buildFastifyWithModuleService(
     entraAuthRepo: mockEntraRepository,
     entraUserService: mockEntraUserService,
     staffService: mockStaffService,
-  });
+    authorizationManagementService: {} as any,
+    authorizationService: {} as any,
+  };
+
+  fastify.decorate('diContainer', diContainer);
+
   fastify.decorateRequest('diContainer', {
-    getter: () => ({
-      moduleService,
-      userService: mockUserService,
-      tenantService: mockTenantService,
-      externalUserService: mockExternalUserService,
-      externalAuthRepo: mockExternalAuthRepo,
-      groupService: mockGroupService,
-      roleService: mockRoleService,
-      entraAuthRepo: mockEntraRepository,
-      entraUserService: mockEntraUserService,
-      staffService: mockStaffService,
-    }),
+    getter: () => diContainer,
   });
+
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
+    setter: (payload: AppTokenPayload) => {
+      userPayload = payload;
+    },
   });
+
   fastify.register(moduleRoutes);
 
   return fastify;

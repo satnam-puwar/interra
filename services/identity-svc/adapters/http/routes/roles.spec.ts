@@ -1,12 +1,12 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
-import roleRoutes from './roles';
-import { buildFastifyTestServer } from '../tests/server-factory';
 import type { IRoleService } from '@domain/interfaces/role-service';
-import type { IdentityServiceDIContainer } from '../../../di';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyInstance } from 'fastify';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IdentityServiceDIContainer } from '../../../di';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import roleRoutes from './roles';
 
 // Mock the getAuthenticatedUser function to control tenant scoping
 vi.mock('@intterra/http', async () => {
@@ -23,21 +23,21 @@ describe('role routes', () => {
   let mockGetAuthenticatedUser: any;
   let tenantPayload: AppTokenPayload;
 
-  const fixedUserId = new UUID().attributes.value;
-  const fixedTenantId = new UUID().attributes.value;
-  const fixedModuleId = new UUID().attributes.value;
+  const fixedUserId = new UUID();
+  const fixedTenantId = new UUID();
+  const fixedModuleId = new UUID();
 
   function buildMockRole(overrides: Partial<any> = {}): any {
     return {
       id: { attributes: { value: new UUID().attributes.value } },
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
       updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: { attributes: { value: fixedUserId } },
-      updatedBy: { attributes: { value: fixedUserId } },
+      createdBy: fixedUserId,
+      updatedBy: fixedUserId,
       attributes: {
         name: 'Admin',
         description: 'Administrator role',
-        moduleId: { attributes: { value: fixedModuleId } },
+        moduleId: fixedModuleId,
         isActive: true,
         ...overrides,
       },
@@ -55,6 +55,7 @@ describe('role routes', () => {
       externalAuthUserId: 'external-auth-123',
       iat: Math.floor(Date.now() / 1000),
       tenantId: fixedTenantId,
+      roles: ['user'],
     };
 
     const { getAuthenticatedUser } = await import('@intterra/http');
@@ -70,6 +71,8 @@ describe('role routes', () => {
       entraUserService: {} as any,
       entraAuthRepo: {} as any,
       roleService: mockRoleService,
+      authorizationService: {} as any,
+      authorizationManagementService: {} as any,
       moduleService: {} as any,
       staffService: {} as any,
     };
@@ -101,7 +104,9 @@ describe('role routes', () => {
       expect(body[1]).toMatchObject({
         attributes: { name: 'Viewer', description: null, isActive: false },
       });
-      expect(mockRoleService.getRolesByTenantId).toHaveBeenCalledWith(fixedTenantId);
+      expect(mockRoleService.getRolesByTenantId).toHaveBeenCalledWith(
+        fixedTenantId.attributes.value,
+      );
     });
 
     it('returns empty array when no roles exist', async () => {

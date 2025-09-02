@@ -32,7 +32,8 @@ describe('RedisTokenStore', () => {
 
       await tokenStore.storeAccessToken(token, userEmail, ttlSeconds);
 
-      expect(mockCacheService.set).toHaveBeenCalledWith(`accessToken:${token}`, userEmail, {
+      const key = RedisTokenStore.buildAccessTokenKey(token);
+      expect(mockCacheService.set).toHaveBeenCalledWith(key, userEmail, {
         EX: ttlSeconds,
       });
     });
@@ -43,8 +44,8 @@ describe('RedisTokenStore', () => {
       const ttlSeconds = 7200;
 
       await tokenStore.storeAccessToken(token, userEmail, ttlSeconds);
-
-      expect(mockCacheService.set).toHaveBeenCalledWith(`accessToken:${token}`, userEmail, {
+      const key = RedisTokenStore.buildAccessTokenKey(token);
+      expect(mockCacheService.set).toHaveBeenCalledWith(key, userEmail, {
         EX: ttlSeconds,
       });
     });
@@ -58,7 +59,8 @@ describe('RedisTokenStore', () => {
 
       await tokenStore.storeRefreshToken(token, userId, ttlSeconds);
 
-      expect(mockCacheService.set).toHaveBeenCalledWith(`refreshToken:${token}`, userId, {
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.set).toHaveBeenCalledWith(key, userId, {
         EX: ttlSeconds,
       });
     });
@@ -69,10 +71,33 @@ describe('RedisTokenStore', () => {
       const ttlSeconds = 2592000; // 30 days
 
       await tokenStore.storeRefreshToken(token, userId, ttlSeconds);
-
-      expect(mockCacheService.set).toHaveBeenCalledWith(`refreshToken:${token}`, userId, {
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.set).toHaveBeenCalledWith(key, userId, {
         EX: ttlSeconds,
       });
+    });
+  });
+
+  describe('getAccessToken', () => {
+    it('should retrieve user ID for valid access token', async () => {
+      const token = 'access-token-123';
+      const userId = 'user-id-456';
+      mockCacheService.get.mockResolvedValue(userId);
+
+      const result = await tokenStore.getAccessToken(token);
+      const key = RedisTokenStore.buildAccessTokenKey(token);
+      expect(mockCacheService.get).toHaveBeenCalledWith(key);
+      expect(result).toBe(userId);
+    });
+
+    it('should return null for non-existent refresh token', async () => {
+      const token = 'non-existent-token';
+      mockCacheService.get.mockResolvedValue(null);
+
+      const result = await tokenStore.getAccessToken(token);
+      const key = RedisTokenStore.buildAccessTokenKey(token);
+      expect(mockCacheService.get).toHaveBeenCalledWith(key);
+      expect(result).toBeNull();
     });
   });
 
@@ -83,8 +108,8 @@ describe('RedisTokenStore', () => {
       mockCacheService.get.mockResolvedValue(userId);
 
       const result = await tokenStore.getRefreshTokenUser(token);
-
-      expect(mockCacheService.get).toHaveBeenCalledWith(`refreshToken:${token}`);
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.get).toHaveBeenCalledWith(key);
       expect(result).toBe(userId);
     });
 
@@ -93,8 +118,8 @@ describe('RedisTokenStore', () => {
       mockCacheService.get.mockResolvedValue(null);
 
       const result = await tokenStore.getRefreshTokenUser(token);
-
-      expect(mockCacheService.get).toHaveBeenCalledWith(`refreshToken:${token}`);
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.get).toHaveBeenCalledWith(key);
       expect(result).toBeNull();
     });
   });
@@ -104,16 +129,16 @@ describe('RedisTokenStore', () => {
       const token = 'refresh-token-to-revoke';
 
       await tokenStore.revokeRefreshToken(token);
-
-      expect(mockCacheService.del).toHaveBeenCalledWith(`refreshToken:${token}`);
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.del).toHaveBeenCalledWith(key);
     });
 
     it('should handle revocation of non-existent token', async () => {
       const token = 'non-existent-token';
 
       await tokenStore.revokeRefreshToken(token);
-
-      expect(mockCacheService.del).toHaveBeenCalledWith(`refreshToken:${token}`);
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.del).toHaveBeenCalledWith(key);
     });
   });
 
@@ -122,16 +147,16 @@ describe('RedisTokenStore', () => {
       const token = 'access-token-to-revoke';
 
       await tokenStore.revokeAccessToken(token);
-
-      expect(mockCacheService.del).toHaveBeenCalledWith(`accessToken:${token}`);
+      const key = RedisTokenStore.buildAccessTokenKey(token);
+      expect(mockCacheService.del).toHaveBeenCalledWith(key);
     });
 
     it('should handle revocation of non-existent access token', async () => {
       const token = 'non-existent-access-token';
 
       await tokenStore.revokeAccessToken(token);
-
-      expect(mockCacheService.del).toHaveBeenCalledWith(`accessToken:${token}`);
+      const key = RedisTokenStore.buildAccessTokenKey(token);
+      expect(mockCacheService.del).toHaveBeenCalledWith(key);
     });
   });
 

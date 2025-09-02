@@ -1,19 +1,36 @@
 import { Group } from '@domain/entities';
-import type { GroupPayload, GroupUpdatePayload } from '@domain/interfaces/group-service';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IGroupService } from '@domain/interfaces/group-service';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type {
+  GroupPayload,
+  GroupUpdatePayload,
+  IGroupService,
+} from '@domain/interfaces/group-service';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { GroupMembersResponse, GroupMemberDto } from '../dtos/group';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { SERVICE_NAME } from 'service-name';
 
 export class GroupService implements IGroupService {
-  constructor(private readonly groupRepo: IGroupRepository) {}
+  constructor(
+    private readonly authz: IAuthorizationService,
+    private readonly groupRepo: IGroupRepository,
+  ) {}
 
-  async createGroup(payload: GroupPayload): Promise<Group> {
-    const existingGroup = await this.groupRepo.getByName(payload.name, new UUID(payload.tenantId));
+  async createGroup(payload: GroupPayload, principal: Principal): Promise<Group> {
+    const { userId } = principal;
+    await this.authz.enforceOrThrow(principal, 'group:create', {
+      kind: 'group',
+      name: payload.name,
+      tenant: payload.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${payload.tenantId.attributes.value}/group`,
+    });
+
+    const existingGroup = await this.groupRepo.getByName(payload.name, payload.tenantId);
     if (existingGroup) {
       throw new UniqueConstraintViolationError(
-        `Group with name ${payload.name} already exists in tenant ${payload.tenantId}`,
+        `Group with name ${payload.name} already exists in tenant ${payload.tenantId.attributes.value}`,
       );
     }
 
@@ -21,42 +38,78 @@ export class GroupService implements IGroupService {
       {
         name: payload.name,
         description: payload.description ?? null,
-        tenantId: new UUID(payload.tenantId),
-        isActive: payload.isActive ?? true,
+        tenantId: payload.tenantId,
+        isActive: true,
       },
-      new UUID(payload.createdBy),
-      new UUID(payload.createdBy),
+      userId,
+      userId,
     );
     return this.groupRepo.save(group);
   }
 
-  async deleteGroup(id: string, userId: string): Promise<Group> {
-    const actorUuid = new UUID(userId);
-    const group = await this.groupRepo.getById(new UUID(id));
+  async deleteGroup(id: UUID, principal: Principal): Promise<Group> {
+    const group = await this.groupRepo.getById(id);
     if (!group) {
-      throw new NotFoundError(`Group with id ${id} not found`);
+      throw new NotFoundError(`Group with id ${id.attributes.value} not found`);
     }
+
     if (!group.attributes.isActive) {
-      throw new Error(`Group with id ${id} is already inactive`);
+      throw new Error(`Group with id ${id.attributes.value} is already inactive`);
     }
-    group.deactivate(actorUuid);
+
+    const groupId = group.id.attributes.value;
+    const tenantId = group.attributes.tenantId.attributes.value;
+    await this.authz.enforceOrThrow(principal, 'group:delete', {
+      kind: 'group',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId}/group/${groupId}`,
+    });
+
+    group.deactivate(principal.userId);
     return await this.groupRepo.save(group);
   }
 
-  async getGroupsByTenantId(tenantId: string): Promise<Group[]> {
-    return await this.groupRepo.getByTenantId(new UUID(tenantId));
+  async getGroupsByTenantId(tenantId: UUID, _principal: Principal): Promise<Group[]> {
+    return await this.groupRepo.getByTenantId(tenantId);
   }
 
-  async getGroupById(id: string): Promise<Group | null> {
-    return await this.groupRepo.getById(new UUID(id));
-  }
+  async getGroupById(id: UUID, principal: Principal): Promise<Group | null> {
+    const group = await this.groupRepo.getById(id);
 
-  async updateGroup(id: string, payload: GroupUpdatePayload, actorId: string): Promise<Group> {
-    const actorUuid = new UUID(actorId);
-    const group = await this.groupRepo.getById(new UUID(id));
     if (!group) {
-      throw new NotFoundError(`Group with id ${id} not found`);
+      return null;
     }
+
+    const groupId = group.id.attributes.value;
+    const tenantId = group.attributes.tenantId.attributes.value;
+    await this.authz.enforceOrThrow(principal, 'group:read', {
+      kind: 'group',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId}/group/${groupId}`,
+    });
+
+    return group;
+  }
+
+  async updateGroup(id: UUID, payload: GroupUpdatePayload, principal: Principal): Promise<Group> {
+    const { userId } = principal;
+    const group = await this.groupRepo.getById(id);
+    if (!group) {
+      throw new NotFoundError(`Group with id ${id.attributes.value} not found`);
+    }
+
+    const groupId = group.id.attributes.value;
+    const tenantId = group.attributes.tenantId.attributes.value;
+    await this.authz.enforceOrThrow(principal, 'group:update', {
+      kind: 'group',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId}/group/${groupId}`,
+      name: payload.name,
+      description: payload.description,
+    });
 
     if (payload.name !== undefined) {
       const newName = payload.name.trim();
@@ -70,18 +123,18 @@ export class GroupService implements IGroupService {
             `Group with name ${newName} already exists in tenant ${group.attributes.tenantId.attributes.value}`,
           );
         }
-        group.renameGroup(newName, actorUuid);
+        group.renameGroup(newName, userId);
       }
     }
 
     if (payload.description !== undefined) {
-      group.updateDescription(payload.description, actorUuid);
+      group.updateDescription(payload.description, userId);
     }
 
     if (payload.roleIds !== undefined) {
       group.assignRoles(
         payload.roleIds.map(id => new UUID(id)),
-        actorUuid,
+        principal.userId,
       );
     }
 
@@ -117,14 +170,5 @@ export class GroupService implements IGroupService {
 
   async removeUserFromGroup(groupId: string, userId: string): Promise<void> {
     await this.groupRepo.removeUserFromGroup(groupId, userId);
-  }
-
-  async getUsersNotInGroup(
-    groupId: string,
-    search?: string,
-    page = 1,
-    pageSize = 20,
-  ): Promise<{ users: GroupMemberDto[]; total: number }> {
-    return await this.groupRepo.getUsersNotInGroup(groupId, search, page, pageSize);
   }
 }

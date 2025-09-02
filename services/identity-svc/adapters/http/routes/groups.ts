@@ -1,12 +1,15 @@
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
-import { Type } from '@sinclair/typebox';
 import {
   transformGroupToDTO,
   type CreateGroupRequestDTO,
   type UpdateGroupRequestDTO,
 } from '@app/dtos';
-import { getAuthenticatedUser, createEntitySchema, errorResponseSchemas } from '@intterra/http';
-import { NotFoundError } from '@intterra/errors';
+import type { Resource } from '@intterra/authz';
+import { BadValueError, NotFoundError } from '@intterra/errors';
+import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { Type } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
+import { SERVICE_NAME } from 'service-name';
 
 const groupAttributes = Type.Object({
   name: Type.String(),
@@ -39,23 +42,43 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'Create a new group',
+        description: 'Creates a new group with the provided details.',
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         body: createGroupSchema,
         response: {
           201: groupSchema,
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           409: errorResponseSchemas[409],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:create',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
-
-      const result = await groupService.createGroup({
-        ...request.body,
-        createdBy: userPayload.userId,
-        tenantId: userPayload.tenantId,
-        isActive: true,
-      });
+      const { principal } = request;
+      const tenantId =
+        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
+      const result = await groupService.createGroup(
+        {
+          ...request.body,
+          tenantId,
+          isActive: true,
+        },
+        principal,
+      );
 
       return reply.code(201).send(transformGroupToDTO(result));
     },
@@ -66,22 +89,40 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
         response: {
           200: groupSchema,
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:delete',
+              resource: (req: FastifyRequest): Resource => {
+                const { id } = (req as { params: { id: string } }).params;
+                return { ...describeResource(req, 'group', SERVICE_NAME), id };
+              },
+            },
+          ],
+        },
+      },
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
-
-      const result = await groupService.deleteGroup(request.params.id, userPayload.userId);
-
+      const { principal } = request;
+      const result = await groupService.deleteGroup(new UUID(request.params.id), principal);
+      if (result == null) {
+        throw new NotFoundError(`Group with id ${request.params.id} not found`);
+      }
       return reply.code(200).send(transformGroupToDTO(result));
     },
   );
@@ -91,6 +132,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         response: {
           200: Type.Array(groupSchema),
           400: errorResponseSchemas[400],
@@ -99,10 +142,23 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           409: errorResponseSchemas[409],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
-      const result = await groupService.getGroupsByTenantId(userPayload.tenantId);
+      const { principal } = request;
+      const tenantId =
+        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
+      const result = await groupService.getGroupsByTenantId(tenantId, principal);
       return reply.code(200).send(result.map(transformGroupToDTO));
     },
   );
@@ -112,19 +168,48 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
         response: {
           200: groupSchema,
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:read',
+              resource: (req: FastifyRequest): Resource => {
+                const { id } = (req as { params: { id: string } }).params;
+                return {
+                  ...describeResource(req, 'group', SERVICE_NAME),
+                  id,
+                };
+              },
+            },
+          ],
+        },
+      },
     },
     async (request, reply) => {
-      const result = await groupService.getGroupById(request.params.id);
+      const { principal } = request;
+      let groupId: UUID;
+
+      try {
+        groupId = new UUID(request.params.id);
+      } catch {
+        throw new BadValueError(`Invalid group ID: ${request.params.id}`);
+      }
+
+      const result = await groupService.getGroupById(groupId, principal);
 
       if (!result) {
         throw new NotFoundError(`Group with id ${request.params.id} not found`);
@@ -139,6 +224,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -146,19 +233,44 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         response: {
           200: groupSchema,
           400: errorResponseSchemas[400],
-          409: errorResponseSchemas[409],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:update',
+              resource: (req: FastifyRequest): Resource => {
+                const { id } = (req as { params: { id: string } }).params;
+                return {
+                  ...describeResource(req, 'group', SERVICE_NAME),
+                  id,
+                };
+              },
+            },
+          ],
         },
       },
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
+      const { principal } = request;
+      let groupId: UUID;
+
+      try {
+        groupId = new UUID(request.params.id);
+      } catch {
+        throw new BadValueError(`Invalid group ID: ${request.params.id}`);
+      }
       const result = await groupService.updateGroup(
-        request.params.id,
+        groupId,
         {
           ...request.body,
         },
-        userPayload.userId,
+        principal,
       );
       return reply.code(200).send(transformGroupToDTO(result));
     },

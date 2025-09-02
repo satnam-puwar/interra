@@ -1,3 +1,5 @@
+import { allowAnonymous } from '@intterra/http';
+
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
@@ -14,6 +16,9 @@ const readinessSchema = Type.Object({
   timestamp: Type.String({ format: 'date-time' }),
 });
 
+// Shared config for public (anonymous) routes
+export const PUBLIC_ROUTE_CONFIG = { config: { auth: allowAnonymous } } as const;
+
 const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Health endpoint - checks if service is alive
   fastify.get<{
@@ -25,14 +30,15 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/healthy',
     {
-      config: { skipAuth: true },
+      ...PUBLIC_ROUTE_CONFIG,
       schema: {
+        summary: 'Health check endpoint',
+        description: 'Returns service health status',
+        tags: ['Health'],
+        security: [],
         response: {
           200: healthSchema,
         },
-        tags: ['Health'],
-        summary: 'Health check endpoint',
-        description: 'Returns service health status',
       },
     },
     () => {
@@ -53,14 +59,15 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/ready',
     {
-      config: { skipAuth: true },
+      ...PUBLIC_ROUTE_CONFIG,
       schema: {
+        summary: 'Readiness check endpoint',
+        description: 'Returns service readiness status',
+        tags: ['Health'],
+        security: [],
         response: {
           200: readinessSchema,
         },
-        tags: ['Health'],
-        summary: 'Readiness check endpoint',
-        description: 'Returns service readiness status',
       },
     },
     () => {
@@ -79,17 +86,18 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/ping',
     {
-      config: { skipAuth: true },
+      ...PUBLIC_ROUTE_CONFIG,
       schema: {
+        summary: 'Ping endpoint',
+        description: 'Simple alive check',
+        tags: ['Health'],
+        security: [],
         response: {
           200: Type.Object({
             status: Type.Literal('alive'),
             timestamp: Type.String({ format: 'date-time' }),
           }),
         },
-        tags: ['Health'],
-        summary: 'Ping endpoint',
-        description: 'Simple alive check',
       },
     },
     () => {
