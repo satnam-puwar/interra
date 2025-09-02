@@ -48,7 +48,11 @@ export interface FastifyAuthnPluginOptions {
   /**
    * Optional function to validate the decoded JWT token payload.
    */
-  validateToken?: (token: string, payload: AppTokenPayloadDTO) => boolean | Promise<boolean>;
+  validateToken?: (
+    request: FastifyRequest,
+    token: string,
+    payload: AppTokenPayloadDTO,
+  ) => boolean | Promise<boolean>;
 }
 
 // Extend Fastify types

@@ -110,7 +110,11 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, op
   const {
     hook = 'onRequest',
     ignoreRoute = (_: FastifyRequest): boolean => false,
-    validateToken = (token: string, payload: AppTokenPayloadDTO): boolean => {
+    validateToken = (
+      _request: FastifyRequest,
+      token: string,
+      payload: AppTokenPayloadDTO,
+    ): boolean => {
       return (
         // valid token
         typeof token === 'string' &&
@@ -189,7 +193,7 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, op
       }
 
       if (payload !== undefined && payload !== null && token !== undefined && token !== null) {
-        if (!(await validateToken(token, payload))) {
+        if (!(await validateToken(request, token, payload))) {
           throw new UnauthorizedError('Invalid token payload');
         }
 

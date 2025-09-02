@@ -178,7 +178,7 @@ describe('RedisCacheService', () => {
         // Mock implementation to suppress console output
       });
 
-      await expect(service.get(key)).rejects.toThrow('Redis GET failed');
+      await expect(service.get(key)).rejects.toThrow('Failed to get key test-key from Redis');
       expect(consoleSpy).toHaveBeenCalledWith('Redis GET error:', expect.any(Error));
 
       consoleSpy.mockRestore();
@@ -228,7 +228,7 @@ describe('RedisCacheService', () => {
         // Mock implementation to suppress console output
       });
 
-      await expect(service.set(key, value)).rejects.toThrow('Redis SET failed');
+      await expect(service.set(key, value)).rejects.toThrow('Failed to set key test-key in Redis');
       expect(consoleSpy).toHaveBeenCalledWith('Redis SET error:', expect.any(Error));
 
       consoleSpy.mockRestore();
@@ -264,7 +264,7 @@ describe('RedisCacheService', () => {
         // Mock implementation to suppress console output
       });
 
-      await expect(service.del(key)).rejects.toThrow('Redis DEL failed');
+      await expect(service.del(key)).rejects.toThrow('Failed to delete key test-key from Redis');
       expect(consoleSpy).toHaveBeenCalledWith('Redis DEL error:', expect.any(Error));
 
       consoleSpy.mockRestore();

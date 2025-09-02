@@ -1,6 +1,6 @@
 // Import necessary modules and types
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { type AppTokenPayloadDTO, errorHandlerPlugin } from '@intterra/http';
+import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -11,13 +11,13 @@ import externalAuthRoutes from './routes/external-auth';
 import locationRoutes from './routes/location';
 import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
-import { CacheError, UnauthorizedError } from '@intterra/errors';
+import { validateToken } from './validate-token';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
-    logger: true, // Enable logging for debugging and monitoring
+    logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   // Create dependency injection container
@@ -25,12 +25,12 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Decorate Fastify instance with DI container (makes it available globally)
   fastify.decorate('diContainer', {
-    getter: () => diContainer, // Provides access to the DI container globally
+    getter: () => diContainer,
   });
 
   // Decorate request with DI container (makes it available per request)
   fastify.decorateRequest('diContainer', {
-    getter: () => diContainer, // Provides access to the DI container per request
+    getter: () => diContainer,
   });
 
   // Set custom error handler plugin for handling errors
@@ -62,57 +62,7 @@ export async function buildServer(): Promise<FastifyInstance> {
         request.url === '/robots.txt'
       );
     },
-    validateToken: async (token: string, payload: AppTokenPayloadDTO) => {
-      const { userService } = diContainer;
-
-      // reject completely missing or blank tokens
-      if (!token || token.trim() === '') {
-        throw new UnauthorizedError('Missing access token');
-      }
-
-      // verify the token is still active
-      try {
-        if (!(await userService.isTokenStillActive(token))) {
-          throw new UnauthorizedError('Access token is not valid or has been revoked');
-        }
-      } catch (err) {
-        if (err instanceof CacheError) {
-          // If Redis is completely unavailable, we allow the JWT-verified request to proceed
-          // This prevents Redis outages from completely blocking authentication
-        }
-        if (err instanceof UnauthorizedError) {
-          throw err; // Re-throw our custom errors
-        }
-      }
-
-      // verify the payload has a valid userId
-      if (!payload.userId) {
-        throw new UnauthorizedError('Invalid token payload missing userId');
-      }
-
-      // verify tenantId presence (multi-tenant guard)
-      if (!payload.tenantId) {
-        throw new UnauthorizedError('Invalid token payload missing tenantId');
-      }
-
-      // verify the payload has a valid userId
-      if (!payload.userId) {
-        throw new UnauthorizedError('Invalid token payload missing userId');
-      }
-
-      // verify tenantId presence (multi-tenant guard)
-      if (!payload.tenantId) {
-        throw new UnauthorizedError('Invalid token payload missing tenantId');
-      }
-
-      // light UUID sanity check (no external deps)
-      const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      if (!uuidLike.test(payload.userId)) {
-        throw new UnauthorizedError('Invalid token payload userId format');
-      }
-
-      return true;
-    },
+    validateToken: validateToken,
   });
 
   // Apply authorization middleware

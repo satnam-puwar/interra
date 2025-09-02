@@ -125,7 +125,6 @@ export class RedisCacheService implements CacheService {
       }
     } catch (error) {
       console.error('Redis disconnect error:', error);
-      throw new CacheError(`Failed to disconnect from Redis`);
     }
   }
 
