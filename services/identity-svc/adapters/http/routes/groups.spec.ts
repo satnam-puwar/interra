@@ -99,10 +99,13 @@ describe('group routes', () => {
       tenantService: {} as any,
       userService: {} as any,
       groupService: mockGroupService,
+      entraAuthRepo: {} as any,
+      entraUserService: {} as any,
       roleService: {} as any, // Mock role service if needed,
       authorizationService: mockAuthorizationService,
       authorizationManagementService: {} as any,
       moduleService: {} as any,
+      staffService: {} as any,
     };
 
     // Mock getAuthenticatedUser function

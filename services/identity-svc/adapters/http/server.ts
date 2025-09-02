@@ -10,6 +10,7 @@ import { createIdentityServiceContainer } from '../../di';
 import groupRoutes from './routes/groups';
 import healthRoutes from './routes/health';
 import oauth2Routes from './routes/oauth2';
+import staffRoutes from './routes/staff';
 import roleRoutes from './routes/roles';
 import intterraTenantRoutes from './routes/tenants';
 import userRoutes from './routes/users';
@@ -103,6 +104,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });
   fastify.register(userRoutes, { prefix: '/users' });
   fastify.register(groupRoutes, { prefix: '/groups' });
+  fastify.register(staffRoutes, { prefix: '/staff' });
   fastify.register(roleRoutes, { prefix: '/roles' });
   fastify.register(moduleRoutes, { prefix: '/modules' });
 

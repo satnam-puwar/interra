@@ -1,11 +1,14 @@
 import type { ModuleAttributes } from '@domain/entities/module';
 import { Module } from '@domain/entities/module';
 import type {
+  IEntraRepository,
+  IEntraService,
   IGroupService,
   IModuleService,
   IOauth2Repository,
   IOauth2Service,
   IRoleService,
+  IStaffService,
   ITenantService,
   IUserService,
 } from '@domain/interfaces';
@@ -98,6 +101,7 @@ function buildFastifyWithModuleService(
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -109,7 +113,15 @@ function buildFastifyWithModuleService(
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
   };
-
+  const mockEntraRepository: MockedObject<IEntraRepository> = {
+    checkUserByEmail: vi.fn(),
+  };
+  const mockEntraUserService: MockedObject<IEntraService> = {
+    checkUserExists: vi.fn(),
+  };
+  const mockStaffService: MockedObject<IStaffService> = {
+    createStaff: vi.fn(),
+  };
   const diContainer: IdentityServiceDIContainer = {
     moduleService,
     userService: mockUserService,
@@ -118,6 +130,9 @@ function buildFastifyWithModuleService(
     externalAuthRepo: mockExternalAuthRepo,
     groupService: mockGroupService,
     roleService: mockRoleService,
+    entraAuthRepo: mockEntraRepository,
+    entraUserService: mockEntraUserService,
+    staffService: mockStaffService,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
   };

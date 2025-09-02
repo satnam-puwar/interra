@@ -54,4 +54,5 @@ export interface IOauth2Repository {
   exchangeCodeForTokens(code: any): Promise<ExchangeCodeResponse>;
   decodeIdToken(idToken: any): Promise<AuthUserData>;
   createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
+  createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
 }

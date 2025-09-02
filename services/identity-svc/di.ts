@@ -7,6 +7,7 @@ import type {
   IGroupService,
   IRoleService,
   IModuleService,
+  IStaffService,
 } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -39,11 +40,18 @@ import {
 } from '@intterra/authz';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 
+// Entra imports
+import type { IEntraService, IEntraRepository } from '@domain/interfaces';
+import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
+import { EntraUserService } from '@app/services/entra';
+import { StaffService } from '@app/services/staff';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
   externalUserService: IOauth2Service;
   externalAuthRepo: IOauth2Repository;
+  entraUserService: IEntraService;
+  entraAuthRepo: IEntraRepository;
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
@@ -51,6 +59,7 @@ export interface IdentityServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
+  staffService: IStaffService;
 }
 
 // Create and configure the DI container
@@ -119,17 +128,25 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
+
+  // Entra auth (new)
+  const entraAuthRepository = new EntraRepository();
+  const entraUserService = new EntraUserService(entraAuthRepository);
+
+  // Other services
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const groupService = new GroupService(authorizationService, groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
-
+  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
     externalUserService,
     externalAuthRepo: externalAuthRepository,
+    entraUserService,
+    entraAuthRepo: entraAuthRepository,
     tenantService,
     userService,
     groupService,
@@ -137,5 +154,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationService,
     authorizationManagementService,
     moduleService,
+    staffService,
   };
 }

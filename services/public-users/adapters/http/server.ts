@@ -11,7 +11,7 @@ import externalAuthRoutes from './routes/external-auth';
 import locationRoutes from './routes/location';
 import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
-import { UnauthorizedError } from '@intterra/errors';
+import { CacheError, UnauthorizedError } from '@intterra/errors';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -54,9 +54,13 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {
-    // Skip auth for docs routes
+    // Skip auth for docs routes and static assets
     ignoreRoute: (request: FastifyRequest) => {
-      return request.url.startsWith('/docs');
+      return (
+        request.url.startsWith('/docs') ||
+        request.url === '/.favicon.ico' ||
+        request.url === '/robots.txt'
+      );
     },
     validateToken: async (token: string, payload: AppTokenPayloadDTO) => {
       const { userService } = diContainer;
@@ -67,8 +71,28 @@ export async function buildServer(): Promise<FastifyInstance> {
       }
 
       // verify the token is still active
-      if (!(await userService.isTokenStillActive(token))) {
-        throw new UnauthorizedError('Access token is not valid or has been revoked');
+      try {
+        if (!(await userService.isTokenStillActive(token))) {
+          throw new UnauthorizedError('Access token is not valid or has been revoked');
+        }
+      } catch (err) {
+        if (err instanceof CacheError) {
+          // If Redis is completely unavailable, we allow the JWT-verified request to proceed
+          // This prevents Redis outages from completely blocking authentication
+        }
+        if (err instanceof UnauthorizedError) {
+          throw err; // Re-throw our custom errors
+        }
+      }
+
+      // verify the payload has a valid userId
+      if (!payload.userId) {
+        throw new UnauthorizedError('Invalid token payload missing userId');
+      }
+
+      // verify tenantId presence (multi-tenant guard)
+      if (!payload.tenantId) {
+        throw new UnauthorizedError('Invalid token payload missing tenantId');
       }
 
       // verify the payload has a valid userId
