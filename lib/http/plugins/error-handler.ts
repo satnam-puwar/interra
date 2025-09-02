@@ -13,7 +13,7 @@ interface ErrorResponse {
   statusCode: number;
   error: string;
   message: string;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
 }
 
 /**

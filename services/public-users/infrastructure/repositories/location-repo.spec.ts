@@ -8,43 +8,51 @@ import { Location } from '@domain/entities/location';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 
-// Helper to build a Location domain entity
-function buildLocation(overrides: Partial<Parameters<typeof Location.create>[0]> = {}): Location {
-  const userId = overrides.userId ?? new UUID();
-  return Location.create(
-    {
-      userId,
-      name: overrides.name ?? 'Place',
-      address: overrides.address ?? '123 Main',
-      latitude: overrides.latitude ?? 10,
-      longitude: overrides.longitude ?? 20,
-      radiusMiles: overrides.radiusMiles ?? 1,
-      isPrimary: overrides.isPrimary ?? false,
-    },
-    userId,
-  );
+function buildLocation(
+  overrides: Partial<{
+    userId: UUID;
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    radiusMiles: number;
+    isPrimary: boolean;
+  }> = {},
+): Location {
+  const base = {
+    userId: overrides.userId ?? new UUID(),
+    name: overrides.name ?? 'Home',
+    address: overrides.address ?? '123 Test St',
+    latitude: overrides.latitude ?? 37.7749,
+    longitude: overrides.longitude ?? -122.4194,
+    radiusMiles: overrides.radiusMiles ?? 10,
+    isPrimary: overrides.isPrimary ?? false,
+  } as const;
+  return Location.create(base);
 }
 
-// Helper to ensure a user exists (FK for location.user_id)
-async function ensureUser(db: Kysely<PublicUsersDB>, userId: UUID): Promise<void> {
-  // Minimal required columns for users table
+async function insertUser(
+  db: Kysely<PublicUsersDB>,
+  opts: Partial<{ id: UUID; email: string }> = {},
+): Promise<UUID> {
+  const id = opts.id ?? new UUID();
+  const email = opts.email ?? `loc-user-${new UUID().attributes.value}@example.com`;
   await db
     .insertInto('public_users.users')
     .values({
-      id: userId.attributes.value,
-      // These columns map via CamelCasePlugin to snake_case in the DB
-      email: `${userId.attributes.value}@test.local`,
-      password: 'x',
-      firstName: 'Test',
+      id: id.attributes.value,
+      email,
+      password: 'password123',
+      firstName: 'Loc',
       lastName: 'User',
-      createdBy: userId.attributes.value,
-      updatedBy: userId.attributes.value,
+      isActive: true,
       lastLoginAt: null,
-    })
+    } as any)
     .execute();
+  return id;
 }
 
-describe('LocationRepository', async () => {
+describe('LocationRepository (public-users)', async () => {
   let db: Kysely<PublicUsersDB>;
   let repo: LocationRepository;
   const snapshot = await setupDatabaseSnapshot();
@@ -61,124 +69,109 @@ describe('LocationRepository', async () => {
   beforeEach(async () => {
     await pgContainer.restoreSnapshot();
     db = new Kysely<PublicUsersDB>({
-      dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
-      }),
+      dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
       plugins: [new CamelCasePlugin()],
     });
     repo = new LocationRepository(db);
   });
 
-  describe('save (insert)', () => {
-    it('persists a new location', async () => {
-      const userId = new UUID();
-      await ensureUser(db, userId);
-      const loc = buildLocation({ userId });
-      const saved = await repo.save(loc);
-      expect(saved).toBeInstanceOf(Location);
-      expect(saved.id.attributes.value).toBe(loc.id.attributes.value);
-      // Fetch raw row to validate
-      const row = await db
-        .selectFrom('public_users.location')
-        .selectAll()
-        .where('id', '=', loc.id.attributes.value)
-        .executeTakeFirst();
-      expect(row).toBeDefined();
-      expect(row?.name).toBe(loc.attributes.name);
-    });
+  it('saves a new location and retrieves by id and user id', async () => {
+    const userId = await insertUser(db);
+    const loc = buildLocation({ userId });
+    const saved = await repo.save(loc);
+    expect(saved).toBeInstanceOf(Location);
 
-    it('sets only one primary when inserting a new primary', async () => {
-      const userId = new UUID();
-      await ensureUser(db, userId);
-      const first = buildLocation({ userId, name: 'Home', isPrimary: true });
-      const second = buildLocation({ userId, name: 'Office', isPrimary: true });
+    const byId = await repo.getById(saved.id);
+    expect(byId).not.toBeNull();
+    expect(byId?.attributes.name).toBe(loc.attributes.name);
 
-      const saved1 = await repo.save(first);
-      expect(saved1.attributes.isPrimary).toBe(true);
-
-      const saved2 = await repo.save(second);
-      expect(saved2.attributes.isPrimary).toBe(true);
-
-      // Reload first from DB to ensure primary unset
-      const reloadedFirst = await repo.getById(first.id);
-      expect(reloadedFirst?.attributes.isPrimary).toBe(false);
-    });
+    const byUser = await repo.getByUserId(saved.attributes.userId);
+    expect(byUser.length).toBe(1);
+    expect(byUser[0].id.attributes.value).toBe(saved.id.attributes.value);
   });
 
-  describe('save (update)', () => {
-    it('updates existing location fields', async () => {
-      const userId = new UUID();
-      await ensureUser(db, userId);
-      const loc = buildLocation({ userId, name: 'Old' });
-      await repo.save(loc);
+  it('updates an existing location (name & geometry)', async () => {
+    const userId = await insertUser(db);
+    const loc = await repo.save(buildLocation({ userId, name: 'Original', address: 'Addr1' }));
 
-      // Mutate domain entity
-      (loc as any).attributes.name = 'New';
-      (loc as any).attributes.address = '456 Ave';
-      (loc as any).attributes.latitude = 45;
-      (loc as any).attributes.longitude = 90;
-      (loc as any).attributes.radiusMiles = 10;
-      (loc as any).attributes.isPrimary = true; // also triggers primary reset logic
-
-      const updated = await repo.save(loc);
-      expect(updated.attributes).toMatchObject({
-        name: 'New',
-        address: '456 Ave',
-        latitude: 45,
-        longitude: 90,
-        radiusMiles: 10,
-        isPrimary: true,
-      });
+    loc.updateName('Updated Name');
+    loc.updateLocationGeometry({
+      latitude: 40.0,
+      longitude: -70.0,
+      radiusMiles: 25,
+      address: 'Addr2',
     });
+    const updated = await repo.save(loc);
+
+    expect(updated.attributes.name).toBe('Updated Name');
+    expect(updated.attributes.latitude).toBe(40.0);
+    expect(updated.attributes.longitude).toBe(-70.0);
+    expect(updated.attributes.radiusMiles).toBe(25);
+    expect(updated.attributes.address).toBe('Addr2');
+
+    const reloaded = await repo.getById(updated.id);
+    expect(reloaded?.attributes.name).toBe('Updated Name');
   });
 
-  describe('getById', () => {
-    it('returns location when found', async () => {
-      const userId = new UUID();
-      await ensureUser(db, userId);
-      const loc = buildLocation({ userId });
-      await repo.save(loc);
-      const found = await repo.getById(loc.id);
-      expect(found).not.toBeNull();
-      expect(found?.attributes.name).toBe(loc.attributes.name);
-    });
+  it('enforces single primary location per user when creating a new primary', async () => {
+    const userId = await insertUser(db);
+    const primary1 = await repo.save(buildLocation({ userId, isPrimary: true, name: 'Primary1' }));
+    expect(primary1.attributes.isPrimary).toBe(true);
 
-    it('returns null when missing', async () => {
-      const missing = await repo.getById(new UUID());
-      expect(missing).toBeNull();
-    });
+    const primary2 = await repo.save(buildLocation({ userId, isPrimary: true, name: 'Primary2' }));
+    expect(primary2.attributes.isPrimary).toBe(true);
+
+    const reloaded1 = await repo.getById(primary1.id);
+    const reloaded2 = await repo.getById(primary2.id);
+    expect(reloaded1?.attributes.isPrimary).toBe(false);
+    expect(reloaded2?.attributes.isPrimary).toBe(true);
+
+    const all = await repo.getByUserId(userId);
+    const primaryCount = all.filter(l => l.attributes.isPrimary).length;
+    expect(primaryCount).toBe(1);
   });
 
-  describe('getByUserId', () => {
-    it('returns all locations for a user', async () => {
-      const userId = new UUID();
-      await ensureUser(db, userId);
-      await repo.save(buildLocation({ userId, name: 'One' }));
-      await repo.save(buildLocation({ userId, name: 'Two' }));
-      const list = await repo.getByUserId(userId);
-      expect(list.map(l => l.attributes.name).sort()).toEqual(['One', 'Two']);
-    });
+  it('enforces single primary when updating an existing location to primary', async () => {
+    const userId = await insertUser(db);
+    const loc1 = await repo.save(buildLocation({ userId, isPrimary: false, name: 'L1' }));
+    const loc2 = await repo.save(buildLocation({ userId, isPrimary: false, name: 'L2' }));
 
-    it('returns empty array when none exist', async () => {
-      const list = await repo.getByUserId(new UUID());
-      expect(list).toEqual([]);
-    });
+    loc2.updatePrimaryStatus(true);
+    const updated2 = await repo.save(loc2);
+    expect(updated2.attributes.isPrimary).toBe(true);
+
+    const reloaded1 = await repo.getById(loc1.id);
+    const reloaded2 = await repo.getById(loc2.id);
+    expect(reloaded1?.attributes.isPrimary).toBe(false);
+    expect(reloaded2?.attributes.isPrimary).toBe(true);
   });
 
-  describe('delete', () => {
-    it('deletes existing location', async () => {
-      const userId = new UUID();
-      await ensureUser(db, userId);
-      const loc = buildLocation({ userId });
-      await repo.save(loc);
-      const result = await repo.delete(loc.id);
-      expect(result).toBe(true);
-      const reloaded = await repo.getById(loc.id);
-      expect(reloaded).toBeNull();
-    });
+  it('getByUserId returns all locations for a user', async () => {
+    const userId = await insertUser(db);
+    await repo.save(buildLocation({ userId, name: 'A' }));
+    await repo.save(buildLocation({ userId, name: 'B' }));
+    await repo.save(buildLocation({ userId, name: 'C' }));
 
-    it('throws NotFoundError when deleting missing id', async () => {
-      await expect(repo.delete(new UUID())).rejects.toBeInstanceOf(NotFoundError);
-    });
+    const all = await repo.getByUserId(userId);
+    const names = all.map(l => l.attributes.name).sort();
+    expect(names).toEqual(['A', 'B', 'C']);
+  });
+
+  it('delete removes a location', async () => {
+    const userId = await insertUser(db);
+    const loc = await repo.save(buildLocation({ userId }));
+    const before = await repo.getById(loc.id);
+    expect(before).not.toBeNull();
+
+    const result = await repo.delete(loc.id);
+    expect(result).toBe(true);
+
+    const after = await repo.getById(loc.id);
+    expect(after).toBeNull();
+  });
+
+  it('delete throws NotFoundError for non-existent id', async () => {
+    const id = new UUID();
+    await expect(repo.delete(id)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

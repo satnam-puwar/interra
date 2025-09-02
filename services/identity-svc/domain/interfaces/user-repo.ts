@@ -34,7 +34,7 @@ export interface UserListPaginations {
 }
 
 export interface UserListQueryData {
-  tenantId: string;
+  tenantId: UUID;
   filters?: UserListFilter;
   sort?: UserListSorts;
   pagination?: UserListPaginations;

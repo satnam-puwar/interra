@@ -1,7 +1,6 @@
-import type { ColumnType, Generated } from 'kysely';
+import type { EntityTable } from './entity-table';
 
-export interface LocationTable {
-  id: Generated<string>;
+export interface LocationTable extends EntityTable {
   userId: string;
   name: string;
   address: string;
@@ -9,6 +8,4 @@ export interface LocationTable {
   longitude: number;
   radiusMiles: number;
   isPrimary: boolean;
-  created_at: ColumnType<Date, string | undefined, never>;
-  updated_at: ColumnType<Date, string | undefined, string>;
 }

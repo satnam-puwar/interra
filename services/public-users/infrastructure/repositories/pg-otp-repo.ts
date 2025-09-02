@@ -1,54 +1,22 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
 import type { OtpRepository } from '../../domain/interfaces';
 import { Otp } from '../../domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
-function reconstructOtp(otpData: any): Otp {
-  // Ensure all required values are properly defined
-  if (otpData == null || typeof otpData !== 'object') {
-    throw new Error('Invalid OTP data received from database');
-  }
-
-  // Handle both camelCase and snake_case field names (depending on what the database/ORM returns)
-  const otpCode = otpData.otpCode ?? otpData.otp_code;
-  const isUsed = otpData.isUsed !== undefined ? otpData.isUsed : otpData.is_used;
-  const expiresAt = otpData.expiresAt ?? otpData.expires_at;
-  const createdAt = otpData.createdAt ?? otpData.created_at;
-  const updatedAt = otpData.updatedAt ?? otpData.updated_at;
-
-  // Validate required fields
-  if (otpCode == null) {
-    throw new Error(`Missing otpCode/otp_code in database result`);
-  }
-
-  if (isUsed === undefined || isUsed === null) {
-    throw new Error(`Missing isUsed/is_used in database result`);
-  }
-  if (expiresAt == null) {
-    throw new Error(`Missing expiresAt/expires_at in database result`);
-  }
-
+function reconstructOtp(otpData: Selectable<PublicUsersDB['public_users.otps']>): Otp {
   return new Otp(
     {
       email: otpData.email,
-      otpCode,
-      expiresAt: new Date(expiresAt),
-      isUsed,
+      otpCode: otpData.otpCode,
+      expiresAt: new Date(otpData.expiresAt),
+      isUsed: otpData.isUsed,
     },
     {
       id: new UUID(otpData.id),
-      createdAt: new Date(createdAt ?? new Date()),
-      updatedAt: new Date(updatedAt ?? new Date()),
-      createdBy: new UUID(otpData.created_by ?? otpData.createdBy ?? otpData.id),
-      updatedBy: new UUID(
-        otpData.updated_by ??
-          otpData.updatedBy ??
-          otpData.created_by ??
-          otpData.createdBy ??
-          otpData.id,
-      ),
+      createdAt: new Date(otpData.createdAt ?? new Date()),
+      updatedAt: new Date(otpData.updatedAt ?? new Date()),
     },
   );
 }
@@ -71,10 +39,10 @@ export class PgOtpRepository implements OtpRepository {
         .updateTable('public_users.otps')
         .set({
           email: otp.attributes.email,
-          otp_code: otp.attributes.otpCode,
-          expires_at: otp.attributes.expiresAt.toISOString(),
-          is_used: otp.attributes.isUsed,
-          updated_at: new Date().toISOString(),
+          otpCode: otp.attributes.otpCode,
+          expiresAt: otp.attributes.expiresAt.toISOString(),
+          isUsed: otp.attributes.isUsed,
+          updatedAt: new Date(),
         })
         .where('id', '=', otp.id.attributes.value)
         .returningAll()
@@ -88,9 +56,9 @@ export class PgOtpRepository implements OtpRepository {
         .values({
           id: otp.id.attributes.value,
           email: otp.attributes.email,
-          otp_code: otp.attributes.otpCode,
-          expires_at: otp.attributes.expiresAt.toISOString(),
-          is_used: otp.attributes.isUsed,
+          otpCode: otp.attributes.otpCode,
+          expiresAt: otp.attributes.expiresAt.toISOString(),
+          isUsed: otp.attributes.isUsed,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -104,10 +72,10 @@ export class PgOtpRepository implements OtpRepository {
       .selectFrom('public_users.otps')
       .selectAll()
       .where('email', '=', email)
-      .where('otp_code', '=', otpCode)
-      .where('is_used', '=', false)
-      .where('expires_at', '>', new Date()) // Use Date object for comparisons
-      .orderBy('created_at', 'desc')
+      .where('otpCode', '=', otpCode)
+      .where('isUsed', '=', false)
+      .where('expiresAt', '>', new Date()) // Use Date object for comparisons
+      .orderBy('createdAt', 'desc')
       .executeTakeFirst();
 
     return result ? reconstructOtp(result) : null;
@@ -118,9 +86,9 @@ export class PgOtpRepository implements OtpRepository {
       .selectFrom('public_users.otps')
       .selectAll()
       .where('email', '=', email)
-      .where('is_used', '=', false)
-      .where('expires_at', '>', new Date())
-      .orderBy('created_at', 'desc')
+      .where('isUsed', '=', false)
+      .where('expiresAt', '>', new Date())
+      .orderBy('createdAt', 'desc')
       .execute();
 
     return results.map(result => reconstructOtp(result));
@@ -147,11 +115,11 @@ export class PgOtpRepository implements OtpRepository {
     // helpers that may not be present on the typed query builder.
     const updated = await this.db
       .updateTable('public_users.otps')
-      .set({ is_used: true, updated_at: new Date().toISOString() })
+      .set({ isUsed: true, updatedAt: new Date() })
       .where('email', '=', email)
-      .where('otp_code', '=', otpCode)
-      .where('is_used', '=', false)
-      .where('expires_at', '>', new Date())
+      .where('otpCode', '=', otpCode)
+      .where('isUsed', '=', false)
+      .where('expiresAt', '>', new Date())
       .returningAll()
       .executeTakeFirst();
 

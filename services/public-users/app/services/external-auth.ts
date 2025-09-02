@@ -9,7 +9,6 @@ import type {
 import { User } from '@domain/entities';
 import { ValidationError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
-import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthService implements IExternalAuthService {
   constructor(
@@ -89,18 +88,15 @@ export class ExternalAuthService implements IExternalAuthService {
     if (!user) {
       // 3. If user does not exist, create a new user account
       user = await this.userRepo.save(
-        User.create(
-          {
-            providerId: providerId,
-            password: '', // TODO: do we even need this? Thought we were going passwordless
-            email,
-            firstName,
-            lastName,
-            lastLoginAt: new Date(),
-            picture,
-          },
-          new UUID(),
-        ),
+        User.create({
+          providerId: providerId,
+          password: '', // TODO: do we even need this? Thought we were going passwordless
+          email,
+          firstName,
+          lastName,
+          lastLoginAt: new Date(),
+          picture,
+        }),
       );
       /**
        * TODO: Replace this with an actual createdBy uuid

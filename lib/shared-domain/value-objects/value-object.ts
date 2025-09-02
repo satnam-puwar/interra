@@ -1,6 +1,4 @@
-interface ValueObjectAttributes {
-  [index: string]: any;
-}
+export type ValueObjectAttributes = Record<string, unknown>;
 
 export abstract class ValueObject<T extends ValueObjectAttributes> {
   public readonly attributes: T;

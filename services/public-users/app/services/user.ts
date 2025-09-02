@@ -71,23 +71,16 @@ export class UserService implements IUserService {
       });
       const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
 
-      // Create the user entity using domain factory with validation
-      // For now, use a placeholder UUID for createdBy - this should come from auth context
-      const systemUserId = new UUID('00000000-0000-0000-0000-000000000000');
-
-      const user = User.create(
-        {
-          providerId: 'email', // Default provider for email-based registration
-          password: hashedPassword,
-          email: payload.email.toLowerCase(),
-          firstName: '', // Will be filled during profile completion
-          lastName: '', // Will be filled during profile completion
-          isActive: true,
-          lastLoginAt: null,
-          picture: null,
-        },
-        systemUserId,
-      );
+      const user = User.create({
+        providerId: 'email', // Default provider for email-based registration
+        password: hashedPassword,
+        email: payload.email.toLowerCase(),
+        firstName: '', // Will be filled during profile completion
+        lastName: '', // Will be filled during profile completion
+        isActive: true,
+        lastLoginAt: null,
+        picture: null,
+      });
 
       // Save the user using the repository's unified save method (DDD pattern)
       const newUser = await this.userRepo.save(user);
@@ -164,7 +157,7 @@ export class UserService implements IUserService {
     if (payload.firstName !== undefined) updateData.firstName = payload.firstName;
     if (payload.lastName !== undefined) updateData.lastName = payload.lastName;
 
-    user.updateProfile(updateData, userId);
+    user.updateProfile(updateData);
 
     const saved = await this.userRepo.save(user);
     return saved;
@@ -235,19 +228,17 @@ export class UserService implements IUserService {
     }
 
     user.attributes.email = normalized;
-    user.updatedBy = userId;
     user.updatedAt = new Date();
 
     await this.userRepo.save(user);
   }
 
   async confirmEmailChangeWithToken(token: string): Promise<User> {
-    let decoded: any;
+    let decoded: { userId: string; newEmail: string };
     try {
-      decoded = jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }) as {
-        userId: string;
-        newEmail: string;
-      };
+      decoded = jwt.verify(token, this.jwtSecret, {
+        algorithms: ['HS256'],
+      }) as unknown as { userId: string; newEmail: string };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new ValidationError(`Invalid or expired token: ${msg}`);
@@ -266,7 +257,6 @@ export class UserService implements IUserService {
     if (!user) throw new NotFoundError('User not found');
 
     user.attributes.email = newEmail;
-    user.updatedBy = userId;
     user.updatedAt = new Date();
 
     const saved = await this.userRepo.save(user);
