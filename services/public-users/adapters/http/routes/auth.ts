@@ -106,7 +106,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/signup/otp/resend',
     {
-      config: { skipAuth: true },
+      config: { auth: { allowAnonymous: true } },
       schema: {
         body: Type.Object({
           email: Type.String({ format: 'email' }),
