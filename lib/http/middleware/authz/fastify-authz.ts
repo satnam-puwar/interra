@@ -48,11 +48,6 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
     authorizationCheckLevel = 'coarse',
   } = opts;
 
-  if (authorizationService === undefined || authorizationService === null) {
-    done(new ConfigurationError('authorizationService must be provided to fastify-authz'));
-    return;
-  }
-
   async function checkAuthz(req: FastifyRequest): Promise<void> {
     // grab the principal
     const principal: Principal = await getPrincipal(req);
