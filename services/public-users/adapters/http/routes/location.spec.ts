@@ -65,6 +65,8 @@ describe('location routes', () => {
       locationService,
       registerUserUseCase: {} as any,
       cacheService: { disconnect: vi.fn() } as any,
+      notificationSettingsService: {} as any,
+      pushNotificationDeviceService: {} as any,
     };
     fastify.decorate('diContainer', diContainer as any);
     fastify.decorateRequest('diContainer', { getter: () => diContainer } as any);

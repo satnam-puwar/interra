@@ -8,7 +8,6 @@ import { errorHandlerPlugin } from '@intterra/http';
 import externalAuthRoutes from './routes/external-auth';
 import policiesRoutes from './routes/policies';
 import notificationRoutes from './routes/notification-settings';
-import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
 import locationRoutes from './routes/location';
 import { publicAuthMiddleware } from '@intterra/http/middleware/public-auth-middleware';
 import userRoutes from './routes/user';
