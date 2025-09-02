@@ -5,7 +5,6 @@ import type {
   IOauth2Repository,
   IUserService,
   IGroupService,
-  IEmailService,
   IRoleService,
   IModuleService,
   IStaffService,
@@ -34,7 +33,6 @@ import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import type { IEntraService, IEntraRepository } from '@domain/interfaces';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
-import { EmailService } from '@infrastructure/email/email';
 import { StaffService } from '@app/services/staff';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -46,7 +44,6 @@ export interface IdentityServiceDIContainer {
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
-  emailService: IEmailService;
   roleService: IRoleService;
   moduleService: IModuleService;
   staffService: IStaffService;
@@ -100,19 +97,12 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
 
-  const emailService = new EmailService();
   // Entra auth (new)
   const entraAuthRepository = new EntraRepository();
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(
-    userRepo,
-    roleRepo,
-    groupRepo,
-    emailService,
-    externalAuthRepository,
-  );
+  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const groupService = new GroupService(groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
@@ -128,7 +118,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     tenantService,
     userService,
     groupService,
-    emailService,
     roleService,
     moduleService,
     staffService,

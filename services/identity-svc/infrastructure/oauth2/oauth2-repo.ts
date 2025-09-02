@@ -10,12 +10,16 @@ import type {
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
   private readonly config: ExternalauthConfig;
 
   constructor() {
     this.config = getExternalauthConfig();
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new UnauthorizedError('API key is not configured or is invalid');
+    }
   }
 
   async getAuthUrl(state: any): Promise<AuthUrlResponse> {
@@ -88,9 +92,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   async createAuthExternalUser(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
-    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
-    }
     try {
       const userData = {
         user: {
@@ -110,7 +111,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
-          Authorization: this.config.apiKey,
+          Authorization: this.config.apiKey!,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(userData),
@@ -126,8 +127,57 @@ export class ExternalAuthRepository implements IOauth2Repository {
         authId: data.user.id,
         email: payload.email,
       };
-    } catch {
+    } catch (error) {
+      console.error('Error creating external auth user:', error);
       throw new UnauthorizedError('Failed to create external auth user');
+    }
+  }
+
+  async updateAuthExternalUserEmail(authId: UUID, email: string): Promise<void> {
+    try {
+      const userData = {
+        user: {
+          email: email,
+        },
+      };
+      const response = await fetch(`${this.config.baseUrl}/api/user/${authId.attributes.value}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: this.config.apiKey!,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(userData),
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return Promise.resolve();
+    } catch {
+      throw new UnauthorizedError('Failed to update external auth user email');
+    }
+  }
+
+  async deleteAuthExternalUser(authId: UUID): Promise<void> {
+    try {
+      const response = await fetch(
+        `${this.config.baseUrl}/api/user/${authId.attributes.value}?hardDelete=true`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: this.config.apiKey!,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return Promise.resolve();
+    } catch {
+      throw new UnauthorizedError('Failed to delete external auth user');
     }
   }
 

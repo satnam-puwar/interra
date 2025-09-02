@@ -8,7 +8,6 @@ import type {
   IOauth2Service,
   IOauth2Repository,
   ITenantService,
-  IEmailService,
   IEntraRepository,
   IGroupService,
   IRoleService,
@@ -66,6 +65,8 @@ function buildFastifyWithUserService(
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -82,10 +83,6 @@ function buildFastifyWithUserService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
-  };
-  const mockEmailService: MockedObject<IEmailService> = {
-    sendEmail: vi.fn(),
-    getTemplateString: vi.fn(),
   };
 
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
@@ -107,7 +104,6 @@ function buildFastifyWithUserService(
     externalAuthRepo: mockExternalAuthRepo,
     tenantService: mockTenantService,
     groupService: mockGroupService,
-    emailService: mockEmailService,
     entraUserService,
     entraAuthRepo: mockEntraAuthRepo,
     roleService: mockRoleService,
@@ -121,7 +117,6 @@ function buildFastifyWithUserService(
       externalAuthRepo: mockExternalAuthRepo,
       tenantService: mockTenantService,
       groupService: mockGroupService,
-      emailService: mockEmailService,
       entraUserService,
       entraAuthRepo: mockEntraAuthRepo,
       roleService: mockRoleService,
@@ -151,6 +146,7 @@ describe('staff routes', () => {
       updateUser: vi.fn(),
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
+      deleteUser: vi.fn(),
     };
     entraUserService = {
       checkUserExists: vi.fn(),

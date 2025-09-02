@@ -19,11 +19,75 @@ declare module 'fastify' {
 
 const jwtSecret = process.env['JWT-SECRET'];
 
-// 🔹 Create Redis client (singleton)
-const redisClient = createClient({
-  url: process.env['REDIS-URL'] ?? 'redis://localhost:6379',
-});
-redisClient.connect().catch(console.error);
+// 🔹 Create Redis client (singleton) with proper error handling
+class RedisManager {
+  private static instance: RedisManager;
+  private readonly client: any;
+  private isConnecting = false;
+
+  private constructor() {
+    this.client = createClient({
+      url: process.env['REDIS-URL'] ?? 'redis://localhost:6379',
+      socket: {
+        connectTimeout: 5000,
+      },
+    });
+
+    // Handle Redis errors without crashing
+    this.client.on('error', (err: Error) => {
+      console.error('Redis Client Error:', err.message);
+      // Reset connection state on error
+      this.isConnecting = false;
+    });
+
+    this.client.on('connect', () => {
+      console.log('Redis connected successfully');
+    });
+
+    this.client.on('reconnecting', () => {
+      console.log('Redis reconnecting...');
+    });
+
+    this.client.on('end', () => {
+      console.log('Redis connection ended');
+      this.isConnecting = false;
+    });
+  }
+
+  public static getInstance(): RedisManager {
+    RedisManager.instance ??= new RedisManager();
+    return RedisManager.instance;
+  }
+
+  public async getClient(): Promise<any> {
+    if (this.client.isOpen === false && this.isConnecting === false) {
+      this.isConnecting = true;
+      try {
+        await this.client.connect();
+      } catch (error) {
+        console.error('Failed to connect to Redis:', error);
+        this.isConnecting = false;
+        throw error;
+      } finally {
+        this.isConnecting = false;
+      }
+    }
+    return this.client;
+  }
+
+  public async get(key: string): Promise<string | null> {
+    try {
+      const client = await this.getClient();
+      return await client.get(key);
+    } catch (error) {
+      console.error('Redis GET error:', error);
+      // Throw the error so the middleware can handle Redis unavailability
+      throw error;
+    }
+  }
+}
+
+const redisManager = RedisManager.getInstance();
 
 export async function publicAuthMiddleware(
   request: FastifyRequest,
@@ -53,14 +117,26 @@ export async function publicAuthMiddleware(
     if (payload.userId == null || payload.userId === '') {
       throw new UnauthorizedError('Access token is expired or revoked');
     }
-    // 🔹 Then check Redis to ensure token is still valid
+
+    // 🔹 Check Redis with proper error handling
     const redisKey = `accessToken:${token}`;
-    const exists = await redisClient.get(redisKey);
-    if (exists == null || exists == '') {
+    let exists: string | null = null;
+
+    try {
+      exists = await redisManager.get(redisKey);
+    } catch (redisError) {
+      console.error('Redis check failed, allowing request to proceed:', redisError);
+      // If Redis is completely unavailable, we allow the JWT-verified request to proceed
+      // This prevents Redis outages from completely blocking authentication
+      exists = 'fallback'; // Set a truthy value to bypass the null check
+    }
+
+    // If Redis is available and token is not found, reject the request
+    if (exists == null || exists === '') {
       throw new UnauthorizedError('Access token is not valid or has been revoked');
     }
+
     request.userPayload = payload;
-    await Promise.resolve();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       throw new UnauthorizedError('Access token has expired');
@@ -68,8 +144,11 @@ export async function publicAuthMiddleware(
     if (error instanceof jwt.JsonWebTokenError) {
       throw new UnauthorizedError('Invalid access token');
     }
+    if (error instanceof UnauthorizedError) {
+      throw error; // Re-throw our custom errors
+    }
 
-    console.error('OTP JWT verification error:', error);
+    console.error('Auth middleware error:', error);
     throw new UnauthorizedError('Authentication failed');
   }
 }

@@ -13,7 +13,6 @@ import type {
   ITenantService,
   IGroupService,
   IRoleService,
-  IEmailService,
   IEntraRepository,
   IEntraService,
   IStaffService,
@@ -79,6 +78,7 @@ function buildFastifyWithModuleService(
     updateUser: vi.fn(),
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
+    deleteUser: vi.fn(),
   };
   const mockTenantService: MockedObject<ITenantService> = {
     createTenant: vi.fn(),
@@ -99,6 +99,8 @@ function buildFastifyWithModuleService(
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
@@ -110,10 +112,6 @@ function buildFastifyWithModuleService(
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
-  };
-  const mockEmailService: MockedObject<IEmailService> = {
-    sendEmail: vi.fn(),
-    getTemplateString: vi.fn(),
   };
   const mockEntraRepository: MockedObject<IEntraRepository> = {
     checkUserByEmail: vi.fn(),
@@ -132,7 +130,6 @@ function buildFastifyWithModuleService(
     externalAuthRepo: mockExternalAuthRepo,
     groupService: mockGroupService,
     roleService: mockRoleService,
-    emailService: mockEmailService,
     entraAuthRepo: mockEntraRepository,
     entraUserService: mockEntraUserService,
     staffService: mockStaffService,
@@ -146,7 +143,6 @@ function buildFastifyWithModuleService(
       externalAuthRepo: mockExternalAuthRepo,
       groupService: mockGroupService,
       roleService: mockRoleService,
-      emailService: mockEmailService,
       entraAuthRepo: mockEntraRepository,
       entraUserService: mockEntraUserService,
       staffService: mockStaffService,
