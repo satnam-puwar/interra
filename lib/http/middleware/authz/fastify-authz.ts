@@ -3,7 +3,10 @@ import { ForbiddenError, UnauthorizedError } from '@intterra/errors';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { FastifyAuthzPluginOptions, IAuthConfig } from './fastify-authz.types';
-import { mapAppTokenPayloadToPrincipal } from './map-app-token-payload-to-principal';
+import {
+  DEFAULT_PRINCIPAL,
+  mapAppTokenPayloadToPrincipal,
+} from './map-app-token-payload-to-principal';
 
 /**
  * Fastify plugin for authorization (authz) middleware.
@@ -49,14 +52,26 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
   } = opts;
 
   async function checkAuthz(req: FastifyRequest): Promise<void> {
-    // grab the principal
-    const principal: Principal = await getPrincipal(req);
-
-    // capture the principal so it can be used downstream in requests
-    req.principal = principal;
-
     // Retrieve the authorization configuration for the current route
     const config: IAuthConfig | undefined = req?.routeOptions?.config?.auth;
+
+    let principal: Principal | null = null;
+    try {
+      principal = await getPrincipal(req);
+    } catch (err) {
+      // If anonymous allowed, assign anonymous principal and continue
+      if (config?.allowAnonymous === true) {
+        req.log.warn({ error: err }, 'Failed to extract user principal using anonymous principal');
+        principal = DEFAULT_PRINCIPAL;
+      } else {
+        req.log.warn({ error: err }, 'Failed to extract user principal');
+        throw err;
+      }
+    }
+
+    // Always set req.principal before any early return
+    req.principal = principal;
+
     if (!config) {
       return;
     }
@@ -70,9 +85,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
     }
 
     const requirements = config.requires ?? [];
-
     const mode = config.mode ?? 'any';
-
     if (requirements.length === 0) {
       return;
     }

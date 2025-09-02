@@ -108,8 +108,10 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'group:delete',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => {
+                const { id } = (req as { params: { id: string } }).params;
+                return { ...describeResource(req, 'group', SERVICE_NAME), id };
+              },
             },
           ],
         },
@@ -118,6 +120,9 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal } = request;
       const result = await groupService.deleteGroup(new UUID(request.params.id), principal);
+      if (result == null) {
+        throw new NotFoundError(`Group with id ${request.params.id} not found`);
+      }
       return reply.code(200).send(transformGroupToDTO(result));
     },
   );

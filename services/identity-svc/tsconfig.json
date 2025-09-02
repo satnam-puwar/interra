@@ -17,8 +17,8 @@
     }
   },
   "include": [
-    "."
-, "../../scripts/jwt"  ],
+    ".",
+  ],
   "exclude": [
     "dist",
     "node_modules"
