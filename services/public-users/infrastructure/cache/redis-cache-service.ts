@@ -4,39 +4,138 @@ import type { CacheService } from './cache-service';
 
 export class RedisCacheService implements CacheService {
   private readonly client: RedisClientType;
+  private isConnecting = false;
+  private connectionPromise: Promise<void> | null = null;
 
   constructor(redisUrl?: string) {
     this.client = createClient({
       url: redisUrl ?? process.env['REDIS-URL'] ?? 'redis://localhost:6379',
+      socket: {
+        connectTimeout: 10000,
+      },
+    });
+
+    // Handle Redis errors properly
+    this.client.on('error', (err: Error) => {
+      console.error('Redis Cache Service Error:', err.message);
+      // Reset connection state on error
+      this.isConnecting = false;
+      this.connectionPromise = null;
+    });
+
+    this.client.on('connect', () => {
+      console.log('Redis Cache Service connected successfully');
+    });
+
+    this.client.on('reconnecting', () => {
+      console.log('Redis Cache Service reconnecting...');
+    });
+
+    this.client.on('end', () => {
+      console.log('Redis Cache Service connection ended');
+      this.connectionPromise = null;
     });
   }
 
   async initialize(): Promise<void> {
-    this.client.on('error', (err: unknown) => {
-      if (err instanceof Error) {
-        console.error('Redis Client Error', err.message);
-      } else {
-        console.error('Unknown Redis Client Error', err);
+    await this.ensureConnection();
+  }
+
+  private async ensureConnection(): Promise<void> {
+    if (this.client.isOpen) {
+      return;
+    }
+
+    if (this.connectionPromise) {
+      return this.connectionPromise;
+    }
+
+    if (this.isConnecting) {
+      // Wait for ongoing connection attempt
+      while (this.isConnecting && !this.client.isOpen) {
+        await new Promise(resolve => setTimeout(resolve, 100));
       }
-    });
-    if (!this.client.isOpen) {
-      await this.client.connect();
+      return;
+    }
+
+    this.isConnecting = true;
+    this.connectionPromise = this.connectWithRetry();
+
+    try {
+      await this.connectionPromise;
+    } finally {
+      this.isConnecting = false;
+    }
+  }
+
+  private async connectWithRetry(maxRetries = 3): Promise<void> {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        await this.client.connect();
+        console.log('Redis Cache Service connected on attempt', attempt);
+        return;
+      } catch (error) {
+        console.error(`Redis connection attempt ${attempt} failed:`, error);
+
+        if (attempt === maxRetries) {
+          throw new Error(`Failed to connect to Redis after ${maxRetries} attempts`);
+        }
+
+        // Wait before retrying
+        await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+      }
     }
   }
 
   async get(key: string): Promise<string | null> {
-    return await this.client.get(key);
+    try {
+      await this.ensureConnection();
+      return await this.client.get(key);
+    } catch (error) {
+      console.error('Redis GET error:', error);
+      throw error;
+    }
   }
 
   async set(key: string, value: string, options?: { EX?: number }): Promise<void> {
-    await this.client.set(key, value, options);
+    try {
+      await this.ensureConnection();
+      await this.client.set(key, value, options);
+    } catch (error) {
+      console.error('Redis SET error:', error);
+      throw error;
+    }
   }
 
   async del(key: string): Promise<void> {
-    await this.client.del(key);
+    try {
+      await this.ensureConnection();
+      await this.client.del(key);
+    } catch (error) {
+      console.error('Redis DEL error:', error);
+      throw error;
+    }
   }
 
   async disconnect(): Promise<void> {
-    await this.client.disconnect();
+    try {
+      if (this.client.isOpen) {
+        await this.client.quit();
+      }
+    } catch (error) {
+      console.error('Redis disconnect error:', error);
+    }
+  }
+
+  // Health check method
+  async isHealthy(): Promise<boolean> {
+    try {
+      await this.ensureConnection();
+      await this.client.ping();
+      return true;
+    } catch (error) {
+      console.error('Redis health check failed:', error);
+      return false;
+    }
   }
 }
