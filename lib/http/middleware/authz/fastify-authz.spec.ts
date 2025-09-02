@@ -141,7 +141,7 @@ describe('fastify-authz plugin', () => {
     const res = await fastify.inject({ method: 'GET', url: '/unauthenticated' });
     expect(res.statusCode).toBe(401);
     expect(res.json().message).toMatch(/not authenticated/i);
-  }); 
+  });
 
   it('should handle resource as a function', async () => {
     const resourceFn = vi.fn().mockReturnValue('dynamic-resource');
