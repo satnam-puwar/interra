@@ -48,7 +48,6 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-
       const result = await registerUserUseCase.execute({
         email: request.body.email,
       });
