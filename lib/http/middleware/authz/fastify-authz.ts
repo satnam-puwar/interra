@@ -1,5 +1,5 @@
 import type { Principal } from '@intterra/authz';
-import { ConfigurationError, ForbiddenError, UnauthorizedError } from '@intterra/errors';
+import { ForbiddenError, UnauthorizedError } from '@intterra/errors';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { FastifyAuthzPluginOptions, IAuthConfig } from './fastify-authz.types';
