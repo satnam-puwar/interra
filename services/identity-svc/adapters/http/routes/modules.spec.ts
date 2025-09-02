@@ -13,7 +13,6 @@ import type {
   ITenantService,
   IGroupService,
   IRoleService,
-  IEmailService,
   IEntraRepository,
   IEntraService,
   IStaffService,
@@ -111,10 +110,6 @@ function buildFastifyWithModuleService(
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
   };
-  const mockEmailService: MockedObject<IEmailService> = {
-    sendEmail: vi.fn(),
-    getTemplateString: vi.fn(),
-  };
   const mockEntraRepository: MockedObject<IEntraRepository> = {
     checkUserByEmail: vi.fn(),
   };
@@ -132,7 +127,6 @@ function buildFastifyWithModuleService(
     externalAuthRepo: mockExternalAuthRepo,
     groupService: mockGroupService,
     roleService: mockRoleService,
-    emailService: mockEmailService,
     entraAuthRepo: mockEntraRepository,
     entraUserService: mockEntraUserService,
     staffService: mockStaffService,
@@ -146,7 +140,6 @@ function buildFastifyWithModuleService(
       externalAuthRepo: mockExternalAuthRepo,
       groupService: mockGroupService,
       roleService: mockRoleService,
-      emailService: mockEmailService,
       entraAuthRepo: mockEntraRepository,
       entraUserService: mockEntraUserService,
       staffService: mockStaffService,

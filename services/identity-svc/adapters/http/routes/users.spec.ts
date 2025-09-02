@@ -13,7 +13,6 @@ import type {
   ITenantService,
   IGroupService,
   IRoleService,
-  IEmailService,
   IModuleService,
   IEntraService,
   IEntraRepository,
@@ -165,10 +164,6 @@ function buildFastifyWithUserService(
   // 🔹 Add missing DI dependencies
   const mockEntraUserService: MockedObject<IEntraService> = { checkUserExists: vi.fn() };
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = { checkUserByEmail: vi.fn() };
-  const mockEmailService: IEmailService = {
-    sendEmail: vi.fn(),
-    getTemplateString: vi.fn(),
-  };
   const mockModuleService: MockedObject<IModuleService> = {
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
@@ -184,7 +179,6 @@ function buildFastifyWithUserService(
     groupService: mockGroupService,
     entraUserService: mockEntraUserService,
     entraAuthRepo: mockEntraAuthRepo,
-    emailService: mockEmailService,
     roleService: mockRoleService,
     moduleService: mockModuleService,
     staffService: mockStaffService,
