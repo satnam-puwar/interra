@@ -150,7 +150,6 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getByTenantId: vi.fn(),
   };
 }
-
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
     getAuthUrl: vi.fn(),
@@ -159,6 +158,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
 }
 
@@ -401,7 +401,6 @@ describe('UserService', () => {
       await expect(service.createUser(payloadWithMultipleRoles)).rejects.toThrow(
         `Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`,
       );
-
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleRoles.email);
     });
 
@@ -425,7 +424,6 @@ describe('UserService', () => {
       await expect(service.createUser(payloadWithMultipleGroups)).rejects.toThrow(
         `Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`,
       );
-
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleGroups.email);
     });
   });

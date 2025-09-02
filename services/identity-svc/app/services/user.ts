@@ -108,9 +108,9 @@ export class UserService implements IUserService {
     if (groups.length > 0) {
       user.setGroups(groups);
     }
+    const savedUser = await this.userRepo.save(user);
 
-    // SAVE via repository
-    return this.userRepo.save(user);
+    return savedUser;
   }
 
   async getUserById(id: string): Promise<User | null> {

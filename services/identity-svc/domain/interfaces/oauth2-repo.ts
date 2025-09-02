@@ -58,4 +58,5 @@ export interface IOauth2Repository {
   createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
   updateAuthExternalUserEmail(authId: UUID, email: string): Promise<void>;
   deleteAuthExternalUser(authId: UUID): Promise<void>;
+  createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
 }
