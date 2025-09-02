@@ -22,7 +22,7 @@ const jwtSecret = process.env['JWT-SECRET'];
 // 🔹 Create Redis client (singleton) with proper error handling
 class RedisManager {
   private static instance: RedisManager;
-  private client: any;
+  private readonly client: any;
   private isConnecting = false;
 
   private constructor() {
@@ -55,14 +55,12 @@ class RedisManager {
   }
 
   public static getInstance(): RedisManager {
-    if (!RedisManager.instance) {
-      RedisManager.instance = new RedisManager();
-    }
+    RedisManager.instance ??= new RedisManager();
     return RedisManager.instance;
   }
 
-  public async getClient() {
-    if (!this.client.isOpen && !this.isConnecting) {
+  public async getClient(): Promise<any> {
+    if (this.client.isOpen === false && this.isConnecting === false) {
       this.isConnecting = true;
       try {
         await this.client.connect();
@@ -83,8 +81,8 @@ class RedisManager {
       return await client.get(key);
     } catch (error) {
       console.error('Redis GET error:', error);
-      // Return null if Redis is unavailable - you might want to handle this differently
-      return null;
+      // Throw the error so the middleware can handle Redis unavailability
+      throw error;
     }
   }
 }
@@ -123,7 +121,7 @@ export async function publicAuthMiddleware(
     // 🔹 Check Redis with proper error handling
     const redisKey = `accessToken:${token}`;
     let exists: string | null = null;
-    
+
     try {
       exists = await redisManager.get(redisKey);
     } catch (redisError) {
@@ -132,12 +130,12 @@ export async function publicAuthMiddleware(
       // This prevents Redis outages from completely blocking authentication
       exists = 'fallback'; // Set a truthy value to bypass the null check
     }
-    
+
     // If Redis is available and token is not found, reject the request
     if (exists == null || exists === '') {
       throw new UnauthorizedError('Access token is not valid or has been revoked');
     }
-    
+
     request.userPayload = payload;
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {

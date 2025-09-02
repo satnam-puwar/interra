@@ -60,7 +60,7 @@ export class RedisCacheService implements CacheService {
 
     this.isConnecting = true;
     this.connectionPromise = this.connectWithRetry();
-    
+
     try {
       await this.connectionPromise;
     } finally {
@@ -76,11 +76,11 @@ export class RedisCacheService implements CacheService {
         return;
       } catch (error) {
         console.error(`Redis connection attempt ${attempt} failed:`, error);
-        
+
         if (attempt === maxRetries) {
           throw new Error(`Failed to connect to Redis after ${maxRetries} attempts`);
         }
-        
+
         // Wait before retrying
         await new Promise(resolve => setTimeout(resolve, attempt * 1000));
       }

@@ -46,7 +46,11 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Apply auth middleware to all routes except docs and static assets
   fastify.addHook('onRequest', async (request, reply) => {
     // Skip auth for docs routes and static assets
-    if (request.url.startsWith('/docs') || request.url === '/favicon.ico' || request.url === '/robots.txt') {
+    if (
+      request.url.startsWith('/docs') ||
+      request.url === '/favicon.ico' ||
+      request.url === '/robots.txt'
+    ) {
       return;
     }
     return publicAuthMiddleware(request, reply);
