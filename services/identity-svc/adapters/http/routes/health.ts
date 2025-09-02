@@ -19,7 +19,7 @@ const readinessSchema = Type.Object({
 // Shared config for public (anonymous) routes
 export const PUBLIC_ROUTE_CONFIG = { config: { auth: allowAnonymous } } as const;
 
-const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done: () => void) => {
+const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Health endpoint - checks if service is alive
   fastify.get<{
     Reply: {
@@ -107,8 +107,6 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, do
       };
     },
   );
-
-  done();
 };
 
 export default healthRoutes;
