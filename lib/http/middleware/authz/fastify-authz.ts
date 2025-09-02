@@ -80,11 +80,13 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
     const results = await Promise.all(
       requirements.map(async r => {
         try {
-          const resourceOrPromise = typeof r.resource === 'function' ? r.resource(req) : r.resource;
-          // Await if resourceOrPromise is a Promise
-          const resource =
-            resourceOrPromise instanceof Promise ? await resourceOrPromise : resourceOrPromise;
-          return authorizationService.can(principal, r.action, resource, authorizationCheckLevel);
+          const resource = typeof r.resource === 'function' ? r.resource(req) : r.resource;
+          return authorizationService.can(
+            principal,
+            r.action,
+            await resource,
+            authorizationCheckLevel,
+          );
         } catch (error) {
           // Log the error for debugging but return false to deny access
           req.log.error({ error, requirement: r }, 'Failed to resolve resource for authorization');
