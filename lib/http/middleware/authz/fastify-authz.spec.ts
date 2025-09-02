@@ -4,7 +4,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorHandlerPlugin } from '../../plugins';
 import fastifyAuthz from './fastify-authz';
-import type { IAuthConfig } from './fastify-authz.types';
+import type { AuthzRequirement, IAuthConfig } from './fastify-authz.types';
 
 // Mocks and stubs
 const user1Id = 'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d';
@@ -22,14 +22,16 @@ const mockAuthorizationService = {
 
 const defaultAuthConfig: IAuthConfig = {
   allowAnonymous: false,
-  requires: {
-    action: 'read',
-    resource: {
-      kind: 'document',
-      id: 'document-id',
-      tenant: tenant1Id,
-    },
-  },
+  requires: [
+    {
+      action: 'read',
+      resource: {
+        kind: 'document',
+        id: 'document-id',
+        tenant: tenant1Id,
+      },
+    } as AuthzRequirement,
+  ],
   mode: 'all',
 };
 

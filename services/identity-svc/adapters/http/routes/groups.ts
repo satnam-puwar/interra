@@ -3,6 +3,7 @@ import {
   type CreateGroupRequestDTO,
   type UpdateGroupRequestDTO,
 } from '@app/dtos';
+import type { Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -56,10 +57,13 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       config: {
         auth: {
-          requires: {
-            action: 'group:create',
-            resource: (req: FastifyRequest) => describeResource(req, 'group', SERVICE_NAME),
-          },
+          requires: [
+            {
+              action: 'group:create',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -101,10 +105,13 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       config: {
         auth: {
-          requires: {
-            action: 'group:delete',
-            resource: (req: FastifyRequest) => describeResource(req, 'group', SERVICE_NAME),
-          },
+          requires: [
+            {
+              action: 'group:delete',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -132,10 +139,13 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       config: {
         auth: {
-          requires: {
-            action: 'group:read',
-            resource: (req: FastifyRequest) => describeResource(req, 'group', SERVICE_NAME),
-          },
+          requires: [
+            {
+              action: 'group:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -169,16 +179,18 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       config: {
         auth: {
-          requires: {
-            action: 'group:read',
-            resource: (req: FastifyRequest) => {
-              const { id } = (req as { params: { id: string } }).params;
-              return {
-                ...describeResource(req, 'group', SERVICE_NAME),
-                id,
-              };
+          requires: [
+            {
+              action: 'group:read',
+              resource: (req: FastifyRequest): Resource => {
+                const { id } = (req as { params: { id: string } }).params;
+                return {
+                  ...describeResource(req, 'group', SERVICE_NAME),
+                  id,
+                };
+              },
             },
-          },
+          ],
         },
       },
     },
@@ -224,16 +236,18 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       config: {
         auth: {
-          requires: {
-            action: 'group:update',
-            resource: (req: FastifyRequest) => {
-              const { id } = (req as { params: { id: string } }).params;
-              return {
-                ...describeResource(req, 'group', SERVICE_NAME),
-                id,
-              };
+          requires: [
+            {
+              action: 'group:update',
+              resource: (req: FastifyRequest): Resource => {
+                const { id } = (req as { params: { id: string } }).params;
+                return {
+                  ...describeResource(req, 'group', SERVICE_NAME),
+                  id,
+                };
+              },
             },
-          },
+          ],
         },
       },
     },

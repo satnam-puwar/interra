@@ -74,12 +74,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
       throw new UnauthorizedError('User is not authenticated');
     }
 
-    const requirements =
-      config.requires === undefined
-        ? []
-        : Array.isArray(config.requires)
-          ? config.requires
-          : [config.requires];
+    const requirements = config.requires ?? [];
 
     const mode = config.mode ?? 'any';
 

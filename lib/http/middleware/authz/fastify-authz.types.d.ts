@@ -34,9 +34,9 @@ export interface IAuthConfig {
   allowAnonymous?: boolean;
 
   /**
-   * One or more requirements for this route.
+   * Requirements for this route.
    */
-  requires?: AuthzRequirement | AuthzRequirement[];
+  requires?: AuthzRequirement[];
 
   /**
    * Evaluation mode across multiple requirements. Defaults to "any".

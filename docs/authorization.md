@@ -17,9 +17,6 @@ The [`fastify-authz.ts`](../lib/http/middleware/authz/fastify-authz.ts) plugin i
 
 #### **How to Use**
 
-
-
-
 1. **Register the Plugin:**
 
 Register the `fastify-authz` plugin in your Fastify app, providing the required options:
@@ -29,7 +26,7 @@ import { fastifyAuthz } from 'path-to-fastify-authz';
 
 fastify.register(fastifyAuthz, {
   authorizationService, // your instance of the authorization service
-  getPrincipal: (req) => req.principal, // function to extract the principal from the request
+  getPrincipal: req => req.principal, // function to extract the principal from the request
   hook: 'preHandler', // Fastify lifecycle hook to use
   authorizationCheckLevel: 'coarse', // 'coarse' or 'fine'
 });
@@ -47,10 +44,12 @@ fastify.post(
   {
     config: {
       auth: {
-        requires: {
-          action: 'group:create',
-          resource: (req) => describeResource(req, 'group', 'identity'),
-        },
+        requires: [
+          {
+            action: 'group:create',
+            resource: req => describeResource(req, 'group', 'identity'),
+          },
+        ],
         // mode: 'all' | 'any' (default: 'any')
         // allowAnonymous: false (default)
       },
@@ -59,7 +58,7 @@ fastify.post(
   },
   async (request, reply) => {
     // ...handler code
-  }
+  },
 );
 ```
 
@@ -67,6 +66,7 @@ fastify.post(
 - If the principal is not authorized, a `403 Forbidden` error is thrown.
 
 #### **How It Works**
+
 - The plugin extracts the principal (user) from the request.
 - It checks the required action and resource kind against the user's roles and the `p2` policies.
 - If any required check fails, the request is rejected.
@@ -98,6 +98,7 @@ await this.authz.enforceOrThrow(principal, 'group:create', {
 - The method will throw an error if the principal is not authorized according to your fine-grained (`p`) policies.
 
 #### **When to Use Fine-Grained Checks**
+
 - When you need to enforce permissions on specific resource instances (e.g., a particular group or user).
 - When additional business logic or context is required for the authorization decision.
 
