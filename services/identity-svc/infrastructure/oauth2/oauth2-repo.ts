@@ -22,7 +22,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async getAuthUrl(state: any): Promise<AuthUrlResponse> {
+  async getAuthUrl(state: string): Promise<AuthUrlResponse> {
     try {
       const params = new URLSearchParams({
         client_id: this.config.clientId,
@@ -40,7 +40,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async exchangeCodeForTokens(code: any): Promise<ExchangeCodeResponse> {
+  async exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse> {
     try {
       const body = new URLSearchParams({
         grant_type: 'authorization_code',
@@ -77,7 +77,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
-  async decodeIdToken(idToken: any): Promise<Oauth2Data> {
+  async decodeIdToken(idToken: string): Promise<Oauth2Data> {
     try {
       const decoded = jwt.decode(idToken) as Oauth2Data;
 

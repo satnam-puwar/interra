@@ -23,7 +23,7 @@ function findTemplatePath(templateName: string): { filePath: string; usedFallbac
   throw new Error(`Template not found: ${templateName} (looked in ${templatePath})`);
 }
 
-export function renderTemplate(templateName: string, context: Record<string, any>): string {
+export function renderTemplate(templateName: string, context: Record<string, unknown>): string {
   const cached = templatesCache.get(templateName);
   if (cached != null) {
     return cached(context);
@@ -38,7 +38,7 @@ export function renderTemplate(templateName: string, context: Record<string, any
 }
 
 // Small helper to get a plain-text version of a rendered template by stripping tags.
-export function renderTemplateText(templateName: string, context: Record<string, any>): string {
+export function renderTemplateText(templateName: string, context: Record<string, unknown>): string {
   const html = renderTemplate(templateName, context);
   // Basic HTML tag stripper for simple email text fallback
   return html

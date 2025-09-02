@@ -27,18 +27,15 @@ function buildLocation(
   userId: UUID,
   overrides: Partial<Parameters<typeof Location.create>[0]> = {},
 ): Location {
-  return Location.create(
-    {
-      userId,
-      name: overrides.name ?? 'Home',
-      address: overrides.address ?? '123 St',
-      latitude: overrides.latitude ?? 40,
-      longitude: overrides.longitude ?? 70,
-      radiusMiles: overrides.radiusMiles ?? 5,
-      isPrimary: overrides.isPrimary ?? false,
-    },
+  return Location.create({
     userId,
-  );
+    name: overrides.name ?? 'Home',
+    address: overrides.address ?? '123 St',
+    latitude: overrides.latitude ?? 40,
+    longitude: overrides.longitude ?? 70,
+    radiusMiles: overrides.radiusMiles ?? 5,
+    isPrimary: overrides.isPrimary ?? false,
+  });
 }
 
 describe('location routes', () => {

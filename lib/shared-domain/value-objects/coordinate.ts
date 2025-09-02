@@ -1,6 +1,7 @@
+import type { ValueObjectAttributes } from './value-object';
 import { ValueObject } from './value-object';
 
-interface CoordinateAttributes {
+interface CoordinateAttributes extends ValueObjectAttributes {
   x: number;
   y: number;
   lat: number;

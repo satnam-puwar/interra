@@ -1,25 +1,15 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { ILocationRepository } from '@domain/interfaces/location-repo';
 import { Location } from '@domain/entities/location';
 import type { PublicUsersDB } from '../database/database';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { LocationTable } from '@infrastructure/database/schemas/location-table';
 
-function constructLocation(locationData: {
-  id: string;
-  userId: UUID;
-  name: string;
-  address: string;
-  latitude: number;
-  longitude: number;
-  radiusMiles: number;
-  isPrimary: boolean;
-  created_at: Date;
-  updated_at: Date;
-}): Location {
+function constructLocation(locationData: Selectable<LocationTable>): Location {
   return new Location(
     {
-      userId: locationData.userId,
+      userId: new UUID(locationData.userId),
       name: locationData.name,
       address: locationData.address,
       latitude: locationData.latitude,
@@ -29,10 +19,8 @@ function constructLocation(locationData: {
     },
     {
       id: new UUID(locationData.id),
-      createdAt: locationData.created_at,
-      updatedAt: locationData.updated_at,
-      createdBy: locationData.userId,
-      updatedBy: locationData.userId,
+      createdAt: locationData.createdAt,
+      updatedAt: locationData.updatedAt,
     },
   );
 }
@@ -79,7 +67,7 @@ export class LocationRepository implements ILocationRepository {
 
       return constructLocation({
         ...updated,
-        userId: new UUID(updated.userId),
+        userId: updated.userId,
       });
     }
 
@@ -100,7 +88,7 @@ export class LocationRepository implements ILocationRepository {
 
     return constructLocation({
       ...inserted,
-      userId: new UUID(inserted.userId),
+      userId: inserted.userId,
     });
   }
 
@@ -115,7 +103,7 @@ export class LocationRepository implements ILocationRepository {
 
     return constructLocation({
       ...row,
-      userId: new UUID(row.userId),
+      userId: row.userId,
     });
   }
 
@@ -129,7 +117,7 @@ export class LocationRepository implements ILocationRepository {
     return rows.map(row =>
       constructLocation({
         ...row,
-        userId: new UUID(row.userId), // wrap string into UUID
+        userId: row.userId,
       }),
     );
   }

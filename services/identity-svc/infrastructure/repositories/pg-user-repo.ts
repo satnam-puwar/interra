@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
 import type {
   IUserRepository,
@@ -12,24 +12,13 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
 import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
 
+type PrefixedUserColumn = `identity.users.${Extract<
+  keyof IdentityDatabase['identity.users'],
+  string
+>}`;
+
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
-function reconstructUser(userData: {
-  id: string;
-  authId: string;
-  tenantId: string;
-  firstName: string;
-  middleName: string | null;
-  lastName: string;
-  email: string;
-  username: string;
-  phoneNumber: string | null;
-  isActive: boolean;
-  isDeleted: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
-}): User {
+function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']>): User {
   return new User(
     {
       authId: new UUID(userData.authId),
@@ -63,18 +52,26 @@ export class PgUserRepo implements IUserRepository {
 
   // Unified save method (handles both insert and update)
   async save(user: User): Promise<User> {
-    // Check if user exists by checking if it has a database-generated timestamp
-    const existingUser = await this._client
-      .selectFrom('identity.users')
-      .where('id', '=', user.id.attributes.value)
-      .selectAll()
-      .executeTakeFirst();
-
-    if (existingUser) {
-      // UPDATE existing user
-      const updated = await this._client
-        .updateTable('identity.users')
-        .set({
+    // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
+    const upserted = await this._client
+      .insertInto('identity.users')
+      .values({
+        id: user.id.attributes.value,
+        authId: user.attributes.authId.attributes.value,
+        tenantId: user.attributes.tenantId.attributes.value,
+        firstName: user.attributes.firstName,
+        middleName: user.attributes.middleName,
+        lastName: user.attributes.lastName,
+        email: user.attributes.email,
+        username: user.attributes.username,
+        phoneNumber: user.attributes.phoneNumber,
+        isActive: user.attributes.isActive,
+        isDeleted: user.isDeleted,
+        createdBy: user.createdBy.attributes.value,
+        updatedBy: user.updatedBy.attributes.value,
+      })
+      .onConflict(oc =>
+        oc.columns(['id']).doUpdateSet({
           firstName: user.attributes.firstName,
           middleName: user.attributes.middleName,
           lastName: user.attributes.lastName,
@@ -82,46 +79,20 @@ export class PgUserRepo implements IUserRepository {
           username: user.attributes.username,
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
-          // isDeleted: user.attributes.isDeleted,
           isDeleted: user.isDeleted,
+          // preserve original createdBy, only update updatedBy/updatedAt on conflict
           updatedBy: user.updatedBy.attributes.value,
           updatedAt: new Date(),
-        })
-        .where('id', '=', user.id.attributes.value)
-        .returningAll()
-        .executeTakeFirstOrThrow();
+        }),
+      )
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-      await this.saveUserRoles(user);
-      await this.saveUserGroups(user);
+    // Persist related many-to-many relations
+    await this.saveUserRoles(user);
+    await this.saveUserGroups(user);
 
-      return this.reconstructUserData(updated);
-    } else {
-      // INSERT new user
-      const inserted = await this._client
-        .insertInto('identity.users')
-        .values({
-          id: user.id.attributes.value,
-          authId: user.attributes.authId.attributes.value,
-          tenantId: user.attributes.tenantId.attributes.value,
-          firstName: user.attributes.firstName,
-          middleName: user.attributes.middleName,
-          lastName: user.attributes.lastName,
-          email: user.attributes.email,
-          username: user.attributes.username,
-          phoneNumber: user.attributes.phoneNumber,
-          isActive: user.attributes.isActive,
-          isDeleted: user.isDeleted,
-          createdBy: user.createdBy.attributes.value,
-          updatedBy: user.updatedBy.attributes.value,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      await this.saveUserRoles(user);
-      await this.saveUserGroups(user);
-
-      return this.reconstructUserData(inserted);
-    }
+    return this.reconstructUserData(upserted);
   }
 
   private async saveUserRoles(user: User): Promise<void> {
@@ -270,7 +241,9 @@ export class PgUserRepo implements IUserRepository {
     await this._client.deleteFrom('identity.users').where('id', '=', id.attributes.value).execute();
   }
 
-  private async reconstructUserData(userData: any): Promise<User> {
+  private async reconstructUserData(
+    userData: Selectable<IdentityDatabase['identity.users']>,
+  ): Promise<User> {
     const userRoles = await this._client
       .selectFrom('identity.user_roles')
       .innerJoin('identity.roles', 'identity.user_roles.roleId', 'identity.roles.id')
@@ -380,7 +353,7 @@ export class PgUserRepo implements IUserRepository {
     // Build the base query
     let baseQuery = this._client
       .selectFrom('identity.users')
-      .where('identity.users.tenantId', '=', tenantId);
+      .where('identity.users.tenantId', '=', tenantId.attributes.value);
 
     // Apply filters
     if (filters.status && filters.status.length > 0) {
@@ -464,7 +437,7 @@ export class PgUserRepo implements IUserRepository {
 
     // Apply sorting
     if (sort) {
-      const sortColumn = PgUserRepo.mapSortField(sort.field) as any;
+      const sortColumn = PgUserRepo.mapSortField(sort.field);
       baseQuery = baseQuery.orderBy(sortColumn, sort.direction);
     } else {
       // Default sort by username
@@ -523,8 +496,8 @@ export class PgUserRepo implements IUserRepository {
     };
   }
 
-  private static mapSortField(field: UserSortColumn): string {
-    const fieldMap: Record<UserSortColumn, string> = {
+  private static mapSortField(field: UserSortColumn): PrefixedUserColumn {
+    const fieldMap: Record<UserSortColumn, PrefixedUserColumn> = {
       username: 'identity.users.username',
       firstName: 'identity.users.firstName',
       lastName: 'identity.users.lastName',
@@ -534,6 +507,7 @@ export class PgUserRepo implements IUserRepository {
       updatedAt: 'identity.users.updatedAt',
       isActive: 'identity.users.isActive',
     };
+
     return fieldMap[field];
   }
 
