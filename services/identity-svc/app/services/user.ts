@@ -108,9 +108,9 @@ export class UserService implements IUserService {
     if (groups.length > 0) {
       user.setGroups(groups);
     }
+    const savedUser = await this.userRepo.save(user);
 
-    // SAVE via repository
-    return this.userRepo.save(user);
+    return savedUser;
   }
 
   async getUserById(id: string): Promise<User | null> {
@@ -269,5 +269,18 @@ export class UserService implements IUserService {
         limit: repositoryResult.pagination.limit,
       },
     };
+  }
+
+  async deleteUser(id: UUID, actorId: UUID): Promise<User> {
+    const existingUser = await this.userRepo.getById(id);
+    if (!existingUser) {
+      throw new NotFoundError(`User with ID ${id.attributes.value} not found`);
+    }
+
+    await this.externalAuthRepository.deleteAuthExternalUser(existingUser.attributes.authId);
+
+    existingUser.delete(actorId);
+
+    return await this.userRepo.save(existingUser);
   }
 }

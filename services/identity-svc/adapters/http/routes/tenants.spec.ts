@@ -11,8 +11,11 @@ import type {
   IOauth2Repository,
   IUserService,
   IGroupService,
+  IEntraService,
+  IEntraRepository,
   IRoleService,
   IModuleService,
+  IStaffService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -75,6 +78,7 @@ function buildFastifyWithTenantService(
     updateUser: vi.fn(),
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
+    deleteUser: vi.fn(),
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
@@ -86,6 +90,9 @@ function buildFastifyWithTenantService(
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -93,6 +100,12 @@ function buildFastifyWithTenantService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
+  };
+  const mockEntraUserService: MockedObject<IEntraService> = {
+    checkUserExists: vi.fn(),
+  };
+  const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
+    checkUserByEmail: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
@@ -102,15 +115,20 @@ function buildFastifyWithTenantService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
-
+  const mockStaffService: MockedObject<IStaffService> = {
+    createStaff: vi.fn(),
+  };
   fastify.decorate('diContainer', {
     tenantService,
     userService: mockUserService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
     groupService: mockGroupService,
+    entraUserService: mockEntraUserService,
+    entraAuthRepo: mockEntraAuthRepo,
     roleService: mockRoleService,
     moduleService: mockModuleService,
+    staffService: mockStaffService,
   });
   fastify.decorateRequest('diContainer', {
     getter: () => ({
@@ -119,8 +137,11 @@ function buildFastifyWithTenantService(
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
       groupService: mockGroupService,
+      entraUserService: mockEntraUserService,
+      entraAuthRepo: mockEntraAuthRepo,
       roleService: mockRoleService,
       moduleService: mockModuleService,
+      staffService: mockStaffService,
     }),
   });
   fastify.decorateRequest('userPayload', {

@@ -70,9 +70,12 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
     createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
   };
 }
 
