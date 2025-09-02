@@ -8,7 +8,6 @@ import type {
   IOauth2Service,
   IOauth2Repository,
   ITenantService,
-  IEmailService,
   IEntraRepository,
   IGroupService,
   IRoleService,
@@ -83,10 +82,6 @@ function buildFastifyWithUserService(
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
   };
-  const mockEmailService: MockedObject<IEmailService> = {
-    sendEmail: vi.fn(),
-    getTemplateString: vi.fn(),
-  };
 
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
     checkUserByEmail: vi.fn(),
@@ -107,7 +102,6 @@ function buildFastifyWithUserService(
     externalAuthRepo: mockExternalAuthRepo,
     tenantService: mockTenantService,
     groupService: mockGroupService,
-    emailService: mockEmailService,
     entraUserService,
     entraAuthRepo: mockEntraAuthRepo,
     roleService: mockRoleService,
@@ -121,7 +115,6 @@ function buildFastifyWithUserService(
       externalAuthRepo: mockExternalAuthRepo,
       tenantService: mockTenantService,
       groupService: mockGroupService,
-      emailService: mockEmailService,
       entraUserService,
       entraAuthRepo: mockEntraAuthRepo,
       roleService: mockRoleService,
