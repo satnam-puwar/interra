@@ -11,6 +11,7 @@ import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
 import healthRoutes from './routes/health';
 import groupRoutes from './routes/groups';
+import staffRoutes from './routes/staff';
 import roleRoutes from './routes/roles';
 import moduleRoutes from './routes/modules';
 
@@ -84,6 +85,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });
   fastify.register(userRoutes, { prefix: '/users' });
   fastify.register(groupRoutes, { prefix: '/groups' });
+  fastify.register(staffRoutes, { prefix: '/staff' });
   fastify.register(roleRoutes, { prefix: '/roles' });
   fastify.register(moduleRoutes, { prefix: '/modules' });
 
