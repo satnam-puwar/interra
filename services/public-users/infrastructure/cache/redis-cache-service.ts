@@ -1,6 +1,7 @@
 import type { RedisClientType } from 'redis';
 import { createClient } from 'redis';
 import type { CacheService } from './cache-service';
+import { CacheError } from '@intterra/errors';
 
 export class RedisCacheService implements CacheService {
   private readonly client: RedisClientType;
@@ -78,7 +79,7 @@ export class RedisCacheService implements CacheService {
         console.error(`Redis connection attempt ${attempt} failed:`, error);
 
         if (attempt === maxRetries) {
-          throw new Error(`Failed to connect to Redis after ${maxRetries} attempts`);
+          throw new CacheError(`Failed to connect to Redis after ${maxRetries} attempts`);
         }
 
         // Wait before retrying
@@ -93,7 +94,7 @@ export class RedisCacheService implements CacheService {
       return await this.client.get(key);
     } catch (error) {
       console.error('Redis GET error:', error);
-      throw error;
+      throw new CacheError(`Failed to get key ${key} from Redis`);
     }
   }
 
@@ -103,7 +104,7 @@ export class RedisCacheService implements CacheService {
       await this.client.set(key, value, options);
     } catch (error) {
       console.error('Redis SET error:', error);
-      throw error;
+      throw new CacheError(`Failed to set key ${key} in Redis`);
     }
   }
 
@@ -113,7 +114,7 @@ export class RedisCacheService implements CacheService {
       await this.client.del(key);
     } catch (error) {
       console.error('Redis DEL error:', error);
-      throw error;
+      throw new CacheError(`Failed to delete key ${key} from Redis`);
     }
   }
 

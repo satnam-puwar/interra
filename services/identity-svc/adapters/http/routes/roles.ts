@@ -32,7 +32,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const userPayload = getAuthenticatedUser(request);
-      const roles = await roleService.getRolesByTenantId(userPayload.tenantId);
+      const roles = await roleService.getRolesByTenantId(userPayload.tenantId.attributes.value);
       return reply.code(200).send(roles.map(transformRoleToDTO));
     },
   );

@@ -68,6 +68,7 @@ function mockTokenStore(): MockedObject<TokenStore> {
   return {
     storeAccessToken: vi.fn(),
     storeRefreshToken: vi.fn(),
+    getAccessToken: vi.fn(),
     getRefreshTokenUser: vi.fn(),
     revokeRefreshToken: vi.fn(),
     revokeAccessToken: vi.fn(),

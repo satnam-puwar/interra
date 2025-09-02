@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { AuthUrlDTO, ExchangeCodeResponseDTO } from '@app/dtos';
+import { allowAnonymous } from '@intterra/http';
 
 const exchangeCodeResponseSchema = Type.Object({
   accessToken: Type.String(),
@@ -21,7 +22,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/login',
     {
-      config: { skipAuth: true },
+      config: {
+        auth: allowAnonymous,
+      },
       schema: {
         querystring: {
           type: 'object',
@@ -52,7 +55,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/token',
     {
-      config: { skipAuth: true },
+      config: {
+        auth: allowAnonymous,
+      },
       schema: {
         querystring: {
           type: 'object',
@@ -70,8 +75,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { code, state } = request.query;
       const result = await externalUserService.handleCallback({ code, state });
-      const data = Promise.resolve(result);
-      reply.redirect(`${(await data).appUrl}callback?token=${(await data).accessToken}`);
+      const redirectUrl = new URL('auth/callback', result.appUrl);
+      redirectUrl.searchParams.set('token', encodeURIComponent(result.accessToken));
+      reply.redirect(redirectUrl.toString());
     },
   );
 };

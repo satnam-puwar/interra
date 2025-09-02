@@ -17,6 +17,7 @@ import type {
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import type { AppTokenPayload } from '@intterra/http';
+import type { IdentityServiceDIContainer } from 'di';
 
 const jwtSecret = 'test-secret';
 const value = new UUID();
@@ -29,10 +30,11 @@ interface CustomTestContext extends TestContext {
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
-    userId: new UUID().attributes.value,
+    userId: new UUID(),
     externalAuthUserId: value.attributes.value,
     iat: Math.floor(Date.now() / 1000),
-    tenantId: new UUID().attributes.value,
+    tenantId: new UUID(),
+    roles: ['user'],
   };
 }
 
@@ -98,7 +100,8 @@ function buildFastifyWithUserService(
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
   };
-  fastify.decorate('diContainer', {
+
+  const diContainer = {
     userService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
@@ -109,20 +112,13 @@ function buildFastifyWithUserService(
     roleService: mockRoleService,
     moduleService: moduleService,
     staffService: mockStaffService,
-  });
+    authorizationService: {} as any,
+    authorizationManagementService: {} as any,
+  } as IdentityServiceDIContainer;
+
+  fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', {
-    getter: () => ({
-      userService,
-      externalUserService: mockExternalUserService,
-      externalAuthRepo: mockExternalAuthRepo,
-      tenantService: mockTenantService,
-      groupService: mockGroupService,
-      entraUserService,
-      entraAuthRepo: mockEntraAuthRepo,
-      roleService: mockRoleService,
-      moduleService: moduleService,
-      staffService: mockStaffService,
-    }),
+    getter: () => diContainer,
   });
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
@@ -164,7 +160,7 @@ describe('staff routes', () => {
     it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({
       userPayload,
     }) => {
-      const token = generateAuthToken(userPayload.userId);
+      const token = generateAuthToken(userPayload.userId.attributes.value);
 
       // Mock entraUserService to return no match
       entraUserService.checkUserExists.mockResolvedValue({ exists: false, id: null });
@@ -200,7 +196,7 @@ describe('staff routes', () => {
       userService.getUserByEmail.mockResolvedValue(null);
       entraUserService.checkUserExists.mockResolvedValue({ exists: false });
 
-      const token = generateAuthToken(userPayload.userId);
+      const token = generateAuthToken(userPayload.userId.attributes.value);
       const payload = {
         firstName: 'John',
         lastName: 'Doe',

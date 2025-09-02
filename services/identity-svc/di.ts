@@ -28,6 +28,17 @@ import {
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
+import {
+  buildEnforcer,
+  buildCasbinAuthorizationService,
+  buildAlwaysTrueAuthorizationService,
+  buildCasbinAuthorizationManagementService,
+  getDefaultPGEnforcerOptions,
+  buildRedisWatcher,
+  addWatcherToEnforcer,
+  buildNoOptAuthorizationManagementService,
+} from '@intterra/authz';
+import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 
 // Entra imports
 import type { IEntraService, IEntraRepository } from '@domain/interfaces';
@@ -45,6 +56,8 @@ export interface IdentityServiceDIContainer {
   userService: IUserService;
   groupService: IGroupService;
   roleService: IRoleService;
+  authorizationService: IAuthorizationService;
+  authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
   staffService: IStaffService;
 }
@@ -92,7 +105,26 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleRepo = new PgModuleRepo(db);
 
   // Create services
-  // Initialize the authentication service and user service.
+
+  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
+
+  let authorizationService: IAuthorizationService;
+  let authorizationManagementService: IAuthorizationManagementService;
+  if (ignoreAuthorization) {
+    authorizationService = buildAlwaysTrueAuthorizationService();
+    authorizationManagementService = buildNoOptAuthorizationManagementService();
+  } else {
+    // Initialize the authentication service and user service.
+    const enforcerSettings = getDefaultPGEnforcerOptions();
+    const enforcer = await buildEnforcer('pg', enforcerSettings);
+    const redisUrl = process.env.CASBIN_REDIS?.trim();
+    if (redisUrl != null && process.env.NODE_ENV !== 'test') {
+      const watcher = await buildRedisWatcher(redisUrl);
+      addWatcherToEnforcer(enforcer, watcher);
+    }
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
+    authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
+  }
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
@@ -103,7 +135,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Other services
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const groupService = new GroupService(groupRepo);
+  const groupService = new GroupService(authorizationService, groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
@@ -119,6 +151,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     userService,
     groupService,
     roleService,
+    authorizationService,
+    authorizationManagementService,
     moduleService,
     staffService,
   };

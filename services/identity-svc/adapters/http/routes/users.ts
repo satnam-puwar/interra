@@ -1,11 +1,11 @@
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
-import { Type } from '@sinclair/typebox';
-import type { Static } from '@sinclair/typebox';
-import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
-import { transformUserToDTO, transformUserListToDTO } from '@app/dtos';
+import { transformUserListToDTO, transformUserToDTO } from '@app/dtos';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import { NotFoundError } from '@intterra/errors';
+import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
 import { QueryBuilder } from '@intterra/http/filters/filter';
+import type { Static } from '@sinclair/typebox';
+import { Type } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // === SCHEMAS ===
@@ -167,8 +167,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const user = await userService.createUser({
         ...payload,
-        createdBy: userPayload.userId,
-        updatedBy: userPayload.userId,
+        createdBy: userPayload.userId.attributes.value,
+        updatedBy: userPayload.userId.attributes.value,
         isActive: true,
       });
 
@@ -294,7 +294,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = req.body;
       const user = await userService.updateUser(id, {
         ...payload,
-        updatedBy: userPayload.userId,
+        updatedBy: userPayload.userId.attributes.value,
       });
       if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
       return reply.status(200).send(transformUserToDTO(user));
@@ -325,7 +325,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { id } = req.params;
       const userPayload = getAuthenticatedUser(req);
       const status = false;
-      const user = await userService.setUserStatus(id, status, userPayload.userId);
+      const user = await userService.setUserStatus(id, status, userPayload.userId.attributes.value);
       if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
       return reply.status(200).send(transformUserToDTO(user));
     },
@@ -355,7 +355,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { id } = req.params;
       const userPayload = getAuthenticatedUser(req);
       const status = true;
-      const user = await userService.setUserStatus(id, status, userPayload.userId);
+      const user = await userService.setUserStatus(id, status, userPayload.userId.attributes.value);
       if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
       return reply.status(200).send(transformUserToDTO(user));
     },
@@ -384,7 +384,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { id } = req.params;
       const userPayload = getAuthenticatedUser(req);
-      await userService.deleteUser(new UUID(id), new UUID(userPayload.userId));
+      await userService.deleteUser(new UUID(id), userPayload.userId);
       return reply.status(200).send({ message: `User with ID ${id} deleted successfully` });
     },
   );

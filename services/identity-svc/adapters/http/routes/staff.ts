@@ -86,7 +86,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       // #region Check Email exist in Entra
       const entraLookup = await entraUserService.checkUserExists(payload.email);
       if (
-        !entraLookup.exists ||
+        entraLookup.exists === false ||
         entraLookup.id === null ||
         entraLookup.id === undefined ||
         entraLookup.id.trim() === ''
@@ -99,8 +99,8 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const user = await staffService.createStaff({
         ...payload,
         authId,
-        createdBy: userPayload.userId,
-        updatedBy: userPayload.userId,
+        createdBy: userPayload.userId.attributes.value,
+        updatedBy: userPayload.userId.attributes.value,
         isActive: true,
       });
       return reply.status(201).send(transformUserToDTO(user));

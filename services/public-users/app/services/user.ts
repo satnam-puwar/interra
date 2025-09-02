@@ -198,7 +198,9 @@ export class UserService implements IUserService {
     // Generate and send an OTP to the new email so the user can verify via OTP
     await this.otpService.generateAndSendOtp({ email: normalizedNewEmail, requestedBy: userId });
 
-    const verifyUrl = `${process.env.APP_URL ?? 'http://localhost:3000'}/user/profile/email/verify?token=${token}`;
+    const verifyUrl = `${
+      process.env.APP_URL ?? 'http://localhost:3000'
+    }/user/profile/email/verify?token=${token}`;
     const subject = 'Confirm your new email address';
     const html = renderTemplate('confirm-email', {
       intro: 'Please confirm your new email by clicking the link below:',
@@ -340,6 +342,11 @@ export class UserService implements IUserService {
         resolve(decoded as TokenPayload);
       });
     });
+  }
+
+  async isTokenStillActive(token: string): Promise<boolean> {
+    const cachedToken = await this.tokenStore.getAccessToken(token);
+    return cachedToken != null && cachedToken !== '';
   }
 
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {

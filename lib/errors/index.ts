@@ -1,3 +1,4 @@
+export * from './cache';
 export * from './not-found';
 export * from './unauthorized';
 export * from './forbidden';
