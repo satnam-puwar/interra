@@ -98,8 +98,11 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Initialize the authentication service and user service.
   const enforcerSettings = getDefaultPGEnforcerOptions();
   const enforcer = await buildEnforcer('pg', enforcerSettings);
-  const watcher = await buildRedisWatcher(process.env.CASBIN_REDIS);
-  addWatcherToEnforcer(enforcer, watcher);
+  const redisUrl = process.env.CASBIN_REDIS?.trim();
+  if (redisUrl != null && process.env.NODE_ENV !== 'test') {
+    const watcher = await buildRedisWatcher(redisUrl);
+    addWatcherToEnforcer(enforcer, watcher);
+  }
 
   // Example method to load only policies that apply to this service
   // For this to work, this adapter that enables filtered policies
@@ -126,9 +129,13 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // });
 
   const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-  const authorizationService = ignoreAuthorization
+  const authorizationService = await (ignoreAuthorization
     ? buildAlwaysTrueAuthorizationService()
-    : await buildCasbinAuthorizationService(enforcer);
+    : buildCasbinAuthorizationService(enforcer));
+
+  if (ignoreAuthorization) {
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
+  }
 
   const locationService = new LocationService(locationRepo);
 

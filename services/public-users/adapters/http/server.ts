@@ -38,9 +38,16 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register CORS plugin to handle cross-origin requests
   await fastify.register(import('@fastify/cors'), {
-    origin: ((): string[] => {
+    origin: ((): true | string[] => {
       const raw = process.env['ALLOWED-ORIGINS'] ?? process.env.ALLOWED_ORIGINS;
-      return raw != null && raw.trim() !== '' ? raw.split(',') : ['http://localhost:3000'];
+      if (raw == null || raw.trim() === '') return ['http://localhost:3000'];
+      const list = raw
+        .split(',')
+        .map(o => o.trim())
+        .filter(Boolean);
+      // Dev convenience: ALLOWED_ORIGINS="*" (or "true") => reflect request origin
+      if (list.length === 1 && (list[0] === '*' || list[0].toLowerCase() === 'true')) return true;
+      return list;
     })(),
     credentials: true,
   });
@@ -54,6 +61,11 @@ export async function buildServer(): Promise<FastifyInstance> {
     validateToken: async (token: string, payload: AppTokenPayloadDTO) => {
       const { userService } = diContainer;
 
+      // reject completely missing or blank tokens
+      if (!token || token.trim() === '') {
+        throw new UnauthorizedError('Missing access token');
+      }
+
       // verify the token is still active
       if (!(await userService.isTokenStillActive(token))) {
         throw new UnauthorizedError('Access token is not valid or has been revoked');
@@ -62,6 +74,17 @@ export async function buildServer(): Promise<FastifyInstance> {
       // verify the payload has a valid userId
       if (!payload.userId) {
         throw new UnauthorizedError('Invalid token payload missing userId');
+      }
+
+      // verify tenantId presence (multi-tenant guard)
+      if (!payload.tenantId) {
+        throw new UnauthorizedError('Invalid token payload missing tenantId');
+      }
+
+      // light UUID sanity check (no external deps)
+      const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuidLike.test(payload.userId)) {
+        throw new UnauthorizedError('Invalid token payload userId format');
       }
 
       return true;

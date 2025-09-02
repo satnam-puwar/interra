@@ -296,7 +296,8 @@ describe('user routes', () => {
     });
 
     it('validates required fields', async () => {
-      const testFastify = buildFastifyWithUserService(userService, {} as AppTokenPayload);
+      const mockPayload = createMockUserPayload();
+      const testFastify = buildFastifyWithUserService(userService, mockPayload);
       await testFastify.ready();
       const userId = new UUID();
       const token = generateAuthToken(userId);

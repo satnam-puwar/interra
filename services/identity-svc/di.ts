@@ -108,8 +108,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     // Initialize the authentication service and user service.
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
-    const watcher = await buildRedisWatcher(process.env.CASBIN_REDIS);
-    addWatcherToEnforcer(enforcer, watcher);
+    const redisUrl = process.env.CASBIN_REDIS?.trim();
+    if (redisUrl != null && process.env.NODE_ENV !== 'test') {
+      const watcher = await buildRedisWatcher(redisUrl);
+      addWatcherToEnforcer(enforcer, watcher);
+    }
     authorizationService = await buildCasbinAuthorizationService(enforcer);
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }

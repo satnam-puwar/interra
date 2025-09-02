@@ -130,6 +130,9 @@ function buildFastifyWithModuleService(
 
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
+    setter: (payload: AppTokenPayload) => {
+      userPayload = payload;
+    },
   });
 
   fastify.register(moduleRoutes);

@@ -690,6 +690,9 @@ describe('GroupService', () => {
       groupRepo.getById.mockResolvedValue(mockGroup);
 
       const result = await service.getGroupById(validGroupId, principal);
+      expect(authService.enforceOrThrow).toHaveBeenCalled();
+      const [[firstCall]] = (authService.enforceOrThrow as unknown as Mock).mock.calls;
+      expect(firstCall).toBe(principal);
 
       expect(result).toBe(mockGroup);
       expect(groupRepo.getById).toHaveBeenCalledWith(validGroupId);
@@ -975,6 +978,9 @@ describe('GroupService', () => {
 
       const updatePayload = { name: 'Updated Name' };
       const result = await service.updateGroup(validGroupId, updatePayload, principal);
+      expect(authService.enforceOrThrow).toHaveBeenCalled();
+      const [[firstCall]] = (authService.enforceOrThrow as unknown as Mock).mock.calls;
+      expect(firstCall).toBe(principal);
 
       expect(result).toBe(updatedGroup);
       expect(groupRepo.getById).toHaveBeenCalledWith(validGroupId);
@@ -1130,6 +1136,26 @@ describe('GroupService', () => {
       expect(groupRepo.getById).toHaveBeenCalledWith(validGroupId);
     });
 
+    it('should throw UniqueConstraintViolationError when new name already exists in tenant', async () => {
+      const existingGroup = createMockGroup({ id: validGroupId, name: 'Original' });
+      const conflicting = createMockGroup({
+        name: 'Duplicate',
+        tenantId: existingGroup.attributes.tenantId,
+      });
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.getByName.mockResolvedValue(conflicting);
+
+      await expect(
+        service.updateGroup(validGroupId, { name: 'Duplicate' }, principal),
+      ).rejects.toThrow(UniqueConstraintViolationError);
+
+      expect(groupRepo.getByName).toHaveBeenCalledWith(
+        'Duplicate',
+        existingGroup.attributes.tenantId,
+      );
+      expect(groupRepo.save).not.toHaveBeenCalled();
+    });
+
     it('should preserve existing field when only one field is updated', async () => {
       const existingGroup = createMockGroup({
         id: validGroupId,
@@ -1155,6 +1181,17 @@ describe('GroupService', () => {
       expect(result).toBe(updatedGroup);
       // Verify original description is preserved
       expect(result.attributes.description).toBe('Keep This Description');
+    });
+
+    it('should trim provided name on update', async () => {
+      const existingGroup = createMockGroup({ id: validGroupId, name: 'Original' });
+      const updatedGroup = createMockGroup({ id: validGroupId, name: 'Trimmed' });
+      groupRepo.getById.mockResolvedValue(existingGroup);
+      groupRepo.getByName.mockResolvedValue(null);
+      groupRepo.save.mockResolvedValue(updatedGroup);
+      const res = await service.updateGroup(validGroupId, { name: '  Trimmed  ' }, principal);
+      expect(res).toBe(updatedGroup);
+      expect(existingGroup.attributes.name).toBe('Trimmed');
     });
 
     it('should handle special characters in name and description', async () => {
