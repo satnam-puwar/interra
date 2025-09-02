@@ -270,4 +270,17 @@ export class UserService implements IUserService {
       },
     };
   }
+
+  async deleteUser(id: UUID, actorId: UUID): Promise<User> {
+    const existingUser = await this.userRepo.getById(id);
+    if (!existingUser) {
+      throw new NotFoundError(`User with ID ${id.attributes.value} not found`);
+    }
+
+    await this.externalAuthRepository.deleteAuthExternalUser(existingUser.attributes.authId);
+
+    existingUser.delete(actorId);
+
+    return await this.userRepo.save(existingUser);
+  }
 }

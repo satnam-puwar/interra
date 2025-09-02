@@ -67,6 +67,8 @@ function buildFastifyWithUserService(
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -140,6 +142,7 @@ describe('staff routes', () => {
       updateUser: vi.fn(),
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
+      deleteUser: vi.fn(),
     };
     entraUserService = {
       checkUserExists: vi.fn(),

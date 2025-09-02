@@ -6,6 +6,7 @@ import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -357,6 +358,34 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const user = await userService.setUserStatus(id, status, userPayload.userId.attributes.value);
       if (user === null) throw new NotFoundError(`User with ID ${id} not found`);
       return reply.status(200).send(transformUserToDTO(user));
+    },
+  );
+
+  // delete user by id
+  fastify.delete<{
+    Params: { id: string };
+    Reply: { message: string };
+  }>(
+    '/:id',
+    {
+      schema: {
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: Type.Object({ message: Type.String() }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const userPayload = getAuthenticatedUser(req);
+      await userService.deleteUser(new UUID(id), userPayload.userId);
+      return reply.status(200).send({ message: `User with ID ${id} deleted successfully` });
     },
   );
 };
