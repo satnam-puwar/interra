@@ -1,4 +1,3 @@
-// esbuild.config.js
 import { build } from 'esbuild';
 
 // excluded external dependencies that are not being used by
@@ -19,5 +18,12 @@ build({
   bundle: true,
   platform: 'node',
   outfile: 'dist/identity-svc.cjs',
+  target: 'node22',
+  format: 'cjs',
+  sourcemap: true,
+  tsconfig: 'services/identity-svc/tsconfig.json',
   external,
-}).catch(() => process.exit(1));
+}).catch(err => {
+  console.error(err);
+  process.exit(1);
+});
