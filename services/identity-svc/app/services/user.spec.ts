@@ -9,6 +9,7 @@ import type {
   IGroupRepository,
   UserListData,
   UserListItems,
+  IEmailService,
   IOauth2Repository,
 } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
@@ -150,12 +151,20 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
   };
 }
 
+// Add email service mock
+function mockEmailService(): MockedObject<IEmailService> {
+  return {
+    sendEmail: vi.fn().mockResolvedValue(undefined),
+    getTemplateString: vi.fn().mockResolvedValue('<html></html>'),
+  };
+}
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
 }
 
@@ -163,6 +172,7 @@ describe('UserService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
   let groupRepo: MockedObject<IGroupRepository>;
+  let emailService: MockedObject<IEmailService>; // Add type annotation
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let service: UserService;
 
@@ -170,8 +180,9 @@ describe('UserService', () => {
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     groupRepo = mockGroupRepo();
+    emailService = mockEmailService(); // Initialize mock
     externalAuthRepo = mockExternalAuthRepo();
-    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo);
+    service = new UserService(userRepo, roleRepo, groupRepo, emailService, externalAuthRepo);
   });
 
   describe('getUserById', () => {
@@ -275,6 +286,13 @@ describe('UserService', () => {
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).toHaveBeenCalledOnce();
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: validPayload.email,
+        subject: 'Staff Registration Success',
+        templateName: 'staff-registered',
+      });
     });
 
     it('should throw UniqueConstraintViolationError when user already exists', async () => {
@@ -306,6 +324,9 @@ describe('UserService', () => {
       expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
+
+      // Verify email was NOT sent
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError when group not found', async () => {
@@ -322,6 +343,7 @@ describe('UserService', () => {
       expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
 
     it('should handle multiple roles and groups', async () => {
@@ -354,6 +376,13 @@ describe('UserService', () => {
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultiple.email);
       expect(roleRepo.getById).toHaveBeenCalledTimes(2);
       expect(groupRepo.getById).toHaveBeenCalledTimes(2);
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: payloadWithMultiple.email,
+        subject: 'Staff Registration Success',
+        templateName: 'staff-registered',
+      });
     });
 
     it('should handle empty role and group arrays', async () => {
@@ -378,6 +407,13 @@ describe('UserService', () => {
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithEmpty.email);
       expect(roleRepo.getById).not.toHaveBeenCalled();
       expect(groupRepo.getById).not.toHaveBeenCalled();
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: payloadWithEmpty.email,
+        subject: 'Staff Registration Success',
+        templateName: 'staff-registered',
+      });
     });
 
     it('should include missing role IDs in error message', async () => {
@@ -399,6 +435,7 @@ describe('UserService', () => {
         `Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`,
       );
 
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleRoles.email);
     });
 
@@ -423,6 +460,7 @@ describe('UserService', () => {
         `Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`,
       );
 
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleGroups.email);
     });
   });
