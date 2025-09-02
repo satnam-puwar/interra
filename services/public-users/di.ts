@@ -14,7 +14,9 @@ import { ExternalAuthService } from '@app/services/external-auth'; // Adjust pat
 import type { IGoogleAuthService, IExternalAuthService } from '@domain/interfaces';
 import { GoogleAuthService, FirebaseAuthService } from '@app/services';
 import { PoliciesService } from '@app/services/policies';
+import { LocationService } from '@app/services/location';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
+import { LocationRepository } from '@infrastructure/repositories/location-repo';
 import { RegisterUserUseCase } from '@app/use-cases';
 import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
 import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
@@ -28,6 +30,8 @@ export interface PublicUsersAPIDIContainer {
   firebaseAuthService: IFirebaseAuthService; // Firebase Auth Service (for Apple)
   externalAuthService: IExternalAuthService; // Updated to support both Google and Apple
   policiesService: PoliciesService; // <-- Add this line
+  locationService: LocationService;
+
   registerUserUseCase: RegisterUserUseCase; // Use case for user registration
   cacheService: RedisCacheService; // For graceful shutdown
 }
@@ -64,6 +68,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const userRepo = new PgUserRepo(db);
   const otpRepo = new PgOtpRepository(db);
   const policiesRepo = new PoliciesRepository(db); // <-- Add this line
+  const locationRepo = new LocationRepository(db); // <-- Add this line
 
   // Initialize infrastructure services at startup
   const cacheService = new RedisCacheService();
@@ -84,6 +89,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     firebaseAuthService,
   );
   const policiesService = new PoliciesService(policiesRepo);
+  const locationService = new LocationService(locationRepo);
 
   // Create use cases
   const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
@@ -97,6 +103,8 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     firebaseAuthService, // Provide Firebase service
     externalAuthService, // Provide updated external auth service
     policiesService, // <-- Add this line
+    locationService, // <-- Add this line
+
     registerUserUseCase, // Provide use case
     cacheService, // For graceful shutdown
   };

@@ -1,6 +1,60 @@
 import type { Tenant } from '@domain/entities/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+export type TenantStatusData = 'active' | 'inactive';
+export type TenantSortDirectionData = 'asc' | 'desc';
+
+export type TenantSortFieldData = 'createdAt' | 'updatedAt' | 'isActive';
+
+export interface TenantListFiltersData {
+  status?: TenantStatusData[];
+  search?: string;
+}
+
+export interface TenantListSortData {
+  field: TenantSortFieldData;
+  direction: TenantSortDirectionData;
+}
+
+export interface TenantListPaginationData {
+  page: number;
+  limit: number;
+}
+
+export interface TenantListQueryData {
+  filters?: TenantListFiltersData;
+  sort?: TenantListSortData;
+  pagination?: TenantListPaginationData;
+}
+
+export interface TenantListItemData {
+  id: string;
+  name: string;
+  description: string | null;
+  contactEmail: string;
+  contactNumber?: string;
+  address?: string;
+  status: TenantStatusData;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  modules: {
+    id: string;
+    name: string;
+    description: string | null;
+    isActive: boolean;
+  }[];
+}
+
+export interface TenantListResponseData {
+  tenants: TenantListItemData[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export interface ITenantRepository {
   save(tenant: Tenant): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
@@ -15,17 +69,6 @@ export interface ITenantRepository {
     }>
   >;
   setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
-  searchTenantsWithModules(searchText: string): Promise<
-    Array<{
-      id: UUID;
-      name: string;
-      modules: Array<{
-        id: UUID;
-        name: string;
-        description: string | null;
-        isActive: boolean;
-      }>;
-    }>
-  >;
+  searchTenantsWithModules(query: TenantListQueryData): Promise<TenantListResponseData>;
   delete(id: UUID): Promise<void>;
 }

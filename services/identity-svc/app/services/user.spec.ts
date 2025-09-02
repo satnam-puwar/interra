@@ -9,11 +9,13 @@ import type {
   IGroupRepository,
   UserListData,
   UserListItems,
+  IEmailService,
+  IOauth2Repository,
 } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   const attributes = {
@@ -149,17 +151,38 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
   };
 }
 
+// Add email service mock
+function mockEmailService(): MockedObject<IEmailService> {
+  return {
+    sendEmail: vi.fn().mockResolvedValue(undefined),
+    getTemplateString: vi.fn().mockResolvedValue('<html></html>'),
+  };
+}
+function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
+  return {
+    getAuthUrl: vi.fn(),
+    exchangeCodeForTokens: vi.fn(),
+    decodeIdToken: vi.fn(),
+    createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
+  };
+}
+
 describe('UserService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
   let groupRepo: MockedObject<IGroupRepository>;
+  let emailService: MockedObject<IEmailService>; // Add type annotation
+  let externalAuthRepo: MockedObject<IOauth2Repository>;
   let service: UserService;
 
   beforeEach(() => {
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     groupRepo = mockGroupRepo();
-    service = new UserService(userRepo, roleRepo, groupRepo);
+    emailService = mockEmailService(); // Initialize mock
+    externalAuthRepo = mockExternalAuthRepo();
+    service = new UserService(userRepo, roleRepo, groupRepo, emailService, externalAuthRepo);
   });
 
   describe('getUserById', () => {
@@ -248,7 +271,10 @@ describe('UserService', () => {
       const mockRole = createMockRole();
       const mockGroup = createMockGroup();
       const mockUser = createMockUser();
+      const mockAuthResponse = { authId: new UUID().attributes.value, email: validPayload.email };
 
+      userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(mockRole);
       groupRepo.getById.mockResolvedValue(mockGroup);
       userRepo.save.mockResolvedValue(mockUser);
@@ -256,29 +282,68 @@ describe('UserService', () => {
       const result = await service.createUser(validPayload);
 
       expect(result).toBe(mockUser);
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).toHaveBeenCalledOnce();
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: validPayload.email,
+        subject: 'Staff Registration Success',
+        templateName: 'staff-registered',
+      });
+    });
+
+    it('should throw UniqueConstraintViolationError when user already exists', async () => {
+      const existingUser = createMockUser({ email: validPayload.email });
+
+      userRepo.getByEmail.mockResolvedValue(existingUser);
+
+      await expect(service.createUser(validPayload)).rejects.toThrow(
+        UniqueConstraintViolationError,
+      );
+      await expect(service.createUser(validPayload)).rejects.toThrow(
+        `User with email ${validPayload.email} already exists`,
+      );
+
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
+      expect(externalAuthRepo.createAuthExternalUser).not.toHaveBeenCalled();
+      expect(userRepo.save).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError when role not found', async () => {
+      const mockAuthResponse = { authId: new UUID().attributes.value, email: validPayload.email };
+
+      userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(null);
 
       await expect(service.createUser(validPayload)).rejects.toThrow(NotFoundError);
 
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
+
+      // Verify email was NOT sent
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError when group not found', async () => {
       const mockRole = createMockRole();
+      const mockAuthResponse = { authId: new UUID().attributes.value, email: validPayload.email };
+
+      userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(mockRole);
       groupRepo.getById.mockResolvedValue(null);
 
       await expect(service.createUser(validPayload)).rejects.toThrow(NotFoundError);
 
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
     });
 
     it('should handle multiple roles and groups', async () => {
@@ -294,6 +359,13 @@ describe('UserService', () => {
       const mockGroup2 = createMockGroup({ name: 'Users' });
       const mockUser = createMockUser();
 
+      const mockAuthResponse = {
+        authId: new UUID().attributes.value,
+        email: payloadWithMultiple.email,
+      };
+
+      userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValueOnce(mockRole1).mockResolvedValueOnce(mockRole2);
       groupRepo.getById.mockResolvedValueOnce(mockGroup1).mockResolvedValueOnce(mockGroup2);
       userRepo.save.mockResolvedValue(mockUser);
@@ -301,8 +373,16 @@ describe('UserService', () => {
       const result = await service.createUser(payloadWithMultiple);
 
       expect(result).toBe(mockUser);
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultiple.email);
       expect(roleRepo.getById).toHaveBeenCalledTimes(2);
       expect(groupRepo.getById).toHaveBeenCalledTimes(2);
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: payloadWithMultiple.email,
+        subject: 'Staff Registration Success',
+        templateName: 'staff-registered',
+      });
     });
 
     it('should handle empty role and group arrays', async () => {
@@ -312,14 +392,28 @@ describe('UserService', () => {
         groupIds: [],
       };
       const mockUser = createMockUser();
+      const mockAuthResponse = {
+        authId: new UUID().attributes.value,
+        email: payloadWithEmpty.email,
+      };
 
+      userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       userRepo.save.mockResolvedValue(mockUser);
 
       const result = await service.createUser(payloadWithEmpty);
 
       expect(result).toBe(mockUser);
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithEmpty.email);
       expect(roleRepo.getById).not.toHaveBeenCalled();
       expect(groupRepo.getById).not.toHaveBeenCalled();
+
+      // Verify email was sent
+      expect(emailService.sendEmail).toHaveBeenCalledWith({
+        to: payloadWithEmpty.email,
+        subject: 'Staff Registration Success',
+        templateName: 'staff-registered',
+      });
     });
 
     it('should include missing role IDs in error message', async () => {
@@ -328,11 +422,21 @@ describe('UserService', () => {
         roleIds: [new UUID().attributes.value, new UUID().attributes.value],
       };
 
+      const mockAuthResponse = {
+        authId: new UUID().attributes.value,
+        email: payloadWithMultipleRoles.email,
+      };
+
+      userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
 
       await expect(service.createUser(payloadWithMultipleRoles)).rejects.toThrow(
         `Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`,
       );
+
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleRoles.email);
     });
 
     it('should include missing group IDs in error message', async () => {
@@ -342,12 +446,22 @@ describe('UserService', () => {
         groupIds: [new UUID().attributes.value, new UUID().attributes.value],
       };
 
+      const mockAuthResponse = {
+        authId: new UUID().attributes.value,
+        email: payloadWithMultipleGroups.email,
+      };
+
+      userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(mockRole);
       groupRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
 
       await expect(service.createUser(payloadWithMultipleGroups)).rejects.toThrow(
         `Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`,
       );
+
+      expect(emailService.sendEmail).not.toHaveBeenCalled();
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleGroups.email);
     });
   });
 

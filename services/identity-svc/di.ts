@@ -5,7 +5,10 @@ import type {
   IOauth2Repository,
   IUserService,
   IGroupService,
+  IEmailService,
   IRoleService,
+  IModuleService,
+  IStaffService,
 } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -15,21 +18,38 @@ import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { PgGroupRepo, PgUserRepo } from '@infrastructure/repositories';
-import { GroupService, TenantService, UserService, RoleService } from '@app/services';
+import { PgGroupRepo, PgModuleRepo, PgUserRepo } from '@infrastructure/repositories';
+import {
+  GroupService,
+  TenantService,
+  UserService,
+  RoleService,
+  ModuleService,
+} from '@app/services';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 
+// Entra imports
+import type { IEntraService, IEntraRepository } from '@domain/interfaces';
+import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
+import { EntraUserService } from '@app/services/entra';
+import { EmailService } from '@infrastructure/email/email';
+import { StaffService } from '@app/services/staff';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
   externalUserService: IOauth2Service;
   externalAuthRepo: IOauth2Repository;
+  entraUserService: IEntraService;
+  entraAuthRepo: IEntraRepository;
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
+  emailService: IEmailService;
   roleService: IRoleService;
+  moduleService: IModuleService;
+  staffService: IStaffService;
 }
 
 // Create and configure the DI container
@@ -72,25 +92,45 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
+  const moduleRepo = new PgModuleRepo(db);
 
   // Create services
   // Initialize the authentication service and user service.
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
-  const userService = new UserService(userRepo, roleRepo, groupRepo);
+
+  const emailService = new EmailService();
+  // Entra auth (new)
+  const entraAuthRepository = new EntraRepository();
+  const entraUserService = new EntraUserService(entraAuthRepository);
+
+  // Other services
+  const userService = new UserService(
+    userRepo,
+    roleRepo,
+    groupRepo,
+    emailService,
+    externalAuthRepository,
+  );
   const groupService = new GroupService(groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
-
+  const moduleService = new ModuleService(moduleRepo);
+  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
     externalUserService,
     externalAuthRepo: externalAuthRepository,
+    entraUserService,
+    entraAuthRepo: entraAuthRepository,
     tenantService,
     userService,
     groupService,
+    emailService,
     roleService,
+    moduleService,
+    staffService,
   };
 }

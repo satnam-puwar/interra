@@ -5,6 +5,7 @@ import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { IOauth2Repository } from '@domain/interfaces';
 import type {
   CreateUserPayload,
   UpdateUserPayload,
@@ -12,8 +13,9 @@ import type {
   UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
+import type { IEmailService } from '@domain/interfaces';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
 
@@ -22,9 +24,17 @@ export class UserService implements IUserService {
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
+    private readonly emailService: IEmailService,
+    private readonly externalAuthRepository: IOauth2Repository,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
+    // Check if user already exists by email
+    const existingUser = await this.userRepo.getByEmail(payload.email);
+    if (existingUser) {
+      throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
+    }
+
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
@@ -71,10 +81,17 @@ export class UserService implements IUserService {
       }
     }
 
-    // CREATE entity in domain layer
+    const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
+      email: payload.email,
+      password: payload.password,
+      firstName: payload.firstName,
+      lastName: payload.lastName,
+    });
+
+    // CREATE entity in domain layer using the authId from external auth
     const user = User.create(
       {
-        authId: new UUID(payload.authId),
+        authId: new UUID(externalAuthUser.authId),
         tenantId: new UUID(payload.tenantId),
         firstName: payload.firstName,
         middleName: payload.middleName ?? null,
@@ -93,9 +110,22 @@ export class UserService implements IUserService {
     if (groups.length > 0) {
       user.setGroups(groups);
     }
+    const savedUser = await this.userRepo.save(user);
 
-    // SAVE via repository
-    return this.userRepo.save(user);
+    // Fire-and-forget email; failure shouldn’t block user creation
+    try {
+      await this.emailService.sendEmail({
+        to: payload.email,
+        subject: 'Staff Registration Success',
+        templateName: 'staff-registered',
+      });
+    } catch (err) {
+      // TODO: replace console.warn with structured logging/metrics
+
+      console.warn('Email dispatch failed after user creation:', err);
+    }
+
+    return savedUser;
   }
 
   async getUserById(id: string): Promise<User | null> {

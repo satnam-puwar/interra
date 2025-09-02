@@ -12,7 +12,6 @@ export class RedisCacheService implements CacheService {
   }
 
   async initialize(): Promise<void> {
-    await this.client.connect();
     this.client.on('error', (err: unknown) => {
       if (err instanceof Error) {
         console.error('Redis Client Error', err.message);
@@ -20,6 +19,9 @@ export class RedisCacheService implements CacheService {
         console.error('Unknown Redis Client Error', err);
       }
     });
+    if (!this.client.isOpen) {
+      await this.client.connect();
+    }
   }
 
   async get(key: string): Promise<string | null> {
