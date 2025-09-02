@@ -61,7 +61,9 @@ export class Location extends PublicEntity<LocationAttributes> {
   }
 
   updateName(name: string): void {
-    this.attributes.name = name.trim();
+    const trimmed = name.trim();
+    if (trimmed.length === 0) throw new BadValueError('Location name cannot be empty');
+    this.attributes.name = trimmed;
     this.touch();
   }
 
