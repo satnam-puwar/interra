@@ -5,7 +5,7 @@ import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '
 import { transformUserToDTO } from '@app/dtos';
 import { NotFoundError } from '@intterra/errors';
 
-// === SCHEMAS ===
+//=== SCHEMAS ===
 export const createUserSchema = Type.Object({
   firstName: Type.String(),
   middleName: Type.Optional(Type.String()),
