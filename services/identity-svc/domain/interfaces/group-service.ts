@@ -1,3 +1,4 @@
+import type { GroupMemberDto } from '@app/dtos/group';
 import type { Group } from '@domain/entities';
 
 export interface GroupPayload {
@@ -20,4 +21,12 @@ export interface IGroupService {
   getGroupsByTenantId(tenantId: string): Promise<Group[]>;
   getGroupById(id: string): Promise<Group | null>;
   updateGroup(id: string, payload: GroupUpdatePayload, actorId: string): Promise<Group>;
+  getGroupMembers(
+    groupId: string,
+    search?: string,
+    page?: number,
+    pageSize?: number,
+  ): Promise<{ members: GroupMemberDto[]; total: number }>;
+  addUsersToGroup(groupId: string, userIds: string[]): Promise<void>;
+  removeUserFromGroup(groupId: string, userId: string): Promise<void>;
 }

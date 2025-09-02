@@ -4,6 +4,7 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { IGroupService } from '@domain/interfaces/group-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import type { GroupMembersResponse, GroupMemberDto } from '../dtos/group';
 
 export class GroupService implements IGroupService {
   constructor(private readonly groupRepo: IGroupRepository) {}
@@ -85,5 +86,45 @@ export class GroupService implements IGroupService {
     }
 
     return await this.groupRepo.save(group);
+  }
+
+  async getGroupMembers(
+    groupId: string,
+    search?: string,
+    page = 1,
+    pageSize = 20,
+  ): Promise<GroupMembersResponse> {
+    const { members, total } = await this.groupRepo.getGroupMembers(
+      groupId,
+      search,
+      page,
+      pageSize,
+    );
+    // Assume groupName is fetched elsewhere
+    return {
+      groupId,
+      groupName: '', // TODO: fetch group name
+      members,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async addUsersToGroup(groupId: string, userIds: string[]): Promise<void> {
+    await this.groupRepo.addUsersToGroup(groupId, userIds);
+  }
+
+  async removeUserFromGroup(groupId: string, userId: string): Promise<void> {
+    await this.groupRepo.removeUserFromGroup(groupId, userId);
+  }
+
+  async getUsersNotInGroup(
+    groupId: string,
+    search?: string,
+    page = 1,
+    pageSize = 20,
+  ): Promise<{ users: GroupMemberDto[]; total: number }> {
+    return await this.groupRepo.getUsersNotInGroup(groupId, search, page, pageSize);
   }
 }

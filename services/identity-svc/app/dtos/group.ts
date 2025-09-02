@@ -25,6 +25,22 @@ export interface GroupDTO {
     roleIds: string[];
   };
 }
+export interface GroupMemberDto {
+  id: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+export interface GroupMembersResponse {
+  groupId: string;
+  groupName: string;
+  members: GroupMemberDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
 export function transformGroupToDTO(group: Group): GroupDTO {
   return {

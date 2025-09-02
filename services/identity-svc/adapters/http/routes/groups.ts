@@ -163,6 +163,83 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.code(200).send(transformGroupToDTO(result));
     },
   );
+
+  fastify.get<{ Params: { groupId: string } }>(
+    '/:groupId/members',
+    {
+      schema: {
+        params: Type.Object({
+          groupId: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: groupSchema,
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { groupId } = request.params as any;
+      const { search, page, pageSize } = request.query as any;
+      const result = await groupService.getGroupMembers(
+        groupId,
+        search,
+        Number(page),
+        Number(pageSize),
+      );
+      return reply.code(200).send(result);
+    },
+  );
+
+  fastify.post<{
+    Body: { userIds: string[] };
+  }>(
+    '/:groupId/members',
+    {
+      schema: {
+        body: createGroupSchema,
+        response: {
+          201: groupSchema,
+          400: errorResponseSchemas[400],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (request, reply) => {
+      // const userPayload = getAuthenticatedUser(request);
+
+      const { groupId } = request.params as any;
+      const body = request.body as any;
+      await groupService.addUsersToGroup(groupId, body);
+      reply.code(201).send({ message: 'Users added to group successfully.' });
+    },
+  );
+
+  fastify.delete<{ Params: { groupId: string; userId: string } }>(
+    '/:groupId/members/:userId',
+    {
+      schema: {
+        params: Type.Object({
+          groupId: Type.String({ format: 'uuid' }),
+          userId: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: groupSchema,
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (request, reply) => {
+      // const userPayload = getAuthenticatedUser(request);
+
+      const { groupId, userId } = request.params as any;
+      await groupService.removeUserFromGroup(groupId, userId);
+      reply.code(200).send({ message: 'User removed from group successfully.' });
+    },
+  );
 };
 
 export default groupRoutes;
