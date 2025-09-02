@@ -1,26 +1,26 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import tenantRoutes from './tenants';
-import type { FastifyInstance } from 'fastify';
+import { transformTenantToDTO } from '@app/dtos';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
-  ITenantService,
-  IOauth2Service,
-  IOauth2Repository,
-  IUserService,
-  IGroupService,
-  IEntraService,
   IEntraRepository,
-  IRoleService,
+  IEntraService,
+  IGroupService,
   IModuleService,
+  IOauth2Repository,
+  IOauth2Service,
+  IRoleService,
   IStaffService,
+  ITenantService,
+  IUserService,
 } from '@domain/interfaces';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import jwt from 'jsonwebtoken';
 import { type AppTokenPayload } from '@intterra/http';
-import { transformTenantToDTO } from '@app/dtos';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import tenantRoutes from './tenants';
 
 // Helper to create a mock tenant
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
@@ -46,18 +46,19 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
-    userId: new UUID().attributes.value,
+    userId: new UUID(),
     externalAuthUserId: 'external-id',
     iat: Math.floor(Date.now() / 1000),
-    tenantId: new UUID().attributes.value,
+    tenantId: new UUID(),
+    roles: [],
   };
 }
 
-function generateAuthToken(userId: string): string {
+function generateAuthToken(userId: UUID): string {
   return jwt.sign(
     {
       sessionId: 'test-session',
-      userId,
+      userId: userId.attributes.value,
       externalAuthUserId: 'external-id',
       iat: Math.floor(Date.now() / 1000),
     },
@@ -111,6 +112,11 @@ function buildFastifyWithTenantService(
     getRolesByTenantId: vi.fn(),
   };
 
+  const mockAuthorizationService = {
+    can: vi.fn(),
+    enforceOrThrow: vi.fn(),
+  };
+
   const mockModuleService: MockedObject<IModuleService> = {
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
@@ -124,12 +130,15 @@ function buildFastifyWithTenantService(
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
     groupService: mockGroupService,
+    authorizationService: mockAuthorizationService,
     entraUserService: mockEntraUserService,
     entraAuthRepo: mockEntraAuthRepo,
     roleService: mockRoleService,
+    authorizationManagementService: {} as any,
     moduleService: mockModuleService,
     staffService: mockStaffService,
   });
+
   fastify.decorateRequest('diContainer', {
     getter: () => ({
       tenantService,
@@ -137,9 +146,11 @@ function buildFastifyWithTenantService(
       externalUserService: mockExternalUserService,
       externalAuthRepo: mockExternalAuthRepo,
       groupService: mockGroupService,
+      authorizationService: mockAuthorizationService,
       entraUserService: mockEntraUserService,
       entraAuthRepo: mockEntraAuthRepo,
       roleService: mockRoleService,
+      authorizationManagementService: {} as any,
       moduleService: mockModuleService,
       staffService: mockStaffService,
     }),
@@ -267,7 +278,7 @@ describe('tenant routes', () => {
           name: 'Minimal Tenant',
           contactEmail: 'contact@minimal.com',
           modules: [],
-          createdBy: userId,
+          createdBy: userId.attributes.value,
           initialAdmin: expect.objectContaining({
             email: 'admin@minimal.com',
             username: 'admin',

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import type { TokenStore } from '../../domain/interfaces/token-store';
 import type { CacheService } from '../cache/cache-service';
 
@@ -5,22 +6,44 @@ export class RedisTokenStore implements TokenStore {
   constructor(private readonly cacheService: CacheService) {}
 
   async storeAccessToken(token: string, userEmail: string, ttlSeconds: number): Promise<void> {
-    await this.cacheService.set(`accessToken:${token}`, userEmail, { EX: ttlSeconds });
+    await this.cacheService.set(RedisTokenStore.buildAccessTokenKey(token), userEmail, {
+      EX: ttlSeconds,
+    });
   }
 
   async storeRefreshToken(token: string, userId: string, ttlSeconds: number): Promise<void> {
-    await this.cacheService.set(`refreshToken:${token}`, userId, { EX: ttlSeconds });
+    await this.cacheService.set(RedisTokenStore.buildRefreshTokenKey(token), userId, {
+      EX: ttlSeconds,
+    });
+  }
+
+  async getAccessToken(token: string): Promise<string | null> {
+    return await this.cacheService.get(RedisTokenStore.buildAccessTokenKey(token));
   }
 
   async getRefreshTokenUser(token: string): Promise<string | null> {
-    return await this.cacheService.get(`refreshToken:${token}`);
+    return await this.cacheService.get(RedisTokenStore.buildRefreshTokenKey(token));
   }
 
   async revokeRefreshToken(token: string): Promise<void> {
-    await this.cacheService.del(`refreshToken:${token}`);
+    await this.cacheService.del(RedisTokenStore.buildRefreshTokenKey(token));
   }
 
   async revokeAccessToken(token: string): Promise<void> {
-    await this.cacheService.del(`accessToken:${token}`);
+    await this.cacheService.del(RedisTokenStore.buildAccessTokenKey(token));
+  }
+
+  private static readonly ns = 'public-users:auth';
+
+  public static buildAccessTokenKey(token: string): string {
+    return `${this.ns}:accessToken:sha256:${this.hash(token)}`;
+  }
+
+  public static buildRefreshTokenKey(token: string): string {
+    return `${this.ns}:refreshToken:sha256:${this.hash(token)}`;
+  }
+
+  private static hash(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
   }
 }

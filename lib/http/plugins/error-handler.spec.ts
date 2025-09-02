@@ -1,12 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
+import { UnprocessableEntityError } from '@intterra/errors';
+import { describe, expect, it, vi } from 'vitest';
 import { errorHandlerPlugin } from './error-handler';
+
 import {
+  BadValueError,
+  ConfigurationError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
-  ForbiddenError,
-  ConfigurationError,
   UniqueConstraintViolationError,
-  BadValueError,
 } from '@intterra/errors';
 import type { FastifyError } from 'fastify';
 
@@ -293,5 +295,44 @@ describe('errorHandlerPlugin', () => {
         message: 'Invalid value provided',
       }),
     );
+  });
+
+  it('should handle UnprocessableEntityError as 422', () => {
+    const error = new UnprocessableEntityError('Semantic error');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(422);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 422,
+        error: 'Unprocessable Entity',
+        message: 'Semantic error',
+      }),
+    );
+  });
+
+  it('should handle generic error with generic message in production', () => {
+    const originalEnv = process.env['NODE-ENV'];
+    process.env['NODE-ENV'] = 'production';
+
+    const error = new Error('Sensitive info');
+    const request: any = { log: { error: vi.fn() } };
+    const reply = mockReply();
+
+    errorHandlerPlugin(error as FastifyError, request, reply);
+
+    expect(reply.status).toHaveBeenCalledWith(500);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        message: 'An unexpected error occurred',
+      }),
+    );
+
+    process.env['NODE-ENV'] = originalEnv;
   });
 });

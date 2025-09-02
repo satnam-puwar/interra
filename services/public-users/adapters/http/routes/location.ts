@@ -1,11 +1,7 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import {
-  errorResponseSchemas,
-  createEntitySchema,
-  getAuthenticatedPublicUser,
-} from '@intterra/http';
+import { errorResponseSchemas, createEntitySchema } from '@intterra/http';
 import { NotFoundError } from '@intterra/errors';
 import { transformLocationToDTO } from '@app/dtos/location';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -59,10 +55,12 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const payload = req.body;
-      const authenticatedUser = getAuthenticatedPublicUser(req);
+      const { principal } = req;
+      const { userId } = principal;
+
       const location = await locationService.createLocation({
         ...payload,
-        userId: new UUID(authenticatedUser.userId), // enforce userId from auth
+        userId: userId,
       });
       return reply.status(201).send(transformLocationToDTO(location));
     },
@@ -84,12 +82,12 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async req => {
-      const userPayload = getAuthenticatedPublicUser(req);
-
-      const locations = await locationService.getLocationsByUserId(new UUID(userPayload.userId));
+      const { principal } = req;
+      const { userId } = principal;
+      const locations = await locationService.getLocationsByUserId(userId);
 
       if (locations != null && locations.length === 0) {
-        throw new NotFoundError(`Locations of ${userPayload.userId} not found`);
+        throw new NotFoundError(`Locations of ${userId.attributes.value} not found`);
       }
 
       // ✅ return array of DTOs

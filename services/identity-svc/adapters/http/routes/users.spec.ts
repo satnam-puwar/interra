@@ -1,27 +1,29 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import userRoutes from './users';
-import type { FastifyInstance } from 'fastify';
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
-import type { UserListResponse, UserListItem } from '@domain/interfaces/user-service';
 import type {
-  IUserService,
-  IOauth2Service,
-  IOauth2Repository,
-  ITenantService,
-  IGroupService,
-  IRoleService,
-  IModuleService,
-  IEntraService,
   IEntraRepository,
+  IEntraService,
+  IGroupService,
+  IModuleService,
+  IOauth2Repository,
+  IOauth2Service,
+  IRoleService,
   IStaffService,
+  ITenantService,
+  IUserService,
 } from '@domain/interfaces';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import jwt from 'jsonwebtoken';
+import type { UserListItem, UserListResponse } from '@domain/interfaces/user-service';
+import type { IAuthorizationManagementService } from '@intterra/authz';
+import { NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IdentityServiceDIContainer } from 'di';
+import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import userRoutes from './users';
 
 const jwtSecret =
   'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
@@ -57,18 +59,19 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
 function createMockUserPayload(): AppTokenPayload {
   return {
     sessionId: 'test-session',
-    userId: new UUID().attributes.value,
+    userId: new UUID(),
     externalAuthUserId: value.attributes.value,
     iat: Math.floor(Date.now() / 1000),
-    tenantId: new UUID().attributes.value,
+    tenantId: new UUID(),
+    roles: [],
   };
 }
 
-function generateAuthToken(userId: string): string {
+function generateAuthToken(userId: UUID): string {
   return jwt.sign(
     {
       sessionId: 'test-session',
-      userId: { attributes: { value: userId } },
+      userId: userId.attributes.value,
       externalAuthUserId: value.attributes.value,
       iat: Math.floor(Date.now() / 1000),
     },
@@ -165,7 +168,20 @@ function buildFastifyWithUserService(
     getRolesByTenantId: vi.fn(),
   };
 
-  // 🔹 Add missing DI dependencies
+  const mockAuthorizationService = {
+    can: vi.fn().mockResolvedValue(true),
+    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+  };
+
+  const mockAuthorizationManagementService: MockedObject<IAuthorizationManagementService> = {
+    addUserToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
+    createFineGrainedPolicy: vi.fn(),
+    deleteFineGrainedPolicy: vi.fn(),
+    createCoarseGrainedPolicy: vi.fn(),
+    deleteCoarseGrainedPolicy: vi.fn(),
+  };
+
   const mockEntraUserService: MockedObject<IEntraService> = { checkUserExists: vi.fn() };
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = { checkUserByEmail: vi.fn() };
   const mockModuleService: MockedObject<IModuleService> = {
@@ -184,14 +200,17 @@ function buildFastifyWithUserService(
     entraUserService: mockEntraUserService,
     entraAuthRepo: mockEntraAuthRepo,
     roleService: mockRoleService,
+    authorizationService: mockAuthorizationService,
+    authorizationManagementService: mockAuthorizationManagementService,
     moduleService: mockModuleService,
     staffService: mockStaffService,
-  };
+  } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', { getter: () => diContainer });
-  fastify.decorateRequest('userPayload', { getter: () => userPayload });
-
+  fastify.decorateRequest('userPayload', {
+    getter: () => userPayload,
+  });
   fastify.register(userRoutes);
   return fastify;
 }
@@ -276,8 +295,8 @@ describe('user routes', () => {
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
           isActive: true,
-          createdBy: userId,
-          updatedBy: userId,
+          createdBy: userId.attributes.value,
+          updatedBy: userId.attributes.value,
         }),
       );
 
@@ -286,9 +305,10 @@ describe('user routes', () => {
     });
 
     it('validates required fields', async () => {
-      const testFastify = buildFastifyWithUserService(userService, {} as AppTokenPayload);
+      const mockPayload = createMockUserPayload();
+      const testFastify = buildFastifyWithUserService(userService, mockPayload);
       await testFastify.ready();
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const invalidPayload = {
@@ -311,7 +331,7 @@ describe('user routes', () => {
     });
 
     it('validates email format', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
@@ -339,7 +359,7 @@ describe('user routes', () => {
     });
 
     it('validates UUID format for tenantId', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
@@ -728,7 +748,7 @@ describe('user routes', () => {
     });
 
     it('should validate pagination parameters', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -745,7 +765,7 @@ describe('user routes', () => {
     });
 
     it('should validate sort parameters', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -762,7 +782,7 @@ describe('user routes', () => {
     });
 
     it('should validate status filter values', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -779,7 +799,7 @@ describe('user routes', () => {
     });
 
     it('should validate role ID format', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -796,7 +816,7 @@ describe('user routes', () => {
     });
 
     it('should validate group ID format', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -813,7 +833,7 @@ describe('user routes', () => {
     });
 
     it('should handle empty search parameter', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -832,7 +852,7 @@ describe('user routes', () => {
     it('should handle service errors', async () => {
       userService.getUsers.mockRejectedValue(new Error('Database connection failed'));
 
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const res = await fastify.inject({
@@ -1008,7 +1028,7 @@ describe('user routes', () => {
           isActive: true,
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
-          updatedBy: requestUserId,
+          updatedBy: requestUserId.attributes.value,
         }),
       );
     });
@@ -1046,7 +1066,7 @@ describe('user routes', () => {
     });
 
     it('validates user ID format', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
@@ -1070,7 +1090,7 @@ describe('user routes', () => {
     });
 
     it('handles user not found', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       userService.updateUser.mockResolvedValue(null as any);
@@ -1083,7 +1103,7 @@ describe('user routes', () => {
 
       const res = await fastify.inject({
         method: 'PUT',
-        url: `/${userId}`,
+        url: `/${userId.attributes.value}`,
         payload,
         headers: {
           authorization: `Bearer ${token}`,
@@ -1094,7 +1114,7 @@ describe('user routes', () => {
     });
 
     it('validates UUID format for roleIds', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
@@ -1106,7 +1126,7 @@ describe('user routes', () => {
 
       const res = await fastify.inject({
         method: 'PUT',
-        url: `/${userId}`,
+        url: `/${userId.attributes.value}`,
         payload,
         headers: {
           authorization: `Bearer ${token}`,
@@ -1119,7 +1139,7 @@ describe('user routes', () => {
     });
 
     it('validates UUID format for groupIds', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
@@ -1131,7 +1151,7 @@ describe('user routes', () => {
 
       const res = await fastify.inject({
         method: 'PUT',
-        url: `/${userId}`,
+        url: `/${userId.attributes.value}`,
         payload,
         headers: {
           authorization: `Bearer ${token}`,
@@ -1188,7 +1208,7 @@ describe('user routes', () => {
           middleName: 'William',
           lastName: 'Doe',
           phoneNumber: '+1234567890',
-          updatedBy: requestUserId,
+          updatedBy: requestUserId.attributes.value,
         }),
       );
     });
@@ -1196,7 +1216,7 @@ describe('user routes', () => {
     it('handles service errors during update', async () => {
       userService.updateUser.mockRejectedValue(new Error('Database connection failed'));
 
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
@@ -1207,7 +1227,7 @@ describe('user routes', () => {
 
       const res = await fastify.inject({
         method: 'PUT',
-        url: `/${userId}`,
+        url: `/${userId.attributes.value}`,
         payload,
         headers: {
           authorization: `Bearer ${token}`,
@@ -1220,7 +1240,7 @@ describe('user routes', () => {
 
   describe('patch /:id/deactivate', () => {
     it('should update user deactivate status successfully', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const user = createMockUser({ isActive: false });
@@ -1240,7 +1260,7 @@ describe('user routes', () => {
 
   describe('patch /:id/activate', () => {
     it('should update user active status successfully', async () => {
-      const userId = new UUID().attributes.value;
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const user = createMockUser({ isActive: true });
@@ -1281,10 +1301,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(new UUID(userIdToDelete), userId);
 
       const response = JSON.parse(res.body);
       expect(response).toEqual({
@@ -1315,10 +1332,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(404);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(new UUID(userIdToDelete), userId);
 
       const error = JSON.parse(res.body);
       expect(error).toHaveProperty('message');
@@ -1368,10 +1382,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(500);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(new UUID(userIdToDelete), userId);
     });
 
     it('should handle user deletion with proper response format', async ({
@@ -1428,10 +1439,7 @@ describe('user routes', () => {
       });
 
       expect(res1.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete1),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(new UUID(userIdToDelete1), userId);
 
       // Test second UUID
       const res2 = await fastify.inject({
@@ -1443,10 +1451,7 @@ describe('user routes', () => {
       });
 
       expect(res2.statusCode).toBe(200);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete2),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(new UUID(userIdToDelete2), userId);
     });
 
     it('should pass correct parameters to deleteUser service method', async ({
@@ -1471,10 +1476,7 @@ describe('user routes', () => {
       });
 
       expect(userService.deleteUser).toHaveBeenCalledTimes(1);
-      expect(userService.deleteUser).toHaveBeenCalledWith(
-        new UUID(userIdToDelete),
-        new UUID(userId),
-      );
+      expect(userService.deleteUser).toHaveBeenCalledWith(new UUID(userIdToDelete), userId);
     });
 
     it('should handle concurrent deletion requests', async ({

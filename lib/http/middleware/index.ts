@@ -1,2 +1,4 @@
-export * from './auth-middleware';
-export * from './public-auth-middleware';
+export * from './authn';
+export * from './authz';
+export { default as authnPlugin } from './authn';
+export { default as authzPlugin } from './authz';
