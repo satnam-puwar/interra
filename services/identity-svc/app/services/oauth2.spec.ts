@@ -164,7 +164,7 @@ describe('ExternalAuthUserService', () => {
     it('handles different state types', async () => {
       const testCases = [
         'https://example.com/callback',
-        'http://localhost:3000/auth/callback',
+        'http://localhost:3000/callback',
         'https://app.domain.com/login/success',
       ];
 
