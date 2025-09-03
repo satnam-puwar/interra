@@ -3,7 +3,7 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { GroupMemberDto } from '@app/dtos/group';
+// import type { GroupMemberDto } from '@app/dtos/group';
 
 function reconstructGroup(
   groupData: Selectable<IdentityDatabase['identity.groups']> & { roleIds?: string[] },
@@ -171,44 +171,31 @@ export class PgGroupRepo implements IGroupRepository {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<{ members: GroupMemberDto[]; total: number }> {
+  ): Promise<{ members: Array<{ userId: string; groupId: string }>; total: number }> {
     const offset = page != null && pageSize != null ? (page - 1) * pageSize : 0;
     const limit = pageSize ?? 20;
 
-    console.log('users_group repo hits');
-    const baseQuery = this._client
-      .selectFrom('identity.users as u')
-      .innerJoin('identity.users_groups as ug', 'u.id', 'ug.userId')
-      .where('ug.groupId', '=', groupId)
-      .select([
-        'u.id as id',
-        'u.firstName as firstName',
-        'u.lastName as lastName',
-        'u.email as email',
-        'u.isActive as isActive',
-      ]);
-
-    if (search != null) {
-      baseQuery.where(({ or, eb }) =>
-        or([
-          eb('u.firstName', 'ilike', `%${search}%`),
-          eb('u.lastName', 'ilike', `%${search}%`),
-          eb('u.email', 'ilike', `%${search}%`),
-        ]),
-      );
-    }
-
-    const totalResult = await baseQuery
+    // 1. First query: Get the total count of rows
+    const totalCountResult = await this._client
+      .selectFrom('identity.users_groups')
+      .where('groupId', '=', groupId)
       .select(({ fn }) => [fn.countAll().as('total')])
       .executeTakeFirst();
-    const total = totalResult ? Number(totalResult.total) : 0;
 
-    if (total === 0) {
-      return { members: [], total: 0 };
-    }
+    const total = Number(totalCountResult?.total) || 0;
 
-    const members = await baseQuery.offset(offset).limit(limit).execute();
-    return { members, total: 0 };
+    const paginatedResults = await this._client
+      .selectFrom('identity.users_groups as ug')
+      .selectAll()
+      .where('ug.groupId', '=', groupId)
+      .select(['ug.groupId as groupId', 'ug.userId as userId'])
+      .orderBy('ug.createdAt', 'asc')
+      .limit(limit)
+      .offset(offset)
+      .execute();
+
+    console.log('paginatedResults', paginatedResults);
+    return { members: paginatedResults, total };
   }
 
   async addUsersToGroup(groupId: string, userIds: string[]): Promise<void> {

@@ -7,7 +7,7 @@ import type {
 } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
-import type { GroupMembersResponse } from '../dtos/group';
+// import type { GroupMembersResponse } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 
@@ -146,22 +146,18 @@ export class GroupService implements IGroupService {
     search?: string,
     page = 1,
     pageSize = 20,
-  ): Promise<GroupMembersResponse> {
+  ): Promise<{
+    members: Array<{ userId: string; groupId: string }>;
+    total: number;
+  }> {
     const { members, total } = await this.groupRepo.getGroupMembers(
       groupId,
       search,
       page,
       pageSize,
     );
-    // Assume groupName is fetched elsewhere
-    return {
-      groupId,
-      groupName: '', // TODO: fetch group name
-      members,
-      total,
-      page,
-      pageSize,
-    };
+
+    return { members, total };
   }
 
   async addUsersToGroup(groupId: string, userIds: string[]): Promise<void> {
