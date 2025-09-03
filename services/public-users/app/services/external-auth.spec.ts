@@ -2,7 +2,6 @@ import type { MockedObject } from 'vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExternalAuthService } from './external-auth';
 import { ValidationError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository } from '@domain/interfaces';
 import { User } from '@domain/entities';
 
@@ -13,16 +12,13 @@ vi.mock('jsonwebtoken', () => ({
   },
 }));
 
-const mockUser = User.create(
-  {
-    email: 'test2@example.com',
-    firstName: 'Jane',
-    lastName: 'Doe',
-    password: '',
-    providerId: 'google123',
-  },
-  new UUID(),
-);
+const mockUser = User.create({
+  email: 'test2@example.com',
+  firstName: 'Jane',
+  lastName: 'Doe',
+  password: '',
+  providerId: 'google123',
+});
 
 const mockUserRepo: MockedObject<IUserRepository> = {
   getByEmail: vi.fn(),

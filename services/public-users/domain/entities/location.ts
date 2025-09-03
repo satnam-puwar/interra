@@ -1,5 +1,5 @@
 import { BadValueError } from '@intterra/errors';
-import { Entity } from '@intterra/shared-domain/entities';
+import { PublicEntity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface LocationAttributes {
@@ -12,19 +12,16 @@ export interface LocationAttributes {
   isPrimary: boolean;
 }
 
-export class Location extends Entity<LocationAttributes> {
-  static create(
-    attributes: {
-      userId: UUID;
-      name: string;
-      address: string;
-      latitude: number;
-      longitude: number;
-      radiusMiles: number;
-      isPrimary: boolean;
-    },
-    createdBy: UUID,
-  ): Location {
+export class Location extends PublicEntity<LocationAttributes> {
+  static create(attributes: {
+    userId: UUID;
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    radiusMiles: number;
+    isPrimary: boolean;
+  }): Location {
     if (attributes.name.trim().length === 0) {
       throw new BadValueError('Location name cannot be empty');
     }
@@ -52,26 +49,22 @@ export class Location extends Entity<LocationAttributes> {
       }
     }
 
-    return new Location(
-      {
-        userId: attributes.userId,
-        name: attributes.name.trim(),
-        address: attributes.address,
-        latitude: attributes.latitude,
-        longitude: attributes.longitude,
-        radiusMiles: attributes.radiusMiles,
-        isPrimary: attributes.isPrimary ?? false,
-      },
-      {
-        createdBy,
-        updatedBy: createdBy, // set same as creator initially
-      },
-    );
+    return new Location({
+      userId: attributes.userId,
+      name: attributes.name.trim(),
+      address: attributes.address,
+      latitude: attributes.latitude,
+      longitude: attributes.longitude,
+      radiusMiles: attributes.radiusMiles,
+      isPrimary: attributes.isPrimary ?? false,
+    });
   }
 
   updateName(name: string): void {
-    this.attributes.name = name.trim();
-    this.touch(this.createdBy);
+    const trimmed = name.trim();
+    if (trimmed.length === 0) throw new BadValueError('Location name cannot be empty');
+    this.attributes.name = trimmed;
+    this.touch();
   }
 
   updateLocationGeometry(
@@ -88,11 +81,11 @@ export class Location extends Entity<LocationAttributes> {
     if (locationInfo.radiusMiles !== undefined) {
       this.attributes.radiusMiles = locationInfo.radiusMiles;
     }
-    this.touch(this.createdBy);
+    this.touch();
   }
 
   updatePrimaryStatus(isPrimary: boolean): void {
     this.attributes.isPrimary = isPrimary;
-    this.touch(this.createdBy);
+    this.touch();
   }
 }

@@ -1,24 +1,12 @@
 import type { IUserRepository } from '@domain/interfaces';
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
 import { User } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 
 // Helper function for reconstructing entities from database data (INFRASTRUCTURE LAYER)
-function reconstructUser(userData: {
-  id: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  isActive: boolean;
-  lastLoginAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
-}): User {
+function reconstructUser(userData: Selectable<PublicUsersDB['public_users.users']>): User {
   return new User(
     {
       providerId: '', // Default value for now since it's not in the current schema
@@ -34,8 +22,6 @@ function reconstructUser(userData: {
       id: new UUID(userData.id),
       createdAt: userData.createdAt,
       updatedAt: userData.updatedAt,
-      createdBy: new UUID(userData.createdBy),
-      updatedBy: new UUID(userData.updatedBy),
     },
   );
 }
@@ -70,7 +56,6 @@ export class PgUserRepo implements IUserRepository {
           isActive: user.attributes.isActive,
           lastLoginAt: user.attributes.lastLoginAt,
           updatedAt: new Date(),
-          updatedBy: user.updatedBy.attributes.value,
         })
         .where('id', '=', user.id.attributes.value)
         .returningAll()
@@ -95,8 +80,6 @@ export class PgUserRepo implements IUserRepository {
           email: user.attributes.email,
           isActive: user.attributes.isActive,
           lastLoginAt: user.attributes.lastLoginAt,
-          createdBy: user.createdBy.attributes.value, // Kysely will map this to created_by
-          updatedBy: user.updatedBy.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow()

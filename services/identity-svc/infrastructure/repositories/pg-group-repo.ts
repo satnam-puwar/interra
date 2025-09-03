@@ -1,22 +1,13 @@
-import type { Kysely } from 'kysely';
+import { sql, type Kysely, type Selectable } from 'kysely';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { GroupMemberDto } from '@app/dtos/group';
 
-function reconstructGroup(groupData: {
-  id: string;
-  name: string;
-  description: string | null;
-  tenantId: string;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
-  roleIds?: string[];
-}): Group {
+function reconstructGroup(
+  groupData: Selectable<IdentityDatabase['identity.groups']> & { roleIds?: string[] },
+): Group {
   return new Group(
     {
       name: groupData.name,
@@ -53,47 +44,33 @@ export class PgGroupRepo implements IGroupRepository {
 
   async save(group: Group): Promise<Group> {
     return this._client.transaction().execute(async tx => {
-      const existingGroup = await tx
-        .selectFrom('identity.groups')
-        .where('id', '=', group.id.attributes.value)
-        .selectAll()
-        .executeTakeFirst();
-
-      let savedGroup: any;
-
-      if (existingGroup) {
-        // UPDATE existing group
-        savedGroup = await tx
-          .updateTable('identity.groups')
-          .set({
+      // Use an upsert to insert or update the group in one statement
+      const savedGroup = await tx
+        .insertInto('identity.groups')
+        .values({
+          id: group.id.attributes.value,
+          name: group.attributes.name,
+          description: group.attributes.description,
+          tenantId: group.attributes.tenantId.attributes.value,
+          isActive: group.attributes.isActive,
+          createdBy: group.createdBy.attributes.value,
+          createdAt: new Date(),
+          updatedBy: group.updatedBy.attributes.value,
+          updatedAt: new Date(),
+        })
+        .onConflict(oc =>
+          oc.columns(['id']).doUpdateSet({
             name: group.attributes.name,
             description: group.attributes.description,
             tenantId: group.attributes.tenantId.attributes.value,
             isActive: group.attributes.isActive,
+            // preserve createdBy/createdAt, update updatedBy/updatedAt
             updatedBy: group.updatedBy.attributes.value,
             updatedAt: new Date(),
-          })
-          .where('id', '=', group.id.attributes.value)
-          .returningAll()
-          .executeTakeFirstOrThrow();
-      } else {
-        // INSERT new group
-        savedGroup = await tx
-          .insertInto('identity.groups')
-          .values({
-            id: group.id.attributes.value,
-            name: group.attributes.name,
-            description: group.attributes.description,
-            tenantId: group.attributes.tenantId.attributes.value,
-            isActive: group.attributes.isActive,
-            createdBy: group.createdBy.attributes.value,
-            createdAt: new Date(),
-            updatedBy: group.updatedBy.attributes.value,
-            updatedAt: new Date(),
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-      }
+          }),
+        )
+        .returningAll()
+        .executeTakeFirstOrThrow();
 
       // Handle roles
       const roleIds = group.getRoleIds();
@@ -172,35 +149,21 @@ export class PgGroupRepo implements IGroupRepository {
   async getByTenantId(tenantId: UUID): Promise<Group[]> {
     const groups = await this._client
       .selectFrom('identity.groups')
+      // use LEFT JOIN so groups without any roles are still returned
+      .leftJoin('identity.group_roles', 'identity.groups.id', 'identity.group_roles.groupId')
       .where('tenantId', '=', tenantId.attributes.value)
       .where('isActive', '=', true)
-      .selectAll()
+      .selectAll('identity.groups')
+      // coalesce to an empty UUID array when there are no roles
+      .select(
+        sql<string[]>`coalesce(array_agg("identity"."group_roles"."role_id"), ARRAY[]::uuid[])`.as(
+          'roleIds',
+        ),
+      )
+      .groupBy('identity.groups.id')
       .execute();
 
-    // Get role IDs for all groups
-    const groupIds = groups.map(group => group.id);
-    const groupRoles =
-      groupIds.length > 0
-        ? await this._client
-            .selectFrom('identity.group_roles')
-            .where('groupId', 'in', groupIds)
-            .select(['groupId', 'roleId'])
-            .execute()
-        : [];
-
-    // Group roles by groupId
-    const rolesByGroup = groupRoles.reduce((acc, role) => {
-      acc[role.groupId] ??= [];
-      acc[role.groupId].push(role.roleId);
-      return acc;
-    }, {} as Record<string, string[]>);
-
-    return groups.map(group =>
-      reconstructGroup({
-        ...group,
-        roleIds: rolesByGroup[group.id] ?? [],
-      }),
-    );
+    return groups.map(reconstructGroup);
   }
 
   async getGroupMembers(

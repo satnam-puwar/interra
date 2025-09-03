@@ -1,13 +1,10 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { EntityTable } from './entity-table';
 
-export interface PoliciesTable {
-  id: UUID;
+export interface PoliciesTable extends EntityTable {
   type: string;
   version: number;
   language: string;
   title: string;
   content: string;
-  last_updated_at: string;
-  createdAt: string;
-  updatedAt: string;
+  lastUpdatedAt: string;
 }

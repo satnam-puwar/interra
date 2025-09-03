@@ -11,7 +11,6 @@ import type {
   IUserRepository,
 } from '@domain/interfaces';
 import { ValidationError, NotFoundError, ConfigurationError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { createClient } from 'redis';
@@ -74,14 +73,11 @@ export class OtpService implements IOtpService {
     await this.invalidateExistingOtps(payload.email);
 
     // CREATE entity using domain factory (with validation)
-    const otp = Otp.create(
-      {
-        email: payload.email,
-        otpCode,
-        expiresAt,
-      },
-      payload.requestedBy ?? new UUID(), // Use provided UUID or generate new one
-    );
+    const otp = Otp.create({
+      email: payload.email,
+      otpCode,
+      expiresAt,
+    });
 
     // SAVE via repository
     await this.otpRepo.save(otp);
@@ -146,32 +142,12 @@ export class OtpService implements IOtpService {
     // Normalize email to avoid case mismatches
     const normalizedEmail = String(email).toLowerCase().trim();
 
-    // Prefer an atomic consume operation in the repository which marks the
-    // OTP as used only if it exists, is unused, and not expired. The repo
-    // implementation should return whether a row was affected.
-    if (typeof (this.otpRepo as any).consumeByEmailAndCode === 'function') {
-      try {
-        const consumed = await (this.otpRepo as any).consumeByEmailAndCode(
-          normalizedEmail,
-          otpCode,
-        );
-        return consumed === true;
-      } catch {
-        return false;
-      }
+    try {
+      const consumed = await this.otpRepo.consumeByEmailAndCode(normalizedEmail, otpCode);
+      return consumed === true;
+    } catch {
+      return false;
     }
-
-    // Fallback: existing two-step find/validate/save flow (legacy repositories)
-    const otpRecord = await this.otpRepo.findByEmailAndCode(normalizedEmail, otpCode);
-    // Explicitly handle null/undefined first to satisfy strict-boolean-expressions
-    if (otpRecord === null || otpRecord === undefined) return false;
-
-    const isValid = otpRecord.isValid();
-    if (isValid !== true) return false;
-
-    otpRecord.markAsUsed();
-    await this.otpRepo.save(otpRecord);
-    return true;
   }
 
   private async sendOtpEmail(email: string, otpCode: string): Promise<void> {

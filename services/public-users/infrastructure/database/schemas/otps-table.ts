@@ -1,11 +1,9 @@
-import type { ColumnType, Generated } from 'kysely';
+import type { ColumnType } from 'kysely';
+import type { EntityTable } from './entity-table';
 
-export interface OtpsTable {
-  id: Generated<string>;
+export interface OtpsTable extends EntityTable {
   email: string;
-  otp_code: string;
-  expires_at: ColumnType<Date, string, string>;
-  is_used: ColumnType<boolean, boolean, boolean>;
-  created_at: ColumnType<Date, string | undefined, never>;
-  updated_at: ColumnType<Date, string | undefined, string>;
+  otpCode: string;
+  expiresAt: ColumnType<Date, string, string>;
+  isUsed: ColumnType<boolean, boolean, boolean>;
 }

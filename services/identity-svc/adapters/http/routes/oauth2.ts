@@ -75,7 +75,7 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { code, state } = request.query;
       const result = await externalUserService.handleCallback({ code, state });
-      const redirectUrl = new URL('auth/callback', result.appUrl);
+      const redirectUrl = new URL('callback', result.appUrl);
       redirectUrl.searchParams.set('token', encodeURIComponent(result.accessToken));
       reply.redirect(redirectUrl.toString());
     },

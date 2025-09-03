@@ -40,25 +40,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   return User.create(createAttributes, [], systemUserId, systemUserId);
 }
 
-// function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
-//   return new Role(
-//     {
-//       name,
-//       description: `Description for ${name}`,
-//       moduleId: moduleId,
-//       isActive: true,
-//       ...overrides,
-//     },
-//     {
-//       id: new UUID(),
-//       createdAt: new Date(),
-//       updatedAt: new Date(),
-//       createdBy: systemUserId,
-//       updatedBy: systemUserId,
-//     }
-//   );
-// }
-
 function createMockRole(overrides: Partial<RoleAttributes> = {}): Role {
   return Role.create(
     {
@@ -690,10 +671,7 @@ describe('PgUserRepo', async () => {
     });
 
     it('should return user list with default pagination', async () => {
-      const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
-      };
-
+      const query: UserListQuery = { tenantId };
       const result = await userRepo.getUsers(query);
 
       expect(result).toBeDefined();
@@ -711,7 +689,7 @@ describe('PgUserRepo', async () => {
 
     it('should handle pagination parameters', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         pagination: { page: 1, limit: 2 },
       };
 
@@ -726,7 +704,7 @@ describe('PgUserRepo', async () => {
 
       // Test second page
       const query2: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         pagination: { page: 2, limit: 2 },
       };
 
@@ -743,7 +721,7 @@ describe('PgUserRepo', async () => {
     it('should handle sorting by different fields', async () => {
       // Sort by firstName ascending
       const query1: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         sort: { field: 'firstName', direction: 'asc' },
       };
 
@@ -753,7 +731,7 @@ describe('PgUserRepo', async () => {
 
       // Sort by firstName descending
       const query2: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         sort: { field: 'firstName', direction: 'desc' },
       };
 
@@ -763,7 +741,7 @@ describe('PgUserRepo', async () => {
 
       // Sort by email
       const query3: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         sort: { field: 'email', direction: 'asc' },
       };
 
@@ -779,7 +757,7 @@ describe('PgUserRepo', async () => {
     it('should filter by status', async () => {
       // Filter for active users only
       const activeQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { status: ['active'] },
       };
 
@@ -789,7 +767,7 @@ describe('PgUserRepo', async () => {
 
       // Filter for inactive users
       const inactiveQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { status: ['disabled'] },
       };
 
@@ -799,7 +777,7 @@ describe('PgUserRepo', async () => {
 
       // Filter for both active and inactive
       const bothQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { status: ['active', 'disabled'] },
       };
 
@@ -811,7 +789,7 @@ describe('PgUserRepo', async () => {
       const adminRoleId = testRoles[0].id.attributes.value; // Admin role
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { roleIds: [adminRoleId] },
       };
 
@@ -826,7 +804,7 @@ describe('PgUserRepo', async () => {
       const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { groupIds: [adminsGroupId] },
       };
 
@@ -842,7 +820,7 @@ describe('PgUserRepo', async () => {
       const userRoleId = testRoles[1].id.attributes.value; // User
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { roleIds: [adminRoleId, userRoleId] },
       };
 
@@ -856,7 +834,7 @@ describe('PgUserRepo', async () => {
     it('should handle search functionality', async () => {
       // Search by first name
       const firstNameQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'John' },
       };
 
@@ -866,7 +844,7 @@ describe('PgUserRepo', async () => {
 
       // Search by username
       const usernameQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'active' },
       };
 
@@ -875,7 +853,7 @@ describe('PgUserRepo', async () => {
 
       // Search by email
       const emailQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'searchable' },
       };
 
@@ -885,7 +863,7 @@ describe('PgUserRepo', async () => {
 
       // Search by full name
       const fullNameQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'John Searchable' },
       };
 
@@ -897,7 +875,7 @@ describe('PgUserRepo', async () => {
 
     it('should handle case-insensitive search', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'JOHN' }, // uppercase
       };
 
@@ -910,7 +888,7 @@ describe('PgUserRepo', async () => {
       const adminRoleId = testRoles[0].id.attributes.value;
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: {
           status: ['active'],
           roleIds: [adminRoleId],
@@ -930,7 +908,7 @@ describe('PgUserRepo', async () => {
 
     it('should return empty list when no users match filters', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'nonexistent' },
       };
 
@@ -945,12 +923,8 @@ describe('PgUserRepo', async () => {
     });
 
     it('should return empty list for different tenant', async () => {
-      const differentTenantId = new UUID().attributes.value;
-
-      const query: UserListQuery = {
-        tenantId: differentTenantId,
-      };
-
+      const differentTenantId = new UUID();
+      const query: UserListQuery = { tenantId: differentTenantId };
       const result = await userRepo.getUsers(query);
 
       expect(result.users).toHaveLength(0);
@@ -963,7 +937,7 @@ describe('PgUserRepo', async () => {
       const adminRoleId = testRoles[0].id.attributes.value; // Admin role
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { roleIds: [adminRoleId] }, // Filter by admin role instead
       };
 
@@ -985,7 +959,7 @@ describe('PgUserRepo', async () => {
       const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { groupIds: [adminsGroupId] }, // Filter by admins group instead
       };
 
@@ -1004,7 +978,7 @@ describe('PgUserRepo', async () => {
 
     it('should map user status correctly', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
       };
 
       const result = await userRepo.getUsers(query);
@@ -1018,7 +992,7 @@ describe('PgUserRepo', async () => {
 
     it('should handle zero results with correct pagination', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'nonexistentuser123' },
       };
 
@@ -1035,7 +1009,7 @@ describe('PgUserRepo', async () => {
     it('should handle pagination edge cases', async () => {
       // Test requesting page beyond available data
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         pagination: { page: 10, limit: 20 },
       };
 
@@ -1054,7 +1028,7 @@ describe('PgUserRepo', async () => {
       await userRepo.save(userToDelete);
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
       };
 
       const result = await userRepo.getUsers(query);

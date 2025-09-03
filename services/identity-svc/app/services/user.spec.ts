@@ -429,7 +429,7 @@ describe('UserService', () => {
   });
 
   describe('getUsers', () => {
-    const tenantId = new UUID().attributes.value;
+    const tenantId = new UUID();
 
     it('should return user list with default parameters', async () => {
       const mockResponse = createMockUserListData();
