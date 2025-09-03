@@ -111,16 +111,22 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   let authorizationService: IAuthorizationService;
   let authorizationManagementService: IAuthorizationManagementService;
   if (ignoreAuthorization) {
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
     authorizationManagementService = buildNoOptAuthorizationManagementService();
   } else {
     // Initialize the authentication service and user service.
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
-    const redisUrl = process.env.CASBIN_REDIS?.trim();
-    if (redisUrl != null && process.env.NODE_ENV !== 'test') {
-      const watcher = await buildRedisWatcher(redisUrl);
-      addWatcherToEnforcer(enforcer, watcher);
+    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
+    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+      try {
+        const watcher = await buildRedisWatcher(redisUrl);
+        addWatcherToEnforcer(enforcer, watcher);
+      } catch (err) {
+        console.warn('[authz] Redis watcher init failed; continuing without it.', err);
+      }
     }
     authorizationService = await buildCasbinAuthorizationService(enforcer);
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
