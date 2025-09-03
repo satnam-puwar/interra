@@ -7,7 +7,7 @@ import type {
 } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
-import type { GroupMembersResponse, GroupMemberDto } from '../dtos/group';
+import type { GroupMembersResponse } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 

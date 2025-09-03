@@ -292,6 +292,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
+      reply.log.info('Fetching group members');
       const { groupId } = request.params as any;
       const { search, page, pageSize } = request.query as any;
       const result = await groupService.getGroupMembers(

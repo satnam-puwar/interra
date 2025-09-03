@@ -212,6 +212,7 @@ export class PgGroupRepo implements IGroupRepository {
     const offset = page != null && pageSize != null ? (page - 1) * pageSize : 0;
     const limit = pageSize ?? 20;
 
+    console.log('users_group repo hits');
     const baseQuery = this._client
       .selectFrom('identity.users as u')
       .innerJoin('identity.users_groups as ug', 'u.id', 'ug.userId')
