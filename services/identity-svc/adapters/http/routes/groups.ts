@@ -6,8 +6,9 @@ import {
 import type { Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import {
-  allowAnonymous,
+  // allowAnonymous,
   createEntitySchema,
+  defaultAuth,
   describeResource,
   errorResponseSchemas,
 } from '@intterra/http';
@@ -292,7 +293,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:groupId/members',
     {
       config: {
-        auth: allowAnonymous,
+        auth: defaultAuth,
       },
       schema: {
         params: Type.Object({
@@ -311,11 +312,16 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           200: {
             members: Type.Array(
               Type.Object({
-                userId: Type.String({ format: 'uuid' }),
-                groupId: Type.String({ format: 'uuid' }),
+                id: Type.String({ format: 'uuid' }),
+                username: Type.String(),
+                lastName: Type.String(),
+                firstName: Type.String(),
+                email: Type.String({ format: 'email' }),
               }),
             ),
             total: Type.Number(),
+            page: Type.Number(),
+            pageSize: Type.Number(),
           },
           400: errorResponseSchemas[400],
           404: errorResponseSchemas[404],
@@ -324,6 +330,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
+      // request.userPayload
       const { groupId } = request.params;
       const { search, page, pageSize } = request.query as {
         search?: string;
@@ -337,8 +344,10 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         Number(pageSize),
       );
 
-      if (result.total > 0) return reply.code(200).send(result);
-      else return reply.code(200).send({ members: [], total: 0 });
+      if (!result.total) {
+        throw new NotFoundError(`No members found in this group.`);
+      }
+      return reply.code(200).send(result);
     },
   );
 

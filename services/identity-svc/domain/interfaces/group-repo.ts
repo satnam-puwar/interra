@@ -1,4 +1,4 @@
-// import type { GroupMemberDto } from '@app/dtos/group';
+import type { GroupMembersDTO } from '@app/dtos/group';
 import type { Group } from '@domain/entities/group';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -12,7 +12,7 @@ export interface IGroupRepository {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<{ members: Array<{ userId: string; groupId: string }>; total: number }>;
+  ): Promise<GroupMembersDTO>;
 
   addUsersToGroup(groupId: string, userIds: string[]): Promise<void>;
 

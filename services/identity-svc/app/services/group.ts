@@ -7,11 +7,14 @@ import type {
 } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
-// import type { GroupMembersResponse } from '../dtos/group';
+import type { GroupMembersDTO } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 
 export class GroupService implements IGroupService {
+  getUsersNotInGroup(arg0: string, arg1: string) {
+    throw new Error('Method not implemented.');
+  }
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly groupRepo: IGroupRepository,
@@ -146,10 +149,7 @@ export class GroupService implements IGroupService {
     search?: string,
     page = 1,
     pageSize = 20,
-  ): Promise<{
-    members: Array<{ userId: string; groupId: string }>;
-    total: number;
-  }> {
+  ): Promise<GroupMembersDTO> {
     const { members, total } = await this.groupRepo.getGroupMembers(
       groupId,
       search,
@@ -157,7 +157,7 @@ export class GroupService implements IGroupService {
       pageSize,
     );
 
-    return { members, total };
+    return { members, total, page, pageSize };
   }
 
   async addUsersToGroup(groupId: string, userIds: string[]): Promise<void> {

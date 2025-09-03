@@ -3,7 +3,7 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-// import type { GroupMemberDto } from '@app/dtos/group';
+import type { GroupMembersDTO } from '@app/dtos/group';
 
 function reconstructGroup(
   groupData: Selectable<IdentityDatabase['identity.groups']> & { roleIds?: string[] },
@@ -171,31 +171,50 @@ export class PgGroupRepo implements IGroupRepository {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<{ members: Array<{ userId: string; groupId: string }>; total: number }> {
+  ): Promise<GroupMembersDTO> {
     const offset = page != null && pageSize != null ? (page - 1) * pageSize : 0;
-    const limit = pageSize ?? 20;
+    const limit = pageSize ?? 10;
 
-    // 1. First query: Get the total count of rows
-    const totalCountResult = await this._client
-      .selectFrom('identity.users_groups')
-      .where('groupId', '=', groupId)
+    // Build base query
+    let baseQuery = this._client
+      .selectFrom('identity.users_groups as ug')
+      .innerJoin('identity.users as u', 'ug.userId', 'u.id')
+      .where('ug.groupId', '=', groupId);
+
+    // Apply search filter if provided
+    if (search !== null && search !== undefined && search.trim() !== '') {
+      const likeSearch = `%${search}%`;
+      baseQuery = baseQuery.where(q =>
+        q.or([
+          q('u.username', 'ilike', likeSearch),
+          q('u.firstName', 'ilike', likeSearch),
+          q('u.lastName', 'ilike', likeSearch),
+          q('u.email', 'ilike', likeSearch),
+        ]),
+      );
+    }
+
+    // Get total count
+    const totalCountResult = await baseQuery
       .select(({ fn }) => [fn.countAll().as('total')])
       .executeTakeFirst();
-
     const total = Number(totalCountResult?.total) || 0;
 
-    const paginatedResults = await this._client
-      .selectFrom('identity.users_groups as ug')
-      .selectAll()
-      .where('ug.groupId', '=', groupId)
-      .select(['ug.groupId as groupId', 'ug.userId as userId'])
+    // Get paginated results
+    const members = await baseQuery
+      .select([
+        'u.id as id',
+        'u.username as username',
+        'u.firstName as firstName',
+        'u.lastName as lastName',
+        'u.email as email',
+      ])
       .orderBy('ug.createdAt', 'asc')
       .limit(limit)
       .offset(offset)
       .execute();
 
-    console.log('paginatedResults', paginatedResults);
-    return { members: paginatedResults, total };
+    return { members, total, page: page ?? 1, pageSize: limit };
   }
 
   async addUsersToGroup(groupId: string, userIds: string[]): Promise<void> {

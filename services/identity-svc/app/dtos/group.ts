@@ -58,3 +58,10 @@ export function transformGroupToDTO(group: Group): GroupDTO {
     },
   };
 }
+
+export interface GroupMembersDTO {
+  members: GroupMemberDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
