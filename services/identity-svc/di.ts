@@ -111,6 +111,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   let authorizationService: IAuthorizationService;
   let authorizationManagementService: IAuthorizationManagementService;
   if (ignoreAuthorization) {
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
     authorizationManagementService = buildNoOptAuthorizationManagementService();
   } else {

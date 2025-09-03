@@ -96,45 +96,45 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const policiesService = new PoliciesService(policiesRepo);
 
   // Initialize the authentication service and user service.
-  const enforcerSettings = getDefaultPGEnforcerOptions();
-  const enforcer = await buildEnforcer('pg', enforcerSettings);
-  const redisUrl = process.env.CASBIN_REDIS?.trim();
-  if (redisUrl != null && process.env.NODE_ENV !== 'test') {
-    const watcher = await buildRedisWatcher(redisUrl);
-    addWatcherToEnforcer(enforcer, watcher);
-  }
-
-  // Example method to load only policies that apply to this service
-  // For this to work, this adapter that enables filtered policies
-  // is required - https://github.com/touchifyapp/casbin-pg-adapter
-  // await addWatcherToEnforcer(enforcer, async e => {
-  //   console.log('Policy change detected, reloading policies');
-
-  //   // load the fine policies limited
-  //   await e.loadFilteredPolicy({ ptype: 'p', v4: SERVICE_NAME });
-  //   const fineGrainedPolicies = await enforcer.getPolicy();
-
-  //   // load the coarse policies
-  //   await e.loadFilteredPolicy({ ptype: 'p2', v4: SERVICE_NAME });
-  //   const coarsePolicies = await enforcer.getPolicy();
-
-  //   const allPolicies = [...fineGrainedPolicies, ...coarsePolicies];
-
-  //   // Remove all current policies from memory
-  //   e.clearPolicy();
-  //   // Load only the policies this service needs
-  //   await e.addPolicies(allPolicies);
-
-  //   console.log('policy reload completed');
-  // });
-
+  let authorizationService: IAuthorizationService;
   const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-  const authorizationService = await (ignoreAuthorization
-    ? buildAlwaysTrueAuthorizationService()
-    : buildCasbinAuthorizationService(enforcer));
-
   if (ignoreAuthorization) {
     console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
+    authorizationService = buildAlwaysTrueAuthorizationService();
+  } else {
+    // Initialize the authentication service and user service.
+    const enforcerSettings = getDefaultPGEnforcerOptions();
+    const enforcer = await buildEnforcer('pg', enforcerSettings);
+    const redisUrl = process.env.CASBIN_REDIS?.trim();
+    if (redisUrl != null && process.env.NODE_ENV !== 'test') {
+      const watcher = await buildRedisWatcher(redisUrl);
+      addWatcherToEnforcer(enforcer, watcher);
+    }
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
+
+    // Example method to load only policies that apply to this service
+    // For this to work, this adapter that enables filtered policies
+    // is required - https://github.com/touchifyapp/casbin-pg-adapter
+    // await addWatcherToEnforcer(enforcer, async e => {
+    //   console.log('Policy change detected, reloading policies');
+
+    //   // load the fine policies limited
+    //   await e.loadFilteredPolicy({ ptype: 'p', v4: SERVICE_NAME });
+    //   const fineGrainedPolicies = await enforcer.getPolicy();
+
+    //   // load the coarse policies
+    //   await e.loadFilteredPolicy({ ptype: 'p2', v4: SERVICE_NAME });
+    //   const coarsePolicies = await enforcer.getPolicy();
+
+    //   const allPolicies = [...fineGrainedPolicies, ...coarsePolicies];
+
+    //   // Remove all current policies from memory
+    //   e.clearPolicy();
+    //   // Load only the policies this service needs
+    //   await e.addPolicies(allPolicies);
+
+    //   console.log('policy reload completed');
+    // });
   }
 
   const locationService = new LocationService(locationRepo);
