@@ -40,7 +40,7 @@ export class EntraRepository {
         email: data.user.email,
         id: data.user.id,
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof UnauthorizedError) throw err;
       throw new UnauthorizedError('Failed to check user in FusionAuth');
     }

@@ -16,7 +16,7 @@ function buildLocation(overrides: Partial<Parameters<typeof Location.create>[0]>
     radiusMiles: overrides.radiusMiles ?? 5,
     isPrimary: overrides.isPrimary ?? false,
   } as const;
-  return Location.create(attrs, userId);
+  return Location.create(attrs);
 }
 
 describe('LocationService', () => {
