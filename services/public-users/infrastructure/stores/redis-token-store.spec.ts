@@ -27,25 +27,25 @@ describe('RedisTokenStore', () => {
   describe('storeAccessToken', () => {
     it('should store access token with correct key and TTL', async () => {
       const token = 'access-token-123';
-      const userEmail = 'user@example.com';
+      const userId = 'user-id-456';
       const ttlSeconds = 3600;
 
-      await tokenStore.storeAccessToken(token, userEmail, ttlSeconds);
+      await tokenStore.storeAccessToken(token, userId, ttlSeconds);
 
       const key = RedisTokenStore.buildAccessTokenKey(token);
-      expect(mockCacheService.set).toHaveBeenCalledWith(key, userEmail, {
+      expect(mockCacheService.set).toHaveBeenCalledWith(key, userId, {
         EX: ttlSeconds,
       });
     });
 
     it('should handle different TTL values', async () => {
       const token = 'access-token-456';
-      const userEmail = 'test@example.com';
+      const userId = 'user-id-456';
       const ttlSeconds = 7200;
 
-      await tokenStore.storeAccessToken(token, userEmail, ttlSeconds);
+      await tokenStore.storeAccessToken(token, userId, ttlSeconds);
       const key = RedisTokenStore.buildAccessTokenKey(token);
-      expect(mockCacheService.set).toHaveBeenCalledWith(key, userEmail, {
+      expect(mockCacheService.set).toHaveBeenCalledWith(key, userId, {
         EX: ttlSeconds,
       });
     });
@@ -78,13 +78,13 @@ describe('RedisTokenStore', () => {
     });
   });
 
-  describe('getAccessToken', () => {
+  describe('getAccessTokenUserId', () => {
     it('should retrieve user ID for valid access token', async () => {
       const token = 'access-token-123';
       const userId = 'user-id-456';
       mockCacheService.get.mockResolvedValue(userId);
 
-      const result = await tokenStore.getAccessToken(token);
+      const result = await tokenStore.getAccessTokenUserId(token);
       const key = RedisTokenStore.buildAccessTokenKey(token);
       expect(mockCacheService.get).toHaveBeenCalledWith(key);
       expect(result).toBe(userId);
@@ -94,20 +94,20 @@ describe('RedisTokenStore', () => {
       const token = 'non-existent-token';
       mockCacheService.get.mockResolvedValue(null);
 
-      const result = await tokenStore.getAccessToken(token);
+      const result = await tokenStore.getAccessTokenUserId(token);
       const key = RedisTokenStore.buildAccessTokenKey(token);
       expect(mockCacheService.get).toHaveBeenCalledWith(key);
       expect(result).toBeNull();
     });
   });
 
-  describe('getRefreshTokenUser', () => {
+  describe('getRefreshTokenUserId', () => {
     it('should retrieve user ID for valid refresh token', async () => {
       const token = 'refresh-token-123';
       const userId = 'user-id-456';
       mockCacheService.get.mockResolvedValue(userId);
 
-      const result = await tokenStore.getRefreshTokenUser(token);
+      const result = await tokenStore.getRefreshTokenUserId(token);
       const key = RedisTokenStore.buildRefreshTokenKey(token);
       expect(mockCacheService.get).toHaveBeenCalledWith(key);
       expect(result).toBe(userId);
@@ -117,7 +117,7 @@ describe('RedisTokenStore', () => {
       const token = 'non-existent-token';
       mockCacheService.get.mockResolvedValue(null);
 
-      const result = await tokenStore.getRefreshTokenUser(token);
+      const result = await tokenStore.getRefreshTokenUserId(token);
       const key = RedisTokenStore.buildRefreshTokenKey(token);
       expect(mockCacheService.get).toHaveBeenCalledWith(key);
       expect(result).toBeNull();
@@ -164,16 +164,15 @@ describe('RedisTokenStore', () => {
     it('should handle complete token lifecycle', async () => {
       const accessToken = 'access-123';
       const refreshToken = 'refresh-123';
-      const userEmail = 'user@example.com';
       const userId = 'user-456';
 
       // Store both tokens
-      await tokenStore.storeAccessToken(accessToken, userEmail, 3600);
+      await tokenStore.storeAccessToken(accessToken, userId, 3600);
       await tokenStore.storeRefreshToken(refreshToken, userId, 86400);
 
       // Retrieve refresh token user
       mockCacheService.get.mockResolvedValue(userId);
-      const retrievedUserId = await tokenStore.getRefreshTokenUser(refreshToken);
+      const retrievedUserId = await tokenStore.getRefreshTokenUserId(refreshToken);
       expect(retrievedUserId).toBe(userId);
 
       // Revoke both tokens
