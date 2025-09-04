@@ -12,7 +12,13 @@ import type {
   IOauth2Repository,
 } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-service';
+import type { IInvitationRepository, InvitationData } from '@domain/interfaces/invitation-repo';
+import type {
+  UserListQuery,
+  CreateUserPayload,
+  CreateInvitationLinkPayload,
+  InvitationTargetAudience,
+} from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
@@ -162,11 +168,44 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   };
 }
 
+function mockInvitationRepo(): MockedObject<IInvitationRepository> {
+  return {
+    createInvitation: vi.fn(),
+    getInvitationByToken: vi.fn(),
+    getInvitationById: vi.fn(),
+    revokeInvitation: vi.fn(),
+    updateLastUsed: vi.fn(),
+  };
+}
+
+function createMockInvitationData(overrides: Partial<InvitationData> = {}): InvitationData {
+  return {
+    id: new UUID().attributes.value,
+    tenantId: new UUID().attributes.value,
+    purpose: 'Test invitation',
+    token: 'test-token-123',
+    targetAudience: 'MY_AGENCY_USERS',
+    expiresAt: new Date('2025-12-31T23:59:59.999Z'),
+    revokedAt: null,
+    revokedBy: null,
+    lastUsedAt: null,
+    createdAt: new Date('2025-09-04T10:00:00.000Z'),
+    updatedAt: new Date('2025-09-04T10:00:00.000Z'),
+    createdBy: new UUID().attributes.value,
+    updatedBy: new UUID().attributes.value,
+    isDeleted: false,
+    roleIds: [],
+    groupIds: [],
+    ...overrides,
+  } as InvitationData;
+}
+
 describe('UserService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
   let groupRepo: MockedObject<IGroupRepository>;
   let externalAuthRepo: MockedObject<IOauth2Repository>;
+  let invitationRepo: MockedObject<IInvitationRepository>;
   let service: UserService;
 
   beforeEach(() => {
@@ -174,7 +213,8 @@ describe('UserService', () => {
     roleRepo = mockRoleRepo();
     groupRepo = mockGroupRepo();
     externalAuthRepo = mockExternalAuthRepo();
-    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo);
+    invitationRepo = mockInvitationRepo();
+    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, invitationRepo);
   });
 
   describe('getUserById', () => {
@@ -752,6 +792,341 @@ describe('UserService', () => {
         userToDelete.attributes.authId,
       );
       expect(deleteSpy).toHaveBeenCalledWith(actorId);
+    });
+  });
+
+  describe('createInvitationLink', () => {
+    it('should create invitation link successfully with minimal payload', async () => {
+      const mockInvitation = createMockInvitationData();
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: mockInvitation.tenantId,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        createdBy: mockInvitation.createdBy,
+        updatedBy: mockInvitation.updatedBy,
+      };
+
+      invitationRepo.createInvitation.mockResolvedValue(mockInvitation);
+
+      const result = await service.createInvitationLink(payload);
+
+      expect(invitationRepo.createInvitation).toHaveBeenCalledTimes(1);
+      expect(invitationRepo.createInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: expect.any(UUID),
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date('2025-12-31T23:59:59.999Z'),
+          token: expect.any(String),
+          createdBy: expect.any(UUID),
+          updatedBy: expect.any(UUID),
+        }),
+      );
+
+      expect(result).toEqual({
+        invitationData: mockInvitation,
+        invitationUrl: expect.stringContaining('/invite/'),
+      });
+    });
+
+    it('should create invitation with purpose', async () => {
+      const mockInvitation = createMockInvitationData({
+        purpose: 'Team invitation',
+      });
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: mockInvitation.tenantId,
+        purpose: 'Team invitation',
+        targetAudience: 'EXTERNAL_INTERRA_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        createdBy: mockInvitation.createdBy,
+        updatedBy: mockInvitation.updatedBy,
+      };
+
+      invitationRepo.createInvitation.mockResolvedValue(mockInvitation);
+
+      const result = await service.createInvitationLink(payload);
+
+      expect(invitationRepo.createInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          purpose: 'Team invitation',
+        }),
+      );
+
+      expect(result.invitationData.purpose).toBe('Team invitation');
+    });
+
+    it('should create invitation with roles and validate them', async () => {
+      const roleId1 = new UUID().attributes.value;
+      const roleId2 = new UUID().attributes.value;
+      const role1 = createMockRole({ name: 'Admin' });
+      const role2 = createMockRole({ name: 'User' });
+
+      const mockInvitation = createMockInvitationData({
+        roleIds: [roleId1, roleId2],
+      });
+
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: mockInvitation.tenantId,
+        targetAudience: 'ANY_AUTHENTICATED_USER',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        roleIds: [roleId1, roleId2],
+        createdBy: mockInvitation.createdBy,
+        updatedBy: mockInvitation.updatedBy,
+      };
+
+      roleRepo.getById.mockImplementation(async (id: UUID) => {
+        if (id.attributes.value === roleId1) return Promise.resolve(role1);
+        if (id.attributes.value === roleId2) return Promise.resolve(role2);
+        return Promise.resolve(null);
+      });
+
+      invitationRepo.createInvitation.mockResolvedValue(mockInvitation);
+
+      const result = await service.createInvitationLink(payload);
+
+      expect(roleRepo.getById).toHaveBeenCalledTimes(2);
+      expect(invitationRepo.createInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roleIds: [roleId1, roleId2],
+        }),
+      );
+
+      expect(result.invitationData.roleIds).toEqual([roleId1, roleId2]);
+    });
+
+    it('should create invitation with groups and validate them', async () => {
+      const groupId1 = new UUID().attributes.value;
+      const groupId2 = new UUID().attributes.value;
+      const group1 = createMockGroup({ name: 'Admins' });
+      const group2 = createMockGroup({ name: 'Users' });
+
+      const mockInvitation = createMockInvitationData({
+        groupIds: [groupId1, groupId2],
+      });
+
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: mockInvitation.tenantId,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        groupIds: [groupId1, groupId2],
+        createdBy: mockInvitation.createdBy,
+        updatedBy: mockInvitation.updatedBy,
+      };
+
+      groupRepo.getById.mockImplementation(async (id: UUID) => {
+        if (id.attributes.value === groupId1) return Promise.resolve(group1);
+        if (id.attributes.value === groupId2) return Promise.resolve(group2);
+        return Promise.resolve(null);
+      });
+
+      invitationRepo.createInvitation.mockResolvedValue(mockInvitation);
+
+      const result = await service.createInvitationLink(payload);
+
+      expect(groupRepo.getById).toHaveBeenCalledTimes(2);
+      expect(invitationRepo.createInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          groupIds: [groupId1, groupId2],
+        }),
+      );
+
+      expect(result.invitationData.groupIds).toEqual([groupId1, groupId2]);
+    });
+
+    it('should throw error when role not found', async () => {
+      const roleId = new UUID().attributes.value;
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: new UUID().attributes.value,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        roleIds: [roleId],
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      roleRepo.getById.mockResolvedValue(null);
+
+      await expect(service.createInvitationLink(payload)).rejects.toThrow(
+        new NotFoundError(`Roles not found: ${roleId}`),
+      );
+
+      expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(roleId));
+      expect(invitationRepo.createInvitation).not.toHaveBeenCalled();
+    });
+
+    it('should throw error when group not found', async () => {
+      const groupId = new UUID().attributes.value;
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: new UUID().attributes.value,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        groupIds: [groupId],
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      groupRepo.getById.mockResolvedValue(null);
+
+      await expect(service.createInvitationLink(payload)).rejects.toThrow(
+        new NotFoundError(`Groups not found: ${groupId}`),
+      );
+
+      expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(groupId));
+      expect(invitationRepo.createInvitation).not.toHaveBeenCalled();
+    });
+
+    it('should throw error when multiple roles not found', async () => {
+      const roleId1 = new UUID().attributes.value;
+      const roleId2 = new UUID().attributes.value;
+      const roleId3 = new UUID().attributes.value;
+      const role2 = createMockRole();
+
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: new UUID().attributes.value,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        roleIds: [roleId1, roleId2, roleId3],
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      roleRepo.getById.mockImplementation(async (id: UUID) => {
+        if (id.attributes.value === roleId2) return Promise.resolve(role2);
+        return Promise.resolve(null);
+      });
+
+      await expect(service.createInvitationLink(payload)).rejects.toThrow(
+        new NotFoundError(`Roles not found: ${roleId1}, ${roleId3}`),
+      );
+
+      expect(roleRepo.getById).toHaveBeenCalledTimes(3);
+      expect(invitationRepo.createInvitation).not.toHaveBeenCalled();
+    });
+
+    it('should generate unique token for each invitation', async () => {
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: new UUID().attributes.value,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      const mockInvitation1 = createMockInvitationData({ token: 'token1' });
+      const mockInvitation2 = createMockInvitationData({ token: 'token2' });
+
+      invitationRepo.createInvitation
+        .mockResolvedValueOnce(mockInvitation1)
+        .mockResolvedValueOnce(mockInvitation2);
+
+      const result1 = await service.createInvitationLink(payload);
+      const result2 = await service.createInvitationLink(payload);
+
+      expect(invitationRepo.createInvitation).toHaveBeenCalledTimes(2);
+
+      const [[firstCall]] = invitationRepo.createInvitation.mock.calls;
+      const [, [secondCall]] = invitationRepo.createInvitation.mock.calls;
+
+      expect(firstCall.token).not.toEqual(secondCall.token);
+      expect(result1.invitationData.token).not.toEqual(result2.invitationData.token);
+    });
+
+    it('should generate invitation URL with correct format', async () => {
+      const mockInvitation = createMockInvitationData();
+
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: mockInvitation.tenantId,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        createdBy: mockInvitation.createdBy,
+        updatedBy: mockInvitation.updatedBy,
+      };
+
+      invitationRepo.createInvitation.mockImplementation(async data => {
+        const invitation = createMockInvitationData({
+          token: data.token,
+        });
+        return Promise.resolve(invitation);
+      });
+
+      const result = await service.createInvitationLink(payload);
+
+      expect(result.invitationUrl).toMatch(/^https?:\/\/.+\/invite\/[a-f0-9]{64}$/);
+      expect(result.invitationUrl).toContain(result.invitationData.token);
+    });
+
+    it('should handle invitation repository errors', async () => {
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: new UUID().attributes.value,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      invitationRepo.createInvitation.mockRejectedValue(new Error('Database error'));
+
+      await expect(service.createInvitationLink(payload)).rejects.toThrow('Database error');
+
+      expect(invitationRepo.createInvitation).toHaveBeenCalledTimes(1);
+    });
+
+    it('should validate UUID format for role IDs', async () => {
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: new UUID().attributes.value,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        roleIds: ['invalid-uuid'],
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      // The validateUUIDs function should throw an error for invalid UUID format
+      await expect(service.createInvitationLink(payload)).rejects.toThrow();
+
+      expect(invitationRepo.createInvitation).not.toHaveBeenCalled();
+    });
+
+    it('should validate UUID format for group IDs', async () => {
+      const payload: CreateInvitationLinkPayload = {
+        tenantId: new UUID().attributes.value,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: '2025-12-31T23:59:59.999Z',
+        groupIds: ['invalid-uuid'],
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+      };
+
+      // The validateUUIDs function should throw an error for invalid UUID format
+      await expect(service.createInvitationLink(payload)).rejects.toThrow();
+
+      expect(invitationRepo.createInvitation).not.toHaveBeenCalled();
+    });
+
+    it('should handle all target audience types', async () => {
+      const targetAudiences: InvitationTargetAudience[] = [
+        'MY_AGENCY_USERS',
+        'EXTERNAL_INTERRA_USERS',
+        'ANY_AUTHENTICATED_USER',
+      ];
+
+      for (const audience of targetAudiences) {
+        const mockInvitation = createMockInvitationData({ targetAudience: audience });
+        const payload: CreateInvitationLinkPayload = {
+          tenantId: mockInvitation.tenantId,
+          targetAudience: audience,
+          expiresAt: '2025-12-31T23:59:59.999Z',
+          createdBy: mockInvitation.createdBy,
+          updatedBy: mockInvitation.updatedBy,
+        };
+
+        invitationRepo.createInvitation.mockResolvedValue(mockInvitation);
+
+        const result = await service.createInvitationLink(payload);
+
+        expect(result.invitationData.targetAudience).toBe(audience);
+      }
+
+      expect(invitationRepo.createInvitation).toHaveBeenCalledTimes(3);
     });
   });
 });

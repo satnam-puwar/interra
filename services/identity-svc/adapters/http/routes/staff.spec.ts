@@ -143,6 +143,7 @@ describe('staff routes', () => {
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
       deleteUser: vi.fn(),
+      createInvitationLink: vi.fn(),
     };
     entraUserService = {
       checkUserExists: vi.fn(),

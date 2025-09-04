@@ -80,6 +80,7 @@ function buildFastifyWithTenantService(
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
     deleteUser: vi.fn(),
+    createInvitationLink: vi.fn(),
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),

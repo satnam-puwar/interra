@@ -82,6 +82,7 @@ function buildFastifyWithModuleService(
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
     deleteUser: vi.fn(),
+    createInvitationLink: vi.fn(),
   };
   const mockTenantService: MockedObject<ITenantService> = {
     createTenant: vi.fn(),

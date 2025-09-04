@@ -1,4 +1,5 @@
 import { transformUserListToDTO, transformUserToDTO } from '@app/dtos';
+import { transformInvitationToDTO } from '@app/dtos/invitation';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
@@ -136,6 +137,39 @@ const userListResponseSchema = Type.Object({
     total: Type.Integer({ minimum: 0 }),
     page: Type.Integer({ minimum: 1 }),
     limit: Type.Integer({ minimum: 1 }),
+  }),
+});
+
+export const createInvitationSchema = Type.Object({
+  purpose: Type.Optional(Type.String()),
+  targetAudience: Type.Union([
+    Type.Literal('MY_AGENCY_USERS'),
+    Type.Literal('EXTERNAL_INTERRA_USERS'),
+    Type.Literal('ANY_AUTHENTICATED_USER'),
+  ]),
+  expiresAt: Type.String({ format: 'date-time' }),
+  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+});
+
+const invitationResponseSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  createdBy: Type.String({ format: 'uuid' }),
+  updatedBy: Type.String({ format: 'uuid' }),
+  attributes: Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    purpose: Type.Union([Type.String(), Type.Null()]),
+    token: Type.String(),
+    invitationUrl: Type.String(),
+    targetAudience: Type.String(),
+    expiresAt: Type.String({ format: 'date-time' }),
+    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+    lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    roleIds: Type.Array(Type.String({ format: 'uuid' })),
+    groupIds: Type.Array(Type.String({ format: 'uuid' })),
   }),
 });
 
@@ -386,6 +420,43 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const userPayload = getAuthenticatedUser(req);
       await userService.deleteUser(new UUID(id), userPayload.userId);
       return reply.status(200).send({ message: `User with ID ${id} deleted successfully` });
+    },
+  );
+
+  // create invitation link
+  fastify.post<{
+    Body: Static<typeof createInvitationSchema>;
+    Reply: Static<typeof invitationResponseSchema>;
+  }>(
+    '/invitations',
+    {
+      schema: {
+        body: createInvitationSchema,
+        response: {
+          201: invitationResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+    },
+    async (req, reply) => {
+      const payload = req.body;
+      const userPayload = getAuthenticatedUser(req);
+
+      const invitationResponse = await userService.createInvitationLink({
+        ...payload,
+        tenantId: userPayload.tenantId.attributes.value,
+        createdBy: userPayload.userId.attributes.value,
+        updatedBy: userPayload.userId.attributes.value,
+      });
+
+      const invitationDTO = transformInvitationToDTO(
+        invitationResponse.invitationData,
+        invitationResponse.invitationUrl,
+      );
+
+      return reply.status(201).send(invitationDTO);
     },
   );
 };

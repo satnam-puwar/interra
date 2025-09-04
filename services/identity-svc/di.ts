@@ -18,6 +18,7 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgGroupRepo, PgModuleRepo, PgUserRepo } from '@infrastructure/repositories';
+import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
 import {
   GroupService,
   TenantService,
@@ -103,6 +104,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
+  const invitationRepo = new PgInvitationRepo(db);
 
   // Create services
 
@@ -140,7 +142,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const userService = new UserService(
+    userRepo,
+    roleRepo,
+    groupRepo,
+    externalAuthRepository,
+    invitationRepo,
+  );
   const groupService = new GroupService(authorizationService, groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
