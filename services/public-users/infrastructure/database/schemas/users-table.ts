@@ -10,4 +10,6 @@ export interface UsersTable extends EntityTable {
   lastName: string; // User's last name.
   isActive: Generated<boolean>; // Indicates whether the user's account is active, generated automatically.
   lastLoginAt: Date | null; // Timestamp of the user's last login, or null if never logged in.
+  created_by: string; // UUID of the user who created this record.
+  updated_by: string; // UUID of the user who last updated this record.
 }

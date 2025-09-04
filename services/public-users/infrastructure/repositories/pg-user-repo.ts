@@ -56,6 +56,7 @@ export class PgUserRepo implements IUserRepository {
           isActive: user.attributes.isActive,
           lastLoginAt: user.attributes.lastLoginAt,
           updatedAt: new Date(),
+          updated_by: user.id.attributes.value, // Set updated_by to user's own ID
         })
         .where('id', '=', user.id.attributes.value)
         .returningAll()
@@ -80,6 +81,8 @@ export class PgUserRepo implements IUserRepository {
           email: user.attributes.email,
           isActive: user.attributes.isActive,
           lastLoginAt: user.attributes.lastLoginAt,
+          created_by: user.id.attributes.value, // Set created_by to user's own ID for anonymous registration
+          updated_by: user.id.attributes.value, // Set updated_by to user's own ID
         })
         .returningAll()
         .executeTakeFirstOrThrow()
