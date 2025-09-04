@@ -58,7 +58,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     ignoreRoute: (request: FastifyRequest) => {
       return (
         request.url.startsWith('/docs') ||
-        request.url === '/.favicon.ico' ||
+        request.url === '/favicon.ico' ||
         request.url === '/robots.txt'
       );
     },
