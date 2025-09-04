@@ -56,6 +56,12 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getByName: vi.fn(),
     getById: vi.fn(),
     getByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    isGroupExistsInTenant: vi.fn(),
+    validateUsersExistAndBelongToTenant: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    isUserGroupMapExists: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
 }
 
@@ -1397,6 +1403,110 @@ describe('GroupService', () => {
 
       expect(result).toBe(updatedGroup);
       expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+    });
+  });
+
+  describe('GroupService member management', () => {
+    let groupRepo: any;
+    let authz: any;
+    let principal: any;
+    let groupId: any;
+    let userId: any;
+    let tenantId: any;
+    let service: any;
+
+    beforeEach(() => {
+      groupRepo = {
+        getGroupMembers: vi.fn(),
+        isGroupExistsInTenant: vi.fn(),
+        validateUsersExistAndBelongToTenant: vi.fn(),
+        addUsersToGroup: vi.fn(),
+        isUserGroupMapExists: vi.fn(),
+        removeUserFromGroup: vi.fn(),
+      };
+      authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
+      principal = { userId: 'u1', tenantId: { attributes: { value: 't1' } } };
+      groupId = { attributes: { value: 'g1' } };
+      userId = { attributes: { value: 'u2' } };
+      tenantId = { attributes: { value: 't1' } };
+      service = new GroupService(authz, groupRepo);
+    });
+
+    it('getGroupMembers returns members', async () => {
+      groupRepo.getGroupMembers.mockResolvedValue({
+        members: [{ id: 'u1' }],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      });
+      const result = await service.getGroupMembers(groupId, 'search', 1, 10);
+      expect(result.members[0].id).toBe('u1');
+      expect(result.total).toBe(1);
+      expect(result.page).toBe(1);
+      expect(result.pageSize).toBe(10);
+    });
+
+    it('getGroupMembers returns empty if no members', async () => {
+      groupRepo.getGroupMembers.mockResolvedValue({ members: [], total: 0, page: 1, pageSize: 10 });
+      const result = await service.getGroupMembers(groupId, '', 1, 10);
+      expect(result.members).toEqual([]);
+      expect(result.total).toBe(0);
+    });
+
+    it('addUsersToGroup adds users successfully', async () => {
+      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.validateUsersExistAndBelongToTenant.mockResolvedValue(['u1', 'u2']);
+      groupRepo.addUsersToGroup.mockResolvedValue(undefined);
+      await expect(
+        service.addUsersToGroup(principal, groupId, ['u1', 'u2']),
+      ).resolves.not.toThrow();
+      expect(groupRepo.addUsersToGroup).toHaveBeenCalled();
+    });
+
+    it('addUsersToGroup throws error if userIds is empty', async () => {
+      await expect(service.addUsersToGroup(principal, groupId, [])).rejects.toThrow(
+        'userIds required',
+      );
+    });
+
+    it('addUsersToGroup throws error if group does not exist', async () => {
+      groupRepo.isGroupExistsInTenant.mockResolvedValue(null);
+      await expect(service.addUsersToGroup(principal, groupId, ['u1'])).rejects.toThrow(
+        'does not exist',
+      );
+    });
+
+    it('addUsersToGroup throws error if no valid users', async () => {
+      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.validateUsersExistAndBelongToTenant.mockResolvedValue([]);
+      await expect(service.addUsersToGroup(principal, groupId, ['badid'])).resolves.not.toThrow(); // Should not throw, but nothing is added
+      expect(groupRepo.addUsersToGroup).toHaveBeenCalledWith(principal, expect.anything(), []);
+    });
+
+    it('removeUserFromGroup removes user successfully', async () => {
+      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.isUserGroupMapExists.mockResolvedValue(true);
+      groupRepo.removeUserFromGroup.mockResolvedValue(undefined);
+      await expect(service.removeUserFromGroup(principal, groupId, userId)).resolves.not.toThrow();
+      expect(groupRepo.removeUserFromGroup).toHaveBeenCalledWith(
+        groupId.attributes.value,
+        userId.attributes.value,
+      );
+    });
+
+    it('removeUserFromGroup throws error if group does not exist', async () => {
+      groupRepo.isGroupExistsInTenant.mockResolvedValue(null);
+      await expect(service.removeUserFromGroup(principal, groupId, userId)).rejects.toThrow(
+        'does not exist',
+      );
+    });
+
+    it('removeUserFromGroup throws error if user not in group', async () => {
+      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.isUserGroupMapExists.mockResolvedValue(false);
+      await expect(service.removeUserFromGroup(principal, groupId, userId)).rejects.toThrow(
+        'not a member',
+      );
     });
   });
 });

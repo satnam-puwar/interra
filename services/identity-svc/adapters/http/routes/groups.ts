@@ -338,14 +338,15 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      // request.userPayload
       const { groupId } = request.params;
+      const { principal } = request;
       const { search, page, pageSize } = request.query as {
         search?: string;
         page?: number;
         pageSize?: number;
       };
       const result = await groupService.getGroupMembers(
+        principal,
         new UUID(groupId),
         search,
         Number(page),

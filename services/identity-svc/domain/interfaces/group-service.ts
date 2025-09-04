@@ -19,6 +19,7 @@ export interface GroupUpdatePayload {
 
 export interface IGroupService {
   getGroupMembers(
+    principal: Principal,
     groupId: UUID,
     search?: string,
     page?: number,

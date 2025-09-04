@@ -142,11 +142,19 @@ export class GroupService implements IGroupService {
   }
 
   async getGroupMembers(
+    principal: Principal,
     groupId: UUID,
     search?: string,
     page = 1,
     pageSize = 20,
   ): Promise<GroupMembersDTO> {
+    const group = await this.groupRepo.isGroupExistsInTenant(groupId, principal.tenantId);
+    if (!group) {
+      console.log("groupId", groupId);
+      throw new NotFoundError(
+        `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
+      );
+    }
     const { members, total } = await this.groupRepo.getGroupMembers(
       groupId.attributes.value,
       search,
@@ -160,7 +168,7 @@ export class GroupService implements IGroupService {
   async addUsersToGroup(principle: Principal, groupId: UUID, userIds: string[]): Promise<void> {
     if (userIds.length === 0) throw new BadValueError('userIds required');
 
-    const group = await this.groupRepo.isGroupExistsInTenant(principle.userId, principle.tenantId);
+    const group = await this.groupRepo.isGroupExistsInTenant(groupId, principle.tenantId);
     if (!group) {
       throw new NotFoundError(
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
