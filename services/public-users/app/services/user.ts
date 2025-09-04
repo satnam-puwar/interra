@@ -127,7 +127,7 @@ export class UserService implements IUserService {
       const tokens = await this.generateTokens(user);
 
       // Store access token with 15 minute expiry using injected tokenStore
-      await this.tokenStore.storeAccessToken(tokens.accessToken, user.email, 60 * 15);
+      await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, 60 * 15);
 
       // Return the user profile along with authentication tokens.
       return {
@@ -335,12 +335,12 @@ export class UserService implements IUserService {
   }
 
   async isTokenStillActive(token: string): Promise<boolean> {
-    const cachedToken = await this.tokenStore.getAccessToken(token);
-    return cachedToken != null && cachedToken !== '';
+    const result = await this.tokenStore.getAccessTokenUserId(token);
+    return result != null && result !== '';
   }
 
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {
-    const userIdString = await this.tokenStore.getRefreshTokenUser(refreshToken);
+    const userIdString = await this.tokenStore.getRefreshTokenUserId(refreshToken);
     if (userIdString === null || userIdString === undefined) {
       throw new UnauthorizedError('Invalid refresh token');
     }
