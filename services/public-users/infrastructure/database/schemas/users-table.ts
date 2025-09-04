@@ -1,4 +1,4 @@
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { EntityTable } from './entity-table';
 import type { Generated, ColumnType } from 'kysely';
 
