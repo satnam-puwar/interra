@@ -29,10 +29,25 @@ function reconstructUser(userData: Selectable<PublicUsersDB['public_users.users'
 export class PgUserRepo implements IUserRepository {
   // Private property for the database client.
   private readonly _client: Kysely<PublicUsersDB>;
+  // Cache whether audit columns (created_by/updated_by) are available in the DB.
+  // null = unknown, true = available, false = not available
+  private _auditColsAvailable: boolean | null = null;
 
   // Constructor initializes the repository with a Kysely database client.
   constructor(client: Kysely<PublicUsersDB>) {
     this._client = client;
+  }
+
+  private static isUndefinedColumnError(error: unknown): boolean {
+    // Postgres undefined_column error code
+    const err = error as { code?: string; message?: string } | undefined;
+    return (
+      !!err &&
+      (err.code === '42703' ||
+        (typeof err.message === 'string' &&
+          (err.message.includes('column "created_by"') ||
+            err.message.includes('column "updated_by"'))))
+    );
   }
 
   // save: Unified method that handles both insert and update operations for User entities
@@ -46,53 +61,97 @@ export class PgUserRepo implements IUserRepository {
 
     if (existingUser) {
       // UPDATE existing user
-      const updated = await this._client
-        .updateTable('public_users.users')
-        .set({
-          password: user.attributes.password,
-          firstName: user.attributes.firstName,
-          lastName: user.attributes.lastName,
-          email: user.attributes.email,
-          isActive: user.attributes.isActive,
-          lastLoginAt: user.attributes.lastLoginAt,
-          updatedAt: new Date(),
-          updated_by: user.id.attributes.value, // Set updated_by to user's own ID
-        })
-        .where('id', '=', user.id.attributes.value)
-        .returningAll()
-        .executeTakeFirstOrThrow()
-        .catch((error: unknown) => {
-          if (error instanceof Error && error.message.includes('no result')) {
-            throw new NotFoundError(`User with ID ${user.id.attributes.value} not found`);
-          }
-          throw new Error('Failed to update user', { cause: error });
-        });
+      try {
+        const updated = await this._client
+          .updateTable('public_users.users')
+          .set({
+            password: user.attributes.password,
+            firstName: user.attributes.firstName,
+            lastName: user.attributes.lastName,
+            email: user.attributes.email,
+            isActive: user.attributes.isActive,
+            lastLoginAt: user.attributes.lastLoginAt,
+            updatedAt: new Date(),
+            ...(this._auditColsAvailable !== false ? { updated_by: user.id.attributes.value } : {}),
+          })
+          .where('id', '=', user.id.attributes.value)
+          .returningAll()
+          .executeTakeFirstOrThrow();
 
-      return reconstructUser(updated);
+        // If we reached here, audit columns are available (or not used)
+        this._auditColsAvailable ??= true;
+        return reconstructUser(updated);
+      } catch (error: unknown) {
+        // If the error is undefined column, retry without audit fields and cache result
+        if (PgUserRepo.isUndefinedColumnError(error)) {
+          this._auditColsAvailable = false;
+          const updated = await this._client
+            .updateTable('public_users.users')
+            .set({
+              password: user.attributes.password,
+              firstName: user.attributes.firstName,
+              lastName: user.attributes.lastName,
+              email: user.attributes.email,
+              isActive: user.attributes.isActive,
+              lastLoginAt: user.attributes.lastLoginAt,
+              updatedAt: new Date(),
+            })
+            .where('id', '=', user.id.attributes.value)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+          return reconstructUser(updated);
+        }
+        if (error instanceof Error && error.message.includes('no result')) {
+          throw new NotFoundError(`User with ID ${user.id.attributes.value} not found`);
+        }
+        throw new Error('Failed to update user', { cause: error });
+      }
     } else {
       // INSERT new user
-      const inserted = await this._client
-        .insertInto('public_users.users')
-        .values({
-          id: user.id.attributes.value,
-          password: user.attributes.password,
-          firstName: user.attributes.firstName,
-          lastName: user.attributes.lastName,
-          email: user.attributes.email,
-          isActive: user.attributes.isActive,
-          lastLoginAt: user.attributes.lastLoginAt,
-          created_by: user.id.attributes.value, // Set created_by to user's own ID for anonymous registration
-          updated_by: user.id.attributes.value, // Set updated_by to user's own ID
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-        .catch((error: unknown) => {
-          if (!(error instanceof Error))
-            throw new Error('Failed to create user for unknown reason');
-          throw new Error(`Failed to create user: ${error.message}`, { cause: error });
-        });
+      try {
+        const inserted = await this._client
+          .insertInto('public_users.users')
+          .values({
+            id: user.id.attributes.value,
+            password: user.attributes.password,
+            firstName: user.attributes.firstName,
+            lastName: user.attributes.lastName,
+            email: user.attributes.email,
+            isActive: user.attributes.isActive,
+            lastLoginAt: user.attributes.lastLoginAt,
+            ...(this._auditColsAvailable !== false
+              ? {
+                  created_by: user.id.attributes.value,
+                  updated_by: user.id.attributes.value,
+                }
+              : {}),
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
 
-      return reconstructUser(inserted);
+        this._auditColsAvailable ??= true;
+        return reconstructUser(inserted);
+      } catch (error: unknown) {
+        if (PgUserRepo.isUndefinedColumnError(error)) {
+          this._auditColsAvailable = false;
+          const inserted = await this._client
+            .insertInto('public_users.users')
+            .values({
+              id: user.id.attributes.value,
+              password: user.attributes.password,
+              firstName: user.attributes.firstName,
+              lastName: user.attributes.lastName,
+              email: user.attributes.email,
+              isActive: user.attributes.isActive,
+              lastLoginAt: user.attributes.lastLoginAt,
+            })
+            .returningAll()
+            .executeTakeFirstOrThrow();
+          return reconstructUser(inserted);
+        }
+        if (!(error instanceof Error)) throw new Error('Failed to create user for unknown reason');
+        throw new Error(`Failed to create user: ${error.message}`, { cause: error });
+      }
     }
   }
 
