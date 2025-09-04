@@ -5,13 +5,7 @@ import {
 } from '@app/dtos';
 import type { Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
-import {
-  // allowAnonymous,
-  createEntitySchema,
-  defaultAuth,
-  describeResource,
-  errorResponseSchemas,
-} from '@intterra/http';
+import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
@@ -286,16 +280,18 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
+  // Get group members with pagination and optional search
   fastify.get<{
     Params: { groupId: string };
     Query: { search: string; page: number; pageSize: number };
   }>(
     '/:groupId/members',
     {
-      config: {
-        auth: defaultAuth,
-      },
       schema: {
+        summary: 'List members of a group',
+        description: 'Get group members with pagination and optional search',
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           groupId: Type.String({ format: 'uuid' }),
         }),
@@ -310,6 +306,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
         response: {
           200: {
+            // convert this into a schema then only it will be visible in the swagger
             members: Type.Array(
               Type.Object({
                 id: Type.String({ format: 'uuid' }),
@@ -328,6 +325,17 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           409: errorResponseSchemas[409],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:listUser',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async (request, reply) => {
       // request.userPayload
@@ -338,7 +346,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         pageSize?: number;
       };
       const result = await groupService.getGroupMembers(
-        groupId,
+        new UUID(groupId),
         search,
         Number(page),
         Number(pageSize),
@@ -351,31 +359,49 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
+  // Add users to group
   fastify.post<{
     Params: { groupId: string };
     Body: { userIds: string[] };
   }>(
-    '/:groupId/members',
+    '/:groupId/member',
     {
       schema: {
+        summary: 'Add users to a group',
+        description: 'Add users to a group by providing their user IDs.',
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         body: addUserToGroup,
         params: Type.Object({
           groupId: Type.String({ format: 'uuid' }),
         }),
         response: {
-          201: groupSchema,
+          201: { message: Type.String() },
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           409: errorResponseSchemas[409],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:addUser',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
     async (request, reply) => {
-      // const userPayload = getAuthenticatedUser(request);
+      const { principal } = request;
 
       const { groupId } = request.params;
       const body = request.body as { userIds: string[] };
-      await groupService.addUsersToGroup(groupId, body.userIds);
-      reply.code(201).send({ message: 'Users added to group successfully.' });
+      await groupService.addUsersToGroup(principal, new UUID(groupId), body.userIds);
+      return reply.code(201).send({ message: 'Users added to group successfully.' });
     },
   );
 
@@ -383,23 +409,37 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:groupId/members/:userId',
     {
       schema: {
+        summary: 'Delete user from a group',
+        description: 'Add users to a group by providing their user IDs.',
+        tags: ['groups'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           groupId: Type.String({ format: 'uuid' }),
           userId: Type.String({ format: 'uuid' }),
         }),
         response: {
-          200: groupSchema,
+          200: { message: Type.String() },
           400: errorResponseSchemas[400],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'group:removeUser',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async (request, reply) => {
-      // const userPayload = getAuthenticatedUser(request);
-
+      const { principal } = request;
       const { groupId, userId } = request.params;
-      await groupService.removeUserFromGroup(groupId, userId);
+      await groupService.removeUserFromGroup(principal, new UUID(groupId), new UUID(userId));
       reply.code(200).send({ message: 'User removed from group successfully.' });
     },
   );

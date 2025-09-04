@@ -12,9 +12,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 
 export class GroupService implements IGroupService {
-  getUsersNotInGroup(arg0: string, arg1: string) {
-    throw new Error('Method not implemented.');
-  }
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly groupRepo: IGroupRepository,
@@ -145,13 +142,13 @@ export class GroupService implements IGroupService {
   }
 
   async getGroupMembers(
-    groupId: string,
+    groupId: UUID,
     search?: string,
     page = 1,
     pageSize = 20,
   ): Promise<GroupMembersDTO> {
     const { members, total } = await this.groupRepo.getGroupMembers(
-      groupId,
+      groupId.attributes.value,
       search,
       page,
       pageSize,
@@ -160,11 +157,41 @@ export class GroupService implements IGroupService {
     return { members, total, page, pageSize };
   }
 
-  async addUsersToGroup(groupId: string, userIds: string[]): Promise<void> {
-    await this.groupRepo.addUsersToGroup(groupId, userIds);
+  async addUsersToGroup(principle: Principal, groupId: UUID, userIds: string[]): Promise<void> {
+    if (userIds.length === 0) throw new BadValueError('userIds required');
+
+    const group = await this.groupRepo.isGroupExistsInTenant(principle.userId, principle.tenantId);
+    if (!group) {
+      throw new NotFoundError(
+        `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
+      );
+    }
+    const uniqueUserIds = Array.from(new Set(userIds));
+    const validUserIds = await this.groupRepo.validateUsersExistAndBelongToTenant(
+      uniqueUserIds,
+      group.attributes.tenantId,
+    );
+
+    await this.groupRepo.addUsersToGroup(principle, group, validUserIds);
   }
 
-  async removeUserFromGroup(groupId: string, userId: string): Promise<void> {
-    await this.groupRepo.removeUserFromGroup(groupId, userId);
+  async removeUserFromGroup(principal: Principal, groupId: UUID, userId: UUID): Promise<void> {
+    const group = await this.groupRepo.isGroupExistsInTenant(groupId, principal.tenantId);
+    if (!group) {
+      throw new NotFoundError(
+        `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
+      );
+    }
+
+    const userGroupMap = await this.groupRepo.isUserGroupMapExists(
+      groupId.attributes.value,
+      userId.attributes.value,
+    );
+
+    if (!userGroupMap) {
+      throw new NotFoundError('User is not a member of the group');
+    }
+
+    await this.groupRepo.removeUserFromGroup(groupId.attributes.value, userId.attributes.value);
   }
 }
