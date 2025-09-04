@@ -16,17 +16,17 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
 
 // Mocks
-const mockJWTValue = 'mock-token';
 vi.mock('crypto');
 vi.mock('jsonwebtoken', async importOriginal => {
   const actual = (await importOriginal()) as Record<string, any>;
   return {
     ...actual,
-    sign: vi.fn().mockReturnValue(mockJWTValue),
+    sign: vi.fn().mockReturnValue('mock-token'),
   };
 });
 
 // Mock data
+const mockJWTValue = 'mock-token';
 const mockUser: User = {
   id: new UUID('550e8400-e29b-41d4-a716-446655440000'),
   email: 'test@example.com',
