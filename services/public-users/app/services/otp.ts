@@ -10,6 +10,7 @@ import type {
   Tokens,
   IUserRepository,
   TokenStore,
+  TokenPayload,
 } from '@domain/interfaces';
 import { ValidationError, NotFoundError, ConfigurationError } from '@intterra/errors';
 import crypto from 'crypto';
@@ -147,7 +148,7 @@ export class OtpService implements IOtpService {
     }
 
     // Ensure we have plain string values for JWT payload
-    const payload = {
+    const payload: TokenPayload = {
       userId: String(user.id.attributes.value), // Extract UUID string value
       email: String(user.email), // Force string conversion
     };

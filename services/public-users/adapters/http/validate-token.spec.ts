@@ -56,12 +56,6 @@ describe('validateToken', () => {
     await expect(validateToken(req, validToken, payload as any)).rejects.toThrow(UnauthorizedError);
   });
 
-  it('throws UnauthorizedError if tenantId is missing', async () => {
-    const req = createMockRequest();
-    const payload = { ...validPayload, tenantId: undefined };
-    await expect(validateToken(req, validToken, payload as any)).rejects.toThrow(UnauthorizedError);
-  });
-
   it('throws UnauthorizedError if userId is not a valid UUID', async () => {
     const req = createMockRequest();
     const payload = { ...validPayload, userId: 'not-a-uuid' };

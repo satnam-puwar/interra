@@ -1,8 +1,11 @@
 // Import necessary modules and types
+import type { TokenPayload } from '@domain/interfaces';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { errorHandlerPlugin } from '@intterra/http';
+import { UnauthorizedError } from '@intterra/errors';
+import { type AppTokenPayload, DEFAULT_UUID, errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createPublicUsersAPIContainer } from '../../di';
@@ -63,6 +66,20 @@ export async function buildServer(): Promise<FastifyInstance> {
       );
     },
     validateToken: validateToken,
+    mapPayload: (raw: unknown) => {
+      const payload = raw as Partial<TokenPayload> | undefined;
+      if (payload == null) {
+        throw new UnauthorizedError('Invalid token payload');
+      }
+
+      return {
+        userId: payload.userId,
+        tenantId: DEFAULT_UUID,
+        sessionId: new UUID(),
+        email: payload.email ?? undefined,
+        roles: [],
+      } as unknown as AppTokenPayload;
+    },
   });
 
   // Apply authorization middleware
