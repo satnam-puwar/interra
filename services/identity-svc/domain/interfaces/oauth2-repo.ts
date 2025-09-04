@@ -1,3 +1,5 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export interface AuthUser {
   authId: string;
   email: string;
@@ -50,9 +52,11 @@ export interface Oauth2CreateResponseData {
 }
 
 export interface IOauth2Repository {
-  getAuthUrl(state: any): Promise<AuthUrlResponse>;
-  exchangeCodeForTokens(code: any): Promise<ExchangeCodeResponse>;
-  decodeIdToken(idToken: any): Promise<AuthUserData>;
+  getAuthUrl(state: string): Promise<AuthUrlResponse>;
+  exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse>;
+  decodeIdToken(idToken: string): Promise<AuthUserData>;
   createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
+  updateAuthExternalUserEmail(authId: UUID, email: string): Promise<void>;
+  deleteAuthExternalUser(authId: UUID): Promise<void>;
   createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
 }

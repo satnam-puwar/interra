@@ -1,0 +1,26 @@
+{
+  "name": "@intterra/authz",
+  "version": "1.0.0",
+  "description": "Authorization utilities and middleware for Horizon Platform",
+  "main": "index.js",
+  "dependencies": {
+    "@casbin/redis-watcher": "^1.0.2",
+    "@intterra/errors": "workspace:*",
+    "casbin": "^5.38.0",
+    "casbin-basic-adapter": "^1.3.0"
+  },
+  "peerDependencies": {
+    "pg": ">=8.11.0 <9"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

@@ -9,6 +9,11 @@ import { Tenant } from '@domain/entities/tenant';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
+type PrefixedTenantColumn = `identity.tenants.${Extract<
+  keyof IdentityDatabase['identity.tenants'],
+  string
+>}`;
+
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructTenant(tenantData: {
   id: string;
@@ -228,7 +233,7 @@ export class PgTenantRepo implements ITenantRepository {
 
     // Apply sorting
     if (sort) {
-      const sortColumn = PgTenantRepo.mapSortField(sort.field) as any;
+      const sortColumn = PgTenantRepo.mapSortField(sort.field);
       dataQuery = dataQuery.orderBy(sortColumn, sort.direction);
     } else {
       // Default sort by name
@@ -312,8 +317,8 @@ export class PgTenantRepo implements ITenantRepository {
     }));
   }
 
-  private static mapSortField(field: TenantSortFieldData): string {
-    const fieldMap: Record<TenantSortFieldData, string> = {
+  private static mapSortField(field: TenantSortFieldData): PrefixedTenantColumn {
+    const fieldMap: Record<TenantSortFieldData, PrefixedTenantColumn> = {
       createdAt: 'identity.tenants.createdAt',
       updatedAt: 'identity.tenants.updatedAt',
       isActive: 'identity.tenants.isActive',

@@ -21,18 +21,15 @@ export class LocationService implements ILocationService {
       throw new BadValueError('Location with the same name already exists');
     }
 
-    const location = Location.create(
-      {
-        userId: payload.userId,
-        name: payload.name,
-        address: payload.address,
-        latitude: payload.latitude,
-        longitude: payload.longitude,
-        radiusMiles: payload.radiusMiles,
-        isPrimary: payload.isPrimary,
-      },
-      payload.userId,
-    );
+    const location = Location.create({
+      userId: payload.userId,
+      name: payload.name,
+      address: payload.address,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      radiusMiles: payload.radiusMiles,
+      isPrimary: payload.isPrimary,
+    });
 
     return this.locationRepo.save(location);
   }

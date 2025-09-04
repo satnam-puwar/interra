@@ -15,7 +15,6 @@ import type {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
-import type { IEmailService } from '@domain/interfaces';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
 
@@ -24,7 +23,6 @@ export class UserService implements IUserService {
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
-    private readonly emailService: IEmailService,
     private readonly externalAuthRepository: IOauth2Repository,
   ) {}
 
@@ -111,19 +109,6 @@ export class UserService implements IUserService {
       user.setGroups(groups);
     }
     const savedUser = await this.userRepo.save(user);
-
-    // Fire-and-forget email; failure shouldn’t block user creation
-    try {
-      await this.emailService.sendEmail({
-        to: payload.email,
-        subject: 'Staff Registration Success',
-        templateName: 'staff-registered',
-      });
-    } catch (err) {
-      // TODO: replace console.warn with structured logging/metrics
-
-      console.warn('Email dispatch failed after user creation:', err);
-    }
 
     return savedUser;
   }
@@ -284,5 +269,18 @@ export class UserService implements IUserService {
         limit: repositoryResult.pagination.limit,
       },
     };
+  }
+
+  async deleteUser(id: UUID, actorId: UUID): Promise<User> {
+    const existingUser = await this.userRepo.getById(id);
+    if (!existingUser) {
+      throw new NotFoundError(`User with ID ${id.attributes.value} not found`);
+    }
+
+    await this.externalAuthRepository.deleteAuthExternalUser(existingUser.attributes.authId);
+
+    existingUser.delete(actorId);
+
+    return await this.userRepo.save(existingUser);
   }
 }

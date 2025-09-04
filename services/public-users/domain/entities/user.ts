@@ -1,5 +1,4 @@
-import { Entity } from '@intterra/shared-domain/entities';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { PublicEntity } from '@intterra/shared-domain/entities';
 
 // UserAttributes: Defines the attributes for a user entity.
 export interface UserAttributes {
@@ -14,7 +13,7 @@ export interface UserAttributes {
 }
 
 // User: Represents the user entity, extending the base Entity class.
-export class User extends Entity<UserAttributes> {
+export class User extends PublicEntity<UserAttributes> {
   // Getter for password: Returns the password of the user.
   get password(): string {
     return this.attributes.password;
@@ -70,7 +69,7 @@ export class User extends Entity<UserAttributes> {
    * @param data - The profile data to update.
    * @param updatedBy - The ID of the user performing the update.
    */
-  public updateProfile(data: { firstName?: string; lastName?: string }, updatedBy: UUID): void {
+  public updateProfile(data: { firstName?: string; lastName?: string }): void {
     if (data.firstName !== undefined) {
       if (data.firstName.trim().length === 0) {
         throw new Error('First name cannot be empty');
@@ -83,24 +82,20 @@ export class User extends Entity<UserAttributes> {
       }
       this.attributes.lastName = data.lastName;
     }
-    this.updatedBy = updatedBy; // Update the user who made the changes
-    this.touch(updatedBy); // This will update the `updatedAt` timestamp
+    this.touch(); // This will update the `updatedAt` timestamp
   }
 
   // Static factory method for creating new users
-  static create(
-    attributes: {
-      providerId: string;
-      password: string;
-      email: string;
-      firstName: string;
-      lastName: string;
-      isActive?: boolean;
-      lastLoginAt?: Date | null;
-      picture?: string | null;
-    },
-    createdBy: UUID,
-  ): User {
+  static create(attributes: {
+    providerId: string;
+    password: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    isActive?: boolean;
+    lastLoginAt?: Date | null;
+    picture?: string | null;
+  }): User {
     // Domain validation logic
     if (!attributes.email.includes('@')) {
       throw new Error('Invalid email format');
@@ -135,22 +130,15 @@ export class User extends Entity<UserAttributes> {
       }
     }
 
-    return new User(
-      {
-        providerId: attributes.providerId.trim(),
-        password: attributes.password, // Keep password as-is (should be hashed by caller)
-        email: attributes.email.toLowerCase().trim(),
-        firstName: attributes.firstName.trim(),
-        lastName: attributes.lastName.trim(),
-        isActive: attributes.isActive ?? true,
-        lastLoginAt: attributes.lastLoginAt ?? null,
-        picture: attributes.picture?.trim() ?? null,
-      },
-      {
-        createdBy,
-        updatedBy: createdBy, // Set updatedBy to the same as createdBy for new entities
-        // id, createdAt, updatedAt will be auto-generated
-      },
-    );
+    return new User({
+      providerId: attributes.providerId.trim(),
+      password: attributes.password, // Keep password as-is (should be hashed by caller)
+      email: attributes.email.toLowerCase().trim(),
+      firstName: attributes.firstName.trim(),
+      lastName: attributes.lastName.trim(),
+      isActive: attributes.isActive ?? true,
+      lastLoginAt: attributes.lastLoginAt ?? null,
+      picture: attributes.picture?.trim() ?? null,
+    });
   }
 }

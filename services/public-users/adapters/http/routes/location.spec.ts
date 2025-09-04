@@ -1,21 +1,23 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { Location } from '@domain/entities/location';
+import type { Principal } from '@intterra/authz';
+import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PublicUsersAPIDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import locationRoutes from './location';
-import { Location } from '@domain/entities/location';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { AppTokenPayload } from '@intterra/http';
-import type { PublicUsersAPIDIContainer } from '../../../di';
 // (NotFoundError not needed directly; errors are asserted via status codes)
 
 // Helper to create token payload
 function createTokenPayload(overrides: Partial<AppTokenPayload> = {}): AppTokenPayload {
   return {
     sessionId: 'session',
-    userId: new UUID().attributes.value,
+    userId: new UUID(),
     externalAuthUserId: new UUID().attributes.value,
+    roles: [],
     iat: Math.floor(Date.now() / 1000),
-    tenantId: new UUID().attributes.value,
+    tenantId: new UUID(),
     ...overrides,
   };
 }
@@ -25,27 +27,32 @@ function buildLocation(
   userId: UUID,
   overrides: Partial<Parameters<typeof Location.create>[0]> = {},
 ): Location {
-  return Location.create(
-    {
-      userId,
-      name: overrides.name ?? 'Home',
-      address: overrides.address ?? '123 St',
-      latitude: overrides.latitude ?? 40,
-      longitude: overrides.longitude ?? 70,
-      radiusMiles: overrides.radiusMiles ?? 5,
-      isPrimary: overrides.isPrimary ?? false,
-    },
+  return Location.create({
     userId,
-  );
+    name: overrides.name ?? 'Home',
+    address: overrides.address ?? '123 St',
+    latitude: overrides.latitude ?? 40,
+    longitude: overrides.longitude ?? 70,
+    radiusMiles: overrides.radiusMiles ?? 5,
+    isPrimary: overrides.isPrimary ?? false,
+  });
 }
 
 describe('location routes', () => {
   let fastify: FastifyInstance;
   let locationService: any;
   let userPayload: AppTokenPayload;
+  let principal: Principal;
 
   beforeEach(async () => {
     userPayload = createTokenPayload();
+
+    principal = {
+      authenticated: true,
+      tenantId: userPayload.tenantId,
+      userId: userPayload.userId,
+    };
+
     locationService = {
       createLocation: vi.fn(),
       getLocationById: vi.fn(),
@@ -67,11 +74,12 @@ describe('location routes', () => {
       cacheService: { disconnect: vi.fn() } as any,
       notificationSettingsService: {} as any,
       pushNotificationDeviceService: {} as any,
+      authorizationService: {} as any,
     };
     fastify.decorate('diContainer', diContainer as any);
     fastify.decorateRequest('diContainer', { getter: () => diContainer } as any);
-    // Provide authenticated user payload for getAuthenticatedPublicUser()
     fastify.decorateRequest('userPayload', { getter: () => userPayload });
+    fastify.decorateRequest('principal', { getter: () => principal });
 
     fastify.register(locationRoutes, { prefix: '/user' });
     await fastify.ready();
@@ -79,7 +87,7 @@ describe('location routes', () => {
 
   describe('POST /user/locations', () => {
     it('creates a location (201)', async () => {
-      const userIdUUID = new UUID(userPayload.userId);
+      const userIdUUID = userPayload.userId;
       const loc = buildLocation(userIdUUID);
       locationService.createLocation.mockResolvedValue(loc);
 
@@ -107,7 +115,7 @@ describe('location routes', () => {
         expect.objectContaining({
           id: expect.any(String),
           attributes: expect.objectContaining({
-            userId: userPayload.userId,
+            userId: userPayload.userId.attributes.value,
             name: 'Home',
             address: '123 St',
             latitude: 40,
@@ -127,7 +135,7 @@ describe('location routes', () => {
 
   describe('GET /user/locations', () => {
     it('returns a list of locations (200)', async () => {
-      const u = new UUID(userPayload.userId);
+      const u = userPayload.userId;
       const l1 = buildLocation(u, { name: 'Home' });
       const l2 = buildLocation(u, { name: 'Office', isPrimary: true });
       locationService.getLocationsByUserId.mockResolvedValue([l1, l2]);
@@ -161,7 +169,7 @@ describe('location routes', () => {
 
   describe('PUT /user/locations/:id', () => {
     it('updates a location (200)', async () => {
-      const u = new UUID(userPayload.userId);
+      const u = userPayload.userId;
       const existing = buildLocation(u, { name: 'Old' });
       // simulate updated entity by mutating attributes (domain methods could also be used)
       (existing as any).attributes.name = 'New';

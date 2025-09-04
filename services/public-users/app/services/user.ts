@@ -71,23 +71,16 @@ export class UserService implements IUserService {
       });
       const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
 
-      // Create the user entity using domain factory with validation
-      // For now, use a placeholder UUID for createdBy - this should come from auth context
-      const systemUserId = new UUID('00000000-0000-0000-0000-000000000000');
-
-      const user = User.create(
-        {
-          providerId: 'email', // Default provider for email-based registration
-          password: hashedPassword,
-          email: payload.email.toLowerCase(),
-          firstName: '', // Will be filled during profile completion
-          lastName: '', // Will be filled during profile completion
-          isActive: true,
-          lastLoginAt: null,
-          picture: null,
-        },
-        systemUserId,
-      );
+      const user = User.create({
+        providerId: 'email', // Default provider for email-based registration
+        password: hashedPassword,
+        email: payload.email.toLowerCase(),
+        firstName: '', // Will be filled during profile completion
+        lastName: '', // Will be filled during profile completion
+        isActive: true,
+        lastLoginAt: null,
+        picture: null,
+      });
 
       // Save the user using the repository's unified save method (DDD pattern)
       const newUser = await this.userRepo.save(user);
@@ -164,7 +157,7 @@ export class UserService implements IUserService {
     if (payload.firstName !== undefined) updateData.firstName = payload.firstName;
     if (payload.lastName !== undefined) updateData.lastName = payload.lastName;
 
-    user.updateProfile(updateData, userId);
+    user.updateProfile(updateData);
 
     const saved = await this.userRepo.save(user);
     return saved;
@@ -198,7 +191,9 @@ export class UserService implements IUserService {
     // Generate and send an OTP to the new email so the user can verify via OTP
     await this.otpService.generateAndSendOtp({ email: normalizedNewEmail, requestedBy: userId });
 
-    const verifyUrl = `${process.env.APP_URL ?? 'http://localhost:3000'}/user/profile/email/verify?token=${token}`;
+    const verifyUrl = `${
+      process.env.APP_URL ?? 'http://localhost:3000'
+    }/user/profile/email/verify?token=${token}`;
     const subject = 'Confirm your new email address';
     const html = renderTemplate('confirm-email', {
       intro: 'Please confirm your new email by clicking the link below:',
@@ -233,19 +228,17 @@ export class UserService implements IUserService {
     }
 
     user.attributes.email = normalized;
-    user.updatedBy = userId;
     user.updatedAt = new Date();
 
     await this.userRepo.save(user);
   }
 
   async confirmEmailChangeWithToken(token: string): Promise<User> {
-    let decoded: any;
+    let decoded: { userId: string; newEmail: string };
     try {
-      decoded = jwt.verify(token, this.jwtSecret, { algorithms: ['HS256'] }) as {
-        userId: string;
-        newEmail: string;
-      };
+      decoded = jwt.verify(token, this.jwtSecret, {
+        algorithms: ['HS256'],
+      }) as unknown as { userId: string; newEmail: string };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new ValidationError(`Invalid or expired token: ${msg}`);
@@ -264,7 +257,6 @@ export class UserService implements IUserService {
     if (!user) throw new NotFoundError('User not found');
 
     user.attributes.email = newEmail;
-    user.updatedBy = userId;
     user.updatedAt = new Date();
 
     const saved = await this.userRepo.save(user);
@@ -340,6 +332,11 @@ export class UserService implements IUserService {
         resolve(decoded as TokenPayload);
       });
     });
+  }
+
+  async isTokenStillActive(token: string): Promise<boolean> {
+    const cachedToken = await this.tokenStore.getAccessToken(token);
+    return cachedToken != null && cachedToken !== '';
   }
 
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {

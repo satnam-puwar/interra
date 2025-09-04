@@ -30,7 +30,7 @@ const registerResponseSchema = Type.Object({
 });
 
 const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { registerUserUseCase } = fastify.diContainer;
+  const { registerUserUseCase, otpService } = fastify.diContainer;
 
   // Define the POST /register endpoint for user registration.
   fastify.post<{
@@ -39,7 +39,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/signup',
     {
-      config: { skipAuth: true },
+      config: { auth: { allowAnonymous: true } },
       schema: {
         body: registerSchema,
         response: {
@@ -48,14 +48,16 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      // Use the RegisterUserUseCase to orchestrate the registration process
-      await registerUserUseCase.execute({
+      const result = await registerUserUseCase.execute({
         email: request.body.email,
       });
+      if (result.requiresVerification) {
+        await otpService.generateAndSendOtp({ email: request.body.email });
+      }
 
       reply.code(201);
       return {
-        requiresVerification: true, // Always return true for email verification
+        requiresVerification: true,
       };
     },
   );
@@ -67,7 +69,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/signup/otp',
     {
-      config: { skipAuth: true },
+      config: { auth: { allowAnonymous: true } },
       schema: {
         body: verifyUserEmailSchema,
         response: {
@@ -106,7 +108,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/signup/otp/resend',
     {
-      config: { skipAuth: true },
+      config: { auth: { allowAnonymous: true } },
       schema: {
         body: Type.Object({
           email: Type.String({ format: 'email' }),

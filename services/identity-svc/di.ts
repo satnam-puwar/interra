@@ -5,7 +5,6 @@ import type {
   IOauth2Repository,
   IUserService,
   IGroupService,
-  IEmailService,
   IRoleService,
   IModuleService,
   IStaffService,
@@ -29,12 +28,22 @@ import {
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
+import {
+  buildEnforcer,
+  buildCasbinAuthorizationService,
+  buildAlwaysTrueAuthorizationService,
+  buildCasbinAuthorizationManagementService,
+  getDefaultPGEnforcerOptions,
+  buildRedisWatcher,
+  addWatcherToEnforcer,
+  buildNoOptAuthorizationManagementService,
+} from '@intterra/authz';
+import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 
 // Entra imports
 import type { IEntraService, IEntraRepository } from '@domain/interfaces';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
-import { EmailService } from '@infrastructure/email/email';
 import { StaffService } from '@app/services/staff';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -46,8 +55,9 @@ export interface IdentityServiceDIContainer {
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
-  emailService: IEmailService;
   roleService: IRoleService;
+  authorizationService: IAuthorizationService;
+  authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
   staffService: IStaffService;
 }
@@ -95,25 +105,43 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleRepo = new PgModuleRepo(db);
 
   // Create services
-  // Initialize the authentication service and user service.
+
+  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
+
+  let authorizationService: IAuthorizationService;
+  let authorizationManagementService: IAuthorizationManagementService;
+  if (ignoreAuthorization) {
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
+    authorizationService = buildAlwaysTrueAuthorizationService();
+    authorizationManagementService = buildNoOptAuthorizationManagementService();
+  } else {
+    // Initialize the authentication service and user service.
+    const enforcerSettings = getDefaultPGEnforcerOptions();
+    const enforcer = await buildEnforcer('pg', enforcerSettings);
+    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
+    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+      try {
+        const watcher = await buildRedisWatcher(redisUrl);
+        addWatcherToEnforcer(enforcer, watcher);
+      } catch (err) {
+        console.warn('[authz] Redis watcher init failed; continuing without it.', err);
+      }
+    }
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
+    authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
+  }
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
 
-  const emailService = new EmailService();
   // Entra auth (new)
   const entraAuthRepository = new EntraRepository();
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(
-    userRepo,
-    roleRepo,
-    groupRepo,
-    emailService,
-    externalAuthRepository,
-  );
-  const groupService = new GroupService(groupRepo);
+  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const groupService = new GroupService(authorizationService, groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
@@ -128,8 +156,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     tenantService,
     userService,
     groupService,
-    emailService,
     roleService,
+    authorizationService,
+    authorizationManagementService,
     moduleService,
     staffService,
   };

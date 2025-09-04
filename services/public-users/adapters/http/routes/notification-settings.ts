@@ -4,7 +4,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformNotificationSettingToDTO } from '@app/dtos/notification-setting';
 import { transformPushNotificationDeviceToDTO } from '@app/dtos/push-notification-device';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
-import { getAuthenticatedPublicUser } from '@intterra/http';
+import { getAuthenticatedUser } from '@intterra/http';
 
 // ----------------------------
 // Schemas
@@ -93,8 +93,8 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
     },
     async (request, reply) => {
       try {
-        const userPayload = getAuthenticatedPublicUser(request);
-        const userId = new UUID(userPayload.userId);
+        const userPayload = getAuthenticatedUser(request);
+        const userId = new UUID(userPayload.userId.attributes.value);
 
         const settings = await notificationSettingsService.getUserNotificationSettings(userId);
         return reply.code(200).send(settings.map(transformNotificationSettingToDTO));
@@ -130,8 +130,8 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
           enabled: boolean;
         };
 
-        const userPayload = getAuthenticatedPublicUser(request);
-        const userId = new UUID(userPayload.userId);
+        const userPayload = getAuthenticatedUser(request);
+        const userId = new UUID(userPayload.userId.attributes.value);
 
         const updated = await notificationSettingsService.updateNotificationSetting(
           new UUID(notificationSettingId),
@@ -176,8 +176,8 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
           platform: string;
         };
 
-        const userPayload = getAuthenticatedPublicUser(request);
-        const userId = new UUID(userPayload.userId);
+        const userPayload = getAuthenticatedUser(request);
+        const userId = new UUID(userPayload.userId.attributes.value);
 
         const device = await pushNotificationDeviceService.registerDevice(
           userId,
@@ -213,8 +213,8 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
     async (request, reply) => {
       try {
         const { deviceId } = request.params as { deviceId: string };
-        const userPayload = getAuthenticatedPublicUser(request);
-        const userId = new UUID(userPayload.userId);
+        const userPayload = getAuthenticatedUser(request);
+        const userId = new UUID(userPayload.userId.attributes.value);
 
         await pushNotificationDeviceService.removeDeviceByDeviceId(userId, deviceId);
         return reply.code(200).send({ success: true });
@@ -253,8 +253,8 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
         const { deviceId } = request.params as { deviceId: string };
         const { enabled } = request.body as { enabled: boolean };
 
-        const userPayload = getAuthenticatedPublicUser(request);
-        const userId = new UUID(userPayload.userId);
+        const userPayload = getAuthenticatedUser(request);
+        const userId = new UUID(userPayload.userId.attributes.value);
 
         const updated: PushNotificationDevice | null = enabled
           ? await pushNotificationDeviceService.enableDevice(userId, deviceId)

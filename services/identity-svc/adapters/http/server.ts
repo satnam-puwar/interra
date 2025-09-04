@@ -1,18 +1,19 @@
 /* v8 ignore start */
-import type { FastifyInstance } from 'fastify';
-import Fastify from 'fastify';
-import { globalAuthMiddleware } from '@intterra/http/middleware/auth-middleware';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import oauth2Routes from './routes/oauth2';
-import intterraTenantRoutes from './routes/tenants';
-import { createIdentityServiceContainer } from '../../di';
-import { errorHandlerPlugin } from '@intterra/http';
-import userRoutes from './routes/users';
 import { ConfigurationError } from '@intterra/errors';
-import healthRoutes from './routes/health';
+import { errorHandlerPlugin } from '@intterra/http';
+import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
+import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import Fastify from 'fastify';
+import { createIdentityServiceContainer } from '../../di';
 import groupRoutes from './routes/groups';
+import healthRoutes from './routes/health';
+import oauth2Routes from './routes/oauth2';
 import staffRoutes from './routes/staff';
 import roleRoutes from './routes/roles';
+import intterraTenantRoutes from './routes/tenants';
+import userRoutes from './routes/users';
 import moduleRoutes from './routes/modules';
 
 // Function to build and configure the Fastify server
@@ -24,7 +25,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     logger: true, // Enable logging for debugging and monitoring
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  // Register Swagger and Swagger-UI
+  // Register Swagger and Swagger-UI with Bearer authentication
   await fastify.register(import('@fastify/swagger'), {
     openapi: {
       openapi: '3.1.0',
@@ -32,6 +33,20 @@ export async function buildServer(): Promise<FastifyInstance> {
         title: 'Horizon Core API',
         version: '1.0.0',
       },
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+          },
+        },
+      },
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
     },
   });
 
@@ -47,8 +62,6 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Create dependency injection container
   const diContainer = await createIdentityServiceContainer();
-
-  fastify.decorateRequest('userPayload', undefined);
 
   // Decorate Fastify instance with DI container (makes it available globally)
   fastify.decorate('diContainer', {
@@ -72,14 +85,20 @@ export async function buildServer(): Promise<FastifyInstance> {
     credentials: true, // Enable credentials for CORS
   });
 
-  // Apply auth middleware to all routes except docs
-  fastify.addHook('onRequest', async (request, reply) => {
+  // Apply authentication middleware
+  fastify.register(fastifyAuthn, {
     // Skip auth for docs routes
-    if (request.url.startsWith('/docs')) {
-      return;
-    }
-    return globalAuthMiddleware(request, reply);
+    ignoreRoute: (request: FastifyRequest) => {
+      return request.url.startsWith('/docs');
+    },
   });
+
+  // Apply authorization middleware
+  fastify.register(fastifyAuthz, {
+    authorizationService: diContainer.authorizationService,
+  });
+
+  // register application routes
   fastify.register(healthRoutes, { prefix: '/health' });
   fastify.register(oauth2Routes, { prefix: '/oauth2' });
   fastify.register(intterraTenantRoutes, { prefix: '/tenants' });

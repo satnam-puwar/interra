@@ -17,7 +17,7 @@ export interface SortOptions {
 }
 
 export interface FilterOptions {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface SearchOptions {
@@ -35,12 +35,12 @@ export interface ProcessedQuery {
     field: string;
     direction: 'asc' | 'desc';
   };
-  filters: Record<string, any>;
+  filters: Record<string, unknown>;
 }
 
 export class QueryBuilder {
   private readonly config: FilterConfig;
-  private requiredFields: Record<string, any> = {};
+  private requiredFields: Record<string, unknown> = {};
 
   constructor(config: FilterConfig) {
     this.config = {
@@ -51,7 +51,7 @@ export class QueryBuilder {
     };
   }
 
-  addRequiredField(key: string, value: any): QueryBuilder {
+  addRequiredField(key: string, value: unknown): QueryBuilder {
     this.requiredFields[key] = value;
     return this;
   }
@@ -92,7 +92,9 @@ export class QueryBuilder {
 
     if (!this.config.allowedSortFields.includes(queryParams.sortBy)) {
       throw new Error(
-        `Invalid sort field: ${queryParams.sortBy}. Allowed fields: ${this.config.allowedSortFields.join(', ')}`,
+        `Invalid sort field: ${
+          queryParams.sortBy
+        }. Allowed fields: ${this.config.allowedSortFields.join(', ')}`,
       );
     }
 

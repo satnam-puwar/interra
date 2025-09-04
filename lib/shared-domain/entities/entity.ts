@@ -6,6 +6,7 @@ export interface EntityMetadata {
   updatedAt?: Date;
   createdBy: UUID;
   updatedBy: UUID;
+  isDeleted?: boolean;
 }
 
 export abstract class Entity<TAttributes = {}> {
@@ -14,6 +15,7 @@ export abstract class Entity<TAttributes = {}> {
   public updatedAt: Date;
   public readonly createdBy: UUID;
   public updatedBy: UUID;
+  public isDeleted: boolean;
   public readonly attributes: TAttributes;
 
   constructor(attributes: TAttributes, metadata: EntityMetadata) {
@@ -22,6 +24,7 @@ export abstract class Entity<TAttributes = {}> {
     this.updatedAt = metadata.updatedAt ?? new Date();
     this.createdBy = metadata.createdBy;
     this.updatedBy = metadata.updatedBy;
+    this.isDeleted = metadata.isDeleted ?? false;
     this.attributes = attributes;
   }
 
@@ -35,5 +38,10 @@ export abstract class Entity<TAttributes = {}> {
   protected touch(actorId: UUID, when?: Date): void {
     this.updatedBy = actorId;
     this.updatedAt = when ?? new Date();
+  }
+
+  public delete(actorId: UUID): void {
+    this.isDeleted = true;
+    this.touch(actorId);
   }
 }
