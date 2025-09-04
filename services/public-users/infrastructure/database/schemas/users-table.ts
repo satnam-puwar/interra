@@ -1,3 +1,4 @@
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { EntityTable } from './entity-table';
 import type { Generated, ColumnType } from 'kysely';
 
@@ -10,6 +11,7 @@ export interface UsersTable extends EntityTable {
   lastName: string; // User's last name.
   isActive: Generated<boolean>; // Indicates whether the user's account is active, generated automatically.
   lastLoginAt: Date | null; // Timestamp of the user's last login, or null if never logged in.
-  created_by: ColumnType<string, string | undefined, string | undefined>; // UUID of the user who created this record.
-  updated_by: ColumnType<string, string | undefined, string | undefined>; // UUID of the user who last updated this record.
+  // Selectable type must match what the driver returns (string). Allow UUID|string on insert/update.
+  created_by: ColumnType<string, UUID | string | undefined, UUID | string | undefined>; // UUID of the user who created this record.
+  updated_by: ColumnType<string, UUID | string | undefined, UUID | string | undefined>; // UUID of the user who last updated this record.
 }
