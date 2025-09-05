@@ -5,8 +5,8 @@ import type { CacheService } from '../cache/cache-service';
 export class RedisTokenStore implements TokenStore {
   constructor(private readonly cacheService: CacheService) {}
 
-  async storeAccessToken(token: string, userEmail: string, ttlSeconds: number): Promise<void> {
-    await this.cacheService.set(RedisTokenStore.buildAccessTokenKey(token), userEmail, {
+  async storeAccessToken(token: string, userId: string, ttlSeconds: number): Promise<void> {
+    await this.cacheService.set(RedisTokenStore.buildAccessTokenKey(token), userId, {
       EX: ttlSeconds,
     });
   }
@@ -17,11 +17,11 @@ export class RedisTokenStore implements TokenStore {
     });
   }
 
-  async getAccessToken(token: string): Promise<string | null> {
+  async getAccessTokenUserId(token: string): Promise<string | null> {
     return await this.cacheService.get(RedisTokenStore.buildAccessTokenKey(token));
   }
 
-  async getRefreshTokenUser(token: string): Promise<string | null> {
+  async getRefreshTokenUserId(token: string): Promise<string | null> {
     return await this.cacheService.get(RedisTokenStore.buildRefreshTokenKey(token));
   }
 
