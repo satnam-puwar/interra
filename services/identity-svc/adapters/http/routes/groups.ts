@@ -332,6 +332,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         response: {
           200: groupMembersResponseSchema,
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
         },
@@ -341,8 +343,10 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'group:listUser',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => {
+                const { groupId } = (req as { params: { groupId: string } }).params;
+                return { ...describeResource(req, 'group', SERVICE_NAME), id: groupId };
+              },
             },
           ],
         },
@@ -356,17 +360,27 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         page?: number;
         pageSize?: number;
       };
+      let groupUUID: UUID;
+      try {
+        groupUUID = new UUID(groupId);
+      } catch {
+        throw new BadValueError(`Invalid group ID: ${groupId}`);
+      }
       const result = await groupService.getGroupMembers(
         principal,
-        new UUID(groupId),
+        groupUUID,
         search,
         Number(page),
         Number(pageSize),
       );
 
-      if (!result.total) {
-        throw new NotFoundError(`No members found in this group.`);
+      if (result.total === 0) {
+        return reply.code(200).send({
+          members: [],
+          pagination: { total: 0, page: page ?? 1, pageSize: pageSize ?? 10 },
+        });
       }
+
       const transformedResponse = {
         members: result.members.map(member => ({
           id: member.id,
@@ -408,7 +422,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           groupId: Type.String({ format: 'uuid' }),
         }),
         response: {
-          201: { message: Type.String() },
+          201: Type.Object({ message: Type.String() }),
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -420,8 +434,10 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'group:addUser',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => {
+                const { groupId } = (req as { params: { groupId: string } }).params;
+                return { ...describeResource(req, 'group', SERVICE_NAME), id: groupId };
+              },
             },
           ],
         },
@@ -432,7 +448,13 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const { groupId } = request.params;
       const body = request.body as { userIds: string[] };
-      await groupService.addUsersToGroup(principal, new UUID(groupId), body.userIds);
+      let groupUUID: UUID;
+      try {
+        groupUUID = new UUID(groupId);
+      } catch {
+        throw new BadValueError(`Invalid group ID: ${groupId}`);
+      }
+      await groupService.addUsersToGroup(principal, groupUUID, body.userIds);
       return reply.code(201).send({ message: 'Users added to group successfully.' });
     },
   );
@@ -443,7 +465,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       schema: {
         summary: 'Delete user from a group',
-        description: 'Add users to a group by providing their user IDs.',
+        description: 'Remove a user from a group.',
         tags: ['groups'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
@@ -451,8 +473,10 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           userId: Type.String({ format: 'uuid' }),
         }),
         response: {
-          200: { message: Type.String() },
+          200: Type.Object({ message: Type.String() }),
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
         },
@@ -462,8 +486,10 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'group:removeUser',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => {
+                const { groupId } = (req as { params: { groupId: string } }).params;
+                return { ...describeResource(req, 'group', SERVICE_NAME), id: groupId };
+              },
             },
           ],
         },
@@ -472,8 +498,15 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal } = request;
       const { groupId, userId } = request.params;
-      await groupService.removeUserFromGroup(principal, new UUID(groupId), new UUID(userId));
-      reply.code(200).send({ message: 'User removed from group successfully.' });
+      let groupUUID: UUID, userUUID: UUID;
+      try {
+        groupUUID = new UUID(groupId);
+        userUUID = new UUID(userId);
+      } catch {
+        throw new BadValueError(`Invalid group or user ID.`);
+      }
+      await groupService.removeUserFromGroup(principal, groupUUID, userUUID);
+      return reply.code(200).send({ message: 'User removed from group successfully.' });
     },
   );
 };

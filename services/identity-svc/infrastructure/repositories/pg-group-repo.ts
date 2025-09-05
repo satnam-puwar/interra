@@ -4,7 +4,6 @@ import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { GroupMemberDto } from '@app/dtos/group';
-import { NotFoundError } from '@intterra/errors';
 import type { Principal } from '@intterra/authz';
 
 function reconstructGroup(
@@ -192,8 +191,10 @@ export class PgGroupRepo implements IGroupRepository {
     page?: number,
     pageSize?: number,
   ): Promise<{ members: GroupMemberDto[]; total: number }> {
-    const offset = page != null && pageSize != null ? (page - 1) * pageSize : 0;
-    const limit = pageSize ?? 10;
+    const safePage = page !== null && page > 0 ? page : 1;
+    const safePageSize = pageSize !== null && pageSize > 0 ? pageSize : 10;
+    const offset = (safePage - 1) * safePageSize;
+    const limit = safePageSize;
 
     // Build base query
     let baseQuery = this._client
@@ -203,7 +204,8 @@ export class PgGroupRepo implements IGroupRepository {
 
     // Apply search filter if provided
     if (search !== null && search !== undefined && search.trim() !== '') {
-      const likeSearch = `%${search}%`;
+      const term = search.trim();
+      const likeSearch = `%${term}%`;
       baseQuery = baseQuery.where(q =>
         q.or([
           q('u.username', 'ilike', likeSearch),
@@ -242,7 +244,10 @@ export class PgGroupRepo implements IGroupRepository {
     return { members, total };
   }
 
-  async validateUsersExistAndBelongToTenant(userIds: string[], tenantId: UUID): Promise<string[]> {
+  async validateUsersExistAndBelongToTenant(
+    userIds: string[],
+    tenantId: UUID,
+  ): Promise<string[] | boolean> {
     const users = await this._client
       .selectFrom('identity.users')
       .where('id', 'in', userIds)
@@ -252,15 +257,14 @@ export class PgGroupRepo implements IGroupRepository {
     const validUserIds = users.filter(u => u.tenantId === tenantId.attributes.value).map(u => u.id);
 
     if (validUserIds.length !== userIds.length) {
-      throw new NotFoundError(
-        'One or more users do not exist or do not belong to the specified tenant',
-      );
+      return false;
     }
 
     return validUserIds;
   }
 
-  async addUsersToGroup(principle: Principal, group: Group, userIds: string[]): Promise<void> {
+  async addUsersToGroup(principal: Principal, group: Group, userIds: string[]): Promise<void> {
+    if (userIds.length === 0) return;
     // Insert users into users_groups table
     await this._client
       .insertInto('identity.users_groups')
@@ -268,9 +272,9 @@ export class PgGroupRepo implements IGroupRepository {
         userIds.map(userId => ({
           userId,
           groupId: group.id.attributes.value,
-          createdBy: principle.userId.attributes.value,
+          createdBy: principal.userId.attributes.value,
           createdAt: new Date(),
-          updatedBy: principle.userId.attributes.value,
+          updatedBy: principal.userId.attributes.value,
           updatedAt: new Date(),
         })),
       )

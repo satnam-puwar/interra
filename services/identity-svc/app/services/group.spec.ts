@@ -1496,9 +1496,15 @@ describe('GroupService', () => {
 
     it('addUsersToGroup throws error if no valid users', async () => {
       groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
-      groupRepo.validateUsersExistAndBelongToTenant.mockResolvedValue([]);
-      await expect(service.addUsersToGroup(principal, groupId, ['badid'])).resolves.not.toThrow(); // Should not throw, but nothing is added
-      expect(groupRepo.addUsersToGroup).toHaveBeenCalledWith(principal, expect.anything(), []);
+      groupRepo.validateUsersExistAndBelongToTenant.mockRejectedValue(
+        new NotFoundError(
+          'One or more users do not exist or do not belong to the specified tenant',
+        ),
+      );
+      await expect(service.addUsersToGroup(principal, groupId, ['badid'])).rejects.toThrow(
+        NotFoundError,
+      );
+      expect(groupRepo.addUsersToGroup).not.toHaveBeenCalled();
     });
 
     it('removeUserFromGroup removes user successfully', async () => {

@@ -1790,7 +1790,7 @@ describe('group routes', () => {
       expect(res.json().members[0].attributes.username).toBe('alice');
     });
 
-    it('GET /:groupId/members returns 404 if no members found', async () => {
+    it('GET /:groupId/members returns empty array if no members found', async () => {
       groupService.getGroupMembers.mockResolvedValue({
         members: [],
         total: 0,
@@ -1798,7 +1798,7 @@ describe('group routes', () => {
         pageSize: 10,
       });
       const res = await app.inject({ method: 'GET', url: `/${validGroupId}/members` });
-      expect(res.json().message).toBe('No members found in this group.');
+      expect(res.statusCode).toBe(200);
     });
 
     it('POST /:groupId/members adds users to group', async () => {

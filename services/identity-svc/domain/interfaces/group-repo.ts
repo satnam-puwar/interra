@@ -16,7 +16,10 @@ export interface IGroupRepository {
   ): Promise<{ members: GroupMemberDto[]; total: number }>;
   isGroupExistsInTenant(groupId: UUID, tenantId: UUID): Promise<Group | null>;
   addUsersToGroup(principle: Principal, group: Group, userIds: string[]): Promise<void>;
-  validateUsersExistAndBelongToTenant(userIds: string[], tenantId: UUID): Promise<string[]>;
+  validateUsersExistAndBelongToTenant(
+    userIds: string[],
+    tenantId: UUID,
+  ): Promise<string[] | boolean>;
   isUserGroupMapExists(groupId: string, userId: string): Promise<boolean>;
   removeUserFromGroup(groupId: string, userId: string): Promise<void>;
 }

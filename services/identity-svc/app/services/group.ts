@@ -179,6 +179,12 @@ export class GroupService implements IGroupService {
       group.attributes.tenantId,
     );
 
+    if (validUserIds === false) {
+      throw new NotFoundError(
+        'One or more users do not exist or do not belong to the specified tenant',
+      );
+    }
+
     await this.groupRepo.addUsersToGroup(principle, group, validUserIds);
   }
 

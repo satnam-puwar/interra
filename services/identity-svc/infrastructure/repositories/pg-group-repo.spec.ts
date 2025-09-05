@@ -1020,8 +1020,13 @@ describe('PgGroupRepo', () => {
 
   // Test cases for group user management
   describe('groupUserManagement', () => {
+    // Use actual valid UUIDs for all groupId and userId values
+    const testGroupId = '550e8400-e29b-41d4-a716-446655449999';
+    const testUserId1 = '550e8400-e29b-41d4-a716-4466554400ab';
+    const testUserId2 = '550e8400-e29b-41d4-a716-4466554400ac';
+
     it('fetches all users in a group by groupId', async () => {
-      const result = await groupRepo.getGroupMembers('test-group-id');
+      const result = await groupRepo.getGroupMembers(testGroupId);
       expect(Array.isArray(result.members)).toBe(true);
       result.members.forEach(m => {
         expect(m).toHaveProperty('username');
@@ -1032,7 +1037,7 @@ describe('PgGroupRepo', () => {
     });
 
     it('filters users by username, firstName, lastName, or email', async () => {
-      const result = await groupRepo.getGroupMembers('test-group-id', 'alice');
+      const result = await groupRepo.getGroupMembers(testGroupId, 'alice');
       expect(
         result.members.every(
           m =>
@@ -1045,36 +1050,29 @@ describe('PgGroupRepo', () => {
     });
 
     it('paginates group members', async () => {
-      const result = await groupRepo.getGroupMembers('test-group-id', undefined, 1, 2);
+      const result = await groupRepo.getGroupMembers(testGroupId, undefined, 1, 2);
       expect(result.members.length).toBeLessThanOrEqual(2);
       expect(typeof result.total).toBe('number');
     });
 
     it('adds users to a group', async () => {
       await expect(
-        groupRepo.addUsersToGroup('test-group-id', ['user-id-1', 'user-id-2']),
+        groupRepo.addUsersToGroup(
+          {
+            userId: new UUID(testUserId1),
+            tenantId: new UUID(testGroupId),
+            authenticated: true,
+          },
+          testGroupId,
+          [testUserId1, testUserId2],
+        ),
       ).resolves.not.toThrow();
       // Optionally verify membership
     });
 
     it('removes a user from a group', async () => {
-      await expect(
-        groupRepo.removeUserFromGroup('test-group-id', 'user-id-1'),
-      ).resolves.not.toThrow();
+      await expect(groupRepo.removeUserFromGroup(testGroupId, testUserId1)).resolves.not.toThrow();
       // Optionally verify removal
     });
-
-    // it('fetches users not in a group by search criteria', async () => {
-    //   const result = await groupRepo.getUsersNotInGroup('test-group-id', 'bob', 1, 2);
-    //   expect(Array.isArray(result.users)).toBe(true);
-    //   result.users.forEach(u => {
-    //     expect(
-    //       u.username.includes('bob') ||
-    //         u.firstName.includes('bob') ||
-    //         u.lastName.includes('bob') ||
-    //         u.email.includes('bob'),
-    //     ).toBe(true);
-    //   });
-    // });
   });
 });
