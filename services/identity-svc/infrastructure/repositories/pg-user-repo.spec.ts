@@ -40,25 +40,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   return User.create(createAttributes, [], systemUserId, systemUserId);
 }
 
-// function createMockRole(name: string = 'Test Role', overrides: any = {}): Role {
-//   return new Role(
-//     {
-//       name,
-//       description: `Description for ${name}`,
-//       moduleId: moduleId,
-//       isActive: true,
-//       ...overrides,
-//     },
-//     {
-//       id: new UUID(),
-//       createdAt: new Date(),
-//       updatedAt: new Date(),
-//       createdBy: systemUserId,
-//       updatedBy: systemUserId,
-//     }
-//   );
-// }
-
 function createMockRole(overrides: Partial<RoleAttributes> = {}): Role {
   return Role.create(
     {
@@ -247,6 +228,46 @@ describe('PgUserRepo', async () => {
       await expect(userRepo.save(user2)).rejects.toThrow();
     });
 
+    it('should allow creating user with same email as deleted user', async () => {
+      const user1 = createMockUser({ email: 'test@example.com' });
+      const savedUser1 = await userRepo.save(user1);
+
+      // Mark first user as deleted
+      savedUser1.delete(systemUserId);
+      await userRepo.save(savedUser1);
+
+      // Should be able to create new user with same email
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'test@example.com',
+        username: 'differentusername',
+      });
+
+      const savedUser2 = await userRepo.save(user2);
+      expect(savedUser2.attributes.email).toBe('test@example.com');
+      expect(savedUser2.isDeleted).toBe(false);
+    });
+
+    it('should allow creating user with same username as deleted user', async () => {
+      const user1 = createMockUser({ username: 'testuser' });
+      const savedUser1 = await userRepo.save(user1);
+
+      // Mark first user as deleted
+      savedUser1.delete(systemUserId);
+      await userRepo.save(savedUser1);
+
+      // Should be able to create new user with same username
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'different@example.com',
+        username: 'testuser',
+      });
+
+      const savedUser2 = await userRepo.save(user2);
+      expect(savedUser2.attributes.username).toBe('testuser');
+      expect(savedUser2.isDeleted).toBe(false);
+    });
+
     it('should update user with inactive status', async () => {
       const user = createMockUser();
       await userRepo.save(user);
@@ -292,6 +313,41 @@ describe('PgUserRepo', async () => {
       expect(updatedUser.roles.map(r => r.attributes.name)).toContain('Role3');
       expect(updatedUser.roles.map(r => r.attributes.name)).not.toContain('Role1');
     });
+
+    it('should save user with isDeleted field', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      expect(savedUser.isDeleted).toBe(false);
+
+      // Mark user as deleted and save
+      savedUser.delete(systemUserId);
+      const deletedUser = await userRepo.save(savedUser);
+
+      expect(deletedUser.isDeleted).toBe(true);
+    });
+
+    it('should save new user with isDeleted field set to false by default', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      // Verify the user was created with isDeleted = false
+      expect(savedUser.isDeleted).toBe(false);
+
+      // Verify in database by retrieving user again
+      const retrievedUser = await userRepo.getById(savedUser.id);
+      expect(retrievedUser?.isDeleted).toBe(false);
+    });
+
+    it('should save new user that is already marked as deleted', async () => {
+      const user = createMockUser();
+      // Mark user as deleted before saving
+      user.delete(systemUserId);
+      const savedUser = await userRepo.save(user);
+
+      // Verify the user was created with isDeleted = true
+      expect(savedUser.isDeleted).toBe(true);
+    });
   });
 
   describe('getById', () => {
@@ -309,6 +365,19 @@ describe('PgUserRepo', async () => {
       const user = await userRepo.getById(nonExistentId);
       expect(user).toBeNull();
     });
+
+    it('should return null when getting deleted user', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.delete(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getById(addedUser.id);
+      expect(foundUser).toBeNull();
+    });
   });
 
   describe('getByEmail', () => {
@@ -325,6 +394,19 @@ describe('PgUserRepo', async () => {
     it('should return null when getting by non-existent email', async () => {
       const user = await userRepo.getByEmail('nonexistent@example.com');
       expect(user).toBeNull();
+    });
+
+    it('should return null when getting deleted user by email', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.delete(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getByEmail(user.attributes.email);
+      expect(foundUser).toBeNull();
     });
   });
 
@@ -345,6 +427,19 @@ describe('PgUserRepo', async () => {
       const nonExistentAuthId = new UUID();
       const user = await userRepo.getByAuthId(nonExistentAuthId);
       expect(user).toBeNull();
+    });
+
+    it('should return null when getting deleted user by auth ID', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.delete(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getByAuthId(user.attributes.authId);
+      expect(foundUser).toBeNull();
     });
   });
 
@@ -369,6 +464,19 @@ describe('PgUserRepo', async () => {
       await userRepo.save(user);
 
       const foundUser = await userRepo.getByUsername('testuser');
+      expect(foundUser).toBeNull();
+    });
+
+    it('should return null when getting deleted user by username', async () => {
+      const user = createMockUser();
+      const addedUser = await userRepo.save(user);
+
+      // Mark user as deleted and save
+      addedUser.delete(systemUserId);
+      await userRepo.save(addedUser);
+
+      // Should not return deleted user
+      const foundUser = await userRepo.getByUsername(user.attributes.username);
       expect(foundUser).toBeNull();
     });
   });
@@ -563,10 +671,7 @@ describe('PgUserRepo', async () => {
     });
 
     it('should return user list with default pagination', async () => {
-      const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
-      };
-
+      const query: UserListQuery = { tenantId };
       const result = await userRepo.getUsers(query);
 
       expect(result).toBeDefined();
@@ -584,7 +689,7 @@ describe('PgUserRepo', async () => {
 
     it('should handle pagination parameters', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         pagination: { page: 1, limit: 2 },
       };
 
@@ -599,7 +704,7 @@ describe('PgUserRepo', async () => {
 
       // Test second page
       const query2: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         pagination: { page: 2, limit: 2 },
       };
 
@@ -616,7 +721,7 @@ describe('PgUserRepo', async () => {
     it('should handle sorting by different fields', async () => {
       // Sort by firstName ascending
       const query1: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         sort: { field: 'firstName', direction: 'asc' },
       };
 
@@ -626,7 +731,7 @@ describe('PgUserRepo', async () => {
 
       // Sort by firstName descending
       const query2: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         sort: { field: 'firstName', direction: 'desc' },
       };
 
@@ -636,7 +741,7 @@ describe('PgUserRepo', async () => {
 
       // Sort by email
       const query3: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         sort: { field: 'email', direction: 'asc' },
       };
 
@@ -652,7 +757,7 @@ describe('PgUserRepo', async () => {
     it('should filter by status', async () => {
       // Filter for active users only
       const activeQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { status: ['active'] },
       };
 
@@ -662,7 +767,7 @@ describe('PgUserRepo', async () => {
 
       // Filter for inactive users
       const inactiveQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { status: ['disabled'] },
       };
 
@@ -672,7 +777,7 @@ describe('PgUserRepo', async () => {
 
       // Filter for both active and inactive
       const bothQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { status: ['active', 'disabled'] },
       };
 
@@ -684,7 +789,7 @@ describe('PgUserRepo', async () => {
       const adminRoleId = testRoles[0].id.attributes.value; // Admin role
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { roleIds: [adminRoleId] },
       };
 
@@ -699,7 +804,7 @@ describe('PgUserRepo', async () => {
       const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { groupIds: [adminsGroupId] },
       };
 
@@ -715,7 +820,7 @@ describe('PgUserRepo', async () => {
       const userRoleId = testRoles[1].id.attributes.value; // User
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { roleIds: [adminRoleId, userRoleId] },
       };
 
@@ -729,7 +834,7 @@ describe('PgUserRepo', async () => {
     it('should handle search functionality', async () => {
       // Search by first name
       const firstNameQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'John' },
       };
 
@@ -739,7 +844,7 @@ describe('PgUserRepo', async () => {
 
       // Search by username
       const usernameQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'active' },
       };
 
@@ -748,7 +853,7 @@ describe('PgUserRepo', async () => {
 
       // Search by email
       const emailQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'searchable' },
       };
 
@@ -758,7 +863,7 @@ describe('PgUserRepo', async () => {
 
       // Search by full name
       const fullNameQuery: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'John Searchable' },
       };
 
@@ -770,7 +875,7 @@ describe('PgUserRepo', async () => {
 
     it('should handle case-insensitive search', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'JOHN' }, // uppercase
       };
 
@@ -783,7 +888,7 @@ describe('PgUserRepo', async () => {
       const adminRoleId = testRoles[0].id.attributes.value;
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: {
           status: ['active'],
           roleIds: [adminRoleId],
@@ -803,7 +908,7 @@ describe('PgUserRepo', async () => {
 
     it('should return empty list when no users match filters', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'nonexistent' },
       };
 
@@ -818,12 +923,8 @@ describe('PgUserRepo', async () => {
     });
 
     it('should return empty list for different tenant', async () => {
-      const differentTenantId = new UUID().attributes.value;
-
-      const query: UserListQuery = {
-        tenantId: differentTenantId,
-      };
-
+      const differentTenantId = new UUID();
+      const query: UserListQuery = { tenantId: differentTenantId };
       const result = await userRepo.getUsers(query);
 
       expect(result.users).toHaveLength(0);
@@ -836,7 +937,7 @@ describe('PgUserRepo', async () => {
       const adminRoleId = testRoles[0].id.attributes.value; // Admin role
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { roleIds: [adminRoleId] }, // Filter by admin role instead
       };
 
@@ -858,7 +959,7 @@ describe('PgUserRepo', async () => {
       const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
 
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { groupIds: [adminsGroupId] }, // Filter by admins group instead
       };
 
@@ -877,7 +978,7 @@ describe('PgUserRepo', async () => {
 
     it('should map user status correctly', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
       };
 
       const result = await userRepo.getUsers(query);
@@ -891,7 +992,7 @@ describe('PgUserRepo', async () => {
 
     it('should handle zero results with correct pagination', async () => {
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         filters: { search: 'nonexistentuser123' },
       };
 
@@ -908,7 +1009,7 @@ describe('PgUserRepo', async () => {
     it('should handle pagination edge cases', async () => {
       // Test requesting page beyond available data
       const query: UserListQuery = {
-        tenantId: tenantId.attributes.value,
+        tenantId,
         pagination: { page: 10, limit: 20 },
       };
 
@@ -918,6 +1019,29 @@ describe('PgUserRepo', async () => {
       expect(result.pagination.total).toBe(3);
       expect(result.pagination.page).toBe(10);
       expect(result.pagination.limit).toBe(20);
+    });
+
+    it('should exclude deleted users from results', async () => {
+      // Mark one user as deleted
+      const [userToDelete] = testUsers; // activeuser
+      userToDelete.delete(systemUserId);
+      await userRepo.save(userToDelete);
+
+      const query: UserListQuery = {
+        tenantId,
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should only return 2 users now (excluding the deleted one)
+      expect(result.users).toHaveLength(2);
+      expect(result.pagination.total).toBe(2);
+
+      // Should not include the deleted user
+      const usernames = result.users.map(u => u.username);
+      expect(usernames).not.toContain('activeuser');
+      expect(usernames).toContain('inactiveuser');
+      expect(usernames).toContain('searchable');
     });
   });
 });

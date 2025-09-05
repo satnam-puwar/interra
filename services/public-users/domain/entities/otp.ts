@@ -1,5 +1,4 @@
-import { Entity } from '@intterra/shared-domain/entities';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { PublicEntity } from '@intterra/shared-domain/entities';
 
 export interface OtpAttributes {
   email: string;
@@ -9,7 +8,7 @@ export interface OtpAttributes {
 }
 
 // TODO: Otp is not an entity
-export class Otp extends Entity<OtpAttributes> {
+export class Otp extends PublicEntity<OtpAttributes> {
   markAsUsed(): void {
     if (this.attributes.isUsed) {
       throw new Error('OTP has already been used');
@@ -31,14 +30,7 @@ export class Otp extends Entity<OtpAttributes> {
   }
 
   // Static factory method for creating new OTP
-  static create(
-    attributes: {
-      email: string;
-      otpCode: string;
-      expiresAt: Date;
-    },
-    createdBy: UUID,
-  ): Otp {
+  static create(attributes: { email: string; otpCode: string; expiresAt: Date }): Otp {
     // Domain validation logic
     if (!attributes.email.includes('@')) {
       throw new Error('Invalid email format');
@@ -60,17 +52,11 @@ export class Otp extends Entity<OtpAttributes> {
       throw new Error('OTP expiration date must be in the future');
     }
 
-    return new Otp(
-      {
-        email: attributes.email.toLowerCase().trim(),
-        otpCode: attributes.otpCode.trim(),
-        expiresAt: attributes.expiresAt,
-        isUsed: false,
-      },
-      {
-        createdBy,
-        updatedBy: createdBy,
-      },
-    );
+    return new Otp({
+      email: attributes.email.toLowerCase().trim(),
+      otpCode: attributes.otpCode.trim(),
+      expiresAt: attributes.expiresAt,
+      isUsed: false,
+    });
   }
 }

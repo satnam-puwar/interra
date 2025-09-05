@@ -46,40 +46,34 @@ export class PgUserMfaRepo {
       .selectAll()
       .executeTakeFirst();
 
-    let savedMfa: any;
-
-    if (existingMfa) {
-      // ✅ UPDATE existing MFA (by userId + mfaType)
-      savedMfa = await this._client
-        .updateTable('identity.user_mfa')
-        .set({
-          mfaValue: mfa.attributes.mfaValue,
-          isEnabled: mfa.attributes.isEnabled,
-          updatedBy: mfa.updatedBy.attributes.value,
-          updatedAt: new Date(),
-        })
-        .where('userId', '=', mfa.attributes.userId.attributes.value)
-        .where('mfaType', '=', mfa.attributes.mfaType)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-    } else {
-      // ✅ INSERT new MFA
-      savedMfa = await this._client
-        .insertInto('identity.user_mfa')
-        .values({
-          id: mfa.id.attributes.value, // still using UUID VO
-          userId: mfa.attributes.userId.attributes.value,
-          mfaType: mfa.attributes.mfaType,
-          mfaValue: mfa.attributes.mfaValue,
-          isEnabled: mfa.attributes.isEnabled,
-          createdBy: mfa.createdBy.attributes.value,
-          createdAt: new Date(),
-          updatedBy: mfa.updatedBy.attributes.value,
-          updatedAt: new Date(),
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-    }
+    const savedMfa = existingMfa
+      ? await this._client
+          .updateTable('identity.user_mfa')
+          .set({
+            mfaValue: mfa.attributes.mfaValue,
+            isEnabled: mfa.attributes.isEnabled,
+            updatedBy: mfa.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          })
+          .where('userId', '=', mfa.attributes.userId.attributes.value)
+          .where('mfaType', '=', mfa.attributes.mfaType)
+          .returningAll()
+          .executeTakeFirstOrThrow()
+      : await this._client
+          .insertInto('identity.user_mfa')
+          .values({
+            id: mfa.id.attributes.value,
+            userId: mfa.attributes.userId.attributes.value,
+            mfaType: mfa.attributes.mfaType,
+            mfaValue: mfa.attributes.mfaValue,
+            isEnabled: mfa.attributes.isEnabled,
+            createdBy: mfa.createdBy.attributes.value,
+            createdAt: new Date(),
+            updatedBy: mfa.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
 
     return reconstructUserMfa(savedMfa);
   }

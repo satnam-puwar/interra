@@ -23,8 +23,6 @@ function createMockPolicy(
       id: attrs?.id ?? new UUID('92bc0af3-b882-4bb4-a69c-36dca2a20de4'),
       createdAt: attrs?.createdAt ?? new Date(),
       updatedAt: attrs?.updatedAt ?? new Date(),
-      createdBy: attrs?.createdBy ?? new UUID('00000000-0000-0000-0000-000000000000'),
-      updatedBy: attrs?.updatedBy ?? new UUID('00000000-0000-0000-0000-000000000000'),
     },
   );
 }

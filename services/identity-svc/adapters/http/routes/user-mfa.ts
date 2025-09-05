@@ -43,7 +43,7 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         mfaType: request.body.mfaType,
         mfaValue: request.body.mfaValue ?? null,
         isEnabled: request.body.isEnabled ?? false,
-        createdBy: userPayload.userId,
+        createdBy: userPayload.userId.attributes.value,
       });
 
       return reply.code(201).send(transformUserMfaToDTO(result));
@@ -65,7 +65,7 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const userPayload = getAuthenticatedUser(request);
-      const result = await userMfaService.getMfaByUserId(userPayload.userId);
+      const result = await userMfaService.getMfaByUserId(userPayload.userId.attributes.value);
       return reply.code(200).send(result.map(transformUserMfaToDTO));
     },
   );

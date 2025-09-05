@@ -8,6 +8,7 @@ import type {
   IRoleService,
   IModuleService,
   IUserMfaService,
+  IStaffService,
 } from '@domain/interfaces';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -30,18 +31,39 @@ import {
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
+import {
+  buildEnforcer,
+  buildCasbinAuthorizationService,
+  buildAlwaysTrueAuthorizationService,
+  buildCasbinAuthorizationManagementService,
+  getDefaultPGEnforcerOptions,
+  buildRedisWatcher,
+  addWatcherToEnforcer,
+  buildNoOptAuthorizationManagementService,
+} from '@intterra/authz';
+import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 
+// Entra imports
+import type { IEntraService, IEntraRepository } from '@domain/interfaces';
+import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
+import { EntraUserService } from '@app/services/entra';
+import { StaffService } from '@app/services/staff';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
   externalUserService: IOauth2Service;
   externalAuthRepo: IOauth2Repository;
+  entraUserService: IEntraService;
+  entraAuthRepo: IEntraRepository;
   tenantService: ITenantService;
   userService: IUserService;
   groupService: IGroupService;
   roleService: IRoleService;
+  authorizationService: IAuthorizationService;
+  authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
   userMfaService: IUserMfaService;
+  staffService: IStaffService;
 }
 
 // Create and configure the DI container
@@ -87,26 +109,63 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleRepo = new PgModuleRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   // Create services
-  // Initialize the authentication service and user service.
+
+  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
+
+  let authorizationService: IAuthorizationService;
+  let authorizationManagementService: IAuthorizationManagementService;
+  if (ignoreAuthorization) {
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
+    authorizationService = buildAlwaysTrueAuthorizationService();
+    authorizationManagementService = buildNoOptAuthorizationManagementService();
+  } else {
+    // Initialize the authentication service and user service.
+    const enforcerSettings = getDefaultPGEnforcerOptions();
+    const enforcer = await buildEnforcer('pg', enforcerSettings);
+    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
+    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+      try {
+        const watcher = await buildRedisWatcher(redisUrl);
+        addWatcherToEnforcer(enforcer, watcher);
+      } catch (err) {
+        console.warn('[authz] Redis watcher init failed; continuing without it.', err);
+      }
+    }
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
+    authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
+  }
 
   const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
+
+  // Entra auth (new)
+  const entraAuthRepository = new EntraRepository();
+  const entraUserService = new EntraUserService(entraAuthRepository);
+
+  // Other services
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const groupService = new GroupService(groupRepo);
+  const groupService = new GroupService(authorizationService, groupRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(userMfaRepo);
+  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
     externalUserService,
     externalAuthRepo: externalAuthRepository,
+    entraUserService,
+    entraAuthRepo: entraAuthRepository,
     tenantService,
     userService,
     groupService,
     roleService,
+    authorizationService,
+    authorizationManagementService,
     moduleService,
     userMfaService,
+    staffService,
   };
 }

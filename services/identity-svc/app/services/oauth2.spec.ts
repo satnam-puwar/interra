@@ -30,6 +30,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     username: 'johndoe',
     phoneNumber: '+1234567890',
     isActive: true,
+    isDeleted: false,
     ...overrides,
   };
 
@@ -48,6 +49,9 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
 }
 
@@ -160,7 +164,7 @@ describe('ExternalAuthUserService', () => {
     it('handles different state types', async () => {
       const testCases = [
         'https://example.com/callback',
-        'http://localhost:3000/auth/callback',
+        'http://localhost:3000/callback',
         'https://app.domain.com/login/success',
       ];
 

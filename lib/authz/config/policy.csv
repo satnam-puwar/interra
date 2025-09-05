@@ -1,0 +1,80 @@
+# Coarse-grained policies: 
+# p2, tenant, role, objKind, act, service
+
+# Group Admin
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, group, group.create, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, group, group.read, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, group, group.update, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, group, group.delete, identity
+# Group Manager
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Manager, group, group.create, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Manager, group, group.read, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Manager, group, group.update, identity
+# Group Viewer
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Group Viewer, group, group.read, identity
+# Tenant Admin
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant, tenant.create, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant, tenant.read, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant, tenant.update, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant, tenant.delete, identity
+# Tenant Manager
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Manager, tenant, tenant.create, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Manager, tenant, tenant.read, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Manager, tenant, tenant.update, identity
+# Tenant Viewer
+p2, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Viewer, tenant, tenant.read, identity
+# User Admin
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, user, user.create, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, user, user.read, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, user, user.update, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, user, user.delete, identity
+# User Manager
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Manager, user, user.create, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Manager, user, user.read, identity
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Manager, user, user.update, identity
+# User Viewer
+p2, 67498291-cd19-4d59-a9a9-826c467812de, User Viewer, user, user.read, identity
+# Repeat for other tenants as needed
+
+# Fine-grained policies: 
+# p, tenant, userId, resourceUri, act, service
+# Group Admin
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, tenant/{tenantId}/group, group.create, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, tenant/{tenantId}/group/{id}, group.update, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, tenant/{tenantId}/group/{id}, group.read, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Admin, tenant/{tenantId}/group/{id}, group.delete, identity
+# Group Manager
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Manager, tenant/{tenantId}/group, group.create, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Manager, tenant/{tenantId}/group/{id}, group.update, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Manager, tenant/{tenantId}/group/{id}, group.read, identity
+# Group Viewer
+p, 67498291-cd19-4d59-a9a9-826c467812de, Group Viewer, tenant/{tenantId}/group/{id}, group.read, identity
+# Tenant Admin
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant/{tenantId}/tenant, tenant.create, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant/{tenantId}/tenant/{id}, tenant.read, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant/{tenantId}/tenant/{id}, tenant.update, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Admin, tenant/{tenantId}/tenant/{id}, tenant.delete, identity
+# Tenant Manager
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Manager, tenant/{tenantId}/tenant, tenant.create, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Manager, tenant/{tenantId}/tenant/{id}, tenant.read, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Manager, tenant/{tenantId}/tenant/{id}, tenant.update, identity
+# Tenant Viewer
+p, 67498291-cd19-4d59-a9a9-826c467812de, Tenant Viewer, tenant/{tenantId}/tenant/{id}, tenant.read, identity
+# User Admin
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, tenant/{tenantId}/user, user.create, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, tenant/{tenantId}/user/{id}, user.read, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, tenant/{tenantId}/user/{id}, user.update, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Admin, tenant/{tenantId}/user/{id}, user.delete, identity
+# User Manager
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Manager, tenant/{tenantId}/user, user.create, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Manager, tenant/{tenantId}/user/{id}, user.read, identity
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Manager, tenant/{tenantId}/user/{id}, user.update, identity
+# User Viewer
+p, 67498291-cd19-4d59-a9a9-826c467812de, User Viewer, tenant/{tenantId}/user/{id}, user.read, identity
+
+# Grouping: 
+# g, userId, role, tenant
+g, a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d, Group Admin, 67498291-cd19-4d59-a9a9-826c467812de
+g, a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d, Tenant Admin, 67498291-cd19-4d59-a9a9-826c467812de
+g, a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d, User Admin, 67498291-cd19-4d59-a9a9-826c467812de
+g, some-viewer-user-id, Group Viewer, 67498291-cd19-4d59-a9a9-826c467812de

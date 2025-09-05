@@ -1,6 +1,5 @@
 /* v8 ignore start */
 import type { IdentityServiceDIContainer } from './di';
-import type { AppTokenPayload } from '@intterra/http';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -8,6 +7,5 @@ declare module 'fastify' {
   }
   interface FastifyRequest {
     diContainer: IdentityServiceDIContainer;
-    userPayload?: AppTokenPayload;
   }
 }

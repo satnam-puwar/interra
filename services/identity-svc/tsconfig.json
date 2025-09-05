@@ -17,7 +17,7 @@
     }
   },
   "include": [
-    "."
+    ".",
   ],
   "exclude": [
     "dist",

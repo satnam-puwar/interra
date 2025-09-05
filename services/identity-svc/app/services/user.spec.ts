@@ -27,6 +27,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     username: 'johndoe',
     phoneNumber: '+1234567890',
     isActive: true,
+    isDeleted: false,
     ...overrides,
   };
 
@@ -149,13 +150,15 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getByTenantId: vi.fn(),
   };
 }
-
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
   };
 }
 
@@ -398,7 +401,6 @@ describe('UserService', () => {
       await expect(service.createUser(payloadWithMultipleRoles)).rejects.toThrow(
         `Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`,
       );
-
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleRoles.email);
     });
 
@@ -422,13 +424,12 @@ describe('UserService', () => {
       await expect(service.createUser(payloadWithMultipleGroups)).rejects.toThrow(
         `Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`,
       );
-
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleGroups.email);
     });
   });
 
   describe('getUsers', () => {
-    const tenantId = new UUID().attributes.value;
+    const tenantId = new UUID();
 
     it('should return user list with default parameters', async () => {
       const mockResponse = createMockUserListData();
@@ -651,6 +652,106 @@ describe('UserService', () => {
       const result = await service.getUsers(query);
 
       expect(result).toEqual(mockResponse);
+    });
+  });
+
+  describe('deleteUser', () => {
+    it('should delete user successfully', async () => {
+      const userToDelete = createMockUser({
+        email: 'user@example.com',
+        username: 'user123',
+        isActive: true,
+      });
+      const userId = new UUID();
+      const actorId = new UUID();
+
+      userRepo.getById.mockResolvedValue(userToDelete);
+      userRepo.save.mockResolvedValue(userToDelete);
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
+
+      const deleteSpy = vi.spyOn(userToDelete, 'delete');
+
+      const result = await service.deleteUser(userId, actorId);
+
+      expect(result).toBe(userToDelete);
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
+      );
+      expect(deleteSpy).toHaveBeenCalledWith(actorId);
+      expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
+    });
+
+    it('should throw NotFoundError when user does not exist', async () => {
+      const userId = new UUID();
+      const actorId = new UUID();
+
+      userRepo.getById.mockResolvedValue(null);
+
+      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(NotFoundError);
+      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(
+        `User with ID ${userId.attributes.value} not found`,
+      );
+
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(userRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle user repository save errors', async () => {
+      const userToDelete = createMockUser();
+      const userId = new UUID();
+      const actorId = new UUID();
+
+      userRepo.getById.mockResolvedValue(userToDelete);
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
+      userRepo.save.mockRejectedValue(new Error('Database save failed'));
+
+      await expect(service.deleteUser(userId, actorId)).rejects.toThrow('Database save failed');
+
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
+      );
+      expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
+    });
+
+    it('should handle external auth repository errors', async () => {
+      const userToDelete = createMockUser();
+      const userId = new UUID();
+      const actorId = new UUID();
+
+      userRepo.getById.mockResolvedValue(userToDelete);
+      externalAuthRepo.deleteAuthExternalUser.mockRejectedValue(
+        new Error('External auth service unavailable'),
+      );
+
+      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(
+        'External auth service unavailable',
+      );
+
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
+      );
+    });
+
+    it('should use actor ID for delete method call', async () => {
+      const userToDelete = createMockUser();
+      const userId = new UUID();
+      const actorId = new UUID();
+
+      userRepo.getById.mockResolvedValue(userToDelete);
+      userRepo.save.mockResolvedValue(userToDelete);
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
+
+      const deleteSpy = vi.spyOn(userToDelete, 'delete');
+
+      await service.deleteUser(userId, actorId);
+
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
+        userToDelete.attributes.authId,
+      );
+      expect(deleteSpy).toHaveBeenCalledWith(actorId);
     });
   });
 });

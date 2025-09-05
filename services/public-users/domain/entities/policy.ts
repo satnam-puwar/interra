@@ -1,5 +1,4 @@
-import { Entity } from '@intterra/shared-domain/entities';
-import type { UUID } from '@intterra/shared-domain/value-objects'; // Change to regular import
+import { PublicEntity } from '@intterra/shared-domain/entities';
 
 export interface PolicyAttributes {
   type: string;
@@ -10,18 +9,14 @@ export interface PolicyAttributes {
   lastUpdatedAt: Date;
 }
 
-export class Policy extends Entity<PolicyAttributes> {
-  static create(
-    attributes: {
-      type: string;
-      language: string;
-      title: string;
-      content: string;
-      version?: number;
-    },
-    createdBy: UUID,
-    updatedBy: UUID, // Add required createdBy parameter
-  ): Policy {
+export class Policy extends PublicEntity<PolicyAttributes> {
+  static create(attributes: {
+    type: string;
+    language: string;
+    title: string;
+    content: string;
+    version?: number;
+  }): Policy {
     // Domain validation logic
     if (attributes.type.trim().length === 0) {
       throw new Error('Policy type cannot be empty');
@@ -39,20 +34,14 @@ export class Policy extends Entity<PolicyAttributes> {
     if (!Number.isInteger(version) || version < 1) {
       throw new Error('Policy version must be a positive integer');
     }
-    return new Policy(
-      {
-        type: attributes.type.trim(),
-        version,
-        language: attributes.language.trim().toLowerCase(),
-        title: attributes.title.trim(),
-        content: attributes.content.trim(),
-        lastUpdatedAt: new Date(),
-      },
-      {
-        createdBy, // Pass the required createdBy UUID
-        updatedBy, // Pass the required createdBy UUID
-      },
-    );
+    return new Policy({
+      type: attributes.type.trim(),
+      version,
+      language: attributes.language.trim().toLowerCase(),
+      title: attributes.title.trim(),
+      content: attributes.content.trim(),
+      lastUpdatedAt: new Date(),
+    });
   }
 
   get type(): string {

@@ -2,6 +2,7 @@ import { errorHandlerPlugin } from '@intterra/http';
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import type { PublicUsersAPIDIContainer } from 'di';
 
 /** Build fastify test server with plugins relevant to testing */
 export function buildFastifyTestServer(): FastifyInstance {
@@ -16,13 +17,15 @@ export function buildFastifyTestServer(): FastifyInstance {
 }
 
 /** Build fastify server with mocked DI container */
-export function buildFastifyWithMockDI(mockContainer: any): FastifyInstance {
+export function buildFastifyWithMockDI(
+  mockContainer: Partial<PublicUsersAPIDIContainer>,
+): FastifyInstance {
   const fastify = buildFastifyTestServer();
 
   // Mock DI container
-  fastify.decorate('diContainer', mockContainer);
+  fastify.decorate('diContainer', mockContainer as PublicUsersAPIDIContainer);
   fastify.decorateRequest('diContainer', {
-    getter: () => mockContainer,
+    getter: () => mockContainer as PublicUsersAPIDIContainer,
   });
 
   return fastify;

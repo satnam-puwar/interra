@@ -4,11 +4,22 @@ import stylisticJs from '@stylistic/eslint-plugin';
 import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default [
-  { ignores: ['**/node_modules/', '.git', './data', './coverage', '.vscode', 'pnpm*', './dist', './pnpm-store'] },
+  {
+    ignores: [
+      '**/node_modules/',
+      '.git',
+      './data',
+      './coverage',
+      '.vscode',
+      'pnpm*',
+      './dist',
+      './pnpm-store',
+    ],
+  },
   {
     files: ['services/**/*.ts', 'lib/**/*.ts'],
     linterOptions: {
-      reportUnusedDisableDirectives: 'error'
+      reportUnusedDisableDirectives: 'error',
     },
     languageOptions: {
       parser: tseslint.parser,
@@ -20,57 +31,50 @@ export default [
     plugins: {
       '@typescript-eslint': tseslint.plugin,
       'check-file': checkFile,
-      '@stylistic': stylisticJs
+      '@stylistic': stylisticJs,
     },
     rules: {
       /**
        * Base rules
        */
-      'semi': 'error',
+      semi: 'error',
       'prefer-const': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      "@typescript-eslint/await-thenable": "error",
-      "@typescript-eslint/explicit-function-return-type": "error",
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/class-methods-use-this': 'error',
       '@typescript-eslint/dot-notation': 'error',
       '@typescript-eslint/naming-convention': [
         'error',
         {
-          'selector': 'variable',
-          'format': [
-            'camelCase',
-            'UPPER_CASE'
-          ]
+          selector: 'variable',
+          format: ['camelCase', 'UPPER_CASE'],
         },
         {
-          'selector': 'function',
-          'format': [
-            'camelCase',
-          ]
+          selector: 'function',
+          format: ['camelCase'],
         },
         {
-          'selector': 'typeLike',
-          'format': [
-            'PascalCase'
-          ]
-        }
+          selector: 'typeLike',
+          format: ['PascalCase'],
+        },
       ],
       'lines-between-class-members': [
         'error',
         {
-          'enforce': [
+          enforce: [
             {
-              'prev': 'method',
-              'next': 'method',
-              'blankLine': 'always'
-            }
-          ]
-        }
+              prev: 'method',
+              next: 'method',
+              blankLine: 'always',
+            },
+          ],
+        },
       ],
-      "@typescript-eslint/strict-boolean-expressions": "error",
-      "@typescript-eslint/consistent-type-exports": "error",
-      "@typescript-eslint/consistent-type-imports": 'error',
+      '@typescript-eslint/strict-boolean-expressions': 'error',
+      '@typescript-eslint/consistent-type-exports': 'error',
+      '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-base-to-string': 'error',
       '@typescript-eslint/no-dupe-class-members': 'error',
       '@typescript-eslint/no-duplicate-enum-values': 'error',
@@ -110,11 +114,7 @@ export default [
       /**
        * The rules for stylistic linting can be found here https://eslint.style/packages/default
        */
-      '@stylistic/indent': [
-        'error',
-        2,
-        { "SwitchCase": 1 }
-      ],
+      '@stylistic/indent': ['error', 2, { SwitchCase: 1 }],
       '@stylistic/max-len': [
         'error',
         {
@@ -123,7 +123,8 @@ export default [
           ignoreTemplateLiterals: true,
           ignoreStrings: true,
           ignoreRegExpLiterals: true,
-        }],
+        },
+      ],
       '@stylistic/wrap-regex': 'error',
       '@stylistic/array-bracket-spacing': 'error',
       '@stylistic/arrow-spacing': 'error',
@@ -144,16 +145,34 @@ export default [
       '@stylistic/space-unary-ops': 'error',
       '@stylistic/switch-colon-spacing': 'error',
       '@stylistic/nonblock-statement-body-position': 'error',
+      '@typescript-eslint/no-explicit-any': 'error',
       /**
        * File naming conventions
        */
       'check-file/filename-naming-convention': [
-        "error",
+        'error',
         {
-          '*.{js,ts}': 'KEBAB_CASE'
-        }
-      ]
+          '*.{js,ts}': 'KEBAB_CASE',
+        },
+      ],
     },
   },
-  eslintPluginPrettierRecommended['default']
+  {
+    // Rules that apply only to test specification files
+    files: ['services/**/*.spec.ts', 'lib/**/*.spec.ts'],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: {
+        projectService: './tsconfig.json',
+        sourceType: 'module',
+      },
+    },
+    plugins: {
+      '@typescript-eslint': tseslint.plugin,
+    },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
+  },
+  eslintPluginPrettierRecommended['default'],
 ];

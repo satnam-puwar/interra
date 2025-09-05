@@ -9,37 +9,24 @@ import type {
   IEmailService,
   Tokens,
   IUserRepository,
+  TokenStore,
 } from '@domain/interfaces';
 import { ValidationError, NotFoundError, ConfigurationError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
-import { createClient } from 'redis';
+
 export class OtpService implements IOtpService {
   private readonly OTP_LENGTH = 6;
   private readonly OTP_EXPIRY_MINUTES = 10;
   private readonly jwtSecret: string;
   private readonly accessTokenExpiry: string | undefined;
   private readonly refreshTokenExpiry: string | undefined;
-  private readonly redisClient = createClient({
-    url: ((): string => {
-      const url = process.env['REDIS-URL'] ?? process.env.REDIS_URL;
-      // Handle null/undefined explicitly before using string methods
-      if (url == null || url.trim() === '') {
-        // Allow a local default only for tests
-        if ((process.env['NODE-ENV'] ?? process.env.NODE_ENV) === 'test') {
-          return 'redis://localhost:6379';
-        }
-        throw new ConfigurationError('Missing REDIS-URL environment variable');
-      }
-      return url;
-    })(),
-  });
 
   constructor(
     private readonly otpRepo: OtpRepository,
     private readonly emailService: IEmailService,
     private readonly userRepo: IUserRepository,
+    private readonly tokenStore: TokenStore,
   ) {
     const secret = process.env['JWT-SECRET'];
     if (secret === undefined || secret === '') {
@@ -48,20 +35,6 @@ export class OtpService implements IOtpService {
     this.jwtSecret = secret;
     this.accessTokenExpiry = process.env['JWT-EXPIRES-IN'];
     this.refreshTokenExpiry = process.env['REFRESH-EXPIRES-IN'];
-    this.initializeRedis().catch((err: unknown) => {
-      console.error('Redis initialization failed:', err);
-    });
-  }
-
-  private async initializeRedis(): Promise<void> {
-    await this.redisClient.connect();
-    this.redisClient.on('error', (err: unknown) => {
-      if (err instanceof Error) {
-        console.error('Redis Client Error', err.message);
-      } else {
-        console.error('Unknown Redis Client Error', err);
-      }
-    });
   }
 
   async generateAndSendOtp(payload: GenerateOtpPayload): Promise<void> {
@@ -74,14 +47,11 @@ export class OtpService implements IOtpService {
     await this.invalidateExistingOtps(payload.email);
 
     // CREATE entity using domain factory (with validation)
-    const otp = Otp.create(
-      {
-        email: payload.email,
-        otpCode,
-        expiresAt,
-      },
-      payload.requestedBy ?? new UUID(), // Use provided UUID or generate new one
-    );
+    const otp = Otp.create({
+      email: payload.email,
+      otpCode,
+      expiresAt,
+    });
 
     // SAVE via repository
     await this.otpRepo.save(otp);
@@ -130,12 +100,10 @@ export class OtpService implements IOtpService {
 
     // Generate tokens
     const tokens = await this.generateTokens(user);
+
     // Store access token in Redis with expiry (optional)
-    await this.redisClient.set(
-      `accessToken:${tokens.accessToken}`,
-      user.email, // Safe string conversion
-      { EX: 60 * 15 }, // 15 mins
-    );
+    await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, 60 * 15);
+
     return {
       accessToken: tokens.accessToken,
       isValid: true,
@@ -146,32 +114,12 @@ export class OtpService implements IOtpService {
     // Normalize email to avoid case mismatches
     const normalizedEmail = String(email).toLowerCase().trim();
 
-    // Prefer an atomic consume operation in the repository which marks the
-    // OTP as used only if it exists, is unused, and not expired. The repo
-    // implementation should return whether a row was affected.
-    if (typeof (this.otpRepo as any).consumeByEmailAndCode === 'function') {
-      try {
-        const consumed = await (this.otpRepo as any).consumeByEmailAndCode(
-          normalizedEmail,
-          otpCode,
-        );
-        return consumed === true;
-      } catch {
-        return false;
-      }
+    try {
+      const consumed = await this.otpRepo.consumeByEmailAndCode(normalizedEmail, otpCode);
+      return consumed === true;
+    } catch {
+      return false;
     }
-
-    // Fallback: existing two-step find/validate/save flow (legacy repositories)
-    const otpRecord = await this.otpRepo.findByEmailAndCode(normalizedEmail, otpCode);
-    // Explicitly handle null/undefined first to satisfy strict-boolean-expressions
-    if (otpRecord === null || otpRecord === undefined) return false;
-
-    const isValid = otpRecord.isValid();
-    if (isValid !== true) return false;
-
-    otpRecord.markAsUsed();
-    await this.otpRepo.save(otpRecord);
-    return true;
   }
 
   private async sendOtpEmail(email: string, otpCode: string): Promise<void> {
@@ -209,21 +157,23 @@ export class OtpService implements IOtpService {
 
     // Access token (short-lived)
     const accessToken = jwt.sign(payload, this.jwtSecret, {
-      expiresIn: accessTokenExpiry, // 15 minutes default
+      // 15 minutes default
+      expiresIn: accessTokenExpiry,
       algorithm: 'HS256',
     } as jwt.SignOptions);
 
     // Refresh token (long-lived)
     const refreshToken = jwt.sign(payload, this.jwtSecret, {
-      expiresIn: refreshTokenExpiry, // 7 days default
+      // 7 days default
+      expiresIn: refreshTokenExpiry,
       algorithm: 'HS256',
     } as jwt.SignOptions);
 
     // Store refresh token in Redis with longer expiry
-    await this.redisClient.set(
-      `refreshToken:${refreshToken}`,
-      String(user.email), // Force string conversion
-      { EX: 60 * 60 * 24 * 7 },
+    await this.tokenStore.storeRefreshToken(
+      refreshToken,
+      user.id.attributes.value,
+      60 * 60 * 24 * 7,
     );
 
     return {

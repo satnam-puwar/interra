@@ -1,6 +1,7 @@
 // domain/interfaces/user-service.ts
 
 import type { User } from '@domain/entities/user';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type UserStatus = 'active' | 'suspended' | 'disabled';
 export type SortDirection = 'asc' | 'desc';
@@ -32,7 +33,7 @@ export interface UserListPagination {
 }
 
 export interface UserListQuery {
-  tenantId: string;
+  tenantId: UUID;
   filters?: UserListFilters;
   sort?: UserListSort;
   pagination?: UserListPagination;
@@ -100,4 +101,5 @@ export interface IUserService {
   updateUser(id: string, updates: UpdateUserPayload): Promise<User>;
   setUserStatus(id: string, status: boolean, actorId: string): Promise<User>;
   getUsers(query: UserListQuery): Promise<UserListResponse>;
+  deleteUser(id: UUID, actorId: UUID): Promise<User>;
 }
