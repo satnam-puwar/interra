@@ -68,8 +68,8 @@ function mockTokenStore(): MockedObject<TokenStore> {
   return {
     storeAccessToken: vi.fn(),
     storeRefreshToken: vi.fn(),
-    getAccessToken: vi.fn(),
-    getRefreshTokenUser: vi.fn(),
+    getAccessTokenUserId: vi.fn(),
+    getRefreshTokenUserId: vi.fn(),
     revokeRefreshToken: vi.fn(),
     revokeAccessToken: vi.fn(),
   };
@@ -163,7 +163,7 @@ describe('UserService', () => {
       expect(userRepo.save).toHaveBeenCalledWith(mockUser);
       expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
         mockTokens.accessToken,
-        mockUser.email,
+        mockUser.id.attributes.value,
         60 * 15,
       );
     });
@@ -245,7 +245,7 @@ describe('UserService', () => {
       const mockUser = createMockUser();
       const mockTokens: Tokens = { accessToken: 'new-access', refreshToken: 'new-refresh' };
 
-      tokenStore.getRefreshTokenUser.mockResolvedValue(userIdString);
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(userIdString);
       userRepo.getById.mockResolvedValue(mockUser);
       vi.spyOn(service, 'generateTokens').mockResolvedValue(mockTokens);
 
@@ -258,7 +258,7 @@ describe('UserService', () => {
     it('should throw UnauthorizedError for invalid refresh token', async () => {
       const refreshToken = 'invalid-refresh-token';
 
-      tokenStore.getRefreshTokenUser.mockResolvedValue(null);
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(null);
 
       await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
     });
@@ -267,7 +267,7 @@ describe('UserService', () => {
       const refreshToken = 'valid-refresh-token';
       const userIdString = '550e8400-e29b-41d4-a716-446655440000';
 
-      tokenStore.getRefreshTokenUser.mockResolvedValue(userIdString);
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(userIdString);
       userRepo.getById.mockResolvedValue(null);
 
       await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
