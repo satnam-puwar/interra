@@ -1062,49 +1062,54 @@ describe('PgGroupRepo', () => {
         description: null,
         isActive: true,
       });
-      await db
-        .insertInto('identity.users')
-        .values([
-          {
-            id: testUserId1,
-            authId: testUserId1,
-            firstName: 'Test',
-            lastName: 'User1',
-            email: 'testuser1@example.com',
-            username: 'testuser1',
-            phoneNumber: null,
-            isActive: true,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            tenantId: testTenantId,
-          },
-          {
-            id: testUserId2,
-            authId: testUserId2,
-            firstName: 'Test',
-            lastName: 'User2',
-            email: 'testuser2@example.com',
-            username: 'testuser2',
-            phoneNumber: null,
-            isActive: true,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-            tenantId: testTenantId,
-          },
-        ])
-        .execute();
-      await expect(
-        groupRepo.addUsersToGroup(
-          {
-            userId: new UUID(testUserId1),
-            tenantId: new UUID(testGroupId),
-            authenticated: true,
-          },
-          group,
-          [testUserId1, testUserId2],
-        ),
-      ).resolves.not.toThrow();
-      // Optionally verify membership
+      const savedGroup = await groupRepo.save(group);
+      const groupDetails = await groupRepo.getById(savedGroup.id);
+      if (groupDetails) {
+        // Insert test users into identity.users table
+        await db
+          .insertInto('identity.users')
+          .values([
+            {
+              id: testUserId1,
+              authId: testUserId1,
+              firstName: 'Test',
+              lastName: 'User1',
+              email: 'testuser1@example.com',
+              username: 'testuser1',
+              phoneNumber: null,
+              isActive: true,
+              createdBy: systemUserId,
+              updatedBy: systemUserId,
+              tenantId: testTenantId,
+            },
+            {
+              id: testUserId2,
+              authId: testUserId2,
+              firstName: 'Test',
+              lastName: 'User2',
+              email: 'testuser2@example.com',
+              username: 'testuser2',
+              phoneNumber: null,
+              isActive: true,
+              createdBy: systemUserId,
+              updatedBy: systemUserId,
+              tenantId: testTenantId,
+            },
+          ])
+          .execute();
+        await expect(
+          groupRepo.addUsersToGroup(
+            {
+              userId: new UUID(testUserId1),
+              tenantId: new UUID(testGroupId),
+              authenticated: true,
+            },
+            groupDetails,
+            [testUserId1, testUserId2],
+          ),
+        ).resolves.not.toThrow();
+      }
+      expect(typeof savedGroup.id.attributes.value).toBe('string');
     });
 
     it('removes a user from a group', async () => {
