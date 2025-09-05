@@ -1060,6 +1060,37 @@ describe('PgGroupRepo', () => {
         name: 'Minimal Group',
         description: null,
       });
+      await db
+        .insertInto('identity.users')
+        .values([
+          {
+            id: testUserId1,
+            authId: testUserId1,
+            firstName: 'Test',
+            lastName: 'User1',
+            email: 'testuser1@example.com',
+            username: 'testuser1',
+            phoneNumber: null,
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            tenantId: testTenantId,
+          },
+          {
+            id: testUserId2,
+            authId: testUserId2,
+            firstName: 'Test',
+            lastName: 'User2',
+            email: 'testuser2@example.com',
+            username: 'testuser2',
+            phoneNumber: null,
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+            tenantId: testTenantId,
+          },
+        ])
+        .execute();
       await expect(
         groupRepo.addUsersToGroup(
           {
