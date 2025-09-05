@@ -191,10 +191,10 @@ export class PgGroupRepo implements IGroupRepository {
     page?: number,
     pageSize?: number,
   ): Promise<{ members: GroupMemberDto[]; total: number }> {
-    const safePage = page !== null && page > 0 ? page : 1;
-    const safePageSize = pageSize !== null && pageSize > 0 ? pageSize : 10;
-    const offset = (safePage - 1) * safePageSize;
-    const limit = safePageSize;
+    const safePage = Number.isFinite(page) && (page as number) > 0 ? Math.floor(page as number) : 1;
+    const limit =
+      Number.isFinite(pageSize) && (pageSize as number) > 0 ? Math.floor(pageSize as number) : 10;
+    const offset = (safePage - 1) * limit;
 
     // Build base query
     let baseQuery = this._client

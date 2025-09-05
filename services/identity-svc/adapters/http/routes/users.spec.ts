@@ -161,8 +161,11 @@ function buildFastifyWithUserService(
     createGroup: vi.fn(),
     deleteGroup: vi.fn(),
     getGroupById: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
     updateGroup: vi.fn(),
+    getGroupsByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),

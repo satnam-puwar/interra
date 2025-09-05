@@ -1056,6 +1056,10 @@ describe('PgGroupRepo', () => {
     });
 
     it('adds users to a group', async () => {
+      const group = createMockGroup({
+        name: 'Minimal Group',
+        description: null,
+      });
       await expect(
         groupRepo.addUsersToGroup(
           {
@@ -1063,7 +1067,7 @@ describe('PgGroupRepo', () => {
             tenantId: new UUID(testGroupId),
             authenticated: true,
           },
-          testGroupId,
+          group,
           [testUserId1, testUserId2],
         ),
       ).resolves.not.toThrow();
