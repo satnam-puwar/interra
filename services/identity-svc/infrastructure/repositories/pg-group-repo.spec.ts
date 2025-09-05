@@ -1057,8 +1057,10 @@ describe('PgGroupRepo', () => {
 
     it('adds users to a group', async () => {
       const group = createMockGroup({
+        tenantId: new UUID(testTenantId),
         name: 'Minimal Group',
         description: null,
+        isActive: true,
       });
       await db
         .insertInto('identity.users')
