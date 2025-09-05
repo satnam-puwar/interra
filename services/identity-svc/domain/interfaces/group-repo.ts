@@ -1,4 +1,4 @@
-import type { GroupMembersDTO } from '@app/dtos/group';
+import type { GroupMemberDto } from '@app/dtos/group';
 import type { Group } from '@domain/entities/group';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
@@ -13,7 +13,7 @@ export interface IGroupRepository {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<GroupMembersDTO>;
+  ): Promise<{ members: GroupMemberDto[]; total: number }>;
   isGroupExistsInTenant(groupId: UUID, tenantId: UUID): Promise<Group | null>;
   addUsersToGroup(principle: Principal, group: Group, userIds: string[]): Promise<void>;
   validateUsersExistAndBelongToTenant(userIds: string[], tenantId: UUID): Promise<string[]>;

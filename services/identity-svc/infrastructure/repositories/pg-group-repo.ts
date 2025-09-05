@@ -3,7 +3,7 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { GroupMembersDTO } from '@app/dtos/group';
+import type { GroupMemberDto } from '@app/dtos/group';
 import { NotFoundError } from '@intterra/errors';
 import type { Principal } from '@intterra/authz';
 
@@ -191,7 +191,7 @@ export class PgGroupRepo implements IGroupRepository {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<GroupMembersDTO> {
+  ): Promise<{ members: GroupMemberDto[]; total: number }> {
     const offset = page != null && pageSize != null ? (page - 1) * pageSize : 0;
     const limit = pageSize ?? 10;
 
@@ -228,13 +228,18 @@ export class PgGroupRepo implements IGroupRepository {
         'u.firstName as firstName',
         'u.lastName as lastName',
         'u.email as email',
+        'u.createdAt as createdAt',
+        'u.updatedAt as updatedAt',
+        'u.isActive as isActive',
+        'u.createdBy as createdBy',
+        'u.updatedBy as updatedBy',
       ])
       .orderBy('ug.createdAt', 'asc')
       .limit(limit)
       .offset(offset)
       .execute();
 
-    return { members, total, page: page ?? 1, pageSize: limit };
+    return { members, total };
   }
 
   async validateUsersExistAndBelongToTenant(userIds: string[], tenantId: UUID): Promise<string[]> {

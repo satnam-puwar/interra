@@ -36,6 +36,31 @@ const addUserToGroup = Type.Object({
   userIds: Type.Array(Type.String({ format: 'uuid' })),
 });
 
+export const groupMemberAttributes = Type.Object({
+  username: Type.String(),
+  firstName: Type.String(),
+  lastName: Type.String(),
+  email: Type.String({ format: 'email' }),
+});
+
+export const groupMemberSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  createdBy: Type.String({ format: 'uuid' }),
+  updatedBy: Type.String({ format: 'uuid' }),
+  attributes: groupMemberAttributes,
+});
+
+export const groupMembersResponseSchema = Type.Object({
+  members: Type.Array(groupMemberSchema),
+  pagination: Type.Object({
+    total: Type.Number(),
+    page: Type.Number(),
+    pageSize: Type.Number(),
+  }),
+});
+
 const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { groupService } = fastify.diContainer;
 
@@ -305,21 +330,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           additionalProperties: false,
         },
         response: {
-          200: {
-            // convert this into a schema then only it will be visible in the swagger
-            members: Type.Array(
-              Type.Object({
-                id: Type.String({ format: 'uuid' }),
-                username: Type.String(),
-                lastName: Type.String(),
-                firstName: Type.String(),
-                email: Type.String({ format: 'email' }),
-              }),
-            ),
-            total: Type.Number(),
-            page: Type.Number(),
-            pageSize: Type.Number(),
-          },
+          200: groupMembersResponseSchema,
           400: errorResponseSchemas[400],
           404: errorResponseSchemas[404],
           409: errorResponseSchemas[409],
@@ -356,7 +367,27 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (!result.total) {
         throw new NotFoundError(`No members found in this group.`);
       }
-      return reply.code(200).send(result);
+      const transformedResponse = {
+        members: result.members.map(member => ({
+          id: member.id,
+          createdAt: member.createdAt,
+          updatedAt: member.updatedAt,
+          createdBy: member.createdBy,
+          updatedBy: member.updatedBy,
+          attributes: {
+            username: member.username,
+            firstName: member.firstName,
+            lastName: member.lastName,
+            email: member.email,
+          },
+        })),
+        pagination: {
+          total: result.total,
+          page: result.page,
+          pageSize: result.pageSize,
+        },
+      };
+      return reply.code(200).send(transformedResponse);
     },
   );
 
@@ -406,6 +437,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
+  // Delete user from group
   fastify.delete<{ Params: { groupId: string; userId: string } }>(
     '/:groupId/members/:userId',
     {

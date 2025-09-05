@@ -150,7 +150,6 @@ export class GroupService implements IGroupService {
   ): Promise<GroupMembersDTO> {
     const group = await this.groupRepo.isGroupExistsInTenant(groupId, principal.tenantId);
     if (!group) {
-      console.log("groupId", groupId);
       throw new NotFoundError(
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
       );
