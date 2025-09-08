@@ -9,6 +9,8 @@ import type { PermissionsTable } from './schemas/permissions-table';
 import type { RolePermissionsTable } from './schemas/role-permissions-table';
 import type { UsersGroupsTable } from './schemas/users-groups-table';
 import type { GroupRolesTable } from './schemas/group-roles-table';
+import type { TermsAndConditionsTable } from './schemas/terms-and-conditions-table';
+import type { TenantTncSettingsTable } from './schemas/tenant-tnc-settings-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -22,4 +24,6 @@ export interface IdentityDatabase {
   'identity.role_permissions': RolePermissionsTable;
   'identity.users_groups': UsersGroupsTable;
   'identity.group_roles': GroupRolesTable;
+  'identity.terms_and_conditions': TermsAndConditionsTable;
+  'identity.tenant_tnc_settings': TenantTncSettingsTable;
 }
