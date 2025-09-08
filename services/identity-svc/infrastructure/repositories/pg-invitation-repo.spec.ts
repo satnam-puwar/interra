@@ -7,7 +7,7 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgInvitationRepo } from './pg-invitation-repo';
 import { CamelCasePlugin } from 'kysely';
 import type { CreateInvitationData } from '@domain/interfaces/invitation-repo';
-import type { InvitationTargetAudience } from '@domain/interfaces/user-service';
+import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 
 const systemUserId = new UUID();
 const tenantId = new UUID();

@@ -80,7 +80,6 @@ function buildFastifyWithTenantService(
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
     deleteUser: vi.fn(),
-    createInvitationLink: vi.fn(),
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
@@ -138,6 +137,7 @@ function buildFastifyWithTenantService(
     authorizationManagementService: {} as any,
     moduleService: mockModuleService,
     staffService: mockStaffService,
+    invitationService: {} as any,
   });
 
   fastify.decorateRequest('diContainer', {
@@ -154,6 +154,7 @@ function buildFastifyWithTenantService(
       authorizationManagementService: {} as any,
       moduleService: mockModuleService,
       staffService: mockStaffService,
+      invitationService: {} as any,
     }),
   });
   fastify.decorateRequest('userPayload', {

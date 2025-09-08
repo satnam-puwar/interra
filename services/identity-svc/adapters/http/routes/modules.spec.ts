@@ -81,8 +81,7 @@ function buildFastifyWithModuleService(
     updateUser: vi.fn(),
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
-    deleteUser: vi.fn(),
-    createInvitationLink: vi.fn(),
+    deleteUser: vi.fn()
   };
   const mockTenantService: MockedObject<ITenantService> = {
     createTenant: vi.fn(),
@@ -139,6 +138,7 @@ function buildFastifyWithModuleService(
     staffService: mockStaffService,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
+    invitationService: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);
