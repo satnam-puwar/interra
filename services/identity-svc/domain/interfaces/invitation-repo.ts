@@ -11,8 +11,8 @@ export interface CreateInvitationData {
   expiresAt: Date;
   createdBy: UUID;
   updatedBy: UUID;
-  roleIds?: string[] | undefined;
-  groupIds?: string[] | undefined;
+  roleIds?: UUID[] | undefined;
+  groupIds?: UUID[] | undefined;
 }
 
 export interface InvitationData {
@@ -30,8 +30,8 @@ export interface InvitationData {
   createdBy: string;
   updatedBy: string;
   isDeleted: boolean;
-  roleIds: string[];
-  groupIds: string[];
+  roleIds: UUID[];
+  groupIds: UUID[];
 }
 
 export interface IInvitationRepository {

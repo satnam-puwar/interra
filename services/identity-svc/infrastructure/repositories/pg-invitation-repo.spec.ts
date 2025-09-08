@@ -207,12 +207,12 @@ describe('PgInvitationRepo', async () => {
       const { roleId1, roleId2 } = await createTestRoles();
       const invitationData = createMockInvitationData({
         tenantId: tenantId,
-        roleIds: [roleId1, roleId2],
+        roleIds: [new UUID(roleId1), new UUID(roleId2)],
       });
 
       const result = await invitationRepo.createInvitation(invitationData);
 
-      expect(result.roleIds).toEqual([roleId1, roleId2]);
+      expect(result.roleIds).toEqual([new UUID(roleId1), new UUID(roleId2)]);
       expect(result.groupIds).toEqual([]);
 
       // Verify roles were inserted in the junction table
@@ -232,12 +232,12 @@ describe('PgInvitationRepo', async () => {
       const { groupId1, groupId2 } = await createTestGroups();
       const invitationData = createMockInvitationData({
         tenantId: tenantId,
-        groupIds: [groupId1, groupId2],
+        groupIds: [new UUID(groupId1), new UUID(groupId2)],
       });
 
       const result = await invitationRepo.createInvitation(invitationData);
 
-      expect(result.groupIds).toEqual([groupId1, groupId2]);
+      expect(result.groupIds).toEqual([new UUID(groupId1), new UUID(groupId2)]);
       expect(result.roleIds).toEqual([]);
 
       // Verify groups were inserted in the junction table
@@ -259,14 +259,14 @@ describe('PgInvitationRepo', async () => {
 
       const invitationData = createMockInvitationData({
         tenantId: tenantId,
-        roleIds: [roleId1, roleId2],
-        groupIds: [groupId1, groupId2],
+        roleIds: [new UUID(roleId1), new UUID(roleId2)],
+        groupIds: [new UUID(groupId1), new UUID(groupId2)],
       });
 
       const result = await invitationRepo.createInvitation(invitationData);
 
-      expect(result.roleIds).toEqual([roleId1, roleId2]);
-      expect(result.groupIds).toEqual([groupId1, groupId2]);
+      expect(result.roleIds).toEqual([new UUID(roleId1), new UUID(roleId2)]);
+      expect(result.groupIds).toEqual([new UUID(groupId1), new UUID(groupId2)]);
     });
 
     it('should handle different target audiences', async () => {
@@ -291,7 +291,7 @@ describe('PgInvitationRepo', async () => {
     it('should handle transaction rollback on error', async () => {
       const invitationData = createMockInvitationData({
         tenantId: tenantId,
-        roleIds: ['non-existent-role-id'], // This should cause a foreign key error
+        roleIds: [new UUID('00000000-0000-0000-0000-000000000000')], // This should cause a foreign key error
       });
 
       await expect(invitationRepo.createInvitation(invitationData)).rejects.toThrow();
@@ -412,8 +412,8 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.getInvitationByToken(token);
 
       expect(result).not.toBeNull();
-      expect(result!.roleIds).toEqual([roleId1]);
-      expect(result!.groupIds).toEqual([groupId1]);
+      expect(result!.roleIds).toEqual([new UUID(roleId1)]);
+      expect(result!.groupIds).toEqual([new UUID(groupId1)]);
     });
   });
 

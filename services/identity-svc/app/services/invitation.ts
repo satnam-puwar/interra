@@ -7,33 +7,36 @@ import type { IInvitationRepository } from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
-import { validateUUIDs } from '@intterra/http/utils/utils';
+import { NotFoundError, ConfigurationError } from '@intterra/errors';
 import { randomBytes } from 'crypto';
 
 export class InvitationService implements IInvitationService {
+  private readonly baseUrl: string;
+
   constructor(
     private readonly invitationRepo: IInvitationRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
-  ) {}
+  ) {
+    const baseUrl = process.env['INVITATION-BASE-URL'];
+    if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
+      throw new ConfigurationError('INVITATION-BASE-URL environment variable is required');
+    }
+    this.baseUrl = baseUrl;
+  }
 
   async createInvitationLink(
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     // Validate role IDs if provided
     if (payload.roleIds && payload.roleIds.length > 0) {
-      validateUUIDs(payload.roleIds, 'role');
-
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(roleId));
       const roleResults = await Promise.all(rolePromises);
 
       const missingRoleIds: string[] = [];
       roleResults.forEach((role, index) => {
         if (!role) {
-          missingRoleIds.push(payload.roleIds![index]);
+          missingRoleIds.push(payload.roleIds![index].attributes.value);
         }
       });
 
@@ -44,17 +47,13 @@ export class InvitationService implements IInvitationService {
 
     // Validate group IDs if provided
     if (payload.groupIds && payload.groupIds.length > 0) {
-      validateUUIDs(payload.groupIds, 'group');
-
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(groupId));
       const groupResults = await Promise.all(groupPromises);
 
       const missingGroupIds: string[] = [];
       groupResults.forEach((group, index) => {
         if (!group) {
-          missingGroupIds.push(payload.groupIds![index]);
+          missingGroupIds.push(payload.groupIds![index].attributes.value);
         }
       });
 
@@ -79,9 +78,8 @@ export class InvitationService implements IInvitationService {
       groupIds: payload.groupIds,
     });
 
-    // Generate the invitation URL (you may want to configure the base URL)
-    const baseUrl = process.env['INVITATION-BASE-URL'] ?? 'http://localhost:3000';
-    const invitationUrl = `${baseUrl}/invite/${token}`;
+    // Generate the invitation URL
+    const invitationUrl = `${this.baseUrl}/invite/${token}`;
 
     return {
       invitationData: invitation,

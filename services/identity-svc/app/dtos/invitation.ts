@@ -42,8 +42,8 @@ export function transformInvitationToDTO(
       revokedAt: invitation.revokedAt?.toISOString() ?? null,
       revokedBy: invitation.revokedBy,
       lastUsedAt: invitation.lastUsedAt?.toISOString() ?? null,
-      roleIds: invitation.roleIds,
-      groupIds: invitation.groupIds,
+      roleIds: invitation.roleIds.map(id => id.attributes.value),
+      groupIds: invitation.groupIds.map(id => id.attributes.value),
     },
   };
 }

@@ -42,7 +42,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           .values(
             data.roleIds.map(roleId => ({
               invitationLinkId: invitationResult.id,
-              roleId: roleId,
+              roleId: roleId.attributes.value,
               createdBy: data.createdBy.attributes.value,
               updatedBy: data.updatedBy.attributes.value,
             })),
@@ -57,7 +57,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           .values(
             data.groupIds.map(groupId => ({
               invitationLinkId: invitationResult.id,
-              groupId: groupId,
+              groupId: groupId.attributes.value,
               createdBy: data.createdBy.attributes.value,
               updatedBy: data.updatedBy.attributes.value,
             })),
@@ -167,8 +167,8 @@ export class PgInvitationRepo implements IInvitationRepository {
       createdBy: invitation.createdBy,
       updatedBy: invitation.updatedBy,
       isDeleted: invitation.isDeleted,
-      roleIds: roles.map(r => r.roleId),
-      groupIds: groups.map(g => g.groupId),
+      roleIds: roles.map(r => new UUID(r.roleId)),
+      groupIds: groups.map(g => new UUID(g.groupId)),
     };
   }
 }

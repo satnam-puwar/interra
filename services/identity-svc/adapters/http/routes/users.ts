@@ -444,12 +444,19 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = req.body;
       const userPayload = getAuthenticatedUser(req);
 
-      const invitationResponse = await invitationService.createInvitationLink({
-        ...payload,
+      const invitationPayload = {
         tenantId: userPayload.tenantId.attributes.value,
+        targetAudience: payload.targetAudience,
+        expiresAt: payload.expiresAt,
         createdBy: userPayload.userId.attributes.value,
         updatedBy: userPayload.userId.attributes.value,
-      });
+        ...(payload.purpose !== undefined &&
+          payload.purpose !== null && { purpose: payload.purpose }),
+        ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
+        ...(payload.groupIds && { groupIds: payload.groupIds.map((id: string) => new UUID(id)) }),
+      };
+
+      const invitationResponse = await invitationService.createInvitationLink(invitationPayload);
 
       const invitationDTO = transformInvitationToDTO(
         invitationResponse.invitationData,

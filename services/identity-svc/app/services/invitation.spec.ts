@@ -1,5 +1,5 @@
 import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
+import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import { InvitationService } from './invitation';
 import { Role, Group } from '@domain/entities';
 import type { IInvitationRepository, InvitationData } from '@domain/interfaces/invitation-repo';
@@ -7,7 +7,7 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { CreateInvitationLinkPayload } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, ConfigurationError } from '@intterra/errors';
 
 const FUTURE_EXPIRES_AT = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -75,8 +75,12 @@ describe('InvitationService', () => {
   let mockInvitationRepo: MockedObject<IInvitationRepository>;
   let mockRoleRepo: MockedObject<IRoleRepository>;
   let mockGroupRepo: MockedObject<IGroupRepository>;
+  let originalEnvVar: string | undefined;
 
   beforeEach(() => {
+    // Store and set required environment variable
+    originalEnvVar = process.env['INVITATION-BASE-URL'];
+    process.env['INVITATION-BASE-URL'] = 'https://test.example.com';
     mockInvitationRepo = {
       createInvitation: vi.fn(),
       getInvitationByToken: vi.fn(),
@@ -109,14 +113,41 @@ describe('InvitationService', () => {
     }));
   });
 
+  afterEach(() => {
+    // Restore original environment variable
+    if (originalEnvVar !== undefined) {
+      process.env['INVITATION-BASE-URL'] = originalEnvVar;
+    } else {
+      delete process.env['INVITATION-BASE-URL'];
+    }
+  });
+
+  describe('constructor', () => {
+    it('should throw ConfigurationError when INVITATION-BASE-URL is not provided', () => {
+      delete process.env['INVITATION-BASE-URL'];
+
+      expect(() => {
+        new InvitationService(mockInvitationRepo, mockRoleRepo, mockGroupRepo);
+      }).toThrow(ConfigurationError);
+    });
+
+    it('should throw ConfigurationError with correct message when INVITATION-BASE-URL is not provided', () => {
+      delete process.env['INVITATION-BASE-URL'];
+
+      expect(() => {
+        new InvitationService(mockInvitationRepo, mockRoleRepo, mockGroupRepo);
+      }).toThrow('INVITATION-BASE-URL environment variable is required');
+    });
+  });
+
   describe('createInvitationLink', () => {
     const mockPayload: CreateInvitationLinkPayload = {
       tenantId: '123e4567-e89b-12d3-a456-426614174001',
       purpose: 'Test invitation',
       targetAudience: 'MY_AGENCY_USERS',
       expiresAt: FUTURE_EXPIRES_AT,
-      roleIds: ['123e4567-e89b-12d3-a456-426614174003'],
-      groupIds: ['123e4567-e89b-12d3-a456-426614174004'],
+      roleIds: [new UUID('123e4567-e89b-12d3-a456-426614174003')],
+      groupIds: [new UUID('123e4567-e89b-12d3-a456-426614174004')],
       createdBy: '123e4567-e89b-12d3-a456-426614174002',
       updatedBy: '123e4567-e89b-12d3-a456-426614174002',
     };
@@ -132,11 +163,11 @@ describe('InvitationService', () => {
 
       const result = await invitationService.createInvitationLink(mockPayload);
 
-      expect(mockRoleRepo.getById).toHaveBeenCalledWith(new UUID(mockPayload.roleIds![0]));
-      expect(mockGroupRepo.getById).toHaveBeenCalledWith(new UUID(mockPayload.groupIds![0]));
+      expect(mockRoleRepo.getById).toHaveBeenCalledWith(mockPayload.roleIds![0]);
+      expect(mockGroupRepo.getById).toHaveBeenCalledWith(mockPayload.groupIds![0]);
       expect(mockInvitationRepo.createInvitation).toHaveBeenCalled();
       expect(result.invitationData).toEqual(mockInvitationData);
-      expect(result.invitationUrl).toContain('/invite/');
+      expect(result.invitationUrl).toContain('https://test.example.com/invite/');
     });
 
     it('should throw NotFoundError if role is not found', async () => {
@@ -146,7 +177,7 @@ describe('InvitationService', () => {
         NotFoundError,
       );
 
-      expect(mockRoleRepo.getById).toHaveBeenCalledWith(new UUID(mockPayload.roleIds![0]));
+      expect(mockRoleRepo.getById).toHaveBeenCalledWith(mockPayload.roleIds![0]);
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
@@ -159,7 +190,7 @@ describe('InvitationService', () => {
         NotFoundError,
       );
 
-      expect(mockGroupRepo.getById).toHaveBeenCalledWith(new UUID(mockPayload.groupIds![0]));
+      expect(mockGroupRepo.getById).toHaveBeenCalledWith(mockPayload.groupIds![0]);
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
@@ -187,7 +218,10 @@ describe('InvitationService', () => {
     it('should validate multiple role IDs and throw error if any missing', async () => {
       const payloadWithMultipleRoles: CreateInvitationLinkPayload = {
         ...mockPayload,
-        roleIds: ['123e4567-e89b-12d3-a456-426614174003', '123e4567-e89b-12d3-a456-426614174005'],
+        roleIds: [
+          new UUID('123e4567-e89b-12d3-a456-426614174003'),
+          new UUID('123e4567-e89b-12d3-a456-426614174005'),
+        ],
       };
 
       const mockRole = createMockRole();
@@ -201,10 +235,7 @@ describe('InvitationService', () => {
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
-    it('should generate invitation URL with correct base URL from environment', async () => {
-      const originalEnv = process.env['INVITATION-BASE-URL'];
-      process.env['INVITATION-BASE-URL'] = 'https://custom.example.com';
-
+    it('should generate invitation URL with configured base URL', async () => {
       const payloadWithoutRolesAndGroups: CreateInvitationLinkPayload = {
         tenantId: mockPayload.tenantId,
         purpose: 'Test invitation',
@@ -219,14 +250,7 @@ describe('InvitationService', () => {
 
       const result = await invitationService.createInvitationLink(payloadWithoutRolesAndGroups);
 
-      expect(result.invitationUrl).toContain('https://custom.example.com/invite/');
-
-      // Restore original env
-      if (originalEnv !== undefined) {
-        process.env['INVITATION-BASE-URL'] = originalEnv;
-      } else {
-        delete process.env['INVITATION-BASE-URL'];
-      }
+      expect(result.invitationUrl).toContain('https://test.example.com/invite/');
     });
 
     it('should create invitation with correct repository parameters', async () => {

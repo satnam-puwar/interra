@@ -1640,8 +1640,8 @@ describe('user routes', () => {
           createdBy: userPayload.userId.attributes.value,
           updatedBy: userPayload.userId.attributes.value,
           isDeleted: false,
-          roleIds: [roleId1, roleId2],
-          groupIds: [groupId1, groupId2],
+          roleIds: [new UUID(roleId1), new UUID(roleId2)],
+          groupIds: [new UUID(groupId1), new UUID(groupId2)],
         },
         invitationUrl: 'http://localhost:3000/invite/team-token-67890',
       };
@@ -1673,8 +1673,14 @@ describe('user routes', () => {
         expect.objectContaining({
           purpose: 'Team invitation',
           targetAudience: 'EXTERNAL_INTERRA_USERS',
-          roleIds: [roleId1, roleId2],
-          groupIds: [groupId1, groupId2],
+          roleIds: [
+            expect.objectContaining({ attributes: { value: roleId1 } }),
+            expect.objectContaining({ attributes: { value: roleId2 } }),
+          ],
+          groupIds: [
+            expect.objectContaining({ attributes: { value: groupId1 } }),
+            expect.objectContaining({ attributes: { value: groupId2 } }),
+          ],
         }),
       );
 

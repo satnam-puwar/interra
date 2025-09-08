@@ -1,3 +1,5 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export type InvitationTargetAudience =
   | 'MY_AGENCY_USERS'
   | 'EXTERNAL_INTERRA_USERS'
@@ -8,8 +10,8 @@ export interface CreateInvitationLinkPayload {
   purpose?: string;
   targetAudience: InvitationTargetAudience;
   expiresAt: string; // ISO date string
-  roleIds?: string[];
-  groupIds?: string[];
+  roleIds?: UUID[];
+  groupIds?: UUID[];
   createdBy: string;
   updatedBy: string;
 }
@@ -30,8 +32,8 @@ export interface InvitationLinkResponse {
     createdBy: string;
     updatedBy: string;
     isDeleted: boolean;
-    roleIds: string[];
-    groupIds: string[];
+    roleIds: UUID[];
+    groupIds: UUID[];
   };
   invitationUrl: string;
 }
