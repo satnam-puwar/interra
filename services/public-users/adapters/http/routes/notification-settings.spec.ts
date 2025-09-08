@@ -15,8 +15,8 @@ vi.mock('@app/dtos/push-notification-device', () => ({
   transformPushNotificationDeviceToDTO: (d: any): any => d,
 }));
 vi.mock('@intterra/http', (): any => ({
-  getAuthenticatedPublicUser: () => ({
-    userId: '550e8400-e29b-41d4-a716-446655440000',
+  getAuthenticatedUser: () => ({
+    userId: { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } },
   }),
 }));
 
@@ -66,10 +66,7 @@ describe('notificationSettingsRoutes', () => {
 
     notificationSettingsService.getUserNotificationSettings.mockResolvedValue([mockSetting]);
 
-    const res = await fastify.inject({
-      method: 'GET',
-      url: '/settings/notifications',
-    });
+    const res = await fastify.inject({ method: 'GET', url: '/settings/notifications' });
 
     expect(res.statusCode).toBe(200);
     const json = await res.json();
