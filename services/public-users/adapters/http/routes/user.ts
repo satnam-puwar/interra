@@ -104,11 +104,11 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     async handler(request, reply) {
       try {
         const { userId } = getAuthenticatedUser(request);
-        
+
         // We still need the access token for revoking it during account deletion
         const authHeader = request.headers.authorization ?? '';
         const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
-        
+
         await userService.deleteUserAccount(userId, accessToken);
 
         return reply.code(204).send();
@@ -134,8 +134,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     async (request, reply) => {
       try {
         const { userId } = getAuthenticatedUser(request);
-        console.log('User ID**************************************************************************** from auth:', userId);
-        
 
         const updatedUser = await userService.updateUserProfile(userId, request.body);
         const dto = transformUserToDTO(updatedUser);
@@ -176,7 +174,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
       try {
         const { userId } = getAuthenticatedUser(request);
         const body = request.body as { email: string };
-        
+
         await userService.initiateEmailChange(userId, body.email);
 
         return reply.code(202).send({ message: 'Verification email sent to new address' });
