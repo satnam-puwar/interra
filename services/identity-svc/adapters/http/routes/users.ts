@@ -175,7 +175,7 @@ const invitationResponseSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService } = fastify.diContainer;
+  const { userService, invitationService } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -444,7 +444,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = req.body;
       const userPayload = getAuthenticatedUser(req);
 
-      const invitationResponse = await userService.createInvitationLink({
+      const invitationResponse = await invitationService.createInvitationLink({
         ...payload,
         tenantId: userPayload.tenantId.attributes.value,
         createdBy: userPayload.userId.attributes.value,

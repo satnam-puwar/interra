@@ -3,7 +3,7 @@ CREATE TABLE "identity"."invitations" (
   tenant_id UUID NOT NULL REFERENCES "identity"."tenants"(id) ON DELETE CASCADE,                 -- tenant (agency) issuing invite
   purpose TEXT,                                            -- optional human-friendly label
   token TEXT NOT NULL UNIQUE,                              -- opaque random string (shown in URL)
-  target_audience "identity"."invitation_target_audience" NOT NULL,
+  target_audience TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   created_by UUID NOT NULL,
   updated_by UUID NOT NULL,

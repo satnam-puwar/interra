@@ -12,6 +12,7 @@ import type {
   ITenantService,
   IUserService,
 } from '@domain/interfaces';
+import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import type { UserListItem, UserListResponse } from '@domain/interfaces/user-service';
 import type { IAuthorizationManagementService } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
@@ -130,6 +131,7 @@ function createMockUserListResponse(
 // Helper to create a Fastify instance with mocked DI
 function buildFastifyWithUserService(
   userService: MockedObject<IUserService>,
+  invitationService: MockedObject<IInvitationService>,
   userPayload: AppTokenPayload,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
@@ -191,8 +193,10 @@ function buildFastifyWithUserService(
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
   };
+
   const diContainer = {
     userService,
+    invitationService,
     externalUserService: mockExternalUserService,
     externalAuthRepo: mockExternalAuthRepo,
     tenantService: mockTenantService,
@@ -217,6 +221,7 @@ function buildFastifyWithUserService(
 
 describe('user routes', () => {
   let userService: MockedObject<IUserService>;
+  let invitationService: MockedObject<IInvitationService>;
   let fastify: FastifyInstance;
 
   beforeEach(async (context: { userPayload: AppTokenPayload }) => {
@@ -228,11 +233,15 @@ describe('user routes', () => {
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
       deleteUser: vi.fn(),
+    };
+
+    invitationService = {
       createInvitationLink: vi.fn(),
     };
+
     // TODO: create a method to create an AppTokenPayload
     context.userPayload = createMockUserPayload();
-    fastify = buildFastifyWithUserService(userService, context.userPayload);
+    fastify = buildFastifyWithUserService(userService, invitationService, context.userPayload);
 
     await fastify.ready();
   });
@@ -242,7 +251,7 @@ describe('user routes', () => {
       // const { userPayload, token } = createUserPayloadAndToken();
 
       // Rebuild fastify with this specific userPayload
-      fastify = buildFastifyWithUserService(userService, userPayload);
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
       const mockUser = createMockUser({
         email: 'john.doe@example.com',
@@ -307,7 +316,7 @@ describe('user routes', () => {
 
     it('validates required fields', async () => {
       const mockPayload = createMockUserPayload();
-      const testFastify = buildFastifyWithUserService(userService, mockPayload);
+      const testFastify = buildFastifyWithUserService(userService, invitationService, mockPayload);
       await testFastify.ready();
       const userId = new UUID();
       const token = generateAuthToken(userId);
@@ -983,7 +992,7 @@ describe('user routes', () => {
     }: {
       userPayload: AppTokenPayload;
     }) => {
-      fastify = buildFastifyWithUserService(userService, userPayload);
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
       const userId = new UUID().attributes.value;
@@ -1039,7 +1048,7 @@ describe('user routes', () => {
     }: {
       userPayload: AppTokenPayload;
     }) => {
-      fastify = buildFastifyWithUserService(userService, userPayload);
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
       const userId = new UUID().attributes.value;
@@ -1169,7 +1178,7 @@ describe('user routes', () => {
     }: {
       userPayload: AppTokenPayload;
     }) => {
-      fastify = buildFastifyWithUserService(userService, userPayload);
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
       const userId = new UUID().attributes.value;
@@ -1543,7 +1552,7 @@ describe('user routes', () => {
         invitationUrl: 'http://localhost:3000/invite/test-token-12345',
       };
 
-      userService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
+      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -1566,9 +1575,9 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(userService.createInvitationLink).toHaveBeenCalledTimes(1);
+      expect(invitationService.createInvitationLink).toHaveBeenCalledTimes(1);
 
-      const [[callArgs]] = userService.createInvitationLink.mock.calls;
+      const [[callArgs]] = invitationService.createInvitationLink.mock.calls;
       expect(callArgs).toEqual(
         expect.objectContaining({
           purpose: 'Test invitation',
@@ -1637,7 +1646,7 @@ describe('user routes', () => {
         invitationUrl: 'http://localhost:3000/invite/team-token-67890',
       };
 
-      userService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
+      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -1660,7 +1669,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(userService.createInvitationLink).toHaveBeenCalledWith(
+      expect(invitationService.createInvitationLink).toHaveBeenCalledWith(
         expect.objectContaining({
           purpose: 'Team invitation',
           targetAudience: 'EXTERNAL_INTERRA_USERS',
@@ -1676,7 +1685,7 @@ describe('user routes', () => {
 
     it('should validate required fields', async () => {
       const mockPayload = createMockUserPayload();
-      const testFastify = buildFastifyWithUserService(userService, mockPayload);
+      const testFastify = buildFastifyWithUserService(userService, invitationService, mockPayload);
       await testFastify.ready();
       const userId = new UUID();
       const token = generateAuthToken(userId);
@@ -1825,7 +1834,7 @@ describe('user routes', () => {
         invitationUrl: 'http://localhost:3000/invite/no-purpose-token',
       };
 
-      userService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
+      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -1854,7 +1863,7 @@ describe('user routes', () => {
     }: {
       userPayload: AppTokenPayload;
     }) => {
-      userService.createInvitationLink.mockRejectedValue(new Error('Service error'));
+      invitationService.createInvitationLink.mockRejectedValue(new Error('Service error'));
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -1875,7 +1884,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(500);
-      expect(userService.createInvitationLink).toHaveBeenCalledTimes(1);
+      expect(invitationService.createInvitationLink).toHaveBeenCalledTimes(1);
     });
 
     it('should return proper DTO format matching other APIs', async ({
@@ -1906,7 +1915,7 @@ describe('user routes', () => {
         invitationUrl: 'http://localhost:3000/invite/format-test-token',
       };
 
-      userService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
+      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);

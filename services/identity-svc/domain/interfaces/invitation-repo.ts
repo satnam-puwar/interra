@@ -1,7 +1,7 @@
 // domain/interfaces/invitation-repo.ts
 
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { InvitationTargetAudience } from './user-service';
+import type { InvitationTargetAudience } from './invitation-service';
 
 export interface CreateInvitationData {
   tenantId: UUID;
