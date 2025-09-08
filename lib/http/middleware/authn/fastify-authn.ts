@@ -2,7 +2,7 @@ import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
-import jwt from 'jsonwebtoken';
+import jwt, { type Algorithm } from 'jsonwebtoken';
 import type {
   AppTokenPayload,
   AppTokenPayloadDTO,
@@ -97,7 +97,13 @@ function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
  * @param done - Callback to signal plugin registration completion.
  */
 
-const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, opts) => {
+/*
+ * Generic plugin allowing custom raw token payload type via options.
+ * We keep the runtime implementation generic by using an internal RawPayload type.
+ */
+type RawPayload = unknown;
+
+const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions<RawPayload>> = async (fastify, opts) => {
   const jwtSecret: string | undefined = opts?.jwtSecret ?? process.env['JWT-SECRET'];
   if (jwtSecret === undefined || jwtSecret === '') {
     // Log error and stop registration
@@ -110,29 +116,25 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, op
   const {
     hook = 'onRequest',
     ignoreRoute = (_: FastifyRequest): boolean => false,
-    validateToken = (
-      _request: FastifyRequest,
-      token: string,
-      payload: AppTokenPayloadDTO,
-    ): boolean => {
+    // Default to HS256; allow override
+    algorithms = ['HS256'] as Algorithm[],
+    validateToken = (_request: FastifyRequest, token: string, payload: unknown): boolean => {
+      const p = payload as Partial<AppTokenPayloadDTO> | undefined;
       return (
-        // valid token
         typeof token === 'string' &&
         token.trim() !== '' &&
-        // sessionId provided
-        typeof payload?.sessionId === 'string' &&
-        payload.sessionId.trim() !== '' &&
-        // externalAuthUserId provided
-        typeof payload?.externalAuthUserId === 'string' &&
-        payload.externalAuthUserId.trim() !== '' &&
-        // userId provided
-        typeof payload?.userId === 'string' &&
-        payload.userId.trim() !== '' &&
-        // tenantId provided
-        typeof payload?.tenantId === 'string' &&
-        payload.tenantId.trim() !== ''
+        typeof p?.sessionId === 'string' &&
+        p.sessionId.trim() !== '' &&
+        typeof p?.externalAuthUserId === 'string' &&
+        p.externalAuthUserId.trim() !== '' &&
+        typeof p?.userId === 'string' &&
+        p.userId.trim() !== '' &&
+        typeof p?.tenantId === 'string' &&
+        p.tenantId.trim() !== ''
       );
     },
+    mapPayload = (raw: unknown): AppTokenPayload =>
+      createAppTokenFromDTO(raw as AppTokenPayloadDTO),
   } = opts;
 
   async function checkAuthentication(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
@@ -169,12 +171,15 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, op
 
     // if the bearer token is present, try to parse it even if the skipAuth is enabled
     if (bearerMatch) {
-      let payload: AppTokenPayloadDTO | undefined;
+      // Raw payload is generic (unknown at runtime) but defaults to AppTokenPayloadDTO
+      let payload: unknown | undefined;
       let token: string | undefined;
       try {
         token = bearerMatch[1].trim();
         // Forcing type safety because we check for undefined above
-        payload = jwt.verify(token, jwtSecret as string) as unknown as AppTokenPayloadDTO;
+        payload = jwt.verify(token, jwtSecret as string, {
+          algorithms: [...algorithms],
+        }) as unknown;
       } catch (error) {
         // if the route has opt-ed out of authentication, do not throw errors
         // since the extraction of the userPayload is optional and informational only
@@ -192,14 +197,28 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions> = async (fastify, op
         }
       }
 
+      // If any of these values are missing, we can't proceed unless skipAuth is true
+      if (
+        !skipAuth &&
+        (payload === undefined || payload === null || token === undefined || token === null)
+      ) {
+        throw new UnauthorizedError('Missing token or payload');
+      }
+
       if (payload !== undefined && payload !== null && token !== undefined && token !== null) {
+        // validateToken expects the raw payload type; we pass through as-is
         if (!(await validateToken(request, token, payload))) {
           throw new UnauthorizedError('Invalid token payload');
         }
 
-        // map the payload
-        const userPayload: AppTokenPayload = createAppTokenFromDTO(payload);
-        request.userPayload = userPayload;
+        try {
+          // map raw payload to canonical AppTokenPayload
+          const userPayload: AppTokenPayload = mapPayload(payload);
+          request.userPayload = userPayload;
+        } catch (err) {
+          request.log.error({ err }, 'Token payload mapping failed');
+          throw new UnauthorizedError('Invalid token payload');
+        }
       }
     }
   }
