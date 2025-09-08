@@ -47,6 +47,7 @@ describe('role routes', () => {
   beforeEach(async () => {
     mockRoleService = {
       getRolesByTenantId: vi.fn(),
+      getRoleById: vi.fn(),
     };
 
     tenantPayload = {
@@ -144,6 +145,77 @@ describe('role routes', () => {
       expect(typeof dto.attributes.name).toBe('string');
       expect(typeof dto.attributes.moduleId).toBe('string');
       expect(typeof dto.attributes.isActive).toBe('boolean');
+    });
+  });
+
+  describe('GET /roles/:id', () => {
+    it('returns role by id for tenant', async () => {
+      const role = buildMockRole();
+      mockRoleService.getRoleById.mockResolvedValue(role);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/roles/${role.id.attributes.value}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const dto = JSON.parse(res.body);
+      expect(dto).toHaveProperty('id', role.id.attributes.value);
+      expect(dto).toHaveProperty('attributes');
+      expect(dto.attributes).toMatchObject({
+        name: 'Admin',
+        description: 'Administrator role',
+        moduleId: fixedModuleId.attributes.value,
+        isActive: true,
+      });
+      expect(mockRoleService.getRoleById).toHaveBeenCalledWith(
+        fixedTenantId.attributes.value,
+        role.id.attributes.value,
+      );
+    });
+
+    it('returns 404 when role not found', async () => {
+      mockRoleService.getRoleById.mockResolvedValue(null);
+
+      const missingId = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/roles/${missingId}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      const body = JSON.parse(res.body);
+      expect(body).toMatchObject({
+        statusCode: 404,
+        error: 'Not Found',
+        message: `Role with id ${missingId} not found`,
+      });
+    });
+
+    it('structure of role DTO matches contract', async () => {
+      const role = buildMockRole();
+      mockRoleService.getRoleById.mockResolvedValue(role);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/roles/${role.id.attributes.value}`,
+      });
+
+      const dto = JSON.parse(res.body);
+      expect(dto).toHaveProperty('id');
+      expect(dto).toHaveProperty('createdAt');
+      expect(dto).toHaveProperty('updatedAt');
+      expect(dto).toHaveProperty('createdBy');
+      expect(dto).toHaveProperty('updatedBy');
+      expect(dto).toHaveProperty('attributes');
+      expect(dto.attributes).toEqual(
+        expect.objectContaining({
+          name: expect.any(String),
+          description: expect.anything(),
+          moduleId: expect.any(String),
+          isActive: expect.any(Boolean),
+        }),
+      );
     });
   });
 });

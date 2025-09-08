@@ -12,4 +12,8 @@ export class RoleService implements IRoleService {
   async getRolesByTenantId(tenantId: string): Promise<Role[]> {
     return this._roleRepo.getRolesByTenant(new UUID(tenantId));
   }
+
+  async getRoleById(tenantId: string, id: string): Promise<Role | null> {
+    return this._roleRepo.getRoleById(new UUID(tenantId), new UUID(id));
+  }
 }

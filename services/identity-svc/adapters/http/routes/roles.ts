@@ -36,6 +36,41 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.code(200).send(roles.map(transformRoleToDTO));
     },
   );
+  // GET /roles/:id - get specific role by ID
+  fastify.get(
+    '/:id',
+    {
+      schema: {
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: roleSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const userPayload = getAuthenticatedUser(request);
+
+      const role = await roleService.getRoleById(userPayload.tenantId.attributes.value, id);
+
+      if (!role) {
+        return reply.code(404).send({
+          statusCode: 404,
+          error: 'Not Found',
+          message: `Role with id ${id} not found`,
+        });
+      }
+
+      return reply.code(200).send(transformRoleToDTO(role));
+    },
+  );
 };
 
 export default roleRoutes;
