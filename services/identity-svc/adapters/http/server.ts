@@ -9,12 +9,12 @@ import Fastify from 'fastify';
 import { createIdentityServiceContainer } from '../../di';
 import groupRoutes from './routes/groups';
 import healthRoutes from './routes/health';
+import moduleRoutes from './routes/modules';
 import oauth2Routes from './routes/oauth2';
-import staffRoutes from './routes/staff';
 import roleRoutes from './routes/roles';
+import staffRoutes from './routes/staff';
 import intterraTenantRoutes from './routes/tenants';
 import userRoutes from './routes/users';
-import moduleRoutes from './routes/modules';
 import userMfaRoutes from './routes/user-mfa';
 
 // Function to build and configure the Fastify server
