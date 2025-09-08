@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import type Fastify from 'fastify';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import userProfileManagementRoutes from './user';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -10,10 +10,10 @@ vi.mock('@intterra/http/middleware/authn/fastify-authn', () => ({
   getAuthenticatedUser: vi.fn().mockImplementation((request: any) => {
     // Simulate authentication middleware behavior
     const authHeader = request.headers?.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedError('User not authenticated');
     }
-    
+
     return {
       userId: new UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'),
       tenantId: new UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'),
