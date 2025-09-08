@@ -9,6 +9,8 @@ import type { CreateInvitationLinkPayload } from '@domain/interfaces/invitation-
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 
+const FUTURE_EXPIRES_AT = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
 function createMockRole(overrides = {}): Role {
   return new Role(
     {
@@ -54,7 +56,7 @@ function createMockInvitationData(): InvitationData {
     purpose: 'Test invitation',
     token: 'test-token-123',
     targetAudience: 'MY_AGENCY_USERS',
-    expiresAt: new Date('2024-12-31T23:59:59.000Z'),
+    expiresAt: new Date(FUTURE_EXPIRES_AT),
     revokedAt: null,
     revokedBy: null,
     lastUsedAt: null,
@@ -112,7 +114,7 @@ describe('InvitationService', () => {
       tenantId: '123e4567-e89b-12d3-a456-426614174001',
       purpose: 'Test invitation',
       targetAudience: 'MY_AGENCY_USERS',
-      expiresAt: '2024-12-31T23:59:59.000Z',
+      expiresAt: FUTURE_EXPIRES_AT,
       roleIds: ['123e4567-e89b-12d3-a456-426614174003'],
       groupIds: ['123e4567-e89b-12d3-a456-426614174004'],
       createdBy: '123e4567-e89b-12d3-a456-426614174002',
