@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { transformUserToDTO } from '@app/dtos';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { getAuthenticatedUser } from '@intterra/http/middleware/authn/fastify-authn';
 import type { UpdateUserPayload } from '@domain/interfaces';
 
 // Schema for the user profile JSON response (metadata at top-level; non-metadata in attributes)
@@ -48,7 +48,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
   fastify.get(
     '/profile',
     {
-      // preHandler: [fastify.authenticate], // Authentication middleware should be added here
       schema: {
         description: 'Get user profile information',
         tags: ['User'],
@@ -62,17 +61,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async (request, reply) => {
       try {
-        // In a real application, the user ID would come from the authenticated request,
-        // for example: const userId = request.user.id;
-        // Extract token from Authorization header and verify it to obtain the user id.
-        const auth = (request.headers.authorization ?? '') as string;
-        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-        if (!token) {
-          return reply.code(401).send({ message: 'Unauthorized' });
-        }
-
-        const payload = await userService.verifyAccessToken(token);
-        const user = await userService.getById(new UUID(payload.userId));
+        const { userId } = getAuthenticatedUser(request);
+        const user = await userService.getById(userId);
 
         if (!user) {
           return reply.code(404).send({ message: 'User not found' });
@@ -113,12 +103,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async handler(request, reply) {
       try {
+        const { userId } = getAuthenticatedUser(request);
+        
+        // We still need the access token for revoking it during account deletion
         const authHeader = request.headers.authorization ?? '';
         const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
-        if (!accessToken) return reply.code(401).send({ message: 'Unauthorized' });
-
-        const payload = await userService.verifyAccessToken(accessToken);
-        await userService.deleteUserAccount(new UUID(payload.userId), accessToken);
+        
+        await userService.deleteUserAccount(userId, accessToken);
 
         return reply.code(204).send();
       } catch (error) {
@@ -131,7 +122,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
   fastify.put<{ Body: UpdateUserPayload }>(
     '/profile',
     {
-      // preHandler: [fastify.authenticate], // Authentication middleware should be added here
       schema: {
         body: updateUserProfileBodySchema,
         response: {
@@ -143,19 +133,11 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async (request, reply) => {
       try {
-        // Extract token from Authorization header and verify it to obtain the user id.
-        const auth = (request.headers.authorization ?? '') as string;
-        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-        if (!token) {
-          return reply.code(401).send({ message: 'Unauthorized' });
-        }
+        const { userId } = getAuthenticatedUser(request);
+        console.log('User ID**************************************************************************** from auth:', userId);
+        
 
-        const payload = await userService.verifyAccessToken(token);
-
-        const updatedUser = await userService.updateUserProfile(
-          new UUID(payload.userId),
-          request.body,
-        );
+        const updatedUser = await userService.updateUserProfile(userId, request.body);
         const dto = transformUserToDTO(updatedUser);
         return reply.code(200).send({
           id: dto.id,
@@ -192,14 +174,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async (request, reply) => {
       try {
-        const auth = (request.headers.authorization ?? '') as string;
-        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-        if (!token) return reply.code(401).send({ message: 'Unauthorized' });
-
-        const payload = await userService.verifyAccessToken(token);
-        const userId = new UUID(payload.userId);
-
+        const { userId } = getAuthenticatedUser(request);
         const body = request.body as { email: string };
+        
         await userService.initiateEmailChange(userId, body.email);
 
         return reply.code(202).send({ message: 'Verification email sent to new address' });
@@ -226,14 +203,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     async (request, reply) => {
       try {
         const body = request.body as { email: string; otp: string };
-
-        // For safety, require authentication to confirm email change
-        const auth = (request.headers.authorization ?? '') as string;
-        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-        if (!token) return reply.code(401).send({ message: 'Unauthorized' });
-
-        const payload = await userService.verifyAccessToken(token);
-        const userId = new UUID(payload.userId);
+        const { userId } = getAuthenticatedUser(request);
 
         await userService.confirmEmailChange(userId, body.email, body.otp);
 
