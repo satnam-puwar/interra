@@ -5,7 +5,7 @@ import type {
   CreateInvitationData,
   InvitationData,
 } from '@domain/interfaces/invitation-repo';
-import type { InvitationTargetAudience } from '@domain/interfaces/user-service';
+import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgInvitationRepo implements IInvitationRepository {

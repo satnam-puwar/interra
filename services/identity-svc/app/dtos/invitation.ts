@@ -1,5 +1,5 @@
 import type { InvitationData } from '@domain/interfaces/invitation-repo';
-import type { InvitationTargetAudience } from '@domain/interfaces/user-service';
+import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 
 export interface InvitationDTO {
   id: string;
