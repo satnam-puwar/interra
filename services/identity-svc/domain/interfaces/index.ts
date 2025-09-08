@@ -15,3 +15,5 @@ export type * from './role-service';
 export type * from './module-repo';
 export type * from './module-service';
 export type * from './staff-service';
+export type * from './terms-and-conditions-service';
+export type * from './terms-and-conditions-repo';
