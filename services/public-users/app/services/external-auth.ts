@@ -120,9 +120,6 @@ export class ExternalAuthService implements IExternalAuthService {
     };
   }
 
-  /**
-   * FIX: Made method static because it does not use 'this'.
-   */
   private static generateLocalJWT(user: User): string {
     const payload = {
       sub: user.id,
