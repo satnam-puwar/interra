@@ -53,23 +53,14 @@ function makeMockDb(): any {
 }
 
 function makeMockEntity(): any {
-  return new PushNotificationDevice(
-    {
-      userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-      settingId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-      deviceId: 'device-abc-123',
-      platform: 'web',
-      enabled: true,
-      registeredAt: new Date('2025-08-21T10:00:00Z'),
-    },
-    {
-      id: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-      createdAt: new Date('2025-08-21T10:00:00Z'),
-      updatedAt: new Date('2025-08-21T10:00:00Z'),
-      createdBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-      updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-    },
-  );
+  return new PushNotificationDevice({
+    userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+    settingId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+    deviceId: 'device-abc-123',
+    platform: 'web',
+    enabled: true,
+    registeredAt: new Date('2025-08-21T10:00:00Z'),
+  });
 }
 
 function makeMockDbRow(overrides: any = {}): any {
@@ -175,7 +166,16 @@ describe('PgPushNotificationDevicesRepository', () => {
   describe('save', () => {
     it('inserts a new device if not exists', async () => {
       (mockDb.selectFrom().executeTakeFirst as any).mockResolvedValueOnce(undefined); // no existing
-      (mockDb.insertInto().executeTakeFirstOrThrow as any).mockResolvedValueOnce(mockRow);
+      // Ensure all required audit fields are present in the returned row
+      const insertedRow = {
+        ...mockRow,
+        registered_at: mockRow.registered_at,
+        created_at: mockRow.created_at,
+        updated_at: mockRow.updated_at,
+        created_by: mockRow.created_by,
+        updated_by: mockRow.updated_by,
+      };
+      (mockDb.insertInto().executeTakeFirstOrThrow as any).mockResolvedValueOnce(insertedRow);
 
       const result = await repo.save(mockEntity);
 

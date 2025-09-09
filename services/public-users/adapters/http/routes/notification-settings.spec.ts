@@ -51,18 +51,12 @@ describe('notificationSettingsRoutes', () => {
   });
 
   it('GET /settings/notifications should return settings', async () => {
-    const mockSetting = new NotificationSetting(
-      {
-        userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-        methodId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-        triggerId: new UUID('550e8400-e29b-41d4-a716-446655440003'),
-        enabled: true,
-      },
-      {
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-      },
-    );
+    const mockSetting = new NotificationSetting({
+      userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      methodId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+      triggerId: new UUID('550e8400-e29b-41d4-a716-446655440003'),
+      enabled: true,
+    });
 
     notificationSettingsService.getUserNotificationSettings.mockResolvedValue([mockSetting]);
 
@@ -84,20 +78,14 @@ describe('notificationSettingsRoutes', () => {
       'OnLogin',
     );
 
-    const mockSetting = new NotificationSetting(
-      {
-        userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-        methodId: mockMethod.id,
-        triggerId: mockTrigger.id,
-        enabled: true,
-        method: mockMethod,
-        trigger: mockTrigger,
-      },
-      {
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-      },
-    );
+    const mockSetting = new NotificationSetting({
+      userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      methodId: mockMethod.id,
+      triggerId: mockTrigger.id,
+      enabled: true,
+      method: mockMethod,
+      trigger: mockTrigger,
+    });
 
     notificationSettingsService.updateNotificationSetting.mockResolvedValue(mockSetting);
 
@@ -118,23 +106,14 @@ describe('notificationSettingsRoutes', () => {
   });
 
   it('POST /settings/notifications/push/register should register device', async () => {
-    const device = new PushNotificationDevice(
-      {
-        userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-        settingId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-        deviceId: 'device-123',
-        platform: 'web',
-        enabled: true,
-        registeredAt: new Date(),
-      },
-      {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-      },
-    );
+    const device = new PushNotificationDevice({
+      userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      settingId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+      deviceId: 'device-123',
+      platform: 'web',
+      enabled: true,
+      registeredAt: new Date(),
+    });
     pushNotificationDeviceService.registerDevice.mockResolvedValue(device);
 
     const res = await fastify.inject({
@@ -167,23 +146,14 @@ describe('notificationSettingsRoutes', () => {
   });
 
   it('PUT /settings/notifications/push/:deviceId should enable device', async () => {
-    const device = new PushNotificationDevice(
-      {
-        userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-        settingId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-        deviceId: 'device-456',
-        platform: 'web',
-        enabled: true,
-        registeredAt: new Date(),
-      },
-      {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-      },
-    );
+    const device = new PushNotificationDevice({
+      userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      settingId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+      deviceId: 'device-456',
+      platform: 'web',
+      enabled: true,
+      registeredAt: new Date(),
+    });
     pushNotificationDeviceService.enableDevice.mockResolvedValue(device);
 
     const res = await fastify.inject({

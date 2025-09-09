@@ -20,21 +20,12 @@ describe('NotificationSettingsService', () => {
   let dependencies: ReturnType<typeof mockDependencies>;
   let service: NotificationSettingsService;
 
-  const mockSetting = new NotificationSetting(
-    {
-      userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-      methodId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-      triggerId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-      enabled: true,
-    },
-    {
-      id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      createdBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-      updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-    },
-  );
+  const mockSetting = new NotificationSetting({
+    userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+    methodId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+    triggerId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+    enabled: true,
+  });
 
   beforeEach(() => {
     dependencies = mockDependencies();
@@ -54,21 +45,12 @@ describe('NotificationSettingsService', () => {
 
   describe('updateNotificationSetting', () => {
     it('should update enabled state when different', async () => {
-      const disabledSetting = new NotificationSetting(
-        {
-          userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-          methodId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-          triggerId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-          enabled: false,
-        },
-        {
-          id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-          updatedBy: new UUID('550e8400-e29b-41d4-a716-446655440000'),
-        },
-      );
+      const disabledSetting = new NotificationSetting({
+        userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        methodId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+        triggerId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+        enabled: false,
+      });
       // Object.assign(disabledSetting, mockSetting, { enabled: false });
 
       dependencies.repo.getById.mockResolvedValue(disabledSetting);

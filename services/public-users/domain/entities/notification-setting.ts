@@ -1,8 +1,8 @@
-import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { PushNotificationDevice } from './push-notification-device';
 import type { NotificationMethod } from './notification-method';
 import type { NotificationTrigger } from './notification-trigger';
+import { PublicEntity } from '@intterra/shared-domain/entities';
 
 export interface NotificationSettingAttributes {
   userId: UUID;
@@ -14,7 +14,7 @@ export interface NotificationSettingAttributes {
   devices?: PushNotificationDevice[]; // relation to push notification devices
 }
 
-export class NotificationSetting extends Entity<NotificationSettingAttributes> {
+export class NotificationSetting extends PublicEntity<NotificationSettingAttributes> {
   get userId(): UUID {
     return this.attributes.userId;
   }
@@ -56,32 +56,23 @@ export class NotificationSetting extends Entity<NotificationSettingAttributes> {
     this.attributes.devices.push(device);
   }
 
-  static create(
-    attributes: {
-      userId: UUID;
-      methodId: UUID;
-      triggerId: UUID;
-      enabled?: boolean;
-      method?: NotificationMethod;
-      trigger?: NotificationTrigger;
-      devices?: PushNotificationDevice[];
-    },
-    createdBy: UUID,
-  ): NotificationSetting {
-    return new NotificationSetting(
-      {
-        userId: attributes.userId,
-        methodId: attributes.methodId,
-        triggerId: attributes.triggerId,
-        enabled: attributes.enabled ?? true,
-        method: attributes.method,
-        trigger: attributes.trigger,
-        devices: attributes.devices ?? [],
-      },
-      {
-        createdBy,
-        updatedBy: createdBy,
-      },
-    );
+  static create(attributes: {
+    userId: UUID;
+    methodId: UUID;
+    triggerId: UUID;
+    enabled?: boolean;
+    method?: NotificationMethod;
+    trigger?: NotificationTrigger;
+    devices?: PushNotificationDevice[];
+  }): NotificationSetting {
+    return new NotificationSetting({
+      userId: attributes.userId,
+      methodId: attributes.methodId,
+      triggerId: attributes.triggerId,
+      enabled: attributes.enabled ?? true,
+      method: attributes.method,
+      trigger: attributes.trigger,
+      devices: attributes.devices ?? [],
+    });
   }
 }

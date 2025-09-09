@@ -1,7 +1,7 @@
 import type { PgPushNotificationDevicesRepository } from '@infrastructure/repositories/pg-push-notification-device-repo';
 import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
 import { PushNotificationDevice } from '@domain/entities/push-notification-device';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PushNotificationDeviceServiceImpl implements IPushNotificationDeviceService {
   constructor(private readonly repository: PgPushNotificationDevicesRepository) {}
@@ -30,23 +30,14 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     }
 
     // Otherwise, register new
-    const device = new PushNotificationDevice(
-      {
-        userId,
-        settingId,
-        deviceId,
-        platform,
-        enabled: true,
-        registeredAt: new Date(),
-      },
-      {
-        id: new UUID(), // generate new id
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: userId,
-        updatedBy: userId,
-      },
-    );
+    const device = new PushNotificationDevice({
+      userId,
+      settingId,
+      deviceId,
+      platform,
+      enabled: true,
+      registeredAt: new Date(),
+    });
 
     return this.repository.save(device);
   }

@@ -5,40 +5,71 @@ import { PushNotificationDevice } from '@domain/entities/push-notification-devic
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper: reconstruct entity from DB row
-export function reconstructPushNotificationDevice(data: any): PushNotificationDevice {
-  if (typeof data !== 'object') {
+export function reconstructPushNotificationDevice(
+  data: Record<string, unknown>,
+): PushNotificationDevice {
+  if (typeof data !== 'object' || data === null) {
     throw new Error('Invalid PushNotificationDevice data from database');
   }
 
-  const idRaw = data.id;
+  // Accept both camelCase and snake_case for all fields
+  const idRaw = data.id ?? data.ID;
   const userIdRaw = data.userId ?? data.user_id;
   const settingIdRaw = data.settingId ?? data.setting_id;
   const deviceIdRaw = data.deviceId ?? data.device_id;
-  const platform = data.platform ?? 'unknown';
-  const enabled = data.enabled ?? true;
+  const platform = typeof data.platform === 'string' ? data.platform : 'unknown';
+  const enabled = typeof data.enabled === 'boolean' ? data.enabled : true;
   const registeredAtRaw = data.registeredAt ?? data.registered_at;
   const createdAtRaw = data.createdAt ?? data.created_at;
   const updatedAtRaw = data.updatedAt ?? data.updated_at;
   const createdByRaw = data.createdBy ?? data.created_by;
   const updatedByRaw = data.updatedBy ?? data.updated_by;
 
-  if (!Boolean(idRaw) || !Boolean(userIdRaw) || !Boolean(settingIdRaw) || !Boolean(deviceIdRaw)) {
+  // Explicitly check for null, undefined, or empty string for required fields
+  const missingRequired =
+    idRaw === undefined ||
+    idRaw === null ||
+    idRaw === '' ||
+    userIdRaw === undefined ||
+    userIdRaw === null ||
+    userIdRaw === '' ||
+    settingIdRaw === undefined ||
+    settingIdRaw === null ||
+    settingIdRaw === '' ||
+    deviceIdRaw === undefined ||
+    deviceIdRaw === null ||
+    deviceIdRaw === '';
+  if (missingRequired) {
     throw new Error('Missing required fields (id, userId, settingId, deviceId)');
   }
-  if (
-    !Boolean(createdAtRaw) ||
-    !Boolean(updatedAtRaw) ||
-    !Boolean(registeredAtRaw) ||
-    !Boolean(createdByRaw) ||
-    !Boolean(updatedByRaw)
-  ) {
+
+  // Explicitly check for null, undefined, or empty string for audit fields
+  const missingAudit =
+    createdAtRaw === undefined ||
+    createdAtRaw === null ||
+    createdAtRaw === '' ||
+    updatedAtRaw === undefined ||
+    updatedAtRaw === null ||
+    updatedAtRaw === '' ||
+    registeredAtRaw === undefined ||
+    registeredAtRaw === null ||
+    registeredAtRaw === '' ||
+    createdByRaw === undefined ||
+    createdByRaw === null ||
+    createdByRaw === '' ||
+    updatedByRaw === undefined ||
+    updatedByRaw === null ||
+    updatedByRaw === '';
+  if (missingAudit) {
     throw new Error(
       'Missing audit fields (createdAt, updatedAt, registeredAt, createdBy, updatedBy)',
     );
   }
-  const registeredAt = new Date(registeredAtRaw);
-  const createdAt = new Date(createdAtRaw);
-  const updatedAt = new Date(updatedAtRaw);
+
+  // Validate date fields
+  const registeredAt = new Date(registeredAtRaw as string | number | Date);
+  const createdAt = new Date(createdAtRaw as string | number | Date);
+  const updatedAt = new Date(updatedAtRaw as string | number | Date);
   if (
     Number.isNaN(registeredAt.getTime()) ||
     Number.isNaN(createdAt.getTime()) ||
@@ -47,23 +78,26 @@ export function reconstructPushNotificationDevice(data: any): PushNotificationDe
     throw new Error('Invalid date values in push_notification_devices row');
   }
 
-  return new PushNotificationDevice(
-    {
-      userId: new UUID(userIdRaw),
-      settingId: new UUID(settingIdRaw),
-      deviceId: deviceIdRaw,
-      platform,
-      enabled,
-      registeredAt,
-    },
-    {
-      id: new UUID(idRaw),
-      createdAt,
-      updatedAt,
-      createdBy: new UUID(createdByRaw),
-      updatedBy: new UUID(updatedByRaw),
-    },
-  );
+  // Defensive: always convert to string and trim for UUID/deviceId
+  const userIdStr =
+    typeof userIdRaw === 'string' || typeof userIdRaw === 'number' ? String(userIdRaw).trim() : '';
+  const settingIdStr =
+    typeof settingIdRaw === 'string' || typeof settingIdRaw === 'number'
+      ? String(settingIdRaw).trim()
+      : '';
+  const deviceIdStr =
+    typeof deviceIdRaw === 'string' || typeof deviceIdRaw === 'number'
+      ? String(deviceIdRaw).trim()
+      : '';
+
+  return new PushNotificationDevice({
+    userId: new UUID(userIdStr),
+    settingId: new UUID(settingIdStr),
+    deviceId: deviceIdStr,
+    platform,
+    enabled,
+    registeredAt,
+  });
 }
 
 export class PgPushNotificationDevicesRepository implements IPushNotificationDevicesRepository {
@@ -76,7 +110,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
       .where('id', '=', device.id.attributes.value)
       .executeTakeFirst();
 
-    if (existing) {
+    if (existing !== null) {
       // UPDATE
       const updated = await this.db
         .updateTable('public_users.push_notification_devices')
@@ -104,10 +138,6 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
           platform: device.attributes.platform ?? 'unknown', // Default to 'unknown' if not provided
           enabled: device.attributes.enabled,
           registeredAt: new Date(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: device.createdBy.attributes.value,
-          updatedBy: device.updatedBy.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -137,7 +167,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
       .where('deviceId', '=', deviceId)
       .executeTakeFirst();
 
-    return result ? reconstructPushNotificationDevice(result) : null;
+    return result !== undefined ? reconstructPushNotificationDevice(result) : null;
   }
 
   async deleteById(id: UUID): Promise<void> {

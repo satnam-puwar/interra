@@ -40,15 +40,12 @@ export class NotificationSettingsService implements INotificationSettingsService
     methodId: UUID,
     triggerId: UUID,
   ): Promise<NotificationSetting> {
-    const setting = NotificationSetting.create(
-      {
-        userId,
-        methodId,
-        triggerId,
-        enabled: true,
-      },
-      userId, // Using userId as createdBy for now
-    );
+    const setting = NotificationSetting.create({
+      userId,
+      methodId,
+      triggerId,
+      enabled: true,
+    });
 
     return this.notificationSettingsRepo.save(setting);
   }

@@ -7,31 +7,33 @@ import type { PushNotificationDevice } from '@domain/entities/push-notification-
 import { NotificationMethod } from '@domain/entities/notification-method';
 import { NotificationTrigger } from '@domain/entities/notification-trigger';
 
-export function reconstructNotificationSetting(data: any): NotificationSetting {
-  return new NotificationSetting(
-    {
-      userId: new UUID(data.userId),
-      methodId: new UUID(data.methodId),
-      triggerId: new UUID(data.triggerId),
-      method:
-        data.method !== null && data.method !== undefined
-          ? NotificationMethod.create(new UUID(data.method.id), data.method.name)
-          : undefined,
-      trigger:
-        data.trigger !== null && data.trigger !== undefined
-          ? NotificationTrigger.create(new UUID(data.trigger.id), data.trigger.name)
-          : undefined,
-      devices: (Array.isArray(data.devices) ? data.devices : []) as PushNotificationDevice[],
-      enabled: data.enabled,
-    },
-    {
-      id: new UUID(data.id),
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-      createdBy: new UUID(data.createdBy),
-      updatedBy: new UUID(data.updatedBy),
-    },
-  );
+interface NotificationSettingData {
+  id: string;
+  userId: string;
+  methodId: string;
+  triggerId: string;
+  enabled: boolean;
+  method?: { id: string; name: string } | undefined;
+  trigger?: { id: string; name: string } | undefined;
+  devices?: PushNotificationDevice[] | undefined;
+}
+
+export function reconstructNotificationSetting(data: NotificationSettingData): NotificationSetting {
+  return new NotificationSetting({
+    userId: new UUID(data.userId),
+    methodId: new UUID(data.methodId),
+    triggerId: new UUID(data.triggerId),
+    method:
+      data.method !== null && data.method !== undefined
+        ? NotificationMethod.create(new UUID(data.method.id), data.method.name)
+        : undefined,
+    trigger:
+      data.trigger !== null && data.trigger !== undefined
+        ? NotificationTrigger.create(new UUID(data.trigger.id), data.trigger.name)
+        : undefined,
+    devices: (Array.isArray(data.devices) ? data.devices : []) as PushNotificationDevice[],
+    enabled: data.enabled,
+  });
 }
 
 export class PgNotificationSettingsRepository implements INotificationSettingsRepository {
@@ -48,18 +50,16 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       .leftJoin('public_users.notification_methods as m', 'm.id', 's.methodId')
       .leftJoin('public_users.notification_triggers as t', 't.id', 's.triggerId')
       .where('s.userId', '=', userIdStr)
-      .select([
-        's.id',
-        's.userId',
-        's.methodId',
-        's.triggerId',
-        's.enabled',
-        's.createdAt',
-        's.updatedAt',
-        's.createdBy',
-        's.updatedBy',
-        'm.name as methodName',
-        't.name as triggerName',
+      .select(({ ref }) => [
+        ref('s.id').as('id'),
+        ref('s.userId').as('userId'),
+        ref('s.methodId').as('methodId'),
+        ref('s.triggerId').as('triggerId'),
+        ref('s.enabled').as('enabled'),
+        ref('s.createdAt').as('createdAt'),
+        ref('s.updatedAt').as('updatedAt'),
+        ref('m.name').as('methodName'),
+        ref('t.name').as('triggerName'),
       ])
       .offset((page - 1) * perPage)
       .limit(perPage)
@@ -113,7 +113,6 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
       throw new Error('Required notification method or trigger not found');
     }
 
-    const now = new Date();
     const inserted = await Promise.all([
       this._client
         .insertInto('public_users.user_notification_settings')
@@ -123,10 +122,6 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
           methodId: emailMethod.id as unknown as string,
           triggerId: userActionTrigger.id as unknown as string,
           enabled: true,
-          createdAt: now,
-          updatedAt: now,
-          createdBy: userId.attributes.value,
-          updatedBy: userId.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow(),
@@ -138,10 +133,6 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
           methodId: pushMethod.id as unknown as string,
           triggerId: userActionTrigger.id as unknown as string,
           enabled: false,
-          createdAt: now,
-          updatedAt: now,
-          createdBy: userId.attributes.value,
-          updatedBy: userId.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow(),
@@ -150,13 +141,31 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
     return [
       reconstructNotificationSetting({
         ...inserted[0],
-        method: { id: emailMethod.id, name: emailMethod.name },
-        trigger: { id: userActionTrigger.id, name: userActionTrigger.name },
+        method: {
+          id: emailMethod.id instanceof UUID ? emailMethod.id.attributes.value : emailMethod.id,
+          name: emailMethod.name,
+        },
+        trigger: {
+          id:
+            userActionTrigger.id instanceof UUID
+              ? userActionTrigger.id.attributes.value
+              : userActionTrigger.id,
+          name: userActionTrigger.name,
+        },
       }),
       reconstructNotificationSetting({
         ...inserted[1],
-        method: { id: pushMethod.id, name: pushMethod.name },
-        trigger: { id: userActionTrigger.id, name: userActionTrigger.name },
+        method: {
+          id: pushMethod.id instanceof UUID ? pushMethod.id.attributes.value : pushMethod.id,
+          name: pushMethod.name,
+        },
+        trigger: {
+          id:
+            userActionTrigger.id instanceof UUID
+              ? userActionTrigger.id.attributes.value
+              : userActionTrigger.id,
+          name: userActionTrigger.name,
+        },
       }),
     ];
   }
@@ -170,15 +179,10 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         methodId: setting.methodId.attributes.value,
         triggerId: setting.triggerId.attributes.value,
         enabled: setting.enabled,
-        createdBy: setting.createdBy.attributes.value,
-        updatedBy: setting.updatedBy.attributes.value,
-        updatedAt: new Date(),
       })
       .onConflict(oc =>
         oc.column('id').doUpdateSet({
           enabled: setting.enabled,
-          updatedAt: new Date(),
-          updatedBy: setting.updatedBy.attributes.value,
         }),
       )
       .returningAll()
@@ -195,7 +199,9 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         .selectAll()
         .executeTakeFirst();
 
-      return setting ? reconstructNotificationSetting(setting) : null;
+      return Boolean(setting)
+        ? reconstructNotificationSetting(setting as NotificationSettingData)
+        : null;
     } catch {
       return null;
     }
