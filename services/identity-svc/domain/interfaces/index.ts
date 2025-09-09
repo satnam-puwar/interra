@@ -17,3 +17,6 @@ export type * from './module-service';
 export type * from './staff-service';
 export type * from './terms-and-conditions-service';
 export type * from './terms-and-conditions-repo';
+export type * from './invitation-repo';
+export type * from './invitation-service';
+/* v8 ignore end */

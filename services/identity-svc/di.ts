@@ -10,6 +10,7 @@ import type {
   IStaffService,
   ITermsAndConditionsService,
 } from '@domain/interfaces';
+import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -20,6 +21,7 @@ import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgGroupRepo, PgModuleRepo, PgUserRepo } from '@infrastructure/repositories';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
+import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
 import {
   GroupService,
   TenantService,
@@ -48,6 +50,7 @@ import type { IEntraService, IEntraRepository } from '@domain/interfaces';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
 import { StaffService } from '@app/services/staff';
+import { InvitationService } from '@app/services/invitation';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -64,6 +67,7 @@ export interface IdentityServiceDIContainer {
   moduleService: IModuleService;
   staffService: IStaffService;
   termsAndConditionsService: ITermsAndConditionsService;
+  invitationService: IInvitationService;
 }
 
 // Create and configure the DI container
@@ -108,6 +112,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
+  const invitationRepo = new PgInvitationRepo(db);
 
   // Create services
 
@@ -152,6 +157,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleService = new ModuleService(moduleRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
+  const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -168,5 +174,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     moduleService,
     staffService,
     termsAndConditionsService,
+    invitationService,
   };
 }
