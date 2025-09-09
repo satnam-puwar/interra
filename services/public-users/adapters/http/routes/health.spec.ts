@@ -1,15 +1,21 @@
-import { describe, it, beforeEach, expect } from 'vitest';
+import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import healthRoutes from './health';
-import { buildFastifyTestServer } from '../tests/server-factory';
+import { buildFastifyWithAuth } from '../tests/server-factory';
 import type { FastifyInstance } from 'fastify';
 
 describe('health routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach(async () => {
-    fastify = buildFastifyTestServer();
+    vi.stubEnv('JWT-SECRET', 'test-secret');
+    fastify = buildFastifyWithAuth();
     fastify.register(healthRoutes);
     await fastify.ready();
+  });
+
+  afterEach(async () => {
+    await fastify.close();
+    vi.unstubAllEnvs();
   });
 
   describe('GET /healthy', () => {
