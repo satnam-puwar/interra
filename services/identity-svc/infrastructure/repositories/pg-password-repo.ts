@@ -18,6 +18,7 @@ export class PgPasswordRepo implements IPasswordRepository {
       .selectAll()
       .executeTakeFirst();
 
+    // When we want to update the policy
     if (existingPolicy) {
       // Update existing policy
       const updatedPolicy = await this._client
@@ -124,39 +125,6 @@ export class PgPasswordRepo implements IPasswordRepository {
     }
   }
 
-  async getById(id: UUID): Promise<PasswordPolicy | null> {
-    // Get the password policy by its ID
-    const policy = await this._client
-      .selectFrom('identity.password_policies')
-      .where('id', '=', id.attributes.value)
-      .selectAll()
-      .executeTakeFirst();
-
-    if (!policy) {
-      return null;
-    }
-
-    return new PasswordPolicy(
-      {
-        tenantId: policy.tenantId,
-        minLength: policy.minLength,
-        maxLength: policy.maxLength,
-        requireUppercase: policy.requireUppercase,
-        requireLowercase: policy.requireLowercase,
-        requireNumber: policy.requireNumber,
-        requireSpecialChar: policy.requireSpecialChar,
-        enforceHistory: policy.enforceHistory,
-        historyCount: policy.historyCount,
-        enableMaxAge: policy.enableMaxAge,
-        maxAgeDays: policy.maxAgeDays,
-        enableMinAge: policy.enableMinAge,
-        minAgeDays: policy.minAgeDays,
-        requireChangeOnFirstLogin: policy.requireChangeOnFirstLogin,
-      },
-      { createdBy: new UUID(policy.createdBy), updatedBy: new UUID(policy.updatedBy) },
-    );
-  }
-
   async getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null> {
     // Get the password policy by tenant ID
     const policy = await this._client
@@ -189,4 +157,38 @@ export class PgPasswordRepo implements IPasswordRepository {
       { createdBy: new UUID(policy.createdBy), updatedBy: new UUID(policy.updatedBy) },
     );
   }
+
+  // Will be sent in the next PR
+  //   async getById(id: UUID): Promise<PasswordPolicy | null> {
+  //     // Get the password policy by its ID
+  //     const policy = await this._client
+  //       .selectFrom('identity.password_policies')
+  //       .where('id', '=', id.attributes.value)
+  //       .selectAll()
+  //       .executeTakeFirst();
+
+  //     if (!policy) {
+  //       return null;
+  //     }
+
+  //     return new PasswordPolicy(
+  //       {
+  //         tenantId: policy.tenantId,
+  //         minLength: policy.minLength,
+  //         maxLength: policy.maxLength,
+  //         requireUppercase: policy.requireUppercase,
+  //         requireLowercase: policy.requireLowercase,
+  //         requireNumber: policy.requireNumber,
+  //         requireSpecialChar: policy.requireSpecialChar,
+  //         enforceHistory: policy.enforceHistory,
+  //         historyCount: policy.historyCount,
+  //         enableMaxAge: policy.enableMaxAge,
+  //         maxAgeDays: policy.maxAgeDays,
+  //         enableMinAge: policy.enableMinAge,
+  //         minAgeDays: policy.minAgeDays,
+  //         requireChangeOnFirstLogin: policy.requireChangeOnFirstLogin,
+  //       },
+  //       { createdBy: new UUID(policy.createdBy), updatedBy: new UUID(policy.updatedBy) },
+  //     );
+  //   }
 }

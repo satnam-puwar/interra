@@ -4,3 +4,4 @@ export * from './pg-tenant-repo';
 export * from './pg-group-repo';
 export * from './pg-role-repo';
 export * from './pg-module-repo';
+export * from './pg-password-repo';

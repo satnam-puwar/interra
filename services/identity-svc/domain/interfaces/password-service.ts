@@ -37,12 +37,17 @@ export interface UpdatePasswordPolicyPayload {
 }
 
 export interface IPasswordPolicyService {
-  createPasswordPolicy(payload: CreatePasswordPolicyPayload, userId: UUID): Promise<PasswordPolicy>;
-  getPasswordPolicyById(id: UUID, userId: UUID): Promise<PasswordPolicy | null>;
-  updatePasswordPolicy(
-    id: UUID,
-    updates: UpdatePasswordPolicyPayload,
+  createPasswordPolicy(
+    payload: CreatePasswordPolicyPayload,
     userId: UUID,
+    tenantId: UUID,
   ): Promise<PasswordPolicy>;
-  getPasswordPoliciesByTenantId(tenantId: UUID, userId: UUID): Promise<PasswordPolicy>;
+  getPasswordPoliciesByTenantId(tenantId: UUID, userId: UUID): Promise<PasswordPolicy | null>;
+
+  // getPasswordPolicyById(id: UUID, userId: UUID): Promise<PasswordPolicy | null>;
+  // updatePasswordPolicy(
+  //   id: UUID,
+  //   updates: UpdatePasswordPolicyPayload,
+  //   userId: UUID,
+  // ): Promise<PasswordPolicy>;
 }
