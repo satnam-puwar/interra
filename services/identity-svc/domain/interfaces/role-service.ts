@@ -1,5 +1,6 @@
 import type { Role } from '@domain/entities/role';
-
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal } from '@intterra/authz';
 export interface IRoleService {
   /**
    * Get all active roles available to the provided tenant.
@@ -9,5 +10,5 @@ export interface IRoleService {
    * Get a specific role by tenantId and role id.
    * Returns null if not found.
    */
-  getRoleById(tenantId: string, id: string): Promise<Role | null>;
+  getRoleById(tenantId: UUID, roleId: UUID, principal: Principal): Promise<Role | null>;
 }

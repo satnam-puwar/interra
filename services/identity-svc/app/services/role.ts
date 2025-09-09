@@ -2,6 +2,7 @@ import type { IRoleService } from '@domain/interfaces/role-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
+import type { Principal } from '@intterra/authz';
 
 export class RoleService implements IRoleService {
   private readonly _roleRepo: IRoleRepository;
@@ -13,7 +14,7 @@ export class RoleService implements IRoleService {
     return this._roleRepo.getRolesByTenant(new UUID(tenantId));
   }
 
-  async getRoleById(tenantId: string, id: string): Promise<Role | null> {
-    return this._roleRepo.getRoleById(new UUID(tenantId), new UUID(id));
+  async getRoleById(tenantId: UUID, roleId: UUID, _principal: Principal): Promise<Role | null> {
+    return this._roleRepo.getRoleById(tenantId, roleId);
   }
 }

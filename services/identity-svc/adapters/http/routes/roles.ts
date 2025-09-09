@@ -2,6 +2,8 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
 import { transformRoleToDTO } from '@app/dtos/role';
+import { NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Define role attribute schema (parallel to group pattern)
 const roleAttributes = Type.Object({
@@ -41,6 +43,8 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['roles'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -55,17 +59,17 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
-      const userPayload = getAuthenticatedUser(request);
+      const { principal } = request;
 
-      const role = await roleService.getRoleById(userPayload.tenantId.attributes.value, id);
+      const tenantIdStr =
+        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
+
+      const { id } = request.params as { id: string };
+
+      const role = await roleService.getRoleById(tenantIdStr, new UUID(id), principal);
 
       if (!role) {
-        return reply.code(404).send({
-          statusCode: 404,
-          error: 'Not Found',
-          message: `Role with id ${id} not found`,
-        });
+        throw new NotFoundError(`Role with id ${id} not found`);
       }
 
       return reply.code(200).send(transformRoleToDTO(role));

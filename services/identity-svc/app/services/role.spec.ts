@@ -3,6 +3,7 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { RoleService } from './role';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role } from '@domain/entities/role';
+import type { Principal } from '@intterra/authz';
 
 function mockRoleRepo(): IRoleRepository {
   return {
@@ -45,9 +46,14 @@ describe('RoleService', () => {
 
   describe('getRoleById', () => {
     it('returns role when found', async () => {
-      const tenantId = new UUID().attributes.value;
-      const roleId = new UUID().attributes.value;
-
+      const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
+      const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
+      const roleId = new UUID('550e8400-e29b-41d4-a616-446655440000');
+      const principal: Principal = {
+        authenticated: true,
+        userId: user1Id,
+        tenantId: tenant1Id,
+      };
       const roleEntity = Role.create(
         { name: 'Manager', description: 'Manages stuff', moduleId: new UUID(), isActive: true },
         new UUID(),
@@ -56,7 +62,7 @@ describe('RoleService', () => {
 
       (repo.getRoleById as any).mockResolvedValue(roleEntity);
 
-      const result = await service.getRoleById(tenantId, roleId);
+      const result = await service.getRoleById(tenant1Id, roleId, principal);
 
       expect(result).not.toBeNull();
       expect(result?.attributes.name).toBe('Manager');
@@ -64,12 +70,17 @@ describe('RoleService', () => {
     });
 
     it('returns null when role not found', async () => {
-      const tenantId = new UUID().attributes.value;
-      const roleId = new UUID().attributes.value;
-
+      const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
+      const roleId = new UUID('550e8400-e29b-41d4-a616-446655440000');
+      const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
+      const principal: Principal = {
+        authenticated: true,
+        userId: user1Id,
+        tenantId: tenant1Id,
+      };
       (repo.getRoleById as any).mockResolvedValue(null);
 
-      const result = await service.getRoleById(tenantId, roleId);
+      const result = await service.getRoleById(tenant1Id, roleId, principal);
 
       expect(result).toBeNull();
       expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID));
