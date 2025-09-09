@@ -7,12 +7,12 @@ import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
 // Import the Fastify factory function
-import fastifyFactory from 'fastify';
+// import fastifyFactory from 'fastify';
 
 // Mock the getAuthenticatedUser function
 vi.mock('@intterra/http', async () => {
@@ -1753,7 +1753,7 @@ describe('group routes', () => {
     const anotherUserId = '550e8400-e29b-41d4-a716-446655440002';
 
     beforeEach(async () => {
-      app = fastifyFactory();
+      app = buildFastifyTestServer();
       groupService = {
         getGroupMembers: vi.fn().mockResolvedValue({
           members: [
@@ -1779,6 +1779,10 @@ describe('group routes', () => {
       app.decorate('diContainer', { groupService });
       app.register(groupRoutes);
       await app.ready();
+    });
+
+    afterEach(async () => {
+      await app.close();
     });
 
     it('GET /:groupId/members returns group members', async () => {
@@ -1821,10 +1825,7 @@ describe('group routes', () => {
     });
 
     it('DELETE /:groupId/members/:userId returns 404 for non-existent user', async () => {
-      groupService.removeUserFromGroup.mockRejectedValue({
-        statusCode: 404,
-        message: 'User not found',
-      });
+      groupService.removeUserFromGroup.mockRejectedValue(new NotFoundError('User not found'));
       const res = await app.inject({
         method: 'DELETE',
         url: `/${validGroupId}/members/00000000-0000-0000-0000-000000000000`,
@@ -1833,10 +1834,9 @@ describe('group routes', () => {
     });
 
     it('DELETE /:groupId/members/:userId returns 409 for already removed', async () => {
-      groupService.removeUserFromGroup.mockRejectedValue({
-        statusCode: 409,
-        message: 'User already removed',
-      });
+      groupService.removeUserFromGroup.mockRejectedValue(
+        new UniqueConstraintViolationError('User already removed'),
+      );
       const res = await app.inject({
         method: 'DELETE',
         url: `/${validGroupId}/members/${validUserId}`,
