@@ -2,6 +2,7 @@ import type { PgPushNotificationDevicesRepository } from '@infrastructure/reposi
 import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
 import { PushNotificationDevice } from '@domain/entities/push-notification-device';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { ForbiddenError } from '@intterra/errors';
 
 export class PushNotificationDeviceServiceImpl implements IPushNotificationDeviceService {
   constructor(private readonly repository: PgPushNotificationDevicesRepository) {}
@@ -48,7 +49,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
 
     // Verify device ownership
     if (!device.attributes.userId.equals(userId)) {
-      throw new Error(`Device ${deviceId} does not belong to user`);
+      throw new ForbiddenError(`Device ${deviceId} does not belong to user`);
     }
     // Enable if currently disabled
     if (!device.attributes.enabled) {
