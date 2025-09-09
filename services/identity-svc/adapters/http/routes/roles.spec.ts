@@ -29,10 +29,10 @@ describe('role routes', () => {
   const fixedModuleId = new UUID();
 
   const mockUserPayload: AppTokenPayload = {
-    sessionId: crypto.randomUUID(),
+    sessionId: new UUID().attributes.value,
     userId: fixedUserId,
     tenantId: fixedTenantId,
-    externalAuthUserId: crypto.randomUUID(),
+    externalAuthUserId: new UUID().attributes.value,
     iat: Math.floor(Date.now() / 1000),
     roles: ['administrator'],
   };
@@ -192,7 +192,13 @@ describe('role routes', () => {
         moduleId: fixedModuleId.attributes.value,
         isActive: true,
       });
-      expect(mockRoleService.getRoleById).toHaveBeenCalledWith(fixedTenantId, role.id, principal);
+      expect(mockRoleService.getRoleById).toHaveBeenCalledWith(
+        fixedTenantId,
+        expect.any(UUID),
+        principal,
+      );
+      const [[, passedRoleId]] = mockRoleService.getRoleById.mock.calls;
+      expect(passedRoleId.attributes.value).toBe(role.id.attributes.value);
     });
 
     it('returns 404 when role not found', async () => {
