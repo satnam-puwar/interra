@@ -58,12 +58,14 @@ export function buildFastifyWithAuth(): FastifyInstance {
       }
 
       return {
-        userId: payload.userId,
+        userId: new UUID(payload.userId),
         tenantId: DEFAULT_UUID,
-        sessionId: new UUID(),
+        sessionId: 'test-session',
         email: payload.email ?? undefined,
+        externalAuthUserId: 'e2e-test',
+        iat: Math.floor(Date.now() / 1000),
         roles: [],
-      } as unknown as AppTokenPayload;
+      } as AppTokenPayload;
     },
   });
 
