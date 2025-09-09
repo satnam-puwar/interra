@@ -11,12 +11,11 @@ import Fastify from 'fastify';
 import { createPublicUsersAPIContainer } from '../../di';
 import authRoutes from './routes/auth';
 import externalAuthRoutes from './routes/external-auth';
-
 import healthRoutes from './routes/health';
-import policiesRoutes from './routes/policies';
-import notificationRoutes from './routes/notification-settings';
 import locationRoutes from './routes/location';
+import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
+import notificationRoutes from './routes/notification-settings';
 import { validateToken } from './validate-token';
 
 // Function to build and configure the Fastify server
@@ -129,10 +128,10 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(healthRoutes, { prefix: '/health' });
   fastify.register(authRoutes, { prefix: '/auth' });
   fastify.register(externalAuthRoutes, { prefix: '/auth' });
-  fastify.register(policiesRoutes, { prefix: '/policies' });
-  fastify.register(notificationRoutes, { prefix: '/user' });
   fastify.register(userRoutes, { prefix: '/user' });
+  fastify.register(policiesRoutes, { prefix: '/policies' });
   fastify.register(locationRoutes, { prefix: '/user' });
+  fastify.register(notificationRoutes, { prefix: '/user' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();
