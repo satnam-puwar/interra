@@ -1,9 +1,11 @@
-import type { ITermsAndConditionsService } from '@domain/interfaces/terms-and-conditions-service';
+import type {
+  ITermsAndConditionsService,
+  UpsertTermsPayload,
+} from '@domain/interfaces/terms-and-conditions-service';
 import type { ITermsAndConditionsRepository } from '@domain/interfaces/terms-and-conditions-repo';
-import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { TermsAndConditions } from '@domain/entities/terms-and-conditions';
-import type { TenantTncSettings } from '@domain/entities/tenant-tnc-settings';
+import { TermsAndConditions as TermsEntity } from '@domain/entities/terms-and-conditions';
 
 export class TermsAndConditionsService implements ITermsAndConditionsService {
   constructor(private readonly termsRepo: ITermsAndConditionsRepository) {}
@@ -12,45 +14,58 @@ export class TermsAndConditionsService implements ITermsAndConditionsService {
     return await this.termsRepo.getLatestByTenantId(tenantId, locale);
   }
 
-  async getTermsById(id: UUID): Promise<TermsAndConditions | null> {
-    return await this.termsRepo.getById(id);
-  }
+  async upsertTerms(payload: UpsertTermsPayload): Promise<TermsAndConditions> {
+    const actor = new UUID(payload.actorId);
+    const effectiveAt =
+      typeof payload.effectiveAt === 'string' ? new Date(payload.effectiveAt) : payload.effectiveAt;
 
-  async getAllTerms(tenantId?: UUID): Promise<TermsAndConditions[]> {
-    return await this.termsRepo.getByTenantId(tenantId);
-  }
-
-  async getTenantSettings(tenantId: UUID): Promise<TenantTncSettings | null> {
-    return await this.termsRepo.getTenantSettings(tenantId);
-  }
-
-  // Legacy methods for backward compatibility
-  async getLatestTermsByTenant(
-    tenantId: string,
-    locale: string = 'en',
-  ): Promise<TermsAndConditions | null> {
-    const tenantUuid = new UUID(tenantId);
-    return await this.getLatestTerms(tenantUuid, locale);
-  }
-
-  async getTermsByIdString(id: string): Promise<TermsAndConditions> {
-    const termsId = new UUID(id);
-    const terms = await this.getTermsById(termsId);
-
-    if (!terms) {
-      throw new NotFoundError(`Terms and Conditions with ID ${id} not found`);
+    if (payload.id != null && payload.id !== '') {
+      // Attempt to load existing terms
+      const existing = await this.termsRepo.getById(new UUID(payload.id));
+      if (existing) {
+        existing.updateDetails(
+          payload.title,
+          payload.bodyHtml,
+          effectiveAt,
+          payload.isActive,
+          actor,
+        );
+        return await this.termsRepo.save(existing);
+      }
     }
 
-    return terms;
-  }
-
-  async getAllTermsByTenant(tenantId: string): Promise<TermsAndConditions[]> {
-    const tenantUuid = new UUID(tenantId);
-    return await this.getAllTerms(tenantUuid);
-  }
-
-  async getTenantTncSettings(tenantId: string): Promise<TenantTncSettings | null> {
-    const tenantUuid = new UUID(tenantId);
-    return await this.getTenantSettings(tenantUuid);
+    // Create new record
+    const created =
+      payload.id != null && payload.id !== ''
+        ? new TermsEntity(
+            {
+              tenantId: payload.tenantId,
+              version: payload.version,
+              locale: payload.locale.toLowerCase(),
+              title: payload.title,
+              bodyHtml: payload.bodyHtml,
+              effectiveAt,
+              isActive: payload.isActive ?? true,
+            },
+            {
+              id: new UUID(payload.id),
+              createdBy: actor,
+              updatedBy: actor,
+            },
+          )
+        : TermsEntity.create(
+            {
+              tenantId: payload.tenantId,
+              version: payload.version,
+              locale: payload.locale,
+              title: payload.title,
+              bodyHtml: payload.bodyHtml,
+              effectiveAt,
+              isActive: payload.isActive ?? true,
+            },
+            actor,
+            actor,
+          );
+    return await this.termsRepo.save(created);
   }
 }

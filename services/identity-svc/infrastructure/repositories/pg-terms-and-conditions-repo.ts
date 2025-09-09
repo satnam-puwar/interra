@@ -1,23 +1,11 @@
 import type { Kysely } from 'kysely';
 import type { IdentityDatabase } from '../database/database';
 import { TermsAndConditions } from '@domain/entities/terms-and-conditions';
-import { TenantTncSettings } from '@domain/entities/tenant-tnc-settings';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { randomUUID } from 'node:crypto';
+import type { ITermsAndConditionsRepository } from '@domain/interfaces/terms-and-conditions-repo';
 
-export interface ITermsAndConditionsRepository {
-  // Terms & Conditions READ operations
-  getTermsById(id: UUID): Promise<TermsAndConditions | null>;
-  getLatestTermsByTenantAndLocale(
-    tenantId: UUID,
-    locale: string,
-  ): Promise<TermsAndConditions | null>;
-  getTermsByTenantId(tenantId: UUID): Promise<TermsAndConditions[]>;
-
-  // Tenant T&C Settings READ operations
-  getTncSettingsByTenantId(tenantId: UUID): Promise<TenantTncSettings | null>;
-}
-
-// Helper functions for reconstructing entities
+// Helper function for reconstructing entities
 function reconstructTermsAndConditions(data: {
   id: string;
   tenantId: string;
@@ -52,36 +40,6 @@ function reconstructTermsAndConditions(data: {
   );
 }
 
-function reconstructTenantTncSettings(data: {
-  id: string;
-  tenantId: string;
-  isEnabled: boolean;
-  lastUpdatedBy: string | null;
-  updatedAt: Date | null;
-}): TenantTncSettings {
-  return new TenantTncSettings(
-    {
-      tenantId: data.tenantId,
-      isEnabled: data.isEnabled,
-      lastUpdatedBy:
-        data.lastUpdatedBy !== null && data.lastUpdatedBy !== ''
-          ? new UUID(data.lastUpdatedBy)
-          : null,
-      updatedAt: data.updatedAt,
-    },
-    {
-      id: new UUID(data.id),
-      createdAt: new Date(), // Not stored in this table
-      updatedAt: data.updatedAt ?? new Date(),
-      createdBy: new UUID(data.id), // Using id as placeholder
-      updatedBy:
-        data.lastUpdatedBy !== null && data.lastUpdatedBy !== ''
-          ? new UUID(data.lastUpdatedBy)
-          : new UUID(data.id),
-    },
-  );
-}
-
 export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
   private readonly _client: Kysely<IdentityDatabase>;
 
@@ -89,7 +47,81 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
     this._client = client;
   }
 
-  async getTermsById(id: UUID): Promise<TermsAndConditions | null> {
+  // Domain interface methods
+  async getLatestByTenantId(tenantId: UUID, locale?: string): Promise<TermsAndConditions | null> {
+    if (locale != null && locale !== '') {
+      return this.getLatestTermsByTenantAndLocale(tenantId, locale);
+    }
+
+    // If no locale specified, get the latest for any locale
+    const terms = await this._client
+      .selectFrom('identity.terms_and_conditions')
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isActive', '=', true)
+      .where('isDeleted', '=', false)
+      .where('effectiveAt', '<=', new Date())
+      .orderBy('effectiveAt', 'desc')
+      .orderBy('createdAt', 'desc')
+      .selectAll()
+      .executeTakeFirst();
+
+    return terms ? reconstructTermsAndConditions(terms) : null;
+  }
+
+  async getById(id: UUID): Promise<TermsAndConditions | null> {
+    return this.getTermsById(id);
+  }
+
+  async save(termsAndConditions: TermsAndConditions): Promise<TermsAndConditions> {
+    const id = termsAndConditions.id?.attributes.value ?? randomUUID();
+    const exists = await this._client
+      .selectFrom('identity.terms_and_conditions')
+      .where('id', '=', id)
+      .select(['id'])
+      .executeTakeFirst();
+
+    if (exists) {
+      await this._client
+        .updateTable('identity.terms_and_conditions')
+        .set({
+          tenantId: termsAndConditions.attributes.tenantId,
+          version: termsAndConditions.attributes.version,
+          locale: termsAndConditions.attributes.locale,
+          title: termsAndConditions.attributes.title,
+          bodyHtml: termsAndConditions.attributes.bodyHtml,
+          effectiveAt: termsAndConditions.attributes.effectiveAt,
+          isActive: termsAndConditions.attributes.isActive,
+          updatedAt: new Date(),
+          updatedBy: termsAndConditions.updatedBy.attributes.value,
+        })
+        .where('id', '=', id)
+        .execute();
+    } else {
+      await this._client
+        .insertInto('identity.terms_and_conditions')
+        .values({
+          id,
+          tenantId: termsAndConditions.attributes.tenantId,
+          version: termsAndConditions.attributes.version,
+          locale: termsAndConditions.attributes.locale,
+          title: termsAndConditions.attributes.title,
+          bodyHtml: termsAndConditions.attributes.bodyHtml,
+          effectiveAt: termsAndConditions.attributes.effectiveAt,
+          isActive: termsAndConditions.attributes.isActive,
+          createdAt: termsAndConditions.createdAt,
+          updatedAt: termsAndConditions.updatedAt,
+          createdBy: termsAndConditions.createdBy.attributes.value,
+          updatedBy: termsAndConditions.updatedBy.attributes.value,
+          isDeleted: false,
+        })
+        .execute();
+    }
+    const refreshed = await this.getTermsById(new UUID(id));
+    return refreshed!;
+  }
+
+  // Private infrastructure-specific helper methods
+  private async getTermsById(id: UUID): Promise<TermsAndConditions | null> {
     const terms = await this._client
       .selectFrom('identity.terms_and_conditions')
       .where('id', '=', id.attributes.value)
@@ -100,7 +132,7 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
     return terms ? reconstructTermsAndConditions(terms) : null;
   }
 
-  async getLatestTermsByTenantAndLocale(
+  private async getLatestTermsByTenantAndLocale(
     tenantId: UUID,
     locale: string,
   ): Promise<TermsAndConditions | null> {
@@ -116,28 +148,5 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
       .executeTakeFirst();
 
     return terms ? reconstructTermsAndConditions(terms) : null;
-  }
-
-  async getTermsByTenantId(tenantId: UUID): Promise<TermsAndConditions[]> {
-    const termsList = await this._client
-      .selectFrom('identity.terms_and_conditions')
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .orderBy('effectiveAt', 'desc')
-      .orderBy('locale', 'asc')
-      .selectAll()
-      .execute();
-
-    return termsList.map(reconstructTermsAndConditions);
-  }
-
-  async getTncSettingsByTenantId(tenantId: UUID): Promise<TenantTncSettings | null> {
-    const settings = await this._client
-      .selectFrom('identity.tenant_tnc_settings')
-      .where('tenantId', '=', tenantId.attributes.value)
-      .selectAll()
-      .executeTakeFirst();
-
-    return settings ? reconstructTenantTncSettings(settings) : null;
   }
 }

@@ -191,9 +191,7 @@ describe('Terms and Conditions routes', () => {
 
     termsAndConditionsService = {
       getLatestTerms: vi.fn(),
-      getTermsById: vi.fn(),
-      getAllTerms: vi.fn(),
-      getTenantSettings: vi.fn(),
+      upsertTerms: vi.fn(),
     };
 
     userPayload = {
@@ -238,15 +236,19 @@ describe('Terms and Conditions routes', () => {
       const body = JSON.parse(response.body);
       expect(body).toEqual({
         id: 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f',
-        tenantId: 'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f',
-        version: '1.0',
-        locale: 'en',
-        title: 'Terms and Conditions',
-        bodyHtml: '<h1>Terms and Conditions</h1><p>Test content</p>',
-        effectiveAt: '2025-09-09T12:00:00.000Z',
-        isActive: true,
         createdAt: '2025-09-09T10:00:00.000Z',
         updatedAt: '2025-09-09T11:00:00.000Z',
+        createdBy: 'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d',
+        updatedBy: 'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d',
+        attributes: {
+          tenantId: 'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f',
+          version: '1.0',
+          locale: 'en',
+          title: 'Terms and Conditions',
+          bodyHtml: '<h1>Terms and Conditions</h1><p>Test content</p>',
+          effectiveAt: '2025-09-09T12:00:00.000Z',
+          isActive: true,
+        },
       });
     });
 
@@ -273,7 +275,7 @@ describe('Terms and Conditions routes', () => {
       expect(termsAndConditionsService.getLatestTerms).toHaveBeenCalledWith(tenantId, 'es');
 
       const body = JSON.parse(response.body);
-      expect(body.locale).toBe('es');
+      expect(body.attributes.locale).toBe('es');
     });
 
     it('should return 404 when no terms and conditions found for tenant', async () => {
@@ -391,7 +393,7 @@ describe('Terms and Conditions routes', () => {
       );
 
       const body = JSON.parse(response.body);
-      expect(body.tenantId).toBe(differentTenantId.attributes.value);
+      expect(body.attributes.tenantId).toBe(differentTenantId.attributes.value);
     });
   });
 });

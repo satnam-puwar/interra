@@ -85,4 +85,24 @@ export class TermsAndConditions extends Entity<TermsAndConditionsAttributes> {
     this.attributes.bodyHtml = bodyHtml;
     this.touch(actorId);
   }
+
+  /**
+   * Update multiple details of the Terms & Conditions record in a single operation.
+   * This is used by the upsert API when an existing record is being modified.
+   */
+  updateDetails(
+    title: string,
+    bodyHtml: string,
+    effectiveAt: Date,
+    isActive: boolean | undefined,
+    actorId: UUID,
+  ): void {
+    this.attributes.title = title;
+    this.attributes.bodyHtml = bodyHtml;
+    this.attributes.effectiveAt = effectiveAt;
+    if (typeof isActive === 'boolean') {
+      this.attributes.isActive = isActive;
+    }
+    this.touch(actorId);
+  }
 }

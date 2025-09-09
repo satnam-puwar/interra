@@ -1,19 +1,25 @@
 import type { FastifyInstance } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { getAuthenticatedUser } from '@intterra/http/middleware/authn/fastify-authn';
+import { transformTermsToDTO } from '@app/dtos/terms-and-conditions';
+import { Type as T } from '@sinclair/typebox';
 
-// Simple Terms & Conditions response schema
+// Terms & Conditions response schema (aligned with other DTOs: attributes grouping)
 const termsAndConditionsResponseSchema = Type.Object({
   id: Type.String(),
-  tenantId: Type.String(),
-  version: Type.String(),
-  locale: Type.String(),
-  title: Type.String(),
-  bodyHtml: Type.String(),
-  effectiveAt: Type.String({ format: 'date-time' }),
-  isActive: Type.Boolean(),
   createdAt: Type.String({ format: 'date-time' }),
   updatedAt: Type.String({ format: 'date-time' }),
+  createdBy: Type.String(),
+  updatedBy: Type.String(),
+  attributes: Type.Object({
+    tenantId: Type.String(),
+    version: Type.String(),
+    locale: Type.String(),
+    title: Type.String(),
+    bodyHtml: Type.String(),
+    effectiveAt: Type.String({ format: 'date-time' }),
+    isActive: Type.Boolean(),
+  }),
 });
 
 // Query schema for locale parameter
@@ -22,8 +28,58 @@ const getTermsQuerySchema = Type.Object({
 });
 
 function termsAndConditionsRoutes(fastify: FastifyInstance): void {
+  const upsertBodySchema = T.Object({
+    id: T.Optional(T.String({ format: 'uuid' })),
+    tenantId: T.String(),
+    version: T.String(),
+    locale: T.String(),
+    title: T.String(),
+    bodyHtml: T.String(),
+    effectiveAt: T.String({ format: 'date-time' }),
+    isActive: T.Optional(T.Boolean()),
+  });
+
+  interface UpsertTermsBody {
+    id?: string;
+    tenantId: string;
+    version: string;
+    locale: string;
+    title: string;
+    bodyHtml: string;
+    effectiveAt: string;
+    isActive?: boolean;
+  }
+
+  fastify.post<{ Body: UpsertTermsBody }>(
+    '/',
+    {
+      schema: {
+        description: 'Create or update (upsert) a Terms & Conditions record',
+        tags: ['Terms & Conditions'],
+        body: upsertBodySchema,
+        response: {
+          200: termsAndConditionsResponseSchema,
+          201: termsAndConditionsResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const authUser = getAuthenticatedUser(request);
+      const { body } = request;
+      const result = await request.diContainer.termsAndConditionsService.upsertTerms({
+        ...body,
+        actorId: authUser.userId.attributes.value,
+      });
+
+      return reply.status(body.id != null ? 200 : 201).send(transformTermsToDTO(result));
+    },
+  );
+  interface GetTermsQuery {
+    locale?: string;
+  }
+
   // GET /terms-and-conditions - Get the latest Terms & Conditions for authenticated user's tenant
-  fastify.get(
+  fastify.get<{ Querystring: GetTermsQuery }>(
     '/',
     {
       schema: {
@@ -48,7 +104,7 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     async (request, reply) => {
       try {
         const { tenantId } = getAuthenticatedUser(request);
-        const { locale = 'en' } = request.query as { locale?: string };
+        const { locale = 'en' } = request.query;
 
         // Get the latest terms for the user's tenant
         const terms = await request.diContainer.termsAndConditionsService.getLatestTerms(
@@ -64,19 +120,8 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
           });
         }
 
-        // Return simplified response format
-        return reply.status(200).send({
-          id: terms.id.attributes.value,
-          tenantId: terms.attributes.tenantId,
-          version: terms.attributes.version,
-          locale: terms.attributes.locale,
-          title: terms.attributes.title,
-          bodyHtml: terms.attributes.bodyHtml,
-          effectiveAt: terms.attributes.effectiveAt.toISOString(),
-          isActive: terms.attributes.isActive,
-          createdAt: terms.createdAt.toISOString(),
-          updatedAt: terms.updatedAt.toISOString(),
-        });
+        // Return standardized DTO
+        return reply.status(200).send(transformTermsToDTO(terms));
       } catch (error) {
         request.log.error(error, 'Error fetching Terms & Conditions');
         return reply.status(500).send({
