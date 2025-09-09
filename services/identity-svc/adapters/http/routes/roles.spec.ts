@@ -75,6 +75,7 @@ describe('role routes', () => {
       authorizationManagementService: {} as any,
       moduleService: {} as any,
       staffService: {} as any,
+      invitationService: {} as any,
     };
 
     fastify = buildFastifyTestServer();

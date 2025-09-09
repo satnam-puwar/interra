@@ -141,6 +141,7 @@ function buildFastifyWithModuleService(
     staffService: mockStaffService,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
+    invitationService: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

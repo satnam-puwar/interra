@@ -117,6 +117,7 @@ function buildFastifyWithUserService(
     staffService: mockStaffService,
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
+    invitationService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);
