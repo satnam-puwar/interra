@@ -118,6 +118,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
           userId: device.attributes.userId.attributes.value,
           settingId: device.attributes.settingId.attributes.value,
           deviceId: device.attributes.deviceId,
+          platform: device.attributes.platform,
           enabled: device.attributes.enabled,
           updatedAt: new Date(),
         })
@@ -135,9 +136,9 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
           userId: device.attributes.userId.attributes.value,
           settingId: device.attributes.settingId.attributes.value,
           deviceId: device.attributes.deviceId,
-          platform: device.attributes.platform ?? 'unknown', // Default to 'unknown' if not provided
+          platform: device.attributes.platform,
           enabled: device.attributes.enabled,
-          registeredAt: new Date(),
+          registeredAt: device.attributes.registeredAt,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
