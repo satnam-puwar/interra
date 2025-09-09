@@ -3,48 +3,38 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface PasswordAttributes {
   tenantId: string;
-  minLength: string | null;
-  maxLength: string;
-  requireUppercase: string | null;
-  requireLowercase: string | null;
-  requireNumber: string | null;
-  requireSpecialChar: string | null;
-  enforceHistory: string | null;
-  historyCount: string | null;
-  enableMaxAge: string | null;
-  maxAgeDays: string | null;
-  enableMinAge: string | null;
-  minAgeDays: string | null;
-  requireChangeOnFirstLogin: string | null;
-  tempPassMinLength: string | null;
-  tempPassRequireUppercase: string | null;
-  tempPassRequireLowercase: string | null;
-  tempPassRequireNumber: string | null;
-  tempPassRequireSpecialChar: string | null;
+  minLength: number;
+  maxLength: number;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
+  requireSpecialChar: boolean;
+  enforceHistory: boolean;
+  historyCount: number | null;
+  enableMaxAge: boolean;
+  maxAgeDays: number | null;
+  enableMinAge: boolean;
+  minAgeDays: number | null;
+  requireChangeOnFirstLogin: boolean;
 }
 
 export class PasswordPolicy extends Entity<PasswordAttributes> {
   static create(
     attributes: {
       tenantId: string;
-      minLength: string | null;
-      maxLength: string;
-      requireUppercase: string | null;
-      requireLowercase: string | null;
-      requireNumber: string | null;
-      requireSpecialChar: string | null;
-      enforceHistory: string | null;
-      historyCount: string | null;
-      enableMaxAge: string | null;
-      maxAgeDays: string | null;
-      enableMinAge: string | null;
-      minAgeDays: string | null;
-      requireChangeOnFirstLogin: string | null;
-      tempPassMinLength: string | null;
-      tempPassRequireUppercase: string | null;
-      tempPassRequireLowercase: string | null;
-      tempPassRequireNumber: string | null;
-      tempPassRequireSpecialChar: string | null;
+      minLength: number;
+      maxLength: number;
+      requireUppercase: boolean;
+      requireLowercase: boolean;
+      requireNumber: boolean;
+      requireSpecialChar: boolean;
+      enforceHistory: boolean;
+      historyCount: number | null;
+      enableMaxAge: boolean;
+      maxAgeDays: number | null;
+      enableMinAge: boolean;
+      minAgeDays: number | null;
+      requireChangeOnFirstLogin: boolean;
     },
     createdBy: UUID,
     updatedBy: UUID,
@@ -65,11 +55,6 @@ export class PasswordPolicy extends Entity<PasswordAttributes> {
         enableMinAge: attributes.enableMinAge,
         minAgeDays: attributes.minAgeDays,
         requireChangeOnFirstLogin: attributes.requireChangeOnFirstLogin,
-        tempPassMinLength: attributes.tempPassMinLength,
-        tempPassRequireUppercase: attributes.tempPassRequireUppercase,
-        tempPassRequireLowercase: attributes.tempPassRequireLowercase,
-        tempPassRequireNumber: attributes.tempPassRequireNumber,
-        tempPassRequireSpecialChar: attributes.tempPassRequireSpecialChar,
       },
       {
         createdBy,
