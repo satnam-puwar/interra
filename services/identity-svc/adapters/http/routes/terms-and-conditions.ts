@@ -21,13 +21,13 @@ const getTermsQuerySchema = Type.Object({
   locale: Type.Optional(Type.String({ default: 'en' })),
 });
 
-async function termsAndConditionsRoutes(fastify: FastifyInstance) {
+function termsAndConditionsRoutes(fastify: FastifyInstance): void {
   // GET /terms-and-conditions - Get the latest Terms & Conditions for authenticated user's tenant
   fastify.get(
     '/',
     {
       schema: {
-        description: 'Get the latest Terms & Conditions for the authenticated user\'s tenant',
+        description: "Get the latest Terms & Conditions for the authenticated user's tenant",
         tags: ['Terms & Conditions'],
         querystring: getTermsQuerySchema,
         response: {

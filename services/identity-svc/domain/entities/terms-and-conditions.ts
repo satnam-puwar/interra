@@ -80,11 +80,7 @@ export class TermsAndConditions extends Entity<TermsAndConditionsAttributes> {
     this.touch(actorId);
   }
 
-  updateContent(
-    title: string,
-    bodyHtml: string,
-    actorId: UUID,
-  ): void {
+  updateContent(title: string, bodyHtml: string, actorId: UUID): void {
     this.attributes.title = title;
     this.attributes.bodyHtml = bodyHtml;
     this.touch(actorId);

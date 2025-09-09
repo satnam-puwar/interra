@@ -36,11 +36,11 @@ export class TermsAndConditionsService implements ITermsAndConditionsService {
   async getTermsByIdString(id: string): Promise<TermsAndConditions> {
     const termsId = new UUID(id);
     const terms = await this.getTermsById(termsId);
-    
+
     if (!terms) {
       throw new NotFoundError(`Terms and Conditions with ID ${id} not found`);
     }
-    
+
     return terms;
   }
 
