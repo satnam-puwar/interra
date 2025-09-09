@@ -15,3 +15,6 @@ export type * from './role-service';
 export type * from './module-repo';
 export type * from './module-service';
 export type * from './staff-service';
+export type * from './invitation-repo';
+export type * from './invitation-service';
+/* v8 ignore end */
