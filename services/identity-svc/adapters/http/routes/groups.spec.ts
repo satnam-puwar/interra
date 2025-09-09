@@ -95,6 +95,7 @@ describe('group routes', () => {
     // Mock the complete DI container
     const mockDiContainer: IdentityServiceDIContainer = {
       externalUserService: {} as any,
+      termsAndConditionsService: {} as any,
       externalAuthRepo: {} as any,
       tenantService: {} as any,
       userService: {} as any,

@@ -127,6 +127,7 @@ function buildFastifyWithModuleService(
   };
   const diContainer: IdentityServiceDIContainer = {
     moduleService,
+    termsAndConditionsService: {} as any,
     userService: mockUserService,
     tenantService: mockTenantService,
     externalUserService: mockExternalUserService,
