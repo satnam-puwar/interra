@@ -1,4 +1,5 @@
 import type { IRoleService } from '@domain/interfaces/role-service';
+import type { Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
@@ -26,6 +27,21 @@ describe('role routes', () => {
   const fixedUserId = new UUID();
   const fixedTenantId = new UUID();
   const fixedModuleId = new UUID();
+
+  const mockUserPayload: AppTokenPayload = {
+    sessionId: crypto.randomUUID(),
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+    externalAuthUserId: crypto.randomUUID(),
+    iat: Math.floor(Date.now() / 1000),
+    roles: ['administrator'],
+  };
+
+  const principal: Principal = {
+    authenticated: true,
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+  };
 
   function buildMockRole(overrides: Partial<any> = {}): any {
     return {
@@ -80,6 +96,13 @@ describe('role routes', () => {
 
     fastify = buildFastifyTestServer();
     fastify.decorate('diContainer', di);
+
+    // simulate an authenticated user
+    fastify.addHook('preHandler', async (request, _) => {
+      request.userPayload = mockUserPayload;
+      request.principal = principal;
+    });
+
     fastify.register(roleRoutes, { prefix: '/roles' }); // ensure route prefix for clarity
     await fastify.ready();
   });
@@ -168,10 +191,7 @@ describe('role routes', () => {
         moduleId: fixedModuleId.attributes.value,
         isActive: true,
       });
-      expect(mockRoleService.getRoleById).toHaveBeenCalledWith(
-        fixedTenantId.attributes.value,
-        role.id.attributes.value,
-      );
+      expect(mockRoleService.getRoleById).toHaveBeenCalledWith(fixedTenantId, role.id, principal);
     });
 
     it('returns 404 when role not found', async () => {
