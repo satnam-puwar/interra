@@ -11,10 +11,7 @@ import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
-// Import the Fastify factory function
-// import fastifyFactory from 'fastify';
 
-// Mock the getAuthenticatedUser function
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
   return {

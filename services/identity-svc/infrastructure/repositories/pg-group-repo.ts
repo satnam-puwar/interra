@@ -167,11 +167,12 @@ export class PgGroupRepo implements IGroupRepository {
     return groups.map(reconstructGroup);
   }
 
-  async isGroupExistsInTenant(groupId: UUID, tenantId: UUID): Promise<Group | null> {
+  async getGroupByIdAndTenant(groupId: UUID, tenantId: UUID): Promise<Group | null> {
     const group = await this._client
       .selectFrom('identity.groups')
       .where('id', '=', groupId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
+      .where('isActive', '=', true)
       .selectAll()
       .executeTakeFirst();
     if (!group) return null;
@@ -282,7 +283,7 @@ export class PgGroupRepo implements IGroupRepository {
       .execute();
   }
 
-  async isUserGroupMapExists(groupId: string, userId: string): Promise<boolean> {
+  async isUserMemberOfGroup(groupId: string, userId: string): Promise<boolean> {
     const userGroupMap = await this._client
       .selectFrom('identity.users_groups')
       .where('groupId', '=', groupId)

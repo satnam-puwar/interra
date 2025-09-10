@@ -1,4 +1,3 @@
-// import type { GroupMemberDto } from '@app/dtos/group';
 import type { GroupMembersDTO } from '@app/dtos/group';
 import type { Group } from '@domain/entities';
 import type { Principal } from '@intterra/authz';
@@ -25,8 +24,8 @@ export interface IGroupService {
     page?: number,
     pageSize?: number,
   ): Promise<GroupMembersDTO>;
-  addUsersToGroup(principle: Principal, groupId: UUID, userIds: string[]): Promise<void>;
-  removeUserFromGroup(principle: Principal, groupId: UUID, userId: UUID): Promise<void>;
+  addUsersToGroup(principal: Principal, groupId: UUID, userIds: string[]): Promise<void>;
+  removeUserFromGroup(principal: Principal, groupId: UUID, userId: UUID): Promise<void>;
   createGroup(payload: GroupPayload, principal: Principal): Promise<Group>;
   deleteGroup(id: UUID, principal: Principal): Promise<Group>;
   getGroupsByTenantId(tenantId: UUID, principal: Principal): Promise<Group[]>;

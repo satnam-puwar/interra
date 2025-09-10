@@ -342,10 +342,16 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'group:listUser',
+              action: 'group:read',
               resource: (req: FastifyRequest): Resource => {
                 const { groupId } = (req as { params: { groupId: string } }).params;
                 return { ...describeResource(req, 'group', SERVICE_NAME), id: groupId };
+              },
+            },
+            {
+              action: 'user:read',
+              resource: (req: FastifyRequest): Resource => {
+                return { ...describeResource(req, 'user', SERVICE_NAME), id: '*' };
               },
             },
           ],
@@ -433,7 +439,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'group:addUser',
+              action: 'group:update',
               resource: (req: FastifyRequest): Resource => {
                 const { groupId } = (req as { params: { groupId: string } }).params;
                 return { ...describeResource(req, 'group', SERVICE_NAME), id: groupId };
@@ -485,7 +491,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'group:removeUser',
+              action: 'group:update',
               resource: (req: FastifyRequest): Resource => {
                 const { groupId } = (req as { params: { groupId: string } }).params;
                 return { ...describeResource(req, 'group', SERVICE_NAME), id: groupId };

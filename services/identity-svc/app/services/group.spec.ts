@@ -57,10 +57,10 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getById: vi.fn(),
     getByTenantId: vi.fn(),
     getGroupMembers: vi.fn(),
-    isGroupExistsInTenant: vi.fn(),
+    getGroupByIdAndTenant: vi.fn(),
     validateUsersExistAndBelongToTenant: vi.fn(),
     addUsersToGroup: vi.fn(),
-    isUserGroupMapExists: vi.fn(),
+    isUserMemberOfGroup: vi.fn(),
     removeUserFromGroup: vi.fn(),
   };
 }
@@ -1419,10 +1419,10 @@ describe('GroupService', () => {
     beforeEach(() => {
       groupRepo = {
         getGroupMembers: vi.fn(),
-        isGroupExistsInTenant: vi.fn(),
+        getGroupByIdAndTenant: vi.fn(),
         validateUsersExistAndBelongToTenant: vi.fn(),
         addUsersToGroup: vi.fn(),
-        isUserGroupMapExists: vi.fn(),
+        isUserMemberOfGroup: vi.fn(),
         removeUserFromGroup: vi.fn(),
       };
       authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
@@ -1443,7 +1443,7 @@ describe('GroupService', () => {
         page: 1,
         pageSize: 10,
       });
-      groupRepo.isGroupExistsInTenant.mockResolvedValue({
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({
         id: groupId,
         attributes: { tenantId: validTenantId },
       });
@@ -1456,7 +1456,7 @@ describe('GroupService', () => {
 
     it('getGroupMembers returns empty if no members', async () => {
       groupRepo.getGroupMembers.mockResolvedValue({ members: [], total: 0, page: 1, pageSize: 10 });
-      groupRepo.isGroupExistsInTenant.mockResolvedValue({
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({
         id: groupId,
         attributes: { tenantId: validTenantId },
       });
@@ -1466,7 +1466,7 @@ describe('GroupService', () => {
     });
 
     it('addUsersToGroup adds users successfully', async () => {
-      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
       groupRepo.validateUsersExistAndBelongToTenant.mockResolvedValue([
         validUserId.attributes.value,
         anotherUserId.attributes.value,
@@ -1488,14 +1488,14 @@ describe('GroupService', () => {
     });
 
     it('addUsersToGroup throws error if group does not exist', async () => {
-      groupRepo.isGroupExistsInTenant.mockResolvedValue(null);
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue(null);
       await expect(
         service.addUsersToGroup(principal, groupId, [validUserId.attributes.value]),
       ).rejects.toThrow('does not exist');
     });
 
     it('addUsersToGroup throws error if no valid users', async () => {
-      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
       groupRepo.validateUsersExistAndBelongToTenant.mockRejectedValue(
         new NotFoundError(
           'One or more users do not exist or do not belong to the specified tenant',
@@ -1508,22 +1508,22 @@ describe('GroupService', () => {
     });
 
     it('removeUserFromGroup removes user successfully', async () => {
-      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
-      groupRepo.isUserGroupMapExists.mockResolvedValue(true);
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.isUserMemberOfGroup.mockResolvedValue(true);
       groupRepo.removeUserFromGroup.mockResolvedValue(undefined);
       await expect(service.removeUserFromGroup(principal, groupId, userId)).resolves.not.toThrow();
     });
 
     it('removeUserFromGroup throws error if group does not exist', async () => {
-      groupRepo.isGroupExistsInTenant.mockResolvedValue(null);
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue(null);
       await expect(service.removeUserFromGroup(principal, groupId, userId)).rejects.toThrow(
         'does not exist',
       );
     });
 
     it('removeUserFromGroup throws error if user not in group', async () => {
-      groupRepo.isGroupExistsInTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
-      groupRepo.isUserGroupMapExists.mockResolvedValue(false);
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.isUserMemberOfGroup.mockResolvedValue(false);
       await expect(service.removeUserFromGroup(principal, groupId, userId)).rejects.toThrow(
         'not a member',
       );
