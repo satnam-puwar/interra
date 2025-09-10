@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { transformUserToDTO } from '@app/dtos';
-import { getAuthenticatedUser } from '@intterra/http/middleware/authn/fastify-authn';
 import type { UpdateUserPayload } from '@domain/interfaces';
 
 // Schema for the user profile JSON response (metadata at top-level; non-metadata in attributes)
@@ -38,13 +37,6 @@ const verifyEmailBodySchema = Type.Object({
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done) => {
   const { userService } = fastify.diContainer;
 
-  /**
-   * GET /user/profile
-   *
-   * Retrieves the profile information for the authenticated user.
-   * This endpoint should be protected by an authentication middleware that
-   * attaches the user's information (e.g., user ID) to the request object.
-   */
   fastify.get(
     '/profile',
     {
@@ -61,8 +53,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async (request, reply) => {
       try {
-        const { userId } = getAuthenticatedUser(request);
-        const user = await userService.getById(userId);
+        const { userId } = (request as any).principal;
+  const user = await userService.getById(userId);
 
         if (!user) {
           return reply.code(404).send({ message: 'User not found' });
@@ -103,7 +95,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async handler(request, reply) {
       try {
-        const { userId } = getAuthenticatedUser(request);
+        const { userId } = (request as any).principal;
 
         // We still need the access token for revoking it during account deletion
         const authHeader = request.headers.authorization ?? '';
@@ -133,7 +125,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async (request, reply) => {
       try {
-        const { userId } = getAuthenticatedUser(request);
+        const { userId } = (request as any).principal;
 
         const updatedUser = await userService.updateUserProfile(userId, request.body);
         const dto = transformUserToDTO(updatedUser);
@@ -172,7 +164,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     },
     async (request, reply) => {
       try {
-        const { userId } = getAuthenticatedUser(request);
+        const { userId } = (request as any).principal;
         const body = request.body as { email: string };
 
         await userService.initiateEmailChange(userId, body.email);
@@ -201,7 +193,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     async (request, reply) => {
       try {
         const body = request.body as { email: string; otp: string };
-        const { userId } = getAuthenticatedUser(request);
+        const { userId } = (request as any).principal;
 
         await userService.confirmEmailChange(userId, body.email, body.otp);
 

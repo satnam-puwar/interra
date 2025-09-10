@@ -109,7 +109,7 @@ export async function buildServer(): Promise<FastifyInstance> {
       }
 
       return {
-        userId: new UUID(payload.userId!),
+        userId: new UUID(payload.userId),
         tenantId: DEFAULT_UUID,
         sessionId: new UUID(),
         email: payload.email ?? undefined,
