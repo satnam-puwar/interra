@@ -15,7 +15,7 @@ export class UserMfaService implements IUserMfaService {
   async addMfa(payload: UserMfaPayload, principal: Principal): Promise<UserMfa> {
     await this.authz.enforceOrThrow(principal, 'user-mfa:create', {
       kind: 'user-mfa',
-      userId: payload.userId,
+      id: payload.userId,
       service: SERVICE_NAME,
       uri: `user/${payload.userId}/mfa`,
     });
@@ -36,7 +36,7 @@ export class UserMfaService implements IUserMfaService {
   async getMfaByUserId(userId: string, principal: Principal): Promise<UserMfa[]> {
     await this.authz.enforceOrThrow(principal, 'user-mfa:read', {
       kind: 'user-mfa',
-      userId,
+      id: userId,
       service: SERVICE_NAME,
       uri: `user/${userId}/mfa`,
     });
