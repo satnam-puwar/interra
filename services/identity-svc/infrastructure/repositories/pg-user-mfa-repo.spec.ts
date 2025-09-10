@@ -8,15 +8,18 @@ describe('PgUserMfaRepo', () => {
   let repo: PgUserMfaRepo;
 
   beforeEach(() => {
-    // Mock the Kysely query builder chain
+    // Mock the Kysely query builder chain for save
     const executeTakeFirstOrThrow = vi.fn();
     const returningAll = vi.fn(() => ({ executeTakeFirstOrThrow }));
-    const doUpdateSet = vi.fn(() => ({ returningAll }));
-    const columns = vi.fn(() => ({ doUpdateSet }));
-    const onConflict = vi.fn((cb: any) => cb({ columns }));
+    const onConflict = vi.fn(() => ({ returningAll }));
     const values = vi.fn(() => ({ onConflict }));
     const insertInto = vi.fn(() => ({ values }));
-    mockClient = { insertInto };
+    // Mock the Kysely query builder chain for getByUserId
+    const execute = vi.fn();
+    const selectAll = vi.fn(() => ({ execute }));
+    const where = vi.fn(() => ({ selectAll }));
+    const selectFrom = vi.fn(() => ({ where }));
+    mockClient = { insertInto, selectFrom };
     repo = new PgUserMfaRepo(mockClient);
   });
 
