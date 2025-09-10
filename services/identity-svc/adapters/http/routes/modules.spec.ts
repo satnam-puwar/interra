@@ -116,6 +116,7 @@ function buildFastifyWithModuleService(
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
+    getRoleById: vi.fn(),
   };
   const mockUserMfa: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
@@ -144,6 +145,7 @@ function buildFastifyWithModuleService(
     userMfaService: mockUserMfa,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
+    invitationService: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

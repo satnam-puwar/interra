@@ -17,3 +17,6 @@ export type * from './module-service';
 export type * from './user-mfa-repo';
 export type * from './user-mfa-service';
 export type * from './staff-service';
+export type * from './invitation-repo';
+export type * from './invitation-service';
+/* v8 ignore end */
