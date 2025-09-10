@@ -1,11 +1,11 @@
-import type { PgPushNotificationDevicesRepository } from '@infrastructure/repositories/pg-push-notification-device-repo';
+import type { IPushNotificationDevicesRepository } from '@domain/interfaces/push-notification-devices-repo.interface';
 import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
 import { PushNotificationDevice } from '@domain/entities/push-notification-device';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { ForbiddenError } from '@intterra/errors';
 
 export class PushNotificationDeviceServiceImpl implements IPushNotificationDeviceService {
-  constructor(private readonly repository: PgPushNotificationDevicesRepository) {}
+  constructor(private readonly repository: IPushNotificationDevicesRepository) {}
 
   async registerDevice(
     userId: UUID,

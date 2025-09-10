@@ -7,8 +7,14 @@ export class FirebaseFCMService {
   private readonly messaging: Messaging;
 
   private constructor() {
-    // Ensure Firebase is initialized using existing FirebaseAuthService
-    new FirebaseAuthService();
+    try {
+      new FirebaseAuthService();
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to initialize Firebase';
+      throw new Error(`FirebaseFCMService initialization failed: ${errorMessage}`, {
+        cause: error as Error,
+      });
+    }
     this.messaging = getMessaging();
   }
 
@@ -31,7 +37,6 @@ export class FirebaseFCMService {
       return response;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      // Node 16+/TS lib ES2022 supports ErrorOptions.cause
       throw new Error(`Failed to send FCM notification: ${errorMessage}`, {
         cause: error as Error,
       });

@@ -105,8 +105,6 @@ describe('FirebaseFCMService', () => {
       expect(results).toEqual([]);
       expect(mockSendEachForMulticast).not.toHaveBeenCalled();
     });
-
-    // --- New test case for partial failures (covers lines 68-73) ---
     it('should log failures for individual tokens in a multicast batch', async () => {
       const mockBatchWithFailures: BatchResponse = {
         successCount: 1,
@@ -150,7 +148,6 @@ describe('FirebaseFCMService', () => {
       consoleErrorSpy.mockRestore(); // Restore original console.error
     });
 
-    // --- New test case for chunk-level errors (covers lines 76-78) ---
     it('should log an error if a multicast chunk fails entirely', async () => {
       const errorMessage = 'Network error during FCM multicast';
       mockSendEachForMulticast.mockRejectedValue(new Error(errorMessage));

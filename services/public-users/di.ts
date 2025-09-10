@@ -172,16 +172,16 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   return {
     userService,
     otpService,
-    googleAuthService, // Provide Google service
-    firebaseAuthService, // Provide Firebase service
-    externalAuthService, // Provide updated external auth service
-    policiesService, // <-- Add this line
-    locationService, // <-- Add this line
+    googleAuthService,
+    firebaseAuthService,
+    externalAuthService,
+    policiesService,
+    locationService,
 
-    registerUserUseCase, // Provide use case
-    cacheService, // For graceful shutdown
-    notificationSettingsService, // Provide notification settings service
-    pushNotificationDeviceService, // Provide push notification device service
+    registerUserUseCase,
+    cacheService,
+    notificationSettingsService,
+    pushNotificationDeviceService,
     authorizationService,
   };
 }
