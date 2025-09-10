@@ -155,7 +155,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
-  const userMfaService = new UserMfaService(userMfaRepo);
+  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
   // Return configured container

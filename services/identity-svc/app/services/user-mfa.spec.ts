@@ -7,6 +7,12 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 describe('UserMfaService', () => {
   let mockRepo: Mocked<IUserMfaRepository>;
   let service: UserMfaService;
+  let principal: {
+    subject: string;
+    authenticated: boolean;
+    userId: UUID;
+    tenantId: UUID;
+  };
 
   beforeEach(() => {
     mockRepo = {
@@ -15,7 +21,15 @@ describe('UserMfaService', () => {
       enableMfaByType: vi.fn(),
     } as unknown as Mocked<IUserMfaRepository>;
 
-    service = new UserMfaService(mockRepo);
+    const mockAuthz = { enforceOrThrow: vi.fn() } as any;
+    service = new UserMfaService(mockAuthz, mockRepo);
+    const subject = crypto.randomUUID();
+    principal = {
+      subject,
+      authenticated: true,
+      userId: new UUID(subject),
+      tenantId: new UUID(crypto.randomUUID()),
+    };
   });
 
   describe('addMfa', () => {
@@ -25,7 +39,6 @@ describe('UserMfaService', () => {
         mfaType: 'totp',
         mfaValue: 'secret-key',
         isEnabled: false,
-        createdBy: crypto.randomUUID(),
       };
 
       const fakeMfa = UserMfa.create(
@@ -35,13 +48,13 @@ describe('UserMfaService', () => {
           mfaValue: payload.mfaValue,
           isEnabled: true,
         },
-        new UUID(payload.createdBy),
-        new UUID(payload.createdBy),
+        new UUID(principal.subject),
+        new UUID(principal.subject),
       );
 
       mockRepo.save.mockResolvedValue(fakeMfa);
 
-      const result = await service.addMfa(payload);
+      const result = await service.addMfa(payload, principal);
 
       expect(mockRepo.save).toHaveBeenCalledWith(expect.any(UserMfa));
       expect(result).toBe(fakeMfa);
@@ -54,7 +67,6 @@ describe('UserMfaService', () => {
         mfaType: 'sms',
         mfaValue: '+1234567890',
         isEnabled: false,
-        createdBy: crypto.randomUUID(),
       };
 
       const fakeMfa = UserMfa.create(
@@ -64,13 +76,13 @@ describe('UserMfaService', () => {
           mfaValue: payload.mfaValue,
           isEnabled: false,
         },
-        new UUID(payload.createdBy),
-        new UUID(payload.createdBy),
+        new UUID(principal.subject),
+        new UUID(principal.subject),
       );
 
       mockRepo.save.mockResolvedValue(fakeMfa);
 
-      const result = await service.addMfa(payload);
+      const result = await service.addMfa(payload, principal);
 
       expect(mockRepo.save).toHaveBeenCalledWith(expect.any(UserMfa));
       expect(result.attributes.isEnabled).toBe(false);
@@ -94,7 +106,7 @@ describe('UserMfaService', () => {
 
       mockRepo.getByUserId.mockResolvedValue([fakeMfa]);
 
-      const result = await service.getMfaByUserId(userId);
+      const result = await service.getMfaByUserId(userId, principal);
 
       expect(mockRepo.getByUserId).toHaveBeenCalledWith(expect.any(UUID));
       expect(result).toHaveLength(1);

@@ -39,43 +39,32 @@ export class PgUserMfaRepo {
   }
 
   async save(mfa: UserMfa): Promise<UserMfa> {
-    const existingMfa = await this._client
-      .selectFrom('identity.user_mfa')
-      .where('userId', '=', mfa.attributes.userId.attributes.value)
-      .where('mfaType', '=', mfa.attributes.mfaType)
-      .selectAll()
-      .executeTakeFirst();
+    // Use upsert (INSERT ... ON CONFLICT DO UPDATE) for unified save
+    const upserted = await this._client
+      .insertInto('identity.user_mfa')
+      .values({
+        id: mfa.id.attributes.value,
+        userId: mfa.attributes.userId.attributes.value,
+        mfaType: mfa.attributes.mfaType,
+        mfaValue: mfa.attributes.mfaValue,
+        isEnabled: mfa.attributes.isEnabled,
+        createdBy: mfa.createdBy.attributes.value,
+        createdAt: new Date(),
+        updatedBy: mfa.updatedBy.attributes.value,
+        updatedAt: new Date(),
+      })
+      .onConflict(oc =>
+        oc.columns(['userId', 'mfaType']).doUpdateSet({
+          mfaValue: mfa.attributes.mfaValue,
+          isEnabled: mfa.attributes.isEnabled,
+          updatedBy: mfa.updatedBy.attributes.value,
+          updatedAt: new Date(),
+        }),
+      )
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-    const savedMfa = existingMfa
-      ? await this._client
-          .updateTable('identity.user_mfa')
-          .set({
-            mfaValue: mfa.attributes.mfaValue,
-            isEnabled: mfa.attributes.isEnabled,
-            updatedBy: mfa.updatedBy.attributes.value,
-            updatedAt: new Date(),
-          })
-          .where('userId', '=', mfa.attributes.userId.attributes.value)
-          .where('mfaType', '=', mfa.attributes.mfaType)
-          .returningAll()
-          .executeTakeFirstOrThrow()
-      : await this._client
-          .insertInto('identity.user_mfa')
-          .values({
-            id: mfa.id.attributes.value,
-            userId: mfa.attributes.userId.attributes.value,
-            mfaType: mfa.attributes.mfaType,
-            mfaValue: mfa.attributes.mfaValue,
-            isEnabled: mfa.attributes.isEnabled,
-            createdBy: mfa.createdBy.attributes.value,
-            createdAt: new Date(),
-            updatedBy: mfa.updatedBy.attributes.value,
-            updatedAt: new Date(),
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-
-    return reconstructUserMfa(savedMfa);
+    return reconstructUserMfa(upserted);
   }
 
   async getByUserId(userId: UUID): Promise<UserMfa[]> {

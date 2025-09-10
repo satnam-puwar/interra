@@ -8,109 +8,90 @@ describe('PgUserMfaRepo', () => {
   let repo: PgUserMfaRepo;
 
   beforeEach(() => {
-    // Reset a fresh fake Kysely chain before each test
-    mockClient = {
-      selectFrom: vi.fn(),
-      insertInto: vi.fn(),
-      updateTable: vi.fn(),
-    };
-    repo = new PgUserMfaRepo(mockClient as any);
+    // Mock the Kysely query builder chain
+    const executeTakeFirstOrThrow = vi.fn();
+    const returningAll = vi.fn(() => ({ executeTakeFirstOrThrow }));
+    const doUpdateSet = vi.fn(() => ({ returningAll }));
+    const columns = vi.fn(() => ({ doUpdateSet }));
+    const onConflict = vi.fn((cb: any) => cb({ columns }));
+    const values = vi.fn(() => ({ onConflict }));
+    const insertInto = vi.fn(() => ({ values }));
+    mockClient = { insertInto };
+    repo = new PgUserMfaRepo(mockClient);
   });
 
-  describe('save', () => {
-    it('should insert a new MFA when none exists', async () => {
-      const mfa = UserMfa.create(
-        {
-          userId: new UUID(crypto.randomUUID()),
-          mfaType: 'totp',
-          mfaValue: 'secret',
-          isEnabled: true,
-        },
-        new UUID(crypto.randomUUID()),
-        new UUID(crypto.randomUUID()),
-      );
+  it('should insert a new MFA when none exists', async () => {
+    const mfa = UserMfa.create(
+      {
+        userId: new UUID(crypto.randomUUID()),
+        mfaType: 'totp',
+        mfaValue: 'secret',
+        isEnabled: true,
+      },
+      new UUID(crypto.randomUUID()),
+      new UUID(crypto.randomUUID()),
+    );
 
-      // Mock selectFrom -> no record found
-      const selectChain = {
-        where: vi.fn().mockReturnThis(),
-        selectAll: vi.fn().mockReturnThis(),
-        executeTakeFirst: vi.fn().mockResolvedValue(null),
-      };
-      mockClient.selectFrom.mockReturnValue(selectChain);
+    const upserted = {
+      id: mfa.id.attributes.value,
+      userId: mfa.attributes.userId.attributes.value,
+      mfaType: mfa.attributes.mfaType,
+      mfaValue: mfa.attributes.mfaValue,
+      isEnabled: mfa.attributes.isEnabled,
+      createdBy: mfa.createdBy.attributes.value,
+      updatedBy: mfa.updatedBy.attributes.value,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    mockClient
+      .insertInto()
+      .values()
+      .onConflict()
+      .returningAll()
+      .executeTakeFirstOrThrow.mockResolvedValue(upserted);
 
-      // Mock insertInto -> returning a fake saved row
-      const fakeRow = {
-        id: mfa.id.attributes.value,
-        userId: mfa.attributes.userId.attributes.value,
-        mfaType: mfa.attributes.mfaType,
-        mfaValue: mfa.attributes.mfaValue,
-        isEnabled: mfa.attributes.isEnabled,
-        createdBy: mfa.createdBy.attributes.value,
-        updatedBy: mfa.updatedBy.attributes.value,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      const insertChain = {
-        values: vi.fn().mockReturnThis(),
-        returningAll: vi.fn().mockReturnThis(),
-        executeTakeFirstOrThrow: vi.fn().mockResolvedValue(fakeRow),
-      };
-      mockClient.insertInto.mockReturnValue(insertChain);
+    const result = await repo.save(mfa);
 
-      const result = await repo.save(mfa);
+    expect(mockClient.insertInto).toHaveBeenCalledWith('identity.user_mfa');
+    expect(result).toBeInstanceOf(UserMfa);
+    expect(result.attributes.mfaType).toBe('totp');
+  });
 
-      expect(mockClient.selectFrom).toHaveBeenCalledWith('identity.user_mfa');
-      expect(mockClient.insertInto).toHaveBeenCalledWith('identity.user_mfa');
-      expect(result).toBeInstanceOf(UserMfa);
-      expect(result.attributes.mfaType).toBe('totp');
-    });
+  it('should update an existing MFA when found', async () => {
+    const mfa = UserMfa.create(
+      {
+        userId: new UUID(crypto.randomUUID()),
+        mfaType: 'sms',
+        mfaValue: '+1234567890',
+        isEnabled: false,
+      },
+      new UUID(crypto.randomUUID()),
+      new UUID(crypto.randomUUID()),
+    );
 
-    it('should update an existing MFA when found', async () => {
-      const mfa = UserMfa.create(
-        {
-          userId: new UUID(crypto.randomUUID()),
-          mfaType: 'sms',
-          mfaValue: '+1234567890',
-          isEnabled: false,
-        },
-        new UUID(crypto.randomUUID()),
-        new UUID(crypto.randomUUID()),
-      );
+    const upserted = {
+      id: mfa.id.attributes.value,
+      userId: mfa.attributes.userId.attributes.value,
+      mfaType: mfa.attributes.mfaType,
+      mfaValue: mfa.attributes.mfaValue,
+      isEnabled: mfa.attributes.isEnabled,
+      createdBy: mfa.createdBy.attributes.value,
+      updatedBy: mfa.updatedBy.attributes.value,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    mockClient
+      .insertInto()
+      .values()
+      .onConflict()
+      .returningAll()
+      .executeTakeFirstOrThrow.mockResolvedValue(upserted);
 
-      // Mock selectFrom -> return an existing row
-      const selectChain = {
-        where: vi.fn().mockReturnThis(),
-        selectAll: vi.fn().mockReturnThis(),
-        executeTakeFirst: vi.fn().mockResolvedValue({ id: 'existing-id' }),
-      };
-      mockClient.selectFrom.mockReturnValue(selectChain);
+    const result = await repo.save(mfa);
 
-      // Mock updateTable -> returning a fake updated row
-      const fakeRow = {
-        id: mfa.id.attributes.value,
-        userId: mfa.attributes.userId.attributes.value,
-        mfaType: mfa.attributes.mfaType,
-        mfaValue: mfa.attributes.mfaValue,
-        isEnabled: mfa.attributes.isEnabled,
-        createdBy: mfa.createdBy.attributes.value,
-        updatedBy: mfa.updatedBy.attributes.value,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      const updateChain = {
-        set: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnThis(),
-        returningAll: vi.fn().mockReturnThis(),
-        executeTakeFirstOrThrow: vi.fn().mockResolvedValue(fakeRow),
-      };
-      mockClient.updateTable.mockReturnValue(updateChain);
-
-      const result = await repo.save(mfa);
-
-      expect(mockClient.updateTable).toHaveBeenCalledWith('identity.user_mfa');
-      expect(result).toBeInstanceOf(UserMfa);
-      expect(result.attributes.mfaType).toBe('sms');
-    });
+    expect(mockClient.insertInto).toHaveBeenCalledWith('identity.user_mfa');
+    expect(result).toBeInstanceOf(UserMfa);
+    expect(result.attributes.mfaType).toBe('sms');
   });
 
   describe('getByUserId', () => {

@@ -7,6 +7,7 @@ import type { IdentityServiceDIContainer } from '../../../di';
 import type { IUserMfaService } from '@domain/interfaces/user-mfa-service';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal } from '@intterra/authz';
 
 // Mock getAuthenticatedUser
 vi.mock('@intterra/http', async () => {
@@ -24,7 +25,21 @@ describe('userMfa routes', () => {
   let userPayload: AppTokenPayload;
 
   const fixedUserId = new UUID();
+  const fixedTenantId = new UUID();
+  const mockUserPayload: AppTokenPayload = {
+    sessionId: new UUID().attributes.value,
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+    externalAuthUserId: new UUID().attributes.value,
+    iat: Math.floor(Date.now() / 1000),
+    roles: ['administrator'],
+  };
 
+  const principal: Principal = {
+    authenticated: true,
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+  };
   function buildMockMfa(overrides: Partial<any> = {}): any {
     return {
       id: { attributes: { value: new UUID().attributes.value } },
@@ -75,22 +90,27 @@ describe('userMfa routes', () => {
       authorizationService: {} as any,
       staffService: {} as any,
       userMfaService: mockUserMfaService,
+      invitationService: {} as any,
     };
 
     fastify = buildFastifyTestServer();
     fastify.decorate('diContainer', di);
-    fastify.register(userMfaRoutes, { prefix: '/userMfa' });
+    fastify.register(userMfaRoutes, { prefix: '/user' });
+    fastify.addHook('preHandler', async (request, _) => {
+      request.userPayload = mockUserPayload;
+      request.principal = principal;
+    });
     await fastify.ready();
   });
 
-  describe('POST /userMfa', () => {
+  describe('POST /user/mfa', () => {
     it('creates a new MFA record', async () => {
       const mockMfa = buildMockMfa();
       mockUserMfaService.addMfa.mockResolvedValue(mockMfa);
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/userMfa',
+        url: '/user/mfa',
         payload: {
           userId: fixedUserId.attributes.value,
           mfaType: 'email',
@@ -103,31 +123,25 @@ describe('userMfa routes', () => {
       const body = JSON.parse(res.body);
       expect(body).toHaveProperty('id');
       expect(body).toHaveProperty('attributes');
-      // expect(body.attributes).toMatchObject({
-      //   userId: fixedUserId,
-      //   mfaType: 'email',
-      //   mfaValue: 'user@example.com',
-      //   isEnabled: true,
-      // });
-      // expect(mockUserMfaService.addMfa).toHaveBeenCalledWith(
-      //   expect.objectContaining({
-      //     userId: fixedUserId,
-      //     mfaType: 'email',
-      //     mfaValue: 'user@example.com',
-      //     isEnabled: true,
-      //     createdBy: fixedUserId,
-      //   }),
-      // );
+      expect(mockUserMfaService.addMfa).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: fixedUserId.attributes.value,
+          mfaType: 'email',
+          mfaValue: 'user@example.com',
+          isEnabled: true,
+        }),
+        expect.anything(),
+      );
     });
   });
 
-  describe('GET /userMfa', () => {
+  describe('GET /user/mfa', () => {
     it('returns all MFA records for user', async () => {
       const mfa1 = buildMockMfa();
       const mfa2 = buildMockMfa({ mfaType: 'phone', mfaValue: '+1234567890', isEnabled: false });
       mockUserMfaService.getMfaByUserId.mockResolvedValue([mfa1, mfa2]);
 
-      const res = await fastify.inject({ method: 'GET', url: '/userMfa' });
+      const res = await fastify.inject({ method: 'GET', url: '/user/mfa' });
       expect(res.statusCode).toBe(200);
 
       const body = JSON.parse(res.body);
@@ -145,7 +159,10 @@ describe('userMfa routes', () => {
         isEnabled: false,
       });
 
-      expect(mockUserMfaService.getMfaByUserId).toHaveBeenCalledWith(fixedUserId.attributes.value);
+      expect(mockUserMfaService.getMfaByUserId).toHaveBeenCalledWith(
+        fixedUserId.attributes.value,
+        expect.anything(),
+      );
     });
   });
 });
