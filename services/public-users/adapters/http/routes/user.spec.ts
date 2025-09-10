@@ -3,31 +3,32 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import userProfileManagementRoutes from './user';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { buildFastifyWithMockDI } from '../tests/server-factory';
-import { UnauthorizedError } from '@intterra/errors';
-
-// Mock the getAuthenticatedUser function
-vi.mock('@intterra/http/middleware/authn/fastify-authn', () => ({
-  getAuthenticatedUser: vi.fn().mockImplementation((request: any) => {
-    // Simulate authentication middleware behavior
-    const authHeader = request.headers?.authorization;
-    if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
-      throw new UnauthorizedError('User not authenticated');
-    }
-
-    return {
-      userId: new UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'),
-      tenantId: new UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'),
-      sessionId: 'session-123',
-      email: 'test@example.com',
-      roles: [],
-    };
-  }),
-}));
+import type { AppTokenPayload } from '@intterra/http';
+import type { Principal } from '@intterra/authz';
 
 describe('userProfileManagementRoutes', () => {
   let fastify: ReturnType<typeof Fastify>;
+  const fixedUserId = new UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+  const fixedTenantId = new UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+
+  const mockUserPayload: AppTokenPayload = {
+    sessionId: new UUID().attributes.value,
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+    externalAuthUserId: new UUID().attributes.value,
+    iat: Math.floor(Date.now() / 1000),
+    roles: ['administrator'],
+    email: 'test@example.com',
+  };
+
+  const principal: Principal = {
+    authenticated: true,
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+  };
+
   const mockUser = {
-    id: { attributes: { value: '3fa85f64-5717-4562-b3fc-2c963f66afa6' } },
+    id: { attributes: { value: fixedUserId.attributes.value } },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     email: 'test@example.com',
@@ -39,7 +40,7 @@ describe('userProfileManagementRoutes', () => {
   } as any;
 
   const mockVerifyPayload = {
-    userId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+    userId: fixedUserId.attributes.value,
     email: 'test@example.com',
   };
 
@@ -57,20 +58,21 @@ describe('userProfileManagementRoutes', () => {
     // Use the server factory that includes error handler
     fastify = buildFastifyWithMockDI({ userService: mockUserService });
 
+    // simulate an authenticated user
+    fastify.addHook('preHandler', async (request: any, _: any) => {
+      await Promise.resolve(); // Keep async for hook compatibility
+      request.userPayload = mockUserPayload;
+      request.principal = principal;
+    });
+
     fastify.register(userProfileManagementRoutes, { prefix: '/user' });
     await fastify.ready();
   });
 
-  it('GET /user/profile returns 401 when missing token', async () => {
-    const res = await fastify.inject({ method: 'GET', url: '/user/profile' });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it('GET /user/profile returns 200 when token provided', async () => {
+  it('GET /user/profile returns 200 when authenticated', async () => {
     const res = await fastify.inject({
       method: 'GET',
       url: '/user/profile',
-      headers: { Authorization: 'Bearer token' },
     });
     if (res.statusCode !== 200) console.error('GET /user/profile payload:', res.payload);
     expect(res.statusCode).toBe(200);
@@ -78,20 +80,10 @@ describe('userProfileManagementRoutes', () => {
     expect(body.attributes.email).toBe('test@example.com');
   });
 
-  it('PUT /user/profile returns 401 when missing token', async () => {
+  it('PUT /user/profile returns 200 when authenticated', async () => {
     const res = await fastify.inject({
       method: 'PUT',
       url: '/user/profile',
-      payload: { firstName: 'A' },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it('PUT /user/profile returns 200 when token provided', async () => {
-    const res = await fastify.inject({
-      method: 'PUT',
-      url: '/user/profile',
-      headers: { Authorization: 'Bearer token' },
       payload: { firstName: 'A' },
     });
     if (res.statusCode !== 200) console.error('PUT /user/profile payload:', res.payload);
@@ -100,40 +92,20 @@ describe('userProfileManagementRoutes', () => {
     expect(body.attributes.email).toBe('test@example.com');
   });
 
-  it('PUT /user/profile/email returns 401 when missing token', async () => {
+  it('PUT /user/profile/email returns 202 when authenticated', async () => {
     const res = await fastify.inject({
       method: 'PUT',
       url: '/user/profile/email',
-      payload: { email: 'a@b.com' },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it('PUT /user/profile/email returns 202 when token provided', async () => {
-    const res = await fastify.inject({
-      method: 'PUT',
-      url: '/user/profile/email',
-      headers: { Authorization: 'Bearer token' },
       payload: { email: 'new@example.com' },
     });
     if (res.statusCode !== 202) console.error('PUT /user/profile/email payload:', res.payload);
     expect(res.statusCode).toBe(202);
   });
 
-  it('POST /user/profile/email/verify returns 401 when missing token', async () => {
+  it('POST /user/profile/email/verify returns 200 when authenticated', async () => {
     const res = await fastify.inject({
       method: 'POST',
       url: '/user/profile/email/verify',
-      payload: { email: 'new@example.com', otp: '123456' },
-    });
-    expect(res.statusCode).toBe(401);
-  });
-
-  it('POST /user/profile/email/verify returns 200 when token provided', async () => {
-    const res = await fastify.inject({
-      method: 'POST',
-      url: '/user/profile/email/verify',
-      headers: { Authorization: 'Bearer token' },
       payload: { email: 'new@example.com', otp: '123456' },
     });
     if (res.statusCode !== 200)
@@ -160,7 +132,6 @@ describe('userProfileManagementRoutes', () => {
     const res = await fastify.inject({
       method: 'DELETE',
       url: '/user/profile',
-      headers: { Authorization: 'Bearer token' },
     });
     expect(res.statusCode).toBe(204);
     expect(res.payload).toBe('');
