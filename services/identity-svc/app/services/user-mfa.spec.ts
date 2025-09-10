@@ -18,7 +18,6 @@ describe('UserMfaService', () => {
     mockRepo = {
       save: vi.fn(),
       getByUserId: vi.fn(),
-      enableMfaByType: vi.fn(),
     } as unknown as Mocked<IUserMfaRepository>;
 
     const mockAuthz = { enforceOrThrow: vi.fn() } as any;

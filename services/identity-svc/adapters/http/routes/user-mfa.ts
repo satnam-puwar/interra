@@ -4,18 +4,17 @@ import { transformUserMfaToDTO, type CreateUserMfaRequestDTO } from '@app/dtos';
 import { createEntitySchema, errorResponseSchemas, describeResource } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+
+const mfaType = Type.Union([Type.Literal('phone'), Type.Literal('email'), Type.Literal('otp')]);
+
 const userMfaAttributes = Type.Object({
-  userId: Type.String({ format: 'uuid' }),
-  mfaType: Type.String(),
+  mfaType,
   mfaValue: Type.Union([Type.String(), Type.Null()]),
   isEnabled: Type.Boolean(),
 });
-
 const userMfaSchema = createEntitySchema(userMfaAttributes);
-
 const createUserMfaSchema = Type.Object({
-  userId: Type.String({ format: 'uuid' }), // ✅ now userId comes from body
-  mfaType: Type.String(),
+  mfaType,
   mfaValue: Type.Optional(Type.Union([Type.String(), Type.Null()])),
   isEnabled: Type.Optional(Type.Boolean()),
 });
@@ -24,12 +23,13 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { userMfaService } = fastify.diContainer;
 
   // === Create User MFA ===
-  fastify.post<{ Body: CreateUserMfaRequestDTO }>(
-    '/mfa',
+  fastify.post<{ Params: { userId: string }; Body: CreateUserMfaRequestDTO }>(
+    '/:userId/mfa',
     {
       schema: {
         tags: ['user-mfa'],
         security: [{ bearerAuth: [] }],
+        params: Type.Object({ userId: Type.String({ format: 'uuid' }) }),
         body: createUserMfaSchema,
         response: {
           201: userMfaSchema,
@@ -55,7 +55,7 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { principal } = request;
       const result = await userMfaService.addMfa(
         {
-          userId: request.body.userId,
+          userId: request.params.userId,
           mfaType: request.body.mfaType,
           mfaValue: request.body.mfaValue ?? null,
           isEnabled: request.body.isEnabled ?? false,
@@ -68,12 +68,13 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   );
 
   // === Get all MFAs for authenticated user ===
-  fastify.get(
-    '/mfa',
+  fastify.get<{ Params: { userId: string } }>(
+    '/:userId/mfa',
     {
       schema: {
         tags: ['user-mfa'],
         security: [{ bearerAuth: [] }],
+        params: Type.Object({ userId: Type.String({ format: 'uuid' }) }),
         response: {
           200: Type.Array(userMfaSchema),
           400: errorResponseSchemas[400],
@@ -96,10 +97,7 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await userMfaService.getMfaByUserId(
-        principal.userId.attributes.value,
-        principal,
-      );
+      const result = await userMfaService.getMfaByUserId(request.params.userId, principal);
       return reply.code(200).send(result.map(transformUserMfaToDTO));
     },
   );

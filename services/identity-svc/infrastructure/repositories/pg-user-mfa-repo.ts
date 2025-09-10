@@ -1,19 +1,9 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UserMfa } from '@domain/entities/';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-function reconstructUserMfa(mfaData: {
-  id: string;
-  userId: string;
-  mfaType: string;
-  mfaValue: string | null;
-  isEnabled: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
-}): UserMfa {
+function reconstructUserMfa(mfaData: Selectable<IdentityDatabase['identity.user_mfa']>): UserMfa {
   return new UserMfa(
     {
       userId: new UUID(mfaData.userId),

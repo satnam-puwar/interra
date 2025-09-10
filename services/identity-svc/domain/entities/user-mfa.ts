@@ -28,7 +28,7 @@ export class UserMfa extends Entity<UserMfaAttributes> {
         userId: attributes.userId,
         mfaType: attributes.mfaType.trim().toLowerCase(),
         mfaValue: attributes.mfaValue ?? null,
-        isEnabled: attributes.isEnabled ?? true,
+        isEnabled: attributes.isEnabled ?? false,
       },
       {
         createdBy,

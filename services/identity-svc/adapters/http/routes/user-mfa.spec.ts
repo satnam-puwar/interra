@@ -103,16 +103,15 @@ describe('userMfa routes', () => {
     await fastify.ready();
   });
 
-  describe('POST /user/mfa', () => {
+  describe('POST /user/:userId/mfa', () => {
     it('creates a new MFA record', async () => {
       const mockMfa = buildMockMfa();
       mockUserMfaService.addMfa.mockResolvedValue(mockMfa);
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/user/mfa',
+        url: `/user/${fixedUserId.attributes.value}/mfa`,
         payload: {
-          userId: fixedUserId.attributes.value,
           mfaType: 'email',
           mfaValue: 'user@example.com',
           isEnabled: true,
@@ -135,13 +134,16 @@ describe('userMfa routes', () => {
     });
   });
 
-  describe('GET /user/mfa', () => {
+  describe('GET /user/:userId/mfa', () => {
     it('returns all MFA records for user', async () => {
       const mfa1 = buildMockMfa();
       const mfa2 = buildMockMfa({ mfaType: 'phone', mfaValue: '+1234567890', isEnabled: false });
       mockUserMfaService.getMfaByUserId.mockResolvedValue([mfa1, mfa2]);
 
-      const res = await fastify.inject({ method: 'GET', url: '/user/mfa' });
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user/${fixedUserId.attributes.value}/mfa`,
+      });
       expect(res.statusCode).toBe(200);
 
       const body = JSON.parse(res.body);
