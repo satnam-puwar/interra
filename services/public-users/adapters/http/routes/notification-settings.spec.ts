@@ -14,11 +14,18 @@ vi.mock('@app/dtos/notification-setting', () => ({
 vi.mock('@app/dtos/push-notification-device', () => ({
   transformPushNotificationDeviceToDTO: (d: any): any => d,
 }));
-vi.mock('@intterra/http', (): any => ({
-  getAuthenticatedUser: () => ({
-    userId: { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } },
-  }),
-}));
+
+// Mock request.principal injection
+function addPrincipal(fastify: FastifyInstance): void {
+  fastify.addHook('preHandler', (request, _reply, done) => {
+    request.principal = {
+      userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+      authenticated: true,
+      tenantId: new UUID('550e8400-e29b-41d4-a716-446655440010'),
+    };
+    done();
+  });
+}
 
 describe('notificationSettingsRoutes', () => {
   let fastify: FastifyInstance;
@@ -27,8 +34,7 @@ describe('notificationSettingsRoutes', () => {
 
   beforeEach(async () => {
     fastify = Fastify();
-
-    // mock services
+    addPrincipal(fastify);
     notificationSettingsService = {
       getUserNotificationSettings: vi.fn(),
       updateNotificationSetting: vi.fn(),
@@ -39,13 +45,10 @@ describe('notificationSettingsRoutes', () => {
       enableDevice: vi.fn(),
       disableDevice: vi.fn(),
     };
-
-    // inject mocks into DI container
     (fastify as any).diContainer = {
       notificationSettingsService,
       pushNotificationDeviceService,
     };
-
     await fastify.register(notificationSettingsRoutes);
     await fastify.ready();
   });
@@ -57,11 +60,8 @@ describe('notificationSettingsRoutes', () => {
       triggerId: new UUID('550e8400-e29b-41d4-a716-446655440003'),
       enabled: true,
     });
-
     notificationSettingsService.getUserNotificationSettings.mockResolvedValue([mockSetting]);
-
     const res = await fastify.inject({ method: 'GET', url: '/settings/notifications' });
-
     expect(res.statusCode).toBe(200);
     const json = await res.json();
     expect(Array.isArray(json)).toBe(true);
@@ -77,7 +77,6 @@ describe('notificationSettingsRoutes', () => {
       new UUID('550e8400-e29b-41d4-a716-446655440003'),
       'OnLogin',
     );
-
     const mockSetting = new NotificationSetting({
       userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
       methodId: mockMethod.id,
@@ -86,9 +85,7 @@ describe('notificationSettingsRoutes', () => {
       method: mockMethod,
       trigger: mockTrigger,
     });
-
     notificationSettingsService.updateNotificationSetting.mockResolvedValue(mockSetting);
-
     const res = await fastify.inject({
       method: 'PATCH',
       url: '/settings/notifications',
@@ -97,7 +94,6 @@ describe('notificationSettingsRoutes', () => {
         enabled: true,
       },
     });
-
     const json = await res.json();
     expect(res.statusCode).toBe(200);
     expect(json.success).toBe(true);
@@ -115,7 +111,6 @@ describe('notificationSettingsRoutes', () => {
       registeredAt: new Date(),
     });
     pushNotificationDeviceService.registerDevice.mockResolvedValue(device);
-
     const res = await fastify.inject({
       method: 'POST',
       url: '/settings/notifications/push/register',
@@ -125,7 +120,6 @@ describe('notificationSettingsRoutes', () => {
         platform: device.platform,
       },
     });
-
     expect(res.statusCode).toBe(201);
     const json = await res.json();
     expect(json.success).toBe(true);
@@ -134,12 +128,10 @@ describe('notificationSettingsRoutes', () => {
 
   it('DELETE /settings/notifications/push/:deviceId should remove device', async () => {
     pushNotificationDeviceService.removeDeviceByDeviceId.mockResolvedValue(undefined);
-
     const res = await fastify.inject({
       method: 'DELETE',
       url: '/settings/notifications/push/device-123',
     });
-
     expect(res.statusCode).toBe(200);
     const json = await res.json();
     expect(json).toEqual({ success: true });
@@ -155,13 +147,11 @@ describe('notificationSettingsRoutes', () => {
       registeredAt: new Date(),
     });
     pushNotificationDeviceService.enableDevice.mockResolvedValue(device);
-
     const res = await fastify.inject({
       method: 'PUT',
       url: '/settings/notifications/push/device-456',
       payload: { enabled: true },
     });
-
     expect(res.statusCode).toBe(200);
     const json = await res.json();
     expect(json.device.deviceId).toBe('device-456');
@@ -170,13 +160,11 @@ describe('notificationSettingsRoutes', () => {
 
   it('PUT /settings/notifications/push/:deviceId should return 404 if not found', async () => {
     pushNotificationDeviceService.enableDevice.mockResolvedValue(null);
-
     const res = await fastify.inject({
       method: 'PUT',
       url: '/settings/notifications/push/unknown-device',
       payload: { enabled: true },
     });
-
     expect(res.statusCode).toBe(404);
     const json = await res.json();
     expect(json.success).toBe(false);

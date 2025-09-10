@@ -4,7 +4,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformNotificationSettingToDTO } from '@app/dtos/notification-setting';
 import { transformPushNotificationDeviceToDTO } from '@app/dtos/push-notification-device';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
-import { getAuthenticatedUser } from '@intterra/http';
 
 // ----------------------------
 // Schemas
