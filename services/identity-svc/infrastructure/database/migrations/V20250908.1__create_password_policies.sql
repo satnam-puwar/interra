@@ -23,13 +23,6 @@ CREATE TABLE IF NOT EXISTS "identity"."password_policies" (
     
     -- Password Reset Policy
     require_change_on_first_login BOOLEAN NOT NULL DEFAULT FALSE,
-    
-    -- Optional: Columns for temporary password policies, if different
-    -- temp_pass_min_length INT,
-    -- temp_pass_require_uppercase BOOLEAN,
-    -- temp_pass_require_lowercase BOOLEAN,
-    -- temp_pass_require_number BOOLEAN,
-    -- temp_pass_require_special_char BOOLEAN,
 
     -- Audit columns
     created_by UUID NOT NULL,

@@ -43,11 +43,4 @@ export interface IPasswordPolicyService {
     tenantId: UUID,
   ): Promise<PasswordPolicy>;
   getPasswordPoliciesByTenantId(tenantId: UUID, userId: UUID): Promise<PasswordPolicy | null>;
-
-  // getPasswordPolicyById(id: UUID, userId: UUID): Promise<PasswordPolicy | null>;
-  // updatePasswordPolicy(
-  //   id: UUID,
-  //   updates: UpdatePasswordPolicyPayload,
-  //   userId: UUID,
-  // ): Promise<PasswordPolicy>;
 }

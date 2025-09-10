@@ -32,8 +32,6 @@ import {
   ModuleService,
   PasswordPolicyService,
 } from '@app/services';
-// import { PgUserRepo } from '@infrastructure/repositories';
-// import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import {
   buildEnforcer,
