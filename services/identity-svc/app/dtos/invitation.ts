@@ -1,5 +1,5 @@
-import type { InvitationData } from '@domain/interfaces/invitation-repo';
-import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
+import type { InvitationData, GuestInvitationData } from '@domain/interfaces/invitation-repo';
+import type { InvitationTargetAudience, GuestInvitationResponse } from '@domain/interfaces/invitation-service';
 
 export interface InvitationDTO {
   id: string;
@@ -45,5 +45,67 @@ export function transformInvitationToDTO(
       roleIds: invitation.roleIds.map(id => id.attributes.value),
       groupIds: invitation.groupIds.map(id => id.attributes.value),
     },
+  };
+}
+
+export interface GuestInvitationDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
+    email: string;
+    token: string;
+    linkExpiresAt: string;
+    accountExpiresAt: string;
+    purpose: string | null;
+    acceptedAt: string | null;
+    acceptedUserId: string | null;
+    revokedAt: string | null;
+    revokedBy: string | null;
+    roleIds: string[];
+    groupIds: string[];
+  };
+}
+
+export interface GuestInvitationResponseDTO {
+  guestInvitations: GuestInvitationDTO[];
+  invitationUrls: { email: string; url: string }[];
+}
+
+export function transformGuestInvitationToDTO(
+  guestInvitation: GuestInvitationData,
+): GuestInvitationDTO {
+  return {
+    id: guestInvitation.id,
+    createdAt: guestInvitation.createdAt.toISOString(),
+    updatedAt: guestInvitation.updatedAt.toISOString(),
+    createdBy: guestInvitation.createdBy,
+    updatedBy: guestInvitation.updatedBy,
+    attributes: {
+      tenantId: guestInvitation.tenantId,
+      email: guestInvitation.email,
+      token: guestInvitation.token,
+      linkExpiresAt: guestInvitation.linkExpiresAt.toISOString(),
+      accountExpiresAt: guestInvitation.accountExpiresAt.toISOString(),
+      purpose: guestInvitation.purpose,
+      acceptedAt: guestInvitation.acceptedAt?.toISOString() ?? null,
+      acceptedUserId: guestInvitation.acceptedUserId,
+      revokedAt: guestInvitation.revokedAt?.toISOString() ?? null,
+      revokedBy: guestInvitation.revokedBy,
+      roleIds: guestInvitation.roleIds.map(id => id.attributes.value),
+      groupIds: guestInvitation.groupIds.map(id => id.attributes.value),
+    },
+  };
+}
+
+export function transformGuestInvitationResponseToDTO(
+  response: GuestInvitationResponse,
+): GuestInvitationResponseDTO {
+  return {
+    guestInvitations: response.guestInvitations.map(transformGuestInvitationToDTO),
+    invitationUrls: response.invitationUrls,
   };
 }

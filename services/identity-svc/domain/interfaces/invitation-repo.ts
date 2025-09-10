@@ -34,10 +34,48 @@ export interface InvitationData {
   groupIds: UUID[];
 }
 
+export interface CreateGuestInvitationData {
+  tenantId: UUID;
+  email: string;
+  token: string;
+  linkExpiresAt: Date;
+  accountExpiresAt: Date;
+  purpose?: string | undefined;
+  createdBy: UUID;
+  updatedBy: UUID;
+  roleIds?: UUID[] | undefined;
+  groupIds?: UUID[] | undefined;
+}
+
+export interface GuestInvitationData {
+  id: string;
+  tenantId: string;
+  email: string;
+  token: string;
+  linkExpiresAt: Date;
+  accountExpiresAt: Date;
+  purpose: string | null;
+  acceptedAt: Date | null;
+  acceptedUserId: string | null;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+  isDeleted: boolean;
+  roleIds: UUID[];
+  groupIds: UUID[];
+}
+
 export interface IInvitationRepository {
   createInvitation(data: CreateInvitationData): Promise<InvitationData>;
   getInvitationByToken(token: string): Promise<InvitationData | null>;
   getInvitationById(id: UUID): Promise<InvitationData | null>;
   revokeInvitation(id: UUID, revokedBy: UUID): Promise<InvitationData>;
   updateLastUsed(id: UUID): Promise<void>;
+  
+  createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
+  getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null>;
+  getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
 }

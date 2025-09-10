@@ -2,6 +2,8 @@ import type {
   IInvitationService,
   CreateInvitationLinkPayload,
   InvitationLinkResponse,
+  CreateGuestInvitationPayload,
+  GuestInvitationResponse,
 } from '@domain/interfaces/invitation-service';
 import type { IInvitationRepository } from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
@@ -84,6 +86,78 @@ export class InvitationService implements IInvitationService {
     return {
       invitationData: invitation,
       invitationUrl,
+    };
+  }
+
+  async createGuestInvitations(
+    payload: CreateGuestInvitationPayload,
+  ): Promise<GuestInvitationResponse> {
+    // Validate role IDs if provided
+    if (payload.roleIds && payload.roleIds.length > 0) {
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(roleId));
+      const roleResults = await Promise.all(rolePromises);
+
+      const missingRoleIds: string[] = [];
+      roleResults.forEach((role, index) => {
+        if (!role) {
+          missingRoleIds.push(payload.roleIds![index].attributes.value);
+        }
+      });
+
+      if (missingRoleIds.length > 0) {
+        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
+      }
+    }
+
+    // Validate group IDs if provided
+    if (payload.groupIds && payload.groupIds.length > 0) {
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(groupId));
+      const groupResults = await Promise.all(groupPromises);
+
+      const missingGroupIds: string[] = [];
+      groupResults.forEach((group, index) => {
+        if (!group) {
+          missingGroupIds.push(payload.groupIds![index].attributes.value);
+        }
+      });
+
+      if (missingGroupIds.length > 0) {
+        throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
+      }
+    }
+
+    const guestInvitations = [];
+    const invitationUrls = [];
+
+    // Create invitation for each email
+    for (const email of payload.emails) {
+      // Generate a unique token
+      const token = randomBytes(32).toString('hex');
+
+      // Create the guest invitation
+      const guestInvitation = await this.invitationRepo.createGuestInvitation({
+        tenantId: new UUID(payload.tenantId),
+        email,
+        token,
+        linkExpiresAt: new Date(payload.linkExpiresAt),
+        accountExpiresAt: new Date(payload.accountExpiresAt),
+        purpose: payload.purpose,
+        createdBy: new UUID(payload.createdBy),
+        updatedBy: new UUID(payload.updatedBy),
+        roleIds: payload.roleIds,
+        groupIds: payload.groupIds,
+      });
+
+      // Generate the invitation URL
+      const invitationUrl = `${this.baseUrl}/guest-invite/${token}`;
+
+      guestInvitations.push(guestInvitation);
+      invitationUrls.push({ email, url: invitationUrl });
+    }
+
+    return {
+      guestInvitations,
+      invitationUrls,
     };
   }
 }
