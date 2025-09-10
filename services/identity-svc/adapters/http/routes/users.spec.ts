@@ -168,6 +168,7 @@ function buildFastifyWithUserService(
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
+    getRoleById: vi.fn(),
   };
 
   const mockAuthorizationService = {
