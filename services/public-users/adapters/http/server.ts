@@ -11,6 +11,7 @@ import Fastify from 'fastify';
 import { createPublicUsersAPIContainer } from '../../di';
 import authRoutes from './routes/auth';
 import externalAuthRoutes from './routes/external-auth';
+import healthRoutes from './routes/health';
 import locationRoutes from './routes/location';
 import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
@@ -22,6 +23,41 @@ export async function buildServer(): Promise<FastifyInstance> {
   const fastify = Fastify({
     logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
+
+  // Register Swagger and Swagger-UI with Bearer authentication
+  await fastify.register(import('@fastify/swagger'), {
+    openapi: {
+      openapi: '3.1.0',
+      info: {
+        title: 'Horizon Public Users API',
+        version: '1.0.0',
+      },
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+          },
+        },
+      },
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
+    },
+  });
+
+  if (process.env['NODE-ENV'] !== 'production') {
+    await fastify.register(import('@fastify/swagger-ui'), {
+      routePrefix: '/docs',
+      uiConfig: {
+        docExpansion: 'none',
+        deepLinking: false,
+      },
+    });
+  }
 
   // Create dependency injection container
   const diContainer = await createPublicUsersAPIContainer();
@@ -88,6 +124,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   // Register authentication routes with the '/auth' prefix
+  fastify.register(healthRoutes, { prefix: '/health' });
   fastify.register(authRoutes, { prefix: '/auth' });
   fastify.register(externalAuthRoutes, { prefix: '/auth' });
   fastify.register(userRoutes, { prefix: '/user' });
