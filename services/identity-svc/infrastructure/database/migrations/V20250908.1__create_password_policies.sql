@@ -1,9 +1,10 @@
 CREATE TABLE IF NOT EXISTS "identity"."password_policies" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES "identity"."tenants"(id) ON DELETE CASCADE,
+    tenant_id UUID UNIQUE NOT NULL REFERENCES "identity"."tenants"(id) ON DELETE CASCADE,
     -- Character Length Restrictions
     min_length INT NOT NULL DEFAULT 8,
     max_length INT,
+    CONSTRAINT chk_password_length CHECK (max_length IS NULL OR max_length >= min_length),
 
     -- Character Type Restrictions
     require_uppercase BOOLEAN NOT NULL DEFAULT FALSE,
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS "identity"."password_policies" (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_password_policiess_tenant_id ON "identity"."password_policies" (tenant_id);
+CREATE INDEX idx_password_policies_tenant_id ON "identity"."password_policies" (tenant_id);
 CREATE INDEX idx_password_policies_created_by ON "identity"."password_policies" (created_by);
 CREATE INDEX idx_password_policies_updated_by ON "identity"."password_policies" (updated_by);
 

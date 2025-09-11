@@ -1,10 +1,8 @@
-// domain/interfaces/user-service.ts
-
+// domain/interfaces/password-service.ts
 import type { PasswordPolicy } from '@domain/entities/password-policy';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreatePasswordPolicyPayload {
-  tenantId: string;
   minLength: number;
   maxLength: number;
   requireUppercase: boolean;

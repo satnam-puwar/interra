@@ -12,70 +12,62 @@ export class PgPasswordRepo implements IPasswordRepository {
   }
 
   async save(passwordPolicy: PasswordAttributes, userId: UUID): Promise<PasswordPolicy> {
-    const existingPolicy = await this._client
-      .selectFrom('identity.password_policies')
-      .where('tenantId', '=', passwordPolicy.tenantId)
-      .selectAll()
+    // Attempt atomic insert; relies on UNIQUE(tenantId)
+    const newPolicy = await this._client
+      .insertInto('identity.password_policies')
+      .values({
+        tenantId: passwordPolicy.tenantId,
+        minLength: passwordPolicy.minLength,
+        maxLength: passwordPolicy.maxLength,
+        requireUppercase: passwordPolicy.requireUppercase,
+        requireLowercase: passwordPolicy.requireLowercase,
+        requireNumber: passwordPolicy.requireNumber,
+        requireSpecialChar: passwordPolicy.requireSpecialChar,
+        enforceHistory: passwordPolicy.enforceHistory,
+        historyCount: passwordPolicy.historyCount,
+        enableMaxAge: passwordPolicy.enableMaxAge,
+        maxAgeDays: passwordPolicy.maxAgeDays,
+        enableMinAge: passwordPolicy.enableMinAge,
+        minAgeDays: passwordPolicy.minAgeDays,
+        requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
+        createdAt: sql`NOW()`,
+        updatedAt: sql`NOW()`,
+      })
+      .onConflict(oc => oc.column('tenantId').doNothing())
+      .returningAll()
       .executeTakeFirst();
 
-    if (existingPolicy) {
+    if (!newPolicy) {
+      // Conflict occurred: policy already exists for this tenant
       throw new BadValueError(
-        `The password policy for your tenant already exists. Please update the policy if you want to change something.`,
-      );
-    } else {
-      // Insert new policy
-      const newPolicy = await this._client
-        .insertInto('identity.password_policies')
-        .values({
-          tenantId: passwordPolicy.tenantId,
-          minLength: passwordPolicy.minLength,
-          maxLength: passwordPolicy.maxLength,
-          requireUppercase: passwordPolicy.requireUppercase,
-          requireLowercase: passwordPolicy.requireLowercase,
-          requireNumber: passwordPolicy.requireNumber,
-          requireSpecialChar: passwordPolicy.requireSpecialChar,
-          enforceHistory: passwordPolicy.enforceHistory,
-          historyCount: passwordPolicy.historyCount,
-          enableMaxAge: passwordPolicy.enableMaxAge,
-          maxAgeDays: passwordPolicy.maxAgeDays,
-          enableMinAge: passwordPolicy.enableMinAge,
-          minAgeDays: passwordPolicy.minAgeDays,
-          requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
-          createdBy: userId.attributes.value,
-          updatedBy: userId.attributes.value,
-          createdAt: sql`NOW()`,
-          updatedAt: sql`NOW()`,
-        })
-        .returningAll()
-        .executeTakeFirst();
-
-      if (!newPolicy) {
-        throw new Error('Failed to create password policy');
-      }
-
-      return new PasswordPolicy(
-        {
-          tenantId: newPolicy.tenantId,
-          minLength: newPolicy.minLength,
-          maxLength: newPolicy.maxLength,
-          requireUppercase: newPolicy.requireUppercase,
-          requireLowercase: newPolicy.requireLowercase,
-          requireNumber: newPolicy.requireNumber,
-          requireSpecialChar: newPolicy.requireSpecialChar,
-          enforceHistory: newPolicy.enforceHistory,
-          historyCount: newPolicy.historyCount,
-          enableMaxAge: newPolicy.enableMaxAge,
-          maxAgeDays: newPolicy.maxAgeDays,
-          enableMinAge: newPolicy.enableMinAge,
-          minAgeDays: newPolicy.minAgeDays,
-          requireChangeOnFirstLogin: newPolicy.requireChangeOnFirstLogin,
-        },
-        {
-          createdBy: new UUID(newPolicy.createdBy),
-          updatedBy: new UUID(newPolicy.updatedBy),
-        },
+        'The password policy for your tenant already exists. Please update the policy if you want to change something.',
       );
     }
+
+    return new PasswordPolicy(
+      {
+        tenantId: newPolicy.tenantId,
+        minLength: newPolicy.minLength,
+        maxLength: newPolicy.maxLength,
+        requireUppercase: newPolicy.requireUppercase,
+        requireLowercase: newPolicy.requireLowercase,
+        requireNumber: newPolicy.requireNumber,
+        requireSpecialChar: newPolicy.requireSpecialChar,
+        enforceHistory: newPolicy.enforceHistory,
+        historyCount: newPolicy.historyCount,
+        enableMaxAge: newPolicy.enableMaxAge,
+        maxAgeDays: newPolicy.maxAgeDays,
+        enableMinAge: newPolicy.enableMinAge,
+        minAgeDays: newPolicy.minAgeDays,
+        requireChangeOnFirstLogin: newPolicy.requireChangeOnFirstLogin,
+      },
+      {
+        createdBy: new UUID(newPolicy.createdBy),
+        updatedBy: new UUID(newPolicy.updatedBy),
+      },
+    );
   }
 
   async getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null> {

@@ -9,17 +9,17 @@ import { SERVICE_NAME } from 'service-name';
 
 const createPasswordPolicyRequestDTO = Type.Object({
   minLength: Type.Number({ minimum: 8 }),
-  maxLength: Type.Optional(Type.Number({ minimum: 8 })),
+  maxLength: Type.Optional(Type.Number({ minimum: 8, maximum: 256 })),
   requireUppercase: Type.Boolean({ default: false }),
   requireLowercase: Type.Boolean({ default: false }),
   requireNumber: Type.Boolean({ default: false }),
   requireSpecialChar: Type.Boolean({ default: false }),
   enforceHistory: Type.Boolean({ default: false }),
-  historyCount: Type.Optional(Type.Number({ minimum: 1 })),
+  historyCount: Type.Optional(Type.Number({ minimum: 1, maximum: 24 })),
   enableMaxAge: Type.Boolean({ default: false }),
-  maxAgeDays: Type.Optional(Type.Number({ minimum: 1 })),
+  maxAgeDays: Type.Optional(Type.Number({ minimum: 1, maximum: 365 })),
   enableMinAge: Type.Boolean({ default: false }),
-  minAgeDays: Type.Optional(Type.Number({ minimum: 1 })),
+  minAgeDays: Type.Optional(Type.Number({ minimum: 1, maximum: 90 })),
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
 });
 
@@ -114,10 +114,10 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
       const result = await passwordPolicy.getPasswordPoliciesByTenantId(tenantId, userId);
 
       if (result === null) {
-        throw new NotFoundError(`Password policy detials not found`);
+        throw new NotFoundError(`Password policy details not found`);
       }
 
-      return reply.code(200).send(result);
+      return reply.code(200).send(transformPasswordPolicyToDTO(result));
     },
   );
 };
