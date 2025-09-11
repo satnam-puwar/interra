@@ -13,6 +13,7 @@ describe('PushNotificationDeviceServiceImpl', () => {
   let platform: string;
   let device: PushNotificationDevice;
   let setting: any;
+  let id: UUID;
 
   beforeEach(() => {
     repo = {
@@ -29,6 +30,7 @@ describe('PushNotificationDeviceServiceImpl', () => {
       getById: vi.fn(),
     };
     service = new PushNotificationDeviceServiceImpl(repo, setting);
+    id = new UUID('550e8400-e29b-41d4-a716-446655440002');
     userId = new UUID('550e8400-e29b-41d4-a716-446655440000');
     settingId = new UUID('550e8400-e29b-41d4-a716-446655440001');
     deviceId = 'device-abc-123';
@@ -146,8 +148,8 @@ describe('PushNotificationDeviceServiceImpl', () => {
   describe('removeDeviceById', () => {
     it('removes a device by id', async () => {
       repo.deleteById.mockResolvedValueOnce(undefined);
-      await service.removeDeviceById(userId);
-      expect(repo.deleteById).toHaveBeenCalledWith(userId);
+      await service.removeDeviceById(id);
+      expect(repo.deleteById).toHaveBeenCalledWith(id);
     });
   });
 
