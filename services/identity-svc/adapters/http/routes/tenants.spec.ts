@@ -6,6 +6,7 @@ import type {
   IEntraService,
   IGroupService,
   IModuleService,
+  IUserMfaService,
   IOauth2Repository,
   IOauth2Service,
   IRoleService,
@@ -122,6 +123,10 @@ function buildFastifyWithTenantService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
+  const mockUserMfa: MockedObject<IUserMfaService> = {
+    addMfa: vi.fn(),
+    getMfaByUserId: vi.fn(),
+  };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
   };
@@ -137,6 +142,7 @@ function buildFastifyWithTenantService(
     roleService: mockRoleService,
     authorizationManagementService: {} as any,
     moduleService: mockModuleService,
+    userMfaService: mockUserMfa,
     staffService: mockStaffService,
     invitationService: {} as any,
   });
@@ -154,6 +160,7 @@ function buildFastifyWithTenantService(
       roleService: mockRoleService,
       authorizationManagementService: {} as any,
       moduleService: mockModuleService,
+      userMfaService: mockUserMfa,
       staffService: mockStaffService,
       invitationService: {} as any,
     }),
