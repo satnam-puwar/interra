@@ -8,7 +8,7 @@ import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 /**
- * Build a test user entity. 
+ * Build a test user entity.
  */
 function buildUser(overrides: Partial<Parameters<typeof User.create>[0]> = {}): User {
   const base = {
