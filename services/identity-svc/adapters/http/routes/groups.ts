@@ -373,16 +373,14 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new BadValueError(`Invalid group ID: ${groupId}`);
       }
 
-      let tenandId: UUID;
-      try {
-        tenandId = principal.tenantId;
-      } catch {
+      const { tenantId } = principal;
+      if (tenantId === null || tenantId === undefined) {
         throw new BadValueError(`Tenant ID is missing`);
       }
 
       const result = await groupService.getGroupMembers(
         principal,
-        tenandId,
+        tenantId,
         groupUUID,
         search,
         Number(page),
@@ -470,13 +468,11 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new BadValueError(`Invalid group ID: ${groupId}`);
       }
 
-      let tenandId: UUID;
-      try {
-        tenandId = principal.tenantId;
-      } catch {
+      const { tenantId } = principal;
+      if (tenantId === null || tenantId === undefined) {
         throw new BadValueError(`Tenant ID is missing`);
       }
-      await groupService.addUsersToGroup(principal, tenandId, groupUUID, body.userIds);
+      await groupService.addUsersToGroup(principal, tenantId, groupUUID, body.userIds);
       return reply.code(201).send({ message: 'Users added to group successfully.' });
     },
   );
@@ -528,13 +524,11 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new BadValueError(`Invalid group or user ID.`);
       }
 
-      let tenandId: UUID;
-      try {
-        tenandId = principal.tenantId;
-      } catch {
+      const { tenantId } = principal;
+      if (tenantId === null || tenantId === undefined) {
         throw new BadValueError(`Tenant ID is missing`);
       }
-      await groupService.removeUserFromGroup(principal, tenandId, groupUUID, userUUID);
+      await groupService.removeUserFromGroup(principal, tenantId, groupUUID, userUUID);
       return reply.code(200).send({ message: 'User removed from group successfully.' });
     },
   );

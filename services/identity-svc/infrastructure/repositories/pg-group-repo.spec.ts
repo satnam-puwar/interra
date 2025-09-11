@@ -1040,10 +1040,10 @@ describe('PgGroupRepo', () => {
       const result = await groupRepo.getGroupMembers(testGroupId, 'alice');
       expect(
         result.members.every(
-          m =>
-            m.username.includes('alice') ||
-            m.firstName.includes('alice') ||
-            m.lastName.includes('alice') ||
+          (m): boolean =>
+            m.username.includes('alice') ??
+            m.firstName.includes('alice') ??
+            m.lastName.includes('alice') ??
             m.email.includes('alice'),
         ),
       ).toBe(true);
@@ -1101,7 +1101,7 @@ describe('PgGroupRepo', () => {
           groupRepo.addUsersToGroup(
             {
               userId: new UUID(testUserId1),
-              tenantId: new UUID(testGroupId),
+              tenantId: new UUID(testTenantId),
               authenticated: true,
             },
             groupDetails,

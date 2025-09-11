@@ -152,6 +152,8 @@ export class GroupService implements IGroupService {
     const userRoles = await this.userRepo.getById(userId);
     if (!userRoles) return false;
 
+    if (userRoles.roles === undefined || userRoles.roles.length === 0) return false;
+
     const checkUserManagerRole = userRoles.roles.filter(
       role => role.attributes.name === 'User Manager',
     );
@@ -162,7 +164,7 @@ export class GroupService implements IGroupService {
 
   async getGroupMembers(
     principal: Principal,
-    tenandId: UUID,
+    tenantId: UUID,
     groupId: UUID,
     search?: string,
     page = 1,
@@ -172,7 +174,7 @@ export class GroupService implements IGroupService {
     if (!isUserManager)
       throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
-    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenandId);
+    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {
       throw new NotFoundError(
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
@@ -190,7 +192,7 @@ export class GroupService implements IGroupService {
 
   async addUsersToGroup(
     principal: Principal,
-    tenandId: UUID,
+    tenantId: UUID,
     groupId: UUID,
     userIds: string[],
   ): Promise<void> {
@@ -200,7 +202,7 @@ export class GroupService implements IGroupService {
     if (!isUserManager)
       throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
-    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenandId);
+    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {
       throw new NotFoundError(
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
@@ -223,7 +225,7 @@ export class GroupService implements IGroupService {
 
   async removeUserFromGroup(
     principal: Principal,
-    tenandId: UUID,
+    tenantId: UUID,
     groupId: UUID,
     userId: UUID,
   ): Promise<void> {
@@ -231,7 +233,7 @@ export class GroupService implements IGroupService {
     if (!isUserManager)
       throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
-    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenandId);
+    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {
       throw new NotFoundError(
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,

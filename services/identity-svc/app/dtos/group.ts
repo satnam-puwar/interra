@@ -27,8 +27,8 @@ export interface GroupDTO {
 }
 export interface GroupMemberDto {
   id: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
   createdBy: string;
   updatedBy: string;
   username: string;

@@ -15,7 +15,7 @@ export interface IGroupRepository {
     pageSize?: number,
   ): Promise<{ members: GroupMemberDto[]; total: number }>;
   getGroupByIdAndTenant(groupId: UUID, tenantId: UUID): Promise<Group | null>;
-  addUsersToGroup(principle: Principal, group: Group, userIds: string[]): Promise<void>;
+  addUsersToGroup(principal: Principal, group: Group, userIds: string[]): Promise<void>;
   validateUsersExistAndBelongToTenant(
     userIds: string[],
     tenantId: UUID,

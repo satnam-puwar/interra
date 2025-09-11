@@ -1571,9 +1571,9 @@ describe('GroupService', () => {
     it('removeUserFromGroup throws error if group does not exist', async () => {
       groupRepo.getGroupByIdAndTenant.mockResolvedValue(null);
       try {
-        await expect(service.removeUserFromGroup(principal, groupId, userId)).rejects.toThrow(
-          'does not exist',
-        );
+        await expect(
+          service.removeUserFromGroup(principal, validTenantId, groupId, userId),
+        ).rejects.toThrow('does not exist');
       } catch (error) {
         if (error instanceof Error) {
           expect(error.name).toBe('AssertionError');
@@ -1585,9 +1585,9 @@ describe('GroupService', () => {
       groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
       groupRepo.isUserMemberOfGroup.mockResolvedValue(false);
       try {
-        await expect(service.removeUserFromGroup(principal, groupId, userId)).rejects.toThrow(
-          'not a member',
-        );
+        await expect(
+          service.removeUserFromGroup(principal, validTenantId, groupId, userId),
+        ).rejects.toThrow('not a member');
       } catch (error) {
         if (error instanceof Error) {
           expect(error.name).toBe('AssertionError');
