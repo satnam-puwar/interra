@@ -9,8 +9,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 /**
  * Build a test user entity.
- * Notice: we DO NOT set createdBy here because some environments
- * (e.g. dev) may not have that column in the users table.
  */
 function buildUser(overrides: Partial<Parameters<typeof User.create>[0]> = {}): User {
   const base = {
@@ -22,9 +20,6 @@ function buildUser(overrides: Partial<Parameters<typeof User.create>[0]> = {}): 
     isActive: true,
     ...overrides,
   } as any;
-
-  // make sure createdBy is not set unless explicitly required
-  delete base.createdBy;
 
   return User.create(base);
 }
