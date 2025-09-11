@@ -19,13 +19,24 @@ export interface GroupUpdatePayload {
 export interface IGroupService {
   getGroupMembers(
     principal: Principal,
+    tenantId: UUID,
     groupId: UUID,
     search?: string,
     page?: number,
     pageSize?: number,
   ): Promise<GroupMembersDTO>;
-  addUsersToGroup(principal: Principal, groupId: UUID, userIds: string[]): Promise<void>;
-  removeUserFromGroup(principal: Principal, groupId: UUID, userId: UUID): Promise<void>;
+  addUsersToGroup(
+    principal: Principal,
+    tenantId: UUID,
+    groupId: UUID,
+    userIds: string[],
+  ): Promise<void>;
+  removeUserFromGroup(
+    principal: Principal,
+    tenantId: UUID,
+    groupId: UUID,
+    userId: UUID,
+  ): Promise<void>;
   createGroup(payload: GroupPayload, principal: Principal): Promise<Group>;
   deleteGroup(id: UUID, principal: Principal): Promise<Group>;
   getGroupsByTenantId(tenantId: UUID, principal: Principal): Promise<Group[]>;
