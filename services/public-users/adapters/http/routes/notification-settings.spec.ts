@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi, type Mocked } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import notificationSettingsRoutes from './notification-settings';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotificationSetting } from '@domain/entities/notification-setting';
@@ -7,7 +7,6 @@ import { PushNotificationDevice } from '@domain/entities/push-notification-devic
 import { NotificationTrigger } from '@domain/entities/notification-trigger';
 import { NotificationMethod } from '@domain/entities/notification-method';
 
-// --- Mock DTO transformers ---
 vi.mock('@app/dtos/notification-setting', () => ({
   transformNotificationSettingToDTO: (s: any): any => s,
 }));
@@ -15,13 +14,12 @@ vi.mock('@app/dtos/push-notification-device', () => ({
   transformPushNotificationDeviceToDTO: (d: any): any => d,
 }));
 
-// Mock request.principal injection
 function addPrincipal(fastify: FastifyInstance): void {
   fastify.addHook('preHandler', (request, _reply, done) => {
     request.principal = {
       userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
       authenticated: true,
-      tenantId: new UUID('550e8400-e29b-41d4-a716-446655440010'),
+      tenantId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
     };
     done();
   });
@@ -29,8 +27,8 @@ function addPrincipal(fastify: FastifyInstance): void {
 
 describe('notificationSettingsRoutes', () => {
   let fastify: FastifyInstance;
-  let notificationSettingsService: Mocked<any>;
-  let pushNotificationDeviceService: Mocked<any>;
+  let notificationSettingsService: any;
+  let pushNotificationDeviceService: any;
 
   beforeEach(async () => {
     fastify = Fastify();
@@ -101,21 +99,26 @@ describe('notificationSettingsRoutes', () => {
     expect(json.data.trigger).toBeDefined();
   });
 
-  it('POST /settings/notifications/push/register should register device', async () => {
+  it('POST /settings/notifications/push/register should register device if user owns setting', async () => {
+    const userId = new UUID('550e8400-e29b-41d4-a716-446655440000');
+    const settingId = new UUID('550e8400-e29b-41d4-a716-446655440002');
     const device = new PushNotificationDevice({
-      userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-      settingId: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+      userId,
+      settingId,
       deviceId: 'device-123',
       platform: 'web',
       enabled: true,
       registeredAt: new Date(),
     });
+    notificationSettingsService.getUserNotificationSettings.mockResolvedValue([
+      { id: settingId, userId },
+    ]);
     pushNotificationDeviceService.registerDevice.mockResolvedValue(device);
     const res = await fastify.inject({
       method: 'POST',
       url: '/settings/notifications/push/register',
       payload: {
-        settingId: device.settingId.attributes.value,
+        settingId: settingId.attributes.value,
         deviceId: device.deviceId,
         platform: device.platform,
       },
@@ -124,6 +127,27 @@ describe('notificationSettingsRoutes', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.device.deviceId).toBe('device-123');
+  });
+
+  it('POST /settings/notifications/push/register should 403 if user does not own setting', async () => {
+    const userId = new UUID('550e8400-e29b-41d4-a716-446655440000');
+    const settingId = new UUID('550e8400-e29b-41d4-a716-446655440002');
+    notificationSettingsService.getUserNotificationSettings.mockResolvedValue([
+      { id: new UUID('550e8400-e29b-41d4-a716-446655440000'), userId },
+    ]);
+    const res = await fastify.inject({
+      method: 'POST',
+      url: '/settings/notifications/push/register',
+      payload: {
+        settingId: settingId.attributes.value,
+        deviceId: 'device-123',
+        platform: 'web',
+      },
+    });
+    expect(res.statusCode).toBe(403);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.message).toContain('Forbidden');
   });
 
   it('DELETE /settings/notifications/push/:deviceId should remove device', async () => {

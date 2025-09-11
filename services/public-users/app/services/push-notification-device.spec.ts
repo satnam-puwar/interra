@@ -12,6 +12,7 @@ describe('PushNotificationDeviceServiceImpl', () => {
   let deviceId: string;
   let platform: string;
   let device: PushNotificationDevice;
+  let setting: any;
 
   beforeEach(() => {
     repo = {
@@ -21,7 +22,13 @@ describe('PushNotificationDeviceServiceImpl', () => {
       deleteById: vi.fn(),
       deleteByDeviceId: vi.fn(),
     };
-    service = new PushNotificationDeviceServiceImpl(repo);
+    setting = {
+      getByUserId: vi.fn(),
+      save: vi.fn(),
+      delete: vi.fn(),
+      getById: vi.fn(),
+    };
+    service = new PushNotificationDeviceServiceImpl(repo, setting);
     userId = new UUID('550e8400-e29b-41d4-a716-446655440000');
     settingId = new UUID('550e8400-e29b-41d4-a716-446655440001');
     deviceId = 'device-abc-123';
@@ -38,15 +45,19 @@ describe('PushNotificationDeviceServiceImpl', () => {
 
   describe('registerDevice', () => {
     it('registers a new device if not already registered', async () => {
+      // Mock notificationSettingsRepository.getById to return a valid setting
+      setting.getById.mockResolvedValueOnce({ id: settingId, userId });
       repo.findByUserAndDeviceId.mockResolvedValueOnce(null);
       repo.save.mockResolvedValueOnce(device);
       const result = await service.registerDevice(userId, settingId, deviceId, platform);
+      expect(setting.getById).toHaveBeenCalledWith(settingId);
       expect(repo.findByUserAndDeviceId).toHaveBeenCalledWith(userId, deviceId);
       expect(repo.save).toHaveBeenCalled();
       expect(result).toBe(device);
     });
 
     it('returns existing device if already registered and enabled', async () => {
+      setting.getById.mockResolvedValueOnce({ id: settingId, userId });
       repo.findByUserAndDeviceId.mockResolvedValueOnce(device);
       const result = await service.registerDevice(userId, settingId, deviceId, platform);
       expect(result).toBe(device);
@@ -54,6 +65,7 @@ describe('PushNotificationDeviceServiceImpl', () => {
     });
 
     it('reactivates device if found but disabled', async () => {
+      setting.getById.mockResolvedValueOnce({ id: settingId, userId });
       const disabledDevice = new PushNotificationDevice({ ...device.attributes, enabled: false });
       repo.findByUserAndDeviceId.mockResolvedValueOnce(disabledDevice);
       repo.save.mockResolvedValueOnce(device);

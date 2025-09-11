@@ -44,8 +44,8 @@ export interface PublicUsersAPIDIContainer {
   policiesService: PoliciesService;
   locationService: LocationService;
 
-  registerUserUseCase: RegisterUserUseCase; // Use case for user registration
-  cacheService: RedisCacheService; // For graceful shutdown
+  registerUserUseCase: RegisterUserUseCase;
+  cacheService: RedisCacheService;
   notificationSettingsService: INotificationSettingsService;
   pushNotificationDeviceService: IPushNotificationDeviceService;
   authorizationService: IAuthorizationService;
@@ -63,9 +63,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
         connectionString: process.env['PG-CONNECTION-STRING'],
       }),
     }),
-    plugins: [
-      new CamelCasePlugin(), // Convert snake_case to camelCase automatically
-    ],
+    plugins: [new CamelCasePlugin()],
   });
 
   // Test database connection
@@ -163,8 +161,10 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
   // Initialize push notification device service
   const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
+  const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
   const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
     pushNotificationDevicesRepo,
+    pushNotificationSettingsRepository,
   );
 
   // Return configured container

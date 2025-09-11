@@ -2,10 +2,14 @@ import type { IPushNotificationDevicesRepository } from '@domain/interfaces/push
 import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
 import { PushNotificationDevice } from '@domain/entities/push-notification-device';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import { ForbiddenError } from '@intterra/errors';
+import { ForbiddenError, NotFoundError } from '@intterra/errors';
+import type { INotificationSettingsRepository } from '@domain/interfaces/notification-settings-repo.interface';
 
 export class PushNotificationDeviceServiceImpl implements IPushNotificationDeviceService {
-  constructor(private readonly repository: IPushNotificationDevicesRepository) {}
+  constructor(
+    private readonly repository: IPushNotificationDevicesRepository,
+    private readonly notificationSettingsRepository?: INotificationSettingsRepository,
+  ) {}
 
   async registerDevice(
     userId: UUID,
@@ -13,7 +17,22 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     deviceId: string,
     platform: string,
   ): Promise<PushNotificationDevice> {
-    // Check if already registered
+    // First verify the notification setting belongs to this user
+
+    if (
+      this.notificationSettingsRepository != null ||
+      this.notificationSettingsRepository != undefined
+    ) {
+      const setting = await this.notificationSettingsRepository.getById(settingId);
+      if (!setting) {
+        throw new NotFoundError('Notification setting not found');
+      }
+
+      if (!setting.userId.equals(userId)) {
+        return Promise.reject(new ForbiddenError('Notification setting does not belong to user'));
+      }
+    }
+
     const existing = await this.repository.findByUserAndDeviceId(userId, deviceId);
     if (existing) {
       // Reactivate if disabled
@@ -29,8 +48,6 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
       }
       return existing;
     }
-
-    // Otherwise, register new
     const device = new PushNotificationDevice({
       userId,
       settingId,
@@ -62,6 +79,10 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
   async disableDevice(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
     const device = await this.repository.findByUserAndDeviceId(userId, deviceId);
     if (!device) return null;
+
+    if (!device.attributes.userId.equals(userId)) {
+      throw new ForbiddenError(`Device ${deviceId} does not belong to user`);
+    }
 
     if (device.attributes.enabled) {
       const updated = new PushNotificationDevice({ ...device.attributes, enabled: false }, device);
