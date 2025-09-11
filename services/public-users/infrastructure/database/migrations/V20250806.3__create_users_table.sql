@@ -17,8 +17,10 @@ CREATE TABLE IF NOT EXISTS "public_users"."users" (
     -- Audit fields
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_login_at TIMESTAMPTZ
-    );
+    last_login_at TIMESTAMPTZ,
+    created_by UUID NOT NULL,
+    updated_by UUID NOT NULL
+);
 
 -- Indexes for performance
 CREATE INDEX idx_users_provider_id ON "public_users"."users"(provider_id);
