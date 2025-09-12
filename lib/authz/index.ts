@@ -4,5 +4,3 @@ export * from './src/build-enforcer';
 export * from './src/build-watcher';
 export * from './src/casbin-authorization-service';
 export * from './src/build-authorization-management-service';
-
-// test
