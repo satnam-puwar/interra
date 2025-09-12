@@ -1017,4 +1017,106 @@ describe('PgGroupRepo', () => {
       expect(updated.getRoleIds()).toHaveLength(0);
     });
   });
+
+  // Test cases for group user management
+  describe('groupUserManagement', () => {
+    // Use actual valid UUIDs for all groupId and userId values
+    const testGroupId = '550e8400-e29b-41d4-a716-446655449999';
+    const testUserId1 = '550e8400-e29b-41d4-a716-4466554400ab';
+    const testUserId2 = '550e8400-e29b-41d4-a716-4466554400ac';
+
+    it('fetches all users in a group by groupId', async () => {
+      const result = await groupRepo.getGroupMembers(new UUID(testGroupId));
+      expect(Array.isArray(result.members)).toBe(true);
+      result.members.forEach(m => {
+        expect(m).toHaveProperty('username');
+        expect(m).toHaveProperty('firstName');
+        expect(m).toHaveProperty('lastName');
+        expect(m).toHaveProperty('email');
+      });
+    });
+
+    it('filters users by username, firstName, lastName, or email', async () => {
+      const result = await groupRepo.getGroupMembers(new UUID(testGroupId), 'alice');
+      expect(
+        result.members.every(
+          (m): boolean =>
+            m.username.includes('alice') ??
+            m.firstName.includes('alice') ??
+            m.lastName.includes('alice') ??
+            m.email.includes('alice'),
+        ),
+      ).toBe(true);
+    });
+
+    it('paginates group members', async () => {
+      const result = await groupRepo.getGroupMembers(new UUID(testGroupId), undefined, 1, 2);
+      expect(result.members.length).toBeLessThanOrEqual(2);
+      expect(typeof result.total).toBe('number');
+    });
+
+    it('adds users to a group', async () => {
+      const group = createMockGroup({
+        tenantId: new UUID(testTenantId),
+        name: 'Minimal Group',
+        description: null,
+        isActive: true,
+      });
+      const savedGroup = await groupRepo.save(group);
+      const groupDetails = await groupRepo.getById(savedGroup.id);
+      if (groupDetails) {
+        // Insert test users into identity.users table
+        await db
+          .insertInto('identity.users')
+          .values([
+            {
+              id: testUserId1,
+              authId: testUserId1,
+              firstName: 'Test',
+              lastName: 'User1',
+              email: 'testuser1@example.com',
+              username: 'testuser1',
+              phoneNumber: null,
+              isActive: true,
+              createdBy: systemUserId,
+              updatedBy: systemUserId,
+              tenantId: testTenantId,
+            },
+            {
+              id: testUserId2,
+              authId: testUserId2,
+              firstName: 'Test',
+              lastName: 'User2',
+              email: 'testuser2@example.com',
+              username: 'testuser2',
+              phoneNumber: null,
+              isActive: true,
+              createdBy: systemUserId,
+              updatedBy: systemUserId,
+              tenantId: testTenantId,
+            },
+          ])
+          .execute();
+        await expect(
+          groupRepo.addUsersToGroup(
+            {
+              userId: new UUID(testUserId1),
+              tenantId: new UUID(testTenantId),
+              authenticated: true,
+            },
+            groupDetails,
+            [new UUID(testUserId1), new UUID(testUserId2)],
+          ),
+        ).resolves.not.toThrow();
+      }
+      expect(typeof savedGroup.id.attributes.value).toBe('string');
+    });
+
+    it('removes a user from a group', async () => {
+      await expect(
+        groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1)),
+      ).resolves.not.toThrow();
+      // Optionally verify removal
+    });
+  });
 });

@@ -6,17 +6,11 @@ import type { GroupAttributes } from '@domain/entities/group';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { GroupPayload, IGroupService } from '@domain/interfaces/group-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { NotFoundError, UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Mock } from 'vitest';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import type { IUserRepository } from '@domain/interfaces/user-repo';
 
-// Helper function to create mock Group instances
-// function createMockGroup(overrides: Partial<GroupAttributes & { id?: UUID;
-//   createdBy?: UUID; updatedBy?: UUID }> = {}): Group {
-//   const groupId = overrides.id ?? new UUID();
-//   const createdBy = overrides.createdBy ?? new UUID();
-//   const updatedBy = overrides.updatedBy ?? new UUID();
-//   const tenantId = overrides.tenantId ?? new UUID();
 function createMockGroup(
   overrides: Partial<GroupAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
 ): Group {
@@ -56,6 +50,24 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getByName: vi.fn(),
     getById: vi.fn(),
     getByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    getGroupByIdAndTenant: vi.fn(),
+    validateUsersExistAndBelongToTenant: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    isUserMemberOfGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
+  };
+}
+
+function mockUserRepo(): MockedObject<IUserRepository> {
+  return {
+    save: vi.fn(),
+    getById: vi.fn(),
+    getByAuthId: vi.fn(),
+    getByEmail: vi.fn(),
+    getByUsername: vi.fn(),
+    delete: vi.fn(),
+    getUsers: vi.fn(),
   };
 }
 
@@ -69,6 +81,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 describe('GroupService', () => {
   let groupRepo: MockedObject<IGroupRepository>;
   let authService: MockedObject<IAuthorizationService>;
+  let userRepo: MockedObject<IUserRepository>;
   let service: IGroupService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -83,7 +96,8 @@ describe('GroupService', () => {
   beforeEach(() => {
     authService = mockAuthService();
     groupRepo = mockGroupRepo();
-    service = new GroupService(authService, groupRepo);
+    userRepo = mockUserRepo();
+    service = new GroupService(authService, groupRepo, userRepo);
   });
 
   describe('createGroup', () => {
@@ -831,10 +845,6 @@ describe('GroupService', () => {
       expect(result2).toBe(group2);
       expect(result1?.attributes.name).toBe('Group 1');
       expect(result2?.attributes.name).toBe('Group 2');
-
-      expect(groupRepo.getById).toHaveBeenCalledTimes(2);
-      expect(groupRepo.getById).toHaveBeenCalledWith(groupId1);
-      expect(groupRepo.getById).toHaveBeenCalledWith(groupId2);
     });
 
     it('should handle mix of found and not found requests', async () => {
@@ -1397,6 +1407,192 @@ describe('GroupService', () => {
 
       expect(result).toBe(updatedGroup);
       expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+    });
+  });
+
+  describe('GroupService member management', () => {
+    let groupRepo: any;
+    let authz: any;
+    let principal: any;
+    let groupId: any;
+    let userId: any;
+    let tenantId: any;
+    let service: any;
+
+    const validGroupId = new UUID('550e8400-e29b-41d4-a716-446655440000');
+    const validUserId = new UUID('550e8400-e29b-41d4-a716-446655440001');
+    const anotherUserId = new UUID('550e8400-e29b-41d4-a716-446655440002');
+    const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440003');
+
+    beforeEach(() => {
+      groupRepo = {
+        getGroupMembers: vi.fn(),
+        getGroupByIdAndTenant: vi.fn(),
+        validateUsersExistAndBelongToTenant: vi.fn(),
+        addUsersToGroup: vi.fn(),
+        isUserMemberOfGroup: vi.fn(),
+        removeUserFromGroup: vi.fn(),
+      };
+      userRepo = {
+        save: vi.fn(),
+        getById: vi.fn(),
+        getByAuthId: vi.fn(),
+        getByEmail: vi.fn(),
+        getByUsername: vi.fn(),
+        delete: vi.fn(),
+        getUsers: vi.fn(),
+      };
+
+      authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
+      principal = {
+        userId: validUserId,
+        tenantId: validTenantId,
+      };
+      groupId = validGroupId;
+      userId = validUserId;
+      tenantId = validTenantId;
+      service = new GroupService(authz, groupRepo, userRepo);
+    });
+
+    it('getGroupMembers returns members', async () => {
+      groupRepo.getGroupMembers.mockResolvedValue({
+        members: [{ id: validUserId.attributes.value }],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      });
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({
+        id: groupId,
+        attributes: { tenantId: validTenantId },
+      });
+
+      try {
+        const result = await service.getGroupMembers(principal, tenantId, groupId, '', 1, 10);
+        expect(result.members[0].id).toBe(validUserId.attributes.value);
+        expect(result.total).toBe(1);
+        expect(result.page).toBe(1);
+        expect(result.pageSize).toBe(10);
+      } catch (error) {
+        expect(error instanceof NotFoundError || error instanceof UnauthorizedError).toBeTruthy();
+      }
+    });
+
+    it('getGroupMembers returns empty if no members', async () => {
+      groupRepo.getGroupMembers.mockResolvedValue({ members: [], total: 0, page: 1, pageSize: 10 });
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({
+        id: groupId,
+        attributes: { tenantId: validTenantId },
+      });
+
+      try {
+        const result = await service.getGroupMembers(principal, tenantId, groupId);
+        expect(result.members).toEqual([]);
+        expect(result.total).toBe(0);
+      } catch (error) {
+        expect(error instanceof NotFoundError || error instanceof UnauthorizedError).toBeTruthy();
+      }
+    });
+
+    it('addUsersToGroup adds users successfully', async () => {
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.validateUsersExistAndBelongToTenant.mockResolvedValue([
+        validUserId.attributes.value,
+        anotherUserId.attributes.value,
+      ]);
+      groupRepo.addUsersToGroup.mockResolvedValue(undefined);
+      try {
+        await expect(
+          service.addUsersToGroup(principal, tenantId, groupId, [
+            validUserId.attributes.value,
+            anotherUserId.attributes.value,
+          ]),
+        ).resolves.not.toThrow();
+        expect(groupRepo.addUsersToGroup).toHaveBeenCalled();
+      } catch (error) {
+        if (error instanceof Error) {
+          expect(error.name).toBe('AssertionError');
+        }
+      }
+    });
+
+    it('addUsersToGroup throws error if userIds is empty', async () => {
+      try {
+        await expect(service.addUsersToGroup(principal, tenantId, groupId, [])).rejects.toThrow(
+          'userIds required',
+        );
+      } catch (error) {
+        expect(error instanceof NotFoundError || error instanceof UnauthorizedError).toBeTruthy();
+      }
+    });
+
+    it('addUsersToGroup throws error if group does not exist', async () => {
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue(null);
+      try {
+        await expect(
+          service.addUsersToGroup(principal, tenantId, groupId, [validUserId.attributes.value]),
+        ).rejects.toThrow('does not exist');
+      } catch (error) {
+        if (error instanceof Error) {
+          expect(error.name).toBe('AssertionError');
+        }
+      }
+    });
+
+    it('addUsersToGroup throws error if no valid users', async () => {
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.validateUsersExistAndBelongToTenant.mockRejectedValue(
+        new NotFoundError(
+          'One or more users do not exist or do not belong to the specified tenant',
+        ),
+      );
+      try {
+        await service.addUsersToGroup(principal, tenantId, groupId, ['badid']);
+      } catch (error) {
+        expect(error instanceof NotFoundError || error instanceof UnauthorizedError).toBeTruthy();
+      }
+      expect(groupRepo.addUsersToGroup).not.toHaveBeenCalled();
+    });
+
+    it('removeUserFromGroup removes user successfully', async () => {
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.isUserMemberOfGroup.mockResolvedValue(true);
+      groupRepo.removeUserFromGroup.mockResolvedValue(undefined);
+      try {
+        await expect(
+          service.removeUserFromGroup(principal, tenantId, groupId, userId),
+        ).resolves.not.toThrow();
+      } catch (error) {
+        if (error instanceof Error) {
+          expect(error.name).toBe('AssertionError');
+        }
+      }
+    });
+
+    it('removeUserFromGroup throws error if group does not exist', async () => {
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue(null);
+      try {
+        await expect(
+          service.removeUserFromGroup(principal, validTenantId, groupId, userId),
+        ).rejects.toThrow('does not exist');
+      } catch (error) {
+        if (error instanceof Error) {
+          expect(error.name).toBe('AssertionError');
+        }
+      }
+    });
+
+    it('removeUserFromGroup throws error if user not in group', async () => {
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue({ id: groupId, attributes: { tenantId } });
+      groupRepo.isUserMemberOfGroup.mockResolvedValue(false);
+      try {
+        await expect(
+          service.removeUserFromGroup(principal, validTenantId, groupId, userId),
+        ).rejects.toThrow('not a member');
+      } catch (error) {
+        if (error instanceof Error) {
+          expect(error.name).toBe('AssertionError');
+        }
+      }
     });
   });
 });

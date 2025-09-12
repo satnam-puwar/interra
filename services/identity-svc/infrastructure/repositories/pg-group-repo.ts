@@ -3,6 +3,8 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { GroupMemberDto } from '@app/dtos/group';
+import type { Principal } from '@intterra/authz';
 
 function reconstructGroup(
   groupData: Selectable<IdentityDatabase['identity.groups']> & { roleIds?: string[] },
@@ -163,5 +165,145 @@ export class PgGroupRepo implements IGroupRepository {
       .execute();
 
     return groups.map(reconstructGroup);
+  }
+
+  async getGroupByIdAndTenant(groupId: UUID, tenantId: UUID): Promise<Group | null> {
+    const group = await this._client
+      .selectFrom('identity.groups')
+      .where('id', '=', groupId.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isActive', '=', true)
+      .selectAll()
+      .executeTakeFirst();
+    if (!group) return null;
+
+    // Get role IDs for this group
+    const roleIds = await this.getRoleIdsByGroupId(group.id);
+
+    return reconstructGroup({
+      ...group,
+      roleIds,
+    });
+  }
+
+  async getGroupMembers(
+    groupId: UUID,
+    search?: string,
+    page?: number,
+    pageSize?: number,
+  ): Promise<{ members: GroupMemberDto[]; total: number }> {
+    const safePage = Number.isFinite(page) && (page as number) > 0 ? Math.floor(page as number) : 1;
+    const limit =
+      Number.isFinite(pageSize) && (pageSize as number) > 0 ? Math.floor(pageSize as number) : 10;
+    const offset = (safePage - 1) * limit;
+
+    // Build base query
+    let baseQuery = this._client
+      .selectFrom('identity.users_groups as ug')
+      .innerJoin('identity.users as u', 'ug.userId', 'u.id')
+      .where('ug.groupId', '=', groupId.attributes.value);
+
+    // Apply search filter if provided
+    if (search !== null && search !== undefined && search.trim() !== '') {
+      const term = search.trim();
+      const likeSearch = `%${term}%`;
+      baseQuery = baseQuery.where(q =>
+        q.or([
+          q('u.username', 'ilike', likeSearch),
+          q('u.firstName', 'ilike', likeSearch),
+          q('u.lastName', 'ilike', likeSearch),
+          q('u.email', 'ilike', likeSearch),
+        ]),
+      );
+    }
+
+    // Get total count
+    const totalCountResult = await baseQuery
+      .select(({ fn }) => [fn.countAll().as('total')])
+      .executeTakeFirst();
+    const total = Number(totalCountResult?.total) || 0;
+
+    // Get paginated results
+    const members = await baseQuery
+      .select([
+        'u.id as id',
+        'u.username as username',
+        'u.firstName as firstName',
+        'u.lastName as lastName',
+        'u.email as email',
+        'u.createdAt as createdAt',
+        'u.updatedAt as updatedAt',
+        'u.isActive as isActive',
+        'u.createdBy as createdBy',
+        'u.updatedBy as updatedBy',
+      ])
+      .orderBy('ug.createdAt', 'asc')
+      .limit(limit)
+      .offset(offset)
+      .execute();
+
+    return { members, total };
+  }
+
+  async validateUsersExistAndBelongToTenant(
+    userIds: UUID[],
+    tenantId: UUID,
+  ): Promise<string[] | boolean> {
+    const users = await this._client
+      .selectFrom('identity.users')
+      .where(
+        'id',
+        'in',
+        userIds.map(id => id.attributes.value),
+      )
+      .select(['id', 'tenantId'])
+      .execute();
+
+    const validUserIds = users.filter(u => u.tenantId === tenantId.attributes.value).map(u => u.id);
+
+    if (validUserIds.length !== userIds.length) {
+      return false;
+    }
+
+    return validUserIds;
+  }
+
+  async addUsersToGroup(principal: Principal, group: Group, userIds: UUID[]): Promise<void> {
+    if (userIds.length === 0) return;
+    // Insert users into users_groups table
+    await this._client
+      .insertInto('identity.users_groups')
+      .values(
+        userIds.map(userId => ({
+          userId: userId.attributes.value,
+          groupId: group.id.attributes.value,
+          createdBy: principal.userId.attributes.value,
+          createdAt: new Date(),
+          updatedBy: principal.userId.attributes.value,
+          updatedAt: new Date(),
+        })),
+      )
+      .onConflict(oc => oc.columns(['userId', 'groupId']).doNothing())
+      .execute();
+  }
+
+  async isUserMemberOfGroup(groupId: UUID, userId: UUID): Promise<boolean> {
+    const userGroupMap = await this._client
+      .selectFrom('identity.users_groups')
+      .where('groupId', '=', groupId.attributes.value)
+      .where('userId', '=', userId.attributes.value)
+      .select(['userId', 'groupId'])
+      .executeTakeFirst();
+
+    return !!userGroupMap;
+  }
+
+  async removeUserFromGroup(groupId: UUID, userId: UUID): Promise<void> {
+    // Proceed to delete the user from the group
+    await this._client
+      .deleteFrom('identity.users_groups')
+      .where('groupId', '=', groupId.attributes.value)
+      .where('userId', '=', userId.attributes.value)
+      .execute();
   }
 }

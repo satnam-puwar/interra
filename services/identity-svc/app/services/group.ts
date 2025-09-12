@@ -6,14 +6,22 @@ import type {
   IGroupService,
 } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  NotFoundError,
+  UnauthorizedError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
+import type { GroupMembersDTO } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
+import type { IUserRepository } from '@domain/interfaces';
 
 export class GroupService implements IGroupService {
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly groupRepo: IGroupRepository,
+    private readonly userRepo: IUserRepository,
   ) {}
 
   async createGroup(payload: GroupPayload, principal: Principal): Promise<Group> {
@@ -138,5 +146,109 @@ export class GroupService implements IGroupService {
     }
 
     return await this.groupRepo.save(group);
+  }
+
+  private async isUserManager(userId: UUID): Promise<boolean> {
+    const userRoles = await this.userRepo.getById(userId);
+    if (!userRoles) return false;
+
+    if (userRoles.roles === undefined || userRoles.roles.length === 0) return false;
+
+    const checkUserManagerRole = userRoles.roles.filter(
+      role => role.attributes.name === 'User Manager',
+    );
+    if (checkUserManagerRole.length === 0) return false;
+
+    return true;
+  }
+
+  async getGroupMembers(
+    principal: Principal,
+    tenantId: UUID,
+    groupId: UUID,
+    search?: string,
+    page = 1,
+    pageSize = 20,
+  ): Promise<GroupMembersDTO> {
+    const isUserManager = await this.isUserManager(principal.userId);
+    if (!isUserManager)
+      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+
+    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
+    if (group === null) {
+      throw new NotFoundError(
+        `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
+      );
+    }
+    const { members, total } = await this.groupRepo.getGroupMembers(
+      groupId,
+      search,
+      page,
+      pageSize,
+    );
+
+    return { members, total, page, pageSize };
+  }
+
+  async addUsersToGroup(
+    principal: Principal,
+    tenantId: UUID,
+    groupId: UUID,
+    userIds: string[],
+  ): Promise<void> {
+    if (userIds.length === 0) throw new BadValueError('userIds required');
+
+    const isUserManager = await this.isUserManager(principal.userId);
+    if (!isUserManager)
+      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+
+    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
+    if (group === null) {
+      throw new NotFoundError(
+        `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
+      );
+    }
+    const userUUIDs = userIds.map(id => new UUID(id));
+
+    const uniqueUserIds = Array.from(new Set(userUUIDs));
+    const validUserIds = await this.groupRepo.validateUsersExistAndBelongToTenant(
+      uniqueUserIds,
+      group.attributes.tenantId,
+    );
+
+    if (typeof validUserIds === 'boolean') {
+      throw new NotFoundError(
+        'One or more users do not exist or do not belong to the specified tenant',
+      );
+    }
+
+    const validUUIDs = validUserIds.map(id => new UUID(id));
+    await this.groupRepo.addUsersToGroup(principal, group, validUUIDs);
+  }
+
+  async removeUserFromGroup(
+    principal: Principal,
+    tenantId: UUID,
+    groupId: UUID,
+    userId: UUID,
+  ): Promise<void> {
+    const isUserManager = await this.isUserManager(principal.userId);
+    if (!isUserManager)
+      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+
+    const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
+    if (group === null) {
+      throw new NotFoundError(
+        `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
+      );
+    }
+
+    const userGroupMap = await this.groupRepo.isUserMemberOfGroup(groupId, userId);
+
+    if (!userGroupMap) {
+      throw new NotFoundError('User is not a member of the group');
+    }
+
+    await this.groupRepo.removeUserFromGroup(groupId, userId);
   }
 }

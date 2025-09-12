@@ -37,6 +37,12 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getById: vi.fn(),
     getByName: vi.fn(),
     getByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    getGroupByIdAndTenant: vi.fn(),
+    validateUsersExistAndBelongToTenant: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    isUserMemberOfGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
 }
 
