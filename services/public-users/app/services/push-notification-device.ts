@@ -18,7 +18,6 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     platform: string,
   ): Promise<PushNotificationDevice> {
     // First verify the notification setting belongs to this user
-
     if (
       this.notificationSettingsRepository != null ||
       this.notificationSettingsRepository != undefined
@@ -29,7 +28,9 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
       }
 
       if (!setting.userId.equals(userId)) {
-        return Promise.reject(new ForbiddenError('Notification setting does not belong to user'));
+        throw new ForbiddenError(
+          'Cannot register device for notification setting owned by another user',
+        );
       }
     }
 
@@ -48,6 +49,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
       }
       return existing;
     }
+
     const device = new PushNotificationDevice({
       userId,
       settingId,
@@ -79,10 +81,6 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
   async disableDevice(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
     const device = await this.repository.findByUserAndDeviceId(userId, deviceId);
     if (!device) return null;
-
-    if (!device.attributes.userId.equals(userId)) {
-      throw new ForbiddenError(`Device ${deviceId} does not belong to user`);
-    }
 
     if (device.attributes.enabled) {
       const updated = new PushNotificationDevice({ ...device.attributes, enabled: false }, device);

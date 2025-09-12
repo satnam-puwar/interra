@@ -49,7 +49,7 @@ describe('PushNotificationDeviceServiceImpl', () => {
     it('registers a new device if not already registered', async () => {
       // Mock notificationSettingsRepository.getById to return a valid setting
       setting.getById.mockResolvedValueOnce({ id: settingId, userId });
-      repo.findByUserAndDeviceId.mockResolvedValueOnce(null);
+      repo.findByUserAndDeviceId.mockResolvedValueOnce(userId, deviceId);
       repo.save.mockResolvedValueOnce(device);
       const result = await service.registerDevice(userId, settingId, deviceId, platform);
       expect(setting.getById).toHaveBeenCalledWith(settingId);

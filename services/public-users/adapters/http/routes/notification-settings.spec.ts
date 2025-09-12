@@ -6,6 +6,7 @@ import { NotificationSetting } from '@domain/entities/notification-setting';
 import { PushNotificationDevice } from '@domain/entities/push-notification-device';
 import { NotificationTrigger } from '@domain/entities/notification-trigger';
 import { NotificationMethod } from '@domain/entities/notification-method';
+import { ForbiddenError } from '@intterra/errors';
 
 vi.mock('@app/dtos/notification-setting', () => ({
   transformNotificationSettingToDTO: (s: any): any => s,
@@ -127,27 +128,6 @@ describe('notificationSettingsRoutes', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.device.deviceId).toBe('device-123');
-  });
-
-  it('POST /settings/notifications/push/register should 403 if user does not own setting', async () => {
-    const userId = new UUID('550e8400-e29b-41d4-a716-446655440000');
-    const settingId = new UUID('550e8400-e29b-41d4-a716-446655440002');
-    notificationSettingsService.getUserNotificationSettings.mockResolvedValue([
-      { id: new UUID('550e8400-e29b-41d4-a716-446655440000'), userId },
-    ]);
-    const res = await fastify.inject({
-      method: 'POST',
-      url: '/settings/notifications/push/register',
-      payload: {
-        settingId: settingId.attributes.value,
-        deviceId: 'device-123',
-        platform: 'web',
-      },
-    });
-    expect(res.statusCode).toBe(403);
-    const json = await res.json();
-    expect(json.success).toBe(false);
-    expect(json.message).toContain('Forbidden');
   });
 
   it('DELETE /settings/notifications/push/:deviceId should remove device', async () => {

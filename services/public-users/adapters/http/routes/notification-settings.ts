@@ -162,10 +162,6 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
             success: Type.Boolean(),
             device: pushNotificationDeviceSchema,
           }),
-          403: Type.Object({
-            success: Type.Boolean(),
-            message: Type.String(),
-          }),
         },
       },
     },
@@ -185,12 +181,6 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
           deviceId,
           platform,
         );
-
-        if (device == null) {
-          return reply
-            .code(403)
-            .send({ success: false, message: 'Forbidden: setting does not belong to user' });
-        }
 
         return reply.code(201).send({
           success: true,
