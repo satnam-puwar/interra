@@ -49,13 +49,22 @@ describe('PushNotificationDeviceServiceImpl', () => {
     it('registers a new device if not already registered', async () => {
       // Mock notificationSettingsRepository.getById to return a valid setting
       setting.getById.mockResolvedValueOnce({ id: settingId, userId });
-      repo.findByUserAndDeviceId.mockResolvedValueOnce(userId, deviceId);
+      repo.findByUserAndDeviceId.mockResolvedValueOnce(null);
       repo.save.mockResolvedValueOnce(device);
       const result = await service.registerDevice(userId, settingId, deviceId, platform);
       expect(setting.getById).toHaveBeenCalledWith(settingId);
       expect(repo.findByUserAndDeviceId).toHaveBeenCalledWith(userId, deviceId);
       expect(repo.save).toHaveBeenCalled();
       expect(result).toBe(device);
+    });
+
+    it('throws ForbiddenError if setting does not belong to user', async () => {
+      // Mock notificationSettingsRepository.getById to return a setting with a different userId
+      const otherUserId = new UUID('550e8400-e29b-41d4-a716-446655440099');
+      setting.getById.mockResolvedValueOnce({ id: settingId, userId: otherUserId });
+      await expect(service.registerDevice(userId, settingId, deviceId, platform)).rejects.toThrow(
+        ForbiddenError,
+      );
     });
 
     it('returns existing device if already registered and enabled', async () => {

@@ -181,6 +181,7 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
           deviceId,
           platform,
         );
+        console.log('Device registered:', device);
 
         return reply.code(201).send({
           success: true,
