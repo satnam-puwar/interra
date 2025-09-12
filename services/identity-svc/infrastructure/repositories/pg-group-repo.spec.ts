@@ -1026,7 +1026,7 @@ describe('PgGroupRepo', () => {
     const testUserId2 = '550e8400-e29b-41d4-a716-4466554400ac';
 
     it('fetches all users in a group by groupId', async () => {
-      const result = await groupRepo.getGroupMembers(testGroupId);
+      const result = await groupRepo.getGroupMembers(new UUID(testGroupId));
       expect(Array.isArray(result.members)).toBe(true);
       result.members.forEach(m => {
         expect(m).toHaveProperty('username');
@@ -1037,7 +1037,7 @@ describe('PgGroupRepo', () => {
     });
 
     it('filters users by username, firstName, lastName, or email', async () => {
-      const result = await groupRepo.getGroupMembers(testGroupId, 'alice');
+      const result = await groupRepo.getGroupMembers(new UUID(testGroupId), 'alice');
       expect(
         result.members.every(
           (m): boolean =>
@@ -1050,7 +1050,7 @@ describe('PgGroupRepo', () => {
     });
 
     it('paginates group members', async () => {
-      const result = await groupRepo.getGroupMembers(testGroupId, undefined, 1, 2);
+      const result = await groupRepo.getGroupMembers(new UUID(testGroupId), undefined, 1, 2);
       expect(result.members.length).toBeLessThanOrEqual(2);
       expect(typeof result.total).toBe('number');
     });
@@ -1105,7 +1105,7 @@ describe('PgGroupRepo', () => {
               authenticated: true,
             },
             groupDetails,
-            [testUserId1, testUserId2],
+            [new UUID(testUserId1), new UUID(testUserId2)],
           ),
         ).resolves.not.toThrow();
       }
@@ -1113,7 +1113,9 @@ describe('PgGroupRepo', () => {
     });
 
     it('removes a user from a group', async () => {
-      await expect(groupRepo.removeUserFromGroup(testGroupId, testUserId1)).resolves.not.toThrow();
+      await expect(
+        groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1)),
+      ).resolves.not.toThrow();
       // Optionally verify removal
     });
   });
