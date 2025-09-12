@@ -6,7 +6,6 @@ import { NotificationSetting } from '@domain/entities/notification-setting';
 import { PushNotificationDevice } from '@domain/entities/push-notification-device';
 import { NotificationTrigger } from '@domain/entities/notification-trigger';
 import { NotificationMethod } from '@domain/entities/notification-method';
-import { ForbiddenError } from '@intterra/errors';
 
 vi.mock('@app/dtos/notification-setting', () => ({
   transformNotificationSettingToDTO: (s: any): any => s,
