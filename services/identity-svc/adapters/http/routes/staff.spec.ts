@@ -13,6 +13,7 @@ import type {
   IRoleService,
   IModuleService,
   IStaffService,
+  IUserMfaService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -101,7 +102,10 @@ function buildFastifyWithUserService(
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
   };
-
+  const mockUserMfaService: MockedObject<IUserMfaService> = {
+    addMfa: vi.fn(),
+    getMfaByUserId: vi.fn(),
+  };
   const diContainer = {
     userService,
     externalUserService: mockExternalUserService,
@@ -113,6 +117,7 @@ function buildFastifyWithUserService(
     roleService: mockRoleService,
     moduleService: moduleService,
     staffService: mockStaffService,
+    userMfaService: mockUserMfaService,
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
     invitationService: {} as any,

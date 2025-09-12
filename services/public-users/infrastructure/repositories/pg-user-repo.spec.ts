@@ -7,6 +7,9 @@ import { PgUserRepo } from './pg-user-repo';
 import { User } from '@domain/entities/user';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
+/**
+ * Build a test user entity.
+ */
 function buildUser(overrides: Partial<Parameters<typeof User.create>[0]> = {}): User {
   const base = {
     providerId: 'local',
@@ -17,6 +20,7 @@ function buildUser(overrides: Partial<Parameters<typeof User.create>[0]> = {}): 
     isActive: true,
     ...overrides,
   } as any;
+
   return User.create(base);
 }
 
