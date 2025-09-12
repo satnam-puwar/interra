@@ -74,7 +74,7 @@ export interface IInvitationRepository {
   getInvitationById(id: UUID): Promise<InvitationData | null>;
   revokeInvitation(id: UUID, revokedBy: UUID): Promise<InvitationData>;
   updateLastUsed(id: UUID): Promise<void>;
-  
+
   createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
   getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null>;
   getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;

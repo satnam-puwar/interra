@@ -48,6 +48,7 @@ import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
 import { StaffService } from '@app/services/staff';
 import { InvitationService } from '@app/services/invitation';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -151,7 +152,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
+  const emailService = new NodemailerEmailService();
+  const invitationService = new InvitationService(
+    invitationRepo,
+    roleRepo,
+    groupRepo,
+    emailService,
+  );
   // Return configured container
   // Provide the initialized services in the DI container.
   return {

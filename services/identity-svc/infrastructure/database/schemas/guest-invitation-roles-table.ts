@@ -1,4 +1,4 @@
-import type { MappingTable } from "./base-mapping-table";
+import type { MappingTable } from './base-mapping-table';
 
 export interface GuestInvitationRolesTable extends MappingTable {
   guestInvitationId: string;

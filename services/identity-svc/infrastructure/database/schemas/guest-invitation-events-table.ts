@@ -5,5 +5,5 @@ export interface GuestInvitationEventsTable extends EntityTable {
   eventType: string;
   occurredAt: Date;
   actorId: string | null;
-  metadata: Record<string, any>;
+  metadata: Record<string, unknown>;
 }

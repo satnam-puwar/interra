@@ -1,5 +1,8 @@
 import { transformUserListToDTO, transformUserToDTO } from '@app/dtos';
-import { transformInvitationToDTO, transformGuestInvitationResponseToDTO } from '@app/dtos/invitation';
+import {
+  transformInvitationToDTO,
+  transformGuestInvitationResponseToDTO,
+} from '@app/dtos/invitation';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
@@ -206,10 +209,12 @@ const guestInvitationItemSchema = Type.Object({
 
 const guestInvitationResponseSchema = Type.Object({
   guestInvitations: Type.Array(guestInvitationItemSchema),
-  invitationUrls: Type.Array(Type.Object({
-    email: Type.String({ format: 'email' }),
-    url: Type.String(),
-  })),
+  invitationUrls: Type.Array(
+    Type.Object({
+      email: Type.String({ format: 'email' }),
+      url: Type.String(),
+    }),
+  ),
 });
 
 //*****************************Routes start from here************ */
@@ -511,7 +516,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     Body: Static<typeof createGuestInvitationSchema>;
     Reply: Static<typeof guestInvitationResponseSchema>;
   }>(
-    '/guest-invitations',
+    '/invitations/guests',
     {
       schema: {
         body: createGuestInvitationSchema,
@@ -541,7 +546,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         ...(payload.groupIds && { groupIds: payload.groupIds.map((id: string) => new UUID(id)) }),
       };
 
-      const guestInvitationResponse = await invitationService.createGuestInvitations(guestInvitationPayload);
+      const guestInvitationResponse =
+        await invitationService.createGuestInvitations(guestInvitationPayload);
 
       const responseDTO = transformGuestInvitationResponseToDTO(guestInvitationResponse);
 

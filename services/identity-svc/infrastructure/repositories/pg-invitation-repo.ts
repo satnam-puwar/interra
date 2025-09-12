@@ -227,7 +227,10 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Fetch and return the complete guest invitation with associations
-      return this.getGuestInvitationById(new UUID(guestInvitationResult.id), trx) as Promise<GuestInvitationData>;
+      return this.getGuestInvitationById(
+        new UUID(guestInvitationResult.id),
+        trx,
+      ) as Promise<GuestInvitationData>;
     });
   }
 

@@ -6,7 +6,10 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgInvitationRepo } from './pg-invitation-repo';
 import { CamelCasePlugin } from 'kysely';
-import type { CreateInvitationData } from '@domain/interfaces/invitation-repo';
+import type {
+  CreateInvitationData,
+  CreateGuestInvitationData,
+} from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 
 const systemUserId = new UUID();
@@ -22,6 +25,24 @@ function createMockInvitationData(
     token: 'test-token-123',
     targetAudience: 'MY_AGENCY_USERS',
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours from now
+    createdBy: systemUserId,
+    updatedBy: systemUserId,
+    roleIds: [],
+    groupIds: [],
+    ...overrides,
+  };
+}
+
+function createMockGuestInvitationData(
+  overrides: Partial<CreateGuestInvitationData> = {},
+): CreateGuestInvitationData {
+  return {
+    tenantId: new UUID(),
+    email: 'guest@example.com',
+    token: 'guest-token-123',
+    linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours from now
+    accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+    purpose: 'Test guest invitation purpose',
     createdBy: systemUserId,
     updatedBy: systemUserId,
     roleIds: [],
@@ -604,6 +625,387 @@ describe('PgInvitationRepo', async () => {
         .executeTakeFirstOrThrow();
 
       expect(result.lastUsedAt).toBeNull();
+    });
+  });
+
+  describe('createGuestInvitation', () => {
+    it('should create guest invitation with minimal data', async () => {
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'minimal@example.com',
+        token: 'minimal-guest-token',
+        purpose: undefined,
+        roleIds: undefined,
+        groupIds: undefined,
+      });
+
+      const result = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      expect(result).toBeDefined();
+      expect(result.id).toBeDefined();
+      expect(result.tenantId).toBe(tenantId.attributes.value);
+      expect(result.email).toBe('minimal@example.com');
+      expect(result.token).toBe('minimal-guest-token');
+      expect(result.purpose).toBeNull();
+      expect(result.linkExpiresAt).toEqual(guestInvitationData.linkExpiresAt);
+      expect(result.accountExpiresAt).toEqual(guestInvitationData.accountExpiresAt);
+      expect(result.acceptedAt).toBeNull();
+      expect(result.acceptedUserId).toBeNull();
+      expect(result.revokedAt).toBeNull();
+      expect(result.revokedBy).toBeNull();
+      expect(result.createdAt).toBeInstanceOf(Date);
+      expect(result.updatedAt).toBeInstanceOf(Date);
+      expect(result.createdBy).toBe(systemUserId.attributes.value);
+      expect(result.updatedBy).toBe(systemUserId.attributes.value);
+      expect(result.isDeleted).toBe(false);
+      expect(result.roleIds).toEqual([]);
+      expect(result.groupIds).toEqual([]);
+    });
+
+    it('should create guest invitation with purpose', async () => {
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'purpose@example.com',
+        token: 'purpose-guest-token',
+        purpose: 'Welcome guest user',
+      });
+
+      const result = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      expect(result.purpose).toBe('Welcome guest user');
+    });
+
+    it('should create guest invitation with roles', async () => {
+      const { roleId1, roleId2 } = await createTestRoles();
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'roles@example.com',
+        token: 'roles-guest-token',
+        roleIds: [new UUID(roleId1), new UUID(roleId2)],
+      });
+
+      const result = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      expect(result.roleIds).toEqual([new UUID(roleId1), new UUID(roleId2)]);
+      expect(result.groupIds).toEqual([]);
+
+      // Verify roles were inserted in the junction table
+      const roleAssociations = await db
+        .selectFrom('identity.guest_invitation_roles')
+        .where('guestInvitationId', '=', result.id)
+        .selectAll()
+        .execute();
+
+      expect(roleAssociations).toHaveLength(2);
+      expect(roleAssociations.map(r => r.roleId)).toEqual(
+        expect.arrayContaining([roleId1, roleId2]),
+      );
+    });
+
+    it('should create guest invitation with groups', async () => {
+      const { groupId1, groupId2 } = await createTestGroups();
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'groups@example.com',
+        token: 'groups-guest-token',
+        groupIds: [new UUID(groupId1), new UUID(groupId2)],
+      });
+
+      const result = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      expect(result.groupIds).toEqual([new UUID(groupId1), new UUID(groupId2)]);
+      expect(result.roleIds).toEqual([]);
+
+      // Verify groups were inserted in the junction table
+      const groupAssociations = await db
+        .selectFrom('identity.guest_invitation_groups')
+        .where('guestInvitationId', '=', result.id)
+        .selectAll()
+        .execute();
+
+      expect(groupAssociations).toHaveLength(2);
+      expect(groupAssociations.map(g => g.groupId)).toEqual(
+        expect.arrayContaining([groupId1, groupId2]),
+      );
+    });
+
+    it('should create guest invitation with both roles and groups', async () => {
+      const { roleId1, roleId2 } = await createTestRoles();
+      const { groupId1, groupId2 } = await createTestGroups();
+
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'full@example.com',
+        token: 'full-guest-token',
+        roleIds: [new UUID(roleId1), new UUID(roleId2)],
+        groupIds: [new UUID(groupId1), new UUID(groupId2)],
+      });
+
+      const result = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      expect(result.roleIds).toEqual([new UUID(roleId1), new UUID(roleId2)]);
+      expect(result.groupIds).toEqual([new UUID(groupId1), new UUID(groupId2)]);
+    });
+
+    it('should handle transaction rollback on error', async () => {
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'error@example.com',
+        token: 'error-guest-token',
+        roleIds: [new UUID('00000000-0000-0000-0000-000000000000')], // This should cause a foreign key error
+      });
+
+      await expect(invitationRepo.createGuestInvitation(guestInvitationData)).rejects.toThrow();
+
+      // Verify no guest invitation was created
+      const guestInvitations = await db
+        .selectFrom('identity.guest_invitations')
+        .where('token', '=', guestInvitationData.token)
+        .selectAll()
+        .execute();
+
+      expect(guestInvitations).toHaveLength(0);
+    });
+  });
+
+  describe('getGuestInvitationByToken', () => {
+    it('should return guest invitation by token', async () => {
+      // Create guest invitation directly in database
+      const guestInvitationId = new UUID().attributes.value;
+      const token = 'test-guest-token-get-by-token';
+
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id: guestInvitationId,
+          tenantId: tenantId.attributes.value,
+          email: 'getbytoken@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test guest purpose',
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.getGuestInvitationByToken(token);
+
+      expect(result).not.toBeNull();
+      expect(result!.id).toBe(guestInvitationId);
+      expect(result!.token).toBe(token);
+      expect(result!.email).toBe('getbytoken@example.com');
+      expect(result!.purpose).toBe('Test guest purpose');
+      expect(result!.isDeleted).toBe(false);
+    });
+
+    it('should return null for non-existent token', async () => {
+      const result = await invitationRepo.getGuestInvitationByToken('non-existent-guest-token');
+      expect(result).toBeNull();
+    });
+
+    it('should return null for deleted guest invitation', async () => {
+      const guestInvitationId = new UUID().attributes.value;
+      const token = 'test-guest-token-deleted';
+
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id: guestInvitationId,
+          tenantId: tenantId.attributes.value,
+          email: 'deleted@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test purpose',
+          isDeleted: true, // Mark as deleted
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.getGuestInvitationByToken(token);
+      expect(result).toBeNull();
+    });
+
+    it('should include role and group associations', async () => {
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      const guestInvitationId = new UUID().attributes.value;
+      const token = 'test-guest-token-with-associations';
+
+      // Create guest invitation
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id: guestInvitationId,
+          tenantId: tenantId.attributes.value,
+          email: 'associations@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test purpose',
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Add role association
+      await db
+        .insertInto('identity.guest_invitation_roles')
+        .values({
+          guestInvitationId: guestInvitationId,
+          roleId: roleId1,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Add group association
+      await db
+        .insertInto('identity.guest_invitation_groups')
+        .values({
+          guestInvitationId: guestInvitationId,
+          groupId: groupId1,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.getGuestInvitationByToken(token);
+
+      expect(result).not.toBeNull();
+      expect(result!.roleIds).toEqual([new UUID(roleId1)]);
+      expect(result!.groupIds).toEqual([new UUID(groupId1)]);
+    });
+  });
+
+  describe('getGuestInvitationById', () => {
+    it('should return guest invitation by id', async () => {
+      const guestInvitationId = new UUID();
+      const token = 'test-guest-token-get-by-id';
+
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id: guestInvitationId.attributes.value,
+          tenantId: tenantId.attributes.value,
+          email: 'getbyid@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test guest purpose by id',
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.getGuestInvitationById(guestInvitationId);
+
+      expect(result).not.toBeNull();
+      expect(result!.id).toBe(guestInvitationId.attributes.value);
+      expect(result!.email).toBe('getbyid@example.com');
+      expect(result!.purpose).toBe('Test guest purpose by id');
+    });
+
+    it('should return null for non-existent id', async () => {
+      const nonExistentId = new UUID();
+      const result = await invitationRepo.getGuestInvitationById(nonExistentId);
+      expect(result).toBeNull();
+    });
+
+    it('should return null for deleted guest invitation', async () => {
+      const guestInvitationId = new UUID();
+
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id: guestInvitationId.attributes.value,
+          tenantId: tenantId.attributes.value,
+          email: 'deletedbyid@example.com',
+          token: 'test-guest-token',
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test purpose',
+          isDeleted: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.getGuestInvitationById(guestInvitationId);
+      expect(result).toBeNull();
+    });
+
+    it('should work within transaction', async () => {
+      const guestInvitationId = new UUID();
+      const token = 'test-guest-token-transaction';
+
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id: guestInvitationId.attributes.value,
+          tenantId: tenantId.attributes.value,
+          email: 'transaction@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test transaction',
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Test with transaction
+      const result = await db.transaction().execute(async trx => {
+        return invitationRepo.getGuestInvitationById(guestInvitationId, trx);
+      });
+
+      expect(result).not.toBeNull();
+      expect(result!.id).toBe(guestInvitationId.attributes.value);
+    });
+  });
+
+  describe('enrichGuestInvitationData', () => {
+    it('should properly enrich guest invitation data with associations', async () => {
+      const { roleId1, roleId2 } = await createTestRoles();
+      const { groupId1, groupId2 } = await createTestGroups();
+
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'enrich@example.com',
+        token: 'enrich-guest-token',
+        roleIds: [new UUID(roleId1), new UUID(roleId2)],
+        groupIds: [new UUID(groupId1), new UUID(groupId2)],
+      });
+
+      const result = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      // Verify enrichment worked correctly
+      expect(result.roleIds).toHaveLength(2);
+      expect(result.groupIds).toHaveLength(2);
+      expect(result.roleIds.map(r => r.attributes.value)).toEqual(
+        expect.arrayContaining([roleId1, roleId2]),
+      );
+      expect(result.groupIds.map(g => g.attributes.value)).toEqual(
+        expect.arrayContaining([groupId1, groupId2]),
+      );
+    });
+
+    it('should handle guest invitation with no associations', async () => {
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'noassoc@example.com',
+        token: 'no-assoc-guest-token',
+        roleIds: [],
+        groupIds: [],
+      });
+
+      const result = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      expect(result.roleIds).toEqual([]);
+      expect(result.groupIds).toEqual([]);
     });
   });
 });

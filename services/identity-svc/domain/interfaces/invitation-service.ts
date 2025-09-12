@@ -50,7 +50,7 @@ export interface CreateGuestInvitationPayload {
   updatedBy: string;
 }
 
-export interface GuestInvitationData {
+export interface GuestInvitation {
   id: string;
   tenantId: string;
   email: string;
@@ -72,7 +72,7 @@ export interface GuestInvitationData {
 }
 
 export interface GuestInvitationResponse {
-  guestInvitations: GuestInvitationData[];
+  guestInvitations: GuestInvitation[];
   invitationUrls: { email: string; url: string }[];
 }
 

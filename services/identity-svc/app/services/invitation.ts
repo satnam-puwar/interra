@@ -11,6 +11,7 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, ConfigurationError } from '@intterra/errors';
 import { randomBytes } from 'crypto';
+import type { IEmailService } from '@domain/interfaces/email-service';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -19,6 +20,7 @@ export class InvitationService implements IInvitationService {
     private readonly invitationRepo: IInvitationRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
+    private readonly emailService: IEmailService,
   ) {
     const baseUrl = process.env['INVITATION-BASE-URL'];
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -128,6 +130,7 @@ export class InvitationService implements IInvitationService {
 
     const guestInvitations = [];
     const invitationUrls = [];
+    const emailPromises = [];
 
     // Create invitation for each email
     for (const email of payload.emails) {
@@ -153,11 +156,51 @@ export class InvitationService implements IInvitationService {
 
       guestInvitations.push(guestInvitation);
       invitationUrls.push({ email, url: invitationUrl });
+
+      // Prepare email sending promise (don't await yet)
+      emailPromises.push(
+        this.sendInvitationEmail(email, invitationUrl, new Date(payload.linkExpiresAt)).catch(
+          (error: unknown) => {
+            console.error(`Failed to send invitation email to ${email}:`, error);
+            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+            return { email, error: errorMessage };
+          },
+        ),
+      );
     }
+
+    // Send all emails concurrently
+    await Promise.allSettled(emailPromises);
 
     return {
       guestInvitations,
       invitationUrls,
     };
+  }
+
+  private async sendInvitationEmail(
+    email: string,
+    link: string,
+    linkExpiresAt: Date,
+  ): Promise<void> {
+    const subject = 'Your Intterra Guest Account Invitation';
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
+        <h2 style="color: #333;">Intterra Guest Account Invitation</h2>
+        <p>You have been invited to access Intterra as a guest user. Please use the following link to complete your registration:</p>
+        <div style="text-align: center; margin: 20px 0;">
+          <a href="${link}" style="display: inline-block; padding: 12px 24px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Accept Invitation</a>
+        </div>
+        <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
+        <p style="color: #007bff; word-break: break-all;">${link}</p>
+        <p style="color: #999; font-size: 12px;">This invitation will expire on ${linkExpiresAt.toLocaleString()}.</p>
+      </div>
+    `;
+
+    await this.emailService.sendEmail({
+      to: email,
+      subject,
+      html: htmlContent,
+    });
   }
 }
