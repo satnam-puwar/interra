@@ -8,7 +8,6 @@ CREATE TABLE "identity"."guest_invitation_groups" (
   PRIMARY KEY (guest_invitation_id, group_id)
 );
 
--- Index for roles to speed up lookups by group
 CREATE INDEX idx_guest_invitation_groups_group ON "identity"."guest_invitation_groups"(group_id);
 
 

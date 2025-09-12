@@ -156,12 +156,20 @@ export const createInvitationSchema = Type.Object({
 });
 
 export const createGuestInvitationSchema = Type.Object({
-  emails: Type.Array(Type.String({ format: 'email' }), { minItems: 1 }),
+  emails: Type.Array(Type.String({ format: 'email' }), {
+    minItems: 1,
+    maxItems: 100,
+    uniqueItems: true,
+  }),
   linkExpiresAt: Type.String({ format: 'date-time' }),
   accountExpiresAt: Type.String({ format: 'date-time' }),
-  purpose: Type.Optional(Type.String()),
-  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  purpose: Type.Optional(Type.String({ maxLength: 512 })),
+  roleIds: Type.Optional(
+    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
+  ),
+  groupIds: Type.Optional(
+    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
+  ),
 });
 
 const invitationResponseSchema = Type.Object({
