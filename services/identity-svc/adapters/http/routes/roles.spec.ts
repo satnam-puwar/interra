@@ -1,4 +1,5 @@
 import type { IRoleService } from '@domain/interfaces/role-service';
+import type { Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
@@ -27,6 +28,21 @@ describe('role routes', () => {
   const fixedTenantId = new UUID();
   const fixedModuleId = new UUID();
 
+  const mockUserPayload: AppTokenPayload = {
+    sessionId: new UUID().attributes.value,
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+    externalAuthUserId: new UUID().attributes.value,
+    iat: Math.floor(Date.now() / 1000),
+    roles: ['administrator'],
+  };
+
+  const principal: Principal = {
+    authenticated: true,
+    userId: fixedUserId,
+    tenantId: fixedTenantId,
+  };
+
   function buildMockRole(overrides: Partial<any> = {}): any {
     return {
       id: { attributes: { value: new UUID().attributes.value } },
@@ -47,6 +63,7 @@ describe('role routes', () => {
   beforeEach(async () => {
     mockRoleService = {
       getRolesByTenantId: vi.fn(),
+      getRoleById: vi.fn(),
     };
 
     tenantPayload = {
@@ -74,12 +91,20 @@ describe('role routes', () => {
       authorizationService: {} as any,
       authorizationManagementService: {} as any,
       moduleService: {} as any,
+      userMfaService: {} as any,
       staffService: {} as any,
       invitationService: {} as any,
     };
 
     fastify = buildFastifyTestServer();
     fastify.decorate('diContainer', di);
+
+    // simulate an authenticated user
+    fastify.addHook('preHandler', async (request, _) => {
+      request.userPayload = mockUserPayload;
+      request.principal = principal;
+    });
+
     fastify.register(roleRoutes, { prefix: '/roles' }); // ensure route prefix for clarity
     await fastify.ready();
   });
@@ -145,6 +170,80 @@ describe('role routes', () => {
       expect(typeof dto.attributes.name).toBe('string');
       expect(typeof dto.attributes.moduleId).toBe('string');
       expect(typeof dto.attributes.isActive).toBe('boolean');
+    });
+  });
+
+  describe('GET /roles/:id', () => {
+    it('returns role by id for tenant', async () => {
+      const role = buildMockRole();
+      mockRoleService.getRoleById.mockResolvedValue(role);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/roles/${role.id.attributes.value}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const dto = JSON.parse(res.body);
+      expect(dto).toHaveProperty('id', role.id.attributes.value);
+      expect(dto).toHaveProperty('attributes');
+      expect(dto.attributes).toMatchObject({
+        name: 'Admin',
+        description: 'Administrator role',
+        moduleId: fixedModuleId.attributes.value,
+        isActive: true,
+      });
+      expect(mockRoleService.getRoleById).toHaveBeenCalledWith(
+        fixedTenantId,
+        expect.any(UUID),
+        principal,
+      );
+      const [[, passedRoleId]] = mockRoleService.getRoleById.mock.calls;
+      expect(passedRoleId.attributes.value).toBe(role.id.attributes.value);
+    });
+
+    it('returns 404 when role not found', async () => {
+      mockRoleService.getRoleById.mockResolvedValue(null);
+
+      const missingId = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/roles/${missingId}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      const body = JSON.parse(res.body);
+      expect(body).toMatchObject({
+        statusCode: 404,
+        error: 'Not Found',
+        message: `Role with id ${missingId} not found`,
+      });
+    });
+
+    it('structure of role DTO matches contract', async () => {
+      const role = buildMockRole();
+      mockRoleService.getRoleById.mockResolvedValue(role);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/roles/${role.id.attributes.value}`,
+      });
+
+      const dto = JSON.parse(res.body);
+      expect(dto).toHaveProperty('id');
+      expect(dto).toHaveProperty('createdAt');
+      expect(dto).toHaveProperty('updatedAt');
+      expect(dto).toHaveProperty('createdBy');
+      expect(dto).toHaveProperty('updatedBy');
+      expect(dto).toHaveProperty('attributes');
+      expect(dto.attributes).toEqual(
+        expect.objectContaining({
+          name: expect.any(String),
+          description: expect.anything(),
+          moduleId: expect.any(String),
+          isActive: expect.any(Boolean),
+        }),
+      );
     });
   });
 });
