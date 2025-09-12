@@ -102,6 +102,9 @@ function buildFastifyWithTenantService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
   const mockEntraUserService: MockedObject<IEntraService> = {
     checkUserExists: vi.fn(),
