@@ -9,17 +9,14 @@ export interface IGroupRepository {
   getById(id: UUID): Promise<Group | null>;
   getByTenantId(tenantId: UUID): Promise<Group[]>;
   getGroupMembers(
-    groupId: string,
+    groupId: UUID,
     search?: string,
     page?: number,
     pageSize?: number,
   ): Promise<{ members: GroupMemberDto[]; total: number }>;
   getGroupByIdAndTenant(groupId: UUID, tenantId: UUID): Promise<Group | null>;
-  addUsersToGroup(principal: Principal, group: Group, userIds: string[]): Promise<void>;
-  validateUsersExistAndBelongToTenant(
-    userIds: string[],
-    tenantId: UUID,
-  ): Promise<string[] | boolean>;
-  isUserMemberOfGroup(groupId: string, userId: string): Promise<boolean>;
-  removeUserFromGroup(groupId: string, userId: string): Promise<void>;
+  addUsersToGroup(principal: Principal, group: Group, userIds: UUID[]): Promise<void>;
+  validateUsersExistAndBelongToTenant(userIds: UUID[], tenantId: UUID): Promise<string[] | boolean>;
+  isUserMemberOfGroup(groupId: UUID, userId: UUID): Promise<boolean>;
+  removeUserFromGroup(groupId: UUID, userId: UUID): Promise<void>;
 }

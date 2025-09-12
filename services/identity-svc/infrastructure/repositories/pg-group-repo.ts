@@ -187,7 +187,7 @@ export class PgGroupRepo implements IGroupRepository {
   }
 
   async getGroupMembers(
-    groupId: string,
+    groupId: UUID,
     search?: string,
     page?: number,
     pageSize?: number,
@@ -201,7 +201,7 @@ export class PgGroupRepo implements IGroupRepository {
     let baseQuery = this._client
       .selectFrom('identity.users_groups as ug')
       .innerJoin('identity.users as u', 'ug.userId', 'u.id')
-      .where('ug.groupId', '=', groupId);
+      .where('ug.groupId', '=', groupId.attributes.value);
 
     // Apply search filter if provided
     if (search !== null && search !== undefined && search.trim() !== '') {
@@ -246,12 +246,16 @@ export class PgGroupRepo implements IGroupRepository {
   }
 
   async validateUsersExistAndBelongToTenant(
-    userIds: string[],
+    userIds: UUID[],
     tenantId: UUID,
   ): Promise<string[] | boolean> {
     const users = await this._client
       .selectFrom('identity.users')
-      .where('id', 'in', userIds)
+      .where(
+        'id',
+        'in',
+        userIds.map(id => id.attributes.value),
+      )
       .select(['id', 'tenantId'])
       .execute();
 
@@ -264,14 +268,14 @@ export class PgGroupRepo implements IGroupRepository {
     return validUserIds;
   }
 
-  async addUsersToGroup(principal: Principal, group: Group, userIds: string[]): Promise<void> {
+  async addUsersToGroup(principal: Principal, group: Group, userIds: UUID[]): Promise<void> {
     if (userIds.length === 0) return;
     // Insert users into users_groups table
     await this._client
       .insertInto('identity.users_groups')
       .values(
         userIds.map(userId => ({
-          userId,
+          userId: userId.attributes.value,
           groupId: group.id.attributes.value,
           createdBy: principal.userId.attributes.value,
           createdAt: new Date(),
@@ -283,23 +287,23 @@ export class PgGroupRepo implements IGroupRepository {
       .execute();
   }
 
-  async isUserMemberOfGroup(groupId: string, userId: string): Promise<boolean> {
+  async isUserMemberOfGroup(groupId: UUID, userId: UUID): Promise<boolean> {
     const userGroupMap = await this._client
       .selectFrom('identity.users_groups')
-      .where('groupId', '=', groupId)
-      .where('userId', '=', userId)
+      .where('groupId', '=', groupId.attributes.value)
+      .where('userId', '=', userId.attributes.value)
       .select(['userId', 'groupId'])
       .executeTakeFirst();
 
     return !!userGroupMap;
   }
 
-  async removeUserFromGroup(groupId: string, userId: string): Promise<void> {
+  async removeUserFromGroup(groupId: UUID, userId: UUID): Promise<void> {
     // Proceed to delete the user from the group
     await this._client
       .deleteFrom('identity.users_groups')
-      .where('groupId', '=', groupId)
-      .where('userId', '=', userId)
+      .where('groupId', '=', groupId.attributes.value)
+      .where('userId', '=', userId.attributes.value)
       .execute();
   }
 }

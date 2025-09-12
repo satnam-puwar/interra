@@ -181,7 +181,7 @@ export class GroupService implements IGroupService {
       );
     }
     const { members, total } = await this.groupRepo.getGroupMembers(
-      groupId.attributes.value,
+      groupId,
       search,
       page,
       pageSize,
@@ -208,7 +208,9 @@ export class GroupService implements IGroupService {
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
       );
     }
-    const uniqueUserIds = Array.from(new Set(userIds));
+    const userUUIDs = userIds.map(id => new UUID(id));
+
+    const uniqueUserIds = Array.from(new Set(userUUIDs));
     const validUserIds = await this.groupRepo.validateUsersExistAndBelongToTenant(
       uniqueUserIds,
       group.attributes.tenantId,
@@ -220,7 +222,8 @@ export class GroupService implements IGroupService {
       );
     }
 
-    await this.groupRepo.addUsersToGroup(principal, group, validUserIds);
+    const validUUIDs = validUserIds.map(id => new UUID(id));
+    await this.groupRepo.addUsersToGroup(principal, group, validUUIDs);
   }
 
   async removeUserFromGroup(
@@ -240,15 +243,12 @@ export class GroupService implements IGroupService {
       );
     }
 
-    const userGroupMap = await this.groupRepo.isUserMemberOfGroup(
-      groupId.attributes.value,
-      userId.attributes.value,
-    );
+    const userGroupMap = await this.groupRepo.isUserMemberOfGroup(groupId, userId);
 
     if (!userGroupMap) {
       throw new NotFoundError('User is not a member of the group');
     }
 
-    await this.groupRepo.removeUserFromGroup(groupId.attributes.value, userId.attributes.value);
+    await this.groupRepo.removeUserFromGroup(groupId, userId);
   }
 }
