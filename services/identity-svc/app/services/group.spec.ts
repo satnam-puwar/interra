@@ -1433,6 +1433,7 @@ describe('GroupService', () => {
         addUsersToGroup: vi.fn(),
         isUserMemberOfGroup: vi.fn(),
         removeUserFromGroup: vi.fn(),
+        getNonGroupMembers: vi.fn(),
       };
       userRepo = {
         save: vi.fn(),
@@ -1598,36 +1599,24 @@ describe('GroupService', () => {
 
     // Test Case 2: Group not found
     it('should throw NotFoundError if the group does not exist', async () => {
-      groupRepo.getGroupMembers.mockResolvedValue({
-        members: [{ id: validUserId.attributes.value }],
-        total: 1,
-        page: 1,
-        pageSize: 10,
-      });
-      groupRepo.getGroupByIdAndTenant.mockResolvedValue({
-        id: new UUID('1d2a2cdb-3701-4e02-b52b-4a00a3a2057a'),
-        attributes: { tenantId: validTenantId },
+      groupRepo.getGroupByIdAndTenant.mockResolvedValue(null);
+      groupRepo.getNonGroupMembers.mockResolvedValue({
+        members: [],
+        total: 0,
       });
 
-      try {
-        const result = await service.getNonGroupMembers(principal, tenantId, groupId, '', 1, 10);
-        console.log('1614', result);
-        expect(result.members[0].id).toBe(validUserId.attributes.value);
-        expect(result.total).toBe(1);
-        expect(result.page).toBe(1);
-        expect(result.pageSize).toBe(10);
-      } catch (error) {
-        expect(error instanceof NotFoundError || error instanceof UnauthorizedError).toBeTruthy();
-      }
+      await expect(
+        service.getNonGroupMembers(principal, tenantId, groupId, '', 1, 10),
+      ).rejects.toThrow(expect.any(Error));
+
+      expect(groupRepo.getNonGroupMembers).not.toHaveBeenCalled();
     });
 
     // Test Case 3: Successful query
     it('should return a list of non-group members and total count on success', async () => {
-      groupRepo.getGroupMembers.mockResolvedValue({
+      groupRepo.getNonGroupMembers.mockResolvedValue({
         members: [{ id: validUserId.attributes.value }],
         total: 1,
-        page: 1,
-        pageSize: 10,
       });
       groupRepo.getGroupByIdAndTenant.mockResolvedValue({
         id: groupId,
