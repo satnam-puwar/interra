@@ -152,7 +152,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Other services
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const groupService = new GroupService(authorizationService, groupRepo);
+  const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);

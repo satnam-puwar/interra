@@ -86,6 +86,9 @@ function buildFastifyWithUserService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
 
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
