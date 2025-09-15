@@ -131,8 +131,6 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
           methodId: emailMethod.id as unknown as string,
           triggerId: userActionTrigger.id as unknown as string,
           enabled: true,
-          createdBy: userId.attributes.value,
-          updatedBy: userId.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow(),
@@ -144,8 +142,6 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
           methodId: pushMethod.id as unknown as string,
           triggerId: userActionTrigger.id as unknown as string,
           enabled: false,
-          createdBy: userId.attributes.value,
-          updatedBy: userId.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow(),
@@ -186,8 +182,6 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         methodId: setting.methodId.attributes.value,
         triggerId: setting.triggerId.attributes.value,
         enabled: setting.enabled,
-        createdBy: setting.userId.attributes.value,
-        updatedBy: setting.userId.attributes.value,
       })
       .onConflict(oc =>
         oc.column('id').doUpdateSet({
