@@ -16,6 +16,7 @@ import staffRoutes from './routes/staff';
 import intterraTenantRoutes from './routes/tenants';
 import termsAndConditionsRoutes from './routes/terms-and-conditions';
 import userRoutes from './routes/users';
+import userMfaRoutes from './routes/user-mfa';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -110,6 +111,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(moduleRoutes, { prefix: '/modules' });
   fastify.register(termsAndConditionsRoutes, { prefix: '/terms-and-conditions' });
 
+  fastify.register(userMfaRoutes, { prefix: '/user' });
   // Ensure the server is fully ready before returning
   await fastify.ready();
 

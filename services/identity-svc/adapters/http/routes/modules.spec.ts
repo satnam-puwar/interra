@@ -8,6 +8,7 @@ import type {
   IOauth2Repository,
   IOauth2Service,
   IRoleService,
+  IUserMfaService,
   IStaffService,
   ITenantService,
   IUserService,
@@ -112,10 +113,17 @@ function buildFastifyWithModuleService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
     getRoleById: vi.fn(),
+  };
+  const mockUserMfa: MockedObject<IUserMfaService> = {
+    addMfa: vi.fn(),
+    getMfaByUserId: vi.fn(),
   };
   const mockEntraRepository: MockedObject<IEntraRepository> = {
     checkUserByEmail: vi.fn(),
@@ -138,6 +146,7 @@ function buildFastifyWithModuleService(
     entraAuthRepo: mockEntraRepository,
     entraUserService: mockEntraUserService,
     staffService: mockStaffService,
+    userMfaService: mockUserMfa,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
     invitationService: {} as any,

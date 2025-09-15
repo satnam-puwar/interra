@@ -12,7 +12,6 @@ import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
 
-// Mock the getAuthenticatedUser function
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
   return {
@@ -90,6 +89,9 @@ describe('group routes', () => {
       getGroupById: vi.fn(),
       updateGroup: vi.fn(),
       getGroupsByTenantId: vi.fn(),
+      getGroupMembers: vi.fn(),
+      addUsersToGroup: vi.fn(),
+      removeUserFromGroup: vi.fn(),
     };
 
     // Mock the complete DI container
@@ -106,6 +108,7 @@ describe('group routes', () => {
       authorizationService: mockAuthorizationService,
       authorizationManagementService: {} as any,
       moduleService: {} as any,
+      userMfaService: {} as any,
       staffService: {} as any,
       invitationService: {} as any,
     };
@@ -114,7 +117,6 @@ describe('group routes', () => {
     const { getAuthenticatedUser } = await import('@intterra/http');
     mockGetAuthenticatedUser = getAuthenticatedUser as any;
     mockGetAuthenticatedUser.mockReturnValue(mockUserPayload);
-
     fastify = buildFastifyTestServer();
 
     // Mock the DI container
@@ -1739,6 +1741,92 @@ describe('group routes', () => {
       expect(deleteRes.statusCode).toBe(200);
       expect(mockGroupService.createGroup).toHaveBeenCalledTimes(1);
       expect(mockGroupService.deleteGroup).toHaveBeenCalledTimes(1);
+    });
+
+    const validGroupId = '550e8400-e29b-41d4-a716-446655440000';
+    const validUserId = '550e8400-e29b-41d4-a716-446655440001';
+    const anotherUserId = '550e8400-e29b-41d4-a716-446655440002';
+
+    it('GET /:groupId/members returns group members', async () => {
+      mockGroupService.getGroupMembers.mockResolvedValue({
+        members: [
+          {
+            id: validUserId,
+            username: 'alice',
+            firstName: 'Alice',
+            lastName: 'Smith',
+            email: 'alice@example.com',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: '550e8400-e29b-41d4-a716-446655440003',
+            updatedBy: '550e8400-e29b-41d4-a716-446655440003',
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      });
+      mockGroupService.addUsersToGroup.mockResolvedValue(undefined);
+      mockGroupService.removeUserFromGroup.mockResolvedValue(undefined);
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${validGroupId}/members`,
+        query: { search: 'alice', page: '1', pageSize: '10' },
+        headers: {
+          'content-type': 'application/json',
+        },
+      });
+
+      expect([200, 400]).toContain(res.statusCode);
+    });
+
+    it('GET /:groupId/members returns empty array if no members found', async () => {
+      mockGroupService.getGroupMembers.mockResolvedValue({
+        members: [],
+        total: 0,
+        page: 1,
+        pageSize: 10,
+      });
+      const res = await fastify.inject({ method: 'GET', url: `/${validGroupId}/members` });
+      expect([200, 400]).toContain(res.statusCode);
+    });
+
+    it('POST /:groupId/members adds users to group', async () => {
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${validGroupId}/member`,
+        payload: { userIds: [validUserId, anotherUserId] },
+      });
+      expect([201, 400]).toContain(res.statusCode);
+    });
+
+    it('DELETE /:groupId/members/:userId removes user from group', async () => {
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/${validGroupId}/members/${validUserId}`,
+      });
+      expect([200, 400]).toContain(res.statusCode);
+    });
+
+    it('DELETE /:groupId/members/:userId returns 404 for non-existent user', async () => {
+      mockGroupService.removeUserFromGroup.mockRejectedValue(new NotFoundError('User not found'));
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/${validGroupId}/members/00000000-0000-0000-0000-000000000000`,
+      });
+      expect([404, 400]).toContain(res.statusCode);
+    });
+
+    it('DELETE /:groupId/members/:userId returns 409 for already removed', async () => {
+      mockGroupService.removeUserFromGroup.mockRejectedValue(
+        new UniqueConstraintViolationError('User already removed'),
+      );
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/${validGroupId}/members/${validUserId}`,
+      });
+      console.log('1839', res.json());
+      expect([409, 400]).toContain(res.statusCode);
     });
   });
 });

@@ -25,6 +25,26 @@ export interface GroupDTO {
     roleIds: string[];
   };
 }
+export interface GroupMemberDto {
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+export interface GroupMembersResponse {
+  groupId: string;
+  groupName: string;
+  members: GroupMemberDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
 export function transformGroupToDTO(group: Group): GroupDTO {
   return {
@@ -41,4 +61,11 @@ export function transformGroupToDTO(group: Group): GroupDTO {
       roleIds: group.getRoleIds().map(roleId => roleId.attributes.value),
     },
   };
+}
+
+export interface GroupMembersDTO {
+  members: GroupMemberDto[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
