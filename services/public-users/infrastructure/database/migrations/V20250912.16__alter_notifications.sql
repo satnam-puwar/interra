@@ -1,6 +1,3 @@
-ALTER TABLE "public_users"."user_notification_settings"
-RENAME COLUMN method TO method_id;
-
 -- 1) Pre-clean orphans so FK creation succeeds
 UPDATE "public_users"."user_notification_settings" s
 SET method_id = NULL
