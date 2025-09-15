@@ -226,6 +226,23 @@ export class PgInvitationRepo implements IInvitationRepository {
           .execute();
       }
 
+      if (guestInvitationResult.id) {
+        await trx
+          .insertInto('identity.guest_invitation_events')
+          .values({
+            guestInvitationId: guestInvitationResult.id,
+            eventType: 'CREATED',
+            occurredAt: new Date(),
+            actorId: data.createdBy.attributes.value,
+            metadata: {
+              email: data.email,
+            },
+            createdBy: data.createdBy.attributes.value,
+            updatedBy: data.updatedBy.attributes.value,
+          })
+          .execute();
+      }
+
       // Fetch and return the complete guest invitation with associations
       return this.getGuestInvitationById(
         new UUID(guestInvitationResult.id),
