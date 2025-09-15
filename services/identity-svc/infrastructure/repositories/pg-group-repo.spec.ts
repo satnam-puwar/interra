@@ -1024,7 +1024,7 @@ describe('PgGroupRepo', () => {
     const testGroupId = '550e8400-e29b-41d4-a716-446655449999';
     const testUserId1 = '550e8400-e29b-41d4-a716-4466554400ab';
     const testUserId2 = '550e8400-e29b-41d4-a716-4466554400ac';
-    const tenantId = '550e8400-e29b-41d4-a716-4466554400yu';
+    const tenantId = '9c860c4c-5fe4-428c-9d99-8a090fe4ac11';
 
     it('fetches all users in a group by groupId', async () => {
       const result = await groupRepo.getGroupMembers(new UUID(testGroupId));
