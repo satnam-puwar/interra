@@ -310,6 +310,7 @@ export class PgGroupRepo implements IGroupRepository {
   async getNonGroupMembers(
     groupId: UUID,
     userId: UUID,
+    tenantId: UUID,
     search?: string,
     page?: number,
     pageSize?: number,
@@ -329,6 +330,7 @@ export class PgGroupRepo implements IGroupRepository {
     let baseQuery = this._client
       .selectFrom('identity.users as u')
       .where('u.id', 'not in', groupMemberIds)
+      .where('u.tenantId', '=', tenantId.attributes.value)
       .where('u.id', '!=', userId.attributes.value); // Excluding the user manager
 
     // Apply search filter if provided

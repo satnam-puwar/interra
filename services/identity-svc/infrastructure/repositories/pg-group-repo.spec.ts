@@ -1024,6 +1024,7 @@ describe('PgGroupRepo', () => {
     const testGroupId = '550e8400-e29b-41d4-a716-446655449999';
     const testUserId1 = '550e8400-e29b-41d4-a716-4466554400ab';
     const testUserId2 = '550e8400-e29b-41d4-a716-4466554400ac';
+    const tenantId = '550e8400-e29b-41d4-a716-4466554400yu';
 
     it('fetches all users in a group by groupId', async () => {
       const result = await groupRepo.getGroupMembers(new UUID(testGroupId));
@@ -1123,6 +1124,7 @@ describe('PgGroupRepo', () => {
       const result = await groupRepo.getNonGroupMembers(
         new UUID(testGroupId),
         new UUID(testUserId1),
+        new UUID(tenantId),
       );
       expect(Array.isArray(result.members)).toBe(true);
       result.members.forEach(m => {
@@ -1137,14 +1139,15 @@ describe('PgGroupRepo', () => {
       const result = await groupRepo.getNonGroupMembers(
         new UUID(testGroupId),
         new UUID(testUserId1),
+        new UUID(tenantId),
         'alice',
       );
       expect(
         result.members.every(
           (m): boolean =>
-            m.username.includes('alice') ??
-            m.firstName.includes('alice') ??
-            m.lastName.includes('alice') ??
+            m.username.includes('alice') ||
+            m.firstName.includes('alice') ||
+            m.lastName.includes('alice') ||
             m.email.includes('alice'),
         ),
       ).toBe(true);
@@ -1154,9 +1157,7 @@ describe('PgGroupRepo', () => {
       const result = await groupRepo.getNonGroupMembers(
         new UUID(testGroupId),
         new UUID(testUserId1),
-        undefined,
-        1,
-        2,
+        new UUID(tenantId),
       );
       expect(result.members.length).toBeLessThanOrEqual(2);
       expect(typeof result.total).toBe('number');

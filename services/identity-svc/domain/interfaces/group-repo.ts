@@ -22,6 +22,7 @@ export interface IGroupRepository {
   getNonGroupMembers(
     groupId: UUID,
     userId: UUID,
+    tenantId: UUID,
     search?: string,
     page?: number,
     pageSize?: number,

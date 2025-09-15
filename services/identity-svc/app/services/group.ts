@@ -273,6 +273,7 @@ export class GroupService implements IGroupService {
     const { members, total } = await this.groupRepo.getNonGroupMembers(
       groupId,
       principal.userId,
+      tenantId,
       search,
       page,
       pageSize,

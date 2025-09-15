@@ -604,7 +604,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new BadValueError(`Invalid group ID: ${groupId}`);
       }
 
-      const { tenantId } = principal;
+      const tenantId =
+        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       if (tenantId === null || tenantId === undefined) {
         throw new BadValueError(`Tenant ID is missing`);
       }
