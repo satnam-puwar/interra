@@ -73,8 +73,6 @@ function makeMockDbRow(overrides: any = {}): any {
     registered_at: '2025-08-21T10:00:00.000Z',
     created_at: '2025-08-21T10:00:00.000Z',
     updated_at: '2025-08-21T10:00:00.000Z',
-    created_by: '550e8400-e29b-41d4-a716-446655440001',
-    updated_by: '550e8400-e29b-41d4-a716-446655440001',
     ...overrides,
   };
 }
@@ -102,7 +100,7 @@ describe('PgPushNotificationDevicesRepository', () => {
     it('throws an error if audit fields are missing', () => {
       const rowMissingAudit = { ...mockRow, createdAt: undefined, created_at: undefined };
       expect(() => reconstructPushNotificationDevice(rowMissingAudit)).toThrow(
-        'Missing audit fields (createdAt, updatedAt, registeredAt, createdBy, updatedBy)',
+        'Missing audit fields (createdAt, updatedAt, registeredAt)',
       );
     });
 
@@ -123,8 +121,6 @@ describe('PgPushNotificationDevicesRepository', () => {
         registeredAt: '2025-08-21T10:00:00.000Z',
         createdAt: '2025-08-21T10:00:00.000Z',
         updatedAt: '2025-08-21T10:00:00.000Z',
-        createdBy: '550e8400-e29b-41d4-a716-446655440001',
-        updatedBy: '550e8400-e29b-41d4-a716-446655440001',
       };
       const result = reconstructPushNotificationDevice(rowCamelCase);
       expect(result.attributes.userId.attributes.value).toBe(rowCamelCase.userId);
@@ -142,8 +138,6 @@ describe('PgPushNotificationDevicesRepository', () => {
         registered_at: '2025-08-21T10:00:00.000Z',
         created_at: '2025-08-21T10:00:00.000Z',
         updated_at: '2025-08-21T10:00:00.000Z',
-        created_by: '550e8400-e29b-41d4-a716-446655440013',
-        updated_by: '550e8400-e29b-41d4-a716-446655440014',
         enabled: false,
       };
 
@@ -172,8 +166,6 @@ describe('PgPushNotificationDevicesRepository', () => {
         registered_at: mockRow.registered_at,
         created_at: mockRow.created_at,
         updated_at: mockRow.updated_at,
-        created_by: mockRow.created_by,
-        updated_by: mockRow.updated_by,
       };
       (mockDb.insertInto().executeTakeFirstOrThrow as any).mockResolvedValueOnce(insertedRow);
 

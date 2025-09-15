@@ -11,9 +11,7 @@ CREATE TABLE IF NOT EXISTS "public_users"."user_notification_settings" (
 
     -- Audit fields (from EntityTable)
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    created_by UUID NOT NULL,
-    updated_by UUID NOT NULL
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Indexes for performance

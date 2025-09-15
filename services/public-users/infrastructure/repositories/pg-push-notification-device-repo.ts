@@ -53,9 +53,7 @@ export function reconstructPushNotificationDevice(
     registeredAtRaw === null ||
     registeredAtRaw === '';
   if (missingAudit) {
-    throw new Error(
-      'Missing audit fields (createdAt, updatedAt, registeredAt, createdBy, updatedBy)',
-    );
+    throw new Error('Missing audit fields (createdAt, updatedAt, registeredAt)');
   }
 
   // Validate date fields

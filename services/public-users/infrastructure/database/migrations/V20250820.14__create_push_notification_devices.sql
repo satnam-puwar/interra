@@ -13,9 +13,7 @@ CREATE TABLE IF NOT EXISTS "public_users"."push_notification_devices" (
 
     -- Audit fields (similar to EntityTable)
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    created_by UUID NOT NULL,
-    updated_by UUID NOT NULL
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Prevent duplicate device registrations
