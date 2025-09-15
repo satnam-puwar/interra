@@ -41,6 +41,7 @@ export const groupMemberAttributes = Type.Object({
   firstName: Type.String(),
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
+  isActive: Type.Boolean(),
 });
 
 export const groupMemberSchema = Type.Object({
@@ -406,6 +407,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             firstName: member.firstName,
             lastName: member.lastName,
             email: member.email,
+            isActive: member.isActive,
           },
         })),
         pagination: {
@@ -635,6 +637,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             firstName: member.firstName,
             lastName: member.lastName,
             email: member.email,
+            isActive: member.isActive,
           },
         })),
         pagination: {

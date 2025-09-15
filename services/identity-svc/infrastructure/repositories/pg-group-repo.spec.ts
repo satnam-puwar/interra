@@ -1118,5 +1118,48 @@ describe('PgGroupRepo', () => {
       ).resolves.not.toThrow();
       // Optionally verify removal
     });
+
+    it('fetches all users not in a group by groupId', async () => {
+      const result = await groupRepo.getNonGroupMembers(
+        new UUID(testGroupId),
+        new UUID(testUserId1),
+      );
+      expect(Array.isArray(result.members)).toBe(true);
+      result.members.forEach(m => {
+        expect(m).toHaveProperty('username');
+        expect(m).toHaveProperty('firstName');
+        expect(m).toHaveProperty('lastName');
+        expect(m).toHaveProperty('email');
+      });
+    });
+
+    it('filters users by username, firstName, lastName, or email', async () => {
+      const result = await groupRepo.getNonGroupMembers(
+        new UUID(testGroupId),
+        new UUID(testUserId1),
+        'alice',
+      );
+      expect(
+        result.members.every(
+          (m): boolean =>
+            m.username.includes('alice') ??
+            m.firstName.includes('alice') ??
+            m.lastName.includes('alice') ??
+            m.email.includes('alice'),
+        ),
+      ).toBe(true);
+    });
+
+    it('paginates group members', async () => {
+      const result = await groupRepo.getNonGroupMembers(
+        new UUID(testGroupId),
+        new UUID(testUserId1),
+        undefined,
+        1,
+        2,
+      );
+      expect(result.members.length).toBeLessThanOrEqual(2);
+      expect(typeof result.total).toBe('number');
+    });
   });
 });

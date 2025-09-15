@@ -155,6 +155,7 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     addUsersToGroup: vi.fn(),
     isUserMemberOfGroup: vi.fn(),
     removeUserFromGroup: vi.fn(),
+    getNonGroupMembers: vi.fn(),
   };
 }
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
