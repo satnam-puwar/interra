@@ -14,6 +14,7 @@ import type {
   IUserService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
+import type { IUserMfaService } from '@domain/interfaces/user-mfa-service';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -111,6 +112,9 @@ function buildFastifyWithTermsService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
 
   const mockRoleService: MockedObject<IRoleService> = {
@@ -153,6 +157,11 @@ function buildFastifyWithTermsService(
     createInvitationLink: vi.fn(),
   };
 
+  const mockUserMfaService: MockedObject<IUserMfaService> = {
+    addMfa: vi.fn(),
+    getMfaByUserId: vi.fn(),
+  };
+
   const diContainer: IdentityServiceDIContainer = {
     userService: mockUserService,
     termsAndConditionsService,
@@ -166,6 +175,7 @@ function buildFastifyWithTermsService(
     authorizationService: mockAuthorizationService,
     authorizationManagementService: mockAuthorizationManagementService,
     moduleService: mockModuleService,
+    userMfaService: mockUserMfaService,
     staffService: mockStaffService,
     invitationService: mockInvitationService,
   };
