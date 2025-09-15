@@ -110,7 +110,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
       .where('id', '=', device.id.attributes.value)
       .executeTakeFirst();
 
-    if (existing != null || existing != undefined) {
+    if (existing != null && existing != undefined) {
       // UPDATE
       const updated = await this.db
         .updateTable('public_users.push_notification_devices')
