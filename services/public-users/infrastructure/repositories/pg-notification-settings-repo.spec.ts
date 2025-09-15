@@ -61,8 +61,6 @@ describe('PgNotificationSettingsRepository', () => {
     enabled: true,
     createdAt: mockDate,
     updatedAt: mockDate,
-    createdBy: mockUuidValue,
-    updatedBy: mockUuidValue,
   };
 
   beforeEach(() => {
@@ -117,8 +115,6 @@ describe('PgNotificationSettingsRepository', () => {
       enabled: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      createdBy: '123e4567-e89b-12d3-a456-426614174004',
-      updatedBy: '123e4567-e89b-12d3-a456-426614174005',
       method: { id: '123e4567-e89b-12d3-a456-426614174002', name: 'email' },
       trigger: { id: '123e4567-e89b-12d3-a456-426614174003', name: 'user_action' },
       devices: [],

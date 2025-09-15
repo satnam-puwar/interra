@@ -16,6 +16,8 @@ interface NotificationSettingData {
   method?: { id: string; name: string } | undefined;
   trigger?: { id: string; name: string } | undefined;
   devices?: PushNotificationDevice[] | undefined;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export function reconstructNotificationSetting(data: NotificationSettingData): NotificationSetting {
@@ -37,8 +39,8 @@ export function reconstructNotificationSetting(data: NotificationSettingData): N
     },
     {
       id: new UUID(data.id),
-      updatedAt: new Date(), // Placeholder, replace with actual value if available
-      createdAt: new Date(), // Placeholder, replace with actual value if available
+      updatedAt: data.updatedAt ?? new Date(),
+      createdAt: data.createdAt ?? new Date(),
     },
   );
 }

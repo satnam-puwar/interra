@@ -7,13 +7,13 @@ CREATE TABLE IF NOT EXISTS "public_users"."notifications" (
     -- Notification details
     title TEXT,
     body TEXT,
-    method TEXT NOT NULL,  -- email, sms, push
+    method_id UUID NOT NULL REFERENCES "public_users"."notification_methods"(id) ON DELETE CASCADE,
     is_read BOOLEAN NOT NULL DEFAULT false,
     read_at TIMESTAMPTZ,
     sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 
     -- Delivery context
-    device_id TEXT,
+    device_id UUID NULL REFERENCES "public_users"."push_notification_devices"(id) ON DELETE SET NULL,
     email TEXT,
     phone_number TEXT
 );
@@ -24,6 +24,3 @@ CREATE INDEX idx_notifications_user_id
 
 CREATE INDEX idx_notifications_is_read 
     ON "public_users"."notifications"(is_read);
-
-CREATE INDEX idx_notifications_method 
-    ON "public_users"."notifications"(method);
