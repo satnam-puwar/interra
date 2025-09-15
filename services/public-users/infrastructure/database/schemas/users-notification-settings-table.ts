@@ -8,5 +8,6 @@ export interface UserNotificationSettingsTable extends EntityTable {
   methodId: string; //uuid [ref: > public_notification_methods.id, not null]
   triggerId: string; // uuid [ref: > public_notification_triggers.id, not null]
   enabled: ColumnType<boolean>; // Indicates whether the setting is active, generated automatically. // [default: true]
-  createdBy: string; // uuid [ref: > public_users.id, not null] 
-  updatedBy: string; // uuid [ref: > public_users.id, not null]}
+  createdBy: string; // uuid [ref: > public_users.id, not null]
+  updatedBy: string; // uuid [ref: > public_users.id, not null]
+}
