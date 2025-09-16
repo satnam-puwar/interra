@@ -7,6 +7,8 @@ import type {
   ExchangeCodeResponse,
   Oauth2CreatePayload,
   Oauth2CreateResponse,
+  ForgetPasswordPayload,
+  ForgetPasswordResponse,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
@@ -274,6 +276,103 @@ export class ExternalAuthRepository implements IOauth2Repository {
     } catch (err) {
       console.error('FusionAuth error:', err);
       throw new UnauthorizedError('Failed to create or send magic link to user');
+    }
+  }
+
+  async sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<ForgetPasswordResponse> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new UnauthorizedError('API key is not configured or is invalid');
+    }
+
+    try {
+      // Step 1: Search user by email
+      const searchRes = await fetch(
+        `${this.config.baseUrl}/api/user?email=${encodeURIComponent(payload.email)}`,
+        {
+          headers: { Authorization: this.config.apiKey },
+        },
+      );
+
+      let userEmail: string | undefined;
+
+      if (searchRes.ok) {
+        const searchData = await searchRes.json();
+        if (typeof searchData.user === 'object' && searchData.user !== null) {
+          userEmail = searchData.user.email;
+        }
+      }
+      // Optionally fetch and update the forgot-password email template to replace ${baseUrl}
+      if (
+        typeof this.config.passwordResetTemplateId === 'string' &&
+        this.config.passwordResetTemplateId.length > 0
+      ) {
+        try {
+          const headers: Record<string, string> = {
+            Authorization: this.config.apiKey,
+          };
+
+          // Fetch the template
+          const tplRes = await fetch(
+            `${this.config.baseUrl}/api/email/template/${this.config.passwordResetTemplateId}`,
+            { headers },
+          );
+          if (!tplRes.ok) {
+            console.warn('Template fetch failed:', tplRes.status);
+          }
+
+          const { emailTemplate } = await tplRes.json();
+
+          let html = emailTemplate.defaultHtmlTemplate ?? emailTemplate.defaultHtml ?? '';
+          let text = emailTemplate.defaultTextTemplate ?? emailTemplate.defaultText ?? '';
+
+          // Replace ${baseUrl} with actual baseUrl
+          html = html.replace(/\$\{baseUrl\}/g, this.config.baseUrl);
+          text = text.replace(/\$\{baseUrl\}/g, this.config.baseUrl);
+
+          // Update template only if changed
+          await fetch(`${this.config.baseUrl}/api/email/template/${emailTemplate.id}`, {
+            method: 'PUT',
+            headers: {
+              ...headers,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              emailTemplate: {
+                ...emailTemplate,
+                defaultHtmlTemplate: html,
+                defaultTextTemplate: text,
+              },
+            }),
+          });
+        } catch (e) {
+          console.warn('Template update skipped:', e);
+        }
+      }
+
+      // Step 2: Only send password reset email if the user exists
+      if (!(typeof userEmail === 'string' && userEmail.length > 0)) {
+        return { message: `No user found for ${payload.email}` };
+      }
+      const reqBody: Record<string, unknown> = { loginId: userEmail };
+
+      const emailRes = await fetch(`${this.config.baseUrl}/api/user/forgot-password`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(reqBody),
+      });
+
+      if (!emailRes.ok) {
+        const errText = await emailRes.text();
+        throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
+      }
+      const message = `Password reset email sent to ${userEmail}`;
+      return { message };
+    } catch (err) {
+      console.error('FusionAuth forgot password error:', err);
+      throw new UnauthorizedError('Failed to send forgot password email');
     }
   }
 }

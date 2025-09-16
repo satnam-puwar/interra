@@ -10,6 +10,8 @@ import type {
   AuthUserData,
   Oauth2CreatePayload,
   Oauth2CreateResponseData,
+  ForgetPasswordPayload,
+  ForgetPasswordResponse,
 } from '@domain/interfaces';
 import { User, type UserAttributes } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -52,6 +54,7 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    sendForgotPasswordUrl: vi.fn(),
   };
 }
 
@@ -629,6 +632,42 @@ describe('ExternalAuthUserService', () => {
         expect(result.authUrl).toBe(mockResponse.authUrl);
         expect(oauth2Repo.getAuthUrl).toHaveBeenLastCalledWith(state);
       }
+    });
+  });
+
+  describe('sendForgotPasswordLink', () => {
+    it('delegates to repository and returns message', async () => {
+      const payload: ForgetPasswordPayload = { email: 'user@example.com' };
+      const repoResponse: ForgetPasswordResponse = {
+        message: 'Password reset email sent to user@example.com',
+      };
+
+      oauth2Repo.sendForgotPasswordUrl.mockResolvedValue(repoResponse);
+
+      const result = await service.sendForgotPasswordLink(payload);
+
+      expect(result).toEqual(repoResponse);
+      expect(oauth2Repo.sendForgotPasswordUrl).toHaveBeenCalledWith(payload);
+    });
+
+    it('returns repository response when user not found', async () => {
+      const payload: ForgetPasswordPayload = { email: 'nouser@example.com' };
+      const repoResponse: ForgetPasswordResponse = {
+        message: 'No user found for nouser@example.com',
+      };
+
+      oauth2Repo.sendForgotPasswordUrl.mockResolvedValue(repoResponse);
+
+      const result = await service.sendForgotPasswordLink(payload);
+      expect(result).toEqual(repoResponse);
+    });
+
+    it('propagates errors from repository', async () => {
+      const payload: ForgetPasswordPayload = { email: 'err@example.com' };
+      const error = new Error('send failed');
+      oauth2Repo.sendForgotPasswordUrl.mockRejectedValue(error);
+
+      await expect(service.sendForgotPasswordLink(payload)).rejects.toThrow(error);
     });
   });
 

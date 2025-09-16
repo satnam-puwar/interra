@@ -7,6 +7,8 @@ import type {
   ExchangeCodeResponseData,
   Oauth2CreatePayload,
   Oauth2CreateResponse,
+  ForgetPasswordPayload,
+  ForgetPasswordResponse,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
@@ -89,5 +91,9 @@ export class ExternalAuthUserService implements IOauth2Service {
   // Generate app token (JWT)
   private generateAppToken(payload: AppTokenPayloadDTO): string {
     return jwt.sign(payload, this.jwtSecret, { expiresIn: '8h' });
+  }
+
+  async sendForgotPasswordLink(payload: ForgetPasswordPayload): Promise<ForgetPasswordResponse> {
+    return await this.authRepo.sendForgotPasswordUrl(payload);
   }
 }

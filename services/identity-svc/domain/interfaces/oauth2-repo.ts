@@ -50,6 +50,13 @@ export interface Oauth2CreateResponseData {
   authId: string;
   email: string;
 }
+export interface ForgetPasswordPayload {
+  email: string;
+}
+export interface ForgetPasswordResponse {
+  message: string;
+  url?: string;
+}
 
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
@@ -59,4 +66,5 @@ export interface IOauth2Repository {
   updateAuthExternalUserEmail(authId: UUID, email: string): Promise<void>;
   deleteAuthExternalUser(authId: UUID): Promise<void>;
   createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
+  sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<ForgetPasswordResponse>;
 }

@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
 import { UnauthorizedError } from '@intterra/errors';
-import type { Oauth2CreatePayload, Oauth2Data } from '@domain/interfaces';
+import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 const mockFetch = vi.fn();
@@ -35,6 +35,9 @@ describe('ExternalAuthRepository', () => {
       clientSecret: 'test-client-secret',
       redirectUri: 'http://localhost:3000/callback',
       apiKey: 'test-api-key',
+      // new config values used by createAuthExternalStaff and sendForgotPasswordUrl
+      magicLoginTemplateId: 'tmpl-123',
+      passwordResetTemplateId: 'pr-tpl-123',
     };
     mockGetConfig.mockReturnValue(mockConfig);
     repository = new ExternalAuthRepository();
@@ -638,6 +641,104 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
         'Failed to delete external auth user',
+      );
+    });
+  });
+  describe('sendForgotPasswordUrl', () => {
+    const payload: ForgetPasswordPayload = { email: 'staff@example.com' };
+
+    it('sends forgot password email when user exists and updates template', async () => {
+      // 1) search
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ user: { email: 'staff@example.com' } }),
+      } as unknown as Response);
+      // 2) get template
+      const template = {
+        emailTemplate: {
+          id: mockConfig.passwordResetTemplateId,
+          defaultHtmlTemplate: '<a href="${baseUrl}/reset">reset</a>',
+          defaultTextTemplate: 'go ${baseUrl}',
+        },
+      };
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue(template),
+      } as any);
+      // 3) update template
+      mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
+      // 4) send forgot password email
+      mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
+
+      const res = await repository.sendForgotPasswordUrl(payload);
+
+      expect(res).toEqual({ message: 'Password reset email sent to staff@example.com' });
+      // verify last call is forgot-password endpoint
+      const lastCall = mockFetch.mock.calls.at(-1)!;
+      expect(lastCall[0]).toBe('https://test-auth.example.com/api/user/forgot-password');
+      expect(lastCall[1]).toEqual(
+        expect.objectContaining({
+          method: 'POST',
+          headers: {
+            Authorization: 'test-api-key',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ loginId: 'staff@example.com' }),
+        }),
+      );
+    });
+
+    it('skips template update gracefully if it fails and still sends email', async () => {
+      // ensure template update is attempted
+      mockConfig.passwordResetTemplateId = 'pr-tpl-123';
+
+      // search -> user exists
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ user: { email: 'staff@example.com' } }),
+      } as unknown as Response);
+      // template GET -> reject to trigger catch
+      mockFetch.mockRejectedValueOnce(new Error('template fetch failed'));
+      // forgot-password -> ok
+      mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
+
+      const res = await repository.sendForgotPasswordUrl(payload);
+      expect(res).toEqual({ message: 'Password reset email sent to staff@example.com' });
+      // calls: search, template GET (rejected), forgot-password
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('returns message when no user found and does not call forgot-password', async () => {
+      // disable template update path for this test
+      mockConfig.passwordResetTemplateId = '';
+
+      // search -> no user
+      mockFetch.mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+
+      const res = await repository.sendForgotPasswordUrl(payload);
+      expect(res).toEqual({ message: 'No user found for staff@example.com' });
+      // only one call (search)
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws UnauthorizedError when forgot-password endpoint fails', async () => {
+      // search
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ user: { email: 'staff@example.com' } }),
+      } as unknown as Response);
+      // skip template update by disabling id to simplify sequencing
+      mockConfig.passwordResetTemplateId = '';
+      // forgot-password -> fails
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        text: vi.fn().mockResolvedValue('bad'),
+      } as unknown as Response);
+
+      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(
+        'Failed to send forgot password email',
       );
     });
   });

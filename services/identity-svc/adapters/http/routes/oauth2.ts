@@ -13,6 +13,23 @@ const authUrlSchemaResponse = Type.Object({
   authUrl: Type.String(),
 });
 
+export const forgotPasswordSchema = Type.Object({
+  email: Type.String({ format: 'email' }),
+});
+
+export const forgotPasswordResponseSchema = Type.Object({
+  message: Type.String(),
+  url: Type.Optional(Type.String()),
+});
+
+import type { Static } from '@sinclair/typebox';
+
+export const errorResponseSchemas = {
+  400: Type.Object({ error: Type.String() }),
+  401: Type.Object({ error: Type.String() }),
+  403: Type.Object({ error: Type.String() }),
+};
+
 const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { externalUserService } = fastify.diContainer;
 
@@ -78,6 +95,33 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const redirectUrl = new URL('callback', result.appUrl);
       redirectUrl.searchParams.set('token', encodeURIComponent(result.accessToken));
       reply.redirect(redirectUrl.toString());
+    },
+  );
+
+  // Forgot password endpoint
+  fastify.post<{
+    Body: Static<typeof forgotPasswordSchema>;
+    Reply: Static<typeof forgotPasswordResponseSchema>;
+  }>(
+    '/forgot-password',
+    {
+      config: {
+        auth: allowAnonymous,
+      },
+      schema: {
+        body: forgotPasswordSchema,
+        response: {
+          200: forgotPasswordResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { email } = req.body;
+      const result = await externalUserService.sendForgotPasswordLink({ email });
+      return reply.status(200).send(result);
     },
   );
 };
