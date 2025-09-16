@@ -8,6 +8,7 @@ const mockRedisClient = {
   get: vi.fn(),
   set: vi.fn().mockResolvedValue('OK'),
   del: vi.fn().mockResolvedValue(1),
+  getDel: vi.fn(),
   ping: vi.fn().mockResolvedValue('PONG'),
   on: vi.fn().mockReturnValue(undefined),
   isOpen: false,
@@ -266,6 +267,56 @@ describe('RedisCacheService', () => {
 
       await expect(service.del(key)).rejects.toThrow('Failed to delete key test-key from Redis');
       expect(consoleSpy).toHaveBeenCalledWith('Redis DEL error:', expect.any(Error));
+
+      consoleSpy.mockRestore();
+    });
+  });
+
+  describe('getdel', () => {
+    it('should atomically get and delete value from Redis', async () => {
+      const key = 'test-key';
+      const value = 'test-value';
+      mockClient.isOpen = true;
+      mockClient.getDel.mockResolvedValue(value);
+
+      const result = await service.getdel(key);
+
+      expect(mockClient.getDel).toHaveBeenCalledWith(key);
+      expect(result).toBe(value);
+    });
+
+    it('should return null when key does not exist', async () => {
+      const key = 'non-existent-key';
+      mockClient.isOpen = true;
+      mockClient.getDel.mockResolvedValue(null);
+
+      const result = await service.getdel(key);
+
+      expect(result).toBeNull();
+    });
+
+    it('should ensure connection before getdel operation', async () => {
+      const key = 'test-key';
+      mockClient.isOpen = false;
+      mockClient.getDel.mockResolvedValue('value');
+
+      await service.getdel(key);
+
+      expect(mockClient.connect).toHaveBeenCalledTimes(1);
+      expect(mockClient.getDel).toHaveBeenCalledWith(key);
+    });
+
+    it('should throw error when Redis GETDEL operation fails', async () => {
+      const key = 'test-key';
+      mockClient.isOpen = true;
+      mockClient.getDel.mockRejectedValue(new Error('Redis GETDEL failed'));
+
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+        // Mock implementation to suppress console output
+      });
+
+      await expect(service.getdel(key)).rejects.toThrow('Failed to get and delete key test-key from Redis');
+      expect(consoleSpy).toHaveBeenCalledWith('Redis GETDEL error:', expect.any(Error));
 
       consoleSpy.mockRestore();
     });

@@ -9,6 +9,7 @@ describe('RedisTokenStore', () => {
     get: MockedFunction<CacheService['get']>;
     set: MockedFunction<CacheService['set']>;
     del: MockedFunction<CacheService['del']>;
+    getdel: MockedFunction<CacheService['getdel']>;
     disconnect: MockedFunction<CacheService['disconnect']>;
   };
 
@@ -18,6 +19,7 @@ describe('RedisTokenStore', () => {
       get: vi.fn(),
       set: vi.fn(),
       del: vi.fn(),
+      getdel: vi.fn(),
       disconnect: vi.fn(),
     };
 
@@ -121,6 +123,46 @@ describe('RedisTokenStore', () => {
       const key = RedisTokenStore.buildRefreshTokenKey(token);
       expect(mockCacheService.get).toHaveBeenCalledWith(key);
       expect(result).toBeNull();
+    });
+  });
+
+  describe('consumeRefreshToken', () => {
+    it('should atomically retrieve and delete refresh token', async () => {
+      const token = 'refresh-token-123';
+      const userId = 'user-id-456';
+      mockCacheService.getdel.mockResolvedValue(userId);
+
+      const result = await tokenStore.consumeRefreshToken(token);
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.getdel).toHaveBeenCalledWith(key);
+      expect(result).toBe(userId);
+    });
+
+    it('should return null for non-existent refresh token', async () => {
+      const token = 'non-existent-token';
+      mockCacheService.getdel.mockResolvedValue(null);
+
+      const result = await tokenStore.consumeRefreshToken(token);
+      const key = RedisTokenStore.buildRefreshTokenKey(token);
+      expect(mockCacheService.getdel).toHaveBeenCalledWith(key);
+      expect(result).toBeNull();
+    });
+
+    it('should ensure single-use behavior (token consumed once)', async () => {
+      const token = 'single-use-token';
+      const userId = 'user-id-123';
+      
+      // First call returns the userId (token exists)
+      mockCacheService.getdel.mockResolvedValueOnce(userId);
+      // Second call returns null (token was deleted by first call)
+      mockCacheService.getdel.mockResolvedValueOnce(null);
+
+      const firstResult = await tokenStore.consumeRefreshToken(token);
+      const secondResult = await tokenStore.consumeRefreshToken(token);
+
+      expect(firstResult).toBe(userId);
+      expect(secondResult).toBeNull();
+      expect(mockCacheService.getdel).toHaveBeenCalledTimes(2);
     });
   });
 

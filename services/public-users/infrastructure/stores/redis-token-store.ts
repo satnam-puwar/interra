@@ -25,6 +25,10 @@ export class RedisTokenStore implements TokenStore {
     return await this.cacheService.get(RedisTokenStore.buildRefreshTokenKey(token));
   }
 
+  async consumeRefreshToken(token: string): Promise<string | null> {
+    return await this.cacheService.getdel(RedisTokenStore.buildRefreshTokenKey(token));
+  }
+
   async revokeRefreshToken(token: string): Promise<void> {
     await this.cacheService.del(RedisTokenStore.buildRefreshTokenKey(token));
   }

@@ -98,7 +98,8 @@ export interface IUserService {
 
   /**
    * Refreshes an access token using a valid refresh token.
-   * Generates new access and refresh tokens, and revokes the old refresh token.
+   * Single-use, atomic rotation required: consumes refresh token atomically,
+   * generates new access and refresh tokens, preventing replay attacks.
    * @param refreshToken - The refresh token to exchange for new tokens.
    * @returns New access and refresh tokens.
    */

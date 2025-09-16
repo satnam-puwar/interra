@@ -118,6 +118,21 @@ export class RedisCacheService implements CacheService {
     }
   }
 
+  async getdel(key: string): Promise<string | null> {
+    try {
+      await this.ensureConnection();
+      
+      const value = await this.client.get(key);
+      if (value !== null) {
+        await this.client.del(key);
+      }
+      return value;
+    } catch (error) {
+      console.error('Redis GETDEL error:', error);
+      throw new CacheError(`Failed to get and delete key ${key} from Redis`);
+    }
+  }
+
   async disconnect(): Promise<void> {
     try {
       if (this.client.isOpen) {

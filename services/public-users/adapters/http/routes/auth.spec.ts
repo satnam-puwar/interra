@@ -1,5 +1,6 @@
 import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { UnauthorizedError } from '@intterra/errors';
 import authRoutes from './auth';
 import { buildFastifyWithMockDI } from '../tests/server-factory';
 import { createMockUser } from '../../../tests/mocks/user-mock';
@@ -418,7 +419,7 @@ describe('auth routes', () => {
     it('should return 401 for invalid refresh token', async () => {
       // Arrange
       const invalidRefreshToken = 'invalid-refresh-token';
-      mockUserService.refreshAccessToken.mockRejectedValue(new Error('Invalid refresh token'));
+      mockUserService.refreshAccessToken.mockRejectedValue(new UnauthorizedError('Invalid refresh token'));
 
       // Act
       const response = await fastify.inject({
@@ -428,7 +429,7 @@ describe('auth routes', () => {
       });
 
       // Assert
-      expect(response.statusCode).toBe(500); // Global error handler will catch the error
+      expect(response.statusCode).toBe(401); // Error handler maps UnauthorizedError to 401
       expect(mockUserService.refreshAccessToken).toHaveBeenCalledWith(invalidRefreshToken);
     });
 
