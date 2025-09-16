@@ -1,6 +1,3 @@
-import type { Generated } from 'kysely';
-import type { EntityTable } from './base-entity-table';
-
 export type NotificationSeverity = 'HIGH' | 'MEDIUM' | 'LOW';
 
 export interface NotificationCategory {
