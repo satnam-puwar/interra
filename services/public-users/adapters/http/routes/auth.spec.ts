@@ -419,7 +419,9 @@ describe('auth routes', () => {
     it('should return 401 for invalid refresh token', async () => {
       // Arrange
       const invalidRefreshToken = 'invalid-refresh-token';
-      mockUserService.refreshAccessToken.mockRejectedValue(new UnauthorizedError('Invalid refresh token'));
+      mockUserService.refreshAccessToken.mockRejectedValue(
+        new UnauthorizedError('Invalid refresh token'),
+      );
 
       // Act
       const response = await fastify.inject({

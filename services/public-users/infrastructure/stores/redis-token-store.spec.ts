@@ -151,7 +151,7 @@ describe('RedisTokenStore', () => {
     it('should ensure single-use behavior (token consumed once)', async () => {
       const token = 'single-use-token';
       const userId = 'user-id-123';
-      
+
       // First call returns the userId (token exists)
       mockCacheService.getdel.mockResolvedValueOnce(userId);
       // Second call returns null (token was deleted by first call)

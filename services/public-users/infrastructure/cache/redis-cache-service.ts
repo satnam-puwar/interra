@@ -121,7 +121,7 @@ export class RedisCacheService implements CacheService {
   async getdel(key: string): Promise<string | null> {
     try {
       await this.ensureConnection();
-      
+
       const value = await this.client.get(key);
       if (value !== null) {
         await this.client.del(key);
