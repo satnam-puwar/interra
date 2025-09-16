@@ -138,6 +138,7 @@ function buildFastifyWithModuleService(
     staffService: mockStaffService,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
+    passwordPolicy: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

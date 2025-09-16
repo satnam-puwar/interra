@@ -76,7 +76,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
     '/',
     {
       schema: {
-        summary: 'Get Password Policy',
+        summary: 'View Password Policy as per Tenant',
         description: 'Get Password Policy by Tenant Id (Tenant id managed internally)',
         tags: ['Password Policy'],
         security: [{ bearerAuth: [] }],
