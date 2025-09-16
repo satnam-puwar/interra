@@ -22,8 +22,6 @@ export function reconstructPushNotificationDevice(
   const registeredAtRaw = data.registeredAt ?? data.registered_at;
   const createdAtRaw = data.createdAt ?? data.created_at;
   const updatedAtRaw = data.updatedAt ?? data.updated_at;
-  const createdByRaw = data.createdBy ?? data.created_by;
-  const updatedByRaw = data.updatedBy ?? data.updated_by;
 
   // Explicitly check for null, undefined, or empty string for required fields
   const missingRequired =
@@ -53,17 +51,9 @@ export function reconstructPushNotificationDevice(
     updatedAtRaw === '' ||
     registeredAtRaw === undefined ||
     registeredAtRaw === null ||
-    registeredAtRaw === '' ||
-    createdByRaw === undefined ||
-    createdByRaw === null ||
-    createdByRaw === '' ||
-    updatedByRaw === undefined ||
-    updatedByRaw === null ||
-    updatedByRaw === '';
+    registeredAtRaw === '';
   if (missingAudit) {
-    throw new Error(
-      'Missing audit fields (createdAt, updatedAt, registeredAt, createdBy, updatedBy)',
-    );
+    throw new Error('Missing audit fields (createdAt, updatedAt, registeredAt)');
   }
 
   // Validate date fields
@@ -110,7 +100,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
       .where('id', '=', device.id.attributes.value)
       .executeTakeFirst();
 
-    if (existing != null || existing != undefined) {
+    if (existing !== null && existing !== undefined) {
       // UPDATE
       const updated = await this.db
         .updateTable('public_users.push_notification_devices')

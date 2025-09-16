@@ -19,7 +19,7 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
   ): Promise<PushNotificationDevice> {
     // First verify the notification setting belongs to this user
     if (
-      this.notificationSettingsRepository != null ||
+      this.notificationSettingsRepository != null &&
       this.notificationSettingsRepository != undefined
     ) {
       const setting = await this.notificationSettingsRepository.getById(settingId);

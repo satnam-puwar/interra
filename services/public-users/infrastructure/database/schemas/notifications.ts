@@ -6,7 +6,7 @@ export interface NotificationsTable {
   userId: string; // uuid [ref: > public_users.id, not null]
   title: string | null; // text - notification title
   body: string | null; // text - notification body
-  method: string; // text [note: 'email, sms, push']
+  methodId: string; // text [note: 'email, sms, push']
   isRead: Generated<boolean>; // boolean [default: false]
   readAt: Date | null; // timestamp when read
   sentAt: Generated<Date>; // timestamp [default: now()]
