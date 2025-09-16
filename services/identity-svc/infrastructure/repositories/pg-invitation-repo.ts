@@ -6,6 +6,8 @@ import type {
   InvitationData,
   CreateGuestInvitationData,
   GuestInvitationData,
+  GuestInvitationRepoQuery,
+  GuestInvitationRepoResult,
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -286,24 +288,147 @@ export class PgInvitationRepo implements IInvitationRepository {
     return this.enrichGuestInvitationData(guestInvitation, client);
   }
 
+  async getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult> {
+    let baseQuery = this._client
+      .selectFrom('identity.guest_invitations')
+      .where('tenantId', '=', query.tenantId)
+      .where('isDeleted', '=', false);
+
+    // Apply filters
+    if (query.filters) {
+      if (query.filters.email) {
+        baseQuery = baseQuery.where('email', 'ilike', `%${query.filters.email}%`);
+      }
+
+      if (query.filters.status) {
+        baseQuery = baseQuery.where((eb) => {
+          const conditions = [];
+          
+          for (const status of query.filters!.status!) {
+            switch (status) {
+              case 'accepted':
+                conditions.push(eb('acceptedAt', 'is not', null));
+                break;
+              case 'revoked':
+                conditions.push(eb('revokedAt', 'is not', null));
+                break;
+              case 'expired':
+                conditions.push(
+                  eb.and([
+                    eb('linkExpiresAt', '<', new Date()),
+                    eb('acceptedAt', 'is', null),
+                    eb('revokedAt', 'is', null)
+                  ])
+                );
+                break;
+              case 'pending':
+                conditions.push(
+                  eb.and([
+                    eb('acceptedAt', 'is', null),
+                    eb('revokedAt', 'is', null),
+                    eb('linkExpiresAt', '>=', new Date())
+                  ])
+                );
+                break;
+            }
+          }
+          
+          return conditions.length > 0 ? eb.or(conditions) : eb('id', 'is not', null);
+        });
+      }
+
+      if (query.filters.roleIds && query.filters.roleIds.length > 0) {
+        baseQuery = baseQuery.where((eb) =>
+          eb.exists(
+            eb.selectFrom('identity.guest_invitation_roles')
+              .select('guestInvitationId')
+              .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
+              .where('roleId', 'in', query.filters!.roleIds!)
+          )
+        );
+      }
+
+      if (query.filters.groupIds && query.filters.groupIds.length > 0) {
+        baseQuery = baseQuery.where((eb) =>
+          eb.exists(
+            eb.selectFrom('identity.guest_invitation_groups')
+              .select('guestInvitationId')
+              .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
+              .where('groupId', 'in', query.filters!.groupIds!)
+          )
+        );
+      }
+    }
+
+    // Apply search
+    if (query.search) {
+      baseQuery = baseQuery.where((eb) =>
+        eb.or([
+          eb('email', 'ilike', `%${query.search}%`),
+          eb('purpose', 'ilike', `%${query.search}%`),
+        ])
+      );
+    }
+
+    // Get total count
+    const totalQuery = baseQuery.select((eb) => eb.fn.count('id').as('total'));
+    const totalResult = await totalQuery.executeTakeFirst();
+    const total = Number(totalResult?.total ?? 0);
+
+    // Apply sorting
+    if (query.sort) {
+      const { field, direction } = query.sort;
+      baseQuery = baseQuery.orderBy(field, direction);
+    } else {
+      baseQuery = baseQuery.orderBy('createdAt', 'desc');
+    }
+
+    // Apply pagination
+    const guestInvitations = await baseQuery
+      .selectAll()
+      .limit(query.pagination.limit)
+      .offset(query.pagination.offset)
+      .execute();
+
+    // Enrich each guest invitation with role and group data
+    const enrichedInvitations = await Promise.all(
+      guestInvitations.map(invitation => this.enrichGuestInvitationData(invitation))
+    );
+
+    return {
+      guestInvitations: enrichedInvitations,
+      total,
+    };
+  }
+
   private async enrichGuestInvitationData(
     guestInvitation: Selectable<IdentityDatabase['identity.guest_invitations']>,
     client?: Kysely<IdentityDatabase>,
   ): Promise<GuestInvitationData> {
     const db = client ?? this._client;
 
-    // Fetch associated roles
+    // Fetch associated roles with their details
     const roles = await db
       .selectFrom('identity.guest_invitation_roles')
+      .innerJoin('identity.roles', 'identity.roles.id', 'identity.guest_invitation_roles.roleId')
       .where('guestInvitationId', '=', guestInvitation.id)
-      .select('roleId')
+      .select([
+        'identity.guest_invitation_roles.roleId as id',
+        'identity.roles.name',
+        'identity.roles.description',
+      ])
       .execute();
 
-    // Fetch associated groups
+    // Fetch associated groups with their details
     const groups = await db
       .selectFrom('identity.guest_invitation_groups')
+      .innerJoin('identity.groups', 'identity.groups.id', 'identity.guest_invitation_groups.groupId')
       .where('guestInvitationId', '=', guestInvitation.id)
-      .select('groupId')
+      .select([
+        'identity.guest_invitation_groups.groupId as id',
+        'identity.groups.name',
+        'identity.groups.description',
+      ])
       .execute();
 
     return {
@@ -323,8 +448,16 @@ export class PgInvitationRepo implements IInvitationRepository {
       createdBy: guestInvitation.createdBy,
       updatedBy: guestInvitation.updatedBy,
       isDeleted: guestInvitation.isDeleted,
-      roleIds: roles.map(r => new UUID(r.roleId)),
-      groupIds: groups.map(g => new UUID(g.groupId)),
+      roles: roles.map(r => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+      })),
+      groups: groups.map(g => ({
+        id: g.id,
+        name: g.name,
+        description: g.description,
+      })),
     };
   }
 }

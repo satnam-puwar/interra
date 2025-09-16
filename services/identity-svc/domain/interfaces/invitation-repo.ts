@@ -64,8 +64,41 @@ export interface GuestInvitationData {
   createdBy: string;
   updatedBy: string;
   isDeleted: boolean;
-  roleIds: UUID[];
-  groupIds: UUID[];
+  roles: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
+  groups: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
+}
+
+export interface GuestInvitationRepoQuery {
+  tenantId: string;
+  pagination: {
+    page: number;
+    limit: number;
+    offset: number;
+  };
+  filters?: {
+    status?: ('pending' | 'accepted' | 'revoked' | 'expired')[];
+    roleIds?: string[];
+    groupIds?: string[];
+    email?: string;
+  };
+  sort?: {
+    field: 'email' | 'createdAt' | 'linkExpiresAt' | 'accountExpiresAt' | 'acceptedAt';
+    direction: 'asc' | 'desc';
+  };
+  search?: string;
+}
+
+export interface GuestInvitationRepoResult {
+  guestInvitations: GuestInvitationData[];
+  total: number;
 }
 
 export interface IInvitationRepository {
@@ -78,4 +111,5 @@ export interface IInvitationRepository {
   createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
   getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null>;
   getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
+  getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
 }
