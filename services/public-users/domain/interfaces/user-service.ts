@@ -97,6 +97,20 @@ export interface IUserService {
   confirmEmailChangeWithToken(token: string): Promise<User>;
 
   /**
+   * Refreshes an access token using a valid refresh token.
+   * Generates new access and refresh tokens, and revokes the old refresh token.
+   * @param refreshToken - The refresh token to exchange for new tokens.
+   * @returns New access and refresh tokens.
+   */
+  refreshAccessToken(refreshToken: string): Promise<Tokens>;
+
+  /**
+   * Revokes a refresh token, making it invalid for future use.
+   * @param refreshToken - The refresh token to revoke.
+   */
+  revokeRefreshToken(refreshToken: string): Promise<void>;
+
+  /**
    * Permanently deletes the user account identified by userId. Should be idempotent.
    * Implementations may ignore missing users. Tokens (if provided) can be revoked.
    */
