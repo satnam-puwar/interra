@@ -78,4 +78,5 @@ export interface IInvitationRepository {
   createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
   getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null>;
   getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
+  getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
 }

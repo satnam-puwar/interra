@@ -1,57 +1,22 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import { InvitationService } from './invitation';
-import { Role, Group } from '@domain/entities';
 import type { IInvitationRepository, InvitationData } from '@domain/interfaces/invitation-repo';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IEmailService } from '@domain/interfaces/email-service';
 import type {
   CreateInvitationLinkPayload,
   CreateGuestInvitationPayload,
 } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, ConfigurationError } from '@intterra/errors';
+import {
+  NotFoundError,
+  ConfigurationError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
+import type { RoleValidator } from '../validators/role.validator';
+import type { GroupValidator } from '../validators/group.validator';
+import type { InvitationNotifier } from '../notifications/invitation-notifier';
 
 const FUTURE_EXPIRES_AT = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-function createMockRole(overrides = {}): Role {
-  return new Role(
-    {
-      name: 'Test Role',
-      description: 'A test role',
-      moduleId: new UUID(),
-      isActive: true,
-      ...overrides,
-    },
-    {
-      id: new UUID(),
-      createdAt: new Date('2024-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID(),
-      updatedBy: new UUID(),
-    },
-  );
-}
-
-function createMockGroup(overrides = {}): Group {
-  return new Group(
-    {
-      name: 'Test Group',
-      description: 'A test group',
-      tenantId: new UUID(),
-      isActive: true,
-      ...overrides,
-    },
-    {
-      id: new UUID(),
-      createdAt: new Date('2024-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-      createdBy: new UUID(),
-      updatedBy: new UUID(),
-    },
-  );
-}
 
 function createMockInvitationData(): InvitationData {
   return {
@@ -100,9 +65,9 @@ function createMockGuestInvitation(): any {
 describe('InvitationService', () => {
   let invitationService: InvitationService;
   let mockInvitationRepo: MockedObject<IInvitationRepository>;
-  let mockRoleRepo: MockedObject<IRoleRepository>;
-  let mockGroupRepo: MockedObject<IGroupRepository>;
-  let mockEmailService: MockedObject<IEmailService>;
+  let mockRoleValidator: MockedObject<RoleValidator>;
+  let mockGroupValidator: MockedObject<GroupValidator>;
+  let mockInvitationNotifier: MockedObject<InvitationNotifier>;
   let originalEnvVar: string | undefined;
 
   beforeEach(() => {
@@ -116,31 +81,28 @@ describe('InvitationService', () => {
       getInvitationById: vi.fn(),
       revokeInvitation: vi.fn(),
       updateLastUsed: vi.fn(),
+      getGuestInvitationByToken: vi.fn(),
+      getGuestInvitationById: vi.fn(),
+      getActiveGuestInvitationsByEmail: vi.fn(),
     } as MockedObject<IInvitationRepository>;
 
-    mockRoleRepo = {
-      getById: vi.fn(),
-      getByName: vi.fn(),
-      getRolesByNames: vi.fn(),
-      getRolesByTenant: vi.fn(),
-    } as MockedObject<IRoleRepository>;
+    mockRoleValidator = {
+      validateRoleIds: vi.fn(),
+    } as MockedObject<RoleValidator>;
 
-    mockGroupRepo = {
-      getById: vi.fn(),
-      getByName: vi.fn(),
-      save: vi.fn(),
-      getByTenantId: vi.fn(),
-    } as MockedObject<IGroupRepository>;
+    mockGroupValidator = {
+      validateGroupIds: vi.fn(),
+    } as MockedObject<GroupValidator>;
 
-    mockEmailService = {
-      sendEmail: vi.fn(),
-    } as MockedObject<IEmailService>;
+    mockInvitationNotifier = {
+      sendGuestInvitation: vi.fn(),
+    } as MockedObject<InvitationNotifier>;
 
     invitationService = new InvitationService(
       mockInvitationRepo,
-      mockRoleRepo,
-      mockGroupRepo,
-      mockEmailService,
+      mockRoleValidator,
+      mockGroupValidator,
+      mockInvitationNotifier,
     );
 
     // Mock crypto.randomBytes
@@ -165,7 +127,12 @@ describe('InvitationService', () => {
       delete process.env['INVITATION-BASE-URL'];
 
       expect(() => {
-        new InvitationService(mockInvitationRepo, mockRoleRepo, mockGroupRepo, mockEmailService);
+        new InvitationService(
+          mockInvitationRepo,
+          mockRoleValidator,
+          mockGroupValidator,
+          mockInvitationNotifier,
+        );
       }).toThrow(ConfigurationError);
     });
 
@@ -173,7 +140,12 @@ describe('InvitationService', () => {
       delete process.env['INVITATION-BASE-URL'];
 
       expect(() => {
-        new InvitationService(mockInvitationRepo, mockRoleRepo, mockGroupRepo, mockEmailService);
+        new InvitationService(
+          mockInvitationRepo,
+          mockRoleValidator,
+          mockGroupValidator,
+          mockInvitationNotifier,
+        );
       }).toThrow('INVITATION-BASE-URL environment variable is required');
     });
   });
@@ -191,44 +163,49 @@ describe('InvitationService', () => {
     };
 
     it('should create an invitation link successfully', async () => {
-      const mockRole = createMockRole();
-      const mockGroup = createMockGroup();
       const mockInvitationData = createMockInvitationData();
 
-      mockRoleRepo.getById.mockResolvedValueOnce(mockRole);
-      mockGroupRepo.getById.mockResolvedValueOnce(mockGroup);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
       mockInvitationRepo.createInvitation.mockResolvedValueOnce(mockInvitationData);
 
       const result = await invitationService.createInvitationLink(mockPayload);
 
-      expect(mockRoleRepo.getById).toHaveBeenCalledWith(mockPayload.roleIds![0]);
-      expect(mockGroupRepo.getById).toHaveBeenCalledWith(mockPayload.groupIds![0]);
+      expect(mockRoleValidator.validateRoleIds).toHaveBeenCalledWith(
+        mockPayload.roleIds,
+        expect.any(UUID),
+      );
+      expect(mockGroupValidator.validateGroupIds).toHaveBeenCalledWith(mockPayload.groupIds);
       expect(mockInvitationRepo.createInvitation).toHaveBeenCalled();
       expect(result.invitationData).toEqual(mockInvitationData);
       expect(result.invitationUrl).toContain('https://test.example.com/invite/');
     });
 
     it('should throw NotFoundError if role is not found', async () => {
-      mockRoleRepo.getById.mockResolvedValueOnce(null);
+      mockRoleValidator.validateRoleIds.mockRejectedValueOnce(new NotFoundError('Roles not found'));
 
       await expect(invitationService.createInvitationLink(mockPayload)).rejects.toThrow(
         NotFoundError,
       );
 
-      expect(mockRoleRepo.getById).toHaveBeenCalledWith(mockPayload.roleIds![0]);
+      expect(mockRoleValidator.validateRoleIds).toHaveBeenCalledWith(
+        mockPayload.roleIds,
+        expect.any(UUID),
+      );
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError if group is not found', async () => {
-      const mockRole = createMockRole();
-      mockRoleRepo.getById.mockResolvedValueOnce(mockRole);
-      mockGroupRepo.getById.mockResolvedValueOnce(null);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockRejectedValueOnce(
+        new NotFoundError('Groups not found'),
+      );
 
       await expect(invitationService.createInvitationLink(mockPayload)).rejects.toThrow(
         NotFoundError,
       );
 
-      expect(mockGroupRepo.getById).toHaveBeenCalledWith(mockPayload.groupIds![0]);
+      expect(mockGroupValidator.validateGroupIds).toHaveBeenCalledWith(mockPayload.groupIds);
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
@@ -243,12 +220,14 @@ describe('InvitationService', () => {
       };
       const mockInvitationData = createMockInvitationData();
 
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
       mockInvitationRepo.createInvitation.mockResolvedValueOnce(mockInvitationData);
 
       const result = await invitationService.createInvitationLink(payloadWithoutRolesAndGroups);
 
-      expect(mockRoleRepo.getById).not.toHaveBeenCalled();
-      expect(mockGroupRepo.getById).not.toHaveBeenCalled();
+      expect(mockRoleValidator.validateRoleIds).toHaveBeenCalledWith(undefined, expect.any(UUID));
+      expect(mockGroupValidator.validateGroupIds).toHaveBeenCalledWith(undefined);
       expect(mockInvitationRepo.createInvitation).toHaveBeenCalled();
       expect(result.invitationData).toEqual(mockInvitationData);
     });
@@ -262,14 +241,16 @@ describe('InvitationService', () => {
         ],
       };
 
-      const mockRole = createMockRole();
-      mockRoleRepo.getById.mockResolvedValueOnce(mockRole).mockResolvedValueOnce(null);
+      mockRoleValidator.validateRoleIds.mockRejectedValueOnce(new NotFoundError('Roles not found'));
 
       await expect(
         invitationService.createInvitationLink(payloadWithMultipleRoles),
       ).rejects.toThrow(NotFoundError);
 
-      expect(mockRoleRepo.getById).toHaveBeenCalledTimes(2);
+      expect(mockRoleValidator.validateRoleIds).toHaveBeenCalledWith(
+        payloadWithMultipleRoles.roleIds,
+        expect.any(UUID),
+      );
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
@@ -284,6 +265,8 @@ describe('InvitationService', () => {
       };
       const mockInvitationData = createMockInvitationData();
 
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
       mockInvitationRepo.createInvitation.mockResolvedValueOnce(mockInvitationData);
 
       const result = await invitationService.createInvitationLink(payloadWithoutRolesAndGroups);
@@ -292,12 +275,10 @@ describe('InvitationService', () => {
     });
 
     it('should create invitation with correct repository parameters', async () => {
-      const mockRole = createMockRole();
-      const mockGroup = createMockGroup();
       const mockInvitationData = createMockInvitationData();
 
-      mockRoleRepo.getById.mockResolvedValueOnce(mockRole);
-      mockGroupRepo.getById.mockResolvedValueOnce(mockGroup);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
       mockInvitationRepo.createInvitation.mockResolvedValueOnce(mockInvitationData);
 
       await invitationService.createInvitationLink(mockPayload);
@@ -330,22 +311,21 @@ describe('InvitationService', () => {
     };
 
     it('should create guest invitations and send emails concurrently', async () => {
-      const mockRole = createMockRole();
-      const mockGroup = createMockGroup();
       const mockGuestInvitation1 = { ...createMockGuestInvitation(), email: 'test1@example.com' };
       const mockGuestInvitation2 = { ...createMockGuestInvitation(), email: 'test2@example.com' };
 
-      mockRoleRepo.getById.mockResolvedValue(mockRole);
-      mockGroupRepo.getById.mockResolvedValue(mockGroup);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
       mockInvitationRepo.createGuestInvitation
         .mockResolvedValueOnce(mockGuestInvitation1)
         .mockResolvedValueOnce(mockGuestInvitation2);
-      mockEmailService.sendEmail.mockResolvedValue();
+      mockInvitationNotifier.sendGuestInvitation.mockResolvedValue();
 
       const result = await invitationService.createGuestInvitations(mockPayload);
 
       expect(mockInvitationRepo.createGuestInvitation).toHaveBeenCalledTimes(2);
-      expect(mockEmailService.sendEmail).toHaveBeenCalledTimes(2);
+      expect(mockInvitationNotifier.sendGuestInvitation).toHaveBeenCalledTimes(2);
       expect(result.guestInvitations).toHaveLength(2);
       expect(result.invitationUrls).toHaveLength(2);
       expect(result.invitationUrls[0]).toMatchObject({
@@ -359,19 +339,18 @@ describe('InvitationService', () => {
     });
 
     it('should handle email sending failures gracefully', async () => {
-      const mockRole = createMockRole();
-      const mockGroup = createMockGroup();
       const mockGuestInvitation1 = { ...createMockGuestInvitation(), email: 'test1@example.com' };
       const mockGuestInvitation2 = { ...createMockGuestInvitation(), email: 'test2@example.com' };
 
-      mockRoleRepo.getById.mockResolvedValue(mockRole);
-      mockGroupRepo.getById.mockResolvedValue(mockGroup);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
       mockInvitationRepo.createGuestInvitation
         .mockResolvedValueOnce(mockGuestInvitation1)
         .mockResolvedValueOnce(mockGuestInvitation2);
 
       // First email succeeds, second fails
-      mockEmailService.sendEmail
+      mockInvitationNotifier.sendGuestInvitation
         .mockResolvedValueOnce()
         .mockRejectedValueOnce(new Error('Email service unavailable'));
 
@@ -392,27 +371,30 @@ describe('InvitationService', () => {
     });
 
     it('should throw NotFoundError if role is not found', async () => {
-      mockRoleRepo.getById.mockResolvedValueOnce(null);
+      mockRoleValidator.validateRoleIds.mockRejectedValueOnce(new NotFoundError('Roles not found'));
 
       await expect(invitationService.createGuestInvitations(mockPayload)).rejects.toThrow(
         NotFoundError,
       );
 
+      expect(mockInvitationRepo.getActiveGuestInvitationsByEmail).not.toHaveBeenCalled();
       expect(mockInvitationRepo.createGuestInvitation).not.toHaveBeenCalled();
-      expect(mockEmailService.sendEmail).not.toHaveBeenCalled();
+      expect(mockInvitationNotifier.sendGuestInvitation).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError if group is not found', async () => {
-      const mockRole = createMockRole();
-      mockRoleRepo.getById.mockResolvedValueOnce(mockRole);
-      mockGroupRepo.getById.mockResolvedValueOnce(null);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockRejectedValueOnce(
+        new NotFoundError('Groups not found'),
+      );
 
       await expect(invitationService.createGuestInvitations(mockPayload)).rejects.toThrow(
         NotFoundError,
       );
 
+      expect(mockInvitationRepo.getActiveGuestInvitationsByEmail).not.toHaveBeenCalled();
       expect(mockInvitationRepo.createGuestInvitation).not.toHaveBeenCalled();
-      expect(mockEmailService.sendEmail).not.toHaveBeenCalled();
+      expect(mockInvitationNotifier.sendGuestInvitation).not.toHaveBeenCalled();
     });
 
     it('should create guest invitations without role and group validation when not provided', async () => {
@@ -427,15 +409,18 @@ describe('InvitationService', () => {
       };
       const mockGuestInvitation = createMockGuestInvitation();
 
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
       mockInvitationRepo.createGuestInvitation.mockResolvedValueOnce(mockGuestInvitation);
-      mockEmailService.sendEmail.mockResolvedValue();
+      mockInvitationNotifier.sendGuestInvitation.mockResolvedValue();
 
       const result = await invitationService.createGuestInvitations(payloadWithoutRolesAndGroups);
 
-      expect(mockRoleRepo.getById).not.toHaveBeenCalled();
-      expect(mockGroupRepo.getById).not.toHaveBeenCalled();
+      expect(mockRoleValidator.validateRoleIds).toHaveBeenCalledWith(undefined, expect.any(UUID));
+      expect(mockGroupValidator.validateGroupIds).toHaveBeenCalledWith(undefined);
       expect(mockInvitationRepo.createGuestInvitation).toHaveBeenCalled();
-      expect(mockEmailService.sendEmail).toHaveBeenCalled();
+      expect(mockInvitationNotifier.sendGuestInvitation).toHaveBeenCalled();
       expect(result.guestInvitations).toHaveLength(1);
     });
 
@@ -445,20 +430,19 @@ describe('InvitationService', () => {
         emails: ['test@example.com'],
       };
       const mockGuestInvitation = createMockGuestInvitation();
-      const mockRole = createMockRole();
-      const mockGroup = createMockGroup();
 
-      mockRoleRepo.getById.mockResolvedValue(mockRole);
-      mockGroupRepo.getById.mockResolvedValue(mockGroup);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
       mockInvitationRepo.createGuestInvitation.mockResolvedValueOnce(mockGuestInvitation);
-      mockEmailService.sendEmail.mockResolvedValue();
+      mockInvitationNotifier.sendGuestInvitation.mockResolvedValue();
 
       await invitationService.createGuestInvitations(payloadWithSingleEmail);
 
-      expect(mockEmailService.sendEmail).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        subject: 'Your Intterra Guest Account Invitation',
-        html: expect.stringContaining('Intterra Guest Account Invitation'),
+      expect(mockInvitationNotifier.sendGuestInvitation).toHaveBeenCalledWith({
+        email: 'test@example.com',
+        link: expect.stringContaining('https://test.example.com/guest-invite/'),
+        linkExpiresAt: expect.any(Date),
       });
     });
 
@@ -468,13 +452,12 @@ describe('InvitationService', () => {
         emails: ['test@example.com'],
       };
       const mockGuestInvitation = createMockGuestInvitation();
-      const mockRole = createMockRole();
-      const mockGroup = createMockGroup();
 
-      mockRoleRepo.getById.mockResolvedValue(mockRole);
-      mockGroupRepo.getById.mockResolvedValue(mockGroup);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
       mockInvitationRepo.createGuestInvitation.mockResolvedValueOnce(mockGuestInvitation);
-      mockEmailService.sendEmail.mockResolvedValue();
+      mockInvitationNotifier.sendGuestInvitation.mockResolvedValue();
 
       const result = await invitationService.createGuestInvitations(payloadWithSingleEmail);
 
@@ -489,13 +472,12 @@ describe('InvitationService', () => {
         emails: ['test@example.com'],
       };
       const mockGuestInvitation = createMockGuestInvitation();
-      const mockRole = createMockRole();
-      const mockGroup = createMockGroup();
 
-      mockRoleRepo.getById.mockResolvedValue(mockRole);
-      mockGroupRepo.getById.mockResolvedValue(mockGroup);
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
       mockInvitationRepo.createGuestInvitation.mockResolvedValueOnce(mockGuestInvitation);
-      mockEmailService.sendEmail.mockResolvedValue();
+      mockInvitationNotifier.sendGuestInvitation.mockResolvedValue();
 
       await invitationService.createGuestInvitations(payloadWithSingleEmail);
 
@@ -511,6 +493,114 @@ describe('InvitationService', () => {
         roleIds: payloadWithSingleEmail.roleIds,
         groupIds: payloadWithSingleEmail.groupIds,
       });
+    });
+
+    it('should throw UniqueConstraintViolationError if active invitation already exists for an email', async () => {
+      const payloadWithSingleEmail: CreateGuestInvitationPayload = {
+        ...mockPayload,
+        emails: ['existing@example.com'],
+      };
+      const existingInvitation = createMockGuestInvitation();
+
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValueOnce([
+        existingInvitation,
+      ]);
+
+      await expect(
+        invitationService.createGuestInvitations(payloadWithSingleEmail),
+      ).rejects.toThrow(UniqueConstraintViolationError);
+
+      expect(mockInvitationRepo.createGuestInvitation).not.toHaveBeenCalled();
+      expect(mockInvitationNotifier.sendGuestInvitation).not.toHaveBeenCalled();
+    });
+
+    it('should throw UniqueConstraintViolationError with correct message for single existing invitation', async () => {
+      const payloadWithSingleEmail: CreateGuestInvitationPayload = {
+        ...mockPayload,
+        emails: ['existing@example.com'],
+      };
+      const existingInvitation = createMockGuestInvitation();
+
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValueOnce([
+        existingInvitation,
+      ]);
+
+      await expect(
+        invitationService.createGuestInvitations(payloadWithSingleEmail),
+      ).rejects.toThrow('Active invitations already exist for: existing@example.com');
+    });
+
+    it('should throw UniqueConstraintViolationError with correct message for multiple existing invitations', async () => {
+      const payloadWithMultipleEmails: CreateGuestInvitationPayload = {
+        ...mockPayload,
+        emails: ['existing1@example.com', 'new@example.com', 'existing2@example.com'],
+      };
+      const existingInvitation = createMockGuestInvitation();
+
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail
+        .mockResolvedValueOnce([existingInvitation]) // existing1@example.com
+        .mockResolvedValueOnce([]) // new@example.com
+        .mockResolvedValueOnce([existingInvitation]); // existing2@example.com
+
+      await expect(
+        invitationService.createGuestInvitations(payloadWithMultipleEmails),
+      ).rejects.toThrow(
+        'Active invitations already exist for: existing1@example.com, existing2@example.com',
+      );
+    });
+
+    it('should check active invitations for each email with correct tenant ID', async () => {
+      const payloadWithMultipleEmails: CreateGuestInvitationPayload = {
+        ...mockPayload,
+        emails: ['test1@example.com', 'test2@example.com'],
+      };
+
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
+      mockInvitationRepo.createGuestInvitation.mockResolvedValue(createMockGuestInvitation());
+      mockInvitationNotifier.sendGuestInvitation.mockResolvedValue();
+
+      await invitationService.createGuestInvitations(payloadWithMultipleEmails);
+
+      expect(mockInvitationRepo.getActiveGuestInvitationsByEmail).toHaveBeenCalledTimes(2);
+      expect(mockInvitationRepo.getActiveGuestInvitationsByEmail).toHaveBeenCalledWith(
+        expect.any(UUID),
+        'test1@example.com',
+      );
+      expect(mockInvitationRepo.getActiveGuestInvitationsByEmail).toHaveBeenCalledWith(
+        expect.any(UUID),
+        'test2@example.com',
+      );
+    });
+
+    it('should proceed with invitation creation when no active invitations exist', async () => {
+      const payloadWithSingleEmail: CreateGuestInvitationPayload = {
+        ...mockPayload,
+        emails: ['new@example.com'],
+      };
+      const mockGuestInvitation = createMockGuestInvitation();
+
+      mockRoleValidator.validateRoleIds.mockResolvedValueOnce();
+      mockGroupValidator.validateGroupIds.mockResolvedValueOnce();
+      mockInvitationRepo.getActiveGuestInvitationsByEmail.mockResolvedValueOnce([]);
+      mockInvitationRepo.createGuestInvitation.mockResolvedValueOnce(mockGuestInvitation);
+      mockInvitationNotifier.sendGuestInvitation.mockResolvedValue();
+
+      const result = await invitationService.createGuestInvitations(payloadWithSingleEmail);
+
+      expect(mockInvitationRepo.getActiveGuestInvitationsByEmail).toHaveBeenCalledWith(
+        expect.any(UUID),
+        'new@example.com',
+      );
+      expect(mockInvitationRepo.createGuestInvitation).toHaveBeenCalledTimes(1);
+      expect(result.guestInvitations).toHaveLength(1);
     });
   });
 });
