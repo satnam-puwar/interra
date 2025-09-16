@@ -5,6 +5,7 @@ import type {
   IEntraService,
   IGroupService,
   IModuleService,
+  IUserMfaService,
   IOauth2Repository,
   IOauth2Service,
   IRoleService,
@@ -163,8 +164,11 @@ function buildFastifyWithUserService(
     createGroup: vi.fn(),
     deleteGroup: vi.fn(),
     getGroupById: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
     updateGroup: vi.fn(),
+    getGroupsByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
@@ -191,6 +195,10 @@ function buildFastifyWithUserService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
+  const mockUserMfa: MockedObject<IUserMfaService> = {
+    addMfa: vi.fn(),
+    getMfaByUserId: vi.fn(),
+  };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
   };
@@ -209,6 +217,7 @@ function buildFastifyWithUserService(
     authorizationManagementService: mockAuthorizationManagementService,
     moduleService: mockModuleService,
     staffService: mockStaffService,
+    userMfaService: mockUserMfa,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);

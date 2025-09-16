@@ -51,10 +51,9 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const result = await registerUserUseCase.execute({
         email: request.body.email,
       });
-      if (result.requiresVerification) {
+      if (!result.requiresVerification) {
         await otpService.generateAndSendOtp({ email: request.body.email });
       }
-
       reply.code(201);
       return {
         requiresVerification: true,

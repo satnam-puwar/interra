@@ -7,6 +7,7 @@ import type {
   IGroupService,
   IRoleService,
   IModuleService,
+  IUserMfaService,
   IStaffService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
@@ -19,6 +20,7 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgGroupRepo, PgModuleRepo, PgUserRepo } from '@infrastructure/repositories';
+import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
 import {
   GroupService,
@@ -26,6 +28,7 @@ import {
   UserService,
   RoleService,
   ModuleService,
+  UserMfaService,
 } from '@app/services';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
@@ -62,6 +65,7 @@ export interface IdentityServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
+  userMfaService: IUserMfaService;
   staffService: IStaffService;
   invitationService: IInvitationService;
 }
@@ -107,6 +111,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
+  const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
 
   // Create services
@@ -146,10 +151,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Other services
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const groupService = new GroupService(authorizationService, groupRepo);
+  const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
+  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
   // Return configured container
@@ -166,6 +172,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationService,
     authorizationManagementService,
     moduleService,
+    userMfaService,
     staffService,
     invitationService,
   };
