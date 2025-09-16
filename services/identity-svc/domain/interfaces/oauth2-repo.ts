@@ -1,4 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { ForgetPasswordPayload, ForgetPasswordResponse } from './oauth2-service';
 
 export interface AuthUser {
   authId: string;
@@ -49,13 +50,6 @@ export interface AuthUserCreatePayloadData {
 export interface Oauth2CreateResponseData {
   authId: string;
   email: string;
-}
-export interface ForgetPasswordPayload {
-  email: string;
-}
-export interface ForgetPasswordResponse {
-  message: string;
-  url?: string;
 }
 
 export interface IOauth2Repository {
