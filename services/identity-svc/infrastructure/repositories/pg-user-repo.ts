@@ -411,6 +411,20 @@ export class PgUserRepo implements IUserRepository {
       );
     }
 
+    // Apply notInGroup filter. Fetch users NOT in the specified group ID
+    if (filters.notInGroup !== undefined && filters.notInGroup !== null) {
+      baseQuery = baseQuery.where(
+        eb =>
+          sql<boolean>`not exists (
+          select 1
+          from identity.users_groups
+          where identity.users_groups.user_id = ${eb.ref('identity.users.id')}
+            and identity.users_groups.group_id = ${filters.notInGroup!}
+            and identity.users_groups.is_active = true
+        )`,
+      );
+    }
+
     // Apply search filter
     const searchText = filters.search?.trim();
     if (searchText !== undefined && searchText !== null && searchText.length > 0) {
