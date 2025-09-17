@@ -7,9 +7,11 @@ import type {
   IGroupService,
   IRoleService,
   IModuleService,
+  IUserMfaService,
   IStaffService,
   IPasswordPolicyService,
 } from '@domain/interfaces';
+import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -24,6 +26,8 @@ import {
   PgUserRepo,
   PgPasswordRepo,
 } from '@infrastructure/repositories';
+import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
+import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
 import {
   GroupService,
   TenantService,
@@ -31,6 +35,7 @@ import {
   RoleService,
   ModuleService,
   PasswordPolicyService,
+  UserMfaService,
 } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import {
@@ -50,6 +55,7 @@ import type { IEntraService, IEntraRepository } from '@domain/interfaces';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
 import { StaffService } from '@app/services/staff';
+import { InvitationService } from '@app/services/invitation';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -64,8 +70,10 @@ export interface IdentityServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
+  userMfaService: IUserMfaService;
   staffService: IStaffService;
   passwordPolicy: IPasswordPolicyService;
+  invitationService: IInvitationService;
 }
 
 // Create and configure the DI container
@@ -110,6 +118,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
   const passwordPolicyRepo = new PgPasswordRepo(db);
+  const userMfaRepo = new PgUserMfaRepo(db);
+  const invitationRepo = new PgInvitationRepo(db);
 
   // Create services
 
@@ -148,12 +158,14 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Other services
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const groupService = new GroupService(authorizationService, groupRepo);
+  const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const roleService = new RoleService(roleRepo);
   const moduleService = new ModuleService(moduleRepo);
+  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, userRepo);
+  const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -168,7 +180,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationService,
     authorizationManagementService,
     moduleService,
+    userMfaService,
     staffService,
     passwordPolicy: passwordPolicyService,
+    invitationService,
   };
 }

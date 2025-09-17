@@ -10,6 +10,11 @@ import type { RolePermissionsTable } from './schemas/role-permissions-table';
 import type { UsersGroupsTable } from './schemas/users-groups-table';
 import type { GroupRolesTable } from './schemas/group-roles-table';
 import type { PasswordPoliciesTable } from './schemas/password-policies-table';
+import type { UserMfaTable } from './schemas/user-mfa-table';
+import type { InvitationsTable } from './schemas/invitations-table';
+import type { InvitationRolesTable } from './schemas/invitation-roles-table';
+import type { InvitationLinkGroupsTable } from './schemas/invitation-groups-table';
+import type { InvitationUsagesTable } from './schemas/invitation-usage-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -24,4 +29,9 @@ export interface IdentityDatabase {
   'identity.users_groups': UsersGroupsTable;
   'identity.group_roles': GroupRolesTable;
   'identity.password_policies': PasswordPoliciesTable;
+  'identity.user_mfa': UserMfaTable;
+  'identity.invitations': InvitationsTable;
+  'identity.invitation_roles': InvitationRolesTable;
+  'identity.invitation_groups': InvitationLinkGroupsTable;
+  'identity.invitation_usages': InvitationUsagesTable;
 }

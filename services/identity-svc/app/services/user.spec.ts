@@ -139,6 +139,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getByName: vi.fn(),
     getRolesByNames: vi.fn(),
     getRolesByTenant: vi.fn(),
+    getRoleById: vi.fn(),
   };
 }
 
@@ -148,6 +149,12 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     getById: vi.fn(),
     getByName: vi.fn(),
     getByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    getGroupByIdAndTenant: vi.fn(),
+    validateUsersExistAndBelongToTenant: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    isUserMemberOfGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
 }
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {

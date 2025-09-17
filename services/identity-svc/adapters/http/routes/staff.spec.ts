@@ -13,6 +13,7 @@ import type {
   IRoleService,
   IModuleService,
   IStaffService,
+  IUserMfaService,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -85,6 +86,9 @@ function buildFastifyWithUserService(
     getGroupById: vi.fn(),
     updateGroup: vi.fn(),
     getGroupsByTenantId: vi.fn(),
+    getGroupMembers: vi.fn(),
+    addUsersToGroup: vi.fn(),
+    removeUserFromGroup: vi.fn(),
   };
 
   const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
@@ -92,6 +96,7 @@ function buildFastifyWithUserService(
   };
   const mockRoleService: MockedObject<IRoleService> = {
     getRolesByTenantId: vi.fn(),
+    getRoleById: vi.fn(),
   };
   const moduleService: MockedObject<IModuleService> = {
     getAllModules: vi.fn(),
@@ -100,7 +105,10 @@ function buildFastifyWithUserService(
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
   };
-
+  const mockUserMfaService: MockedObject<IUserMfaService> = {
+    addMfa: vi.fn(),
+    getMfaByUserId: vi.fn(),
+  };
   const diContainer = {
     userService,
     externalUserService: mockExternalUserService,
@@ -112,9 +120,11 @@ function buildFastifyWithUserService(
     roleService: mockRoleService,
     moduleService: moduleService,
     staffService: mockStaffService,
+    userMfaService: mockUserMfaService,
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
     passwordPolicy: {} as any,
+    invitationService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);
