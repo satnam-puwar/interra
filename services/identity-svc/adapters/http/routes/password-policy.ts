@@ -15,11 +15,11 @@ const createPasswordPolicyRequestDTO = Type.Object({
   requireNumber: Type.Boolean({ default: false }),
   requireSpecialChar: Type.Boolean({ default: false }),
   enforceHistory: Type.Boolean({ default: false }),
-  historyCount: Type.Optional(Type.Number({ minimum: 1, maximum: 24 })),
+  historyCount: Type.Optional(Type.Union([Type.Number({ minimum: 1, maximum: 24 }), Type.Null()])),
   enableMaxAge: Type.Boolean({ default: false }),
-  maxAgeDays: Type.Optional(Type.Number({ minimum: 1, maximum: 365 })),
+  maxAgeDays: Type.Optional(Type.Union([Type.Number({ minimum: 1, maximum: 365 }), Type.Null()])),
   enableMinAge: Type.Boolean({ default: false }),
-  minAgeDays: Type.Optional(Type.Number({ minimum: 1, maximum: 90 })),
+  minAgeDays: Type.Optional(Type.Union([Type.Number({ minimum: 1, maximum: 90 }), Type.Null()])),
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
 });
 
@@ -32,11 +32,11 @@ const passwordPolicyAttributesDTO = Type.Object({
   requireNumber: Type.Boolean({ default: false }),
   requireSpecialChar: Type.Boolean({ default: false }),
   enforceHistory: Type.Boolean({ default: false }),
-  historyCount: Type.Optional(Type.Number({ minimum: 1, maximum: 24 })),
+  historyCount: Type.Union([Type.Number({ minimum: 1, maximum: 24 }), Type.Null()]),
   enableMaxAge: Type.Boolean({ default: false }),
-  maxAgeDays: Type.Optional(Type.Number({ minimum: 1, maximum: 365 })),
+  maxAgeDays: Type.Union([Type.Number({ minimum: 1, maximum: 365 }), Type.Null()]),
   enableMinAge: Type.Boolean({ default: false }),
-  minAgeDays: Type.Optional(Type.Number({ minimum: 1, maximum: 90 })),
+  minAgeDays: Type.Optional(Type.Union([Type.Number({ minimum: 1, maximum: 90 }), Type.Null()])),
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
 });
 

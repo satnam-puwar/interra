@@ -79,6 +79,12 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         'Maximum validity days of a password must be greater than minimum validity days',
       );
 
+    // if enforceHistory, enableMaxAge, enableMinAge is false then historyCount, maxAgeDays, minAgeDays should be null
+    if (!payload.enforceHistory) payload.historyCount = null;
+    if (!payload.enableMaxAge) payload.maxAgeDays = null;
+    if (!payload.enableMinAge) payload.minAgeDays = null;
+
+    // if maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
     const result = await this._passwordPolicyRepo.save(
       { ...payload, tenantId: tenantId.attributes.value },
