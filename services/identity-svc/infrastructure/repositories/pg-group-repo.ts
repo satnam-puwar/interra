@@ -307,71 +307,71 @@ export class PgGroupRepo implements IGroupRepository {
       .execute();
   }
 
-  async getNonGroupMembers(
-    groupId: UUID,
-    userId: UUID,
-    tenantId: UUID,
-    search?: string,
-    page?: number,
-    pageSize?: number,
-  ): Promise<{ members: GroupMemberDto[]; total: number }> {
-    const safePage = Number.isFinite(page) && (page as number) > 0 ? Math.floor(page as number) : 1;
-    const limit =
-      Number.isFinite(pageSize) && (pageSize as number) > 0 ? Math.floor(pageSize as number) : 10;
-    const offset = (safePage - 1) * limit;
+  // async getNonGroupMembers(
+  //   groupId: UUID,
+  //   userId: UUID,
+  //   tenantId: UUID,
+  //   search?: string,
+  //   page?: number,
+  //   pageSize?: number,
+  // ): Promise<{ members: GroupMemberDto[]; total: number }> {
+  //   const safePage = Number.isFinite(page) && (page as number) > 0 ? Math.floor(page as number) : 1;
+  //   const limit =
+  //     Number.isFinite(pageSize) && (pageSize as number) > 0 ? Math.floor(pageSize as number) : 10;
+  //   const offset = (safePage - 1) * limit;
 
-    // Build subquery to get all user IDs in the given group
-    const groupMemberIds = this._client
-      .selectFrom('identity.users_groups')
-      .select('userId')
-      .where('groupId', '=', groupId.attributes.value);
+  //   // Build subquery to get all user IDs in the given group
+  //   const groupMemberIds = this._client
+  //     .selectFrom('identity.users_groups')
+  //     .select('userId')
+  //     .where('groupId', '=', groupId.attributes.value);
 
-    // Build the base query for users NOT in the group
-    let baseQuery = this._client
-      .selectFrom('identity.users as u')
-      .where('u.id', 'not in', groupMemberIds)
-      .where('u.tenantId', '=', tenantId.attributes.value)
-      .where('u.id', '!=', userId.attributes.value); // Excluding the user manager
+  //   // Build the base query for users NOT in the group
+  //   let baseQuery = this._client
+  //     .selectFrom('identity.users as u')
+  //     .where('u.id', 'not in', groupMemberIds)
+  //     .where('u.tenantId', '=', tenantId.attributes.value)
+  //     .where('u.id', '!=', userId.attributes.value); // Excluding the user manager
 
-    // Apply search filter if provided
-    if (search !== null && search !== undefined && search.trim() !== '') {
-      const term = search.trim();
-      const likeSearch = `%${term}%`;
-      baseQuery = baseQuery.where(q =>
-        q.or([
-          q('u.username', 'ilike', likeSearch),
-          q('u.firstName', 'ilike', likeSearch),
-          q('u.lastName', 'ilike', likeSearch),
-          q('u.email', 'ilike', likeSearch),
-        ]),
-      );
-    }
+  //   // Apply search filter if provided
+  //   if (search !== null && search !== undefined && search.trim() !== '') {
+  //     const term = search.trim();
+  //     const likeSearch = `%${term}%`;
+  //     baseQuery = baseQuery.where(q =>
+  //       q.or([
+  //         q('u.username', 'ilike', likeSearch),
+  //         q('u.firstName', 'ilike', likeSearch),
+  //         q('u.lastName', 'ilike', likeSearch),
+  //         q('u.email', 'ilike', likeSearch),
+  //       ]),
+  //     );
+  //   }
 
-    // Get total count of non-members
-    const totalCountResult = await baseQuery
-      .select(({ fn }) => [fn.countAll().as('total')])
-      .executeTakeFirst();
-    const total = Number(totalCountResult?.total) || 0;
+  //   // Get total count of non-members
+  //   const totalCountResult = await baseQuery
+  //     .select(({ fn }) => [fn.countAll().as('total')])
+  //     .executeTakeFirst();
+  //   const total = Number(totalCountResult?.total) || 0;
 
-    // Get paginated results of non-members
-    const members = await baseQuery
-      .select([
-        'u.id as id',
-        'u.username as username',
-        'u.firstName as firstName',
-        'u.lastName as lastName',
-        'u.email as email',
-        'u.createdAt as createdAt',
-        'u.updatedAt as updatedAt',
-        'u.isActive as isActive',
-        'u.createdBy as createdBy',
-        'u.updatedBy as updatedBy',
-      ])
-      .orderBy('u.createdAt', 'asc') // Note: Ordering by 'u.createdAt' since 'ug' is not in the query
-      .limit(limit)
-      .offset(offset)
-      .execute();
+  //   // Get paginated results of non-members
+  //   const members = await baseQuery
+  //     .select([
+  //       'u.id as id',
+  //       'u.username as username',
+  //       'u.firstName as firstName',
+  //       'u.lastName as lastName',
+  //       'u.email as email',
+  //       'u.createdAt as createdAt',
+  //       'u.updatedAt as updatedAt',
+  //       'u.isActive as isActive',
+  //       'u.createdBy as createdBy',
+  //       'u.updatedBy as updatedBy',
+  //     ])
+  //     .orderBy('u.createdAt', 'asc') // Note: Ordering by 'u.createdAt' since 'ug' is not in the query
+  //     .limit(limit)
+  //     .offset(offset)
+  //     .execute();
 
-    return { members, total };
-  }
+  //   return { members, total };
+  // }
 }

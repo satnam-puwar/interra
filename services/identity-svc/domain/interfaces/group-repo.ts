@@ -19,12 +19,12 @@ export interface IGroupRepository {
   validateUsersExistAndBelongToTenant(userIds: UUID[], tenantId: UUID): Promise<string[] | boolean>;
   isUserMemberOfGroup(groupId: UUID, userId: UUID): Promise<boolean>;
   removeUserFromGroup(groupId: UUID, userId: UUID): Promise<void>;
-  getNonGroupMembers(
-    groupId: UUID,
-    userId: UUID,
-    tenantId: UUID,
-    search?: string,
-    page?: number,
-    pageSize?: number,
-  ): Promise<{ members: GroupMemberDto[]; total: number }>;
+  // getNonGroupMembers(
+  //   groupId: UUID,
+  //   userId: UUID,
+  //   tenantId: UUID,
+  //   search?: string,
+  //   page?: number,
+  //   pageSize?: number,
+  // ): Promise<{ members: GroupMemberDto[]; total: number }>;
 }

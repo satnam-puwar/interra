@@ -1024,7 +1024,6 @@ describe('PgGroupRepo', () => {
     const testGroupId = '550e8400-e29b-41d4-a716-446655449999';
     const testUserId1 = '550e8400-e29b-41d4-a716-4466554400ab';
     const testUserId2 = '550e8400-e29b-41d4-a716-4466554400ac';
-    const tenantId = '9c860c4c-5fe4-428c-9d99-8a090fe4ac11';
 
     it('fetches all users in a group by groupId', async () => {
       const result = await groupRepo.getGroupMembers(new UUID(testGroupId));
@@ -1117,50 +1116,6 @@ describe('PgGroupRepo', () => {
       await expect(
         groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1)),
       ).resolves.not.toThrow();
-      // Optionally verify removal
-    });
-
-    it('fetches all users not in a group by groupId', async () => {
-      const result = await groupRepo.getNonGroupMembers(
-        new UUID(testGroupId),
-        new UUID(testUserId1),
-        new UUID(tenantId),
-      );
-      expect(Array.isArray(result.members)).toBe(true);
-      result.members.forEach(m => {
-        expect(m).toHaveProperty('username');
-        expect(m).toHaveProperty('firstName');
-        expect(m).toHaveProperty('lastName');
-        expect(m).toHaveProperty('email');
-      });
-    });
-
-    it('filters users by username, firstName, lastName, or email', async () => {
-      const result = await groupRepo.getNonGroupMembers(
-        new UUID(testGroupId),
-        new UUID(testUserId1),
-        new UUID(tenantId),
-        'alice',
-      );
-      expect(
-        result.members.every(
-          (m): boolean =>
-            m.username.includes('alice') ||
-            m.firstName.includes('alice') ||
-            m.lastName.includes('alice') ||
-            m.email.includes('alice'),
-        ),
-      ).toBe(true);
-    });
-
-    it('paginates group members', async () => {
-      const result = await groupRepo.getNonGroupMembers(
-        new UUID(testGroupId),
-        new UUID(testUserId1),
-        new UUID(tenantId),
-      );
-      expect(result.members.length).toBeLessThanOrEqual(2);
-      expect(typeof result.total).toBe('number');
     });
   });
 });

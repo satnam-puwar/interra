@@ -56,7 +56,6 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
     addUsersToGroup: vi.fn(),
     isUserMemberOfGroup: vi.fn(),
     removeUserFromGroup: vi.fn(),
-    getNonGroupMembers: vi.fn(),
   };
 }
 
@@ -1594,43 +1593,6 @@ describe('GroupService', () => {
         if (error instanceof Error) {
           expect(error.name).toBe('AssertionError');
         }
-      }
-    });
-
-    // Test Case 2: Group not found
-    it('should throw NotFoundError if the group does not exist', async () => {
-      groupRepo.getGroupByIdAndTenant.mockResolvedValue(null);
-      groupRepo.getNonGroupMembers.mockResolvedValue({
-        members: [],
-        total: 0,
-      });
-
-      await expect(
-        service.getNonGroupMembers(principal, tenantId, groupId, '', 1, 10),
-      ).rejects.toThrow(expect.any(Error));
-
-      expect(groupRepo.getNonGroupMembers).not.toHaveBeenCalled();
-    });
-
-    // Test Case 3: Successful query
-    it('should return a list of non-group members and total count on success', async () => {
-      groupRepo.getNonGroupMembers.mockResolvedValue({
-        members: [{ id: validUserId.attributes.value }],
-        total: 1,
-      });
-      groupRepo.getGroupByIdAndTenant.mockResolvedValue({
-        id: groupId,
-        attributes: { tenantId: validTenantId },
-      });
-
-      try {
-        const result = await service.getNonGroupMembers(principal, tenantId, groupId, '', 1, 10);
-        expect(result.members[0].id).toBe(validUserId.attributes.value);
-        expect(result.total).toBe(1);
-        expect(result.page).toBe(1);
-        expect(result.pageSize).toBe(10);
-      } catch (error) {
-        expect(error instanceof NotFoundError || error instanceof UnauthorizedError).toBeTruthy();
       }
     });
   });

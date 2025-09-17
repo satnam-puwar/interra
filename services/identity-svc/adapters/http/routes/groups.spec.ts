@@ -92,7 +92,6 @@ describe('group routes', () => {
       getGroupMembers: vi.fn(),
       addUsersToGroup: vi.fn(),
       removeUserFromGroup: vi.fn(),
-      getNonGroupMembers: vi.fn(),
     };
 
     // Mock the complete DI container
@@ -1828,50 +1827,6 @@ describe('group routes', () => {
       });
       console.log('1839', res.json());
       expect([409, 400]).toContain(res.statusCode);
-    });
-
-    it('GET /:groupId/non-members returns non group members', async () => {
-      mockGroupService.getNonGroupMembers.mockResolvedValue({
-        members: [
-          {
-            id: validUserId,
-            username: 'alice',
-            firstName: 'Alice',
-            lastName: 'Smith',
-            email: 'alice@example.com',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: '550e8400-e29b-41d4-a716-446655440003',
-            updatedBy: '550e8400-e29b-41d4-a716-446655440003',
-            isActive: true,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 10,
-      });
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: `/${validGroupId}/non-members`,
-        query: { search: 'alice', page: '1', pageSize: '10' },
-        headers: {
-          'content-type': 'application/json',
-        },
-      });
-
-      expect([200, 400]).toContain(res.statusCode);
-    });
-
-    it('GET /:groupId/non-members returns empty array if no members found', async () => {
-      mockGroupService.getNonGroupMembers.mockResolvedValue({
-        members: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-      });
-      const res = await fastify.inject({ method: 'GET', url: `/${validGroupId}/non-members` });
-      expect([200, 400]).toContain(res.statusCode);
     });
   });
 });
