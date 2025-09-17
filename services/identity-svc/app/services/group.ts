@@ -251,34 +251,4 @@ export class GroupService implements IGroupService {
 
     await this.groupRepo.removeUserFromGroup(groupId, userId);
   }
-
-  // async getNonGroupMembers(
-  //   principal: Principal,
-  //   tenantId: UUID,
-  //   groupId: UUID,
-  //   search?: string,
-  //   page = 1,
-  //   pageSize = 20,
-  // ): Promise<GroupMembersDTO> {
-  //   const isUserManager = await this.isUserManager(principal.userId);
-  //   if (!isUserManager)
-  //     throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
-
-  //   const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
-  //   if (group === null) {
-  //     throw new NotFoundError(
-  //       `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
-  //     );
-  //   }
-  //   const { members, total } = await this.groupRepo.getNonGroupMembers(
-  //     groupId,
-  //     principal.userId,
-  //     tenantId,
-  //     search,
-  //     page,
-  //     pageSize,
-  //   );
-
-  //   return { members, total, page, pageSize };
-  // }
 }

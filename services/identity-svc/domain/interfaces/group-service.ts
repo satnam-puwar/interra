@@ -42,12 +42,4 @@ export interface IGroupService {
   getGroupsByTenantId(tenantId: UUID, principal: Principal): Promise<Group[]>;
   getGroupById(id: UUID, principal: Principal): Promise<Group | null>;
   updateGroup(id: UUID, payload: GroupUpdatePayload, principal: Principal): Promise<Group>;
-  // getNonGroupMembers(
-  //   principal: Principal,
-  //   tenantId: UUID,
-  //   groupId: UUID,
-  //   search?: string,
-  //   page?: number,
-  //   pageSize?: number,
-  // ): Promise<GroupMembersDTO>;
 }
