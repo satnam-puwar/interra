@@ -19,6 +19,7 @@ function makePolicy(overrides: Partial<any> = {}): any {
     createdBy: new UUID(),
     updatedBy: new UUID(),
     attributes: {
+      tenantId: new UUID(),
       minLength: 12,
       maxLength: 128,
       requireUppercase: true,

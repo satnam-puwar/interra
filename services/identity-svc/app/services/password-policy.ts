@@ -58,15 +58,15 @@ export class PasswordPolicyService implements IPasswordPolicyService {
 
     if (
       payload.enableMaxAge &&
-      (payload.maxAgeDays === undefined || payload.maxAgeDays === null || payload.maxAgeDays <= 1)
+      (payload.maxAgeDays === undefined || payload.maxAgeDays === null || payload.maxAgeDays < 1)
     )
       throw new BadValueError('Maximum password age must be at least 1 day when enabled');
 
     if (
       payload.enableMinAge &&
-      (payload.minAgeDays === undefined || payload.minAgeDays === null || payload.minAgeDays <= 1)
+      (payload.minAgeDays === undefined || payload.minAgeDays === null || payload.minAgeDays < 1)
     )
-      throw new BadValueError('Minimum password age must be at least 1 day when enabledd');
+      throw new BadValueError('Minimum password age must be at least 1 day when enabled');
 
     if (
       payload.maxAgeDays !== undefined &&
