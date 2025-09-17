@@ -64,6 +64,9 @@ export class PgPasswordRepo implements IPasswordRepository {
         requireChangeOnFirstLogin: newPolicy.requireChangeOnFirstLogin,
       },
       {
+        id: new UUID(newPolicy.id),
+        createdAt: new Date(newPolicy.createdAt),
+        updatedAt: new Date(newPolicy.updatedAt),
         createdBy: new UUID(newPolicy.createdBy),
         updatedBy: new UUID(newPolicy.updatedBy),
       },
@@ -99,7 +102,13 @@ export class PgPasswordRepo implements IPasswordRepository {
         minAgeDays: policy.minAgeDays,
         requireChangeOnFirstLogin: policy.requireChangeOnFirstLogin,
       },
-      { createdBy: new UUID(policy.createdBy), updatedBy: new UUID(policy.updatedBy) },
+      {
+        id: new UUID(policy.id),
+        createdAt: new Date(policy.createdAt),
+        updatedAt: new Date(policy.updatedAt),
+        createdBy: new UUID(policy.createdBy),
+        updatedBy: new UUID(policy.updatedBy),
+      },
     );
   }
 }
