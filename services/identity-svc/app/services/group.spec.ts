@@ -1432,7 +1432,6 @@ describe('GroupService', () => {
         addUsersToGroup: vi.fn(),
         isUserMemberOfGroup: vi.fn(),
         removeUserFromGroup: vi.fn(),
-        getNonGroupMembers: vi.fn(),
       };
       userRepo = {
         save: vi.fn(),
