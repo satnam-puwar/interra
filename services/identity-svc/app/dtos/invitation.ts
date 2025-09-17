@@ -154,7 +154,7 @@ export function transformGuestInvitationListToDTO(
   return {
     guestInvitations: response.guestInvitations.map(invitation => {
       let status: 'pending' | 'accepted' | 'revoked' | 'expired' = 'pending';
-      
+
       if (invitation.revokedAt) {
         status = 'revoked';
       } else if (invitation.acceptedAt) {
@@ -171,9 +171,9 @@ export function transformGuestInvitationListToDTO(
           linkExpiresAt: invitation.linkExpiresAt.toISOString(),
           accountExpiresAt: invitation.accountExpiresAt.toISOString(),
           status,
-          acceptedAt: invitation.acceptedAt?.toISOString() || null,
+          acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
           acceptedUserId: invitation.acceptedUserId,
-          revokedAt: invitation.revokedAt?.toISOString() || null,
+          revokedAt: invitation.revokedAt?.toISOString() ?? null,
           revokedBy: invitation.revokedBy,
           roles: invitation.roles.map(role => ({
             id: role.id,

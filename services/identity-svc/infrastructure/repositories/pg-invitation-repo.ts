@@ -296,14 +296,14 @@ export class PgInvitationRepo implements IInvitationRepository {
 
     // Apply filters
     if (query.filters) {
-      if (query.filters.email) {
+      if (query.filters.email != null) {
         baseQuery = baseQuery.where('email', 'ilike', `%${query.filters.email}%`);
       }
 
       if (query.filters.status) {
-        baseQuery = baseQuery.where((eb) => {
+        baseQuery = baseQuery.where(eb => {
           const conditions = [];
-          
+
           for (const status of query.filters!.status!) {
             switch (status) {
               case 'accepted':
@@ -317,8 +317,8 @@ export class PgInvitationRepo implements IInvitationRepository {
                   eb.and([
                     eb('linkExpiresAt', '<', new Date()),
                     eb('acceptedAt', 'is', null),
-                    eb('revokedAt', 'is', null)
-                  ])
+                    eb('revokedAt', 'is', null),
+                  ]),
                 );
                 break;
               case 'pending':
@@ -326,52 +326,54 @@ export class PgInvitationRepo implements IInvitationRepository {
                   eb.and([
                     eb('acceptedAt', 'is', null),
                     eb('revokedAt', 'is', null),
-                    eb('linkExpiresAt', '>=', new Date())
-                  ])
+                    eb('linkExpiresAt', '>=', new Date()),
+                  ]),
                 );
                 break;
             }
           }
-          
+
           return conditions.length > 0 ? eb.or(conditions) : eb('id', 'is not', null);
         });
       }
 
       if (query.filters.roleIds && query.filters.roleIds.length > 0) {
-        baseQuery = baseQuery.where((eb) =>
+        baseQuery = baseQuery.where(eb =>
           eb.exists(
-            eb.selectFrom('identity.guest_invitation_roles')
+            eb
+              .selectFrom('identity.guest_invitation_roles')
               .select('guestInvitationId')
               .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
-              .where('roleId', 'in', query.filters!.roleIds!)
-          )
+              .where('roleId', 'in', query.filters!.roleIds!),
+          ),
         );
       }
 
       if (query.filters.groupIds && query.filters.groupIds.length > 0) {
-        baseQuery = baseQuery.where((eb) =>
+        baseQuery = baseQuery.where(eb =>
           eb.exists(
-            eb.selectFrom('identity.guest_invitation_groups')
+            eb
+              .selectFrom('identity.guest_invitation_groups')
               .select('guestInvitationId')
               .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
-              .where('groupId', 'in', query.filters!.groupIds!)
-          )
+              .where('groupId', 'in', query.filters!.groupIds!),
+          ),
         );
       }
     }
 
     // Apply search
-    if (query.search) {
-      baseQuery = baseQuery.where((eb) =>
+    if (query.search != null) {
+      baseQuery = baseQuery.where(eb =>
         eb.or([
           eb('email', 'ilike', `%${query.search}%`),
           eb('purpose', 'ilike', `%${query.search}%`),
-        ])
+        ]),
       );
     }
 
     // Get total count
-    const totalQuery = baseQuery.select((eb) => eb.fn.count('id').as('total'));
+    const totalQuery = baseQuery.select(eb => eb.fn.count('id').as('total'));
     const totalResult = await totalQuery.executeTakeFirst();
     const total = Number(totalResult?.total ?? 0);
 
@@ -392,7 +394,7 @@ export class PgInvitationRepo implements IInvitationRepository {
 
     // Enrich each guest invitation with role and group data
     const enrichedInvitations = await Promise.all(
-      guestInvitations.map(invitation => this.enrichGuestInvitationData(invitation))
+      guestInvitations.map(async invitation => this.enrichGuestInvitationData(invitation)),
     );
 
     return {
@@ -400,6 +402,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       total,
     };
   }
+
   async getActiveGuestInvitationsByEmail(
     tenantId: UUID,
     email: string,
@@ -442,7 +445,11 @@ export class PgInvitationRepo implements IInvitationRepository {
     // Fetch associated groups with their details
     const groups = await db
       .selectFrom('identity.guest_invitation_groups')
-      .innerJoin('identity.groups', 'identity.groups.id', 'identity.guest_invitation_groups.groupId')
+      .innerJoin(
+        'identity.groups',
+        'identity.groups.id',
+        'identity.guest_invitation_groups.groupId',
+      )
       .where('guestInvitationId', '=', guestInvitation.id)
       .select([
         'identity.guest_invitation_groups.groupId as id',

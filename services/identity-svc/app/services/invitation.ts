@@ -182,7 +182,7 @@ export class InvitationService implements IInvitationService {
       },
       ...(query.filters && { filters: query.filters }),
       ...(query.sort && { sort: query.sort }),
-      ...(query.search && { search: query.search }),
+      ...(query.search != null && { search: query.search }),
     };
 
     const result = await this.invitationRepo.getGuestInvitations(repoQuery);
