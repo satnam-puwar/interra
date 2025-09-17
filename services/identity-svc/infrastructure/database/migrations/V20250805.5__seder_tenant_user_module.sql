@@ -36,7 +36,7 @@ INSERT INTO "identity"."users" (
 ) VALUES (
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d',
     'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f',
-    '8897314f-f2bc-453e-95c4-ed62d7d35742',
+    '65e0b059-cb82-45b3-99be-013d908eec89',
     'System',
     NULL,
     'Administrator',

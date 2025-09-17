@@ -38,6 +38,45 @@ export interface InvitationLinkResponse {
   invitationUrl: string;
 }
 
+export interface CreateGuestInvitationPayload {
+  tenantId: string;
+  emails: string[];
+  linkExpiresAt: string; // ISO date string
+  accountExpiresAt: string; // ISO date string
+  purpose?: string;
+  roleIds?: UUID[];
+  groupIds?: UUID[];
+  createdBy: string;
+  updatedBy: string;
+}
+
+export interface GuestInvitation {
+  id: string;
+  tenantId: string;
+  email: string;
+  token: string;
+  linkExpiresAt: Date;
+  accountExpiresAt: Date;
+  purpose: string | null;
+  acceptedAt: Date | null;
+  acceptedUserId: string | null;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+  isDeleted: boolean;
+  roleIds: UUID[];
+  groupIds: UUID[];
+}
+
+export interface GuestInvitationResponse {
+  guestInvitations: GuestInvitation[];
+  invitationUrls: { email: string; url: string }[];
+}
+
 export interface IInvitationService {
   createInvitationLink(payload: CreateInvitationLinkPayload): Promise<InvitationLinkResponse>;
+  createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
 }
