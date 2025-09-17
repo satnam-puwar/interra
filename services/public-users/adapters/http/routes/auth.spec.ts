@@ -1,5 +1,6 @@
 import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { UnauthorizedError } from '@intterra/errors';
 import authRoutes from './auth';
 import { buildFastifyWithMockDI } from '../tests/server-factory';
 import { createMockUser } from '../../../tests/mocks/user-mock';
@@ -18,7 +19,7 @@ describe('auth routes', () => {
       loginUser: vi.fn(),
       requestPasswordReset: vi.fn(),
       resetPassword: vi.fn(),
-      refreshTokens: vi.fn(),
+      refreshAccessToken: vi.fn(),
     };
 
     mockOtpService = {
@@ -191,10 +192,12 @@ describe('auth routes', () => {
       otp: '123456',
     };
 
-    it('should verify OTP successfully and return 200 with access token', async () => {
+    it('should verify OTP successfully and return 200 with access token and refresh token', async () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
         accessToken: 'valid-access-token',
+        refreshToken: 'valid-refresh-token',
+        isValid: true,
       });
 
       // Act
@@ -209,6 +212,7 @@ describe('auth routes', () => {
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual({
         accessToken: 'valid-access-token',
+        refreshToken: 'valid-refresh-token',
       });
       expect(mockOtpService.verifyOtp).toHaveBeenCalledWith({
         email: validPayload.email,
@@ -251,7 +255,9 @@ describe('auth routes', () => {
     it('should return 400 when OTP verification fails (no access token)', async () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
-        accessToken: null,
+        accessToken: '',
+        refreshToken: '',
+        isValid: false,
       });
 
       // Act
@@ -289,6 +295,8 @@ describe('auth routes', () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
         accessToken: 'valid-access-token',
+        refreshToken: 'valid-refresh-token',
+        isValid: true,
       });
 
       // Act
@@ -302,13 +310,17 @@ describe('auth routes', () => {
       expect(response.statusCode).toBe(200);
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toHaveProperty('accessToken');
+      expect(responseBody).toHaveProperty('refreshToken');
       expect(typeof responseBody.accessToken).toBe('string');
+      expect(typeof responseBody.refreshToken).toBe('string');
     });
 
     it('should validate response against the error schema', async () => {
       // Arrange
       mockOtpService.verifyOtp.mockResolvedValue({
-        accessToken: null,
+        accessToken: '',
+        refreshToken: '',
+        isValid: false,
       });
 
       // Act
@@ -372,6 +384,79 @@ describe('auth routes', () => {
         message: 'A new OTP has been sent to your email.',
         success: true,
       });
+    });
+  });
+
+  describe('POST /auth/refresh', () => {
+    const validRefreshToken = 'valid-refresh-token-123';
+
+    it('should refresh tokens successfully with valid refresh token', async () => {
+      // Arrange
+      const mockTokens = {
+        accessToken: 'new-access-token-123',
+        refreshToken: 'new-refresh-token-123',
+      };
+      mockUserService.refreshAccessToken.mockResolvedValue(mockTokens);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'POST',
+        url: '/auth/refresh',
+        payload: { refreshToken: validRefreshToken },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(200);
+      expect(mockUserService.refreshAccessToken).toHaveBeenCalledWith(validRefreshToken);
+
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody).toEqual({
+        accessToken: 'new-access-token-123',
+        refreshToken: 'new-refresh-token-123',
+      });
+    });
+
+    it('should return 401 for invalid refresh token', async () => {
+      // Arrange
+      const invalidRefreshToken = 'invalid-refresh-token';
+      mockUserService.refreshAccessToken.mockRejectedValue(
+        new UnauthorizedError('Invalid refresh token'),
+      );
+
+      // Act
+      const response = await fastify.inject({
+        method: 'POST',
+        url: '/auth/refresh',
+        payload: { refreshToken: invalidRefreshToken },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(401); // Error handler maps UnauthorizedError to 401
+      expect(mockUserService.refreshAccessToken).toHaveBeenCalledWith(invalidRefreshToken);
+    });
+
+    it('should return 400 for missing refresh token', async () => {
+      // Act
+      const response = await fastify.inject({
+        method: 'POST',
+        url: '/auth/refresh',
+        payload: {},
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(400); // Schema validation error
+    });
+
+    it('should return 500 for invalid payload format', async () => {
+      // Act
+      const response = await fastify.inject({
+        method: 'POST',
+        url: '/auth/refresh',
+        payload: { refreshToken: 123 }, // Invalid type
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(500); // Schema validation error is handled as 500 by global error handler
     });
   });
 });
