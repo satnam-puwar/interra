@@ -91,6 +91,7 @@ describe('userMfa routes', () => {
       staffService: {} as any,
       userMfaService: mockUserMfaService,
       invitationService: {} as any,
+      passwordPolicy: {} as any,
     };
 
     fastify = buildFastifyTestServer();
