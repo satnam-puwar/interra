@@ -13,6 +13,7 @@ export interface VerifyOtpPayload {
 
 export interface VerifyOtpResponse {
   accessToken: string;
+  refreshToken: string;
   isValid: boolean;
 }
 
