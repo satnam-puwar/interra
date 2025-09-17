@@ -351,7 +351,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       // Step 2: Only send password reset email if the user exists
       if (!(typeof userEmail === 'string' && userEmail.length > 0)) {
-        return { message: 'If an account exists, a password reset email has been sent.', url: '' };
+        return { message: `No user found for ${payload.email}` };
       }
       const reqBody: Record<string, unknown> = { loginId: userEmail };
 
@@ -368,8 +368,8 @@ export class ExternalAuthRepository implements IOauth2Repository {
         const errText = await emailRes.text();
         throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
       }
-      // Return generic message to avoid user enumeration
-      return { message: 'If an account exists, a password reset email has been sent.', url: '' };
+      const message = `Password reset email sent to ${userEmail}`;
+      return { message };
     } catch (err) {
       console.error('FusionAuth forgot password error:', err);
       throw new UnauthorizedError('Failed to send forgot password email');

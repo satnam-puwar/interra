@@ -45,7 +45,6 @@ export interface ForgetPasswordPayload {
 
 export interface ForgetPasswordResponse {
   message: string;
-  url: string;
 }
 
 export interface IOauth2Service {

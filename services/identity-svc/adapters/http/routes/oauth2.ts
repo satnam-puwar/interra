@@ -19,7 +19,6 @@ export const forgotPasswordSchema = Type.Object({
 
 export const forgotPasswordResponseSchema = Type.Object({
   message: Type.String(),
-  url: Type.Optional(Type.String()),
 });
 
 import type { Static } from '@sinclair/typebox';
