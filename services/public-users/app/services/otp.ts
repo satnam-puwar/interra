@@ -89,6 +89,7 @@ export class OtpService implements IOtpService {
     if (!otpRecord || otpRecord.isValid() !== true) {
       return {
         accessToken: '',
+        refreshToken: '',
         isValid: false,
       };
     }
@@ -107,6 +108,7 @@ export class OtpService implements IOtpService {
 
     return {
       accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       isValid: true,
     };
   }

@@ -252,6 +252,7 @@ describe('UserService', () => {
       const result = await service.refreshAccessToken(refreshToken);
 
       expect(result).toEqual(mockTokens);
+      expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
       expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
     });
 
@@ -261,6 +262,8 @@ describe('UserService', () => {
       tokenStore.getRefreshTokenUserId.mockResolvedValue(null);
 
       await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
+      expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
+      expect(tokenStore.revokeRefreshToken).not.toHaveBeenCalled();
     });
 
     it('should throw UnauthorizedError if user not found', async () => {
@@ -271,6 +274,8 @@ describe('UserService', () => {
       userRepo.getById.mockResolvedValue(null);
 
       await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
+      expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
+      expect(tokenStore.revokeRefreshToken).not.toHaveBeenCalled();
     });
   });
 
