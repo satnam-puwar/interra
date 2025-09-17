@@ -639,7 +639,8 @@ describe('ExternalAuthUserService', () => {
     it('delegates to repository and returns message', async () => {
       const payload: ForgetPasswordPayload = { email: 'user@example.com' };
       const repoResponse: ForgetPasswordResponse = {
-        message: 'Password reset email sent to user@example.com',
+        message: 'If an account exists, a password reset email has been sent.',
+        url: '',
       };
 
       oauth2Repo.sendForgotPasswordUrl.mockResolvedValue(repoResponse);
@@ -653,7 +654,8 @@ describe('ExternalAuthUserService', () => {
     it('returns repository response when user not found', async () => {
       const payload: ForgetPasswordPayload = { email: 'nouser@example.com' };
       const repoResponse: ForgetPasswordResponse = {
-        message: 'No user found for nouser@example.com',
+        message: 'If an account exists, a password reset email has been sent.',
+        url: '',
       };
 
       oauth2Repo.sendForgotPasswordUrl.mockResolvedValue(repoResponse);

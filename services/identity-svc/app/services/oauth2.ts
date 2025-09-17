@@ -94,6 +94,10 @@ export class ExternalAuthUserService implements IOauth2Service {
   }
 
   async sendForgotPasswordLink(payload: ForgetPasswordPayload): Promise<ForgetPasswordResponse> {
-    return await this.authRepo.sendForgotPasswordUrl(payload);
+    const forgetPasswordUrlResponse = await this.authRepo.sendForgotPasswordUrl(payload);
+    return {
+      message: forgetPasswordUrlResponse.message,
+      url: forgetPasswordUrlResponse.url,
+    };
   }
 }

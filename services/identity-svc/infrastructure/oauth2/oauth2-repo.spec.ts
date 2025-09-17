@@ -672,7 +672,10 @@ describe('ExternalAuthRepository', () => {
 
       const res = await repository.sendForgotPasswordUrl(payload);
 
-      expect(res).toEqual({ message: 'Password reset email sent to staff@example.com' });
+      expect(res).toEqual({
+        message: 'If an account exists, a password reset email has been sent.',
+        url: '',
+      });
       // verify last call is forgot-password endpoint
       const lastCall = mockFetch.mock.calls.at(-1)!;
       expect(lastCall[0]).toBe('https://test-auth.example.com/api/user/forgot-password');
@@ -703,7 +706,10 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
 
       const res = await repository.sendForgotPasswordUrl(payload);
-      expect(res).toEqual({ message: 'Password reset email sent to staff@example.com' });
+      expect(res).toEqual({
+        message: 'If an account exists, a password reset email has been sent.',
+        url: '',
+      });
       // calls: search, template GET (rejected), forgot-password
       expect(mockFetch).toHaveBeenCalledTimes(3);
     });
@@ -716,7 +722,10 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
 
       const res = await repository.sendForgotPasswordUrl(payload);
-      expect(res).toEqual({ message: 'No user found for staff@example.com' });
+      expect(res).toEqual({
+        message: 'If an account exists, a password reset email has been sent.',
+        url: '',
+      });
       // only one call (search)
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
