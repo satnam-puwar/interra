@@ -70,7 +70,6 @@ function mockTokenStore(): MockedObject<TokenStore> {
     storeRefreshToken: vi.fn(),
     getAccessTokenUserId: vi.fn(),
     getRefreshTokenUserId: vi.fn(),
-    consumeRefreshToken: vi.fn(),
     revokeRefreshToken: vi.fn(),
     revokeAccessToken: vi.fn(),
   };
@@ -240,42 +239,43 @@ describe('UserService', () => {
   // });
 
   describe('refreshAccessToken', () => {
-    it('should refresh tokens with valid refresh token using atomic consume', async () => {
+    it('should refresh tokens with valid refresh token', async () => {
       const refreshToken = 'valid-refresh-token';
       const userIdString = '550e8400-e29b-41d4-a716-446655440000';
       const mockUser = createMockUser();
       const mockTokens: Tokens = { accessToken: 'new-access', refreshToken: 'new-refresh' };
 
-      tokenStore.consumeRefreshToken.mockResolvedValue(userIdString);
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(userIdString);
       userRepo.getById.mockResolvedValue(mockUser);
       vi.spyOn(service, 'generateTokens').mockResolvedValue(mockTokens);
 
       const result = await service.refreshAccessToken(refreshToken);
 
       expect(result).toEqual(mockTokens);
-      expect(tokenStore.consumeRefreshToken).toHaveBeenCalledWith(refreshToken);
-      // Verify old refresh token is not explicitly revoked since consumeRefreshToken is atomic
+      expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
+      expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
+    });
+
+    it('should throw UnauthorizedError for invalid refresh token', async () => {
+      const refreshToken = 'invalid-refresh-token';
+
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(null);
+
+      await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
+      expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
       expect(tokenStore.revokeRefreshToken).not.toHaveBeenCalled();
     });
 
-    it('should throw UnauthorizedError for invalid refresh token (atomic consume returns null)', async () => {
-      const refreshToken = 'invalid-refresh-token';
-
-      tokenStore.consumeRefreshToken.mockResolvedValue(null);
-
-      await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
-      expect(tokenStore.consumeRefreshToken).toHaveBeenCalledWith(refreshToken);
-    });
-
-    it('should throw UnauthorizedError if user not found after consuming token', async () => {
+    it('should throw UnauthorizedError if user not found', async () => {
       const refreshToken = 'valid-refresh-token';
       const userIdString = '550e8400-e29b-41d4-a716-446655440000';
 
-      tokenStore.consumeRefreshToken.mockResolvedValue(userIdString);
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(userIdString);
       userRepo.getById.mockResolvedValue(null);
 
       await expect(service.refreshAccessToken(refreshToken)).rejects.toThrow(UnauthorizedError);
-      expect(tokenStore.consumeRefreshToken).toHaveBeenCalledWith(refreshToken);
+      expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
+      expect(tokenStore.revokeRefreshToken).not.toHaveBeenCalled();
     });
   });
 

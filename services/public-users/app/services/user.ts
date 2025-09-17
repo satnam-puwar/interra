@@ -340,8 +340,7 @@ export class UserService implements IUserService {
   }
 
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {
-    // Atomically consume the refresh token to prevent replay attacks
-    const userIdString = await this.tokenStore.consumeRefreshToken(refreshToken);
+    const userIdString = await this.tokenStore.getRefreshTokenUserId(refreshToken);
     if (userIdString === null || userIdString === undefined) {
       throw new UnauthorizedError('Invalid refresh token');
     }
@@ -357,6 +356,9 @@ export class UserService implements IUserService {
 
     // Generate new tokens
     const tokens = await this.generateTokens(user);
+
+    // Revoke the old refresh token after successful generation of new tokens
+    await this.tokenStore.revokeRefreshToken(refreshToken);
 
     return tokens;
   }
