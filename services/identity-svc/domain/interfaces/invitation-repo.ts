@@ -112,4 +112,5 @@ export interface IInvitationRepository {
   getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null>;
   getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
+  getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
 }

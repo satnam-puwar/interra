@@ -4,12 +4,9 @@ import type { Transporter } from 'nodemailer';
 
 export class NodemailerEmailService implements IEmailService {
   private readonly transporter: Transporter;
+  private readonly fromEmail: string;
 
-  constructor() {
-    const service = process.env['NODEMAILER-SERVICE'];
-    const email = process.env['NODEMAILER-EMAIL'];
-    const password = process.env['NODEMAILER-PASSWORD'];
-
+  constructor(service: string, email: string, password: string) {
     if (
       service == null ||
       service === '' ||
@@ -18,9 +15,10 @@ export class NodemailerEmailService implements IEmailService {
       password == null ||
       password === ''
     ) {
-      throw new Error('Nodemailer environment variables are not set.');
+      throw new Error('Nodemailer configuration parameters are required.');
     }
 
+    this.fromEmail = email;
     this.transporter = nodemailer.createTransport({
       service,
       auth: {
@@ -34,7 +32,7 @@ export class NodemailerEmailService implements IEmailService {
     const { to, subject, html } = payload;
 
     const mailOptions = {
-      from: process.env['NODEMAILER-EMAIL'], // Use the email from environment variables
+      from: this.fromEmail,
       to,
       subject,
       html,

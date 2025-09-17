@@ -11,9 +11,10 @@ import type { IInvitationRepository } from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, ConfigurationError } from '@intterra/errors';
+import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/errors';
 import { randomBytes } from 'crypto';
-import type { IEmailService } from '@domain/interfaces/email-service';
+import { validateIds } from '@intterra/shared-domain/validators';
+import type { InvitationNotifier } from '../notifications/invitation-notifier';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -22,7 +23,7 @@ export class InvitationService implements IInvitationService {
     private readonly invitationRepo: IInvitationRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
-    private readonly emailService: IEmailService,
+    private readonly invitationNotifier: InvitationNotifier,
   ) {
     const baseUrl = process.env['INVITATION-BASE-URL'];
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -34,38 +35,22 @@ export class InvitationService implements IInvitationService {
   async createInvitationLink(
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
-    // Validate role IDs if provided
+    const tenantId = new UUID(payload.tenantId);
+
+    // Validate roles if provided
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(roleId));
-      const roleResults = await Promise.all(rolePromises);
-
-      const missingRoleIds: string[] = [];
-      roleResults.forEach((role, index) => {
-        if (!role) {
-          missingRoleIds.push(payload.roleIds![index].attributes.value);
-        }
-      });
-
-      if (missingRoleIds.length > 0) {
-        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
-      }
+      const roles = await Promise.all(
+        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+      );
+      validateIds(payload.roleIds, roles, 'Roles');
     }
 
-    // Validate group IDs if provided
+    // Validate groups if provided
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(groupId));
-      const groupResults = await Promise.all(groupPromises);
-
-      const missingGroupIds: string[] = [];
-      groupResults.forEach((group, index) => {
-        if (!group) {
-          missingGroupIds.push(payload.groupIds![index].attributes.value);
-        }
-      });
-
-      if (missingGroupIds.length > 0) {
-        throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
-      }
+      const groups = await Promise.all(
+        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+      );
+      validateIds(payload.groupIds, groups, 'Groups');
     }
 
     // Generate a unique token
@@ -73,7 +58,7 @@ export class InvitationService implements IInvitationService {
 
     // Create the invitation
     const invitation = await this.invitationRepo.createInvitation({
-      tenantId: new UUID(payload.tenantId),
+      tenantId,
       purpose: payload.purpose,
       token,
       targetAudience: payload.targetAudience,
@@ -96,38 +81,39 @@ export class InvitationService implements IInvitationService {
   async createGuestInvitations(
     payload: CreateGuestInvitationPayload,
   ): Promise<GuestInvitationResponse> {
-    // Validate role IDs if provided
+    const tenantId = new UUID(payload.tenantId);
+
+    // Validate roles if provided
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(roleId));
-      const roleResults = await Promise.all(rolePromises);
-
-      const missingRoleIds: string[] = [];
-      roleResults.forEach((role, index) => {
-        if (!role) {
-          missingRoleIds.push(payload.roleIds![index].attributes.value);
-        }
-      });
-
-      if (missingRoleIds.length > 0) {
-        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
-      }
+      const roles = await Promise.all(
+        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+      );
+      validateIds(payload.roleIds, roles, 'Roles');
     }
 
-    // Validate group IDs if provided
+    // Validate groups if provided
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(groupId));
-      const groupResults = await Promise.all(groupPromises);
+      const groups = await Promise.all(
+        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+      );
+      validateIds(payload.groupIds, groups, 'Groups');
+    }
 
-      const missingGroupIds: string[] = [];
-      groupResults.forEach((group, index) => {
-        if (!group) {
-          missingGroupIds.push(payload.groupIds![index].attributes.value);
-        }
-      });
-
-      if (missingGroupIds.length > 0) {
-        throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
+    // Check for existing active invitations
+    const duplicateEmails: string[] = [];
+    for (const email of payload.emails) {
+      const activeInvitations = await this.invitationRepo.getActiveGuestInvitationsByEmail(
+        tenantId,
+        email,
+      );
+      if (activeInvitations.length > 0) {
+        duplicateEmails.push(email);
       }
+    }
+    if (duplicateEmails.length > 0) {
+      throw new UniqueConstraintViolationError(
+        `Active invitations already exist for: ${duplicateEmails.join(', ')}`,
+      );
     }
 
     const guestInvitations = [];
@@ -141,7 +127,7 @@ export class InvitationService implements IInvitationService {
 
       // Create the guest invitation
       const guestInvitation = await this.invitationRepo.createGuestInvitation({
-        tenantId: new UUID(payload.tenantId),
+        tenantId,
         email,
         token,
         linkExpiresAt: new Date(payload.linkExpiresAt),
@@ -161,13 +147,17 @@ export class InvitationService implements IInvitationService {
 
       // Prepare email sending promise (don't await yet)
       emailPromises.push(
-        this.sendInvitationEmail(email, invitationUrl, new Date(payload.linkExpiresAt)).catch(
-          (error: unknown) => {
+        this.invitationNotifier
+          .sendGuestInvitation({
+            email,
+            link: invitationUrl,
+            linkExpiresAt: new Date(payload.linkExpiresAt),
+          })
+          .catch((error: unknown) => {
             console.error(`Failed to send invitation email to ${email}:`, error);
             const errorMessage = error instanceof Error ? error.message : 'Unknown error';
             return { email, error: errorMessage };
-          },
-        ),
+          }),
       );
     }
 
@@ -224,31 +214,5 @@ export class InvitationService implements IInvitationService {
         limit: query.pagination.limit,
       },
     };
-  }
-
-  private async sendInvitationEmail(
-    email: string,
-    link: string,
-    linkExpiresAt: Date,
-  ): Promise<void> {
-    const subject = 'Your Intterra Guest Account Invitation';
-    const htmlContent = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
-        <h2 style="color: #333;">Intterra Guest Account Invitation</h2>
-        <p>You have been invited to access Intterra as a guest user. Please use the following link to complete your registration:</p>
-        <div style="text-align: center; margin: 20px 0;">
-          <a href="${link}" style="display: inline-block; padding: 12px 24px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Accept Invitation</a>
-        </div>
-        <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
-        <p style="color: #007bff; word-break: break-all;">${link}</p>
-        <p style="color: #999; font-size: 12px;">This invitation will expire on ${linkExpiresAt.toLocaleString()}.</p>
-      </div>
-    `;
-
-    await this.emailService.sendEmail({
-      to: email,
-      subject,
-      html: htmlContent,
-    });
   }
 }

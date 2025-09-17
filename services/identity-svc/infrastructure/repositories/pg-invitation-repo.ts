@@ -400,6 +400,26 @@ export class PgInvitationRepo implements IInvitationRepository {
       total,
     };
   }
+  async getActiveGuestInvitationsByEmail(
+    tenantId: UUID,
+    email: string,
+  ): Promise<GuestInvitationData[]> {
+    const guestInvitations = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('email', '=', email)
+      .where('isDeleted', '=', false)
+      .where('revokedAt', 'is', null)
+      .where('acceptedAt', 'is', null)
+      .where('linkExpiresAt', '>', new Date())
+      .selectAll()
+      .execute();
+    const enrichedInvitations = await Promise.all(
+      guestInvitations.map(async invitation => this.enrichGuestInvitationData(invitation)),
+    );
+
+    return enrichedInvitations;
+  }
 
   private async enrichGuestInvitationData(
     guestInvitation: Selectable<IdentityDatabase['identity.guest_invitations']>,
