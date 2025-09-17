@@ -16,6 +16,12 @@ import type { IExternalAuthService, IGoogleAuthService } from '@domain/interface
 import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
 import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
 import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
+import { NotificationSettingsService } from '@app/services/notification-settings';
+import { PgNotificationSettingsRepository } from '@infrastructure/repositories/pg-notification-settings-repo';
+import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service.interface';
+import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
+import { PushNotificationDeviceServiceImpl } from '@app/services/push-notification-device';
+import { PgPushNotificationDevicesRepository } from '@infrastructure/repositories/pg-push-notification-device-repo';
 import {
   addWatcherToEnforcer,
   buildAlwaysTrueAuthorizationService,
@@ -37,8 +43,11 @@ export interface PublicUsersAPIDIContainer {
   externalAuthService: IExternalAuthService;
   policiesService: PoliciesService;
   locationService: LocationService;
+
   registerUserUseCase: RegisterUserUseCase;
   cacheService: RedisCacheService;
+  notificationSettingsService: INotificationSettingsService;
+  pushNotificationDeviceService: IPushNotificationDeviceService;
   authorizationService: IAuthorizationService;
 }
 
@@ -54,9 +63,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
         connectionString: process.env['PG-CONNECTION-STRING'],
       }),
     }),
-    plugins: [
-      new CamelCasePlugin(), // Convert snake_case to camelCase automatically
-    ],
+    plugins: [new CamelCasePlugin()],
   });
 
   // Test database connection
@@ -149,6 +156,17 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   // Create use cases
   const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 
+  // Initialize notification settings service
+  const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
+  const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
+  // Initialize push notification device service
+  const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
+  const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
+  const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
+    pushNotificationDevicesRepo,
+    pushNotificationSettingsRepository,
+  );
+
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -159,8 +177,11 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     externalAuthService,
     policiesService,
     locationService,
+
     registerUserUseCase,
     cacheService,
+    notificationSettingsService,
+    pushNotificationDeviceService,
     authorizationService,
   };
 }

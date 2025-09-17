@@ -25,7 +25,6 @@ export function buildFastifyTestServer(): FastifyInstance {
 
   return fastify;
 }
-
 /**
  * Builds and returns a Fastify test server instance with authentication and authorization middleware configured.
  *
