@@ -15,6 +15,10 @@ import type { InvitationsTable } from './schemas/invitations-table';
 import type { InvitationRolesTable } from './schemas/invitation-roles-table';
 import type { InvitationLinkGroupsTable } from './schemas/invitation-groups-table';
 import type { InvitationUsagesTable } from './schemas/invitation-usage-table';
+import type { GuestInvitationsTable } from './schemas/guest-invitations-table';
+import type { GuestInvitationEventsTable } from './schemas/guest-invitation-events-table';
+import type { GuestInvitationRolesTable } from './schemas/guest-invitation-roles-table';
+import type { GuestInvitationGroupsTable } from './schemas/guest-invitation-groups-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -34,4 +38,8 @@ export interface IdentityDatabase {
   'identity.invitation_roles': InvitationRolesTable;
   'identity.invitation_groups': InvitationLinkGroupsTable;
   'identity.invitation_usages': InvitationUsagesTable;
+  'identity.guest_invitations': GuestInvitationsTable;
+  'identity.guest_invitation_events': GuestInvitationEventsTable;
+  'identity.guest_invitation_roles': GuestInvitationRolesTable;
+  'identity.guest_invitation_groups': GuestInvitationGroupsTable;
 }

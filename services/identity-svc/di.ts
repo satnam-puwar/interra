@@ -56,6 +56,8 @@ import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
 import { StaffService } from '@app/services/staff';
 import { InvitationService } from '@app/services/invitation';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
+import { InvitationNotifier } from '@app/notifications/invitation-notifier';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -165,7 +167,37 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, userRepo);
-  const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
+
+  // Get nodemailer configuration from environment
+  const nodemailerService = process.env['NODEMAILER-SERVICE'];
+  const nodemailerEmail = process.env['NODEMAILER-EMAIL'];
+  const nodemailerPassword = process.env['NODEMAILER-PASSWORD'];
+
+  if (
+    nodemailerService == null ||
+    nodemailerService === '' ||
+    nodemailerEmail == null ||
+    nodemailerEmail === '' ||
+    nodemailerPassword == null ||
+    nodemailerPassword === ''
+  ) {
+    throw new Error(
+      'Nodemailer environment variables (NODEMAILER-SERVICE, NODEMAILER-EMAIL, NODEMAILER-PASSWORD) are required',
+    );
+  }
+
+  const emailService = new NodemailerEmailService(
+    nodemailerService,
+    nodemailerEmail,
+    nodemailerPassword,
+  );
+  const invitationNotifier = new InvitationNotifier(emailService);
+  const invitationService = new InvitationService(
+    invitationRepo,
+    roleRepo,
+    groupRepo,
+    invitationNotifier,
+  );
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
