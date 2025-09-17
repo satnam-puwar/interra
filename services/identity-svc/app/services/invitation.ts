@@ -6,11 +6,12 @@ import type {
   GuestInvitationResponse,
 } from '@domain/interfaces/invitation-service';
 import type { IInvitationRepository } from '@domain/interfaces/invitation-repo';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/errors';
 import { randomBytes } from 'crypto';
-import type { RoleValidator } from '../validators/role.validator';
-import type { GroupValidator } from '../validators/group.validator';
+import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
 
 export class InvitationService implements IInvitationService {
@@ -18,8 +19,8 @@ export class InvitationService implements IInvitationService {
 
   constructor(
     private readonly invitationRepo: IInvitationRepository,
-    private readonly roleValidator: RoleValidator,
-    private readonly groupValidator: GroupValidator,
+    private readonly roleRepo: IRoleRepository,
+    private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
   ) {
     const baseUrl = process.env['INVITATION-BASE-URL'];
@@ -33,8 +34,22 @@ export class InvitationService implements IInvitationService {
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     const tenantId = new UUID(payload.tenantId);
-    await this.roleValidator.validateRoleIds(payload.roleIds, tenantId);
-    await this.groupValidator.validateGroupIds(payload.groupIds);
+
+    // Validate roles if provided
+    if (payload.roleIds && payload.roleIds.length > 0) {
+      const roles = await Promise.all(
+        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+      );
+      validateIds(payload.roleIds, roles, 'Roles');
+    }
+
+    // Validate groups if provided
+    if (payload.groupIds && payload.groupIds.length > 0) {
+      const groups = await Promise.all(
+        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+      );
+      validateIds(payload.groupIds, groups, 'Groups');
+    }
 
     // Generate a unique token
     const token = randomBytes(32).toString('hex');
@@ -65,8 +80,22 @@ export class InvitationService implements IInvitationService {
     payload: CreateGuestInvitationPayload,
   ): Promise<GuestInvitationResponse> {
     const tenantId = new UUID(payload.tenantId);
-    await this.roleValidator.validateRoleIds(payload.roleIds, tenantId);
-    await this.groupValidator.validateGroupIds(payload.groupIds);
+
+    // Validate roles if provided
+    if (payload.roleIds && payload.roleIds.length > 0) {
+      const roles = await Promise.all(
+        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+      );
+      validateIds(payload.roleIds, roles, 'Roles');
+    }
+
+    // Validate groups if provided
+    if (payload.groupIds && payload.groupIds.length > 0) {
+      const groups = await Promise.all(
+        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+      );
+      validateIds(payload.groupIds, groups, 'Groups');
+    }
 
     // Check for existing active invitations
     const duplicateEmails: string[] = [];

@@ -52,8 +52,6 @@ import { EntraUserService } from '@app/services/entra';
 import { StaffService } from '@app/services/staff';
 import { InvitationService } from '@app/services/invitation';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
-import { RoleValidator } from '@app/validators/role.validator';
-import { GroupValidator } from '@app/validators/group.validator';
 import { InvitationNotifier } from '@app/notifications/invitation-notifier';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -185,13 +183,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     nodemailerEmail,
     nodemailerPassword,
   );
-  const roleValidator = new RoleValidator(roleRepo);
-  const groupValidator = new GroupValidator(groupRepo);
   const invitationNotifier = new InvitationNotifier(emailService);
   const invitationService = new InvitationService(
     invitationRepo,
-    roleValidator,
-    groupValidator,
+    roleRepo,
+    groupRepo,
     invitationNotifier,
   );
   // Return configured container
