@@ -1,5 +1,8 @@
 import { transformUserListToDTO, transformUserToDTO } from '@app/dtos';
-import { transformInvitationToDTO } from '@app/dtos/invitation';
+import {
+  transformInvitationToDTO,
+  transformGuestInvitationResponseToDTO,
+} from '@app/dtos/invitation';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
@@ -95,6 +98,7 @@ const userListQuerySchema = Type.Object({
 
   // Search
   search: Type.Optional(Type.String({ minLength: 1 })),
+  notInGroup: Type.Optional(Type.String({ format: 'uuid' })),
 });
 
 // User list item schema (for response)
@@ -152,6 +156,23 @@ export const createInvitationSchema = Type.Object({
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
 });
 
+export const createGuestInvitationSchema = Type.Object({
+  emails: Type.Array(Type.String({ format: 'email' }), {
+    minItems: 1,
+    maxItems: 100,
+    uniqueItems: true,
+  }),
+  linkExpiresAt: Type.String({ format: 'date-time' }),
+  accountExpiresAt: Type.String({ format: 'date-time' }),
+  purpose: Type.Optional(Type.String({ maxLength: 512 })),
+  roleIds: Type.Optional(
+    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
+  ),
+  groupIds: Type.Optional(
+    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
+  ),
+});
+
 const invitationResponseSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   createdAt: Type.String({ format: 'date-time' }),
@@ -173,6 +194,38 @@ const invitationResponseSchema = Type.Object({
   }),
 });
 
+const guestInvitationItemSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  createdBy: Type.String({ format: 'uuid' }),
+  updatedBy: Type.String({ format: 'uuid' }),
+  attributes: Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    email: Type.String({ format: 'email' }),
+    token: Type.String(),
+    linkExpiresAt: Type.String({ format: 'date-time' }),
+    accountExpiresAt: Type.String({ format: 'date-time' }),
+    purpose: Type.Union([Type.String(), Type.Null()]),
+    acceptedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    acceptedUserId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+    roleIds: Type.Array(Type.String({ format: 'uuid' })),
+    groupIds: Type.Array(Type.String({ format: 'uuid' })),
+  }),
+});
+
+const guestInvitationResponseSchema = Type.Object({
+  guestInvitations: Type.Array(guestInvitationItemSchema),
+  invitationUrls: Type.Array(
+    Type.Object({
+      email: Type.String({ format: 'email' }),
+      url: Type.String(),
+    }),
+  ),
+});
+
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { userService, invitationService } = fastify.diContainer;
@@ -185,6 +238,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['Users'],
         body: createUserSchema,
         response: {
           201: userSchema,
@@ -217,6 +271,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['Users'],
         querystring: userListQuerySchema,
         response: {
           200: userListResponseSchema,
@@ -241,7 +296,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           'updatedAt',
           'isActive',
         ],
-        allowedFilterFields: ['status', 'roleIds', 'groupIds'],
+        allowedFilterFields: ['status', 'roleIds', 'groupIds', 'notInGroup'],
         defaultPage: 1,
         defaultLimit: 20,
         maxLimit: 100,
@@ -280,6 +335,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -309,6 +365,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -343,6 +400,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/deactivate',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -373,6 +431,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/activate',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -403,6 +462,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -431,6 +491,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/invitations',
     {
       schema: {
+        tags: ['Users'],
         body: createInvitationSchema,
         response: {
           201: invitationResponseSchema,
@@ -464,6 +525,50 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       );
 
       return reply.status(201).send(invitationDTO);
+    },
+  );
+
+  // create invitation links for guest users
+  fastify.post<{
+    Body: Static<typeof createGuestInvitationSchema>;
+    Reply: Static<typeof guestInvitationResponseSchema>;
+  }>(
+    '/invitations/guests',
+    {
+      schema: {
+        body: createGuestInvitationSchema,
+        response: {
+          201: guestInvitationResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      const payload = req.body;
+      const userPayload = getAuthenticatedUser(req);
+
+      const guestInvitationPayload = {
+        tenantId: userPayload.tenantId.attributes.value,
+        emails: payload.emails,
+        linkExpiresAt: payload.linkExpiresAt,
+        accountExpiresAt: payload.accountExpiresAt,
+        createdBy: userPayload.userId.attributes.value,
+        updatedBy: userPayload.userId.attributes.value,
+        ...(payload.purpose !== undefined &&
+          payload.purpose !== null && { purpose: payload.purpose }),
+        ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
+        ...(payload.groupIds && { groupIds: payload.groupIds.map((id: string) => new UUID(id)) }),
+      };
+
+      const guestInvitationResponse =
+        await invitationService.createGuestInvitations(guestInvitationPayload);
+
+      const responseDTO = transformGuestInvitationResponseToDTO(guestInvitationResponse);
+
+      return reply.status(201).send(responseDTO);
     },
   );
 };

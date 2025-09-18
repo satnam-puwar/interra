@@ -4,6 +4,8 @@ import type {
   IInvitationRepository,
   CreateInvitationData,
   InvitationData,
+  CreateGuestInvitationData,
+  GuestInvitationData,
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -167,6 +169,181 @@ export class PgInvitationRepo implements IInvitationRepository {
       createdBy: invitation.createdBy,
       updatedBy: invitation.updatedBy,
       isDeleted: invitation.isDeleted,
+      roleIds: roles.map(r => new UUID(r.roleId)),
+      groupIds: groups.map(g => new UUID(g.groupId)),
+    };
+  }
+
+  async createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData> {
+    return this._client.transaction().execute(async trx => {
+      // Create the main guest invitation record
+      const guestInvitationResult = await trx
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: data.tenantId.attributes.value,
+          email: data.email,
+          token: data.token,
+          linkExpiresAt: data.linkExpiresAt,
+          accountExpiresAt: data.accountExpiresAt,
+          purpose: data.purpose ?? null,
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          createdBy: data.createdBy.attributes.value,
+          updatedBy: data.updatedBy.attributes.value,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      // Insert role associations if provided
+      if (data.roleIds && data.roleIds.length > 0) {
+        await trx
+          .insertInto('identity.guest_invitation_roles')
+          .values(
+            data.roleIds.map(roleId => ({
+              guestInvitationId: guestInvitationResult.id,
+              roleId: roleId.attributes.value,
+              createdBy: data.createdBy.attributes.value,
+              updatedBy: data.updatedBy.attributes.value,
+            })),
+          )
+          .execute();
+      }
+
+      // Insert group associations if provided
+      if (data.groupIds && data.groupIds.length > 0) {
+        await trx
+          .insertInto('identity.guest_invitation_groups')
+          .values(
+            data.groupIds.map(groupId => ({
+              guestInvitationId: guestInvitationResult.id,
+              groupId: groupId.attributes.value,
+              createdBy: data.createdBy.attributes.value,
+              updatedBy: data.updatedBy.attributes.value,
+            })),
+          )
+          .execute();
+      }
+
+      if (guestInvitationResult.id) {
+        await trx
+          .insertInto('identity.guest_invitation_events')
+          .values({
+            guestInvitationId: guestInvitationResult.id,
+            eventType: 'CREATED',
+            occurredAt: new Date(),
+            actorId: data.createdBy.attributes.value,
+            metadata: {
+              email: data.email,
+            },
+            createdBy: data.createdBy.attributes.value,
+            updatedBy: data.updatedBy.attributes.value,
+          })
+          .execute();
+      }
+
+      // Fetch and return the complete guest invitation with associations
+      return this.getGuestInvitationById(
+        new UUID(guestInvitationResult.id),
+        trx,
+      ) as Promise<GuestInvitationData>;
+    });
+  }
+
+  async getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null> {
+    const guestInvitation = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('token', '=', token)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!guestInvitation) {
+      return null;
+    }
+
+    return this.enrichGuestInvitationData(guestInvitation);
+  }
+
+  async getGuestInvitationById(
+    id: UUID,
+    trx?: Kysely<IdentityDatabase>,
+  ): Promise<GuestInvitationData | null> {
+    const client = trx ?? this._client;
+
+    const guestInvitation = await client
+      .selectFrom('identity.guest_invitations')
+      .where('id', '=', id.attributes.value)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!guestInvitation) {
+      return null;
+    }
+
+    return this.enrichGuestInvitationData(guestInvitation, client);
+  }
+
+  async getActiveGuestInvitationsByEmail(
+    tenantId: UUID,
+    email: string,
+  ): Promise<GuestInvitationData[]> {
+    const guestInvitations = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('email', '=', email)
+      .where('isDeleted', '=', false)
+      .where('revokedAt', 'is', null)
+      .where('acceptedAt', 'is', null)
+      .where('linkExpiresAt', '>', new Date())
+      .selectAll()
+      .execute();
+    const enrichedInvitations = await Promise.all(
+      guestInvitations.map(async invitation => this.enrichGuestInvitationData(invitation)),
+    );
+
+    return enrichedInvitations;
+  }
+
+  private async enrichGuestInvitationData(
+    guestInvitation: Selectable<IdentityDatabase['identity.guest_invitations']>,
+    client?: Kysely<IdentityDatabase>,
+  ): Promise<GuestInvitationData> {
+    const db = client ?? this._client;
+
+    // Fetch associated roles
+    const roles = await db
+      .selectFrom('identity.guest_invitation_roles')
+      .where('guestInvitationId', '=', guestInvitation.id)
+      .select('roleId')
+      .execute();
+
+    // Fetch associated groups
+    const groups = await db
+      .selectFrom('identity.guest_invitation_groups')
+      .where('guestInvitationId', '=', guestInvitation.id)
+      .select('groupId')
+      .execute();
+
+    return {
+      id: guestInvitation.id,
+      tenantId: guestInvitation.tenantId,
+      email: guestInvitation.email,
+      token: guestInvitation.token,
+      linkExpiresAt: guestInvitation.linkExpiresAt,
+      accountExpiresAt: guestInvitation.accountExpiresAt,
+      purpose: guestInvitation.purpose,
+      acceptedAt: guestInvitation.acceptedAt,
+      acceptedUserId: guestInvitation.acceptedUserId,
+      revokedAt: guestInvitation.revokedAt,
+      revokedBy: guestInvitation.revokedBy,
+      createdAt: guestInvitation.createdAt,
+      updatedAt: guestInvitation.updatedAt,
+      createdBy: guestInvitation.createdBy,
+      updatedBy: guestInvitation.updatedBy,
+      isDeleted: guestInvitation.isDeleted,
       roleIds: roles.map(r => new UUID(r.roleId)),
       groupIds: groups.map(g => new UUID(g.groupId)),
     };

@@ -239,6 +239,10 @@ export class UserService implements IUserService {
       validateUUIDs(query.filters.groupIds, 'group');
     }
 
+    if (query.filters?.notInGroup != null) {
+      validateUUIDs([query.filters?.notInGroup], 'group');
+    }
+
     const repositoryQuery: UserListQueryData = {
       tenantId: query.tenantId,
       ...(query.filters && { filters: query.filters }),

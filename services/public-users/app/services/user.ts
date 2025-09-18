@@ -357,7 +357,7 @@ export class UserService implements IUserService {
     // Generate new tokens
     const tokens = await this.generateTokens(user);
 
-    // Revoke old refresh token using injected tokenStore
+    // Revoke the old refresh token after successful generation of new tokens
     await this.tokenStore.revokeRefreshToken(refreshToken);
 
     return tokens;
