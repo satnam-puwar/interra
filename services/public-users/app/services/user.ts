@@ -314,10 +314,12 @@ export class UserService implements IUserService {
       throw new Error('User ID is required');
     }
 
+    // Calculate TTL from refresh token expiration
+    const refreshTokenTTL = UserService.calculateTokenTTL(refreshToken);
     await this.tokenStore.storeRefreshToken(
       refreshToken,
       user.id.attributes.value,
-      60 * 60 * 24 * 7,
+      refreshTokenTTL,
     );
 
     return {

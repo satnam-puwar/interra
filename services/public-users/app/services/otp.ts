@@ -195,10 +195,11 @@ export class OtpService implements IOtpService {
     } as jwt.SignOptions);
 
     // Store refresh token in Redis with longer expiry
+    const refreshTokenTTL = OtpService.calculateTokenTTL(refreshToken);
     await this.tokenStore.storeRefreshToken(
       refreshToken,
       user.id.attributes.value,
-      60 * 60 * 24 * 7,
+      refreshTokenTTL,
     );
 
     return {
