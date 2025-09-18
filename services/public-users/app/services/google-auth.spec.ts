@@ -19,7 +19,7 @@ const mockPayload = {
 };
 
 const createService = (): GoogleAuthService => {
-  process.env['GOOGLE-CLIENT-ID'] = 'mock-google-client-id';
+  process.env['GOOGLE-CLIENT-IDS'] = 'mock-google-client-id';
   return new GoogleAuthService();
 };
 
@@ -27,13 +27,13 @@ describe('GoogleAuthService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     verifyIdTokenMock.mockReset();
-    process.env['GOOGLE-CLIENT-ID'] = 'mock-google-client-id';
+    process.env['GOOGLE-CLIENT-IDS'] = 'mock-google-client-id';
   });
 
-  it('should throw error if GOOGLE-CLIENT-ID is missing', () => {
-    delete process.env['GOOGLE-CLIENT-ID'];
+  it('should throw error if GOOGLE-CLIENT-IDS is missing', () => {
+    delete process.env['GOOGLE-CLIENT-IDS'];
     expect(() => new GoogleAuthService()).toThrowError(
-      'GOOGLE-CLIENT-ID environment variable is not set.',
+      'GOOGLE-CLIENT-IDS environment variable is not set.',
     );
   });
 

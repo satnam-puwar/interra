@@ -7,16 +7,16 @@ import { OAuth2Client } from 'google-auth-library';
  */
 export class GoogleAuthService implements IGoogleAuthService {
   private client: OAuth2Client;
-  private readonly clientId: string;
+  private readonly clientIds: string[];
 
   constructor() {
-    const clientId = process.env['GOOGLE-CLIENT-ID'];
+    const clientIds = process.env['GOOGLE-CLIENT-IDS']?.split(',');
     // FIX: More explicit check for environment variable
-    if (clientId == null || clientId === '') {
-      throw new Error('GOOGLE-CLIENT-ID environment variable is not set.');
+    if (clientIds === undefined || clientIds.length === 0) {
+      throw new Error('GOOGLE-CLIENT-IDS environment variable is not set.');
     }
-    this.clientId = clientId;
-    this.client = new OAuth2Client(this.clientId);
+    this.clientIds = clientIds;
+    this.client = new OAuth2Client();
   }
 
   // Test helper to replace the OAuth2 client in unit tests
@@ -33,7 +33,7 @@ export class GoogleAuthService implements IGoogleAuthService {
     try {
       const ticket = await this.client.verifyIdToken({
         idToken: token,
-        audience: this.clientId,
+        audience: this.clientIds,
       });
 
       const payload = ticket.getPayload();
