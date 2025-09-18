@@ -4,7 +4,7 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import type { NotificationPrefsData } from '@domain/interfaces/notification-service';
-import { BadValueError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 
 const notificationSchema = Type.Object({
   emailEnabled: Type.Boolean(),
@@ -12,20 +12,16 @@ const notificationSchema = Type.Object({
   inAppEnabled: Type.Boolean(),
   phoneVerified: Type.Boolean(),
   emailVerified: Type.Boolean(),
-  updatedAt: Type.Optional(Type.String({ format: 'date-time' })),
-  createdAt: Type.Optional(Type.String({ format: 'date-time' })),
   categories: Type.Array(
     Type.Object({
       categoryId: Type.String({ format: 'uuid' }),
       emailOverride: Type.Union([Type.Boolean(), Type.Null()]),
       smsOverride: Type.Union([Type.Boolean(), Type.Null()]),
       inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
-      createdAt: Type.Optional(Type.String({ format: 'date-time' })),
-      updatedAt: Type.Optional(Type.String({ format: 'date-time' })),
     }),
   ),
   primaryEmail: Type.String({ format: 'email' }),
-  primaryPhoneNumber: Type.String(),
+  primaryPhoneNumber: Type.Union([Type.String(), Type.Null()]),
 });
 
 const notificationResponseSchema = Type.Object({
@@ -46,8 +42,8 @@ const notificationResponseSchema = Type.Object({
       inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
     }),
   ),
-  primaryEmail: Type.String({ format: 'email' }),
-  primaryPhoneNumber: Type.String(),
+  primaryEmail: Type.Union([Type.String({ format: 'email' }), Type.Null()]),
+  primaryPhoneNumber: Type.Union([Type.String(), Type.Null()]),
 });
 
 const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -68,6 +64,7 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
           409: errorResponseSchemas[409],
+          404: errorResponseSchemas[404],
         },
       },
       config: {
@@ -90,6 +87,9 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
         throw new BadValueError(`User ID is missing`);
       }
       const result = await notificationService.getNotificationPreferences(userId);
+      if (result === null) {
+        throw new NotFoundError(`Notification preferences not found`);
+      }
       return reply.code(200).send(result);
     },
   );

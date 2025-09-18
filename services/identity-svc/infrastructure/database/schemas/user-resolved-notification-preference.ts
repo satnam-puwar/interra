@@ -1,5 +1,5 @@
 import type { NotificationSeverity } from './notification-category';
-export interface UserResolveNotificationPreference {
+export interface UserResolvedNotificationPreference {
   userId: string;
   categoryId: string;
   code: string;

@@ -164,8 +164,38 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
   const notificationService = new NotificationService(notificationRepo, userRepo);
+
+  // Get nodemailer configuration from environment
+  const nodemailerService = process.env['NODEMAILER-SERVICE'];
+  const nodemailerEmail = process.env['NODEMAILER-EMAIL'];
+  const nodemailerPassword = process.env['NODEMAILER-PASSWORD'];
+
+  if (
+    nodemailerService == null ||
+    nodemailerService === '' ||
+    nodemailerEmail == null ||
+    nodemailerEmail === '' ||
+    nodemailerPassword == null ||
+    nodemailerPassword === ''
+  ) {
+    throw new Error(
+      'Nodemailer environment variables (NODEMAILER-SERVICE, NODEMAILER-EMAIL, NODEMAILER-PASSWORD) are required',
+    );
+  }
+
+  const emailService = new NodemailerEmailService(
+    nodemailerService,
+    nodemailerEmail,
+    nodemailerPassword,
+  );
+  const invitationNotifier = new InvitationNotifier(emailService);
+  const invitationService = new InvitationService(
+    invitationRepo,
+    roleRepo,
+    groupRepo,
+    invitationNotifier,
+  );
   // Return configured container
   // Provide the initialized services in the DI container.
   return {

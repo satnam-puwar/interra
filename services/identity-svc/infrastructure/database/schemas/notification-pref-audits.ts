@@ -1,4 +1,4 @@
-export interface NotificationPreferenceAudit {
+export interface NotificationPrefAudits {
   id: string;
   userId: string;
   scope: 'GLOBAL' | 'CATEGORY';

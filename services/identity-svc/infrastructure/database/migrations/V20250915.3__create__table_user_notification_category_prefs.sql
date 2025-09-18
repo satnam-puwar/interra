@@ -7,8 +7,6 @@ CREATE TABLE "identity"."user_notification_category_prefs" (
   in_app_override BOOLEAN,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  creted_by UUID NOT NULL,                 -- actor
-  updated_by UUID NOT NULL,                 -- actor
   PRIMARY KEY (user_id, category_id)
 );
 CREATE INDEX idx_user_cat_prefs_user ON "identity"."user_notification_category_prefs"(user_id);

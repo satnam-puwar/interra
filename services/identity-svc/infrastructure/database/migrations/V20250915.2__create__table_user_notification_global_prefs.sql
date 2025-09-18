@@ -8,6 +8,4 @@ CREATE TABLE "identity"."user_notification_global_prefs" (
   email_verified BOOLEAN NOT NULL DEFAULT TRUE, -- assume verified at registration
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  created_by UUID NOT NULL,                 -- actor
-  updated_by UUID NOT NULL                  -- actor
 );

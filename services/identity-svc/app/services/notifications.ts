@@ -33,10 +33,8 @@ export class NotificationService implements INotificationService {
           emailOverride: pref.emailOverride ?? null,
           smsOverride: pref.smsOverride ?? null,
           inAppOverride: pref.inAppOverride ?? null,
-          createdAt: pref.createdAt ?? null,
-          updatedAt: pref.updatedAt ?? null,
         })),
-        primaryEmail: userData.attributes.email ?? '',
+        primaryEmail: userData.attributes.email ?? null,
         primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
       };
     }
@@ -58,8 +56,8 @@ export class NotificationService implements INotificationService {
         inAppEnabled: data.inAppEnabled,
         phoneVerified: data.phoneVerified,
         emailVerified: data.emailVerified,
-        updatedAt: data.updatedAt ?? new Date(),
-        createdAt: data.createdAt ?? new Date(),
+        updatedAt: new Date(),
+        createdAt: new Date(),
       };
 
       await this.notificationRepository.saveUserNotificationGlobalPrefs(globalPrefs);
@@ -71,8 +69,8 @@ export class NotificationService implements INotificationService {
             emailOverride: pref.emailOverride ?? null,
             smsOverride: pref.smsOverride ?? null,
             inAppOverride: pref.inAppOverride ?? null,
-            updatedAt: pref.updatedAt ?? new Date(),
-            createdAt: pref.createdAt ?? new Date(),
+            updatedAt: new Date(),
+            createdAt: new Date(),
           }),
         ),
       );
