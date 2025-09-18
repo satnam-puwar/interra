@@ -15,13 +15,13 @@ export class TermsAndConditionsService implements ITermsAndConditionsService {
   }
 
   async upsertTerms(payload: UpsertTermsPayload): Promise<TermsAndConditions> {
-    const actor = new UUID(payload.actorId);
+    const actor = payload.actorId;
     const effectiveAt =
       typeof payload.effectiveAt === 'string' ? new Date(payload.effectiveAt) : payload.effectiveAt;
 
-    if (payload.id != null && payload.id !== '') {
+    if (payload.id != null) {
       // Attempt to load existing terms
-      const existing = await this.termsRepo.getById(new UUID(payload.id));
+      const existing = await this.termsRepo.getById(payload.id);
       if (existing) {
         existing.updateDetails(
           payload.title,
@@ -36,10 +36,10 @@ export class TermsAndConditionsService implements ITermsAndConditionsService {
 
     // Create new record
     const created =
-      payload.id != null && payload.id !== ''
+      payload.id != null
         ? new TermsEntity(
             {
-              tenantId: payload.tenantId,
+              tenantId: payload.tenantId.attributes.value,
               version: payload.version,
               locale: payload.locale.toLowerCase(),
               title: payload.title,
@@ -48,14 +48,14 @@ export class TermsAndConditionsService implements ITermsAndConditionsService {
               isActive: payload.isActive ?? true,
             },
             {
-              id: new UUID(payload.id),
+              id: payload.id,
               createdBy: actor,
               updatedBy: actor,
             },
           )
         : TermsEntity.create(
             {
-              tenantId: payload.tenantId,
+              tenantId: payload.tenantId.attributes.value,
               version: payload.version,
               locale: payload.locale,
               title: payload.title,

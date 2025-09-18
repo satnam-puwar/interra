@@ -7,13 +7,13 @@ export interface ITermsAndConditionsService {
 }
 
 export interface UpsertTermsPayload {
-  id?: string; // if provided, attempt update; otherwise create
-  tenantId: string;
+  id?: UUID; // if provided, attempt update; otherwise create
+  tenantId: UUID;
   version: string;
   locale: string;
   title: string;
   bodyHtml: string;
   effectiveAt: Date | string;
   isActive?: boolean;
-  actorId: string; // user performing the change
+  actorId: UUID; // user performing the change
 }

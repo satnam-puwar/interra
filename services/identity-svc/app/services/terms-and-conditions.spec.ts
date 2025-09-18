@@ -85,14 +85,14 @@ describe('TermsAndConditionsService', () => {
 
   describe('upsertTerms', () => {
     const basePayload: UpsertTermsPayload = {
-      tenantId: mockTenantId.attributes.value,
+      tenantId: mockTenantId,
       version: '2.0',
       locale: 'en',
       title: 'Updated Terms',
       bodyHtml: '<h1>Updated Terms</h1><p>Updated content</p>',
       effectiveAt: new Date('2025-10-01T00:00:00.000Z'),
       isActive: true,
-      actorId: mockUserId.attributes.value,
+      actorId: mockUserId,
     };
 
     describe('CREATE operation', () => {
@@ -122,7 +122,7 @@ describe('TermsAndConditionsService', () => {
       });
 
       it('should create new terms and conditions when ID provided but record does not exist', async () => {
-        const payload = { ...basePayload, id: mockTermsId.attributes.value };
+        const payload = { ...basePayload, id: mockTermsId };
         mockRepository.getById.mockResolvedValue(null);
         mockRepository.save.mockResolvedValue(mockTermsAndConditions);
 
@@ -149,7 +149,7 @@ describe('TermsAndConditionsService', () => {
 
     describe('UPDATE operation', () => {
       it('should update existing terms and conditions when ID provided and record exists', async () => {
-        const payload = { ...basePayload, id: mockTermsId.attributes.value };
+        const payload = { ...basePayload, id: mockTermsId };
 
         // Create a spy for the updateDetails method
         const updateDetailsSpy = vi.spyOn(mockTermsAndConditions, 'updateDetails');
@@ -172,7 +172,7 @@ describe('TermsAndConditionsService', () => {
       });
 
       it('should not change isActive when not provided in payload during update', async () => {
-        const payload = { ...basePayload, id: mockTermsId.attributes.value };
+        const payload = { ...basePayload, id: mockTermsId };
         delete (payload as any).isActive;
 
         const updateDetailsSpy = vi.spyOn(mockTermsAndConditions, 'updateDetails');
@@ -204,7 +204,7 @@ describe('TermsAndConditionsService', () => {
       });
 
       it('should handle repository errors during getById', async () => {
-        const payload = { ...basePayload, id: mockTermsId.attributes.value };
+        const payload = { ...basePayload, id: mockTermsId };
         const error = new Error('Database connection failed');
 
         mockRepository.getById.mockRejectedValue(error);
@@ -230,7 +230,7 @@ describe('TermsAndConditionsService', () => {
       });
 
       it('should correctly convert string actor ID to UUID for update operation', async () => {
-        const payload = { ...basePayload, id: mockTermsId.attributes.value };
+        const payload = { ...basePayload, id: mockTermsId };
         const updateDetailsSpy = vi.spyOn(mockTermsAndConditions, 'updateDetails');
 
         mockRepository.getById.mockResolvedValue(mockTermsAndConditions);

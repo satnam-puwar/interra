@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { getAuthenticatedUser } from '@intterra/http/middleware/authn/fastify-authn';
 import { transformTermsToDTO } from '@app/dtos/terms-and-conditions';
-import { Type as T } from '@sinclair/typebox';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UpsertTermsPayload } from '@domain/interfaces/terms-and-conditions-service';
 
 // Terms & Conditions response schema (aligned with other DTOs: attributes grouping)
 const termsAndConditionsResponseSchema = Type.Object({
@@ -12,7 +13,7 @@ const termsAndConditionsResponseSchema = Type.Object({
   createdBy: Type.String(),
   updatedBy: Type.String(),
   attributes: Type.Object({
-    tenantId: Type.String(),
+    tenantId: Type.String({ format: 'uuid' }),
     version: Type.String(),
     locale: Type.String(),
     title: Type.String(),
@@ -28,20 +29,19 @@ const getTermsQuerySchema = Type.Object({
 });
 
 function termsAndConditionsRoutes(fastify: FastifyInstance): void {
-  const upsertBodySchema = T.Object({
-    id: T.Optional(T.String({ format: 'uuid' })),
-    tenantId: T.String(),
-    version: T.String(),
-    locale: T.String(),
-    title: T.String(),
-    bodyHtml: T.String(),
-    effectiveAt: T.String({ format: 'date-time' }),
-    isActive: T.Optional(T.Boolean()),
+  const upsertBodySchema = Type.Object({
+    id: Type.Optional(Type.String({ format: 'uuid' })),
+    tenantId: Type.Optional(Type.String({ format: 'uuid' })),
+    version: Type.String(),
+    locale: Type.String(),
+    title: Type.String(),
+    bodyHtml: Type.String(),
+    effectiveAt: Type.String({ format: 'date-time' }),
+    isActive: Type.Optional(Type.Boolean()),
   });
 
   interface UpsertTermsBody {
     id?: string;
-    tenantId: string;
     version: string;
     locale: string;
     title: string;
@@ -50,7 +50,7 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     isActive?: boolean;
   }
 
-  fastify.post<{ Body: UpsertTermsBody }>(
+  fastify.put<{ Body: UpsertTermsBody }>(
     '/',
     {
       schema: {
@@ -66,10 +66,20 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     async (request, reply) => {
       const authUser = getAuthenticatedUser(request);
       const { body } = request;
-      const result = await request.diContainer.termsAndConditionsService.upsertTerms({
-        ...body,
-        actorId: authUser.userId.attributes.value,
-      });
+      
+      const payload: UpsertTermsPayload = {
+        version: body.version,
+        locale: body.locale,
+        title: body.title,
+        bodyHtml: body.bodyHtml,
+        effectiveAt: body.effectiveAt,
+        tenantId: authUser.tenantId, // Use tenantId from authenticated user
+        actorId: new UUID(authUser.userId.attributes.value),
+        ...(body.isActive !== undefined && { isActive: body.isActive }),
+        ...(body.id && { id: new UUID(body.id) }),
+      };
+      
+      const result = await request.diContainer.termsAndConditionsService.upsertTerms(payload);
 
       return reply.status(body.id != null ? 200 : 201).send(transformTermsToDTO(result));
     },
@@ -102,34 +112,25 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
       },
     },
     async (request, reply) => {
-      try {
-        const { tenantId } = getAuthenticatedUser(request);
-        const { locale = 'en' } = request.query;
+      const { tenantId } = getAuthenticatedUser(request);
+      const { locale = 'en' } = request.query;
 
-        // Get the latest terms for the user's tenant
-        const terms = await request.diContainer.termsAndConditionsService.getLatestTerms(
-          tenantId,
-          locale,
-        );
+      // Get the latest terms for the user's tenant
+      const terms = await request.diContainer.termsAndConditionsService.getLatestTerms(
+        tenantId,
+        locale,
+      );
 
-        if (!terms) {
-          return reply.status(404).send({
-            statusCode: 404,
-            error: 'Not Found',
-            message: 'No Terms & Conditions found for this tenant',
-          });
-        }
-
-        // Return standardized DTO
-        return reply.status(200).send(transformTermsToDTO(terms));
-      } catch (error) {
-        request.log.error(error, 'Error fetching Terms & Conditions');
-        return reply.status(500).send({
-          statusCode: 500,
-          error: 'Internal Server Error',
-          message: 'Failed to fetch Terms & Conditions',
+      if (!terms) {
+        return reply.status(404).send({
+          statusCode: 404,
+          error: 'Not Found',
+          message: 'No Terms & Conditions found for this tenant',
         });
       }
+
+      // Return standardized DTO
+      return reply.status(200).send(transformTermsToDTO(terms));
     },
   );
 }
