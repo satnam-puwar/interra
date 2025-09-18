@@ -52,6 +52,8 @@ import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
 import { StaffService } from '@app/services/staff';
 import { InvitationService } from '@app/services/invitation';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
+import { InvitationNotifier } from '@app/notifications/invitation-notifier';
 import { NotificationService } from '@app/services/notifications';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 // Define the DI container interface

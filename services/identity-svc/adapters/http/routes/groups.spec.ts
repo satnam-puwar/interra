@@ -1760,6 +1760,7 @@ describe('group routes', () => {
             updatedAt: new Date(),
             createdBy: '550e8400-e29b-41d4-a716-446655440003',
             updatedBy: '550e8400-e29b-41d4-a716-446655440003',
+            isActive: true,
           },
         ],
         total: 1,
