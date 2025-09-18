@@ -12,4 +12,5 @@ export interface NotificationCategory {
   sortOrder: number;
   isActive: boolean;
   createdAt: Date;
+  updatedAt: Date;
 }

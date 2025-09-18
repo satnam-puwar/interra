@@ -110,6 +110,7 @@ describe('group routes', () => {
       userMfaService: {} as any,
       staffService: {} as any,
       invitationService: {} as any,
+      notificationService: {} as any, // Added mock notificationService
     };
 
     // Mock getAuthenticatedUser function

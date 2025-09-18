@@ -124,6 +124,7 @@ function buildFastifyWithUserService(
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
     invitationService: {} as any,
+    notificationService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);

@@ -5,5 +5,6 @@ export interface UserNotificationGlobalPrefs {
   inAppEnabled: boolean;
   phoneVerified: boolean;
   emailVerified: boolean;
+  createdAt: Date;
   updatedAt: Date;
 }

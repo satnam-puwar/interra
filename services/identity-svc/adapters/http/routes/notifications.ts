@@ -1,102 +1,69 @@
-import {
-  transformGroupToDTO,
-  type CreateGroupRequestDTO,
-  type UpdateGroupRequestDTO,
-} from '@app/dtos';
 import type { Resource } from '@intterra/authz';
-import { BadValueError, NotFoundError } from '@intterra/errors';
 import { describeResource, errorResponseSchemas } from '@intterra/http';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
-
-const groupAttributes = Type.Object({
-  name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
-  tenantId: Type.String({ format: 'uuid' }),
-  isActive: Type.Optional(Type.Boolean()),
-  roleIds: Type.Array(Type.String({ format: 'uuid' })),
-});
-
-const groupSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-  updatedBy: Type.String({ format: 'uuid' }),
-  attributes: groupAttributes,
-});
-
-const notificationAttributes = Type.Object({
-  title: Type.String(),
-  message: Type.String(),
-  recipient: Type.String({ format: 'uuid' }),
-  status: Type.String(),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-});
+import type { NotificationPrefsData } from '@domain/interfaces/notification-service';
+import { BadValueError } from '@intterra/errors';
 
 const notificationSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-  updatedBy: Type.String({ format: 'uuid' }),
-  attributes: notificationAttributes,
+  emailEnabled: Type.Boolean(),
+  smsEnabled: Type.Boolean(),
+  inAppEnabled: Type.Boolean(),
+  phoneVerified: Type.Boolean(),
+  emailVerified: Type.Boolean(),
+  updatedAt: Type.Optional(Type.String({ format: 'date-time' })),
+  createdAt: Type.Optional(Type.String({ format: 'date-time' })),
+  categories: Type.Array(
+    Type.Object({
+      categoryId: Type.String({ format: 'uuid' }),
+      emailOverride: Type.Union([Type.Boolean(), Type.Null()]),
+      smsOverride: Type.Union([Type.Boolean(), Type.Null()]),
+      inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
+      createdAt: Type.Optional(Type.String({ format: 'date-time' })),
+      updatedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    }),
+  ),
+  primaryEmail: Type.String({ format: 'email' }),
+  primaryPhoneNumber: Type.String(),
 });
 
-const updateNotificationSchema = Type.Object({
-  title: Type.Optional(Type.String()),
-  message: Type.Optional(Type.String()),
-  recipient: Type.Optional(Type.String({ format: 'uuid' })),
-  status: Type.Optional(Type.String()),
-});
-
-const addUserToGroup = Type.Object({
-  userIds: Type.Array(Type.String({ format: 'uuid' })),
-});
-
-export const groupMemberAttributes = Type.Object({
-  username: Type.String(),
-  firstName: Type.String(),
-  lastName: Type.String(),
-  email: Type.String({ format: 'email' }),
-});
-
-export const groupMemberSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  code: Type.String(),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-  updatedBy: Type.String({ format: 'uuid' }),
-  attributes: groupMemberAttributes,
-});
-
-export const groupMembersResponseSchema = Type.Object({
-  members: Type.Array(groupMemberSchema),
-  pagination: Type.Object({
-    total: Type.Number(),
-    page: Type.Number(),
-    pageSize: Type.Number(),
-  }),
+const notificationResponseSchema = Type.Object({
+  emailEnabled: Type.Boolean(),
+  smsEnabled: Type.Boolean(),
+  inAppEnabled: Type.Boolean(),
+  phoneVerified: Type.Boolean(),
+  emailVerified: Type.Boolean(),
+  categories: Type.Array(
+    Type.Object({
+      categoryId: Type.String({ format: 'uuid' }),
+      categoryName: Type.String(),
+      categoryCode: Type.String(),
+      severity: Type.String(),
+      description: Type.String(),
+      emailOverride: Type.Union([Type.Boolean(), Type.Null()]),
+      smsOverride: Type.Union([Type.Boolean(), Type.Null()]),
+      inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
+    }),
+  ),
+  primaryEmail: Type.String({ format: 'email' }),
+  primaryPhoneNumber: Type.String(),
 });
 
 const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { groupService } = fastify.diContainer;
+  const { notificationService } = fastify.diContainer;
 
-  // get all groups by within tenant
+  // get notification-preferences
   fastify.get(
-    '/comunications-preferances',
+    '/notification-preferences',
     {
       schema: {
-        summary: 'Get comunications preferances',
-        description: 'Get the communication preferences for the user.',
-        tags: ['notifications'],
+        summary: 'Get notifications preferences',
+        description: 'Get the notifications preferences for the user.',
+        tags: ['notification-preferences'],
         security: [{ bearerAuth: [] }],
         response: {
-          200: Type.Array(notificationSchema),
+          200: notificationResponseSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -117,31 +84,28 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
-      const tenantId =
-        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
-      const result = await groupService.getGroupsByTenantId(tenantId, principal);
-      return reply.code(200).send(result.map(transformGroupToDTO));
+      const { userId } = principal;
+
+      if (userId === null || userId === undefined) {
+        throw new BadValueError(`User ID is missing`);
+      }
+      const result = await notificationService.getNotificationPreferences(userId);
+      return reply.code(200).send(result);
     },
   );
 
-  // Add users to group
-  fastify.put<{
-    Params: { groupId: string };
-    Body: { userIds: string[] };
-  }>(
-    '/comunications-preferances/update',
+  // update notification-preferences
+  fastify.put(
+    '/notification-preferences/update',
     {
       schema: {
-        summary: 'Update communications preferences',
-        description: 'Update the communication preferences for the user.',
-        tags: ['groups'],
+        summary: 'Update notifications preferences',
+        description: 'Update the notifications preferences for the user.',
+        tags: ['notification-preferences'],
         security: [{ bearerAuth: [] }],
-        body: addUserToGroup,
-        params: Type.Object({
-          groupId: Type.String({ format: 'uuid' }),
-        }),
+        body: notificationSchema,
         response: {
-          201: Type.Object({ message: Type.String() }),
+          200: notificationResponseSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -152,11 +116,9 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
         auth: {
           requires: [
             {
-              action: 'group:update',
-              resource: (req: FastifyRequest): Resource => {
-                const { groupId } = (req as { params: { groupId: string } }).params;
-                return { ...describeResource(req, 'group', SERVICE_NAME), id: groupId };
-              },
+              action: 'group:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'group', SERVICE_NAME),
             },
           ],
         },
@@ -164,22 +126,14 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
+      const { userId } = principal;
+      const requestBody = request.body as NotificationPrefsData;
 
-      const { groupId } = request.params;
-      const body = request.body as { userIds: string[] };
-      let groupUUID: UUID;
-      try {
-        groupUUID = new UUID(groupId);
-      } catch {
-        throw new BadValueError(`Invalid group ID: ${groupId}`);
+      const result = await notificationService.updateNotificationPreferences(requestBody, userId);
+      if (result === null) {
+        throw new BadValueError(`Failed to update notification preferences`);
       }
-
-      const { tenantId } = principal;
-      if (tenantId === null || tenantId === undefined) {
-        throw new BadValueError(`Tenant ID is missing`);
-      }
-      await groupService.addUsersToGroup(principal, tenantId, groupUUID, body.userIds);
-      return reply.code(201).send({ message: 'Users added to group successfully.' });
+      return reply.code(200).send(result);
     },
   );
 };

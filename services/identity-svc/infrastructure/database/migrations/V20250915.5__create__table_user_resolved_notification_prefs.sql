@@ -1,5 +1,5 @@
 -- Resolved preferences (computed)
-CREATE OR REPLACE VIEW user_resolved_notification_prefs AS
+CREATE OR REPLACE VIEW "identity"."user_resolved_notification_prefs" AS
 SELECT
   c.id AS category_id,
   c.code,
@@ -21,8 +21,8 @@ SELECT
     WHEN u.in_app_enabled IS FALSE THEN FALSE
     ELSE COALESCE(p.in_app_override, c.default_in_app_enabled)
   END AS in_app_enabled
-FROM notification_categories c
-CROSS JOIN user_notification_global_prefs u
-LEFT JOIN user_notification_category_prefs p
+FROM "identity"."notification_categories" c
+CROSS JOIN "identity"."user_notification_global_prefs" u
+LEFT JOIN "identity"."user_notification_category_prefs" p
   ON p.user_id = u.user_id AND p.category_id = c.id
 WHERE c.is_active = TRUE;

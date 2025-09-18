@@ -9,6 +9,7 @@ import type {
   IModuleService,
   IUserMfaService,
   IStaffService,
+  INotificationService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
@@ -51,6 +52,8 @@ import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { EntraUserService } from '@app/services/entra';
 import { StaffService } from '@app/services/staff';
 import { InvitationService } from '@app/services/invitation';
+import { NotificationService } from '@app/services/notifications';
+import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -68,6 +71,7 @@ export interface IdentityServiceDIContainer {
   userMfaService: IUserMfaService;
   staffService: IStaffService;
   invitationService: IInvitationService;
+  notificationService: INotificationService;
 }
 
 // Create and configure the DI container
@@ -113,6 +117,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleRepo = new PgModuleRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
+  const notificationRepo = new PgNotificationRepo(db);
 
   // Create services
 
@@ -158,6 +163,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const invitationService = new InvitationService(invitationRepo, roleRepo, groupRepo);
+  const notificationService = new NotificationService(notificationRepo, userRepo);
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -175,5 +181,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     userMfaService,
     staffService,
     invitationService,
+    notificationService,
   };
 }
