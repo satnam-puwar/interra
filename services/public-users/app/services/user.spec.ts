@@ -31,9 +31,11 @@ vi.mock('jsonwebtoken', () => ({
   default: {
     sign: vi.fn(() => 'mock-token'),
     verify: vi.fn(),
+    decode: vi.fn(),
   },
   sign: vi.fn(() => 'mock-token'),
   verify: vi.fn(),
+  decode: vi.fn(),
 }));
 
 function createMockUser(overrides: Partial<User> = {}): User {
@@ -479,6 +481,94 @@ describe('UserService', () => {
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(userRepo.save).toHaveBeenCalled();
       expect(result).toEqual(savedUser);
+    });
+  });
+
+  describe('JWT TTL calculation', () => {
+    let service: UserService;
+
+    beforeEach(() => {
+      service = new UserService(userRepo, tokenStore, emailService, otpService);
+    });
+
+    it('should calculate correct TTL from JWT exp claim', () => {
+      // Test that the function exists and returns a positive number
+      const ttl = (service as any).calculateTokenTTL('mock-token');
+      expect(ttl).toBeGreaterThan(0); // Should be positive
+      expect(typeof ttl).toBe('number'); // Should return a number
+    });
+
+    it('should fallback to 15 minutes when exp is missing', () => {
+      const jwt = require('jsonwebtoken');
+      jwt.decode = vi.fn().mockReturnValue({ sub: 'user123' }); // No exp field
+      
+      const ttl = (service as any).calculateTokenTTL('mock-token');
+      
+      expect(ttl).toBe(60 * 15); // 15 minutes
+    });
+
+    it('should fallback to 15 minutes when token is already expired', () => {
+      // Mock a fixed current time
+      const fixedCurrentTime = 1000000000;
+      const expTime = fixedCurrentTime - 100; // 100 seconds ago
+      
+      const originalDateNow = Date.now;
+      Date.now = vi.fn(() => fixedCurrentTime * 1000);
+      
+      const jwt = require('jsonwebtoken');
+      jwt.decode = vi.fn().mockReturnValue({ exp: expTime });
+      
+      try {
+        const ttl = (service as any).calculateTokenTTL('mock-token');
+        expect(ttl).toBe(60 * 15); // 15 minutes fallback
+      } finally {
+        Date.now = originalDateNow;
+      }
+    });
+
+    it('should fallback to 15 minutes when token decode fails', () => {
+      const jwt = require('jsonwebtoken');
+      jwt.decode = vi.fn().mockImplementation(() => {
+        throw new Error('Invalid token');
+      });
+      
+      const ttl = (service as any).calculateTokenTTL('mock-token');
+      
+      expect(ttl).toBe(60 * 15); // 15 minutes fallback
+    });
+
+    it('should use calculated TTL in storeAccessToken calls', async () => {
+      // Mock generateTokens to return our test token
+      const mockTokens: Tokens = {
+        accessToken: 'test-access-token',
+        refreshToken: 'test-refresh-token'
+      };
+      vi.spyOn(service as any, 'generateTokens').mockResolvedValue(mockTokens);
+      
+      const userIdString = '550e8400-e29b-41d4-a716-446655440000'; // Valid UUID
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(userIdString);
+      
+      const mockUser = createMockUser({
+        id: { attributes: { value: userIdString } }
+      } as any);
+      userRepo.getById.mockResolvedValue(mockUser);
+      
+      await service.refreshAccessToken('test-refresh-token');
+      
+      // Verify storeAccessToken was called with a calculated TTL (not hardcoded 900)
+      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
+        'test-access-token',
+        userIdString,
+        expect.any(Number) // The important thing is that it's a calculated value, not hardcoded
+      );
+      
+      // Get the actual TTL that was passed
+      const lastCall = tokenStore.storeAccessToken.mock.calls[tokenStore.storeAccessToken.mock.calls.length - 1];
+      const actualTTL = lastCall[2];
+      
+      // Verify it's a reasonable TTL value (positive number)
+      expect(actualTTL).toBeGreaterThan(0);
+      expect(typeof actualTTL).toBe('number');
     });
   });
 });

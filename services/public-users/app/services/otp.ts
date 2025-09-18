@@ -103,8 +103,9 @@ export class OtpService implements IOtpService {
     // Generate tokens
     const tokens = await this.generateTokens(user);
 
-    // Store access token in Redis with expiry (optional)
-    await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, 60 * 15);
+    // Store access token in Redis with TTL from JWT expiration
+    const ttl = this.calculateTokenTTL(tokens.accessToken);
+    await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, ttl);
 
     return {
       accessToken: tokens.accessToken,
@@ -141,6 +142,27 @@ export class OtpService implements IOtpService {
       subject,
       html: htmlContent,
     });
+  }
+
+  // Calculate TTL (time to live) in seconds from JWT token expiration
+  private calculateTokenTTL(token: string): number {
+    try {
+      const decoded = jwt.decode(token) as { exp?: number };
+      
+      if (!decoded || typeof decoded.exp !== 'number') {
+        // Fallback to 15 minutes if exp is not present or invalid
+        return 60 * 15;
+      }
+
+      const currentTime = Math.floor(Date.now() / 1000);
+      const ttl = decoded.exp - currentTime;
+      
+      // Ensure TTL is positive, fallback to 15 minutes if token is already expired
+      return ttl > 0 ? ttl : 60 * 15;
+    } catch {
+      // Fallback to 15 minutes if token cannot be decoded
+      return 60 * 15;
+    }
   }
 
   async generateTokens(user: User): Promise<Tokens> {

@@ -126,8 +126,9 @@ export class UserService implements IUserService {
       // Generate tokens
       const tokens = await this.generateTokens(user);
 
-      // Store access token with 15 minute expiry using injected tokenStore
-      await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, 60 * 15);
+      // Store access token using TTL from JWT expiration
+      const ttl = this.calculateTokenTTL(tokens.accessToken);
+      await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, ttl);
 
       // Return the user profile along with authentication tokens.
       return {
@@ -339,6 +340,27 @@ export class UserService implements IUserService {
     return result != null && result !== '';
   }
 
+  // Calculate TTL (time to live) in seconds from JWT token expiration
+  private calculateTokenTTL(token: string): number {
+    try {
+      const decoded = jwt.decode(token) as { exp?: number };
+      
+      if (!decoded || typeof decoded.exp !== 'number') {
+        // Fallback to 15 minutes if exp is not present or invalid
+        return 60 * 15;
+      }
+
+      const currentTime = Math.floor(Date.now() / 1000);
+      const ttl = decoded.exp - currentTime;
+      
+      // Ensure TTL is positive, fallback to 15 minutes if token is already expired
+      return ttl > 0 ? ttl : 60 * 15;
+    } catch {
+      // Fallback to 15 minutes if token cannot be decoded
+      return 60 * 15;
+    }
+  }
+
   async refreshAccessToken(refreshToken: string): Promise<Tokens> {
     const userIdString = await this.tokenStore.getRefreshTokenUserId(refreshToken);
     if (userIdString === null || userIdString === undefined) {
@@ -357,7 +379,8 @@ export class UserService implements IUserService {
     // Generate new tokens
     const tokens = await this.generateTokens(user);
 
-    await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, 60 * 15);
+    const ttl = this.calculateTokenTTL(tokens.accessToken);
+    await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, ttl);
 
     // Revoke the old refresh token after successful generation of new tokens
     await this.tokenStore.revokeRefreshToken(refreshToken);
