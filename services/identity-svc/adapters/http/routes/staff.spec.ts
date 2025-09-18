@@ -79,6 +79,7 @@ function buildFastifyWithUserService(
     setTenantModuleStatus: vi.fn(),
     getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn(),
+    setTenantPublicStatus: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),

@@ -219,6 +219,19 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
+  async setTenantPublicStatus(id: string, isPublic: boolean, actorId: string): Promise<void> {
+    const uuid = new UUID(id);
+    const actorUuid = new UUID(actorId);
+
+    const existingTenant = await this.tenantRepository.getById(uuid);
+    if (!existingTenant) {
+      throw new NotFoundError(`Tenant with ID ${id} not found`);
+    }
+
+    existingTenant.setPublicStatus(isPublic, actorUuid);
+    await this.tenantRepository.save(existingTenant);
+  }
+
   async setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void> {
     const tenantUuid = new UUID(tenantId);
     const moduleUuid = new UUID(moduleId);

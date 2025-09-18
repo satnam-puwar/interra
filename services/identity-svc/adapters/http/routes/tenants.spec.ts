@@ -32,6 +32,7 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       contactNumber: '+1234567890',
       address: '123 Test Street',
       isActive: true,
+      isPublic: false,
       ...overrides,
     },
     {
@@ -187,6 +188,7 @@ describe('tenant routes', () => {
       getTenantById: vi.fn(),
       updateTenant: vi.fn(),
       setTenantStatus: vi.fn(),
+      setTenantPublicStatus: vi.fn(),
       setTenantModuleStatus: vi.fn(),
       getTenantModules: vi.fn(),
       searchTenantsWithModules: vi.fn(),
@@ -205,6 +207,7 @@ describe('tenant routes', () => {
             name: 'Test Tenant',
             contactEmail: 'admin@testtenant.com',
             isActive: true,
+            isPublic: false,
             contactNumber: '+1234567890',
             address: '123 Test Street',
           }),
@@ -253,6 +256,7 @@ describe('tenant routes', () => {
             name: 'Minimal Tenant',
             contactEmail: 'contact@minimal.com',
             isActive: true,
+            isPublic: false,
             contactNumber: '+1234567890',
             address: '123 Test Street',
           }),
@@ -502,6 +506,68 @@ describe('tenant routes', () => {
     });
   });
 
+  describe('PUT /public', () => {
+    it('enables public status for a tenant', async () => {
+      // Mock the service method
+      tenantService.setTenantPublicStatus.mockResolvedValue();
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: '/public',
+        payload: { isPublic: true },
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(tenantService.setTenantPublicStatus).toHaveBeenCalledWith(
+        expect.any(String), // tenantId from userPayload
+        true,
+        expect.any(String), // userId from userPayload
+      );
+    });
+
+    it('disables public status for a tenant', async () => {
+      // Mock the service method
+      tenantService.setTenantPublicStatus.mockResolvedValue();
+
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: '/public',
+        payload: { isPublic: false },
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(tenantService.setTenantPublicStatus).toHaveBeenCalledWith(
+        expect.any(String), // tenantId from userPayload
+        false,
+        expect.any(String), // userId from userPayload
+      );
+    });
+
+    it('validates isPublic field is required', async () => {
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: '/public',
+        payload: {}, // Missing isPublic field
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('validates isPublic field is boolean', async () => {
+      const res = await fastify.inject({
+        method: 'PUT',
+        url: '/public',
+        payload: { isPublic: 'invalid' }, // Invalid type
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+  });
+
   describe('PUT /:tenantId/activate/:moduleId', () => {
     it('activates a tenant module', async () => {
       const tenantId = new UUID().attributes.value;
@@ -552,6 +618,7 @@ describe('tenant routes', () => {
             contactEmail: 'test1@example.com',
             status: 'active' as const,
             isActive: true,
+            isPublic: false,
             createdAt: new Date(),
             updatedAt: new Date(),
             modules: [
@@ -570,6 +637,7 @@ describe('tenant routes', () => {
             contactEmail: 'test2@example.com',
             status: 'active' as const,
             isActive: true,
+            isPublic: false,
             createdAt: new Date(),
             updatedAt: new Date(),
             modules: [
@@ -615,6 +683,7 @@ describe('tenant routes', () => {
               contactNumber: null,
               address: null,
               isActive: true,
+              isPublic: false,
               status: 'active',
               modules: [
                 {
@@ -636,6 +705,7 @@ describe('tenant routes', () => {
               contactNumber: null,
               address: null,
               isActive: true,
+              isPublic: false,
               status: 'active',
               modules: [
                 {
@@ -668,6 +738,7 @@ describe('tenant routes', () => {
             contactEmail: 'test@example.com',
             status: 'active' as const,
             isActive: true,
+            isPublic: false,
             createdAt: new Date(),
             updatedAt: new Date(),
             modules: [],
@@ -706,6 +777,7 @@ describe('tenant routes', () => {
               contactNumber: null,
               address: null,
               isActive: true,
+              isPublic: false,
               status: 'active',
               modules: [],
             },
