@@ -37,6 +37,20 @@ describe('GoogleAuthService', () => {
     );
   });
 
+  it('should throw error if GOOGLE-CLIENT-IDS is an empty string', () => {
+    process.env['GOOGLE-CLIENT-IDS'] = '';
+    expect(() => new GoogleAuthService()).toThrowError(
+      'GOOGLE-CLIENT-IDS environment variable is not set.',
+    );
+  });
+
+  it('should throw error if GOOGLE-CLIENT-IDS contains only whitespace/commas', () => {
+    process.env['GOOGLE-CLIENT-IDS'] = ' ,  ,  ';
+    expect(() => new GoogleAuthService()).toThrowError(
+      'GOOGLE-CLIENT-IDS environment variable is not set.',
+    );
+  });
+
   it('should throw UnauthorizedError for empty token', async () => {
     const service = createService();
     await expect(service.verifyToken('')).rejects.toThrowError(
