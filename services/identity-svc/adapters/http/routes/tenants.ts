@@ -103,6 +103,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['Tenant'],
         body: createTenantSchema,
         response: {
           200: tenantSchema,
@@ -131,6 +132,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['Tenant'],
         params: Type.Object({
           id: Type.String(),
         }),
@@ -155,6 +157,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/modules',
     {
       schema: {
+        tags: ['Tenant'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -188,6 +191,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/activate',
     {
       schema: {
+        tags: ['Tenant'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -215,6 +219,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/deactivate',
     {
       schema: {
+        tags: ['Tenant'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -241,6 +246,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/activate/:moduleId',
     {
       schema: {
+        tags: ['Tenant'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
           moduleId: Type.String({ format: 'uuid' }),
@@ -264,6 +270,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/deactivate/:moduleId',
     {
       schema: {
+        tags: ['Tenant'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
           moduleId: Type.String({ format: 'uuid' }),
@@ -286,6 +293,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['Tenant'],
         querystring: tenantListQuerySchema,
         response: {
           200: tenantListResponseSchema,

@@ -35,6 +35,7 @@ export interface GroupMemberDto {
   firstName: string;
   lastName: string;
   email: string;
+  isActive: boolean;
 }
 
 export interface GroupMembersResponse {
