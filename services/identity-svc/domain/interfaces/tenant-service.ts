@@ -56,6 +56,7 @@ export interface TenantListItem {
   address?: string;
   status: TenantStatus;
   isActive: boolean;
+  isPublic: boolean;
   createdAt: Date;
   updatedAt: Date;
   modules: {
@@ -82,6 +83,7 @@ export interface ITenantService {
   getTenantById(id: string): Promise<Tenant | null>;
   updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   setTenantStatus(id: string, status: boolean, actorId: string): Promise<void>;
+  setTenantPublicStatus(id: string, isPublic: boolean, actorId: string): Promise<void>;
   setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void>;
   getTenantModules(tenantId: string): Promise<
     Array<{

@@ -36,6 +36,7 @@ export interface TenantListItemData {
   address?: string;
   status: TenantStatusData;
   isActive: boolean;
+  isPublic: boolean;
   createdAt: Date;
   updatedAt: Date;
   modules: {

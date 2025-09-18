@@ -16,6 +16,7 @@ const tenantAttributes = Type.Object({
   contactNumber: Type.Union([Type.String(), Type.Null()]),
   address: Type.Union([Type.String(), Type.Null()]),
   isActive: Type.Boolean(),
+  isPublic: Type.Boolean(),
 });
 
 // Define the Tenant schema.
@@ -31,6 +32,7 @@ const tenantListItemSchema = Type.Object({
     contactNumber: Type.Union([Type.String(), Type.Null()]),
     address: Type.Union([Type.String(), Type.Null()]),
     isActive: Type.Boolean(),
+    isPublic: Type.Boolean(),
     status: Type.Union([Type.Literal('active'), Type.Literal('inactive')]),
     modules: Type.Array(
       Type.Object({
@@ -346,6 +348,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             contactNumber: tenant.contactNumber ?? null,
             address: tenant.address ?? null,
             isActive: tenant.isActive,
+            isPublic: tenant.isPublic,
             status: tenant.status,
             modules: tenant.modules,
           },
@@ -354,6 +357,35 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       };
 
       return transformedResponse;
+    },
+  );
+
+  // api to enable/disable is_public flag for a tenant via tenant admin
+  fastify.put<{
+    Body: { isPublic: boolean };
+  }>(
+    '/public',
+    {
+      schema: {
+        tags: ['Tenant'],
+        body: Type.Object({
+          isPublic: Type.Boolean(),
+        }),
+        response: {
+          204: Type.Null(),
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (request, reply) => {
+      const userPayload = getAuthenticatedUser(request);
+      await tenantService.setTenantPublicStatus(
+        userPayload.tenantId.attributes.value,
+        request.body.isPublic,
+        userPayload.userId.attributes.value,
+      );
+      return reply.code(204).send();
     },
   );
 };
