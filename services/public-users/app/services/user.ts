@@ -127,7 +127,7 @@ export class UserService implements IUserService {
       const tokens = await this.generateTokens(user);
 
       // Store access token using TTL from JWT expiration
-      const ttl = this.calculateTokenTTL(tokens.accessToken);
+      const ttl = UserService.calculateTokenTTL(tokens.accessToken);
       await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, ttl);
 
       // Return the user profile along with authentication tokens.
@@ -341,18 +341,18 @@ export class UserService implements IUserService {
   }
 
   // Calculate TTL (time to live) in seconds from JWT token expiration
-  private calculateTokenTTL(token: string): number {
+  private static calculateTokenTTL(token: string): number {
     try {
       const decoded = jwt.decode(token) as { exp?: number };
-      
-      if (!decoded || typeof decoded.exp !== 'number') {
+
+      if (decoded == null || typeof decoded.exp !== 'number') {
         // Fallback to 15 minutes if exp is not present or invalid
         return 60 * 15;
       }
 
       const currentTime = Math.floor(Date.now() / 1000);
       const ttl = decoded.exp - currentTime;
-      
+
       // Ensure TTL is positive, fallback to 15 minutes if token is already expired
       return ttl > 0 ? ttl : 60 * 15;
     } catch {
@@ -379,7 +379,7 @@ export class UserService implements IUserService {
     // Generate new tokens
     const tokens = await this.generateTokens(user);
 
-    const ttl = this.calculateTokenTTL(tokens.accessToken);
+    const ttl = UserService.calculateTokenTTL(tokens.accessToken);
     await this.tokenStore.storeAccessToken(tokens.accessToken, user.id.attributes.value, ttl);
 
     // Revoke the old refresh token after successful generation of new tokens
