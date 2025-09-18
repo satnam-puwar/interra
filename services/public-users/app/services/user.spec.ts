@@ -253,6 +253,11 @@ describe('UserService', () => {
 
       expect(result).toEqual(mockTokens);
       expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
+      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
+        mockTokens.accessToken,
+        userIdString,
+        60 * 15,
+      );
       expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
     });
 
