@@ -249,6 +249,7 @@ describe('user routes', () => {
     invitationService = {
       createInvitationLink: vi.fn(),
       createGuestInvitations: vi.fn(),
+      getGuestInvitations: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -2008,6 +2009,8 @@ describe('user routes', () => {
             isDeleted: false,
             roleIds: [],
             groupIds: [],
+            roles: [],
+            groups: [],
           },
           {
             id: new UUID().attributes.value,
@@ -2028,6 +2031,8 @@ describe('user routes', () => {
             isDeleted: false,
             roleIds: [],
             groupIds: [],
+            roles: [],
+            groups: [],
           },
         ],
         invitationUrls: [
@@ -2149,6 +2154,8 @@ describe('user routes', () => {
             isDeleted: false,
             roleIds: [new UUID(roleId1)],
             groupIds: [new UUID(groupId1)],
+            roles: [{ id: roleId1, name: 'Test Role', description: 'Test Role Description' }],
+            groups: [{ id: groupId1, name: 'Test Group', description: 'Test Group Description' }],
           },
         ],
         invitationUrls: [
@@ -2395,6 +2402,8 @@ describe('user routes', () => {
             isDeleted: false,
             roleIds: [],
             groupIds: [],
+            roles: [],
+            groups: [],
           },
         ],
         invitationUrls: [
@@ -2492,6 +2501,8 @@ describe('user routes', () => {
         isDeleted: false,
         roleIds: [],
         groupIds: [],
+        roles: [],
+        groups: [],
       }));
 
       const mockInvitationUrls = emails.map((email, index) => ({
@@ -2538,6 +2549,405 @@ describe('user routes', () => {
       emails.forEach(email => {
         expect(response.invitationUrls.some((urlObj: any) => urlObj.email === email)).toBe(true);
       });
+    });
+  });
+
+  describe('GET /invitations/guests', () => {
+    it('should return guest invitations list with default pagination', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockGuestInvitations = {
+        guestInvitations: [
+          {
+            id: new UUID().attributes.value,
+            tenantId: userPayload.tenantId.attributes.value,
+            email: 'guest1@example.com',
+            token: 'guest-token-123',
+            linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
+            accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
+            purpose: 'Guest access',
+            acceptedAt: null,
+            acceptedUserId: null,
+            revokedAt: null,
+            revokedBy: null,
+            createdAt: new Date('2025-09-12T10:00:00.000Z'),
+            updatedAt: new Date('2025-09-12T10:00:00.000Z'),
+            createdBy: userPayload.userId.attributes.value,
+            updatedBy: userPayload.userId.attributes.value,
+            isDeleted: false,
+            roleIds: [],
+            groupIds: [],
+            roles: [],
+            groups: [],
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      invitationService.getGuestInvitations.mockResolvedValue(mockGuestInvitations);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const response = JSON.parse(res.body);
+
+      expect(response).toEqual({
+        guestInvitations: expect.arrayContaining([
+          expect.objectContaining({
+            id: expect.any(String),
+            attributes: expect.objectContaining({
+              email: 'guest1@example.com',
+              purpose: 'Guest access',
+              linkExpiresAt: expect.any(String),
+              accountExpiresAt: expect.any(String),
+              acceptedAt: null,
+              revokedAt: null,
+              roles: [],
+              groups: [],
+            }),
+          }),
+        ]),
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      });
+
+      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: userPayload.tenantId.attributes.value,
+        pagination: { page: 1, limit: 20 },
+        filters: { tenantId: userPayload.tenantId.attributes.value },
+        search: undefined,
+      });
+    });
+
+    it('should handle pagination parameters', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockResponse = {
+        guestInvitations: [],
+        pagination: {
+          total: 50,
+          page: 2,
+          limit: 10,
+        },
+      };
+
+      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?page=2&limit=10',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const response = JSON.parse(res.body);
+
+      expect(response.pagination).toEqual({
+        total: 50,
+        page: 2,
+        limit: 10,
+      });
+
+      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: userPayload.tenantId.attributes.value,
+        pagination: { page: 2, limit: 10 },
+        filters: { tenantId: userPayload.tenantId.attributes.value },
+        search: undefined,
+      });
+    });
+
+    it('should handle sorting parameters', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockResponse = {
+        guestInvitations: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?sortBy=email&sortDir=asc',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: userPayload.tenantId.attributes.value,
+        pagination: { page: 1, limit: 20 },
+        filters: { tenantId: userPayload.tenantId.attributes.value },
+        sort: { field: 'email', direction: 'asc' },
+        search: undefined,
+      });
+    });
+
+    it('should handle status filter', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      const mockResponse = {
+        guestInvitations: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?status=pending&status=accepted',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: userPayload.tenantId.attributes.value,
+        pagination: { page: 1, limit: 20 },
+        filters: {
+          tenantId: userPayload.tenantId.attributes.value,
+          status: ['pending', 'accepted'],
+        },
+        search: undefined,
+      });
+    });
+
+    it('should handle email filter', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      const mockResponse = {
+        guestInvitations: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?email=guest@example.com',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: userPayload.tenantId.attributes.value,
+        pagination: { page: 1, limit: 20 },
+        filters: {
+          tenantId: userPayload.tenantId.attributes.value,
+          email: 'guest@example.com',
+        },
+        search: undefined,
+      });
+    });
+
+    it('should handle search parameter', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockResponse = {
+        guestInvitations: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?search=john',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+
+      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: userPayload.tenantId.attributes.value,
+        pagination: { page: 1, limit: 20 },
+        filters: {
+          tenantId: userPayload.tenantId.attributes.value,
+          search: 'john',
+        },
+        search: 'john',
+      });
+    });
+
+    it('should validate pagination parameters', async () => {
+      const userId = new UUID();
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?page=0&limit=101',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('should validate sort parameters', async () => {
+      const userId = new UUID();
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?sortBy=invalidField&sortDir=invalidDir',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('should validate status filter values', async () => {
+      const userId = new UUID();
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?status=invalidStatus',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('should validate email format in filter', async () => {
+      const userId = new UUID();
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests?email=invalid-email',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('should handle service errors', async () => {
+      invitationService.getGuestInvitations.mockRejectedValue(new Error('Database error'));
+
+      const userId = new UUID();
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(500);
+    });
+
+    it('should return empty list when no invitations found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockResponse = {
+        guestInvitations: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
+
+      const { userId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests',
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const response = JSON.parse(res.body);
+
+      expect(response.guestInvitations).toEqual([]);
+      expect(response.pagination.total).toBe(0);
     });
   });
 });
