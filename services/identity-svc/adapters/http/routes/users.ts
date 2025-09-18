@@ -100,6 +100,7 @@ const userListQuerySchema = Type.Object({
 
   // Search
   search: Type.Optional(Type.String({ minLength: 1 })),
+  notInGroup: Type.Optional(Type.String({ format: 'uuid' })),
 });
 
 // User list item schema (for response)
@@ -319,6 +320,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['Users'],
         body: createUserSchema,
         response: {
           201: userSchema,
@@ -351,6 +353,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        tags: ['Users'],
         querystring: userListQuerySchema,
         response: {
           200: userListResponseSchema,
@@ -375,7 +378,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           'updatedAt',
           'isActive',
         ],
-        allowedFilterFields: ['status', 'roleIds', 'groupIds'],
+        allowedFilterFields: ['status', 'roleIds', 'groupIds', 'notInGroup'],
         defaultPage: 1,
         defaultLimit: 20,
         maxLimit: 100,
@@ -414,6 +417,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -443,6 +447,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -477,6 +482,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/deactivate',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -507,6 +513,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/activate',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -537,6 +544,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        tags: ['Users'],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -565,6 +573,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/invitations',
     {
       schema: {
+        tags: ['Users'],
         body: createInvitationSchema,
         response: {
           201: invitationResponseSchema,
