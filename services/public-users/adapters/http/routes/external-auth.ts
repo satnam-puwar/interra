@@ -3,6 +3,7 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { ExternalSignupPayload } from '@domain/interfaces';
+import { allowAnonymous } from '@intterra/http';
 
 // Request schema supports both Google and Apple authentication
 // Google: Uses Google OAuth tokens directly
@@ -38,6 +39,7 @@ const externalAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _op
           200: externalSignupResponseSchema,
         },
       },
+      config: { auth: allowAnonymous },
     },
     async (request, reply) => {
       try {
