@@ -123,7 +123,7 @@ describe('RedisCacheService', () => {
       expect(errorHandler).toBeDefined();
 
       // Simulate an error
-      const testError = new Error('Redis connection failed');
+      const testError = new AggregateError([new Error('Redis connection failed')]);
       errorHandler(testError);
 
       expect(consoleSpy).toHaveBeenCalledWith(
