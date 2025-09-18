@@ -21,7 +21,7 @@ export class ExternalAuthService implements IExternalAuthService {
     payload: ExternalSignupPayload,
   ): Promise<ExternalAuthResponse> {
     // Validate supported providers
-    if (!['google', 'apple', 'microsoft'].includes(payload.provider)) {
+    if (!['google', 'apple'].includes(payload.provider)) {
       throw new ValidationError('Provider not supported');
     }
 
