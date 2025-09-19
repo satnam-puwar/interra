@@ -7,6 +7,7 @@ export interface TenantAttributes {
   contactNumber: string | null;
   address: string | null;
   isActive: boolean;
+  isPublic: boolean;
 }
 
 export class Tenant extends Entity<TenantAttributes> {
@@ -38,6 +39,7 @@ export class Tenant extends Entity<TenantAttributes> {
         contactNumber: attributes.contactNumber != null ? attributes.contactNumber.trim() : null,
         address: attributes.address != null ? attributes.address.trim() : null,
         isActive: attributes.isActive ?? true,
+        isPublic: false,
       },
       {
         createdBy,
@@ -74,6 +76,11 @@ export class Tenant extends Entity<TenantAttributes> {
     this.attributes.contactEmail = contactEmail;
     this.attributes.contactNumber = contactNumber;
     this.attributes.address = address;
+    this.touch(actorId);
+  }
+
+  setPublicStatus(isPublic: boolean, actorId: UUID): void {
+    this.attributes.isPublic = isPublic;
     this.touch(actorId);
   }
 }
