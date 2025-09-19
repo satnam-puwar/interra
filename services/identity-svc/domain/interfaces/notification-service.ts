@@ -1,4 +1,4 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal } from '@intterra/authz';
 
 export interface NotificationPrefsData {
   emailEnabled: boolean;
@@ -32,9 +32,9 @@ export interface UpdateNotificationPrefsCommand {
 }
 
 export interface INotificationService {
-  getNotificationPreferences(userId: UUID): Promise<NotificationPrefsData | null>;
+  getNotificationPreferences(principal: Principal): Promise<NotificationPrefsData | null>;
   updateNotificationPreferences(
     data: NotificationPrefsData,
-    userId: UUID,
+    principal: Principal,
   ): Promise<NotificationPrefsData | null>;
 }

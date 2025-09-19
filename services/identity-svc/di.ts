@@ -164,7 +164,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const notificationService = new NotificationService(notificationRepo, userRepo);
+  const notificationService = new NotificationService(
+    notificationRepo,
+    userRepo,
+    authorizationService,
+  );
 
   // Get nodemailer configuration from environment
   const nodemailerService = process.env['NODEMAILER-SERVICE'];

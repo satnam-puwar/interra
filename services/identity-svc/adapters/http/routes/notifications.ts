@@ -67,9 +67,9 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
         auth: {
           requires: [
             {
-              action: 'group:read',
+              action: 'notification-preferences:read',
               resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+                describeResource(req, 'notification-preferences', SERVICE_NAME),
             },
           ],
         },
@@ -77,12 +77,11 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
-      const { userId } = principal;
 
-      if (userId === null || userId === undefined) {
+      if (principal === null || principal === undefined) {
         throw new BadValueError(`User ID is missing`);
       }
-      const result = await notificationService.getNotificationPreferences(userId);
+      const result = await notificationService.getNotificationPreferences(principal);
       if (result === null) {
         throw new NotFoundError(`Notification preferences not found`);
       }
@@ -112,9 +111,9 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
         auth: {
           requires: [
             {
-              action: 'group:read',
+              action: 'notification-preferences:update',
               resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+                describeResource(req, 'notification-preferences', SERVICE_NAME),
             },
           ],
         },
@@ -122,10 +121,12 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
-      const { userId } = principal;
       const requestBody = request.body as NotificationPrefsData;
 
-      const result = await notificationService.updateNotificationPreferences(requestBody, userId);
+      const result = await notificationService.updateNotificationPreferences(
+        requestBody,
+        principal,
+      );
       if (result === null) {
         throw new BadValueError(`Failed to update notification preferences`);
       }

@@ -4,16 +4,25 @@ import type {
   NotificationPrefsData,
 } from '@domain/interfaces/notification-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class NotificationService implements INotificationService {
   constructor(
     private readonly notificationRepository: INotificationRepo,
     private readonly userRepository: IUserRepository,
+    private readonly authz: IAuthorizationService,
   ) {}
 
-  async getNotificationPreferences(userId: UUID): Promise<NotificationPrefsData | null> {
-    //Example usage of 'this' to satisfy the linter
+  async getNotificationPreferences(principal: Principal): Promise<NotificationPrefsData | null> {
+    const { userId } = principal;
+    await this.authz.enforceOrThrow(principal, 'notification-preferences:read', {
+      kind: 'notification-preferences',
+      id: userId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `user/notification-preferences`,
+    });
+
     const userData = await this.userRepository.getById(userId);
     if (!userData) {
       return null;
@@ -44,10 +53,17 @@ export class NotificationService implements INotificationService {
 
   async updateNotificationPreferences(
     data: NotificationPrefsData,
-    userId: UUID,
+    principal: Principal,
   ): Promise<NotificationPrefsData | null> {
     try {
-      // Example usage of 'this' to satisfy the linter
+      const { userId } = principal;
+      await this.authz.enforceOrThrow(principal, 'notification-preferences:update', {
+        kind: 'notification-preferences',
+        id: userId.attributes.value,
+        service: SERVICE_NAME,
+        uri: `user/notification-preferences/update`,
+      });
+
       const categoryPrefs = data.categories;
       const globalPrefs = {
         userId: userId.attributes.value,
@@ -74,7 +90,31 @@ export class NotificationService implements INotificationService {
       );
 
       // Fetch and return the updated preferences
-      return this.getNotificationPreferences(userId);
+      const userData = await this.userRepository.getById(userId);
+      if (!userData) {
+        return null;
+      }
+      const categoryData =
+        await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
+      const globalData = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
+      if (globalData && categoryData) {
+        return {
+          ...globalData,
+          categories: categoryData.map(pref => ({
+            categoryId: pref.categoryId ?? null,
+            categoryName: pref.categoryName,
+            categoryCode: pref.categoryCode,
+            severity: pref.severity,
+            description: pref.description,
+            emailOverride: pref.emailOverride ?? null,
+            smsOverride: pref.smsOverride ?? null,
+            inAppOverride: pref.inAppOverride ?? null,
+          })),
+          primaryEmail: userData.attributes.email ?? null,
+          primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
+        };
+      }
+      return null;
     } catch (error) {
       console.error('Error updating notification preferences:', error);
       return null;
