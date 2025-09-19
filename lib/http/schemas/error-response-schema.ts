@@ -41,7 +41,13 @@ export const errorResponseSchemas = {
 
   409: Type.Object({
     statusCode: Type.Literal(409),
-    error: Type.Literal('Conflict'),
+    error: Type.String(),
+    message: Type.String(),
+  }),
+
+  429: Type.Object({
+    statusCode: Type.Literal(429),
+    error: Type.String(),
     message: Type.String(),
   }),
 

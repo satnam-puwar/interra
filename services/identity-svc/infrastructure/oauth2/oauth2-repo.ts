@@ -276,4 +276,53 @@ export class ExternalAuthRepository implements IOauth2Repository {
       throw new UnauthorizedError('Failed to create or send magic link to user');
     }
   }
+
+  async verifyUserPassword(loginId: string, password: string): Promise<boolean> {
+    try {
+      const body = {
+        loginId,
+        password,
+        applicationId: this.config.clientId,
+        // tenantId: 'd40556ba-8c91-ce6d-e7ed-f895a11b00ad',
+      };
+      console.log('Password verification body========>:', body);
+      const res = await fetch(`${this.config.baseUrl}/api/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      console.log('Password verification response========>:', res);
+      return true;
+    } catch (error) {
+      console.error('Error verifying user password---------------------->:', error);
+      return false;
+    }
+  }
+
+  async changeUserPassword(authId: UUID, newPassword: string): Promise<void> {
+    try {
+      console.log('Changing password for authId:', authId.attributes.value, newPassword);
+      const res = await fetch(`${this.config.baseUrl}/api/user/${authId.attributes.value}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: this.config.apiKey!,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user: {
+            password: newPassword,
+          },
+        }),
+      });
+      console.log('Password change response========>:', res);
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`Password change failed: ${res.status} - ${txt}`);
+      }
+    } catch (e) {
+      throw e;
+    }
+  }
 }

@@ -4,7 +4,7 @@ import {
   transformGuestInvitationResponseToDTO,
 } from '@app/dtos/invitation';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
@@ -66,6 +66,31 @@ const userSchema = Type.Object({
   roles: Type.Array(roleSchema),
   groups: Type.Array(groupSchema),
 });
+
+// Change password schema & validation (self-service)
+const changePasswordBodySchema = Type.Object({
+  currentPassword: Type.String({ minLength: 1 }),
+  newPassword: Type.String({ minLength: 8 }),
+  confirmNewPassword: Type.String({ minLength: 8 }),
+});
+
+function validatePasswordPolicy(
+  newPassword: string,
+  userIdentifiers: { email: string; username: string },
+): void {
+  const issues: string[] = [];
+  if (newPassword.length < 8) issues.push('min_length');
+  if (!/[A-Z]/.test(newPassword)) issues.push('uppercase_required');
+  if (!/[a-z]/.test(newPassword)) issues.push('lowercase_required');
+  if (!/[0-9]/.test(newPassword)) issues.push('digit_required');
+  if (!/[^A-Za-z0-9]/.test(newPassword)) issues.push('symbol_required');
+  if (newPassword.toLowerCase() === userIdentifiers.email.toLowerCase()) issues.push('not_email');
+  if (newPassword.toLowerCase() === userIdentifiers.username.toLowerCase())
+    issues.push('not_username');
+  if (issues.length > 0) {
+    throw new BadValueError(`validation_error: ${issues.join(',')}`);
+  }
+}
 
 // User list query schemas
 const userListQuerySchema = Type.Object({
@@ -228,7 +253,7 @@ const guestInvitationResponseSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService, invitationService } = fastify.diContainer;
+  const { userService, invitationService, externalAuthRepo } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -569,6 +594,65 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const responseDTO = transformGuestInvitationResponseToDTO(guestInvitationResponse);
 
       return reply.status(201).send(responseDTO);
+    },
+  );
+
+  // === Self-service: change own password ===
+  fastify.post(
+    '/me/change-password',
+    {
+      schema: {
+        tags: ['Users'],
+        body: changePasswordBodySchema,
+        response: {
+          204: { type: 'null', description: 'Password changed' },
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { currentPassword, newPassword, confirmNewPassword } = req.body as {
+        currentPassword: string;
+        newPassword: string;
+        confirmNewPassword: string;
+      };
+      if (
+        currentPassword === undefined ||
+        newPassword === undefined ||
+        confirmNewPassword === undefined
+      ) {
+        throw new BadValueError('validation_error: missing_fields');
+      }
+      if (newPassword !== confirmNewPassword) {
+        throw new BadValueError('validation_error: password_mismatch');
+      }
+      const authUser = getAuthenticatedUser(req);
+      console.log('Auth user============>:', authUser);
+      const internalUser = await userService.getUserById(authUser.userId.attributes.value);
+      console.log('internalUser==========>', internalUser);
+      if (internalUser == null) {
+        throw new BadValueError('validation_error: user_not_found');
+      }
+      const currentValid = await externalAuthRepo.verifyUserPassword(
+        internalUser.attributes.email,
+        currentPassword,
+      );
+      console.log('currentValid============>:', currentValid);
+      if (!currentValid) {
+        throw new IncorrectCurrentPasswordError('incorrect_current_password');
+      }
+
+      // validatePasswordPolicy(newPassword, {
+      //   email: internalUser.attributes.email,
+      //   username: internalUser.attributes.username,
+      // });
+
+      await externalAuthRepo.changeUserPassword(internalUser.attributes.authId, newPassword);
+
+      return reply.status(204).send();
     },
   );
 };
