@@ -26,10 +26,10 @@ export class NotificationService implements INotificationService {
         ...globalPrefs,
         categories: categoryPrefs.map(pref => ({
           categoryId: pref.categoryId ?? null,
-          categoryName: pref.categoryName ?? '',
-          categoryCode: pref.categoryCode ?? '',
-          severity: pref.severity ?? '',
-          description: pref.description ?? '',
+          categoryName: pref.categoryName,
+          categoryCode: pref.categoryCode,
+          severity: pref.severity,
+          description: pref.description,
           emailOverride: pref.emailOverride ?? null,
           smsOverride: pref.smsOverride ?? null,
           inAppOverride: pref.inAppOverride ?? null,
@@ -54,8 +54,6 @@ export class NotificationService implements INotificationService {
         emailEnabled: data.emailEnabled,
         smsEnabled: data.smsEnabled,
         inAppEnabled: data.inAppEnabled,
-        phoneVerified: data.phoneVerified,
-        emailVerified: data.emailVerified,
         updatedAt: new Date(),
         createdAt: new Date(),
       };

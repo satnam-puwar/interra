@@ -4,6 +4,7 @@ import type {
   UserNotificationGlobalPrefsData,
   UserNotificationCategoryPrefsData,
   UserNotificationCategoryPrefs,
+  UserNotificationGlobalPrefs,
 } from '@domain/interfaces/notification-repo';
 import type { IdentityDatabase } from '../database/database';
 import type { UUID } from '@intterra/shared-domain/value-objects';
@@ -19,26 +20,29 @@ export class PgNotificationRepo implements INotificationRepo {
     userId: UUID,
   ): Promise<UserNotificationCategoryPrefs[] | null> {
     const result = await this._client
-      .selectFrom('identity.user_notification_category_prefs')
-      .innerJoin(
-        'identity.notification_categories',
+      .selectFrom('identity.notification_categories')
+      .leftJoin(
+        'identity.user_notification_category_prefs',
         'identity.user_notification_category_prefs.categoryId',
         'identity.notification_categories.id',
       )
       .select([
         'identity.user_notification_category_prefs.userId',
-        'identity.user_notification_category_prefs.categoryId',
+        'identity.notification_categories.id as categoryId',
         'identity.user_notification_category_prefs.emailOverride',
         'identity.user_notification_category_prefs.smsOverride',
         'identity.user_notification_category_prefs.inAppOverride',
-        'identity.user_notification_category_prefs.updatedAt',
-        'identity.user_notification_category_prefs.createdAt',
         'identity.notification_categories.name as categoryName',
         'identity.notification_categories.code as categoryCode',
         'identity.notification_categories.severity as severity',
         'identity.notification_categories.description as description',
       ])
-      .where('userId', '=', userId.attributes.value)
+      .where(eb =>
+        eb.or([
+          eb('identity.user_notification_category_prefs.userId', '=', userId.attributes.value),
+          eb('identity.user_notification_category_prefs.userId', 'is', null),
+        ]),
+      )
       .execute();
 
     if (result.length === 0) return null;
@@ -50,40 +54,37 @@ export class PgNotificationRepo implements INotificationRepo {
   ): UserNotificationCategoryPrefs {
     void this;
     return {
-      userId: row.userId,
       categoryId: row.categoryId,
       categoryName: row.categoryName,
       categoryCode: row.categoryCode,
       severity: row.severity,
-      description: row.description ?? null,
+      description: row.description,
       emailOverride: row.emailOverride ?? null,
       smsOverride: row.smsOverride ?? null,
       inAppOverride: row.inAppOverride ?? null,
-      updatedAt: row.updatedAt,
-      createdAt: row.createdAt,
     };
   }
 
-  async getUserNotificationGlobalPrefs(
-    userId: UUID,
-  ): Promise<UserNotificationGlobalPrefsData | null> {
+  async getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs | null> {
     void this;
     const result = await this._client
       .selectFrom('identity.user_notification_global_prefs')
       .selectAll()
       .where('userId', '=', userId.attributes.value)
       .executeTakeFirst();
-    // Implementation here
-    if (!result) return null;
+
+    if (!result) {
+      return {
+        emailEnabled: true,
+        smsEnabled: true,
+        inAppEnabled: true,
+      };
+    }
+
     return {
-      userId: result.userId,
       emailEnabled: result.emailEnabled,
       smsEnabled: result.smsEnabled,
       inAppEnabled: result.inAppEnabled,
-      phoneVerified: result.phoneVerified,
-      emailVerified: result.emailVerified,
-      updatedAt: result.updatedAt,
-      createdAt: result.createdAt,
     };
   }
 
@@ -97,8 +98,6 @@ export class PgNotificationRepo implements INotificationRepo {
         emailEnabled: globalPrefsData.emailEnabled,
         smsEnabled: globalPrefsData.smsEnabled,
         inAppEnabled: globalPrefsData.inAppEnabled,
-        phoneVerified: globalPrefsData.phoneVerified,
-        emailVerified: globalPrefsData.emailVerified,
         updatedAt: globalPrefsData.updatedAt,
         createdAt: globalPrefsData.createdAt,
       })
@@ -107,8 +106,6 @@ export class PgNotificationRepo implements INotificationRepo {
           emailEnabled: globalPrefsData.emailEnabled,
           smsEnabled: globalPrefsData.smsEnabled,
           inAppEnabled: globalPrefsData.inAppEnabled,
-          phoneVerified: globalPrefsData.phoneVerified,
-          emailVerified: globalPrefsData.emailVerified,
           updatedAt: globalPrefsData.updatedAt,
         }),
       )

@@ -2,44 +2,33 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PgNotificationRepo } from './pg-notification-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-const mockKysely = (): any => ({
-  selectFrom: vi.fn().mockReturnThis(),
-  innerJoin: vi.fn().mockReturnThis(),
-  selectAll: vi.fn().mockReturnThis(),
-  select: vi.fn().mockReturnThis(),
-  where: vi.fn().mockReturnThis(),
-  execute: vi.fn(),
-  executeTakeFirst: vi.fn(),
-  insertInto: vi.fn().mockReturnThis(),
-  values: vi.fn().mockReturnThis(),
-  onConflict: vi.fn().mockReturnThis(),
-  columns: vi.fn().mockReturnThis(),
-  doUpdateSet: vi.fn().mockReturnThis(),
-  returning: vi.fn().mockReturnThis(),
-  executeTakeFirstOrThrow: vi.fn(),
-  returningAll: vi.fn().mockReturnThis(),
-});
-
 describe('PgNotificationRepo', () => {
-  let repo: PgNotificationRepo;
   let client: any;
+  let repo: PgNotificationRepo;
   let userId: UUID;
 
   beforeEach(() => {
-    client = mockKysely();
+    client = {
+      selectFrom: vi.fn().mockReturnThis(),
+      leftJoin: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      execute: vi.fn(),
+      selectAll: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn(),
+      insertInto: vi.fn().mockReturnThis(),
+      values: vi.fn().mockReturnThis(),
+      onConflict: vi.fn().mockReturnThis(),
+      columns: vi.fn().mockReturnThis(),
+      doUpdateSet: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockReturnThis(),
+    };
     repo = new PgNotificationRepo(client);
     userId = new UUID();
   });
 
-  it('returns null if no category prefs', async () => {
-    client.execute.mockResolvedValue([]);
-    const result = await repo.getUserNotificationCategoryPrefs(userId);
-    expect(result).toBeNull();
-  });
-
   it('returns mapped category prefs', async () => {
     const row = {
-      userId: userId.attributes.value,
       categoryId: 'cat-1',
       categoryName: 'General',
       categoryCode: 'general',
@@ -48,14 +37,11 @@ describe('PgNotificationRepo', () => {
       emailOverride: true,
       smsOverride: false,
       inAppOverride: null,
-      updatedAt: new Date('2025-09-18T00:00:00.000Z'),
-      createdAt: new Date('2025-09-18T00:00:00.000Z'),
     };
     client.execute.mockResolvedValue([row]);
     const result = await repo.getUserNotificationCategoryPrefs(userId);
     expect(result).toEqual([
       {
-        userId: row.userId,
         categoryId: row.categoryId,
         categoryName: row.categoryName,
         categoryCode: row.categoryCode,
@@ -64,32 +50,35 @@ describe('PgNotificationRepo', () => {
         emailOverride: row.emailOverride,
         smsOverride: row.smsOverride,
         inAppOverride: row.inAppOverride,
-        updatedAt: row.updatedAt,
-        createdAt: row.createdAt,
       },
     ]);
   });
 
-  it('returns null if no global prefs', async () => {
-    client.executeTakeFirst.mockResolvedValue(undefined);
-    const result = await repo.getUserNotificationGlobalPrefs(userId);
+  it('returns null if no category prefs', async () => {
+    client.execute.mockResolvedValue([]);
+    const result = await repo.getUserNotificationCategoryPrefs(userId);
     expect(result).toBeNull();
   });
 
   it('returns mapped global prefs', async () => {
     const row = {
-      userId: userId.attributes.value,
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
-      phoneVerified: true,
-      emailVerified: true,
-      updatedAt: new Date('2025-09-18T00:00:00.000Z'),
-      createdAt: new Date('2025-09-18T00:00:00.000Z'),
     };
     client.executeTakeFirst.mockResolvedValue(row);
     const result = await repo.getUserNotificationGlobalPrefs(userId);
     expect(result).toEqual(row);
+  });
+
+  it('returns default global prefs if not found', async () => {
+    client.executeTakeFirst.mockResolvedValue(undefined);
+    const result = await repo.getUserNotificationGlobalPrefs(userId);
+    expect(result).toEqual({
+      emailEnabled: true,
+      smsEnabled: true,
+      inAppEnabled: true,
+    });
   });
 
   it('upserts global prefs and returns userId', async () => {
@@ -98,8 +87,6 @@ describe('PgNotificationRepo', () => {
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
-      phoneVerified: true,
-      emailVerified: true,
       updatedAt: new Date('2025-09-18T00:00:00.000Z'),
       createdAt: new Date('2025-09-18T00:00:00.000Z'),
     };

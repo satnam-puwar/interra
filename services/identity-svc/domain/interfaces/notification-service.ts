@@ -4,14 +4,12 @@ export interface NotificationPrefsData {
   emailEnabled: boolean;
   smsEnabled: boolean;
   inAppEnabled: boolean;
-  phoneVerified: boolean;
-  emailVerified: boolean;
   categories: {
     categoryId: string;
     categoryName: string;
     categoryCode: string;
     severity: string;
-    description: string | null;
+    description: string | null | undefined;
     emailOverride?: boolean | null;
     smsOverride?: boolean | null;
     inAppOverride?: boolean | null;
@@ -19,7 +17,6 @@ export interface NotificationPrefsData {
   primaryEmail: string;
   primaryPhoneNumber: string | null;
 }
-
 
 // Command payload (what clients can send)
 export interface UpdateNotificationPrefsCommand {
@@ -32,16 +29,6 @@ export interface UpdateNotificationPrefsCommand {
     smsOverride?: boolean | null;
     inAppOverride?: boolean | null;
   }[];
-}
-
-export interface INotificationService {
-   getNotificationPreferences(userId: UUID): Promise<NotificationPrefsData | null>;
--  updateNotificationPreferences(
--    data: NotificationPrefsData,
-+  updateNotificationPreferences(
-+    data: UpdateNotificationPrefsCommand,
-     userId: UUID,
-   ): Promise<NotificationPrefsData | null>;
 }
 
 export interface INotificationService {

@@ -1,16 +1,23 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+//For save/update operations
 export interface UserNotificationGlobalPrefsData {
   userId: string;
   emailEnabled: boolean;
   smsEnabled: boolean;
   inAppEnabled: boolean;
-  phoneVerified: boolean;
-  emailVerified: boolean;
-  updatedAt: Date;
   createdAt: Date;
+  updatedAt: Date;
 }
 
+// For fetch operations
+export interface UserNotificationGlobalPrefs {
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  inAppEnabled: boolean;
+}
+
+// For save/update operations
 export interface UserNotificationCategoryPrefsData {
   userId: string;
   categoryId: string;
@@ -21,8 +28,8 @@ export interface UserNotificationCategoryPrefsData {
   updatedAt: Date;
 }
 
+// For fetch operations
 export interface UserNotificationCategoryPrefs {
-  userId: string;
   categoryId: string;
   categoryName: string;
   categoryCode: string;
@@ -31,8 +38,6 @@ export interface UserNotificationCategoryPrefs {
   emailOverride?: boolean | null | undefined;
   smsOverride?: boolean | null | undefined;
   inAppOverride?: boolean | null | undefined;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 export interface INotificationRepo {
@@ -40,6 +45,6 @@ export interface INotificationRepo {
   saveUserNotificationCategoryPrefs(
     data: UserNotificationCategoryPrefsData,
   ): Promise<string | null>;
-  getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefsData | null>;
+  getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs | null>;
   saveUserNotificationGlobalPrefs(data: UserNotificationGlobalPrefsData): Promise<string | null>;
 }

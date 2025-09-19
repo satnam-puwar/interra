@@ -10,8 +10,6 @@ const notificationSchema = Type.Object({
   emailEnabled: Type.Boolean(),
   smsEnabled: Type.Boolean(),
   inAppEnabled: Type.Boolean(),
-  phoneVerified: Type.Boolean(),
-  emailVerified: Type.Boolean(),
   categories: Type.Array(
     Type.Object({
       categoryId: Type.String({ format: 'uuid' }),
@@ -28,8 +26,6 @@ const notificationResponseSchema = Type.Object({
   emailEnabled: Type.Boolean(),
   smsEnabled: Type.Boolean(),
   inAppEnabled: Type.Boolean(),
-  phoneVerified: Type.Boolean(),
-  emailVerified: Type.Boolean(),
   categories: Type.Array(
     Type.Object({
       categoryId: Type.String({ format: 'uuid' }),
