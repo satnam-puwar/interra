@@ -1,19 +1,8 @@
 import type { Kysely } from 'kysely';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IRoleRepository, PermissionAttributes } from '@domain/interfaces/role-repo';
 import { Role } from '@domain/entities/role';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-
-type PermissionAttributes = {
-  id: string;
-  name: string;
-  description: string | null;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
-};
 
 function reconstructRole(roleData: {
   id: string;
