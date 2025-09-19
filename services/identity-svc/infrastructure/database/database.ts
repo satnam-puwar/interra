@@ -42,9 +42,9 @@ export interface IdentityDatabase {
   'identity.invitation_groups': InvitationLinkGroupsTable;
   'identity.invitation_usages': InvitationUsagesTable;
   'identity.notification_categories': NotificationCategory;
-  'identity.user_resolved_notification_preferences': UserResolvedNotificationPreference;
+  'identity.user_resolved_notification_preference': UserResolvedNotificationPreference;
   'identity.user_notification_global_prefs': UserNotificationGlobalPrefs;
-  'identity.notification_preference_audit': NotificationPrefAudits;
+  'identity.notification_preference_audits': NotificationPrefAudits;
   'identity.user_notification_category_prefs': UserNotificationCategoryPrefs;
   'identity.guest_invitations': GuestInvitationsTable;
   'identity.guest_invitation_events': GuestInvitationEventsTable;
