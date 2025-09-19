@@ -39,12 +39,19 @@ export interface UserNotificationCategoryPrefs {
   smsOverride?: boolean | null | undefined;
   inAppOverride?: boolean | null | undefined;
 }
+export interface GlobalNotificationPrefs {
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  inAppEnabled: boolean;
+}
 
 export interface INotificationRepo {
   getUserNotificationCategoryPrefs(userId: UUID): Promise<UserNotificationCategoryPrefs[] | null>;
   saveUserNotificationCategoryPrefs(
     data: UserNotificationCategoryPrefsData,
-  ): Promise<string | null>;
+  ): Promise<UserNotificationCategoryPrefs | null>;
   getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs | null>;
-  saveUserNotificationGlobalPrefs(data: UserNotificationGlobalPrefsData): Promise<string | null>;
+  saveUserNotificationGlobalPrefs(
+    data: UserNotificationGlobalPrefsData,
+  ): Promise<GlobalNotificationPrefs | null>;
 }

@@ -81,7 +81,7 @@ describe('PgNotificationRepo', () => {
     });
   });
 
-  it('upserts global prefs and returns userId', async () => {
+  it('upserts global prefs and returns mapped result', async () => {
     const data = {
       userId: userId.attributes.value,
       emailEnabled: true,
@@ -90,12 +90,18 @@ describe('PgNotificationRepo', () => {
       updatedAt: new Date('2025-09-18T00:00:00.000Z'),
       createdAt: new Date('2025-09-18T00:00:00.000Z'),
     };
-    client.executeTakeFirst.mockResolvedValue({ userId: data.userId });
+    const upserted = {
+      emailEnabled: data.emailEnabled,
+      smsEnabled: data.smsEnabled,
+      inAppEnabled: data.inAppEnabled,
+    };
+    client.returning.mockReturnThis();
+    client.executeTakeFirst.mockResolvedValueOnce(upserted);
     const result = await repo.saveUserNotificationGlobalPrefs(data as any);
-    expect(result).toBe(data.userId);
+    expect(result).toEqual(upserted);
   });
 
-  it('upserts category prefs and returns userId', async () => {
+  it('upserts category prefs and returns mapped result', async () => {
     const data = {
       userId: userId.attributes.value,
       categoryId: 'cat-1',
@@ -105,8 +111,40 @@ describe('PgNotificationRepo', () => {
       updatedAt: new Date('2025-09-18T00:00:00.000Z'),
       createdAt: new Date('2025-09-18T00:00:00.000Z'),
     };
-    client.executeTakeFirst.mockResolvedValue({ userId: data.userId });
+    const upserted = {
+      categoryId: data.categoryId,
+      emailOverride: data.emailOverride,
+      smsOverride: data.smsOverride,
+      inAppOverride: data.inAppOverride,
+    };
+    const categoryDetails = {
+      categoryName: 'General',
+      categoryCode: 'general',
+      severity: 'info',
+      description: 'General notifications',
+    };
+    client.returning.mockReturnThis();
+    client.executeTakeFirst.mockResolvedValueOnce(upserted).mockResolvedValueOnce(categoryDetails);
     const result = await repo.saveUserNotificationCategoryPrefs(data as any);
-    expect(result).toBe(data.userId);
+    expect(result).toEqual({
+      ...upserted,
+      ...categoryDetails,
+    });
+  });
+
+  it('returns null if upserted or category details missing', async () => {
+    client.returning.mockReturnThis();
+    client.executeTakeFirst.mockResolvedValueOnce(null);
+    const data = {
+      userId: userId.attributes.value,
+      categoryId: 'cat-1',
+      emailOverride: true,
+      smsOverride: false,
+      inAppOverride: null,
+      updatedAt: new Date('2025-09-18T00:00:00.000Z'),
+      createdAt: new Date('2025-09-18T00:00:00.000Z'),
+    };
+    const result = await repo.saveUserNotificationCategoryPrefs(data as any);
+    expect(result).toBeNull();
   });
 });

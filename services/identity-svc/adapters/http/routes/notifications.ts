@@ -120,6 +120,7 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
       },
     },
     async (request, reply) => {
+      console.log('Request body:', request.body);
       const { principal } = request;
       const requestBody = request.body as NotificationPrefsData;
 

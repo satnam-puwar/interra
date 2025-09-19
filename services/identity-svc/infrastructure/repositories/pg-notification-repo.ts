@@ -5,6 +5,7 @@ import type {
   UserNotificationCategoryPrefsData,
   UserNotificationCategoryPrefs,
   UserNotificationGlobalPrefs,
+  GlobalNotificationPrefs,
 } from '@domain/interfaces/notification-repo';
 import type { IdentityDatabase } from '../database/database';
 import type { UUID } from '@intterra/shared-domain/value-objects';
@@ -90,7 +91,7 @@ export class PgNotificationRepo implements INotificationRepo {
 
   async saveUserNotificationGlobalPrefs(
     globalPrefsData: UserNotificationGlobalPrefsData,
-  ): Promise<string | null> {
+  ): Promise<GlobalNotificationPrefs | null> {
     const upserted = await this._client
       .insertInto('identity.user_notification_global_prefs')
       .values({
@@ -109,17 +110,23 @@ export class PgNotificationRepo implements INotificationRepo {
           updatedAt: globalPrefsData.updatedAt,
         }),
       )
-      .returning(['userId'])
+      .returning(['emailEnabled', 'smsEnabled', 'inAppEnabled'])
       .executeTakeFirst();
 
-    return Promise.resolve(upserted?.userId ?? null);
+    if (!upserted) {
+      return null;
+    }
+    return {
+      emailEnabled: upserted.emailEnabled,
+      smsEnabled: upserted.smsEnabled,
+      inAppEnabled: upserted.inAppEnabled,
+    };
   }
 
   // Unified save method (handles both insert and update)
   async saveUserNotificationCategoryPrefs(
     categoryPrefsData: UserNotificationCategoryPrefsData,
-  ): Promise<string | null> {
-    // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
+  ): Promise<UserNotificationCategoryPrefs | null> {
     const upserted = await this._client
       .insertInto('identity.user_notification_category_prefs')
       .values({
@@ -139,9 +146,27 @@ export class PgNotificationRepo implements INotificationRepo {
           updatedAt: categoryPrefsData.updatedAt,
         }),
       )
-      .returning(['userId'])
+      .returning(['categoryId', 'emailOverride', 'smsOverride', 'inAppOverride'])
       .executeTakeFirst();
 
-    return upserted?.userId ?? null;
+    const categoryDetails = await this._client
+      .selectFrom('identity.notification_categories')
+      .select(['name as categoryName', 'code as categoryCode', 'severity', 'description'])
+      .where('id', '=', categoryPrefsData.categoryId)
+      .executeTakeFirst();
+
+    if (upserted && categoryDetails) {
+      return {
+        categoryId: upserted.categoryId,
+        emailOverride: upserted.emailOverride,
+        smsOverride: upserted.smsOverride,
+        inAppOverride: upserted.inAppOverride,
+        description: categoryDetails.description,
+        severity: categoryDetails.severity,
+        categoryName: categoryDetails.categoryName,
+        categoryCode: categoryDetails.categoryCode,
+      };
+    }
+    return null;
   }
 }

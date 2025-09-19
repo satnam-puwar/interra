@@ -74,8 +74,9 @@ export class NotificationService implements INotificationService {
         createdAt: new Date(),
       };
 
-      await this.notificationRepository.saveUserNotificationGlobalPrefs(globalPrefs);
-      await Promise.all(
+      const globalData =
+        await this.notificationRepository.saveUserNotificationGlobalPrefs(globalPrefs);
+      const categoryData = await Promise.all(
         categoryPrefs.map(async pref =>
           this.notificationRepository.saveUserNotificationCategoryPrefs({
             userId: userId.attributes.value,
@@ -87,33 +88,33 @@ export class NotificationService implements INotificationService {
             createdAt: new Date(),
           }),
         ),
-      );
+      ).catch((err: unknown) => {
+        console.error('Error saving category preferences:', err);
+        throw err;
+      });
 
-      // Fetch and return the updated preferences
-      const userData = await this.userRepository.getById(userId);
-      if (!userData) {
-        return null;
-      }
-      const categoryData =
-        await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
-      const globalData = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
-      if (globalData && categoryData) {
+      if (globalData) {
+        const userData = await this.userRepository.getById(userId);
+        if (!userData) {
+          return null;
+        }
         return {
           ...globalData,
           categories: categoryData.map(pref => ({
-            categoryId: pref.categoryId ?? null,
-            categoryName: pref.categoryName,
-            categoryCode: pref.categoryCode,
-            severity: pref.severity,
-            description: pref.description,
-            emailOverride: pref.emailOverride ?? null,
-            smsOverride: pref.smsOverride ?? null,
-            inAppOverride: pref.inAppOverride ?? null,
+            categoryId: pref?.categoryId ?? '',
+            categoryName: pref?.categoryName ?? '',
+            categoryCode: pref?.categoryCode ?? '',
+            severity: pref?.severity ?? '',
+            description: pref?.description ?? null,
+            emailOverride: pref?.emailOverride ?? null,
+            smsOverride: pref?.smsOverride ?? null,
+            inAppOverride: pref?.inAppOverride ?? null,
           })),
           primaryEmail: userData.attributes.email ?? null,
           primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
         };
       }
+
       return null;
     } catch (error) {
       console.error('Error updating notification preferences:', error);

@@ -121,16 +121,14 @@ describe('NotificationService', () => {
     userRepository.getById.mockResolvedValue({
       attributes: { email: 'test@example.com', phoneNumber: '+1234567890' },
     });
-    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue(
-      updatedPrefs.categories,
-    );
-    notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue({
+    notificationRepository.saveUserNotificationGlobalPrefs.mockResolvedValue({
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
     });
-    notificationRepository.saveUserNotificationGlobalPrefs.mockResolvedValue(undefined);
-    notificationRepository.saveUserNotificationCategoryPrefs.mockResolvedValue(undefined);
+    notificationRepository.saveUserNotificationCategoryPrefs.mockResolvedValue({
+      ...updatedPrefs.categories[0],
+    });
     authz.enforceOrThrow.mockResolvedValue(undefined);
     const result = await service.updateNotificationPreferences(data as any, principal);
     expect(authz.enforceOrThrow).toHaveBeenCalledWith(
