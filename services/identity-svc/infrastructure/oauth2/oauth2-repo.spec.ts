@@ -673,7 +673,7 @@ describe('ExternalAuthRepository', () => {
       const res = await repository.sendForgotPasswordUrl(payload);
 
       expect(res).toEqual({
-        message: 'Password reset email sent to staff@example.com',
+        message: 'If an account exists for this email, a reset link has been sent.',
       });
       // verify last call is forgot-password endpoint
       const lastCall = mockFetch.mock.calls.at(-1)!;
@@ -706,7 +706,7 @@ describe('ExternalAuthRepository', () => {
 
       const res = await repository.sendForgotPasswordUrl(payload);
       expect(res).toEqual({
-        message: 'Password reset email sent to staff@example.com',
+        message: 'If an account exists for this email, a reset link has been sent.',
       });
       // calls: search, template GET (rejected), forgot-password
       expect(mockFetch).toHaveBeenCalledTimes(3);
