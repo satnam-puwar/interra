@@ -14,7 +14,11 @@ export class RoleService implements IRoleService {
     return this._roleRepo.getRolesByTenant(new UUID(tenantId));
   }
 
-  async getRoleById(tenantId: UUID, roleId: UUID, _principal: Principal): Promise<Role | null> {
+  async getRoleById(
+    tenantId: UUID,
+    roleId: UUID,
+    _principal: Principal,
+  ): Promise<{ role: Role; permissions: string[] } | null> {
     return this._roleRepo.getRoleById(tenantId, roleId);
   }
 }

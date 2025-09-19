@@ -10,5 +10,9 @@ export interface IRoleService {
    * Get a specific role by tenantId and role id.
    * Returns null if not found.
    */
-  getRoleById(tenantId: UUID, roleId: UUID, principal: Principal): Promise<Role | null>;
+  getRoleById(
+    tenantId: UUID,
+    roleId: UUID,
+    principal: Principal,
+  ): Promise<{ role: Role; permissions: string[] } | null>;
 }

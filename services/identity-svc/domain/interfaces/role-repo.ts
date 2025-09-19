@@ -15,5 +15,5 @@ export interface IRoleRepository {
    * - role belongs to a module enabled for the tenant, and
    * - role is active.
    */
-  getRoleById(tenantId: UUID, id: UUID): Promise<Role | null>;
+  getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role; permissions: string[] } | null>;
 }

@@ -176,7 +176,7 @@ describe('role routes', () => {
   describe('GET /roles/:id', () => {
     it('returns role by id for tenant', async () => {
       const role = buildMockRole();
-      mockRoleService.getRoleById.mockResolvedValue(role);
+      mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
 
       const res = await fastify.inject({
         method: 'GET',
@@ -222,7 +222,7 @@ describe('role routes', () => {
 
     it('structure of role DTO matches contract', async () => {
       const role = buildMockRole();
-      mockRoleService.getRoleById.mockResolvedValue(role);
+      mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
 
       const res = await fastify.inject({
         method: 'GET',

@@ -4,6 +4,7 @@ import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '
 import { transformRoleToDTO } from '@app/dtos/role';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Role } from '@domain/entities';
 
 // Define role attribute schema (parallel to group pattern)
 const roleAttributes = Type.Object({
@@ -14,6 +15,19 @@ const roleAttributes = Type.Object({
 });
 
 const roleSchema = createEntitySchema(roleAttributes);
+
+const roleWithPermissionsSchema = Type.Intersect([
+  roleSchema,
+  Type.Object({ permissions: Type.Array(Type.String()) }),
+]);
+
+function transformRoleWithPermissionsToDTO(input: { role: Role; permissions: string[] }): object {
+  const dto = transformRoleToDTO(input.role);
+  return {
+    ...dto,
+    permissions: input.permissions,
+  };
+}
 
 const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { roleService } = fastify.diContainer;
@@ -49,7 +63,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           id: Type.String({ format: 'uuid' }),
         }),
         response: {
-          200: roleSchema,
+          200: roleWithPermissionsSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -65,13 +79,13 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
 
       const { id } = (request as { params: { id: string } }).params;
-      const role = await roleService.getRoleById(tenantId, new UUID(id), principal);
+      const result = await roleService.getRoleById(tenantId, new UUID(id), principal);
 
-      if (role === null) {
+      if (result === null) {
         throw new NotFoundError(`Role with id ${id} not found`);
       }
 
-      return reply.code(200).send(transformRoleToDTO(role));
+      return reply.code(200).send(transformRoleWithPermissionsToDTO(result));
     },
   );
 };

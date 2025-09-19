@@ -60,12 +60,12 @@ describe('RoleService', () => {
         new UUID(),
       );
 
-      (repo.getRoleById as any).mockResolvedValue(roleEntity);
+      (repo.getRoleById as any).mockResolvedValue({ role: roleEntity, permissions: [] });
 
       const result = await service.getRoleById(tenant1Id, roleId, principal);
 
       expect(result).not.toBeNull();
-      expect(result?.attributes.name).toBe('Manager');
+      expect(result?.role.attributes.name).toBe('Manager');
       expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID));
     });
 
