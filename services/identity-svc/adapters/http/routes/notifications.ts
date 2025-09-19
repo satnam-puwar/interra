@@ -38,7 +38,7 @@ const notificationResponseSchema = Type.Object({
       inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
     }),
   ),
-  primaryEmail: Type.Union([Type.String({ format: 'email' }), Type.Null()]),
+  primaryEmail: Type.String({ format: 'email' }),
   primaryPhoneNumber: Type.Union([Type.String(), Type.Null()]),
 });
 
