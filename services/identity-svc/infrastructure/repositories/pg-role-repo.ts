@@ -4,6 +4,17 @@ import { Role } from '@domain/entities/role';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
+type PermissionAttributes = {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+};
+
 function reconstructRole(roleData: {
   id: string;
   name: string;
@@ -117,7 +128,7 @@ export class PgRoleRepo implements IRoleRepository {
   async getRoleById(
     tenantId: UUID,
     roleId: UUID,
-  ): Promise<{ role: Role; permissions: string[] } | null> {
+  ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
     const role = await this._client
       .selectFrom('identity.roles')
       .innerJoin(
@@ -145,13 +156,28 @@ export class PgRoleRepo implements IRoleRepository {
     if (!role) return null;
     const permissions = await this._client
       .selectFrom('identity.role_permissions')
-      .select('permissionId')
-      .where('roleId', '=', roleId.attributes.value)
-      .where('isActive', '=', true)
+      .innerJoin(
+        'identity.permissions',
+        'identity.role_permissions.permissionId',
+        'identity.permissions.id',
+      )
+      .select([
+        'identity.permissions.id',
+        'identity.permissions.name',
+        'identity.permissions.description',
+        'identity.permissions.isActive',
+        'identity.permissions.createdAt',
+        'identity.permissions.updatedAt',
+        'identity.permissions.createdBy',
+        'identity.permissions.updatedBy',
+      ])
+      .where('identity.role_permissions.roleId', '=', roleId.attributes.value)
+      .where('identity.role_permissions.isActive', '=', true)
+      .where('identity.permissions.isActive', '=', true)
       .execute();
     return {
       role: reconstructRole(role),
-      permissions: permissions.map(p => p.permissionId),
+      permissions,
     };
   }
 }

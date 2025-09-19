@@ -1,6 +1,7 @@
 import type { Role } from '@domain/entities/role';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
+import type { PermissionAttributes } from './role-repo';
 export interface IRoleService {
   /**
    * Get all active roles available to the provided tenant.
@@ -14,5 +15,5 @@ export interface IRoleService {
     tenantId: UUID,
     roleId: UUID,
     principal: Principal,
-  ): Promise<{ role: Role; permissions: string[] } | null>;
+  ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null>;
 }

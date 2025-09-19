@@ -5,6 +5,7 @@ import { transformRoleToDTO } from '@app/dtos/role';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
+import type { PermissionAttributes } from '@domain/interfaces/role-repo';
 
 // Define role attribute schema (parallel to group pattern)
 const roleAttributes = Type.Object({
@@ -16,12 +17,26 @@ const roleAttributes = Type.Object({
 
 const roleSchema = createEntitySchema(roleAttributes);
 
+const permissionAttributesSchema = Type.Object({
+  id: Type.String(),
+  name: Type.String(),
+  description: Type.Union([Type.String(), Type.Null()]),
+  isActive: Type.Boolean(),
+  createdAt: Type.String(),
+  updatedAt: Type.String(),
+  createdBy: Type.String(),
+  updatedBy: Type.String(),
+});
+
 const roleWithPermissionsSchema = Type.Intersect([
   roleSchema,
-  Type.Object({ permissions: Type.Array(Type.String()) }),
+  Type.Object({ permissions: Type.Array(permissionAttributesSchema) }),
 ]);
 
-function transformRoleWithPermissionsToDTO(input: { role: Role; permissions: string[] }): object {
+function transformRoleWithPermissionsToDTO(input: {
+  role: Role;
+  permissions: PermissionAttributes[];
+}): object {
   const dto = transformRoleToDTO(input.role);
   return {
     ...dto,

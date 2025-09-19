@@ -1,5 +1,5 @@
 import type { IRoleService } from '@domain/interfaces/role-service';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IRoleRepository, PermissionAttributes } from '@domain/interfaces/role-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
 import type { Principal } from '@intterra/authz';
@@ -18,7 +18,7 @@ export class RoleService implements IRoleService {
     tenantId: UUID,
     roleId: UUID,
     _principal: Principal,
-  ): Promise<{ role: Role; permissions: string[] } | null> {
+  ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
     return this._roleRepo.getRoleById(tenantId, roleId);
   }
 }
