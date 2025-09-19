@@ -5,6 +5,7 @@ import type { IInvitationRepository, InvitationData } from '@domain/interfaces/i
 import type {
   CreateInvitationLinkPayload,
   CreateGuestInvitationPayload,
+  GuestInvitationServiceQuery,
 } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
@@ -84,6 +85,7 @@ describe('InvitationService', () => {
       getGuestInvitationByToken: vi.fn(),
       getGuestInvitationById: vi.fn(),
       getActiveGuestInvitationsByEmail: vi.fn(),
+      getGuestInvitations: vi.fn(),
     } as MockedObject<IInvitationRepository>;
 
     mockRoleRepo = {
@@ -614,6 +616,352 @@ describe('InvitationService', () => {
       );
       expect(mockInvitationRepo.createGuestInvitation).toHaveBeenCalledTimes(1);
       expect(result.guestInvitations).toHaveLength(1);
+    });
+  });
+
+  describe('getGuestInvitations', () => {
+    const mockQuery: GuestInvitationServiceQuery = {
+      tenantId: '123e4567-e89b-12d3-a456-426614174001',
+      pagination: {
+        page: 1,
+        limit: 20,
+      },
+    };
+
+    function createMockGuestInvitationWithRoles(): any {
+      return {
+        id: '123e4567-e89b-12d3-a456-426614174000',
+        tenantId: '123e4567-e89b-12d3-a456-426614174001',
+        email: 'test@example.com',
+        token: 'guest-token-123',
+        linkExpiresAt: new Date(FUTURE_EXPIRES_AT),
+        accountExpiresAt: new Date(FUTURE_EXPIRES_AT),
+        purpose: 'Guest invitation',
+        acceptedAt: null,
+        acceptedUserId: null,
+        revokedAt: null,
+        revokedBy: null,
+        createdAt: new Date('2024-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+        createdBy: '123e4567-e89b-12d3-a456-426614174002',
+        updatedBy: '123e4567-e89b-12d3-a456-426614174002',
+        isDeleted: false,
+        roles: [
+          {
+            id: '123e4567-e89b-12d3-a456-426614174003',
+            name: 'Test Role',
+            description: 'Test role description',
+          },
+        ],
+        groups: [
+          {
+            id: '123e4567-e89b-12d3-a456-426614174004',
+            name: 'Test Group',
+            description: 'Test group description',
+          },
+        ],
+      };
+    }
+
+    it('should return guest invitations with default parameters', async () => {
+      const mockGuestInvitation = createMockGuestInvitationWithRoles();
+      const mockRepoResponse = {
+        guestInvitations: [mockGuestInvitation],
+        total: 1,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      const result = await invitationService.getGuestInvitations(mockQuery);
+
+      expect(mockInvitationRepo.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: mockQuery.tenantId,
+        pagination: {
+          page: 1,
+          limit: 20,
+          offset: 0,
+        },
+      });
+
+      expect(result).toEqual({
+        guestInvitations: [
+          {
+            id: mockGuestInvitation.id,
+            tenantId: mockGuestInvitation.tenantId,
+            email: mockGuestInvitation.email,
+            token: mockGuestInvitation.token,
+            linkExpiresAt: mockGuestInvitation.linkExpiresAt,
+            accountExpiresAt: mockGuestInvitation.accountExpiresAt,
+            purpose: mockGuestInvitation.purpose,
+            acceptedAt: mockGuestInvitation.acceptedAt,
+            acceptedUserId: mockGuestInvitation.acceptedUserId,
+            revokedAt: mockGuestInvitation.revokedAt,
+            revokedBy: mockGuestInvitation.revokedBy,
+            createdAt: mockGuestInvitation.createdAt,
+            updatedAt: mockGuestInvitation.updatedAt,
+            createdBy: mockGuestInvitation.createdBy,
+            updatedBy: mockGuestInvitation.updatedBy,
+            isDeleted: mockGuestInvitation.isDeleted,
+            roles: mockGuestInvitation.roles,
+            groups: mockGuestInvitation.groups,
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      });
+    });
+
+    it('should handle pagination correctly', async () => {
+      const queryWithPagination: GuestInvitationServiceQuery = {
+        ...mockQuery,
+        pagination: {
+          page: 3,
+          limit: 10,
+        },
+      };
+
+      const mockRepoResponse = {
+        guestInvitations: [],
+        total: 25,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      const result = await invitationService.getGuestInvitations(queryWithPagination);
+
+      expect(mockInvitationRepo.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: queryWithPagination.tenantId,
+        pagination: {
+          page: 3,
+          limit: 10,
+          offset: 20, // (3-1) * 10
+        },
+      });
+
+      expect(result.pagination).toEqual({
+        total: 25,
+        page: 3,
+        limit: 10,
+      });
+    });
+
+    it('should pass filters to repository when provided', async () => {
+      const queryWithFilters: GuestInvitationServiceQuery = {
+        ...mockQuery,
+        filters: {
+          status: ['pending', 'accepted'],
+          email: 'test@example.com',
+          roleIds: ['123e4567-e89b-12d3-a456-426614174003'],
+          groupIds: ['123e4567-e89b-12d3-a456-426614174004'],
+        },
+      };
+
+      const mockRepoResponse = {
+        guestInvitations: [],
+        total: 0,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      await invitationService.getGuestInvitations(queryWithFilters);
+
+      expect(mockInvitationRepo.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: queryWithFilters.tenantId,
+        pagination: {
+          page: 1,
+          limit: 20,
+          offset: 0,
+        },
+        filters: queryWithFilters.filters,
+      });
+    });
+
+    it('should pass sort parameters to repository when provided', async () => {
+      const queryWithSort: GuestInvitationServiceQuery = {
+        ...mockQuery,
+        sort: {
+          field: 'email',
+          direction: 'desc',
+        },
+      };
+
+      const mockRepoResponse = {
+        guestInvitations: [],
+        total: 0,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      await invitationService.getGuestInvitations(queryWithSort);
+
+      expect(mockInvitationRepo.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: queryWithSort.tenantId,
+        pagination: {
+          page: 1,
+          limit: 20,
+          offset: 0,
+        },
+        sort: queryWithSort.sort,
+      });
+    });
+
+    it('should pass search parameter to repository when provided', async () => {
+      const queryWithSearch: GuestInvitationServiceQuery = {
+        ...mockQuery,
+        search: 'john',
+      };
+
+      const mockRepoResponse = {
+        guestInvitations: [],
+        total: 0,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      await invitationService.getGuestInvitations(queryWithSearch);
+
+      expect(mockInvitationRepo.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: queryWithSearch.tenantId,
+        pagination: {
+          page: 1,
+          limit: 20,
+          offset: 0,
+        },
+        search: 'john',
+      });
+    });
+
+    it('should handle all query parameters together', async () => {
+      const complexQuery: GuestInvitationServiceQuery = {
+        tenantId: '123e4567-e89b-12d3-a456-426614174001',
+        pagination: {
+          page: 2,
+          limit: 15,
+        },
+        filters: {
+          status: ['pending'],
+          email: 'test@example.com',
+        },
+        sort: {
+          field: 'createdAt',
+          direction: 'asc',
+        },
+        search: 'guest',
+      };
+
+      const mockRepoResponse = {
+        guestInvitations: [],
+        total: 0,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      await invitationService.getGuestInvitations(complexQuery);
+
+      expect(mockInvitationRepo.getGuestInvitations).toHaveBeenCalledWith({
+        tenantId: complexQuery.tenantId,
+        pagination: {
+          page: 2,
+          limit: 15,
+          offset: 15, // (2-1) * 15
+        },
+        filters: complexQuery.filters,
+        sort: complexQuery.sort,
+        search: 'guest',
+      });
+    });
+
+    it('should return empty list when no invitations found', async () => {
+      const mockRepoResponse = {
+        guestInvitations: [],
+        total: 0,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      const result = await invitationService.getGuestInvitations(mockQuery);
+
+      expect(result).toEqual({
+        guestInvitations: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      });
+    });
+
+    it('should return multiple guest invitations correctly', async () => {
+      const mockGuestInvitation1 = createMockGuestInvitationWithRoles();
+      const mockGuestInvitation2 = {
+        ...createMockGuestInvitationWithRoles(),
+        id: '123e4567-e89b-12d3-a456-426614174005',
+        email: 'test2@example.com',
+        roles: [],
+        groups: [],
+      };
+
+      const mockRepoResponse = {
+        guestInvitations: [mockGuestInvitation1, mockGuestInvitation2],
+        total: 2,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      const result = await invitationService.getGuestInvitations(mockQuery);
+
+      expect(result.guestInvitations).toHaveLength(2);
+      expect(result.guestInvitations[0].email).toBe('test@example.com');
+      expect(result.guestInvitations[1].email).toBe('test2@example.com');
+      expect(result.guestInvitations[0].roles).toHaveLength(1);
+      expect(result.guestInvitations[1].roles).toHaveLength(0);
+      expect(result.pagination.total).toBe(2);
+    });
+
+    it('should handle repository errors', async () => {
+      const repositoryError = new Error('Database connection failed');
+      mockInvitationRepo.getGuestInvitations.mockRejectedValueOnce(repositoryError);
+
+      await expect(invitationService.getGuestInvitations(mockQuery)).rejects.toThrow(
+        'Database connection failed',
+      );
+    });
+
+    it('should transform guest invitation data correctly', async () => {
+      const mockGuestInvitation = createMockGuestInvitationWithRoles();
+      const mockRepoResponse = {
+        guestInvitations: [mockGuestInvitation],
+        total: 1,
+      };
+
+      mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
+
+      const result = await invitationService.getGuestInvitations(mockQuery);
+
+      const [transformedInvitation] = result.guestInvitations;
+
+      // Verify that all fields are correctly mapped
+      expect(transformedInvitation.id).toBe(mockGuestInvitation.id);
+      expect(transformedInvitation.tenantId).toBe(mockGuestInvitation.tenantId);
+      expect(transformedInvitation.email).toBe(mockGuestInvitation.email);
+      expect(transformedInvitation.token).toBe(mockGuestInvitation.token);
+      expect(transformedInvitation.linkExpiresAt).toBe(mockGuestInvitation.linkExpiresAt);
+      expect(transformedInvitation.accountExpiresAt).toBe(mockGuestInvitation.accountExpiresAt);
+      expect(transformedInvitation.purpose).toBe(mockGuestInvitation.purpose);
+      expect(transformedInvitation.acceptedAt).toBe(mockGuestInvitation.acceptedAt);
+      expect(transformedInvitation.acceptedUserId).toBe(mockGuestInvitation.acceptedUserId);
+      expect(transformedInvitation.revokedAt).toBe(mockGuestInvitation.revokedAt);
+      expect(transformedInvitation.revokedBy).toBe(mockGuestInvitation.revokedBy);
+      expect(transformedInvitation.createdAt).toBe(mockGuestInvitation.createdAt);
+      expect(transformedInvitation.updatedAt).toBe(mockGuestInvitation.updatedAt);
+      expect(transformedInvitation.createdBy).toBe(mockGuestInvitation.createdBy);
+      expect(transformedInvitation.updatedBy).toBe(mockGuestInvitation.updatedBy);
+      expect(transformedInvitation.isDeleted).toBe(mockGuestInvitation.isDeleted);
+      expect(transformedInvitation.roles).toEqual(mockGuestInvitation.roles);
+      expect(transformedInvitation.groups).toEqual(mockGuestInvitation.groups);
     });
   });
 });

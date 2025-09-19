@@ -275,11 +275,11 @@ describe('OtpService', () => {
         refreshToken: mockJWTValue,
       });
 
-      // Verify Redis was called to store refresh token
+      // Verify Redis was called to store refresh token with calculated TTL
       expect(dependencies.tokenStore.storeRefreshToken).toHaveBeenCalledWith(
         mockJWTValue,
         mockUser.id.attributes.value,
-        60 * 60 * 24 * 7,
+        900, // Calculated TTL from JWT expiration (15 minutes = 900 seconds)
       );
     });
 

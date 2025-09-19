@@ -7,4 +7,5 @@ export interface TenantsTable extends EntityTable {
   contactNumber: string | null;
   address: string | null;
   isActive: Generated<boolean>;
+  isPublic: Generated<boolean>;
 }
