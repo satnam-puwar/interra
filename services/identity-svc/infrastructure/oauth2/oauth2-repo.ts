@@ -368,8 +368,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         const errText = await emailRes.text();
         throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
       }
-      const message = `Password reset email sent to ${userEmail}`;
-      return { message };
+      return { message: 'If an account exists for this email, a reset link has been sent.' };
     } catch (err) {
       console.error('FusionAuth forgot password error:', err);
       throw new UnauthorizedError('Failed to send forgot password email');
