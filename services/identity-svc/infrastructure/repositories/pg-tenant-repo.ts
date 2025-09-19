@@ -22,6 +22,7 @@ function reconstructTenant(tenantData: {
   contactNumber: string | null;
   address: string | null;
   isActive: boolean;
+  isPublic: boolean;
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
@@ -34,6 +35,7 @@ function reconstructTenant(tenantData: {
       address: tenantData.address,
       contactNumber: tenantData.contactNumber,
       isActive: tenantData.isActive,
+      isPublic: tenantData.isPublic,
     },
     {
       id: new UUID(tenantData.id),
@@ -71,6 +73,7 @@ export class PgTenantRepo implements ITenantRepository {
           contactNumber: tenant.attributes.contactNumber,
           address: tenant.attributes.address,
           isActive: tenant.attributes.isActive,
+          isPublic: tenant.attributes.isPublic,
           updatedBy: tenant.updatedBy.attributes.value,
           updatedAt: new Date(),
         })
@@ -90,6 +93,7 @@ export class PgTenantRepo implements ITenantRepository {
           contactNumber: tenant.attributes.contactNumber,
           address: tenant.attributes.address,
           isActive: tenant.attributes.isActive,
+          isPublic: tenant.attributes.isPublic,
           createdBy: tenant.createdBy.attributes.value,
           updatedBy: tenant.updatedBy.attributes.value,
         })
@@ -249,6 +253,7 @@ export class PgTenantRepo implements ITenantRepository {
         'identity.tenants.contactNumber',
         'identity.tenants.address',
         'identity.tenants.isActive',
+        'identity.tenants.isPublic',
         'identity.tenants.createdAt',
         'identity.tenants.updatedAt',
       ])
@@ -272,6 +277,7 @@ export class PgTenantRepo implements ITenantRepository {
             tenant.address.trim() !== '' && { address: tenant.address }),
           status: (tenant.isActive ? 'active' : 'inactive') as 'active' | 'inactive',
           isActive: tenant.isActive,
+          isPublic: tenant.isPublic,
           createdAt: tenant.createdAt,
           updatedAt: tenant.updatedAt,
           modules,

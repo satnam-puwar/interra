@@ -41,6 +41,7 @@ export const groupMemberAttributes = Type.Object({
   firstName: Type.String(),
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
+  isActive: Type.Boolean(),
 });
 
 export const groupMemberSchema = Type.Object({
@@ -73,7 +74,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       schema: {
         summary: 'Create a new group',
         description: 'Creates a new group with the provided details.',
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         body: createGroupSchema,
         response: {
@@ -118,7 +119,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
@@ -161,7 +162,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         response: {
           200: Type.Array(groupSchema),
@@ -197,7 +198,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
@@ -253,7 +254,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
@@ -315,7 +316,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       schema: {
         summary: 'List members of a group',
         description: 'Get group members with pagination and optional search',
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
           groupId: Type.String({ format: 'uuid' }),
@@ -406,6 +407,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             firstName: member.firstName,
             lastName: member.lastName,
             email: member.email,
+            isActive: member.isActive,
           },
         })),
         pagination: {
@@ -428,7 +430,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       schema: {
         summary: 'Add users to a group',
         description: 'Add users to a group by providing their user IDs.',
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         body: addUserToGroup,
         params: Type.Object({
@@ -484,7 +486,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       schema: {
         summary: 'Delete user from a group',
         description: 'Remove a user from a group.',
-        tags: ['groups'],
+        tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
           groupId: Type.String({ format: 'uuid' }),

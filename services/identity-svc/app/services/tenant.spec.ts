@@ -21,6 +21,7 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
     contactNumber: '+1234567890',
     address: '123 Test St',
     isActive: true,
+    isPublic: false,
     ...overrides,
   };
 
@@ -305,6 +306,55 @@ describe('TenantService', () => {
       await service.setTenantStatus(activeTenant.id.attributes.value, false, actorId);
 
       expect(tenantRepo.save).toHaveBeenCalledWith(activeTenant);
+    });
+  });
+
+  describe('setTenantPublicStatus', () => {
+    it('enables public status for a tenant', async () => {
+      const privateTenant = createMockTenant({ isPublic: false });
+      const publicTenant = createMockTenant({ isPublic: true });
+      const actorId = new UUID().attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(privateTenant);
+      tenantRepo.save.mockResolvedValue(publicTenant);
+
+      await service.setTenantPublicStatus(privateTenant.id.attributes.value, true, actorId);
+
+      expect(tenantRepo.getById).toHaveBeenCalledWith(privateTenant.id);
+      expect(tenantRepo.save).toHaveBeenCalledWith(privateTenant);
+      expect(privateTenant.attributes.isPublic).toBe(true);
+    });
+
+    it('disables public status for a tenant', async () => {
+      const publicTenant = createMockTenant({ isPublic: true });
+      const privateTenant = createMockTenant({ isPublic: false });
+      const actorId = new UUID().attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(publicTenant);
+      tenantRepo.save.mockResolvedValue(privateTenant);
+
+      await service.setTenantPublicStatus(publicTenant.id.attributes.value, false, actorId);
+
+      expect(tenantRepo.getById).toHaveBeenCalledWith(publicTenant.id);
+      expect(tenantRepo.save).toHaveBeenCalledWith(publicTenant);
+      expect(publicTenant.attributes.isPublic).toBe(false);
+    });
+
+    it('throws NotFoundError when tenant does not exist', async () => {
+      const tenantId = new UUID().attributes.value;
+      const actorId = new UUID().attributes.value;
+
+      tenantRepo.getById.mockResolvedValue(null);
+
+      await expect(service.setTenantPublicStatus(tenantId, true, actorId)).rejects.toThrow(
+        NotFoundError,
+      );
+      await expect(service.setTenantPublicStatus(tenantId, true, actorId)).rejects.toThrow(
+        `Tenant with ID ${tenantId} not found`,
+      );
+
+      expect(tenantRepo.getById).toHaveBeenCalledWith(expect.any(UUID));
+      expect(tenantRepo.save).not.toHaveBeenCalled();
     });
   });
 

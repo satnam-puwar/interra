@@ -38,6 +38,82 @@ export interface InvitationLinkResponse {
   invitationUrl: string;
 }
 
+export interface CreateGuestInvitationPayload {
+  tenantId: string;
+  emails: string[];
+  linkExpiresAt: string; // ISO date string
+  accountExpiresAt: string; // ISO date string
+  purpose?: string;
+  roleIds?: UUID[];
+  groupIds?: UUID[];
+  createdBy: string;
+  updatedBy: string;
+}
+
+export interface GuestInvitation {
+  id: string;
+  tenantId: string;
+  email: string;
+  token: string;
+  linkExpiresAt: Date;
+  accountExpiresAt: Date;
+  purpose: string | null;
+  acceptedAt: Date | null;
+  acceptedUserId: string | null;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+  isDeleted: boolean;
+  roles: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
+  groups: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
+}
+
+export interface GuestInvitationResponse {
+  guestInvitations: GuestInvitation[];
+  invitationUrls: { email: string; url: string }[];
+}
+
+export interface GuestInvitationServiceQuery {
+  tenantId: string;
+  pagination: {
+    page: number;
+    limit: number;
+  };
+  filters?: {
+    status?: ('pending' | 'accepted' | 'revoked' | 'expired')[];
+    roleIds?: string[];
+    groupIds?: string[];
+    email?: string;
+  };
+  sort?: {
+    field: 'email' | 'createdAt' | 'linkExpiresAt' | 'accountExpiresAt' | 'acceptedAt';
+    direction: 'asc' | 'desc';
+  };
+  search?: string;
+}
+
+export interface GuestInvitationServiceResponse {
+  guestInvitations: GuestInvitation[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export interface IInvitationService {
   createInvitationLink(payload: CreateInvitationLinkPayload): Promise<InvitationLinkResponse>;
+  createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
+  getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
 }

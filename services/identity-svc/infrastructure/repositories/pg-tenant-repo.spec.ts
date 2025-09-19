@@ -44,6 +44,7 @@ describe('PgTenantRepo', async () => {
         contactNumber: null,
         address: null,
         isActive: true,
+        isPublic: false,
         createdBy: systemUserId,
         updatedBy: systemUserId,
       })
@@ -116,6 +117,7 @@ describe('PgTenantRepo', async () => {
       expect(savedTenant.attributes.address).toBe(tenant.attributes.address);
       expect(savedTenant.attributes.contactNumber).toBe(tenant.attributes.contactNumber);
       expect(tenant.attributes.isActive).toBe(true);
+      expect(tenant.attributes.isPublic).toBe(false);
       expect(tenant.id).toBeInstanceOf(UUID);
       expect(tenant.createdAt).toBeInstanceOf(Date);
       expect(tenant.updatedAt).toBeInstanceOf(Date);
@@ -137,6 +139,32 @@ describe('PgTenantRepo', async () => {
       expect(savedTenant.attributes.address).toBeNull();
       expect(savedTenant.attributes.contactNumber).toBeNull();
       expect(tenant.attributes.isActive).toBe(true);
+      expect(tenant.attributes.isPublic).toBe(false);
+    });
+
+    it('should save and update isPublic field correctly', async () => {
+      // Create tenant with isPublic = false (default)
+      const tenant = createMockTenant();
+      const savedTenant = await tenantRepo.save(tenant);
+
+      expect(savedTenant.attributes.isPublic).toBe(false);
+
+      // Update tenant to be public
+      savedTenant.setPublicStatus(true, new UUID(systemUserId));
+      const updatedTenant = await tenantRepo.save(savedTenant);
+
+      expect(updatedTenant.attributes.isPublic).toBe(true);
+
+      // Retrieve and verify the update persisted
+      const retrievedTenant = await tenantRepo.getById(updatedTenant.id);
+      expect(retrievedTenant?.attributes.isPublic).toBe(true);
+
+      // Update back to private
+      if (retrievedTenant) {
+        retrievedTenant.setPublicStatus(false, new UUID(systemUserId));
+        const privateTenant = await tenantRepo.save(retrievedTenant);
+        expect(privateTenant.attributes.isPublic).toBe(false);
+      }
     });
   });
 

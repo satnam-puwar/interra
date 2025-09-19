@@ -206,7 +206,11 @@ describe('OtpService', () => {
     it('should verify valid OTP and return tokens', async () => {
       const result = await service.verifyOtp(validPayload);
 
-      expect(result).toEqual({ accessToken: mockTokens.accessToken, isValid: true });
+      expect(result).toEqual({
+        accessToken: mockTokens.accessToken,
+        refreshToken: mockTokens.refreshToken,
+        isValid: true,
+      });
       expect(mockOtpRecord.markAsUsed).toHaveBeenCalled();
       expect(dependencies.otpRepo.save).toHaveBeenCalledWith(mockOtpRecord);
       expect(dependencies.tokenStore.storeAccessToken).toHaveBeenCalledWith(
@@ -236,7 +240,7 @@ describe('OtpService', () => {
       dependencies.otpRepo.findByEmailAndCode.mockResolvedValue(invalidOtp);
 
       const result = await service.verifyOtp(validPayload);
-      expect(result).toEqual({ accessToken: '', isValid: false });
+      expect(result).toEqual({ accessToken: '', refreshToken: '', isValid: false });
     });
 
     it('should throw ValidationError for missing email or OTP', async () => {
@@ -271,11 +275,11 @@ describe('OtpService', () => {
         refreshToken: mockJWTValue,
       });
 
-      // Verify Redis was called to store refresh token
+      // Verify Redis was called to store refresh token with calculated TTL
       expect(dependencies.tokenStore.storeRefreshToken).toHaveBeenCalledWith(
         mockJWTValue,
         mockUser.id.attributes.value,
-        60 * 60 * 24 * 7,
+        900, // Calculated TTL from JWT expiration (15 minutes = 900 seconds)
       );
     });
 

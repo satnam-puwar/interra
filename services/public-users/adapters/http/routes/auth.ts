@@ -5,6 +5,7 @@ import {
   type SuccessResponseDTO,
   type RegisterUserDTO,
   type SuccessNewOtpResponseDTO,
+  type RefreshTokenDTO,
 } from '@app/dtos';
 
 const registerSchema = Type.Object({
@@ -18,6 +19,16 @@ const verifyUserEmailSchema = Type.Object({
 
 const successResponseSchema = Type.Object({
   accessToken: Type.String(),
+  refreshToken: Type.String(),
+});
+
+const refreshTokenRequestSchema = Type.Object({
+  refreshToken: Type.String(),
+});
+
+const refreshTokenResponseSchema = Type.Object({
+  accessToken: Type.String(),
+  refreshToken: Type.String(),
 });
 
 const successNewOtpSchema = Type.Object({
@@ -30,7 +41,7 @@ const registerResponseSchema = Type.Object({
 });
 
 const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { registerUserUseCase, otpService } = fastify.diContainer;
+  const { registerUserUseCase, otpService, userService } = fastify.diContainer;
 
   // Define the POST /register endpoint for user registration.
   fastify.post<{
@@ -96,6 +107,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       reply.code(200);
       return {
         accessToken: otpResult.accessToken,
+        refreshToken: otpResult.refreshToken,
       };
     },
   );
@@ -129,6 +141,37 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         message: 'A new OTP has been sent to your email.',
         success: true,
       };
+    },
+  );
+
+  // Define the POST /refresh endpoint for refreshing access tokens
+  fastify.post<{
+    Body: RefreshTokenDTO;
+    Reply: { accessToken: string; refreshToken: string };
+  }>(
+    '/refresh',
+    {
+      config: { auth: { allowAnonymous: true } },
+      schema: {
+        body: refreshTokenRequestSchema,
+        response: {
+          200: refreshTokenResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const tokens = await userService.refreshAccessToken(request.body.refreshToken);
+
+        reply.code(200);
+        return {
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+        };
+      } catch (error) {
+        // Let the global error handler manage the response
+        throw error;
+      }
     },
   );
 };
