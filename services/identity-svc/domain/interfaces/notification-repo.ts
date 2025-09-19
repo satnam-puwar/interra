@@ -21,9 +21,9 @@ export interface UserNotificationGlobalPrefs {
 export interface UserNotificationCategoryPrefsData {
   userId: string;
   categoryId: string;
-  emailOverride?: boolean | null | undefined;
-  smsOverride?: boolean | null | undefined;
-  inAppOverride?: boolean | null | undefined;
+  emailOverride?: boolean | null;
+  smsOverride?: boolean | null;
+  inAppOverride?: boolean | null;
   createdAt: Date;
   updatedAt: Date;
 }

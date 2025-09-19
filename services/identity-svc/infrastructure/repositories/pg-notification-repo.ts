@@ -22,10 +22,14 @@ export class PgNotificationRepo implements INotificationRepo {
   ): Promise<UserNotificationCategoryPrefs[] | null> {
     const result = await this._client
       .selectFrom('identity.notification_categories')
-      .leftJoin(
-        'identity.user_notification_category_prefs',
-        'identity.user_notification_category_prefs.categoryId',
-        'identity.notification_categories.id',
+      .leftJoin('identity.user_notification_category_prefs', join =>
+        join
+          .onRef(
+            'identity.user_notification_category_prefs.categoryId',
+            '=',
+            'identity.notification_categories.id',
+          )
+          .on('identity.user_notification_category_prefs.userId', '=', userId.attributes.value),
       )
       .select([
         'identity.user_notification_category_prefs.userId',
