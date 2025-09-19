@@ -345,7 +345,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
             }),
           });
         } catch (e) {
-          console.warn('Template update skipped:', e);
+          console.warn('Template update skipped', e);
         }
       }
 
