@@ -44,7 +44,7 @@ export interface IdentityDatabase {
   'identity.notification_categories': NotificationCategory;
   'identity.user_resolved_notification_preference': UserResolvedNotificationPreference;
   'identity.user_notification_global_prefs': UserNotificationGlobalPrefs;
-  'identity.notification_preference_audits': NotificationPrefAudits;
+  'identity.notification_pref_audits': NotificationPrefAudits;
   'identity.user_notification_category_prefs': UserNotificationCategoryPrefs;
   'identity.guest_invitations': GuestInvitationsTable;
   'identity.guest_invitation_events': GuestInvitationEventsTable;
