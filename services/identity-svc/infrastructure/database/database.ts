@@ -15,7 +15,7 @@ import type { InvitationRolesTable } from './schemas/invitation-roles-table';
 import type { InvitationLinkGroupsTable } from './schemas/invitation-groups-table';
 import type { InvitationUsagesTable } from './schemas/invitation-usage-table';
 import type { NotificationCategory } from './schemas/notification-category';
-import type { UserResolvedNotificationPreference } from './schemas/user-resolved-notification-preference';
+import type { UserResolvedNotificationPrefs } from './schemas/user-resolved-notification-prefs';
 import type { UserNotificationGlobalPrefs } from './schemas/user-notification-global-prefs';
 import type { NotificationPrefAudits } from './schemas/notification-pref-audits';
 import type { UserNotificationCategoryPrefs } from './schemas/user-notification-category-prefs';
@@ -42,7 +42,7 @@ export interface IdentityDatabase {
   'identity.invitation_groups': InvitationLinkGroupsTable;
   'identity.invitation_usages': InvitationUsagesTable;
   'identity.notification_categories': NotificationCategory;
-  'identity.user_resolved_notification_preference': UserResolvedNotificationPreference;
+  'identity.user_resolved_notification_prefs': UserResolvedNotificationPrefs;
   'identity.user_notification_global_prefs': UserNotificationGlobalPrefs;
   'identity.notification_pref_audits': NotificationPrefAudits;
   'identity.user_notification_category_prefs': UserNotificationCategoryPrefs;
