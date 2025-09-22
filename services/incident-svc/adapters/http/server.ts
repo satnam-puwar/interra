@@ -70,11 +70,12 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  const corsOrigins = process.env['ALLOWED-ORIGINS']?.split(',');
-  if (!Array.isArray(corsOrigins) || corsOrigins.length === 0)
-    throw new ConfigurationError('ALLOWED-ORIGINS must be set');
+  const corsOrigins = process.env['ALLOWED-ORIGINS']?.split(',') ?? [];
+  fastify.log.info(
+    `CORS origins configured: ${corsOrigins.length > 0 ? corsOrigins.join(', ') : 'none (allowing all origins)'}`,
+  );
   await fastify.register(import('@fastify/cors'), {
-    origin: corsOrigins,
+    origin: corsOrigins.length > 0 ? corsOrigins : true,
     credentials: true, // Enable credentials for CORS
   });
 
