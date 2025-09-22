@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
-import { Type } from '@sinclair/typebox';
+import { Type, type Static } from '@sinclair/typebox';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
 import { transformRoleToDTO } from '@app/dtos/role';
 import { NotFoundError } from '@intterra/errors';
@@ -45,8 +45,11 @@ function transformRoleWithPermissionsToDTO(input: {
 }
 
 const roleIdQuerySchema = Type.Object({
-  include: Type.Optional(Type.String({ enum: ['permissions'] })),
+  include: Type.Optional(Type.Array(Type.String({ enum: ['permissions'] }))),
 });
+
+type RoleIdQuery = Static<typeof roleIdQuerySchema>;
+type RoleIdParams = { id: string };
 
 const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { roleService } = fastify.diContainer;
@@ -72,7 +75,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
   // GET /roles/:id - get specific role by ID
-  fastify.get(
+  fastify.get<{ Params: RoleIdParams; Querystring: RoleIdQuery }>(
     '/:id',
     {
       schema: {
@@ -96,20 +99,14 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { principal } = request;
       const tenantId =
         request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
-      const { id } = (request as { params: { id: string } }).params;
-      // Defensive: always treat include as string and check for 'permissions'
-      const include: string =
-        typeof request.query === 'object' &&
-        request.query &&
-        'include' in request.query &&
-        typeof (request.query as Record<string, unknown>).include === 'string'
-          ? ((request.query as Record<string, unknown>).include as string)
-          : '';
+      const { id } = request.params;
+      const { include } = request.query; // include?: 'permissions'
       const result = await roleService.getRoleById(tenantId, new UUID(id), principal);
       if (result === null) {
         throw new NotFoundError(`Role with id ${id} not found`);
       }
-      if (include === 'permissions') {
+
+      if (include?.includes('permissions') ?? false) {
         return reply.code(200).send(transformRoleWithPermissionsToDTO(result));
       }
       return reply.code(200).send(transformRoleToDTO(result.role));
