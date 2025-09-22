@@ -74,23 +74,23 @@ const changePasswordBodySchema = Type.Object({
   confirmNewPassword: Type.String({ minLength: 8 }),
 });
 
-function validatePasswordPolicy(
-  newPassword: string,
-  userIdentifiers: { email: string; username: string },
-): void {
-  const issues: string[] = [];
-  if (newPassword.length < 8) issues.push('min_length');
-  if (!/[A-Z]/.test(newPassword)) issues.push('uppercase_required');
-  if (!/[a-z]/.test(newPassword)) issues.push('lowercase_required');
-  if (!/[0-9]/.test(newPassword)) issues.push('digit_required');
-  if (!/[^A-Za-z0-9]/.test(newPassword)) issues.push('symbol_required');
-  if (newPassword.toLowerCase() === userIdentifiers.email.toLowerCase()) issues.push('not_email');
-  if (newPassword.toLowerCase() === userIdentifiers.username.toLowerCase())
-    issues.push('not_username');
-  if (issues.length > 0) {
-    throw new BadValueError(`validation_error: ${issues.join(',')}`);
-  }
-}
+// function validatePasswordPolicy(
+//   newPassword: string,
+//   userIdentifiers: { email: string; username: string },
+// ): void {
+//   const issues: string[] = [];
+//   if (newPassword.length < 8) issues.push('min_length');
+//   if (!/[A-Z]/.test(newPassword)) issues.push('uppercase_required');
+//   if (!/[a-z]/.test(newPassword)) issues.push('lowercase_required');
+//   if (!/[0-9]/.test(newPassword)) issues.push('digit_required');
+//   if (!/[^A-Za-z0-9]/.test(newPassword)) issues.push('symbol_required');
+//   if (newPassword.toLowerCase() === userIdentifiers.email.toLowerCase()) issues.push('not_email');
+//   if (newPassword.toLowerCase() === userIdentifiers.username.toLowerCase())
+//     issues.push('not_username');
+//   if (issues.length > 0) {
+//     throw new BadValueError(`validation_error: ${issues.join(',')}`);
+//   }
+// }
 
 // User list query schemas
 const userListQuerySchema = Type.Object({
@@ -597,7 +597,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // === Self-service: change own password ===
+  // change user password
   fastify.post(
     '/me/change-password',
     {
@@ -605,7 +605,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tags: ['Users'],
         body: changePasswordBodySchema,
         response: {
-          204: { type: 'null', description: 'Password changed' },
+          200: Type.Object({
+            message: Type.String(),
+          }),
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -630,9 +632,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new BadValueError('validation_error: password_mismatch');
       }
       const authUser = getAuthenticatedUser(req);
-      console.log('Auth user============>:', authUser);
       const internalUser = await userService.getUserById(authUser.userId.attributes.value);
-      console.log('internalUser==========>', internalUser);
       if (internalUser == null) {
         throw new BadValueError('validation_error: user_not_found');
       }
@@ -640,19 +640,19 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         internalUser.attributes.email,
         currentPassword,
       );
-      console.log('currentValid============>:', currentValid);
       if (!currentValid) {
         throw new IncorrectCurrentPasswordError('incorrect_current_password');
       }
 
-      // validatePasswordPolicy(newPassword, {
-      //   email: internalUser.attributes.email,
-      //   username: internalUser.attributes.username,
-      // });
+      await externalAuthRepo.changeUserPassword(
+        internalUser.attributes.email,
+        currentPassword,
+        newPassword,
+      );
 
-      await externalAuthRepo.changeUserPassword(internalUser.attributes.authId, newPassword);
-
-      return reply.status(204).send();
+      return reply.status(200).send({
+        message: 'Password updated successfully.',
+      });
     },
   );
 };

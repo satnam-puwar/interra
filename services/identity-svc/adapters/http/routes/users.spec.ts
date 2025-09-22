@@ -150,6 +150,8 @@ function buildFastifyWithUserService(
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    verifyUserPassword: vi.fn(),
+    changeUserPassword: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -994,6 +996,84 @@ describe('user routes', () => {
           description: 'Group inherited role',
         }),
       );
+    });
+
+    it('should handle notInGroup filter', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const mockResponse = createMockUserListResponse();
+      userService.getUsers.mockResolvedValue(mockResponse);
+
+      const notInGroup = new UUID().attributes.value;
+      const { userId, tenantId } = userPayload;
+      const token = generateAuthToken(userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/?notInGroup=${notInGroup}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(userService.getUsers).toHaveBeenCalledWith({
+        tenantId,
+        pagination: { page: 1, limit: 20 },
+        filters: { tenantId, notInGroup },
+      });
+    });
+  });
+
+  describe('GET /:id', () => {
+    it('returns the user by id', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      const mockUser = createMockUser();
+      userService.getUserById.mockResolvedValue(mockUser);
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(userService.getUserById).toHaveBeenCalledWith(id);
+      const body = JSON.parse(res.body);
+      expect(body).toHaveProperty('id');
+      expect(body).toHaveProperty('attributes');
+      expect(body.attributes).toHaveProperty('email');
+    });
+
+    it('returns 404 when user not found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      userService.getUserById.mockResolvedValue(null as any);
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('validates user id format', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invalid-uuid`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -2537,6 +2617,173 @@ describe('user routes', () => {
       emails.forEach(email => {
         expect(response.invitationUrls.some((urlObj: any) => urlObj.email === email)).toBe(true);
       });
+    });
+  });
+
+  describe('POST /me/change-password', () => {
+    it('changes password successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      // Ensure fastify instance has proper payload
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const internalUser = createMockUser({ email: 'john.doe@example.com' });
+      userService.getUserById.mockResolvedValue(internalUser);
+
+      const repo = fastify.diContainer
+        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      repo.verifyUserPassword.mockResolvedValue(true);
+      repo.changeUserPassword.mockResolvedValue(undefined as any);
+
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'OldPass123!',
+          newPassword: 'NewPass123!',
+          confirmNewPassword: 'NewPass123!',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Password updated successfully.' });
+      expect(repo.verifyUserPassword).toHaveBeenCalledWith('john.doe@example.com', 'OldPass123!');
+      expect(repo.changeUserPassword).toHaveBeenCalledWith(
+        'john.doe@example.com',
+        'OldPass123!',
+        'NewPass123!',
+      );
+    });
+
+    it('rejects when new and confirm passwords mismatch', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      userService.getUserById.mockResolvedValue(createMockUser());
+      const repo = fastify.diContainer
+        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      repo.verifyUserPassword.mockResolvedValue(true);
+
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'OldPass123!',
+          newPassword: 'NewPass123!',
+          confirmNewPassword: 'Different123!',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(repo.verifyUserPassword).not.toHaveBeenCalled();
+    });
+
+    it('validates required fields', async () => {
+      const token = generateAuthToken(new UUID());
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          // missing currentPassword
+          newPassword: 'NewPass123!',
+          confirmNewPassword: 'NewPass123!',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 409 when current password is incorrect', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      userService.getUserById.mockResolvedValue(createMockUser({ email: 'john.doe@example.com' }));
+      const repo = fastify.diContainer
+        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      repo.verifyUserPassword.mockResolvedValue(false);
+
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'WrongOld123!',
+          newPassword: 'NewPass123!',
+          confirmNewPassword: 'NewPass123!',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(409);
+    });
+
+    it('returns 400 when user not found internally', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      userService.getUserById.mockResolvedValue(null as any);
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'OldPass123!',
+          newPassword: 'NewPass123!',
+          confirmNewPassword: 'NewPass123!',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('validates newPassword minimum length', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'OldPass123!',
+          newPassword: 'short',
+          confirmNewPassword: 'short',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
     });
   });
 });

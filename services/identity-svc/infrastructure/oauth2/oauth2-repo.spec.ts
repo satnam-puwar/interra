@@ -606,6 +606,71 @@ describe('ExternalAuthRepository', () => {
     });
   });
 
+  describe('verifyUserPassword', () => {
+    it('returns true when login succeeds', async () => {
+      mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
+      await expect(repository.verifyUserPassword('user@example.com', 'Secret123!')).resolves.toBe(
+        true,
+      );
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/login',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            'Content-Type': 'application/json',
+            Authorization: 'test-api-key',
+          }),
+          body: expect.stringContaining('user@example.com'),
+        }),
+      );
+    });
+
+    it('returns false when login fails', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 401 } as unknown as Response);
+      await expect(repository.verifyUserPassword('user@example.com', 'Bad')).resolves.toBe(false);
+    });
+
+    it('returns false when network throws', async () => {
+      mockFetch.mockRejectedValue(new Error('network'));
+      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
+    });
+  });
+
+  describe('changeUserPassword', () => {
+    it('succeeds when API responds ok', async () => {
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old123!', 'New123!'),
+      ).resolves.toBeUndefined();
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/user/change-password',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    it('throws when API returns error with body', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: vi.fn().mockResolvedValue({ error: 'bad' }),
+      } as unknown as Response);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old', 'New'),
+      ).rejects.toThrowError(/Password change failed: 400/);
+    });
+
+    it('throws when API returns error without body', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: vi.fn().mockRejectedValue(''),
+      } as any);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old', 'New'),
+      ).rejects.toThrowError(/Password change failed: 500/);
+    });
+  });
+
   describe('error scenarios', () => {
     it('exchangeCodeForTokens should throw UnauthorizedError', async () => {
       mockFetch.mockRejectedValue(new Error('fail'));

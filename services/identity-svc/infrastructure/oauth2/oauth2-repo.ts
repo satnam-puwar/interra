@@ -277,52 +277,48 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
+  // Method to verify user password
   async verifyUserPassword(loginId: string, password: string): Promise<boolean> {
     try {
       const body = {
         loginId,
         password,
         applicationId: this.config.clientId,
-        // tenantId: 'd40556ba-8c91-ce6d-e7ed-f895a11b00ad',
       };
-      console.log('Password verification body========>:', body);
       const res = await fetch(`${this.config.baseUrl}/api/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: this.config.apiKey!,
         },
         body: JSON.stringify(body),
       });
-      console.log('Password verification response========>:', res);
-      return true;
+      return Promise.resolve(res.ok);
     } catch (error) {
-      console.error('Error verifying user password---------------------->:', error);
-      return false;
+      console.error(error);
+      return Promise.resolve(false);
     }
   }
 
-  async changeUserPassword(authId: UUID, newPassword: string): Promise<void> {
-    try {
-      console.log('Changing password for authId:', authId.attributes.value, newPassword);
-      const res = await fetch(`${this.config.baseUrl}/api/user/${authId.attributes.value}`, {
-        method: 'PUT',
-        headers: {
-          Authorization: this.config.apiKey!,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          user: {
-            password: newPassword,
-          },
-        }),
-      });
-      console.log('Password change response========>:', res);
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(`Password change failed: ${res.status} - ${txt}`);
-      }
-    } catch (e) {
-      throw e;
+  // method to change user password
+  async changeUserPassword(
+    loginId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
+      body: JSON.stringify({
+        loginId,
+        currentPassword,
+        password: newPassword,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`Password change failed: ${response.status} - ${JSON.stringify(result)}`);
     }
+    return Promise.resolve();
   }
 }

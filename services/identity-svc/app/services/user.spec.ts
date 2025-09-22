@@ -166,6 +166,8 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    verifyUserPassword: vi.fn(),
+    changeUserPassword: vi.fn(),
   };
 }
 
