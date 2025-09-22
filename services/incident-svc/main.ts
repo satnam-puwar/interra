@@ -16,7 +16,7 @@ async function startServer(): Promise<void> {
     // Start the server and listen on the specified port and host.
     fastify.listen(
       {
-        port: parseInt(process.env.PORT ?? '3001'), // Port is retrieved from environment variables or defaults to 3001.
+        port: parseInt(process.env.PORT ?? '3003'), // Port is retrieved from environment variables or defaults to 3001.
         host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
       },
       (err, address) => {
