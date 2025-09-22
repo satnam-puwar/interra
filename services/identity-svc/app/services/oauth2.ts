@@ -8,7 +8,6 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponse,
   ForgetPasswordPayload,
-  ForgetPasswordResponse,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
@@ -93,10 +92,7 @@ export class ExternalAuthUserService implements IOauth2Service {
     return jwt.sign(payload, this.jwtSecret, { expiresIn: '8h' });
   }
 
-  async sendForgotPasswordLink(payload: ForgetPasswordPayload): Promise<ForgetPasswordResponse> {
-    const forgetPasswordUrlResponse = await this.authRepo.sendForgotPasswordUrl(payload);
-    return {
-      message: forgetPasswordUrlResponse.message,
-    };
+  async sendForgotPasswordLink(payload: ForgetPasswordPayload): Promise<void> {
+    await this.authRepo.sendForgotPasswordUrl(payload);
   }
 }

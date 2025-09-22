@@ -119,8 +119,10 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const { email } = req.body;
-      const result = await externalUserService.sendForgotPasswordLink({ email });
-      return reply.status(200).send(result);
+      await externalUserService.sendForgotPasswordLink({ email });
+      return reply.status(200).send({
+        message: 'If an account exists for this email, a reset link has been sent.',
+      });
     },
   );
 };

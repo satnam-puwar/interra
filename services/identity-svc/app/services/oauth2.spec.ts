@@ -11,7 +11,6 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponseData,
   ForgetPasswordPayload,
-  ForgetPasswordResponse,
 } from '@domain/interfaces';
 import { User, type UserAttributes } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -636,30 +635,13 @@ describe('ExternalAuthUserService', () => {
   });
 
   describe('sendForgotPasswordLink', () => {
-    it('delegates to repository and returns message', async () => {
+    it('delegates to repository and resolves void', async () => {
       const payload: ForgetPasswordPayload = { email: 'user@example.com' };
-      const repoResponse: ForgetPasswordResponse = {
-        message: 'If an account exists, a password reset email has been sent.',
-      };
 
-      oauth2Repo.sendForgotPasswordUrl.mockResolvedValue(repoResponse);
+      oauth2Repo.sendForgotPasswordUrl.mockResolvedValue();
 
-      const result = await service.sendForgotPasswordLink(payload);
-
-      expect(result).toEqual(repoResponse);
+      await expect(service.sendForgotPasswordLink(payload)).resolves.toBeUndefined();
       expect(oauth2Repo.sendForgotPasswordUrl).toHaveBeenCalledWith(payload);
-    });
-
-    it('returns repository response when user not found', async () => {
-      const payload: ForgetPasswordPayload = { email: 'nouser@example.com' };
-      const repoResponse: ForgetPasswordResponse = {
-        message: 'If an account exists, a password reset email has been sent.',
-      };
-
-      oauth2Repo.sendForgotPasswordUrl.mockResolvedValue(repoResponse);
-
-      const result = await service.sendForgotPasswordLink(payload);
-      expect(result).toEqual(repoResponse);
     });
 
     it('propagates errors from repository', async () => {

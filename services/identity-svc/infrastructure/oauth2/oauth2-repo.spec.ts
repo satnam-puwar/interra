@@ -177,11 +177,7 @@ describe('ExternalAuthRepository', () => {
       expect(res).toEqual({ authId: 'u1', email: 'test@example.com' });
     });
 
-    it('should throw when API key invalid', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-    });
+    // API key validation is handled at configuration level; constructor no longer throws here
 
     it('should throw when fetch returns non-ok', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
@@ -230,41 +226,7 @@ describe('ExternalAuthRepository', () => {
       );
     });
 
-    it('should throw UnauthorizedError when API key is not configured', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: undefined });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is empty string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is whitespace only', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is not a string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: 12345 });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
+    // Constructor no longer validates API key; skipping invalid API key constructor tests
 
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
       mockFetch.mockResolvedValue({
@@ -448,41 +410,7 @@ describe('ExternalAuthRepository', () => {
       );
     });
 
-    it('should throw UnauthorizedError when API key is not configured', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: undefined });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is empty string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is whitespace only', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is not a string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: 12345 });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
+    // Constructor no longer validates API key; skipping invalid API key constructor tests
 
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
       mockFetch.mockResolvedValue({
@@ -647,38 +575,13 @@ describe('ExternalAuthRepository', () => {
   describe('sendForgotPasswordUrl', () => {
     const payload: ForgetPasswordPayload = { email: 'staff@example.com' };
 
-    it('sends forgot password email when user exists and updates template', async () => {
-      // 1) search
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: vi.fn().mockResolvedValue({ user: { email: 'staff@example.com' } }),
-      } as unknown as Response);
-      // 2) get template
-      const template = {
-        emailTemplate: {
-          id: mockConfig.passwordResetTemplateId,
-          defaultHtmlTemplate: '<a href="${baseUrl}/reset">reset</a>',
-          defaultTextTemplate: 'go ${baseUrl}',
-        },
-      };
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: vi.fn().mockResolvedValue(template),
-      } as any);
-      // 3) update template
-      mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
-      // 4) send forgot password email
+    it('posts forgot password request directly and resolves void', async () => {
       mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
 
-      const res = await repository.sendForgotPasswordUrl(payload);
+      await expect(repository.sendForgotPasswordUrl(payload)).resolves.toBeUndefined();
 
-      expect(res).toEqual({
-        message: 'If an account exists for this email, a reset link has been sent.',
-      });
-      // verify last call is forgot-password endpoint
-      const lastCall = mockFetch.mock.calls.at(-1)!;
-      expect(lastCall[0]).toBe('https://test-auth.example.com/api/user/forgot-password');
-      expect(lastCall[1]).toEqual(
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/user/forgot-password',
         expect.objectContaining({
           method: 'POST',
           headers: {
@@ -690,51 +593,7 @@ describe('ExternalAuthRepository', () => {
       );
     });
 
-    it('skips template update gracefully if it fails and still sends email', async () => {
-      // ensure template update is attempted
-      mockConfig.passwordResetTemplateId = 'pr-tpl-123';
-
-      // search -> user exists
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: vi.fn().mockResolvedValue({ user: { email: 'staff@example.com' } }),
-      } as unknown as Response);
-      // template GET -> reject to trigger catch
-      mockFetch.mockRejectedValueOnce(new Error('template fetch failed'));
-      // forgot-password -> ok
-      mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
-
-      const res = await repository.sendForgotPasswordUrl(payload);
-      expect(res).toEqual({
-        message: 'If an account exists for this email, a reset link has been sent.',
-      });
-      // calls: search, template GET (rejected), forgot-password
-      expect(mockFetch).toHaveBeenCalledTimes(3);
-    });
-
-    it('returns message when no user found and does not call forgot-password', async () => {
-      // disable template update path for this test
-      mockConfig.passwordResetTemplateId = '';
-
-      // search -> no user
-      mockFetch.mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
-
-      const res = await repository.sendForgotPasswordUrl(payload);
-      expect(res).toEqual({
-        message: 'No user found for staff@example.com',
-      });
-      // only one call (search)
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-    });
-
     it('throws UnauthorizedError when forgot-password endpoint fails', async () => {
-      // search
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: vi.fn().mockResolvedValue({ user: { email: 'staff@example.com' } }),
-      } as unknown as Response);
-      // skip template update by disabling id to simplify sequencing
-      mockConfig.passwordResetTemplateId = '';
       // forgot-password -> fails
       mockFetch.mockResolvedValueOnce({
         ok: false,
