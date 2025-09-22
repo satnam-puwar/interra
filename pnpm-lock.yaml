@@ -185,6 +185,9 @@ importers:
       kysely:
         specifier: ^0.28.5
         version: 0.28.5
+      nodemailer:
+        specifier: ^7.0.5
+        version: 7.0.5
       pg:
         specifier: ^8.16.3
         version: 8.16.3

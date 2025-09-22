@@ -1116,7 +1116,6 @@ describe('PgGroupRepo', () => {
       await expect(
         groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1)),
       ).resolves.not.toThrow();
-      // Optionally verify removal
     });
   });
 });

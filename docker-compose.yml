@@ -146,10 +146,8 @@ services:
     image: node:22-alpine
     profiles: ["users"]
     working_dir: /app
-    environment:
-      NODE_OPTIONS: --enable-source-maps
-      NODE_ENV: development
-      REDIS_URL: redis://dev-redis-1:6379
+    env_file:
+      - ./services/public-users/.env
     ports:
       - "3002:3000"
       - "9230:9230"
