@@ -67,8 +67,16 @@ export interface GuestInvitation {
   createdBy: string;
   updatedBy: string;
   isDeleted: boolean;
-  roleIds: UUID[];
-  groupIds: UUID[];
+  roles: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
+  groups: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
 }
 
 export interface GuestInvitationResponse {
@@ -76,7 +84,36 @@ export interface GuestInvitationResponse {
   invitationUrls: { email: string; url: string }[];
 }
 
+export interface GuestInvitationServiceQuery {
+  tenantId: string;
+  pagination: {
+    page: number;
+    limit: number;
+  };
+  filters?: {
+    status?: ('pending' | 'accepted' | 'revoked' | 'expired')[];
+    roleIds?: string[];
+    groupIds?: string[];
+    email?: string;
+  };
+  sort?: {
+    field: 'email' | 'createdAt' | 'linkExpiresAt' | 'accountExpiresAt' | 'acceptedAt';
+    direction: 'asc' | 'desc';
+  };
+  search?: string;
+}
+
+export interface GuestInvitationServiceResponse {
+  guestInvitations: GuestInvitation[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export interface IInvitationService {
   createInvitationLink(payload: CreateInvitationLinkPayload): Promise<InvitationLinkResponse>;
   createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
+  getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
 }
