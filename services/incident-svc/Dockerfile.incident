@@ -1,0 +1,85 @@
+# Stage 1: Build
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+# Enable pnpm using corepack
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Optional build-time ARGs for flexibility
+# ARG NODE-ENV=""
+# ARG FEATURE_FLAG=""
+
+ENV NODE-ENV=$NODE-ENV
+ENV FEATURE_FLAG=$FEATURE_FLAG
+
+
+COPY ../../pnpm-workspace.yaml ./
+
+# Copy the entire monorepo
+COPY . .
+
+# Set working directory to the service
+WORKDIR /app/services/incident-svc
+
+# Install only service-specific deps
+RUN pnpm install
+
+# Build service from root (assuming build:incident-svc exists at root)
+WORKDIR /app
+RUN pnpm run build:incident-svc
+
+# Stage 2: Runtime
+FROM node:22-alpine AS runtime
+
+WORKDIR /app
+
+# Enable pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy built repo
+COPY --from=builder /app .
+
+# Set working directory to the service
+WORKDIR /app/services/incident-svc
+
+
+# Set placeholder runtime ENV vars (to be injected by GitHub Actions / AKS)
+ENV NODE-ENV=""
+ENV PORT=""
+ENV PG-CONNECTION-STRING=""
+ENV JWT-SECRET=""
+ENV JWT-EXPIRES-IN=""
+ENV ALLOWED-ORIGINS=""
+ENV EXTERNALAUTH-BASE-URL=""
+ENV EXTERNALAUTH-CLIENT-ID=""
+ENV EXTERNALAUTH-CLIENT-SECRET=""
+ENV EXTERNALAUTH-REDIRECT-URI=""
+ENV EXTERNALAUTH-API-KEY=""
+ENV MAGIC-LOGIN-TEMPLATE-ID=""
+ENV ACS-CONNECTION-STRING=""
+ENV ACS-SMS-SENDER-PHONE=""
+ENV ACS-EMAIL-SENDER=""
+
+# Expose default port
+EXPOSE 3000
+
+# Final working directory (root) and start command
+WORKDIR /app
+CMD ["pnpm", "run", "serve:incident-svc"]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
