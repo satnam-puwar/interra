@@ -57,7 +57,7 @@ describe('PgNotificationRepo', () => {
   it('returns null if no category prefs', async () => {
     client.execute.mockResolvedValue([]);
     const result = await repo.getUserNotificationCategoryPrefs(userId);
-    expect(result).toBeNull();
+    expect(result).toEqual([]);
   });
 
   it('returns mapped global prefs', async () => {

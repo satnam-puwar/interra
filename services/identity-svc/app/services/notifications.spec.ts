@@ -2,13 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NotificationService } from './notifications';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-const mockPrincipal = (userId?: UUID): any => ({
-  userId: userId ?? new UUID(),
-  authenticated: true,
-  tenantId: new UUID(),
-  roles: [],
-});
-
 describe('NotificationService', () => {
   let notificationRepository: any;
   let userRepository: any;
@@ -32,7 +25,7 @@ describe('NotificationService', () => {
     };
     service = new NotificationService(notificationRepository, userRepository, authz);
     userId = new UUID();
-    principal = mockPrincipal(userId);
+    principal = { userId, authenticated: true, tenantId: new UUID(), roles: [] };
   });
 
   it('returns preferences if user and prefs exist and authorization passes', async () => {
@@ -85,7 +78,7 @@ describe('NotificationService', () => {
     userRepository.getById.mockResolvedValue({
       attributes: { email: 'a@b.com', phoneNumber: null },
     });
-    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue(null);
+    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue([]);
     notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue(null);
     authz.enforceOrThrow.mockResolvedValue(undefined);
     const result = await service.getNotificationPreferences(principal);

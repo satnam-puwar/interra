@@ -17,9 +17,7 @@ export class PgNotificationRepo implements INotificationRepo {
     this._client = client;
   }
 
-  async getUserNotificationCategoryPrefs(
-    userId: UUID,
-  ): Promise<UserNotificationCategoryPrefs[] | null> {
+  async getUserNotificationCategoryPrefs(userId: UUID): Promise<UserNotificationCategoryPrefs[]> {
     const result = await this._client
       .selectFrom('identity.notification_categories')
       .leftJoin('identity.user_notification_category_prefs', join =>
@@ -50,7 +48,6 @@ export class PgNotificationRepo implements INotificationRepo {
       )
       .execute();
 
-    if (result.length === 0) return null;
     return result.map(row => this.mapToCategoryPrefsData(row));
   }
 
@@ -70,7 +67,7 @@ export class PgNotificationRepo implements INotificationRepo {
     };
   }
 
-  async getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs | null> {
+  async getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs> {
     void this;
     const result = await this._client
       .selectFrom('identity.user_notification_global_prefs')
@@ -78,18 +75,10 @@ export class PgNotificationRepo implements INotificationRepo {
       .where('userId', '=', userId.attributes.value)
       .executeTakeFirst();
 
-    if (!result) {
-      return {
-        emailEnabled: true,
-        smsEnabled: true,
-        inAppEnabled: true,
-      };
-    }
-
     return {
-      emailEnabled: result.emailEnabled,
-      smsEnabled: result.smsEnabled,
-      inAppEnabled: result.inAppEnabled,
+      emailEnabled: result?.emailEnabled ?? true,
+      smsEnabled: result?.smsEnabled ?? true,
+      inAppEnabled: result?.inAppEnabled ?? true,
     };
   }
 

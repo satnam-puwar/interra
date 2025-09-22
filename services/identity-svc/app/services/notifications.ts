@@ -24,17 +24,21 @@ export class NotificationService implements INotificationService {
     });
 
     const userData = await this.userRepository.getById(userId);
-
-    const categoryPrefs =
-      await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
-    const globalPrefs = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
-    if (!globalPrefs || !categoryPrefs || !userData) {
+    if (!userData) {
       return null;
     }
+
+    const categoryPrefs = await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
+    const globalPrefs = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
+
+    if (globalPrefs == null || categoryPrefs == null || categoryPrefs.length === 0) {
+      return null;
+    }
+
     return {
       ...globalPrefs,
       categories: categoryPrefs.map(pref => ({
-        categoryId: pref.categoryId ?? null,
+        categoryId: pref?.categoryId ?? null,
         categoryName: pref.categoryName,
         categoryCode: pref.categoryCode,
         severity: pref.severity,
