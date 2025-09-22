@@ -29,5 +29,6 @@ export interface IRoleRepository {
   getRoleById(
     tenantId: UUID,
     roleId: UUID,
+    opts?: { includePermissions?: boolean },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null>;
 }

@@ -117,6 +117,7 @@ export class PgRoleRepo implements IRoleRepository {
   async getRoleById(
     tenantId: UUID,
     roleId: UUID,
+    opts?: { includePermissions?: boolean },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
     const role = await this._client
       .selectFrom('identity.roles')
@@ -143,27 +144,30 @@ export class PgRoleRepo implements IRoleRepository {
       .executeTakeFirst();
 
     if (!role) return null;
-    const permissions = await this._client
-      .selectFrom('identity.role_permissions')
-      .innerJoin(
-        'identity.permissions',
-        'identity.role_permissions.permissionId',
-        'identity.permissions.id',
-      )
-      .select([
-        'identity.permissions.id',
-        'identity.permissions.name',
-        'identity.permissions.description',
-        'identity.permissions.isActive',
-        'identity.permissions.createdAt',
-        'identity.permissions.updatedAt',
-        'identity.permissions.createdBy',
-        'identity.permissions.updatedBy',
-      ])
-      .where('identity.role_permissions.roleId', '=', roleId.attributes.value)
-      .where('identity.role_permissions.isActive', '=', true)
-      .where('identity.permissions.isActive', '=', true)
-      .execute();
+    let permissions: PermissionAttributes[] = [];
+    if (opts === undefined || opts.includePermissions === true) {
+      permissions = await this._client
+        .selectFrom('identity.role_permissions')
+        .innerJoin(
+          'identity.permissions',
+          'identity.role_permissions.permissionId',
+          'identity.permissions.id',
+        )
+        .select([
+          'identity.permissions.id',
+          'identity.permissions.name',
+          'identity.permissions.description',
+          'identity.permissions.isActive',
+          'identity.permissions.createdAt',
+          'identity.permissions.updatedAt',
+          'identity.permissions.createdBy',
+          'identity.permissions.updatedBy',
+        ])
+        .where('identity.role_permissions.roleId', '=', roleId.attributes.value)
+        .where('identity.role_permissions.isActive', '=', true)
+        .where('identity.permissions.isActive', '=', true)
+        .execute();
+    }
     return {
       role: reconstructRole(role),
       permissions,

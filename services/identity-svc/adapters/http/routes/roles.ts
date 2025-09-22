@@ -44,6 +44,10 @@ function transformRoleWithPermissionsToDTO(input: {
   };
 }
 
+const roleIdQuerySchema = Type.Object({
+  include: Type.Optional(Type.String({ enum: ['permissions'] })),
+});
+
 const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { roleService } = fastify.diContainer;
 
@@ -77,8 +81,9 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
+        querystring: roleIdQuerySchema,
         response: {
-          200: roleWithPermissionsSchema,
+          200: { oneOf: [roleSchema, roleWithPermissionsSchema] },
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -89,18 +94,25 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-
       const tenantId =
         request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
-
       const { id } = (request as { params: { id: string } }).params;
+      // Defensive: always treat include as string and check for 'permissions'
+      const include: string =
+        typeof request.query === 'object' &&
+        request.query &&
+        'include' in request.query &&
+        typeof (request.query as Record<string, unknown>).include === 'string'
+          ? ((request.query as Record<string, unknown>).include as string)
+          : '';
       const result = await roleService.getRoleById(tenantId, new UUID(id), principal);
-
       if (result === null) {
         throw new NotFoundError(`Role with id ${id} not found`);
       }
-
-      return reply.code(200).send(transformRoleWithPermissionsToDTO(result));
+      if (include === 'permissions') {
+        return reply.code(200).send(transformRoleWithPermissionsToDTO(result));
+      }
+      return reply.code(200).send(transformRoleToDTO(result.role));
     },
   );
 };

@@ -45,7 +45,7 @@ describe('RoleService', () => {
   });
 
   describe('getRoleById', () => {
-    it('returns role when found', async () => {
+    it('returns role and permissions when found', async () => {
       const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
       const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
       const roleId = new UUID('550e8400-e29b-41d4-a616-446655440000');
@@ -59,16 +59,25 @@ describe('RoleService', () => {
         new UUID(),
         new UUID(),
       );
-
-      (repo.getRoleById as any).mockResolvedValue({ role: roleEntity, permissions: [] });
-
+      const permissions = [
+        {
+          id: 'perm-1',
+          name: 'Permission 1',
+          description: 'desc',
+          isActive: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: 'user-1',
+          updatedBy: 'user-1',
+        },
+      ];
+      (repo.getRoleById as any).mockResolvedValue({ role: roleEntity, permissions });
       const result = await service.getRoleById(tenant1Id, roleId, principal);
-
       expect(result).not.toBeNull();
       expect(result?.role.attributes.name).toBe('Manager');
-      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID));
+      expect(result?.permissions).toEqual(permissions);
+      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID), undefined);
     });
-
     it('returns null when role not found', async () => {
       const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
       const roleId = new UUID('550e8400-e29b-41d4-a616-446655440000');
@@ -79,11 +88,9 @@ describe('RoleService', () => {
         tenantId: tenant1Id,
       };
       (repo.getRoleById as any).mockResolvedValue(null);
-
       const result = await service.getRoleById(tenant1Id, roleId, principal);
-
       expect(result).toBeNull();
-      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID));
+      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID), undefined);
     });
   });
 });

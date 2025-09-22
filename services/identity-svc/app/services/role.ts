@@ -18,7 +18,8 @@ export class RoleService implements IRoleService {
     tenantId: UUID,
     roleId: UUID,
     _principal: Principal,
+    opts?: { includePermissions?: boolean },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
-    return this._roleRepo.getRoleById(tenantId, roleId);
+    return this._roleRepo.getRoleById(tenantId, roleId, opts);
   }
 }
