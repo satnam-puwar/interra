@@ -56,7 +56,6 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     throw error;
   }
 
-
   // Create services
 
   const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
@@ -85,5 +84,8 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
-  return null as unknown as IncidentServiceDIContainer;
+  return {
+    authorizationService,
+    authorizationManagementService,
+  };
 }
