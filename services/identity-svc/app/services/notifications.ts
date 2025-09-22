@@ -20,35 +20,34 @@ export class NotificationService implements INotificationService {
       kind: 'notification-preferences',
       id: userId.attributes.value,
       service: SERVICE_NAME,
-      uri: `user/notification-preferences`,
+      uri: `user/notification-preferences/${userId.attributes.value}`,
     });
 
     const userData = await this.userRepository.getById(userId);
-    if (!userData) {
-      return null;
-    }
+
     const categoryPrefs =
       await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
     const globalPrefs = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
-    if (globalPrefs && categoryPrefs) {
-      return {
-        ...globalPrefs,
-        categories: categoryPrefs.map(pref => ({
-          categoryId: pref.categoryId ?? null,
-          categoryName: pref.categoryName,
-          categoryCode: pref.categoryCode,
-          severity: pref.severity,
-          description: pref.description,
-          emailOverride: pref.emailOverride ?? null,
-          smsOverride: pref.smsOverride ?? null,
-          inAppOverride: pref.inAppOverride ?? null,
-        })),
-        primaryEmail: userData.attributes.email,
-        primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
-      };
+    if (!globalPrefs || !categoryPrefs || !userData) {
+      return null;
     }
-
-    return null;
+    return {
+      ...globalPrefs,
+      categories: categoryPrefs.map(pref => ({
+        categoryId: pref.categoryId ?? null,
+        categoryName: pref.categoryName,
+        categoryCode: pref.categoryCode,
+        severity: pref.severity,
+        description: pref.description,
+        emailOverride: pref.emailOverride ?? null,
+        smsOverride: pref.smsOverride ?? null,
+        inAppOverride: pref.inAppOverride ?? null,
+      })),
+      userData: {
+        primaryEmail: userData.attributes.email ?? null,
+        primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
+      },
+    };
   }
 
   async updateNotificationPreferences(
@@ -110,8 +109,10 @@ export class NotificationService implements INotificationService {
             smsOverride: pref?.smsOverride ?? null,
             inAppOverride: pref?.inAppOverride ?? null,
           })),
-          primaryEmail: userData.attributes.email ?? null,
-          primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
+          userData: {
+            primaryEmail: userData.attributes.email ?? null,
+            primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
+          },
         };
       }
 

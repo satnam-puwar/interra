@@ -14,8 +14,10 @@ export interface NotificationPrefsData {
     smsOverride?: boolean | null;
     inAppOverride?: boolean | null;
   }[];
-  primaryEmail: string;
-  primaryPhoneNumber: string | null;
+  userData: {
+    primaryEmail: string;
+    primaryPhoneNumber: string | null;
+  };
 }
 
 // Command payload (what clients can send)

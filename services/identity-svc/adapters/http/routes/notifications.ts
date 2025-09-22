@@ -18,8 +18,6 @@ const notificationSchema = Type.Object({
       inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
     }),
   ),
-  primaryEmail: Type.String({ format: 'email' }),
-  primaryPhoneNumber: Type.Union([Type.String(), Type.Null()]),
 });
 
 const notificationResponseSchema = Type.Object({
@@ -38,8 +36,10 @@ const notificationResponseSchema = Type.Object({
       inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
     }),
   ),
-  primaryEmail: Type.String({ format: 'email' }),
-  primaryPhoneNumber: Type.Union([Type.String(), Type.Null()]),
+  userData: Type.Object({
+    primaryEmail: Type.String({ format: 'email' }),
+    primaryPhoneNumber: Type.Union([Type.String(), Type.Null()]),
+  }),
 });
 
 const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -78,9 +78,6 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     async (request, reply) => {
       const { principal } = request;
 
-      if (principal === null || principal === undefined) {
-        throw new BadValueError(`User ID is missing`);
-      }
       const result = await notificationService.getNotificationPreferences(principal);
       if (result === null) {
         throw new NotFoundError(`Notification preferences not found`);
