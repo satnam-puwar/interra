@@ -66,7 +66,7 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     async (request, reply) => {
       const authUser = getAuthenticatedUser(request);
       const { body } = request;
-      
+
       const payload: UpsertTermsPayload = {
         version: body.version,
         locale: body.locale,
@@ -76,12 +76,16 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
         tenantId: authUser.tenantId, // Use tenantId from authenticated user
         actorId: new UUID(authUser.userId.attributes.value),
         ...(body.isActive !== undefined && { isActive: body.isActive }),
-        ...(body.id && { id: new UUID(body.id) }),
+        ...(body.id !== undefined &&
+          body.id !== null &&
+          body.id !== '' && { id: new UUID(body.id) }),
       };
-      
+
       const result = await request.diContainer.termsAndConditionsService.upsertTerms(payload);
 
-      return reply.status(body.id != null ? 200 : 201).send(transformTermsToDTO(result));
+      return reply
+        .status(body.id !== undefined && body.id !== null ? 200 : 201)
+        .send(transformTermsToDTO(result));
     },
   );
   interface GetTermsQuery {

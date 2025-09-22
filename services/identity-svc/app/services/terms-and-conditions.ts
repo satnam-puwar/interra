@@ -3,7 +3,7 @@ import type {
   UpsertTermsPayload,
 } from '@domain/interfaces/terms-and-conditions-service';
 import type { ITermsAndConditionsRepository } from '@domain/interfaces/terms-and-conditions-repo';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { TermsAndConditions } from '@domain/entities/terms-and-conditions';
 import { TermsAndConditions as TermsEntity } from '@domain/entities/terms-and-conditions';
 

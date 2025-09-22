@@ -107,7 +107,7 @@ describe('TermsAndConditionsService', () => {
         expect(mockRepository.save).toHaveBeenCalledWith(
           expect.objectContaining({
             attributes: expect.objectContaining({
-              tenantId: payload.tenantId,
+              tenantId: payload.tenantId.attributes.value,
               version: payload.version,
               locale: payload.locale,
               title: payload.title,
@@ -134,7 +134,7 @@ describe('TermsAndConditionsService', () => {
           expect.objectContaining({
             id: mockTermsId,
             attributes: expect.objectContaining({
-              tenantId: payload.tenantId,
+              tenantId: payload.tenantId.attributes.value,
               version: payload.version,
               locale: payload.locale,
               title: payload.title,

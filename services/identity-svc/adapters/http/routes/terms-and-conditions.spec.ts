@@ -101,6 +101,7 @@ function buildFastifyWithTermsService(
     getTenantById: vi.fn(),
     updateTenant: vi.fn(),
     setTenantStatus: vi.fn(),
+    setTenantPublicStatus: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn(),
@@ -155,9 +156,9 @@ function buildFastifyWithTermsService(
 
   const mockInvitationService: MockedObject<IInvitationService> = {
     createInvitationLink: vi.fn(),
-  };
-
-  const mockUserMfaService: MockedObject<IUserMfaService> = {
+    createGuestInvitations: vi.fn(),
+    getGuestInvitations: vi.fn(),
+  };  const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
     getMfaByUserId: vi.fn(),
   };
@@ -341,7 +342,7 @@ describe('Terms and Conditions routes', () => {
       expect(body).toEqual({
         statusCode: 500,
         error: 'Internal Server Error',
-        message: 'Failed to fetch Terms & Conditions',
+        message: 'Database error',
       });
     });
 
