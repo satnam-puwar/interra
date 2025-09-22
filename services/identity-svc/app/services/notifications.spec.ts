@@ -67,8 +67,10 @@ describe('NotificationService', () => {
     expect(result).toEqual({
       ...globalPrefs,
       categories: categoryPrefs,
-      primaryEmail: 'test@example.com',
-      primaryPhoneNumber: '+1234567890',
+      userData: {
+        primaryEmail: 'test@example.com',
+        primaryPhoneNumber: '+1234567890',
+      },
     });
   });
 
@@ -103,20 +105,27 @@ describe('NotificationService', () => {
           inAppOverride: null,
         },
       ],
-      primaryEmail: 'test@example.com',
-      primaryPhoneNumber: '+1234567890',
     };
     const updatedPrefs = {
-      ...data,
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
       categories: [
         {
-          ...data.categories[0],
+          categoryId: 'cat-1',
+          emailOverride: true,
+          smsOverride: false,
+          inAppOverride: null,
           categoryName: 'General',
           categoryCode: 'general',
           severity: 'info',
           description: 'General notifications',
         },
       ],
+      userData: {
+        primaryEmail: 'test@example.com',
+        primaryPhoneNumber: '+1234567890',
+      },
     };
     userRepository.getById.mockResolvedValue({
       attributes: { email: 'test@example.com', phoneNumber: '+1234567890' },
@@ -147,8 +156,6 @@ describe('NotificationService', () => {
       smsEnabled: false,
       inAppEnabled: true,
       categories: [],
-      primaryEmail: 'test@example.com',
-      primaryPhoneNumber: '+1234567890',
     };
     const result = await service.updateNotificationPreferences(data as any, principal);
     expect(result).toBeNull();

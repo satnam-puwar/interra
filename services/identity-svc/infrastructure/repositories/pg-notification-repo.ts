@@ -117,6 +117,9 @@ export class PgNotificationRepo implements INotificationRepo {
       .returning(['emailEnabled', 'smsEnabled', 'inAppEnabled'])
       .executeTakeFirst();
 
+    if (!upserted) {
+      return null;
+    }
     return {
       emailEnabled: upserted.emailEnabled,
       smsEnabled: upserted.smsEnabled,

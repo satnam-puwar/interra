@@ -127,8 +127,14 @@ describe('PgNotificationRepo', () => {
     client.executeTakeFirst.mockResolvedValueOnce(upserted).mockResolvedValueOnce(categoryDetails);
     const result = await repo.saveUserNotificationCategoryPrefs(data as any);
     expect(result).toEqual({
-      ...upserted,
-      ...categoryDetails,
+      categoryId: data.categoryId,
+      emailOverride: data.emailOverride,
+      smsOverride: data.smsOverride,
+      inAppOverride: data.inAppOverride,
+      description: categoryDetails.description,
+      severity: categoryDetails.severity,
+      categoryName: categoryDetails.categoryName,
+      categoryCode: categoryDetails.categoryCode,
     });
   });
 
