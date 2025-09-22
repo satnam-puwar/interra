@@ -146,6 +146,12 @@ export interface GuestInvitationListResponseDTO {
     page: number;
     limit: number;
   };
+  analytics: {
+    totalInvitations: number;
+    pending: number;
+    accepted: number;
+    expired: number;
+  };
 }
 
 export function transformGuestInvitationListToDTO(
@@ -189,5 +195,6 @@ export function transformGuestInvitationListToDTO(
       };
     }),
     pagination: response.pagination,
+    analytics: response.analytics,
   };
 }

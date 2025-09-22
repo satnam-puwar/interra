@@ -6,8 +6,12 @@ import type {
   GuestInvitationResponse,
   GuestInvitationServiceQuery,
   GuestInvitationServiceResponse,
+  UserInvitationServiceResponse,
 } from '@domain/interfaces/invitation-service';
-import type { IInvitationRepository } from '@domain/interfaces/invitation-repo';
+import type {
+  IInvitationRepository,
+  UserInvitationRepoQuery,
+} from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -213,6 +217,46 @@ export class InvitationService implements IInvitationService {
         page: query.pagination.page,
         limit: query.pagination.limit,
       },
+      analytics: result.analytics,
+    };
+  }
+
+  async getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse> {
+    const repoQuery = {
+      tenantId: query.tenantId,
+      pagination: {
+        page: query.pagination.page,
+        limit: query.pagination.limit,
+        offset: (query.pagination.page - 1) * query.pagination.limit,
+      },
+      ...(query.filters && { filters: query.filters }),
+      ...(query.sort && { sort: query.sort }),
+      ...(query.search != null && { search: query.search }),
+    };
+
+    const result = await this.invitationRepo.getUserInvitations(repoQuery);
+
+    return {
+      userInvitations: result.userInvitations.map(invitation => ({
+        id: invitation.id,
+        tenantId: invitation.tenantId,
+        purpose: invitation.purpose,
+        token: invitation.token,
+        targetAudience: invitation.targetAudience,
+        expiresAt: invitation.expiresAt,
+        revokedAt: invitation.revokedAt,
+        revokedBy: invitation.revokedBy,
+        lastUsedAt: invitation.lastUsedAt,
+        createdAt: invitation.createdAt,
+        roles: invitation.roles,
+        groups: invitation.groups,
+      })),
+      pagination: {
+        total: result.total,
+        page: query.pagination.page,
+        limit: query.pagination.limit,
+      },
+      analytics: result.analytics,
     };
   }
 }

@@ -13,6 +13,7 @@ import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UserInvitationRepoQuery } from '@domain/interfaces';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -306,6 +307,36 @@ const guestInvitationApiResponseSchema = Type.Object({
     page: Type.Integer({ minimum: 1 }),
     limit: Type.Integer({ minimum: 1 }),
   }),
+  analytics: Type.Object({
+    totalInvitations: Type.Integer({ minimum: 0 }),
+    pending: Type.Integer({ minimum: 0 }),
+    accepted: Type.Integer({ minimum: 0 }),
+    expired: Type.Integer({ minimum: 0 }),
+  }),
+});
+
+const userInvitationApiQuerySchema = Type.Object({
+  // Pagination
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+
+  // Sorting
+  sortBy: Type.Optional(
+    Type.Union([Type.Literal('expiresAt'), Type.Literal('createdAt'), Type.Literal('lastUsedAt')]),
+  ),
+  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
+
+  // Filters
+  status: Type.Optional(
+    Type.Array(
+      Type.Union([Type.Literal('pending'), Type.Literal('revoked'), Type.Literal('expired')]),
+    ),
+  ),
+  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+
+  // Search
+  search: Type.Optional(Type.String({ minLength: 1 })),
 });
 
 //*****************************Routes start from here************ */
@@ -661,6 +692,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
+  // Get invitation links for guest users with filtering, sorting, and pagination. Analytics also included.
   fastify.get<{
     Querystring: Static<typeof guestInvitationApiQuerySchema>;
   }>(
@@ -727,6 +759,66 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const transformedResult = transformGuestInvitationListToDTO(result);
 
       return reply.status(200).send(transformedResult);
+    },
+  );
+
+  // Get list of links and associated details for normal user invitations
+  fastify.get<{ Querystring: Static<typeof userInvitationApiQuerySchema> }>(
+    '/invitations',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Get the list of user invitations for the tenant(Intterra users)',
+        description:
+          'Retrieve a list of user invitations accross all the tenants. The response includes details about each invitation, such as its purpose, target audience, expiration date, and associated roles and groups.',
+        querystring: userInvitationApiQuerySchema,
+        response: {
+          // 200: userInvitationApiResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+    },
+    async (req, reply) => {
+      const userPayload = getAuthenticatedUser(req);
+      const { tenantId } = userPayload;
+      const queryParams = req.query;
+
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: ['purpose', 'createdAt', 'lastUsedAt'],
+        allowedFilterFields: ['status', 'roleIds', 'groupIds'],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
+
+      const processedQuery = queryBuilder
+        .addRequiredField('tenantId', tenantId.attributes.value)
+        .build(queryParams);
+
+      const serviceQuery: UserInvitationRepoQuery = {
+        tenantId: tenantId.attributes.value,
+        pagination: {
+          ...processedQuery.pagination,
+          offset: (processedQuery.pagination.page - 1) * processedQuery.pagination.limit,
+        },
+        filters: processedQuery.filters,
+        ...(queryParams.search != null && { search: queryParams.search }),
+      };
+
+      if (processedQuery.sort) {
+        serviceQuery.sort = {
+          field: processedQuery.sort.field as 'expiresAt' | 'createdAt' | 'lastUsedAt',
+          direction: processedQuery.sort.direction,
+        };
+      }
+
+      const result = await invitationService.getUserInvitations(serviceQuery);
+
+      // const transformedResult = transformUserInvitationListToDTO(result);
+
+      return reply.status(200).send(result);
     },
   );
 };
