@@ -89,13 +89,13 @@ jobs:
           echo "tag=$TAG" >> $GITHUB_OUTPUT
 
       - name: Build & Push Docker image
+        # docker build -f ./services/public-users/Dockerfile.public-users-migrations -t publicfeacrdev01.azurecr.io/public-users-migrations:latest ./services/public-users/
+        # docker push publicfeacrdev01.azurecr.io/public-users-migrations:latest
         run: |
           IMAGE=${{ secrets.ACR_NAME_PUBLIC }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
           docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} -t $IMAGE ./services/${{ env.SERVICE_NAME }}/
           docker push $IMAGE
-
-      # docker build -f ./services/public-users/Dockerfile.public-users-migrations -t publicfeacrdev01.azurecr.io/public-users-migrations:latest ./services/public-users/
-      # docker push publicfeacrdev01.azurecr.io/public-users-migrations:latest
+          
 
   update-deploy-and-aks:
     name: Update DEV Deployment YAML & Deploy to AKS

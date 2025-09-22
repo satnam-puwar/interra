@@ -87,13 +87,13 @@ jobs:
           echo "tag=$TAG" >> $GITHUB_OUTPUT
 
       - name: Build & Push Docker image
+        # docker build -f ./services/identity-svc/Dockerfile.identity-migrations -t identitysvcdev.azurecr.io/identity-migrations:latest ./services/identity-svc/
+        # docker push identitysvcdev.azurecr.io/identity-migrations:latest
         run: |
           IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
-          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} --build-arg -t $IMAGE ./services/${{ env.SERVICE_NAME }}/
+          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} -t $IMAGE ./services/${{ env.SERVICE_NAME }}/
           docker push $IMAGE
 
-      # docker build -f ./services/identity-svc/Dockerfile.identity-migrations -t identitysvcdev.azurecr.io/identity-migrations:latest ./services/identity-svc/
-      # docker push identitysvcdev.azurecr.io/identity-migrations:latest
 
   update-deploy-and-aks:
     name: Update DEV Deployment YAML & Deploy to AKS
