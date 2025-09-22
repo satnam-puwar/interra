@@ -574,6 +574,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       schema: {
         tags: ['Users'],
+        summary: 'Create user invitations',
+        description:
+          'Create an invitation link that can be shared with users to join the tenant. The invitation link can be configured with specific roles and groups, and it expires after a set duration.',
         body: createInvitationSchema,
         response: {
           201: invitationResponseSchema,
@@ -618,6 +621,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/invitations/guests',
     {
       schema: {
+        tags: ['Users'],
+        summary: 'Create guest user invitations',
+        description:
+          'Create invitation links for multiple guest users by providing their email addresses. Each invitation link allows the recipient to register as a guest user within the tenant.',
         body: createGuestInvitationSchema,
         response: {
           201: guestInvitationResponseSchema,
@@ -660,6 +667,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/invitations/guests',
     {
       schema: {
+        tags: ['Users'],
+        summary: 'Get the list of guest user invitations for the tenant',
+        description:
+          "Retrieve a paginated list of guest user invitations associated with the authenticated user's tenant. Supports filtering, sorting, and searching.",
         querystring: guestInvitationApiQuerySchema,
         response: {
           200: guestInvitationApiResponseSchema,
