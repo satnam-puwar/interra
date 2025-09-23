@@ -7,6 +7,7 @@ import {
   UniqueConstraintViolationError,
   BadValueError,
   UnprocessableEntityError,
+  IncorrectCurrentPasswordError,
 } from '@intterra/errors';
 
 interface ErrorResponse {
@@ -50,6 +51,14 @@ function mapErrorToResponse(error: Error): ErrorResponse {
       statusCode: 409,
       error: 'Conflict',
       message: error.message || 'Resource already exists',
+    };
+  }
+
+  if (error instanceof IncorrectCurrentPasswordError) {
+    return {
+      statusCode: 409,
+      error: 'Conflict',
+      message: error.message || 'Incorrect current password',
     };
   }
 
