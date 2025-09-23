@@ -313,6 +313,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         loginId,
         currentPassword,
         password: newPassword,
+        applicationId: this.config.clientId,
       }),
     });
     const result = await response.json().catch(() => ({}));
