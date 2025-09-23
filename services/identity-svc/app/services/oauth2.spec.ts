@@ -10,6 +10,7 @@ import type {
   AuthUserData,
   Oauth2CreatePayload,
   Oauth2CreateResponseData,
+  ForgetPasswordPayload,
 } from '@domain/interfaces';
 import { User, type UserAttributes } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -52,6 +53,7 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
   };
@@ -631,6 +633,25 @@ describe('ExternalAuthUserService', () => {
         expect(result.authUrl).toBe(mockResponse.authUrl);
         expect(oauth2Repo.getAuthUrl).toHaveBeenLastCalledWith(state);
       }
+    });
+  });
+
+  describe('sendForgotPasswordLink', () => {
+    it('delegates to repository and resolves void', async () => {
+      const payload: ForgetPasswordPayload = { email: 'user@example.com' };
+
+      oauth2Repo.sendForgotPasswordUrl.mockResolvedValue();
+
+      await expect(service.sendForgotPasswordLink(payload)).resolves.toBeUndefined();
+      expect(oauth2Repo.sendForgotPasswordUrl).toHaveBeenCalledWith(payload);
+    });
+
+    it('propagates errors from repository', async () => {
+      const payload: ForgetPasswordPayload = { email: 'err@example.com' };
+      const error = new Error('send failed');
+      oauth2Repo.sendForgotPasswordUrl.mockRejectedValue(error);
+
+      await expect(service.sendForgotPasswordLink(payload)).rejects.toThrow(error);
     });
   });
 
