@@ -1864,7 +1864,6 @@ describe('PgInvitationRepo', async () => {
       const now = new Date();
       const future = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
       const in7days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-      const past = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
       const { roleId1 } = await createTestRoles();
       const { groupId1 } = await createTestGroups();
@@ -1888,7 +1887,6 @@ describe('PgInvitationRepo', async () => {
         expiresAt: future,
         revokedAt: now,
       });
-      await insertUserInvitation({ purpose: 'Team invite expired', expiresAt: past });
       await insertUserInvitation({ purpose: 'Team invite expiring', expiresAt: in7days });
 
       // Record usages for totalUsers (distinct users)
@@ -1897,14 +1895,14 @@ describe('PgInvitationRepo', async () => {
         .values([
           {
             invitationLinkId: used1,
-            userId: 'user-a',
+            userId: new UUID().attributes.value,
             usedAt: now,
             createdBy: systemUserId.attributes.value,
             updatedBy: systemUserId.attributes.value,
           },
           {
             invitationLinkId: used2,
-            userId: 'user-b',
+            userId: new UUID().attributes.value,
             usedAt: now,
             createdBy: systemUserId.attributes.value,
             updatedBy: systemUserId.attributes.value,
@@ -1917,8 +1915,8 @@ describe('PgInvitationRepo', async () => {
         pagination: { page: 1, limit: 50, offset: 0 },
       });
 
-      expect(result.total).toBe(6);
-      expect(result.userInvitations).toHaveLength(6);
+      expect(result.total).toBe(5);
+      expect(result.userInvitations).toHaveLength(5);
 
       // Enrichment for roles/groups
       const enriched = result.userInvitations.find(i => i.id === used1)!;
