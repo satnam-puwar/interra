@@ -23,11 +23,6 @@ export class NotificationService implements INotificationService {
       uri: `user/notification-preferences/${userId.attributes.value}`,
     });
 
-    const userData = await this.userRepository.getById(userId);
-    if (!userData) {
-      return null;
-    }
-
     const categoryPrefs =
       await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
     const globalPrefs = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
@@ -48,10 +43,6 @@ export class NotificationService implements INotificationService {
         smsOverride: pref.smsOverride ?? null,
         inAppOverride: pref.inAppOverride ?? null,
       })),
-      userData: {
-        primaryEmail: userData.attributes.email,
-        primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
-      },
     };
   }
 
@@ -114,10 +105,6 @@ export class NotificationService implements INotificationService {
             smsOverride: pref?.smsOverride ?? null,
             inAppOverride: pref?.inAppOverride ?? null,
           })),
-          userData: {
-            primaryEmail: userData.attributes.email ?? null,
-            primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
-          },
         };
       }
 

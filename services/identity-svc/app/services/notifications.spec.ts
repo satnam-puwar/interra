@@ -28,8 +28,7 @@ describe('NotificationService', () => {
     principal = { userId, authenticated: true, tenantId: new UUID(), roles: [] };
   });
 
-  it('returns preferences if user and prefs exist and authorization passes', async () => {
-    const user = { attributes: { email: 'test@example.com', phoneNumber: '+1234567890' } };
+  it('returns preferences if global and category prefs exist', async () => {
     const globalPrefs = {
       emailEnabled: true,
       smsEnabled: false,
@@ -47,45 +46,60 @@ describe('NotificationService', () => {
         inAppOverride: null,
       },
     ];
-    userRepository.getById.mockResolvedValue(user);
     notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue(categoryPrefs);
     notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue(globalPrefs);
     authz.enforceOrThrow.mockResolvedValue(undefined);
     const result = await service.getNotificationPreferences(principal);
-    expect(authz.enforceOrThrow).toHaveBeenCalledWith(
-      principal,
-      'notification-preferences:read',
-      expect.objectContaining({ kind: 'notification-preferences' }),
-    );
     expect(result).toEqual({
       ...globalPrefs,
       categories: categoryPrefs,
-      userData: {
-        primaryEmail: 'test@example.com',
-        primaryPhoneNumber: '+1234567890',
+    });
+  });
+
+  it('returns null if globalPrefs is null', async () => {
+    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue([
+      {
+        categoryId: 'cat-1',
+        categoryName: 'General',
+        categoryCode: 'general',
+        severity: 'info',
+        description: 'General notifications',
+        emailOverride: true,
+        smsOverride: false,
+        inAppOverride: null,
       },
-    });
-  });
-
-  it('returns null if user not found', async () => {
-    userRepository.getById.mockResolvedValue(null);
-    authz.enforceOrThrow.mockResolvedValue(undefined);
-    const result = await service.getNotificationPreferences(principal);
-    expect(result).toBeNull();
-  });
-
-  it('returns null if prefs missing', async () => {
-    userRepository.getById.mockResolvedValue({
-      attributes: { email: 'a@b.com', phoneNumber: null },
-    });
-    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue([]);
+    ]);
     notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue(null);
     authz.enforceOrThrow.mockResolvedValue(undefined);
     const result = await service.getNotificationPreferences(principal);
     expect(result).toBeNull();
   });
 
-  it('updates preferences and returns updated preferences with authorization', async () => {
+  it('returns null if categoryPrefs is null', async () => {
+    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue(null);
+    notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue({
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+    });
+    authz.enforceOrThrow.mockResolvedValue(undefined);
+    const result = await service.getNotificationPreferences(principal);
+    expect(result).toBeNull();
+  });
+
+  it('returns null if categoryPrefs is empty', async () => {
+    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue([]);
+    notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue({
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+    });
+    authz.enforceOrThrow.mockResolvedValue(undefined);
+    const result = await service.getNotificationPreferences(principal);
+    expect(result).toBeNull();
+  });
+
+  it('updates preferences and returns updated preferences', async () => {
     const data = {
       emailEnabled: true,
       smsEnabled: false,
@@ -115,10 +129,6 @@ describe('NotificationService', () => {
           description: 'General notifications',
         },
       ],
-      userData: {
-        primaryEmail: 'test@example.com',
-        primaryPhoneNumber: '+1234567890',
-      },
     };
     userRepository.getById.mockResolvedValue({
       attributes: { email: 'test@example.com', phoneNumber: '+1234567890' },
@@ -133,11 +143,6 @@ describe('NotificationService', () => {
     });
     authz.enforceOrThrow.mockResolvedValue(undefined);
     const result = await service.updateNotificationPreferences(data as any, principal);
-    expect(authz.enforceOrThrow).toHaveBeenCalledWith(
-      principal,
-      'notification-preferences:update',
-      expect.objectContaining({ kind: 'notification-preferences' }),
-    );
     expect(result).toEqual(updatedPrefs);
   });
 

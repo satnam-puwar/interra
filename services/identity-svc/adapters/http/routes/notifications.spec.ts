@@ -99,10 +99,6 @@ describe('notification routes', () => {
           inAppOverride: null,
         },
       ],
-      userData: {
-        primaryEmail: 'test@example.com',
-        primaryPhoneNumber: '+1234567890',
-      },
     };
     notificationService.getNotificationPreferences.mockResolvedValue(mockPrefs);
     const token = generateAuthToken(userPayload.userId);
@@ -112,28 +108,19 @@ describe('notification routes', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(200);
-    // Ensure the response matches the NotificationService contract
-    expect(JSON.parse(res.body)).toEqual({
-      emailEnabled: true,
-      smsEnabled: false,
-      inAppEnabled: true,
-      categories: [
-        {
-          categoryId: validUuid,
-          categoryName: 'General',
-          categoryCode: 'general',
-          severity: 'info',
-          description: 'General notifications',
-          emailOverride: true,
-          smsOverride: false,
-          inAppOverride: null,
-        },
-      ],
-      userData: {
-        primaryEmail: 'test@example.com',
-        primaryPhoneNumber: '+1234567890',
-      },
+    expect(JSON.parse(res.body)).toEqual(mockPrefs);
+  });
+
+  it('GET /notification-preferences returns 404 if not found', async () => {
+    notificationService.getNotificationPreferences.mockResolvedValue(null);
+    const token = generateAuthToken(userPayload.userId);
+    const res = await fastify.inject({
+      method: 'GET',
+      url: '/notification-preferences',
+      headers: { authorization: `Bearer ${token}` },
     });
+    expect(res.statusCode).toBe(404);
+    expect(JSON.parse(res.body).message).toMatch(/not found/i);
   });
 
   it('PUT /notification-preferences/update updates preferences', async () => {
@@ -167,10 +154,6 @@ describe('notification routes', () => {
           inAppOverride: null,
         },
       ],
-      userData: {
-        primaryEmail: 'test@example.com',
-        primaryPhoneNumber: '+1234567890',
-      },
     };
     notificationService.updateNotificationPreferences.mockResolvedValue(mockResponse);
     const token = generateAuthToken(userPayload.userId);
@@ -181,27 +164,33 @@ describe('notification routes', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(200);
-    // Ensure the response matches the NotificationService contract
-    expect(JSON.parse(res.body)).toEqual({
+    expect(JSON.parse(res.body)).toEqual(mockResponse);
+  });
+
+  it('PUT /notification-preferences/update returns 400 if update fails', async () => {
+    notificationService.updateNotificationPreferences.mockResolvedValue(null);
+    const validUuid = userPayload.userId.attributes.value;
+    const mockRequest = {
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
       categories: [
         {
           categoryId: validUuid,
-          categoryName: 'General',
-          categoryCode: 'general',
-          severity: 'info',
-          description: 'General notifications',
           emailOverride: true,
           smsOverride: false,
           inAppOverride: null,
         },
       ],
-      userData: {
-        primaryEmail: 'test@example.com',
-        primaryPhoneNumber: '+1234567890',
-      },
+    };
+    const token = generateAuthToken(userPayload.userId);
+    const res = await fastify.inject({
+      method: 'PUT',
+      url: '/notification-preferences/update',
+      payload: mockRequest,
+      headers: { authorization: `Bearer ${token}` },
     });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).message).toMatch(/failed to update/i);
   });
 });

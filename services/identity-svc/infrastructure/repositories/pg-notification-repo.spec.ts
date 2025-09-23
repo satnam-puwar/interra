@@ -54,7 +54,7 @@ describe('PgNotificationRepo', () => {
     ]);
   });
 
-  it('returns null if no category prefs', async () => {
+  it('returns empty array if no category prefs', async () => {
     client.execute.mockResolvedValue([]);
     const result = await repo.getUserNotificationCategoryPrefs(userId);
     expect(result).toEqual([]);
@@ -127,14 +127,8 @@ describe('PgNotificationRepo', () => {
     client.executeTakeFirst.mockResolvedValueOnce(upserted).mockResolvedValueOnce(categoryDetails);
     const result = await repo.saveUserNotificationCategoryPrefs(data as any);
     expect(result).toEqual({
-      categoryId: data.categoryId,
-      emailOverride: data.emailOverride,
-      smsOverride: data.smsOverride,
-      inAppOverride: data.inAppOverride,
-      description: categoryDetails.description,
-      severity: categoryDetails.severity,
-      categoryName: categoryDetails.categoryName,
-      categoryCode: categoryDetails.categoryCode,
+      ...upserted,
+      ...categoryDetails,
     });
   });
 

@@ -36,10 +36,6 @@ const notificationResponseSchema = Type.Object({
       inAppOverride: Type.Union([Type.Boolean(), Type.Null()]),
     }),
   ),
-  userData: Type.Object({
-    primaryEmail: Type.String({ format: 'email' }),
-    primaryPhoneNumber: Type.Union([Type.String(), Type.Null()]),
-  }),
 });
 
 const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -117,7 +113,6 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
       },
     },
     async (request, reply) => {
-      console.log('Request body:', request.body);
       const { principal } = request;
       const requestBody = request.body as NotificationPrefsData;
 
