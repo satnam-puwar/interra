@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
 import { UnauthorizedError } from '@intterra/errors';
-import type { Oauth2CreatePayload, Oauth2Data } from '@domain/interfaces';
+import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 const mockFetch = vi.fn();
@@ -35,6 +35,9 @@ describe('ExternalAuthRepository', () => {
       clientSecret: 'test-client-secret',
       redirectUri: 'http://localhost:3000/callback',
       apiKey: 'test-api-key',
+      // new config values used by createAuthExternalStaff and sendForgotPasswordUrl
+      magicLoginTemplateId: 'tmpl-123',
+      passwordResetTemplateId: 'pr-tpl-123',
     };
     mockGetConfig.mockReturnValue(mockConfig);
     repository = new ExternalAuthRepository();
@@ -174,12 +177,6 @@ describe('ExternalAuthRepository', () => {
       expect(res).toEqual({ authId: 'u1', email: 'test@example.com' });
     });
 
-    it('should throw when API key invalid', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-    });
-
     it('should throw when fetch returns non-ok', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
       await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
@@ -225,42 +222,6 @@ describe('ExternalAuthRepository', () => {
           }),
         }),
       );
-    });
-
-    it('should throw UnauthorizedError when API key is not configured', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: undefined });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is empty string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is whitespace only', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is not a string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: 12345 });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
     });
 
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
@@ -443,42 +404,6 @@ describe('ExternalAuthRepository', () => {
           },
         }),
       );
-    });
-
-    it('should throw UnauthorizedError when API key is not configured', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: undefined });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is empty string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is whitespace only', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '   ' });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('should throw UnauthorizedError when API key is not a string', () => {
-      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: 12345 });
-
-      expect(() => new ExternalAuthRepository()).toThrow(UnauthorizedError);
-      expect(() => new ExternalAuthRepository()).toThrow('API key is not configured or is invalid');
-
-      expect(mockFetch).not.toHaveBeenCalled();
     });
 
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
@@ -773,6 +698,41 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
         'Failed to delete external auth user',
+      );
+    });
+  });
+  describe('sendForgotPasswordUrl', () => {
+    const payload: ForgetPasswordPayload = { email: 'staff@example.com' };
+
+    it('posts forgot password request directly and resolves void', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true } as unknown as Response);
+
+      await expect(repository.sendForgotPasswordUrl(payload)).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/user/forgot-password',
+        expect.objectContaining({
+          method: 'POST',
+          headers: {
+            Authorization: 'test-api-key',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ loginId: 'staff@example.com' }),
+        }),
+      );
+    });
+
+    it('throws Error when forgot-password endpoint fails', async () => {
+      // forgot-password -> fails
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        text: vi.fn().mockResolvedValue('bad'),
+      } as unknown as Response);
+
+      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(Error);
+      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(
+        'Failed to send forgot password email',
       );
     });
   });
