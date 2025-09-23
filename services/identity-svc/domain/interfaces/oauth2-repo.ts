@@ -1,4 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { ForgetPasswordPayload } from './oauth2-service';
 
 export interface AuthUser {
   authId: string;
@@ -59,6 +60,7 @@ export interface IOauth2Repository {
   updateAuthExternalUserEmail(authId: UUID, email: string): Promise<void>;
   deleteAuthExternalUser(authId: UUID): Promise<void>;
   createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
+  sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
   verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(loginId: string, currentPassword: string, newPassword: string): Promise<void>;
 }
