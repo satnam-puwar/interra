@@ -28,7 +28,8 @@ export class NotificationService implements INotificationService {
       return null;
     }
 
-    const categoryPrefs = await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
+    const categoryPrefs =
+      await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
     const globalPrefs = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
 
     if (globalPrefs == null || categoryPrefs == null || categoryPrefs.length === 0) {
