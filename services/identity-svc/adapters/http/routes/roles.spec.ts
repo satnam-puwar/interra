@@ -94,6 +94,7 @@ describe('role routes', () => {
       userMfaService: {} as any,
       staffService: {} as any,
       invitationService: {} as any,
+      termsAndConditionsService: {} as any,
       notificationService: {} as any,
     };
 

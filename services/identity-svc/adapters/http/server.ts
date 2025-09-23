@@ -14,6 +14,7 @@ import oauth2Routes from './routes/oauth2';
 import roleRoutes from './routes/roles';
 import staffRoutes from './routes/staff';
 import intterraTenantRoutes from './routes/tenants';
+import termsAndConditionsRoutes from './routes/terms-and-conditions';
 import userRoutes from './routes/users';
 import userMfaRoutes from './routes/user-mfa';
 import notificationRoutes from './routes/notifications';
@@ -109,6 +110,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(staffRoutes, { prefix: '/staff' });
   fastify.register(roleRoutes, { prefix: '/roles' });
   fastify.register(moduleRoutes, { prefix: '/modules' });
+  fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
+
   fastify.register(userMfaRoutes, { prefix: '/users' });
   fastify.register(notificationRoutes, { prefix: '/users/me' });
   // Ensure the server is fully ready before returning

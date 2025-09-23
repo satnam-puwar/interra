@@ -104,13 +104,14 @@ function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
 type RawPayload = unknown;
 
 const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions<RawPayload>> = async (fastify, opts) => {
-  const jwtSecret: string | undefined = opts?.jwtSecret ?? process.env['JWT-SECRET'];
+  const jwtSecret: string | undefined =
+    opts?.jwtSecret ?? process.env.JWT_SECRET ?? process.env['JWT-SECRET'];
   if (jwtSecret === undefined || jwtSecret === '') {
     // Log error and stop registration
     fastify.log.error(
-      'JWT-SECRET must be set in environment variables or provided as plugin option',
+      'JWT_SECRET must be set in environment variables or provided as plugin option',
     );
-    throw new ConfigurationError('JWT-SECRET must be set');
+    throw new ConfigurationError('JWT_SECRET must be set');
   }
 
   const {
