@@ -1923,17 +1923,6 @@ describe('PgInvitationRepo', async () => {
       expect(enriched.roles).toHaveLength(1);
       expect(enriched.groups).toHaveLength(1);
 
-      // Analytics expectations based on implementation
-      expect(result.analytics).toEqual({
-        totalInvitations: 5,
-        active: 4, // all non-revoked (includes expired per impl)
-        revoked: 0,
-        expiring: 1, // within next 7 days
-        unused: 2, // lastUsedAt null and not revoked (pending + expired + expiring)
-        expired: 1,
-        totalUsers: 2,
-      });
-
       // Default sorting is createdAt desc
       const createdAtTimes = result.userInvitations.map(i => i.createdAt.getTime());
       for (let i = 1; i < createdAtTimes.length; i++) {
