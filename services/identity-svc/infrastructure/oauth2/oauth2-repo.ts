@@ -7,6 +7,7 @@ import type {
   ExchangeCodeResponse,
   Oauth2CreatePayload,
   Oauth2CreateResponse,
+  ForgetPasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
@@ -17,9 +18,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   constructor() {
     this.config = getExternalauthConfig();
-    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
-    }
   }
 
   async getAuthUrl(state: string): Promise<AuthUrlResponse> {
@@ -274,6 +272,28 @@ export class ExternalAuthRepository implements IOauth2Repository {
     } catch (err) {
       console.error('FusionAuth error:', err);
       throw new UnauthorizedError('Failed to create or send magic link to user');
+    }
+  }
+
+  async sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void> {
+    try {
+      const emailRes = await fetch(`${this.config.baseUrl}/api/user/forgot-password`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.apiKey as string,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ loginId: payload.email }),
+      });
+
+      if (!emailRes.ok) {
+        const errText = await emailRes.text();
+        throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
+      }
+      return Promise.resolve();
+    } catch (err) {
+      console.error('FusionAuth forgot password error:', err);
+      throw new Error('Failed to send forgot password email');
     }
   }
 

@@ -7,6 +7,7 @@ export interface ExternalauthConfig {
   redirectUri?: string;
   apiKey?: string;
   magicLoginTemplateId?: string | null;
+  passwordResetTemplateId?: string | null;
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {
@@ -28,6 +29,7 @@ export function getExternalauthConfig(): ExternalauthConfig {
     redirectUri: process.env['EXTERNALAUTH-REDIRECT-URI'],
     apiKey: process.env['EXTERNALAUTH-API-KEY'],
     magicLoginTemplateId: process.env['MAGIC-LOGIN-TEMPLATE-ID'] ?? null,
+    passwordResetTemplateId: process.env['PASSWORD-RESET-TEMPLATE-ID'] ?? null,
   };
 
   return externalauthConfig;
