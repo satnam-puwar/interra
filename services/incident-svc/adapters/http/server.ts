@@ -23,7 +23,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     openapi: {
       openapi: '3.1.0',
       info: {
-        title: 'Horizon Core API',
+        title: 'Horizon Incident API',
         version: '1.0.0',
       },
       components: {
