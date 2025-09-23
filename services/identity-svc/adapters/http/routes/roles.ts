@@ -101,7 +101,9 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const { id } = request.params;
       const { include } = request.query; // include?: 'permissions'
-      const result = await roleService.getRoleById(tenantId, new UUID(id), principal);
+      const result = await roleService.getRoleById(tenantId, new UUID(id), principal, {
+        includePermissions: Boolean(include?.includes('permissions')),
+      });
       if (result === null) {
         throw new NotFoundError(`Role with id ${id} not found`);
       }

@@ -17,10 +17,25 @@ function mockRoleRepo(): IRoleRepository {
 describe('RoleService', () => {
   let repo: IRoleRepository;
   let service: RoleService;
+  let permissionService: { getPermissionsByRoleId: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     repo = mockRoleRepo();
-    service = new RoleService(repo);
+    permissionService = {
+      getPermissionsByRoleId: vi.fn().mockResolvedValue([
+        {
+          id: 'perm-1',
+          name: 'Permission 1',
+          description: 'desc',
+          isActive: true,
+          createdAt: new Date('2025-09-23T09:21:35.292Z'),
+          updatedAt: new Date('2025-09-23T09:21:35.292Z'),
+          createdBy: 'user-1',
+          updatedBy: 'user-1',
+        },
+      ]),
+    };
+    service = new RoleService(repo, permissionService as any);
   });
 
   it('returns roles for tenant', async () => {
@@ -59,24 +74,26 @@ describe('RoleService', () => {
         new UUID(),
         new UUID(),
       );
-      const permissions = [
+      (repo.getRoleById as any).mockResolvedValue({ role: roleEntity });
+      const result = await service.getRoleById(tenant1Id, roleId, principal, {
+        includePermissions: true,
+      });
+      expect(result).not.toBeNull();
+      expect(result?.role.attributes.name).toBe('Manager');
+      expect(result?.permissions).toEqual([
         {
           id: 'perm-1',
           name: 'Permission 1',
           description: 'desc',
           isActive: true,
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          createdAt: new Date('2025-09-23T09:21:35.292Z'),
+          updatedAt: new Date('2025-09-23T09:21:35.292Z'),
           createdBy: 'user-1',
           updatedBy: 'user-1',
         },
-      ];
-      (repo.getRoleById as any).mockResolvedValue({ role: roleEntity, permissions });
-      const result = await service.getRoleById(tenant1Id, roleId, principal);
-      expect(result).not.toBeNull();
-      expect(result?.role.attributes.name).toBe('Manager');
-      expect(result?.permissions).toEqual(permissions);
-      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID), undefined);
+      ]);
+      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID));
+      expect(permissionService.getPermissionsByRoleId).toHaveBeenCalledWith(roleId);
     });
     it('returns null when role not found', async () => {
       const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
@@ -90,7 +107,7 @@ describe('RoleService', () => {
       (repo.getRoleById as any).mockResolvedValue(null);
       const result = await service.getRoleById(tenant1Id, roleId, principal);
       expect(result).toBeNull();
-      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID), undefined);
+      expect(repo.getRoleById).toHaveBeenCalledWith(expect.any(UUID), expect.any(UUID));
     });
   });
 });

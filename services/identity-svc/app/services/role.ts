@@ -3,11 +3,14 @@ import type { IRoleRepository, PermissionAttributes } from '@domain/interfaces/r
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
 import type { Principal } from '@intterra/authz';
+import type { IPermissionService } from './permission';
 
 export class RoleService implements IRoleService {
   private readonly _roleRepo: IRoleRepository;
-  constructor(roleRepo: IRoleRepository) {
+  private readonly _permissionService: IPermissionService;
+  constructor(roleRepo: IRoleRepository, permissionService: IPermissionService) {
     this._roleRepo = roleRepo;
+    this._permissionService = permissionService;
   }
 
   async getRolesByTenantId(tenantId: string): Promise<Role[]> {
@@ -20,6 +23,12 @@ export class RoleService implements IRoleService {
     _principal: Principal,
     opts?: { includePermissions?: boolean },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
-    return this._roleRepo.getRoleById(tenantId, roleId, opts);
+    const roleResult = await this._roleRepo.getRoleById(tenantId, roleId);
+    if (!roleResult) return null;
+    let permissions: PermissionAttributes[] = [];
+    if (opts && opts.includePermissions === true) {
+      permissions = await this._permissionService.getPermissionsByRoleId(roleId);
+    }
+    return { role: roleResult.role, permissions };
   }
 }

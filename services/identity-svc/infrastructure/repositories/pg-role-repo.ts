@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import type { IRoleRepository, PermissionAttributes } from '@domain/interfaces/role-repo';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { Role } from '@domain/entities/role';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -114,11 +114,7 @@ export class PgRoleRepo implements IRoleRepository {
     return roles.map(reconstructRole);
   }
 
-  async getRoleById(
-    tenantId: UUID,
-    roleId: UUID,
-    opts?: { includePermissions?: boolean },
-  ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
+  async getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null> {
     const role = await this._client
       .selectFrom('identity.roles')
       .innerJoin(
@@ -144,33 +140,8 @@ export class PgRoleRepo implements IRoleRepository {
       .executeTakeFirst();
 
     if (!role) return null;
-    let permissions: PermissionAttributes[] = [];
-    if (opts === undefined || opts.includePermissions === true) {
-      permissions = await this._client
-        .selectFrom('identity.role_permissions')
-        .innerJoin(
-          'identity.permissions',
-          'identity.role_permissions.permissionId',
-          'identity.permissions.id',
-        )
-        .select([
-          'identity.permissions.id',
-          'identity.permissions.name',
-          'identity.permissions.description',
-          'identity.permissions.isActive',
-          'identity.permissions.createdAt',
-          'identity.permissions.updatedAt',
-          'identity.permissions.createdBy',
-          'identity.permissions.updatedBy',
-        ])
-        .where('identity.role_permissions.roleId', '=', roleId.attributes.value)
-        .where('identity.role_permissions.isActive', '=', true)
-        .where('identity.permissions.isActive', '=', true)
-        .execute();
-    }
     return {
       role: reconstructRole(role),
-      permissions,
     };
   }
 }
