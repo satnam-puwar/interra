@@ -13,7 +13,7 @@ export interface UpsertTermsPayload {
   locale: string;
   title: string;
   bodyHtml: string;
-  effectiveAt: Date | string;
+  effectiveAt: Date;
   isActive?: boolean;
   actorId: UUID; // user performing the change
 }

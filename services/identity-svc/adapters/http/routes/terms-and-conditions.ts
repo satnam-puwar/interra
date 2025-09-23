@@ -92,7 +92,7 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
         locale: body.locale,
         title: body.title,
         bodyHtml: body.bodyHtml,
-        effectiveAt: body.effectiveAt,
+        effectiveAt: new Date(body.effectiveAt),
         tenantId: new UUID(params.tenantId), // Use tenantId from URL parameter
         actorId: new UUID(authUser.userId.attributes.value),
         ...(body.isActive !== undefined && { isActive: body.isActive }),
