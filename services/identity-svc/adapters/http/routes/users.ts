@@ -784,8 +784,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             {
               action: 'user:read',
               resource: (req: FastifyRequest): Resource => {
-                const { userId } = (req as { params: { userId: string } }).params;
-                return { ...describeResource(req, 'user', SERVICE_NAME), id: userId };
+                return describeResource(req, 'user', SERVICE_NAME);
               },
             },
           ],

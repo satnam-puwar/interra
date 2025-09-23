@@ -161,11 +161,11 @@ export interface UserInvitationsDTO {
     purpose: string | null;
     token: string;
     targetAudience: InvitationTargetAudience;
-    expiresAt: Date;
-    revokedAt: Date | null;
+    expiresAt: string;
+    revokedAt: string | null;
     revokedBy: string | null;
-    lastUsedAt: Date | null;
-    createdAt: Date;
+    lastUsedAt: string | null;
+    createdAt: string;
     roles: {
       id: string;
       name: string;
@@ -251,11 +251,11 @@ export function transformUserInvitationListToDTO(
         id: invitation.id,
         attributes: {
           purpose: invitation.purpose,
-          expiresAt: invitation.expiresAt,
-          revokedAt: invitation.revokedAt ?? null,
+          expiresAt: invitation.expiresAt.toISOString(),
+          revokedAt: invitation.revokedAt?.toISOString() ?? null,
           revokedBy: invitation.revokedBy,
-          lastUsedAt: invitation.lastUsedAt ?? null,
-          createdAt: invitation.createdAt,
+          lastUsedAt: invitation.lastUsedAt?.toISOString() ?? null,
+          createdAt: invitation.createdAt.toISOString(),
           tenantId: invitation.tenantId,
           targetAudience: invitation.targetAudience,
           token: invitation.token,
