@@ -76,24 +76,6 @@ const changePasswordBodySchema = Type.Object({
   confirmNewPassword: Type.String({ minLength: 8 }),
 });
 
-// function validatePasswordPolicy(
-//   newPassword: string,
-//   userIdentifiers: { email: string; username: string },
-// ): void {
-//   const issues: string[] = [];
-//   if (newPassword.length < 8) issues.push('min_length');
-//   if (!/[A-Z]/.test(newPassword)) issues.push('uppercase_required');
-//   if (!/[a-z]/.test(newPassword)) issues.push('lowercase_required');
-//   if (!/[0-9]/.test(newPassword)) issues.push('digit_required');
-//   if (!/[^A-Za-z0-9]/.test(newPassword)) issues.push('symbol_required');
-//   if (newPassword.toLowerCase() === userIdentifiers.email.toLowerCase()) issues.push('not_email');
-//   if (newPassword.toLowerCase() === userIdentifiers.username.toLowerCase())
-//     issues.push('not_username');
-//   if (issues.length > 0) {
-//     throw new BadValueError(`validation_error: ${issues.join(',')}`);
-//   }
-// }
-
 // User list query schemas
 const userListQuerySchema = Type.Object({
   // Pagination
@@ -786,7 +768,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         internalUser.attributes.email,
         currentPassword,
       );
-      if (!currentValid) {
+      if (!Boolean(currentValid)) {
         throw new IncorrectCurrentPasswordError('incorrect_current_password');
       }
 

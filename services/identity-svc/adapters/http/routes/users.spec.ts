@@ -3029,8 +3029,8 @@ describe('user routes', () => {
       expect(response.pagination.total).toBe(0);
     });
   });
-  
-    describe('POST /me/change-password', () => {
+
+  describe('POST /me/change-password', () => {
     it('changes password successfully', async ({
       userPayload,
     }: {
