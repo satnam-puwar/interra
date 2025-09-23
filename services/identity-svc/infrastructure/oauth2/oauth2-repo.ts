@@ -276,4 +276,72 @@ export class ExternalAuthRepository implements IOauth2Repository {
       throw new UnauthorizedError('Failed to create or send magic link to user');
     }
   }
+
+  // Method to verify user password
+  async verifyUserPassword(loginId: string, password: string): Promise<boolean> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const body = {
+        loginId,
+        password,
+        applicationId: this.config.clientId,
+      };
+      const res = await fetch(`${this.config.baseUrl}/api/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: this.config.apiKey!,
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      return Promise.resolve(res.ok);
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        console.error('verifyUserPassword timeout');
+      } else {
+        console.error(e);
+      }
+      return Promise.resolve(false);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  // method to change user password
+  async changeUserPassword(
+    loginId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let response: Response;
+    try {
+      response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
+        body: JSON.stringify({
+          loginId,
+          currentPassword,
+          password: newPassword,
+          applicationId: this.config.clientId,
+        }),
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        throw new Error('Password change failed: timeout');
+      }
+      throw new Error('Password change failed');
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!response.ok) {
+      throw new Error(`Password change failed: ${response.status}`);
+    }
+    return Promise.resolve();
+  }
 }
