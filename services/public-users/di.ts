@@ -60,7 +60,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const db = new Kysely<PublicUsersDB>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env['PG-CONNECTION-STRING'],
+        connectionString: process.env.PG_CONNECTION_STRING,
       }),
     }),
     plugins: [new CamelCasePlugin()],

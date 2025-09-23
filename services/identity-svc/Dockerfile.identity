@@ -7,12 +7,11 @@ WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Optional build-time ARGs for flexibility
-# ARG NODE-ENV=""
+# ARG NODE_ENV=""
 # ARG FEATURE_FLAG=""
 
-ENV NODE-ENV=$NODE-ENV
+ENV NODE_ENV=$NODE_ENV
 ENV FEATURE_FLAG=$FEATURE_FLAG
-
 
 COPY ../../pnpm-workspace.yaml ./
 
@@ -42,24 +41,6 @@ COPY --from=builder /app .
 
 # Set working directory to the service
 WORKDIR /app/services/identity-svc
-
-
-# Set placeholder runtime ENV vars (to be injected by GitHub Actions / AKS)
-ENV NODE-ENV=""
-ENV PORT=""
-ENV PG-CONNECTION-STRING=""
-ENV JWT-SECRET=""
-ENV JWT-EXPIRES-IN=""
-ENV ALLOWED-ORIGINS=""
-ENV EXTERNALAUTH-BASE-URL=""
-ENV EXTERNALAUTH-CLIENT-ID=""
-ENV EXTERNALAUTH-CLIENT-SECRET=""
-ENV EXTERNALAUTH-REDIRECT-URI=""
-ENV EXTERNALAUTH-API-KEY=""
-ENV MAGIC-LOGIN-TEMPLATE-ID=""
-ENV ACS-CONNECTION-STRING=""
-ENV ACS-SMS-SENDER-PHONE=""
-ENV ACS-EMAIL-SENDER=""
 
 # Expose default port
 EXPOSE 3000

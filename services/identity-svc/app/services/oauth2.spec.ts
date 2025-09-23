@@ -82,15 +82,9 @@ describe('ExternalAuthUserService', () => {
   let oauth2Repo: MockedObject<IOauth2Repository>;
   let userRepo: MockedObject<IUserRepository>;
   let service: ExternalAuthUserService;
-  const originalEnv = process.env;
-
   beforeEach(() => {
     vi.clearAllMocks();
-
-    process.env = {
-      ...originalEnv,
-      ['JWT-SECRET']: MOCK_JWT_SECRET,
-    };
+    vi.stubEnv('JWT_SECRET', MOCK_JWT_SECRET);
 
     oauth2Repo = mockOauth2Repo();
     userRepo = mockUserRepo();
@@ -98,39 +92,39 @@ describe('ExternalAuthUserService', () => {
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    vi.unstubAllEnvs();
   });
 
   describe('constructor', () => {
-    it('throws ConfigurationError when JWT-SECRET is not set', () => {
-      delete process.env['JWT-SECRET'];
+    it('throws ConfigurationError when JWT_SECRET is not set', () => {
+      vi.stubEnv('JWT_SECRET', undefined);
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
       }).toThrow(ConfigurationError);
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
-      }).toThrow('JWT-SECRET environment variable is not set');
+      }).toThrow('JWT_SECRET environment variable is not set');
     });
 
-    it('initializes successfully when JWT-SECRET is set', () => {
-      process.env['JWT-SECRET'] = MOCK_JWT_SECRET;
+    it('initializes successfully when JWT_SECRET is set', () => {
+      vi.stubEnv('JWT_SECRET', MOCK_JWT_SECRET);
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
       }).not.toThrow();
     });
 
-    it('accepts empty string JWT-SECRET (since it is not undefined)', () => {
-      process.env['JWT-SECRET'] = '';
+    it('accepts empty string  (since it is not undefined)', () => {
+      vi.stubEnv('JWT_SECRET', '');
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
       }).not.toThrow();
     });
 
-    it('throws ConfigurationError when JWT-SECRET is whitespace only', () => {
-      process.env['JWT-SECRET'] = '   ';
+    it('throws ConfigurationError when JWT_SECRET is whitespace only', () => {
+      vi.stubEnv('JWT_SECRET', '   ');
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
@@ -172,7 +166,9 @@ describe('ExternalAuthUserService', () => {
 
       for (const stateType of testCases) {
         const mockAuthResponse: AuthUrlResponse = {
-          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(stateType)}`,
+          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(
+            stateType,
+          )}`,
         };
 
         oauth2Repo.getAuthUrl.mockResolvedValue(mockAuthResponse);
@@ -645,16 +641,16 @@ describe('ExternalAuthUserService', () => {
       process.env = originalEnv;
     });
 
-    it('handles undefined JWT-SECRET explicitly', () => {
-      process.env['JWT-SECRET'] = undefined as any;
+    it('handles undefined JWT_SECRET explicitly', () => {
+      vi.stubEnv('JWT_SECRET', undefined as any);
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
       }).toThrow(ConfigurationError);
     });
 
-    it('accepts valid JWT-SECRET', () => {
-      process.env['JWT-SECRET'] = 'valid-secret-123';
+    it('accepts valid JWT_SECRET', () => {
+      vi.stubEnv('JWT_SECRET', 'valid-secret-123');
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);

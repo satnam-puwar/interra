@@ -69,12 +69,10 @@ describe('InvitationService', () => {
   let mockRoleRepo: MockedObject<IRoleRepository>;
   let mockGroupRepo: MockedObject<IGroupRepository>;
   let mockInvitationNotifier: MockedObject<InvitationNotifier>;
-  let originalEnvVar: string | undefined;
 
   beforeEach(() => {
     // Store and set required environment variable
-    originalEnvVar = process.env['INVITATION-BASE-URL'];
-    process.env['INVITATION-BASE-URL'] = 'https://test.example.com';
+    vi.stubEnv('INVITATION_BASE_URL', 'https://test.example.com');
     mockInvitationRepo = {
       createInvitation: vi.fn(),
       createGuestInvitation: vi.fn(),
@@ -130,16 +128,12 @@ describe('InvitationService', () => {
 
   afterEach(() => {
     // Restore original environment variable
-    if (originalEnvVar !== undefined) {
-      process.env['INVITATION-BASE-URL'] = originalEnvVar;
-    } else {
-      delete process.env['INVITATION-BASE-URL'];
-    }
+    vi.unstubAllEnvs();
   });
 
   describe('constructor', () => {
-    it('should throw ConfigurationError when INVITATION-BASE-URL is not provided', () => {
-      delete process.env['INVITATION-BASE-URL'];
+    it('should throw ConfigurationError when INVITATION_BASE_URL is not provided', () => {
+      vi.stubEnv('INVITATION_BASE_URL', undefined);
 
       expect(() => {
         new InvitationService(
@@ -151,8 +145,8 @@ describe('InvitationService', () => {
       }).toThrow(ConfigurationError);
     });
 
-    it('should throw ConfigurationError with correct message when INVITATION-BASE-URL is not provided', () => {
-      delete process.env['INVITATION-BASE-URL'];
+    it('should throw ConfigurationError with correct message when INVITATION_BASE_URL is not provided', () => {
+      vi.stubEnv('INVITATION_BASE_URL', undefined);
 
       expect(() => {
         new InvitationService(
@@ -161,7 +155,7 @@ describe('InvitationService', () => {
           mockGroupRepo,
           mockInvitationNotifier,
         );
-      }).toThrow('INVITATION-BASE-URL environment variable is required');
+      }).toThrow('INVITATION_BASE_URL environment variable is required');
     });
   });
 
