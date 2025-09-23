@@ -39,7 +39,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   const db = new Kysely<IncidentDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env['PG_CONNECTION_STRING'],
+        connectionString: process.env.PG_CONNECTION_STRING,
       }),
     }),
     plugins: [
@@ -49,7 +49,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
 
   // Test database connection
   try {
-    await db.selectNoFrom((eb) => eb.val(1).as('test')).executeTakeFirst();
+    await db.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
     console.log('✅ Database connection successful');
   } catch (error) {
     console.error('❌ Database connection failed:', error);

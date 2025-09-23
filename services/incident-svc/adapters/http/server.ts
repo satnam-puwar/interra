@@ -11,7 +11,7 @@ import healthRoutes from './routes/health.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
-  if (process.env['JWT_SECRET'] === undefined || process.env['JWT_SECRET'] === '')
+  if (process.env.JWT_SECRET === undefined || process.env.JWT_SECRET === '')
     throw new ConfigurationError('JWT_SECRET must be set');
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
@@ -43,7 +43,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
   });
 
-  if (process.env['NODE_ENV'] !== 'production') {
+  if (process.env.NODE_ENV !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -70,7 +70,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  const corsOrigins = process.env['ALLOWED_ORIGINS']?.split(',') ?? [];
+  const corsOrigins = process.env.ALLOWED_ORIGINS?.split(',') ?? [];
   if (corsOrigins.length > 0) {
     fastify.log.info(`CORS origins configured: ${corsOrigins.join(', ')}`);
     await fastify.register(import('@fastify/cors'), {
