@@ -28,6 +28,11 @@ const getTermsQuerySchema = Type.Object({
   locale: Type.Optional(Type.String({ default: 'en' })),
 });
 
+// Params schema for tenantId
+const tenantParamsSchema = Type.Object({
+  tenantId: Type.String({ format: 'uuid' }),
+});
+
 function termsAndConditionsRoutes(fastify: FastifyInstance): void {
   const upsertBodySchema = Type.Object({
     id: Type.Optional(Type.String({ format: 'uuid' })),
@@ -50,22 +55,37 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     isActive?: boolean;
   }
 
-  fastify.put<{ Body: UpsertTermsBody }>(
+  fastify.put<{ Params: { tenantId: string }; Body: UpsertTermsBody }>(
     '/',
     {
       schema: {
         description: 'Create or update (upsert) a Terms & Conditions record',
         tags: ['Terms & Conditions'],
+        params: tenantParamsSchema,
         body: upsertBodySchema,
         response: {
           200: termsAndConditionsResponseSchema,
           201: termsAndConditionsResponseSchema,
+          403: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
         },
       },
     },
     async (request, reply) => {
       const authUser = getAuthenticatedUser(request);
-      const { body } = request;
+      const { body, params } = request;
+
+      // Validate that user has access to this tenant
+      if (authUser.tenantId.attributes.value !== params.tenantId) {
+        return reply.status(403).send({
+          statusCode: 403,
+          error: 'Forbidden',
+          message: 'Access denied to this tenant',
+        });
+      }
 
       const payload: UpsertTermsPayload = {
         version: body.version,
@@ -73,7 +93,7 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
         title: body.title,
         bodyHtml: body.bodyHtml,
         effectiveAt: body.effectiveAt,
-        tenantId: authUser.tenantId, // Use tenantId from authenticated user
+        tenantId: new UUID(params.tenantId), // Use tenantId from URL parameter
         actorId: new UUID(authUser.userId.attributes.value),
         ...(body.isActive !== undefined && { isActive: body.isActive }),
         ...(body.id !== undefined &&
@@ -92,16 +112,22 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     locale?: string;
   }
 
-  // GET /terms-and-conditions - Get the latest Terms & Conditions for authenticated user's tenant
-  fastify.get<{ Querystring: GetTermsQuery }>(
+  // GET /tenants/:tenantId/terms-and-conditions - Get the latest Terms & Conditions for specified tenant
+  fastify.get<{ Params: { tenantId: string }; Querystring: GetTermsQuery }>(
     '/',
     {
       schema: {
-        description: "Get the latest Terms & Conditions for the authenticated user's tenant",
+        description: 'Get the latest Terms & Conditions for the specified tenant',
         tags: ['Terms & Conditions'],
+        params: tenantParamsSchema,
         querystring: getTermsQuerySchema,
         response: {
           200: Type.Union([termsAndConditionsResponseSchema, Type.Null()]),
+          403: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
           404: Type.Object({
             statusCode: Type.Number(),
             error: Type.String(),
@@ -116,12 +142,22 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
       },
     },
     async (request, reply) => {
-      const { tenantId } = getAuthenticatedUser(request);
+      const authUser = getAuthenticatedUser(request);
+      const { params } = request;
       const { locale = 'en' } = request.query;
 
-      // Get the latest terms for the user's tenant
+      // Validate that user has access to this tenant
+      if (authUser.tenantId.attributes.value !== params.tenantId) {
+        return reply.status(403).send({
+          statusCode: 403,
+          error: 'Forbidden',
+          message: 'Access denied to this tenant',
+        });
+      }
+
+      // Get the latest terms for the specified tenant
       const terms = await request.diContainer.termsAndConditionsService.getLatestTerms(
-        tenantId,
+        new UUID(params.tenantId),
         locale,
       );
 

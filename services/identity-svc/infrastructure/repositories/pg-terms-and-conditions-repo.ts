@@ -5,20 +5,27 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { randomUUID } from 'node:crypto';
 import type { ITermsAndConditionsRepository } from '@domain/interfaces/terms-and-conditions-repo';
 
-// Helper function for reconstructing entities
+// Helper function for reconstructing entities from joined data
 function reconstructTermsAndConditions(data: {
+  // Main terms data
   id: string;
   tenantId: string;
   version: string;
-  locale: string;
-  title: string;
-  bodyHtml: string;
   effectiveAt: Date;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
   updatedBy: string;
+  // Translation data
+  locale: string;
+  title: string;
+  bodyHtml: string;
+  translationId?: string;
+  translationCreatedAt?: Date;
+  translationUpdatedAt?: Date;
+  translationCreatedBy?: string;
+  translationUpdatedBy?: string;
 }): TermsAndConditions {
   return new TermsAndConditions(
     {
@@ -48,47 +55,78 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
   }
 
   // Domain interface methods
-  async getLatestByTenantId(tenantId: UUID, locale?: string): Promise<TermsAndConditions | null> {
+  async getByTenantId(tenantId: UUID, locale?: string): Promise<TermsAndConditions | null> {
     if (locale != null && locale !== '') {
       return this.getLatestTermsByTenantAndLocale(tenantId, locale);
     }
 
-    // If no locale specified, get the latest for any locale
-    const terms = await this._client
-      .selectFrom('identity.terms_and_conditions')
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isActive', '=', true)
-      .where('isDeleted', '=', false)
-      .where('effectiveAt', '<=', new Date())
-      .orderBy('effectiveAt', 'desc')
-      .orderBy('createdAt', 'desc')
-      .selectAll()
-      .executeTakeFirst();
-
-    return terms ? reconstructTermsAndConditions(terms) : null;
+    // If no locale specified, get the latest for any locale (default to 'en')
+    return this.getLatestTermsByTenantAndLocale(tenantId, 'en');
   }
 
   async getById(id: UUID): Promise<TermsAndConditions | null> {
-    return this.getTermsById(id);
+    // Get the base terms record first
+    const baseTerms = await this._client
+      .selectFrom('identity.terms_and_conditions')
+      .where('id', '=', id.attributes.value)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!baseTerms) {
+      return null;
+    }
+
+    // Get any translation (prioritize 'en' if available)
+    const translation = await this._client
+      .selectFrom('identity.terms_and_conditions_translations')
+      .where('termsAndConditionsId', '=', id.attributes.value)
+      .orderBy('locale', 'asc') // This will put 'en' first if it exists
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!translation) {
+      return null; // No translations available
+    }
+
+    return reconstructTermsAndConditions({
+      id: baseTerms.id,
+      tenantId: baseTerms.tenantId,
+      version: baseTerms.version,
+      effectiveAt: baseTerms.effectiveAt,
+      isActive: baseTerms.isActive,
+      createdAt: baseTerms.createdAt,
+      updatedAt: baseTerms.updatedAt,
+      createdBy: baseTerms.createdBy,
+      updatedBy: baseTerms.updatedBy,
+      locale: translation.locale,
+      title: translation.title,
+      bodyHtml: translation.bodyHtml,
+      translationId: translation.id,
+      translationCreatedAt: translation.createdAt,
+      translationUpdatedAt: translation.updatedAt,
+      translationCreatedBy: translation.createdBy,
+      translationUpdatedBy: translation.updatedBy,
+    });
   }
 
   async save(termsAndConditions: TermsAndConditions): Promise<TermsAndConditions> {
     const id = termsAndConditions.id?.attributes.value ?? randomUUID();
-    const exists = await this._client
+
+    // Check if the base terms record exists
+    const existingBase = await this._client
       .selectFrom('identity.terms_and_conditions')
       .where('id', '=', id)
       .select(['id'])
       .executeTakeFirst();
 
-    if (exists) {
+    // Save or update the base terms record
+    if (existingBase) {
       await this._client
         .updateTable('identity.terms_and_conditions')
         .set({
           tenantId: termsAndConditions.attributes.tenantId,
           version: termsAndConditions.attributes.version,
-          locale: termsAndConditions.attributes.locale,
-          title: termsAndConditions.attributes.title,
-          bodyHtml: termsAndConditions.attributes.bodyHtml,
           effectiveAt: termsAndConditions.attributes.effectiveAt,
           isActive: termsAndConditions.attributes.isActive,
           updatedAt: new Date(),
@@ -103,9 +141,6 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
           id,
           tenantId: termsAndConditions.attributes.tenantId,
           version: termsAndConditions.attributes.version,
-          locale: termsAndConditions.attributes.locale,
-          title: termsAndConditions.attributes.title,
-          bodyHtml: termsAndConditions.attributes.bodyHtml,
           effectiveAt: termsAndConditions.attributes.effectiveAt,
           isActive: termsAndConditions.attributes.isActive,
           createdAt: termsAndConditions.createdAt,
@@ -116,37 +151,88 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
         })
         .execute();
     }
-    const refreshed = await this.getTermsById(new UUID(id));
+
+    // Check if translation exists for this locale
+    const existingTranslation = await this._client
+      .selectFrom('identity.terms_and_conditions_translations')
+      .where('termsAndConditionsId', '=', id)
+      .where('locale', '=', termsAndConditions.attributes.locale)
+      .select(['id'])
+      .executeTakeFirst();
+
+    // Save or update the translation
+    if (existingTranslation) {
+      await this._client
+        .updateTable('identity.terms_and_conditions_translations')
+        .set({
+          title: termsAndConditions.attributes.title,
+          bodyHtml: termsAndConditions.attributes.bodyHtml,
+          updatedAt: new Date(),
+          updatedBy: termsAndConditions.updatedBy.attributes.value,
+        })
+        .where('id', '=', existingTranslation.id)
+        .execute();
+    } else {
+      await this._client
+        .insertInto('identity.terms_and_conditions_translations')
+        .values({
+          id: randomUUID(),
+          termsAndConditionsId: id,
+          locale: termsAndConditions.attributes.locale,
+          title: termsAndConditions.attributes.title,
+          bodyHtml: termsAndConditions.attributes.bodyHtml,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: termsAndConditions.createdBy.attributes.value,
+          updatedBy: termsAndConditions.updatedBy.attributes.value,
+        })
+        .execute();
+    }
+
+    const refreshed = await this.getById(new UUID(id));
     return refreshed!;
   }
 
   // Private infrastructure-specific helper methods
-  private async getTermsById(id: UUID): Promise<TermsAndConditions | null> {
-    const terms = await this._client
-      .selectFrom('identity.terms_and_conditions')
-      .where('id', '=', id.attributes.value)
-      .where('isDeleted', '=', false)
-      .selectAll()
-      .executeTakeFirst();
-
-    return terms ? reconstructTermsAndConditions(terms) : null;
-  }
-
   private async getLatestTermsByTenantAndLocale(
     tenantId: UUID,
     locale: string,
   ): Promise<TermsAndConditions | null> {
-    const terms = await this._client
-      .selectFrom('identity.terms_and_conditions')
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('locale', '=', locale.toLowerCase())
-      .where('isActive', '=', true)
-      .where('isDeleted', '=', false)
-      .where('effectiveAt', '<=', new Date())
-      .orderBy('effectiveAt', 'desc')
-      .selectAll()
+    const result = await this._client
+      .selectFrom('identity.terms_and_conditions as tc')
+      .innerJoin(
+        'identity.terms_and_conditions_translations as tct',
+        'tc.id',
+        'tct.termsAndConditionsId',
+      )
+      .where('tc.tenantId', '=', tenantId.attributes.value)
+      .where('tct.locale', '=', locale.toLowerCase())
+      .where('tc.isActive', '=', true)
+      .where('tc.isDeleted', '=', false)
+      .where('tc.effectiveAt', '<=', new Date())
+      .orderBy('tc.effectiveAt', 'desc')
+      .orderBy('tc.createdAt', 'desc')
+      .select([
+        'tc.id',
+        'tc.tenantId',
+        'tc.version',
+        'tc.effectiveAt',
+        'tc.isActive',
+        'tc.createdAt',
+        'tc.updatedAt',
+        'tc.createdBy',
+        'tc.updatedBy',
+        'tct.locale',
+        'tct.title',
+        'tct.bodyHtml',
+        'tct.id as translationId',
+        'tct.createdAt as translationCreatedAt',
+        'tct.updatedAt as translationUpdatedAt',
+        'tct.createdBy as translationCreatedBy',
+        'tct.updatedBy as translationUpdatedBy',
+      ])
       .executeTakeFirst();
 
-    return terms ? reconstructTermsAndConditions(terms) : null;
+    return result ? reconstructTermsAndConditions(result) : null;
   }
 }

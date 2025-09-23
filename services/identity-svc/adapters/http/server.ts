@@ -109,7 +109,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(staffRoutes, { prefix: '/staff' });
   fastify.register(roleRoutes, { prefix: '/roles' });
   fastify.register(moduleRoutes, { prefix: '/modules' });
-  fastify.register(termsAndConditionsRoutes, { prefix: '/terms-and-conditions' });
+  fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
 
   fastify.register(userMfaRoutes, { prefix: '/user' });
   // Ensure the server is fully ready before returning

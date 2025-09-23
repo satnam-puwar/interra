@@ -5,6 +5,7 @@ import type { ITermsAndConditionsRepository } from '../../domain/interfaces/term
 import type { UpsertTermsPayload } from '../../domain/interfaces/terms-and-conditions-service';
 import { TermsAndConditions } from '../../domain/entities/terms-and-conditions';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 
 describe('TermsAndConditionsService', () => {
   let service: TermsAndConditionsService;
@@ -30,9 +31,8 @@ describe('TermsAndConditionsService', () => {
 
   beforeEach(() => {
     mockRepository = {
-      getLatestByTenantId: vi.fn(),
-      save: vi.fn(),
       getByTenantId: vi.fn(),
+      save: vi.fn(),
       getById: vi.fn(),
       getTenantSettings: vi.fn(),
     } as MockedObject<ITermsAndConditionsRepository>;
@@ -42,12 +42,12 @@ describe('TermsAndConditionsService', () => {
 
   describe('getLatestTerms', () => {
     it('should return the latest terms and conditions for a tenant without specific locale', async () => {
-      mockRepository.getLatestByTenantId.mockResolvedValue(mockTermsAndConditions);
+      mockRepository.getByTenantId.mockResolvedValue(mockTermsAndConditions);
 
       const result = await service.getLatestTerms(mockTenantId);
 
       expect(result).toBe(mockTermsAndConditions);
-      expect(mockRepository.getLatestByTenantId).toHaveBeenCalledWith(mockTenantId, undefined);
+      expect(mockRepository.getByTenantId).toHaveBeenCalledWith(mockTenantId, undefined);
     });
 
     it('should return the latest terms and conditions for a tenant with specific locale', async () => {
@@ -65,21 +65,21 @@ describe('TermsAndConditionsService', () => {
         mockUserId,
       );
 
-      mockRepository.getLatestByTenantId.mockResolvedValue(mockSpanishTerms);
+      mockRepository.getByTenantId.mockResolvedValue(mockSpanishTerms);
 
       const result = await service.getLatestTerms(mockTenantId, 'es');
 
       expect(result).toBe(mockSpanishTerms);
-      expect(mockRepository.getLatestByTenantId).toHaveBeenCalledWith(mockTenantId, 'es');
+      expect(mockRepository.getByTenantId).toHaveBeenCalledWith(mockTenantId, 'es');
     });
 
     it('should return null if no terms and conditions exist for the tenant', async () => {
-      mockRepository.getLatestByTenantId.mockResolvedValue(null);
+      mockRepository.getByTenantId.mockResolvedValue(null);
 
       const result = await service.getLatestTerms(mockTenantId);
 
       expect(result).toBeNull();
-      expect(mockRepository.getLatestByTenantId).toHaveBeenCalledWith(mockTenantId, undefined);
+      expect(mockRepository.getByTenantId).toHaveBeenCalledWith(mockTenantId, undefined);
     });
   });
 
@@ -121,29 +121,16 @@ describe('TermsAndConditionsService', () => {
         );
       });
 
-      it('should create new terms and conditions when ID provided but record does not exist', async () => {
+      it('should throw NotFoundError when ID provided but record does not exist', async () => {
         const payload = { ...basePayload, id: mockTermsId };
         mockRepository.getById.mockResolvedValue(null);
-        mockRepository.save.mockResolvedValue(mockTermsAndConditions);
 
-        const result = await service.upsertTerms(payload);
-
-        expect(result).toBe(mockTermsAndConditions);
-        expect(mockRepository.getById).toHaveBeenCalledWith(mockTermsId);
-        expect(mockRepository.save).toHaveBeenCalledWith(
-          expect.objectContaining({
-            id: mockTermsId,
-            attributes: expect.objectContaining({
-              tenantId: payload.tenantId.attributes.value,
-              version: payload.version,
-              locale: payload.locale,
-              title: payload.title,
-              bodyHtml: payload.bodyHtml,
-              effectiveAt: payload.effectiveAt,
-              isActive: payload.isActive,
-            }),
-          }),
+        await expect(service.upsertTerms(payload)).rejects.toThrow(
+          new NotFoundError(`Terms & Conditions with ID ${mockTermsId.attributes.value} not found`),
         );
+
+        expect(mockRepository.getById).toHaveBeenCalledWith(mockTermsId);
+        expect(mockRepository.save).not.toHaveBeenCalled();
       });
     });
 

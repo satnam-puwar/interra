@@ -158,7 +158,8 @@ function buildFastifyWithTermsService(
     createInvitationLink: vi.fn(),
     createGuestInvitations: vi.fn(),
     getGuestInvitations: vi.fn(),
-  };  const mockUserMfaService: MockedObject<IUserMfaService> = {
+  };
+  const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
     getMfaByUserId: vi.fn(),
   };
@@ -186,7 +187,7 @@ function buildFastifyWithTermsService(
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
   });
-  fastify.register(termsAndConditionsRoutes, { prefix: '/terms-and-conditions' });
+  fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
   return fastify;
 }
 
@@ -235,7 +236,7 @@ describe('Terms and Conditions routes', () => {
       // Act
       const response = await fastify.inject({
         method: 'GET',
-        url: '/terms-and-conditions',
+        url: `/tenants/${tenantId.attributes.value}/terms-and-conditions`,
         headers: {
           authorization: `Bearer ${token}`,
         },
@@ -276,7 +277,7 @@ describe('Terms and Conditions routes', () => {
       // Act
       const response = await fastify.inject({
         method: 'GET',
-        url: '/terms-and-conditions?locale=es',
+        url: `/tenants/${tenantId.attributes.value}/terms-and-conditions?locale=es`,
         headers: {
           authorization: `Bearer ${token}`,
         },
@@ -300,7 +301,7 @@ describe('Terms and Conditions routes', () => {
       // Act
       const response = await fastify.inject({
         method: 'GET',
-        url: '/terms-and-conditions',
+        url: `/tenants/${tenantId.attributes.value}/terms-and-conditions`,
         headers: {
           authorization: `Bearer ${token}`,
         },
@@ -328,7 +329,7 @@ describe('Terms and Conditions routes', () => {
       // Act
       const response = await fastify.inject({
         method: 'GET',
-        url: '/terms-and-conditions',
+        url: `/tenants/${tenantId.attributes.value}/terms-and-conditions`,
         headers: {
           authorization: `Bearer ${token}`,
         },
@@ -358,7 +359,7 @@ describe('Terms and Conditions routes', () => {
       // Act
       const response = await fastify.inject({
         method: 'GET',
-        url: '/terms-and-conditions?locale=',
+        url: `/tenants/${tenantId.attributes.value}/terms-and-conditions?locale=`,
         headers: {
           authorization: `Bearer ${token}`,
         },
@@ -391,7 +392,7 @@ describe('Terms and Conditions routes', () => {
       // Act
       const response = await fastify.inject({
         method: 'GET',
-        url: '/terms-and-conditions',
+        url: `/tenants/${differentTenantId.attributes.value}/terms-and-conditions`,
         headers: {
           authorization: `Bearer ${token}`,
         },
