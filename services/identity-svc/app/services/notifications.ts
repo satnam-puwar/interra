@@ -49,7 +49,7 @@ export class NotificationService implements INotificationService {
         inAppOverride: pref.inAppOverride ?? null,
       })),
       userData: {
-        primaryEmail: userData.attributes.email ?? null,
+        primaryEmail: userData.attributes.email,
         primaryPhoneNumber: userData.attributes.phoneNumber ?? null,
       },
     };
