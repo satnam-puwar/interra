@@ -177,8 +177,6 @@ describe('ExternalAuthRepository', () => {
       expect(res).toEqual({ authId: 'u1', email: 'test@example.com' });
     });
 
-    // API key validation is handled at configuration level; constructor no longer throws here
-
     it('should throw when fetch returns non-ok', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
       await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
@@ -225,8 +223,6 @@ describe('ExternalAuthRepository', () => {
         }),
       );
     });
-
-    // Constructor no longer validates API key; skipping invalid API key constructor tests
 
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
       mockFetch.mockResolvedValue({
@@ -409,8 +405,6 @@ describe('ExternalAuthRepository', () => {
         }),
       );
     });
-
-    // Constructor no longer validates API key; skipping invalid API key constructor tests
 
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
       mockFetch.mockResolvedValue({

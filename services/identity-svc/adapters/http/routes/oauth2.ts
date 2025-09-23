@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { AuthUrlDTO, ExchangeCodeResponseDTO } from '@app/dtos';
 import { allowAnonymous } from '@intterra/http';
+import type { Static } from '@sinclair/typebox';
 
 const exchangeCodeResponseSchema = Type.Object({
   accessToken: Type.String(),
@@ -20,8 +21,6 @@ export const forgotPasswordSchema = Type.Object({
 export const forgotPasswordResponseSchema = Type.Object({
   message: Type.String(),
 });
-
-import type { Static } from '@sinclair/typebox';
 
 export const errorResponseSchemas = {
   400: Type.Object({ error: Type.String() }),
