@@ -1,0 +1,91 @@
+/* v8 ignore start */
+// Import necessary types and services
+
+import type { IncidentDatabase } from '@infrastructure/database/database';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
+import {
+  buildEnforcer,
+  buildCasbinAuthorizationService,
+  buildAlwaysTrueAuthorizationService,
+  buildCasbinAuthorizationManagementService,
+  getDefaultPGEnforcerOptions,
+  buildRedisWatcher,
+  addWatcherToEnforcer,
+  buildNoOptAuthorizationManagementService,
+} from '@intterra/authz';
+import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
+
+// Define the DI container interface
+// This interface specifies the services that will be available in the DI container.
+export interface IncidentServiceDIContainer {
+  authorizationService: IAuthorizationService;
+  authorizationManagementService: IAuthorizationManagementService;
+}
+
+// Create and configure the DI container
+// This function initializes the DI container by setting up the database connection,
+// creating repositories, and initializing services.
+export async function createIncidentServiceContainer(): Promise<IncidentServiceDIContainer> {
+  // Run migrations first (optional - you can also run them separately)
+  // if (process.env.AUTO-MIGRATE === 'true') {
+  //   console.log('🔄 Auto-migration enabled, running migrations...');
+  //   await runMigrations();
+  // }
+
+  // Create database connection with PostgreSQL
+  // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
+
+  const db = new Kysely<IncidentDatabase>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({
+        connectionString: process.env.PG_CONNECTION_STRING,
+      }),
+    }),
+    plugins: [
+      new CamelCasePlugin(), // Convert snake_case to camelCase automatically
+    ],
+  });
+
+  // Test database connection
+  try {
+    await db.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
+    console.log('✅ Database connection successful');
+  } catch (error) {
+    console.error('❌ Database connection failed:', error);
+    throw error;
+  }
+
+  // Create services
+
+  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
+
+  let authorizationService: IAuthorizationService;
+  let authorizationManagementService: IAuthorizationManagementService;
+  if (ignoreAuthorization) {
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
+    authorizationService = buildAlwaysTrueAuthorizationService();
+    authorizationManagementService = buildNoOptAuthorizationManagementService();
+  } else {
+    // Initialize the authentication service and user service.
+    const enforcerSettings = getDefaultPGEnforcerOptions();
+    const enforcer = await buildEnforcer('pg', enforcerSettings);
+    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
+    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+      try {
+        const watcher = await buildRedisWatcher(redisUrl);
+        addWatcherToEnforcer(enforcer, watcher);
+      } catch (err) {
+        console.warn('[authz] Redis watcher init failed; continuing without it.', err);
+      }
+    }
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
+    authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
+  }
+
+  return {
+    authorizationService,
+    authorizationManagementService,
+  };
+}
