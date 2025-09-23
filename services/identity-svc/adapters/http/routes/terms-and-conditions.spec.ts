@@ -84,6 +84,7 @@ function buildFastifyWithTermsService(
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
+    sendForgotPasswordLink: vi.fn(),
   };
 
   const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
@@ -94,6 +95,7 @@ function buildFastifyWithTermsService(
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
   };
