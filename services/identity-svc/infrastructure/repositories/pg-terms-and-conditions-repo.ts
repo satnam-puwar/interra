@@ -113,84 +113,81 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
   async save(termsAndConditions: TermsAndConditions): Promise<TermsAndConditions> {
     const id = termsAndConditions.id?.attributes.value ?? randomUUID();
 
-    // Check if the base terms record exists
-    const existingBase = await this._client
-      .selectFrom('identity.terms_and_conditions')
-      .where('id', '=', id)
-      .select(['id'])
-      .executeTakeFirst();
-
-    // Save or update the base terms record
-    if (existingBase) {
-      await this._client
-        .updateTable('identity.terms_and_conditions')
-        .set({
+    // Use merge upsert for the base terms record (mirroring users repo pattern)
+    const upsertedTerms = await this._client
+      .insertInto('identity.terms_and_conditions')
+      .values({
+        id,
+        tenantId: termsAndConditions.attributes.tenantId,
+        version: termsAndConditions.attributes.version,
+        effectiveAt: termsAndConditions.attributes.effectiveAt,
+        isActive: termsAndConditions.attributes.isActive,
+        createdAt: termsAndConditions.createdAt,
+        updatedAt: termsAndConditions.updatedAt,
+        createdBy: termsAndConditions.createdBy.attributes.value,
+        updatedBy: termsAndConditions.updatedBy.attributes.value,
+        isDeleted: false,
+      })
+      .onConflict(oc =>
+        oc.columns(['id']).doUpdateSet({
           tenantId: termsAndConditions.attributes.tenantId,
           version: termsAndConditions.attributes.version,
           effectiveAt: termsAndConditions.attributes.effectiveAt,
           isActive: termsAndConditions.attributes.isActive,
+          // preserve original createdBy, only update updatedBy/updatedAt on conflict
+          updatedBy: termsAndConditions.updatedBy.attributes.value,
           updatedAt: new Date(),
-          updatedBy: termsAndConditions.updatedBy.attributes.value,
-        })
-        .where('id', '=', id)
-        .execute();
-    } else {
-      await this._client
-        .insertInto('identity.terms_and_conditions')
-        .values({
-          id,
-          tenantId: termsAndConditions.attributes.tenantId,
-          version: termsAndConditions.attributes.version,
-          effectiveAt: termsAndConditions.attributes.effectiveAt,
-          isActive: termsAndConditions.attributes.isActive,
-          createdAt: termsAndConditions.createdAt,
-          updatedAt: termsAndConditions.updatedAt,
-          createdBy: termsAndConditions.createdBy.attributes.value,
-          updatedBy: termsAndConditions.updatedBy.attributes.value,
-          isDeleted: false,
-        })
-        .execute();
-    }
+        }),
+      )
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-    // Check if translation exists for this locale
-    const existingTranslation = await this._client
-      .selectFrom('identity.terms_and_conditions_translations')
-      .where('termsAndConditionsId', '=', id)
-      .where('locale', '=', termsAndConditions.attributes.locale)
-      .select(['id'])
-      .executeTakeFirst();
-
-    // Save or update the translation
-    if (existingTranslation) {
-      await this._client
-        .updateTable('identity.terms_and_conditions_translations')
-        .set({
+    // Use merge upsert for the translation record (mirroring users repo pattern)
+    const upsertedTranslation = await this._client
+      .insertInto('identity.terms_and_conditions_translations')
+      .values({
+        id: randomUUID(),
+        termsAndConditionsId: id,
+        locale: termsAndConditions.attributes.locale,
+        title: termsAndConditions.attributes.title,
+        bodyHtml: termsAndConditions.attributes.bodyHtml,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: termsAndConditions.createdBy.attributes.value,
+        updatedBy: termsAndConditions.updatedBy.attributes.value,
+      })
+      .onConflict(oc =>
+        oc.columns(['termsAndConditionsId', 'locale']).doUpdateSet({
           title: termsAndConditions.attributes.title,
           bodyHtml: termsAndConditions.attributes.bodyHtml,
-          updatedAt: new Date(),
+          // preserve original createdBy, only update updatedBy/updatedAt on conflict
           updatedBy: termsAndConditions.updatedBy.attributes.value,
-        })
-        .where('id', '=', existingTranslation.id)
-        .execute();
-    } else {
-      await this._client
-        .insertInto('identity.terms_and_conditions_translations')
-        .values({
-          id: randomUUID(),
-          termsAndConditionsId: id,
-          locale: termsAndConditions.attributes.locale,
-          title: termsAndConditions.attributes.title,
-          bodyHtml: termsAndConditions.attributes.bodyHtml,
-          createdAt: new Date(),
           updatedAt: new Date(),
-          createdBy: termsAndConditions.createdBy.attributes.value,
-          updatedBy: termsAndConditions.updatedBy.attributes.value,
-        })
-        .execute();
-    }
+        }),
+      )
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-    const refreshed = await this.getById(new UUID(id));
-    return refreshed!;
+    // Reconstruct the entity from the upserted data without additional DB call
+    return reconstructTermsAndConditions({
+      id: upsertedTerms.id,
+      tenantId: upsertedTerms.tenantId,
+      version: upsertedTerms.version,
+      effectiveAt: upsertedTerms.effectiveAt,
+      isActive: upsertedTerms.isActive,
+      createdAt: upsertedTerms.createdAt,
+      updatedAt: upsertedTerms.updatedAt,
+      createdBy: upsertedTerms.createdBy,
+      updatedBy: upsertedTerms.updatedBy,
+      locale: upsertedTranslation.locale,
+      title: upsertedTranslation.title,
+      bodyHtml: upsertedTranslation.bodyHtml,
+      translationId: upsertedTranslation.id,
+      translationCreatedAt: upsertedTranslation.createdAt,
+      translationUpdatedAt: upsertedTranslation.updatedAt,
+      translationCreatedBy: upsertedTranslation.createdBy,
+      translationUpdatedBy: upsertedTranslation.updatedBy,
+    });
   }
 
   // Private infrastructure-specific helper methods
