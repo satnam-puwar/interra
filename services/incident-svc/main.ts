@@ -26,7 +26,7 @@ async function startServer(): Promise<void> {
           process.exit(1); // Exit the process with a failure code.
         }
         // Log the server's listening address.
-        fastify.log.info(`Intterra Commercial API is now listening on ${address}`);
+        fastify.log.info(`Intterra Commercial Incident API is now listening on ${address}`);
       },
     );
   } catch (error) {

@@ -7,12 +7,12 @@ import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createIncidentServiceContainer } from '../../di';
-import healthRoutes from './routes/health';
+import healthRoutes from './routes/health.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
-  if (process.env['JWT-SECRET'] === undefined || process.env['JWT-SECRET'] === '')
-    throw new ConfigurationError('JWT-SECRET must be set');
+  if (process.env['JWT_SECRET'] === undefined || process.env['JWT_SECRET'] === '')
+    throw new ConfigurationError('JWT_SECRET must be set');
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
     logger: true, // Enable logging for debugging and monitoring
@@ -43,7 +43,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
   });
 
-  if (process.env['NODE-ENV'] !== 'production') {
+  if (process.env['NODE_ENV'] !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -70,14 +70,16 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  const corsOrigins = process.env['ALLOWED-ORIGINS']?.split(',') ?? [];
-  fastify.log.info(
-    `CORS origins configured: ${corsOrigins.length > 0 ? corsOrigins.join(', ') : 'none (allowing all origins)'}`,
-  );
-  await fastify.register(import('@fastify/cors'), {
-    origin: corsOrigins.length > 0 ? corsOrigins : true,
-    credentials: true, // Enable credentials for CORS
-  });
+  const corsOrigins = process.env['ALLOWED_ORIGINS']?.split(',') ?? [];
+  if (corsOrigins.length > 0) {
+    fastify.log.info(`CORS origins configured: ${corsOrigins.join(', ')}`);
+    await fastify.register(import('@fastify/cors'), {
+      origin: corsOrigins,
+      credentials: true, // Enable credentials for CORS
+    });
+  } else {
+    fastify.log.info('No CORS origins configured - CORS middleware not registered');
+  }
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {

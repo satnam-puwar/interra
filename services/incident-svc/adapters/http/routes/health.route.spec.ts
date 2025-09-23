@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyWithAuth } from '../tests/server-factory';
-import healthRoutes from './health';
+import healthRoutes from './health.route';
 
 describe('health routes', () => {
   let fastify: FastifyInstance;
