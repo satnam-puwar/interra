@@ -6,7 +6,7 @@ import {
 } from '@app/dtos/invitation';
 import type { GuestInvitationServiceQuery } from '@domain/interfaces/invitation-service';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
@@ -67,6 +67,13 @@ const userSchema = Type.Object({
   ...baseUserSchema.properties,
   roles: Type.Array(roleSchema),
   groups: Type.Array(groupSchema),
+});
+
+// Change password schema & validation (self-service)
+const changePasswordBodySchema = Type.Object({
+  currentPassword: Type.String({ minLength: 1 }),
+  newPassword: Type.String({ minLength: 8 }),
+  confirmNewPassword: Type.String({ minLength: 8 }),
 });
 
 // User list query schemas
@@ -310,7 +317,7 @@ const guestInvitationApiResponseSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService, invitationService } = fastify.diContainer;
+  const { userService, invitationService, externalAuthRepo } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -653,7 +660,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(201).send(responseDTO);
     },
   );
-
   fastify.get<{
     Querystring: Static<typeof guestInvitationApiQuerySchema>;
   }>(
@@ -716,6 +722,65 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const transformedResult = transformGuestInvitationListToDTO(result);
 
       return reply.status(200).send(transformedResult);
+    },
+  );
+
+  // change user password
+  fastify.post(
+    '/me/change-password',
+    {
+      schema: {
+        tags: ['Users'],
+        body: changePasswordBodySchema,
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { currentPassword, newPassword, confirmNewPassword } = req.body as {
+        currentPassword: string;
+        newPassword: string;
+        confirmNewPassword: string;
+      };
+      if (
+        currentPassword === undefined ||
+        newPassword === undefined ||
+        confirmNewPassword === undefined
+      ) {
+        throw new BadValueError('validation_error: missing_fields');
+      }
+      if (newPassword !== confirmNewPassword) {
+        throw new BadValueError('validation_error: password_mismatch');
+      }
+      const authUser = getAuthenticatedUser(req);
+      const internalUser = await userService.getUserById(authUser.userId.attributes.value);
+      if (internalUser == null) {
+        throw new BadValueError('validation_error: user_not_found');
+      }
+      const currentValid = await externalAuthRepo.verifyUserPassword(
+        internalUser.attributes.email,
+        currentPassword,
+      );
+      if (!Boolean(currentValid)) {
+        throw new IncorrectCurrentPasswordError('incorrect_current_password');
+      }
+
+      await externalAuthRepo.changeUserPassword(
+        internalUser.attributes.email,
+        currentPassword,
+        newPassword,
+      );
+
+      return reply.status(200).send({
+        message: 'Password updated successfully.',
+      });
     },
   );
 };
