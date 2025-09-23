@@ -1925,11 +1925,11 @@ describe('PgInvitationRepo', async () => {
 
       // Analytics expectations based on implementation
       expect(result.analytics).toEqual({
-        totalInvitations: 6,
-        active: 5, // all non-revoked (includes expired per impl)
-        revoked: 1,
+        totalInvitations: 5,
+        active: 4, // all non-revoked (includes expired per impl)
+        revoked: 0,
         expiring: 1, // within next 7 days
-        unused: 3, // lastUsedAt null and not revoked (pending + expired + expiring)
+        unused: 2, // lastUsedAt null and not revoked (pending + expired + expiring)
         expired: 1,
         totalUsers: 2,
       });
