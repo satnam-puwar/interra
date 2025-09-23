@@ -3,17 +3,25 @@ import {
   transformInvitationToDTO,
   transformGuestInvitationResponseToDTO,
   transformGuestInvitationListToDTO,
+  transformUserInvitationListToDTO,
 } from '@app/dtos/invitation';
 import type { GuestInvitationServiceQuery } from '@domain/interfaces/invitation-service';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import { NotFoundError } from '@intterra/errors';
-import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import {
+  createEntitySchema,
+  describeResource,
+  errorResponseSchemas,
+  getAuthenticatedUser,
+} from '@intterra/http';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserInvitationRepoQuery } from '@domain/interfaces';
+import type { Resource } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -337,6 +345,58 @@ const userInvitationApiQuerySchema = Type.Object({
 
   // Search
   search: Type.Optional(Type.String({ minLength: 1 })),
+});
+
+// it will be same as UserInvitationListResponseDTO mentioned in the app/dtos/invitation.ts
+const userInvitationApiResponseSchema = Type.Object({
+  userInvitations: Type.Array(
+    Type.Object({
+      id: Type.String({ format: 'uuid' }),
+      attributes: Type.Object({
+        tenantId: Type.String({ format: 'uuid' }),
+        purpose: Type.Union([Type.String(), Type.Null()]),
+        token: Type.String(),
+        targetAudience: Type.Union([
+          Type.Literal('MY_AGENCY_USERS'),
+          Type.Literal('EXTERNAL_INTERRA_USERS'),
+          Type.Literal('ANY_AUTHENTICATED_USER'),
+        ]),
+        expiresAt: Type.String({ format: 'date-time' }),
+        revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+        revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+        lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+        createdAt: Type.String({ format: 'date-time' }),
+        roles: Type.Array(
+          Type.Object({
+            id: Type.String({ format: 'uuid' }),
+            name: Type.String(),
+            description: Type.Union([Type.String(), Type.Null()]),
+          }),
+        ),
+        groups: Type.Array(
+          Type.Object({
+            id: Type.String({ format: 'uuid' }),
+            name: Type.String(),
+            description: Type.Union([Type.String(), Type.Null()]),
+          }),
+        ),
+      }),
+    }),
+  ),
+  pagination: Type.Object({
+    total: Type.Integer({ minimum: 0 }),
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+  }),
+  analytics: Type.Object({
+    totalInvitations: Type.Integer({ minimum: 0 }),
+    active: Type.Integer({ minimum: 0 }),
+    revoked: Type.Integer({ minimum: 0 }),
+    expired: Type.Integer({ minimum: 0 }),
+    expiring: Type.Integer({ minimum: 0 }),
+    unused: Type.Integer({ minimum: 0 }),
+    totalUsers: Type.Integer({ minimum: 0 }),
+  }),
 });
 
 //*****************************Routes start from here************ */
@@ -711,10 +771,23 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           403: errorResponseSchemas[403],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:read',
+              resource: (req: FastifyRequest): Resource => {
+                const { userId } = (req as { params: { userId: string } }).params;
+                return { ...describeResource(req, 'user', SERVICE_NAME), id: userId };
+              },
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
-      const userPayload = getAuthenticatedUser(req);
-      const { tenantId } = userPayload;
+      const { principal } = req;
+      const { tenantId } = principal;
       const queryParams = req.query;
 
       const queryBuilder = new QueryBuilder({
@@ -773,20 +846,33 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           'Retrieve a list of user invitations accross all the tenants. The response includes details about each invitation, such as its purpose, target audience, expiration date, and associated roles and groups.',
         querystring: userInvitationApiQuerySchema,
         response: {
-          // 200: userInvitationApiResponseSchema,
+          200: userInvitationApiResponseSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:read',
+              resource: (req: FastifyRequest): Resource => {
+                const { userId } = (req as { params: { userId: string } }).params;
+                return { ...describeResource(req, 'user', SERVICE_NAME), id: userId };
+              },
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
-      const userPayload = getAuthenticatedUser(req);
-      const { tenantId } = userPayload;
       const queryParams = req.query;
+      const { principal } = req;
+      const { tenantId } = principal;
 
       const queryBuilder = new QueryBuilder({
-        allowedSortFields: ['purpose', 'createdAt', 'lastUsedAt'],
+        allowedSortFields: ['createdAt', 'lastUsedAt', 'expiresAt'],
         allowedFilterFields: ['status', 'roleIds', 'groupIds'],
         defaultPage: 1,
         defaultLimit: 20,
@@ -816,9 +902,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const result = await invitationService.getUserInvitations(serviceQuery);
 
-      // const transformedResult = transformUserInvitationListToDTO(result);
+      const transformedResult = transformUserInvitationListToDTO(result);
 
-      return reply.status(200).send(result);
+      return reply.status(200).send(transformedResult);
     },
   );
 };

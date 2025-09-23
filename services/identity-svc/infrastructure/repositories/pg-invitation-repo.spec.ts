@@ -1777,5 +1777,226 @@ describe('PgInvitationRepo', async () => {
       expect(enrichedInvitation!.groups[0].name).toBeDefined();
       expect(enrichedInvitation!.groups[0].description).toBeDefined();
     });
+
+    it('should return analytics summary for guest invitations', async () => {
+      await createTestGuestInvitations();
+
+      const query = createMockRepoQuery();
+      const result = await invitationRepo.getGuestInvitations(query);
+
+      // We created 4 invitations: 1 pending (future), 1 accepted, 1 revoked, 1 expired
+      // Analytics implementation counts:
+      // - totalInvitations: all non-deleted invites for tenant => 4
+      // - pending: acceptedAt is null AND revokedAt is null => pending + expired = 2
+      // - accepted: 1
+      // - expired: 1
+      expect(result.total).toBe(4);
+      expect(result.analytics).toEqual({
+        totalInvitations: 4,
+        pending: 2,
+        accepted: 1,
+        expired: 1,
+      });
+    });
+  });
+
+  describe('getUserInvitations', () => {
+    async function insertUserInvitation(values: {
+      purpose: string;
+      expiresAt: Date;
+      revokedAt?: Date | null;
+      lastUsedAt?: Date | null;
+      roleId?: string | null;
+      groupId?: string | null;
+      createdAt?: Date;
+      isDeleted?: boolean;
+    }): Promise<string> {
+      const id = new UUID().attributes.value;
+      const createdAt = values.createdAt ?? new Date();
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id,
+          tenantId: tenantId.attributes.value,
+          purpose: values.purpose,
+          token: `tok-${id.slice(0, 8)}`,
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: values.expiresAt,
+          revokedAt: values.revokedAt ?? null,
+          revokedBy: values.revokedAt ? systemUserId.attributes.value : null,
+          lastUsedAt: values.lastUsedAt ?? null,
+          createdAt,
+          updatedAt: createdAt,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+          isDeleted: values.isDeleted ?? false,
+        })
+        .execute();
+
+      if (values.roleId != null && values.roleId !== '') {
+        await db
+          .insertInto('identity.invitation_roles')
+          .values({
+            invitationLinkId: id,
+            roleId: values.roleId,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })
+          .execute();
+      }
+
+      if (values.groupId != null && values.groupId !== '') {
+        await db
+          .insertInto('identity.invitation_groups')
+          .values({
+            invitationLinkId: id,
+            groupId: values.groupId,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })
+          .execute();
+      }
+
+      return id;
+    }
+
+    it('should return user invitations with pagination and analytics (default sort)', async () => {
+      const now = new Date();
+      const future = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+      const in7days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+      const past = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      // Seed invitations for different states
+      const used1 = await insertUserInvitation({
+        purpose: 'Team invite used A',
+        expiresAt: future,
+        lastUsedAt: now,
+        roleId: roleId1,
+        groupId: groupId1,
+      });
+      const used2 = await insertUserInvitation({
+        purpose: 'Team invite used B',
+        expiresAt: future,
+        lastUsedAt: now,
+      });
+      await insertUserInvitation({ purpose: 'Team invite pending', expiresAt: future });
+      await insertUserInvitation({
+        purpose: 'Team invite revoked',
+        expiresAt: future,
+        revokedAt: now,
+      });
+      await insertUserInvitation({ purpose: 'Team invite expired', expiresAt: past });
+      await insertUserInvitation({ purpose: 'Team invite expiring', expiresAt: in7days });
+
+      // Record usages for totalUsers (distinct users)
+      await db
+        .insertInto('identity.invitation_usages')
+        .values([
+          {
+            invitationLinkId: used1,
+            userId: 'user-a',
+            usedAt: now,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            invitationLinkId: used2,
+            userId: 'user-b',
+            usedAt: now,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+        ])
+        .execute();
+
+      const result = await invitationRepo.getUserInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 50, offset: 0 },
+      });
+
+      expect(result.total).toBe(6);
+      expect(result.userInvitations).toHaveLength(6);
+
+      // Enrichment for roles/groups
+      const enriched = result.userInvitations.find(i => i.id === used1)!;
+      expect(enriched.roles).toHaveLength(1);
+      expect(enriched.groups).toHaveLength(1);
+
+      // Analytics expectations based on implementation
+      expect(result.analytics).toEqual({
+        totalInvitations: 6,
+        active: 5, // all non-revoked (includes expired per impl)
+        revoked: 1,
+        expiring: 1, // within next 7 days
+        unused: 3, // lastUsedAt null and not revoked (pending + expired + expiring)
+        expired: 1,
+        totalUsers: 2,
+      });
+
+      // Default sorting is createdAt desc
+      const createdAtTimes = result.userInvitations.map(i => i.createdAt.getTime());
+      for (let i = 1; i < createdAtTimes.length; i++) {
+        expect(createdAtTimes[i]).toBeLessThanOrEqual(createdAtTimes[i - 1]);
+      }
+    });
+
+    it('should apply filters, sort, search, and pagination', async () => {
+      const now = new Date();
+      const future = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000);
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      // Seed a matching pending invite with role+group and purpose containing "Team"
+      const pendingId = await insertUserInvitation({
+        purpose: 'Team special invite',
+        expiresAt: future,
+        roleId: roleId1,
+        groupId: groupId1,
+      });
+      // Seed some other noise data
+      await insertUserInvitation({ purpose: 'Other invite', expiresAt: future });
+      await insertUserInvitation({ purpose: 'Another invite', expiresAt: future, revokedAt: now });
+
+      const result = await invitationRepo.getUserInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10, offset: 0 },
+        filters: { status: ['pending'], roleIds: [roleId1], groupIds: [groupId1] },
+        sort: { field: 'createdAt', direction: 'desc' },
+        search: 'Team',
+      });
+
+      expect(result.total).toBe(1);
+      expect(result.userInvitations).toHaveLength(1);
+      expect(result.userInvitations[0].id).toBe(pendingId);
+      expect(result.userInvitations[0].roles).toHaveLength(1);
+      expect(result.userInvitations[0].groups).toHaveLength(1);
+    });
+
+    it('should search by role name and group name', async () => {
+      const future = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      // Attach known role/group names from helpers
+      await insertUserInvitation({ purpose: 'By role', expiresAt: future, roleId: roleId1 });
+      await insertUserInvitation({ purpose: 'By group', expiresAt: future, groupId: groupId1 });
+
+      const byRole = await invitationRepo.getUserInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10, offset: 0 },
+        search: 'Test Role 1',
+      });
+      expect(byRole.userInvitations.length).toBeGreaterThanOrEqual(1);
+
+      const byGroup = await invitationRepo.getUserInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10, offset: 0 },
+        search: 'Test Group 1',
+      });
+      expect(byGroup.userInvitations.length).toBeGreaterThanOrEqual(1);
+    });
   });
 });
