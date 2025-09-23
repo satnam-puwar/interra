@@ -722,7 +722,7 @@ describe('ExternalAuthRepository', () => {
       );
     });
 
-    it('throws UnauthorizedError when forgot-password endpoint fails', async () => {
+    it('throws Error when forgot-password endpoint fails', async () => {
       // forgot-password -> fails
       mockFetch.mockResolvedValueOnce({
         ok: false,
@@ -730,7 +730,7 @@ describe('ExternalAuthRepository', () => {
         text: vi.fn().mockResolvedValue('bad'),
       } as unknown as Response);
 
-      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(Error);
       await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(
         'Failed to send forgot password email',
       );

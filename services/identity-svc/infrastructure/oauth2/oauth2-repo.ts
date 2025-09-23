@@ -293,7 +293,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       return Promise.resolve();
     } catch (err) {
       console.error('FusionAuth forgot password error:', err);
-      throw new UnauthorizedError('Failed to send forgot password email');
+      throw new Error('Failed to send forgot password email');
     }
   }
 
