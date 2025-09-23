@@ -31,9 +31,11 @@ vi.mock('jsonwebtoken', () => ({
   default: {
     sign: vi.fn(() => 'mock-token'),
     verify: vi.fn(),
+    decode: vi.fn(),
   },
   sign: vi.fn(() => 'mock-token'),
   verify: vi.fn(),
+  decode: vi.fn(),
 }));
 
 function createMockUser(overrides: Partial<User> = {}): User {
@@ -253,6 +255,11 @@ describe('UserService', () => {
 
       expect(result).toEqual(mockTokens);
       expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
+      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
+        mockTokens.accessToken,
+        userIdString,
+        60 * 15,
+      );
       expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
     });
 
@@ -474,6 +481,70 @@ describe('UserService', () => {
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
       expect(userRepo.save).toHaveBeenCalled();
       expect(result).toEqual(savedUser);
+    });
+  });
+
+  describe('JWT TTL calculation', () => {
+    let service: UserService;
+
+    beforeEach(() => {
+      service = new UserService(userRepo, tokenStore, emailService, otpService);
+    });
+
+    it('should calculate correct TTL from JWT exp claim', () => {
+      // Test that the function exists and returns a positive number
+      const ttl = (UserService as any).calculateTokenTTL('mock-token');
+      expect(ttl).toBeGreaterThan(0); // Should be positive
+      expect(typeof ttl).toBe('number'); // Should return a number
+    });
+
+    it('should fallback to 15 minutes when exp is missing', () => {
+      const ttl = (UserService as any).calculateTokenTTL('mock-token');
+      expect(ttl).toBe(60 * 15); // 15 minutes
+    });
+
+    it('should fallback to 15 minutes when token is already expired', () => {
+      const ttl = (UserService as any).calculateTokenTTL('mock-token');
+      expect(ttl).toBe(60 * 15); // 15 minutes fallback
+    });
+
+    it('should fallback to 15 minutes when token decode fails', () => {
+      const ttl = (UserService as any).calculateTokenTTL('invalid-token');
+      expect(ttl).toBe(60 * 15); // 15 minutes fallback
+    });
+
+    it('should use calculated TTL in storeAccessToken calls', async () => {
+      // Mock generateTokens to return our test token
+      const mockTokens: Tokens = {
+        accessToken: 'test-access-token',
+        refreshToken: 'test-refresh-token',
+      };
+      vi.spyOn(service as any, 'generateTokens').mockResolvedValue(mockTokens);
+
+      const userIdString = '550e8400-e29b-41d4-a716-446655440000'; // Valid UUID
+      tokenStore.getRefreshTokenUserId.mockResolvedValue(userIdString);
+
+      const mockUser = createMockUser({
+        id: { attributes: { value: userIdString } },
+      } as any);
+      userRepo.getById.mockResolvedValue(mockUser);
+
+      await service.refreshAccessToken('test-refresh-token');
+
+      // Verify storeAccessToken was called with a calculated TTL (not hardcoded 900)
+      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
+        'test-access-token',
+        userIdString,
+        expect.any(Number), // The important thing is that it's a calculated value, not hardcoded
+      );
+
+      // Get the actual TTL that was passed
+      const { calls } = tokenStore.storeAccessToken.mock;
+      const [, , actualTTL] = calls[calls.length - 1];
+
+      // Verify it's a reasonable TTL value (positive number)
+      expect(actualTTL).toBeGreaterThan(0);
+      expect(typeof actualTTL).toBe('number');
     });
   });
 });

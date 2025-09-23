@@ -11,7 +11,7 @@ services:
   dev-pg-1:
     container_name: horizon-platform-dev-pg-1
     image: postgres:15-alpine
-    profiles: ["db", "migrations", "users", "identity"]
+    profiles: ['db', 'migrations', 'users', 'identity']
     restart: unless-stopped
     ports:
       - 5433:5432
@@ -24,7 +24,7 @@ services:
     networks:
       - horizon
     healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "postgres"]
+      test: ['CMD', 'pg_isready', '-q', '-U', 'local-admin', '-d', 'postgres']
       interval: 1s
       timeout: 1s
       retries: 60
@@ -34,7 +34,7 @@ services:
   dev-pg-1-create-databases:
     container_name: horizon-platform-dev-pg-1-create-databases
     image: postgres:15-alpine
-    profiles: ["migrations", "identity", "users"]
+    profiles: ['migrations', 'identity', 'users']
     depends_on:
       dev-pg-1:
         condition: service_healthy
@@ -46,37 +46,39 @@ services:
       PG_DATABASES: identity,public_users,authz
     volumes:
       - ${HOST_PROJECT_PATH:-.}/scripts/create-databases.sh:/scripts/create-databases.sh
-    entrypoint: ["/bin/sh", "/scripts/create-databases.sh"]
-    restart: "no"
+    entrypoint: ['/bin/sh', '/scripts/create-databases.sh']
+    restart: 'no'
     networks:
       - horizon
 
   dev-redis-1:
     container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
-    profiles: ["db", "identity", "users"]
+    profiles: ['db', 'identity', 'users']
     restart: unless-stopped
     ports:
       - 6379:6379
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 2s
       timeout: 1s
     networks:
       - horizon
-    
+
   identity-svc-migrate:
     container_name: horizon-platform-identity-svc-migrate
-    image: flyway/flyway:latest-alpine
-    profiles: ["identity", "migrations"]
-    command: >
-      -locations=filesystem:/flyway/sql 
-      -url=jdbc:postgresql://dev-pg-1:5432/identity 
-      -user=local-admin 
-      -password=local-dev
-      -schemas=identity
-      migrate
+    build:
+      context: ${HOST_PROJECT_PATH:-.}/services/identity-svc
+      dockerfile: Dockerfile.identity-migrations
+    profiles: ['identity', 'migrations']
+    environment:
+      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/identity
+      - FLYWAY_USER=local-admin
+      - FLYWAY_PASSWORD=local-dev
+      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
+      - FLYWAY_SCHEMAS=identity
     volumes:
+      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
       - ${HOST_PROJECT_PATH:-.}/services/identity-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
@@ -89,7 +91,7 @@ services:
   identity-svc-api:
     container_name: horizon-platform-identity-svc-api
     image: node:22-alpine
-    profiles: ["identity"]
+    profiles: ['identity']
     working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
@@ -122,16 +124,18 @@ services:
 
   public-users-svc-migrate:
     container_name: horizon-platform-public-users-svc-migrate
-    image: flyway/flyway:latest-alpine
-    profiles: ["users", "migrations"]
-    command: >
-      -locations=filesystem:/flyway/sql
-      -url=jdbc:postgresql://dev-pg-1:5432/public_users
-      -user=local-admin
-      -password=local-dev
-      -schemas=public_users
-      migrate
+    build:
+      context: ${HOST_PROJECT_PATH:-.}/services/public-users
+      dockerfile: Dockerfile.public-users-migrations
+    profiles: ['users', 'migrations']
+    environment:
+      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/public_users
+      - FLYWAY_USER=local-admin
+      - FLYWAY_PASSWORD=local-dev
+      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
+      - FLYWAY_SCHEMAS=public_users
     volumes:
+      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
       - ${HOST_PROJECT_PATH:-.}/services/public-users/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
@@ -144,15 +148,13 @@ services:
   public-users-svc-api:
     container_name: horizon-platform-public-users-svc-api
     image: node:22-alpine
-    profiles: ["users"]
+    profiles: ['users']
     working_dir: /app
-    environment:
-      NODE_OPTIONS: --enable-source-maps
-      NODE_ENV: development
-      REDIS_URL: redis://dev-redis-1:6379
+    env_file:
+      - ./services/public-users/.env
     ports:
-      - "3002:3000"
-      - "9230:9230"
+      - '3002:3000'
+      - '9230:9230'
     command: >
       sh -c "
       corepack enable &&

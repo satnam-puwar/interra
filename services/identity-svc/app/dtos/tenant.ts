@@ -28,6 +28,7 @@ export interface TenantDTO {
     contactNumber: string | null;
     address: string | null;
     isActive: boolean;
+    isPublic: boolean;
   };
 }
 
@@ -44,6 +45,7 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
       contactNumber: tenant.attributes.contactNumber,
       address: tenant.attributes.address,
       isActive: tenant.attributes.isActive,
+      isPublic: tenant.attributes.isPublic,
     },
   };
 }
