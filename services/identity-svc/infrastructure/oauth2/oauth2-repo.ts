@@ -279,6 +279,8 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   // Method to verify user password
   async verifyUserPassword(loginId: string, password: string): Promise<boolean> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       const body = {
         loginId,
@@ -292,11 +294,18 @@ export class ExternalAuthRepository implements IOauth2Repository {
           Authorization: this.config.apiKey!,
         },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
       return Promise.resolve(res.ok);
-    } catch (error) {
-      console.error(error);
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        console.error('verifyUserPassword timeout');
+      } else {
+        console.error(e);
+      }
       return Promise.resolve(false);
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -306,19 +315,32 @@ export class ExternalAuthRepository implements IOauth2Repository {
     currentPassword: string,
     newPassword: string,
   ): Promise<void> {
-    const response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
-      body: JSON.stringify({
-        loginId,
-        currentPassword,
-        password: newPassword,
-        applicationId: this.config.clientId,
-      }),
-    });
-    const result = await response.json().catch(() => ({}));
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let response: Response;
+    try {
+      response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
+        body: JSON.stringify({
+          loginId,
+          currentPassword,
+          password: newPassword,
+          applicationId: this.config.clientId,
+        }),
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        throw new Error('Password change failed: timeout');
+      }
+      throw new Error('Password change failed');
+    } finally {
+      clearTimeout(timeout);
+    }
+
     if (!response.ok) {
-      throw new Error(`Password change failed: ${response.status} - ${JSON.stringify(result)}`);
+      throw new Error(`Password change failed: ${response.status}`);
     }
     return Promise.resolve();
   }

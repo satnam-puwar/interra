@@ -634,6 +634,13 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockRejectedValue(new Error('network'));
       await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
     });
+
+    it('returns false when request times out (AbortError)', async () => {
+      const abortErr = new Error('aborted');
+      (abortErr as any).name = 'AbortError';
+      mockFetch.mockRejectedValue(abortErr);
+      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
+    });
   });
 
   describe('changeUserPassword', () => {
@@ -646,6 +653,14 @@ describe('ExternalAuthRepository', () => {
         'https://test-auth.example.com/api/user/change-password',
         expect.objectContaining({ method: 'POST' }),
       );
+    });
+
+    it('includes applicationId in the request body', async () => {
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+      await repository.changeUserPassword('user@example.com', 'Old123!', 'New123!');
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const parsed = JSON.parse(options.body);
+      expect(parsed.applicationId).toBe('test-client-id');
     });
 
     it('throws when API returns error with body', async () => {
@@ -668,6 +683,61 @@ describe('ExternalAuthRepository', () => {
       await expect(
         repository.changeUserPassword('user@example.com', 'Old', 'New'),
       ).rejects.toThrowError(/Password change failed: 500/);
+    });
+
+    it('throws error on 409', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: vi.fn().mockResolvedValue({ message: 'Incorrect current password' }),
+      } as any);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old', 'New'),
+      ).rejects.toThrowError(/Password change failed: 409/);
+    });
+
+    it('throws error on 401', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 401, json: vi.fn() } as any);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old', 'New'),
+      ).rejects.toThrowError(/Password change failed: 401/);
+    });
+
+    it('throws error on 403', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 403, json: vi.fn() } as any);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old', 'New'),
+      ).rejects.toThrowError(/Password change failed: 403/);
+    });
+
+    it('throws error on 404', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 404, json: vi.fn() } as any);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old', 'New'),
+      ).rejects.toThrowError(/Password change failed: 404/);
+    });
+
+    it('throws error on 422', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 422, json: vi.fn() } as any);
+      await expect(
+        repository.changeUserPassword('user@example.com', 'Old', 'New'),
+      ).rejects.toThrowError(/Password change failed: 422/);
+    });
+
+    it('throws on network error', async () => {
+      mockFetch.mockRejectedValue(new Error('net down'));
+      await expect(repository.changeUserPassword('user@example.com', 'Old', 'New')).rejects.toThrow(
+        'Password change failed',
+      );
+    });
+
+    it('throws on timeout (AbortError)', async () => {
+      const abortErr = new Error('aborted');
+      (abortErr as any).name = 'AbortError';
+      mockFetch.mockRejectedValue(abortErr);
+      await expect(repository.changeUserPassword('user@example.com', 'Old', 'New')).rejects.toThrow(
+        'Password change failed: timeout',
+      );
     });
   });
 
