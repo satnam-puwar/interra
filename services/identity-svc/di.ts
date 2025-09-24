@@ -166,7 +166,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
-  const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, userRepo);
+  // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
+  const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
 
   // Get nodemailer configuration from environment
   const nodemailerService = process.env['NODEMAILER-SERVICE'];

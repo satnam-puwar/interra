@@ -7,19 +7,24 @@ export interface PasswordPolicyDTO {
   createdBy: string;
   updatedBy: string;
   attributes: {
-    tenantId: string;
     minLength: number;
     maxLength: number;
     requireUppercase: boolean;
     requireLowercase: boolean;
     requireNumber: boolean;
     requireSpecialChar: boolean;
-    enforceHistory: boolean;
-    historyCount: number | null;
-    enableMaxAge: boolean;
-    maxAgeDays: number | null;
-    enableMinAge: boolean;
-    minAgeDays: number | null;
+    history: {
+      enabled: boolean;
+      count: number | null;
+    };
+    maxAge: {
+      enabled: boolean;
+      days: number | null;
+    };
+    minAge: {
+      enabled: boolean;
+      days: number | null;
+    };
     requireChangeOnFirstLogin: boolean;
   };
 }
@@ -32,19 +37,24 @@ export function transformPasswordPolicyToDTO(payload: PasswordPolicy): PasswordP
     createdBy: payload.createdBy.attributes.value,
     updatedBy: payload.updatedBy.attributes.value,
     attributes: {
-      tenantId: payload.attributes.tenantId,
       minLength: payload.attributes.minLength,
       maxLength: payload.attributes.maxLength,
       requireUppercase: payload.attributes.requireUppercase,
       requireLowercase: payload.attributes.requireLowercase,
       requireNumber: payload.attributes.requireNumber,
       requireSpecialChar: payload.attributes.requireSpecialChar,
-      enforceHistory: payload.attributes.enforceHistory,
-      historyCount: payload.attributes.historyCount,
-      enableMaxAge: payload.attributes.enableMaxAge,
-      maxAgeDays: payload.attributes.maxAgeDays,
-      enableMinAge: payload.attributes.enableMinAge,
-      minAgeDays: payload.attributes.minAgeDays,
+      history: {
+        enabled: payload.attributes.enforceHistory,
+        count: payload.attributes.historyCount,
+      },
+      maxAge: {
+        enabled: payload.attributes.enableMaxAge,
+        days: payload.attributes.maxAgeDays,
+      },
+      minAge: {
+        enabled: payload.attributes.enableMinAge,
+        days: payload.attributes.minAgeDays,
+      },
       requireChangeOnFirstLogin: payload.attributes.requireChangeOnFirstLogin,
     },
   };
