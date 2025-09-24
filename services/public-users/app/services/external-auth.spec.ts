@@ -2,7 +2,12 @@ import type { MockedObject } from 'vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExternalAuthService } from './external-auth';
 import { ValidationError } from '@intterra/errors';
-import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository, TokenStore } from '@domain/interfaces';
+import type {
+  IFirebaseAuthService,
+  IGoogleAuthService,
+  IUserRepository,
+  TokenStore,
+} from '@domain/interfaces';
 import { User } from '@domain/entities';
 
 // Mock JWT

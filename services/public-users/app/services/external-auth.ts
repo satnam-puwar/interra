@@ -183,9 +183,7 @@ export class ExternalAuthService implements IExternalAuthService {
       const now = Math.floor(Date.now() / 1000);
       return Math.max(0, decoded.exp - now);
     } catch (error) {
-      throw new Error(`Failed to calculate token TTL: ${error}`);
+      throw new Error(`Failed to calculate token TTL: ${String(error)}`);
     }
   }
-
-
 }
