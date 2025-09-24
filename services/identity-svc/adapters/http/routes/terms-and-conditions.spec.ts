@@ -168,6 +168,14 @@ function buildFastifyWithTermsService(
     getMfaByUserId: vi.fn(),
   };
 
+  // Add a mock notificationService to satisfy the DI container type
+  const mockNotificationService = {
+    sendNotification: vi.fn(),
+    getNotificationPreferences: vi.fn(),
+    updateNotificationPreferences: vi.fn(),
+    // Add other methods as needed for your tests
+  };
+
   const diContainer: IdentityServiceDIContainer = {
     userService: mockUserService,
     termsAndConditionsService,
@@ -184,6 +192,7 @@ function buildFastifyWithTermsService(
     userMfaService: mockUserMfaService,
     staffService: mockStaffService,
     invitationService: mockInvitationService,
+    notificationService: mockNotificationService,
   };
 
   fastify.decorate('diContainer', diContainer);

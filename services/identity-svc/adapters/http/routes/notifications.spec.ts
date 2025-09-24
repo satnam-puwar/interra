@@ -54,6 +54,7 @@ describe('notification routes', () => {
       staffService: stub,
       invitationService: stub,
       notificationService,
+      termsAndConditionsService: stub,
     };
   }
 
