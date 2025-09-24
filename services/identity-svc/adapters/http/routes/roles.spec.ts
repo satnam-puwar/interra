@@ -95,6 +95,7 @@ describe('role routes', () => {
       staffService: {} as any,
       passwordPolicy: {} as any,
       invitationService: {} as any,
+      termsAndConditionsService: {} as any,
     };
 
     fastify = buildFastifyTestServer();

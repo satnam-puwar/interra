@@ -87,6 +87,7 @@ function buildFastifyWithTenantService(
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
+    sendForgotPasswordLink: vi.fn(),
   };
   const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
     getAuthUrl: vi.fn(),
@@ -96,6 +97,9 @@ function buildFastifyWithTenantService(
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    sendForgotPasswordUrl: vi.fn(),
+    verifyUserPassword: vi.fn(),
+    changeUserPassword: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -150,6 +154,7 @@ function buildFastifyWithTenantService(
     staffService: mockStaffService,
     passwordPolicy: {} as any,
     invitationService: {} as any,
+    termsAndConditionsService: {} as any,
   });
 
   fastify.decorateRequest('diContainer', {
@@ -169,6 +174,7 @@ function buildFastifyWithTenantService(
       staffService: mockStaffService,
       passwordPolicy: {} as any,
       invitationService: {} as any,
+      termsAndConditionsService: {} as any,
     }),
   });
   fastify.decorateRequest('userPayload', {

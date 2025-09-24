@@ -10,6 +10,11 @@ import type { RolePermissionsTable } from './schemas/role-permissions-table';
 import type { UsersGroupsTable } from './schemas/users-groups-table';
 import type { GroupRolesTable } from './schemas/group-roles-table';
 import type { PasswordPoliciesTable } from './schemas/password-policies-table';
+import type {
+  TermsAndConditionsTable,
+  TermsAndConditionsTranslationsTable,
+} from './schemas/terms-and-conditions-table';
+import type { TenantTncSettingsTable } from './schemas/tenant-tnc-settings-table';
 import type { UserMfaTable } from './schemas/user-mfa-table';
 import type { InvitationsTable } from './schemas/invitations-table';
 import type { InvitationRolesTable } from './schemas/invitation-roles-table';
@@ -33,6 +38,9 @@ export interface IdentityDatabase {
   'identity.users_groups': UsersGroupsTable;
   'identity.group_roles': GroupRolesTable;
   'identity.password_policies': PasswordPoliciesTable;
+  'identity.terms_and_conditions': TermsAndConditionsTable;
+  'identity.terms_and_conditions_translations': TermsAndConditionsTranslationsTable;
+  'identity.tenant_tnc_settings': TenantTncSettingsTable;
   'identity.user_mfa': UserMfaTable;
   'identity.invitations': InvitationsTable;
   'identity.invitation_roles': InvitationRolesTable;

@@ -7,6 +7,7 @@ import type {
   ExchangeCodeResponse,
   Oauth2CreatePayload,
   Oauth2CreateResponse,
+  ForgetPasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
@@ -17,9 +18,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   constructor() {
     this.config = getExternalauthConfig();
-    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
-    }
   }
 
   async getAuthUrl(state: string): Promise<AuthUrlResponse> {
@@ -275,5 +273,95 @@ export class ExternalAuthRepository implements IOauth2Repository {
       console.error('FusionAuth error:', err);
       throw new UnauthorizedError('Failed to create or send magic link to user');
     }
+  }
+
+  async sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void> {
+    try {
+      const emailRes = await fetch(`${this.config.baseUrl}/api/user/forgot-password`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.apiKey as string,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ loginId: payload.email }),
+      });
+
+      if (!emailRes.ok) {
+        const errText = await emailRes.text();
+        throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
+      }
+      return Promise.resolve();
+    } catch (err) {
+      console.error('FusionAuth forgot password error:', err);
+      throw new Error('Failed to send forgot password email');
+    }
+  }
+
+  // Method to verify user password
+  async verifyUserPassword(loginId: string, password: string): Promise<boolean> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const body = {
+        loginId,
+        password,
+        applicationId: this.config.clientId,
+      };
+      const res = await fetch(`${this.config.baseUrl}/api/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: this.config.apiKey!,
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      return Promise.resolve(res.ok);
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        console.error('verifyUserPassword timeout');
+      } else {
+        console.error(e);
+      }
+      return Promise.resolve(false);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  // method to change user password
+  async changeUserPassword(
+    loginId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let response: Response;
+    try {
+      response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
+        body: JSON.stringify({
+          loginId,
+          currentPassword,
+          password: newPassword,
+          applicationId: this.config.clientId,
+        }),
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        throw new Error('Password change failed: timeout');
+      }
+      throw new Error('Password change failed');
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!response.ok) {
+      throw new Error(`Password change failed: ${response.status}`);
+    }
+    return Promise.resolve();
   }
 }
