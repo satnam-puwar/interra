@@ -13,10 +13,9 @@ export class FirebaseAuthService implements IFirebaseAuthService {
 
     if (!getApps().length) {
       const serviceAccount: ServiceAccount = {
-        projectId: process.env['FIREBASE-PROJECT-ID'] ?? process.env.FIREBASE_PROJECT_ID!,
-        privateKey: (process.env['FIREBASE-PRIVATE-KEY'] ??
-          process.env.FIREBASE_PRIVATE_KEY)!.replace(/\\n/g, '\n'),
-        clientEmail: process.env['FIREBASE-CLIENT-EMAIL'] ?? process.env.FIREBASE_CLIENT_EMAIL!,
+        projectId: process.env.FIREBASE_PROJECT_ID!,
+        privateKey: process.env.FIREBASE_PRIVATE_KEY!.replace(/\\n/g, '\n'),
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL!,
       };
 
       initializeApp({
@@ -28,21 +27,17 @@ export class FirebaseAuthService implements IFirebaseAuthService {
   }
 
   public static validateEnvironmentVariables(): void {
-    // Canonical name → aliases (canonical first)
-    const varAliases: Record<string, string[]> = {
-      'FIREBASE-PROJECT-ID': ['FIREBASE-PROJECT-ID', 'FIREBASE_PROJECT_ID'],
-      'FIREBASE-PRIVATE-KEY': ['FIREBASE-PRIVATE-KEY', 'FIREBASE_PRIVATE_KEY'],
-      'FIREBASE-CLIENT-EMAIL': ['FIREBASE-CLIENT-EMAIL', 'FIREBASE_CLIENT_EMAIL'],
-    };
+    // required environment variables
+    const requiredVariables: string[] = [
+      'FIREBASE_PROJECT_ID',
+      'FIREBASE_PRIVATE_KEY',
+      'FIREBASE_CLIENT_EMAIL',
+    ];
 
-    const missingVars = Object.entries(varAliases)
-      .filter(([_canonical, aliases]) => {
-        return !aliases.some(name => {
-          const v = process.env[name];
-          return typeof v === 'string' && v.trim() !== '';
-        });
-      })
-      .map(([canonical]) => canonical);
+    const missingVars = requiredVariables.filter(name => {
+      const v = process.env[name];
+      return typeof v !== 'string' || v?.trim() === '';
+    });
 
     if (missingVars.length > 0) {
       throw new ConfigurationError(
