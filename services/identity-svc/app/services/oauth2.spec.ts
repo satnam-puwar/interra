@@ -97,7 +97,7 @@ describe('ExternalAuthUserService', () => {
 
   describe('constructor', () => {
     it('throws ConfigurationError when JWT_SECRET is not set', () => {
-      vi.stubEnv('JWT_SECRET', undefined);
+      vi.stubEnv('JWT_SECRET', '');
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
@@ -115,20 +115,12 @@ describe('ExternalAuthUserService', () => {
       }).not.toThrow();
     });
 
-    it('accepts empty string  (since it is not undefined)', () => {
-      vi.stubEnv('JWT_SECRET', '');
-
-      expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
-      }).not.toThrow();
-    });
-
     it('throws ConfigurationError when JWT_SECRET is whitespace only', () => {
       vi.stubEnv('JWT_SECRET', '   ');
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);
-      }).not.toThrow(); // This actually should work because it's not undefined
+      }).toThrow('JWT_SECRET environment variable is not set');
     });
   });
 
@@ -642,7 +634,7 @@ describe('ExternalAuthUserService', () => {
     });
 
     it('handles undefined JWT_SECRET explicitly', () => {
-      vi.stubEnv('JWT_SECRET', undefined as any);
+      vi.stubEnv('JWT_SECRET', '');
 
       expect(() => {
         new ExternalAuthUserService(oauth2Repo, userRepo);

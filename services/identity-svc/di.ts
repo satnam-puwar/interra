@@ -174,7 +174,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     nodemailerPassword === ''
   ) {
     throw new Error(
-      'Nodemailer environment variables (NODEMAILER-SERVICE, NODEMAILER-EMAIL, NODEMAILER-PASSWORD) are required',
+      'Nodemailer environment variables (NODEMAILER_SERVICE, NODEMAILER_EMAIL, NODEMAILER_PASSWORD) are required',
     );
   }
 

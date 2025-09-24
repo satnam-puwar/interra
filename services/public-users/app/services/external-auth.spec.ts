@@ -326,9 +326,9 @@ describe('ExternalAuthService', () => {
   });
 
   describe('JWT generation', () => {
-    it('should throw error if JWT_SECRET is missing', async () => {
+    it('should throw error if JWT_SECRET is empty string', async () => {
       // Arrange
-      // remove JWT_SECRET to simulate missing secret
+      // empty JWT_SECRET to simulate absent secret
       vi.stubEnv('JWT_SECRET', '');
 
       const payload = {

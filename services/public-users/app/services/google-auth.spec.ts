@@ -35,7 +35,7 @@ describe('GoogleAuthService', () => {
   });
 
   it('should throw error if GOOGLE_CLIENT_IDS is missing', () => {
-    vi.stubEnv('GOOGLE_CLIENT_IDS', undefined);
+    vi.stubEnv('GOOGLE_CLIENT_IDS', '');
     expect(() => new GoogleAuthService()).toThrowError(
       'GOOGLE_CLIENT_IDS environment variable is not set.',
     );

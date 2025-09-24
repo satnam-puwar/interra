@@ -133,7 +133,7 @@ describe('InvitationService', () => {
 
   describe('constructor', () => {
     it('should throw ConfigurationError when INVITATION_BASE_URL is not provided', () => {
-      vi.stubEnv('INVITATION_BASE_URL', undefined);
+      vi.stubEnv('INVITATION_BASE_URL', '');
 
       expect(() => {
         new InvitationService(
@@ -146,7 +146,7 @@ describe('InvitationService', () => {
     });
 
     it('should throw ConfigurationError with correct message when INVITATION_BASE_URL is not provided', () => {
-      vi.stubEnv('INVITATION_BASE_URL', undefined);
+      vi.stubEnv('INVITATION_BASE_URL', '');
 
       expect(() => {
         new InvitationService(

@@ -23,6 +23,7 @@ function mockReply(): any {
 describe('errorHandlerPlugin', () => {
   afterEach(() => {
     vi.resetAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('should handle NotFoundError as 404', () => {
