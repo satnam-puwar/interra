@@ -19,26 +19,7 @@ export interface PasswordAttributes {
 }
 
 export class PasswordPolicy extends Entity<PasswordAttributes> {
-  static create(
-    attributes: {
-      tenantId: string;
-      minLength: number;
-      maxLength: number;
-      requireUppercase: boolean;
-      requireLowercase: boolean;
-      requireNumber: boolean;
-      requireSpecialChar: boolean;
-      enforceHistory: boolean;
-      historyCount: number | null;
-      enableMaxAge: boolean;
-      maxAgeDays: number | null;
-      enableMinAge: boolean;
-      minAgeDays: number | null;
-      requireChangeOnFirstLogin: boolean;
-    },
-    createdBy: UUID,
-    updatedBy: UUID,
-  ): PasswordPolicy {
+  static create(attributes: PasswordAttributes, createdBy: UUID, updatedBy: UUID): PasswordPolicy {
     return new PasswordPolicy(
       {
         tenantId: attributes.tenantId,
