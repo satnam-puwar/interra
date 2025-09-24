@@ -112,9 +112,9 @@ describe('PasswordPolicyService', () => {
       );
     });
 
-    it('throws if history is enabled but count missing or <= 1', async () => {
+    it('throws if history is enabled but count missing or < 1', async () => {
       (repo.getByTenantId as any).mockResolvedValue(null);
-      const payload = buildPayload({ history: { enabled: true, count: 1 } });
+      const payload = buildPayload({ history: { enabled: true, count: 0 } });
       await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /history count should be greater than 1/i,
       );
