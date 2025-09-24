@@ -99,6 +99,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     userRepo,
     googleAuthService,
     firebaseAuthService,
+    tokenStore,
   );
   const policiesService = new PoliciesService(policiesRepo);
 

@@ -2,13 +2,16 @@ import type { MockedObject } from 'vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExternalAuthService } from './external-auth';
 import { ValidationError } from '@intterra/errors';
-import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository } from '@domain/interfaces';
+import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository, TokenStore } from '@domain/interfaces';
 import { User } from '@domain/entities';
 
 // Mock JWT
 vi.mock('jsonwebtoken', () => ({
   default: {
     sign: vi.fn(() => 'mock-jwt-token'),
+    decode: vi.fn(() => ({
+      exp: Math.floor(Date.now() / 1000) + 3600, // 1 hour from now
+    })),
   },
 }));
 
@@ -35,6 +38,15 @@ const mockFirebaseAuthService: MockedObject<IFirebaseAuthService> = {
   verifyFirebaseToken: vi.fn(),
 };
 
+const mockTokenStore: MockedObject<TokenStore> = {
+  storeAccessToken: vi.fn(),
+  storeRefreshToken: vi.fn(),
+  getAccessTokenUserId: vi.fn(),
+  getRefreshTokenUserId: vi.fn(),
+  revokeRefreshToken: vi.fn(),
+  revokeAccessToken: vi.fn(),
+};
+
 describe('ExternalAuthService', () => {
   let service: ExternalAuthService;
 
@@ -43,6 +55,7 @@ describe('ExternalAuthService', () => {
       mockUserRepo as MockedObject<IUserRepository>,
       mockGoogleAuthService as any,
       mockFirebaseAuthService as any,
+      mockTokenStore as MockedObject<TokenStore>,
     );
     vi.clearAllMocks();
     // Reset environment variables (support both hyphenated and underscored names)
