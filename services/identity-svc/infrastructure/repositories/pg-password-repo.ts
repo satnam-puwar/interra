@@ -11,6 +11,38 @@ export class PgPasswordRepo implements IPasswordRepository {
     this._client = client;
   }
 
+  // Centralized mapper to convert a raw row from identity.password_policies into a domain PasswordPolicy
+  // Keeps construction logic (including metadata conversions) in one place to avoid duplication.
+  // Row shape returned by Kysely for identity.password_policies
+  // (Using a minimal structural type instead of any for lint compliance.)
+  private static mapToPasswordPolicy(row: PasswordPolicyRow): PasswordPolicy {
+    return new PasswordPolicy(
+      {
+        tenantId: row.tenantId,
+        minLength: row.minLength,
+        maxLength: row.maxLength,
+        requireUppercase: row.requireUppercase,
+        requireLowercase: row.requireLowercase,
+        requireNumber: row.requireNumber,
+        requireSpecialChar: row.requireSpecialChar,
+        enforceHistory: row.enforceHistory,
+        historyCount: row.historyCount,
+        enableMaxAge: row.enableMaxAge,
+        maxAgeDays: row.maxAgeDays,
+        enableMinAge: row.enableMinAge,
+        minAgeDays: row.minAgeDays,
+        requireChangeOnFirstLogin: row.requireChangeOnFirstLogin,
+      },
+      {
+        id: new UUID(row.id),
+        createdAt: new Date(row.createdAt),
+        updatedAt: new Date(row.updatedAt),
+        createdBy: new UUID(row.createdBy),
+        updatedBy: new UUID(row.updatedBy),
+      },
+    );
+  }
+
   async save(passwordPolicy: PasswordAttributes, userId: UUID, id?: UUID): Promise<PasswordPolicy> {
     // If id is provided, update the existing policy
     if (id) {
@@ -46,32 +78,7 @@ export class PgPasswordRepo implements IPasswordRepository {
       if (!updatedPolicy) {
         throw new BadValueError(`Password policy could not be updated.`);
       }
-
-      return new PasswordPolicy(
-        {
-          tenantId: updatedPolicy.tenantId,
-          minLength: updatedPolicy.minLength,
-          maxLength: updatedPolicy.maxLength,
-          requireUppercase: updatedPolicy.requireUppercase,
-          requireLowercase: updatedPolicy.requireLowercase,
-          requireNumber: updatedPolicy.requireNumber,
-          requireSpecialChar: updatedPolicy.requireSpecialChar,
-          enforceHistory: updatedPolicy.enforceHistory,
-          historyCount: updatedPolicy.historyCount,
-          enableMaxAge: updatedPolicy.enableMaxAge,
-          maxAgeDays: updatedPolicy.maxAgeDays,
-          enableMinAge: updatedPolicy.enableMinAge,
-          minAgeDays: updatedPolicy.minAgeDays,
-          requireChangeOnFirstLogin: updatedPolicy.requireChangeOnFirstLogin,
-        },
-        {
-          id: new UUID(updatedPolicy.id),
-          createdAt: new Date(updatedPolicy.createdAt),
-          updatedAt: new Date(updatedPolicy.updatedAt),
-          createdBy: new UUID(updatedPolicy.createdBy),
-          updatedBy: new UUID(updatedPolicy.updatedBy),
-        },
-      );
+      return PgPasswordRepo.mapToPasswordPolicy(updatedPolicy as PasswordPolicyRow);
     } else {
       // Insert new policy
       try {
@@ -106,32 +113,7 @@ export class PgPasswordRepo implements IPasswordRepository {
             `Failed to create password policy for tenant ${passwordPolicy.tenantId}.`,
           );
         }
-
-        return new PasswordPolicy(
-          {
-            tenantId: policy.tenantId,
-            minLength: policy.minLength,
-            maxLength: policy.maxLength,
-            requireUppercase: policy.requireUppercase,
-            requireLowercase: policy.requireLowercase,
-            requireNumber: policy.requireNumber,
-            requireSpecialChar: policy.requireSpecialChar,
-            enforceHistory: policy.enforceHistory,
-            historyCount: policy.historyCount,
-            enableMaxAge: policy.enableMaxAge,
-            maxAgeDays: policy.maxAgeDays,
-            enableMinAge: policy.enableMinAge,
-            minAgeDays: policy.minAgeDays,
-            requireChangeOnFirstLogin: policy.requireChangeOnFirstLogin,
-          },
-          {
-            id: new UUID(policy.id),
-            createdAt: new Date(policy.createdAt),
-            updatedAt: new Date(policy.updatedAt),
-            createdBy: new UUID(policy.createdBy),
-            updatedBy: new UUID(policy.updatedBy),
-          },
-        );
+        return PgPasswordRepo.mapToPasswordPolicy(policy as PasswordPolicyRow);
       } catch (error: unknown) {
         if (error instanceof Error && /duplicate/i.test(error.message)) {
           throw new BadValueError(
@@ -155,30 +137,30 @@ export class PgPasswordRepo implements IPasswordRepository {
       return null;
     }
 
-    return new PasswordPolicy(
-      {
-        tenantId: policy.tenantId,
-        minLength: policy.minLength,
-        maxLength: policy.maxLength,
-        requireUppercase: policy.requireUppercase,
-        requireLowercase: policy.requireLowercase,
-        requireNumber: policy.requireNumber,
-        requireSpecialChar: policy.requireSpecialChar,
-        enforceHistory: policy.enforceHistory,
-        historyCount: policy.historyCount,
-        enableMaxAge: policy.enableMaxAge,
-        maxAgeDays: policy.maxAgeDays,
-        enableMinAge: policy.enableMinAge,
-        minAgeDays: policy.minAgeDays,
-        requireChangeOnFirstLogin: policy.requireChangeOnFirstLogin,
-      },
-      {
-        id: new UUID(policy.id),
-        createdAt: new Date(policy.createdAt),
-        updatedAt: new Date(policy.updatedAt),
-        createdBy: new UUID(policy.createdBy),
-        updatedBy: new UUID(policy.updatedBy),
-      },
-    );
+    return PgPasswordRepo.mapToPasswordPolicy(policy as PasswordPolicyRow);
   }
 }
+
+// Extracted structural type describing a row from identity.password_policies
+// (Helps avoid using 'any' and keeps mapping strongly typed.)
+type PasswordPolicyRow = {
+  id: string;
+  tenantId: string;
+  minLength: number;
+  maxLength: number;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
+  requireSpecialChar: boolean;
+  enforceHistory: boolean;
+  historyCount: number;
+  enableMaxAge: boolean;
+  maxAgeDays: number;
+  enableMinAge: boolean;
+  minAgeDays: number;
+  requireChangeOnFirstLogin: boolean;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  createdBy: string;
+  updatedBy: string;
+};
