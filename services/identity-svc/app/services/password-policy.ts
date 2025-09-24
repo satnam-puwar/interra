@@ -46,7 +46,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       payload.history.enabled &&
       (payload.history.count === undefined ||
         payload.history.count === null ||
-        payload.history.count <= 1)
+        payload.history.count < 1)
     )
       throw new BadValueError(
         'Password history count should be greater than 1 if history enforcement is enabled',
