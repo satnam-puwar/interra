@@ -10,14 +10,14 @@ export class GoogleAuthService implements IGoogleAuthService {
   private readonly clientIds: string[];
 
   constructor() {
-    const raw = process.env['GOOGLE-CLIENT-IDS'];
+    const raw = process.env.GOOGLE_CLIENT_IDS;
     const clientIds = raw
       ?.split(',')
       .map(id => id.trim())
       .filter(id => id.length > 0);
 
     if (clientIds === undefined || clientIds.length === 0) {
-      throw new Error('GOOGLE-CLIENT-IDS environment variable is not set.');
+      throw new Error('GOOGLE_CLIENT_IDS environment variable is not set.');
     }
     this.clientIds = clientIds;
     this.client = new OAuth2Client();

@@ -32,6 +32,7 @@ import {
   type IAuthorizationService,
 } from '@intterra/authz';
 import pg from 'pg';
+import { ConfigurationError } from '@intterra/errors';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -56,11 +57,15 @@ export interface PublicUsersAPIDIContainer {
 // creating repositories, and initializing services.
 export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIContainer> {
   // Create database connection with PostgreSQL
+  const connectionString = process.env.PG_CONNECTION_STRING;
+  if (connectionString == null) {
+    throw new ConfigurationError('PG_CONNECTION_STRING must be set');
+  }
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
   const db = new Kysely<PublicUsersDB>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env['PG-CONNECTION-STRING'],
+        connectionString: connectionString,
       }),
     }),
     plugins: [new CamelCasePlugin()],
