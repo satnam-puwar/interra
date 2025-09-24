@@ -22,6 +22,7 @@ export interface ExternalSignupPayload {
 export interface ExternalAuthResponse {
   user: User;
   accessToken: string; // Our application's JWT
+  refreshToken: string; // Refresh token for renewing authentication
   redirectUrl: string;
 }
 
