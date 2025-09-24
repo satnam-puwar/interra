@@ -153,6 +153,7 @@ function buildFastifyWithTenantService(
     userMfaService: mockUserMfa,
     staffService: mockStaffService,
     invitationService: {} as any,
+    termsAndConditionsService: {} as any,
   });
 
   fastify.decorateRequest('diContainer', {
@@ -171,6 +172,7 @@ function buildFastifyWithTenantService(
       userMfaService: mockUserMfa,
       staffService: mockStaffService,
       invitationService: {} as any,
+      termsAndConditionsService: {} as any,
     }),
   });
   fastify.decorateRequest('userPayload', {
