@@ -9,6 +9,7 @@ import type {
   IModuleService,
   IUserMfaService,
   IStaffService,
+  ITermsAndConditionsService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
@@ -20,6 +21,7 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { PgGroupRepo, PgModuleRepo, PgUserRepo } from '@infrastructure/repositories';
+import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
 import {
@@ -30,6 +32,7 @@ import {
   ModuleService,
   UserMfaService,
 } from '@app/services';
+import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
@@ -71,6 +74,7 @@ export interface IdentityServiceDIContainer {
   moduleService: IModuleService;
   userMfaService: IUserMfaService;
   staffService: IStaffService;
+  termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
 }
 
@@ -115,6 +119,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
+  const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
 
@@ -163,6 +168,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
 
   // Get nodemailer configuration from environment
   const nodemailerService = process.env['NODEMAILER-SERVICE'];
@@ -210,6 +216,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     moduleService,
     userMfaService,
     staffService,
+    termsAndConditionsService,
     invitationService,
   };
 }
