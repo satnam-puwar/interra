@@ -3,14 +3,12 @@ import type {
   INotificationService,
   NotificationPrefsData,
 } from '@domain/interfaces/notification-service';
-import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 
 export class NotificationService implements INotificationService {
   constructor(
     private readonly notificationRepository: INotificationRepo,
-    private readonly userRepository: IUserRepository,
     private readonly authz: IAuthorizationService,
   ) {}
 
@@ -89,10 +87,6 @@ export class NotificationService implements INotificationService {
       });
 
       if (globalData) {
-        const userData = await this.userRepository.getById(userId);
-        if (!userData) {
-          return null;
-        }
         return {
           ...globalData,
           categories: categoryData.map(pref => ({

@@ -4,7 +4,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('NotificationService', () => {
   let notificationRepository: any;
-  let userRepository: any;
   let authz: any;
   let service: NotificationService;
   let userId: UUID;
@@ -17,13 +16,10 @@ describe('NotificationService', () => {
       saveUserNotificationGlobalPrefs: vi.fn(),
       saveUserNotificationCategoryPrefs: vi.fn(),
     };
-    userRepository = {
-      getById: vi.fn(),
-    };
     authz = {
       enforceOrThrow: vi.fn(),
     };
-    service = new NotificationService(notificationRepository, userRepository, authz);
+    service = new NotificationService(notificationRepository, authz);
     userId = new UUID();
     principal = { userId, authenticated: true, tenantId: new UUID(), roles: [] };
   });
@@ -130,9 +126,6 @@ describe('NotificationService', () => {
         },
       ],
     };
-    userRepository.getById.mockResolvedValue({
-      attributes: { email: 'test@example.com', phoneNumber: '+1234567890' },
-    });
     notificationRepository.saveUserNotificationGlobalPrefs.mockResolvedValue({
       emailEnabled: true,
       smsEnabled: false,
