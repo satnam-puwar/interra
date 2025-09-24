@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NodemailerEmailService } from './nodemailer-email';
+// Mock nodemailer module to avoid requiring real dependency resolution
+vi.mock('nodemailer', () => ({
+  default: {
+    createTransport: vi.fn(),
+  },
+}));
 import nodemailer from 'nodemailer';
 
 let sendMailMock: ReturnType<typeof vi.fn>;

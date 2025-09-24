@@ -8,6 +8,9 @@
       "path": "services/public-users/tsconfig.json"
     },
     {
+      "path": "services/incident-svc/tsconfig.json"
+    },
+    {
       "path": "lib/tsconfig.json"
     }
   ]
