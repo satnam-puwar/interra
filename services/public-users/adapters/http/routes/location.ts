@@ -1,10 +1,9 @@
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
-import { Type } from '@sinclair/typebox';
-import type { Static } from '@sinclair/typebox';
-import { errorResponseSchemas, createEntitySchema } from '@intterra/http';
-import { NotFoundError } from '@intterra/errors';
 import { transformLocationToDTO } from '@app/dtos/location';
+import { createEntitySchema, errorResponseSchemas } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Static } from '@sinclair/typebox';
+import { Type } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
 // === SCHEMAS ===
 export const createLocationSchema = Type.Object({
@@ -34,7 +33,7 @@ const locationIdParam = Type.Object({
 const updateLocationSchema = Type.Partial(createLocationSchema);
 
 // === ROUTES ===
-const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done) => {
   const { locationService } = fastify.diContainer;
 
   // POST /locations — Create location
@@ -86,10 +85,6 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { userId } = principal;
       const locations = await locationService.getLocationsByUserId(userId);
 
-      if (locations != null && locations.length === 0) {
-        throw new NotFoundError(`Locations of ${userId.attributes.value} not found`);
-      }
-
       // ✅ return array of DTOs
       const list = locations ?? [];
       return list.map(transformLocationToDTO);
@@ -140,6 +135,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ success: true });
     },
   );
+  done();
 };
 
 export default locationRoutes;

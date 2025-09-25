@@ -131,6 +131,29 @@ describe('ExternalAuthService', () => {
       expect(result.user).toEqual(mockUser);
       expect(result.accessToken).toBe('mock-jwt-token');
       expect(result.redirectUrl).toBe('/view-public-information');
+
+      // Verify both access and refresh tokens are stored
+      expect(mockTokenStore.storeAccessToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        expect.any(Number), // TTL validated separately below
+      );
+      expect(mockTokenStore.storeRefreshToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        expect.any(Number), // TTL validated separately below
+      );
+
+      // Verify TTL values are within expected range (allowing for timing tolerance)
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const accessTokenTTL = mockTokenStore.storeAccessToken.mock.calls[0][2];
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const refreshTokenTTL = mockTokenStore.storeRefreshToken.mock.calls[0][2];
+
+      expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance
+      expect(accessTokenTTL).toBeLessThanOrEqual(3602);
+      expect(refreshTokenTTL).toBeGreaterThanOrEqual(3598);
+      expect(refreshTokenTTL).toBeLessThanOrEqual(3602);
     });
 
     it('should process Google signup with existing user and update login time', async () => {
@@ -163,6 +186,29 @@ describe('ExternalAuthService', () => {
       expect(updatedUser).toBe(mockUser); // existing user instance reused
       expect(updatedUser.attributes.lastLoginAt).toBeInstanceOf(Date);
       expect(result.accessToken).toBe('mock-jwt-token');
+
+      // Verify both access and refresh tokens are stored for existing user too
+      expect(mockTokenStore.storeAccessToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        expect.any(Number), // TTL validated separately below
+      );
+      expect(mockTokenStore.storeRefreshToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        expect.any(Number), // TTL validated separately below
+      );
+
+      // Verify TTL values are within expected range (allowing for timing tolerance)
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const accessTokenTTL = mockTokenStore.storeAccessToken.mock.calls[0][2]; // First call in this test
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const refreshTokenTTL = mockTokenStore.storeRefreshToken.mock.calls[0][2];
+
+      expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance
+      expect(accessTokenTTL).toBeLessThanOrEqual(3602);
+      expect(refreshTokenTTL).toBeGreaterThanOrEqual(3598);
+      expect(refreshTokenTTL).toBeLessThanOrEqual(3602);
     });
 
     it('should process Apple signup successfully', async () => {
