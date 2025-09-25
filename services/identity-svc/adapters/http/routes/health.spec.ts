@@ -7,7 +7,7 @@ describe('health routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach(async () => {
-    vi.stubEnv('JWT-SECRET', 'test-secret');
+    vi.stubEnv('JWT_SECRET', 'test-secret');
     fastify = buildFastifyWithAuth();
     fastify.register(healthRoutes);
     await fastify.ready();

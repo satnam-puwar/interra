@@ -126,9 +126,9 @@ describe('OtpService', () => {
 
   beforeEach(() => {
     dependencies = mockDependencies();
-    process.env['JWT-SECRET'] = 'test-secret';
-    process.env['JWT-EXPIRES-IN'] = '15m';
-    process.env['REFRESH-EXPIRES-IN'] = '7d';
+    vi.stubEnv('JWT_SECRET', 'test-secret');
+    vi.stubEnv('JWT_EXPIRES_IN', '15m');
+    vi.stubEnv('REFRESH_EXPIRES_IN', '7d');
     service = new OtpService(
       dependencies.otpRepo,
       dependencies.emailService,

@@ -132,11 +132,11 @@ export class ExternalAuthService implements IExternalAuthService {
     };
 
     // Use hyphenated env key only (project convention).
-    const secret = process.env['JWT-SECRET'];
+    const secret = process.env.JWT_SECRET;
 
     // Explicitly check for null/undefined or empty string to satisfy linter.
     if (secret == null || secret === '') {
-      throw new Error('JWT-SECRET environment variable is not set.');
+      throw new Error('JWT_SECRET environment variable is not set.');
     }
 
     // Access token (short-lived)
