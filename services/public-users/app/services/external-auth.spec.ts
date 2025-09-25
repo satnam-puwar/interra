@@ -131,6 +131,18 @@ describe('ExternalAuthService', () => {
       expect(result.user).toEqual(mockUser);
       expect(result.accessToken).toBe('mock-jwt-token');
       expect(result.redirectUrl).toBe('/view-public-information');
+
+      // Verify both access and refresh tokens are stored
+      expect(mockTokenStore.storeAccessToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        3600, // TTL from mocked JWT decode (1 hour = 3600 seconds)
+      );
+      expect(mockTokenStore.storeRefreshToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        3600,
+      );
     });
 
     it('should process Google signup with existing user and update login time', async () => {
@@ -163,6 +175,18 @@ describe('ExternalAuthService', () => {
       expect(updatedUser).toBe(mockUser); // existing user instance reused
       expect(updatedUser.attributes.lastLoginAt).toBeInstanceOf(Date);
       expect(result.accessToken).toBe('mock-jwt-token');
+
+      // Verify both access and refresh tokens are stored for existing user too
+      expect(mockTokenStore.storeAccessToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        3600,
+      );
+      expect(mockTokenStore.storeRefreshToken).toHaveBeenCalledWith(
+        'mock-jwt-token',
+        mockUser.id.attributes.value,
+        3600,
+      );
     });
 
     it('should process Apple signup successfully', async () => {
