@@ -34,7 +34,7 @@ const locationIdParam = Type.Object({
 const updateLocationSchema = Type.Partial(createLocationSchema);
 
 // === ROUTES ===
-const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance ,_opts, done) => {
   const { locationService } = fastify.diContainer;
 
   // POST /locations — Create location
@@ -140,6 +140,7 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ success: true });
     },
   );
+    done();
 };
 
 export default locationRoutes;
