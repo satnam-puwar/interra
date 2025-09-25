@@ -409,40 +409,59 @@ export class PgInvitationRepo implements IInvitationRepository {
     const total = Number(totalResult?.total ?? 0);
 
     // Get total invitations, pending, accepted, expired invitations from all the records
-    const analyticsQuery = this._client
+    const now = new Date();
+
+    const guestAnalyticsRow = await this._client
       .selectFrom('identity.guest_invitations')
       .where('tenantId', '=', query.tenantId)
-      .where('isDeleted', '=', false);
-
-    const totalInvitationsQuery = analyticsQuery.select(eb => eb.fn.count('id').as('total'));
-    const totalInvitationsResult = await totalInvitationsQuery.executeTakeFirst();
-    const totalInvitations = Number(totalInvitationsResult?.total ?? 0);
-
-    // Get count of pending invitations
-    const pendingQuery = analyticsQuery
-      .where('acceptedAt', 'is', null)
-      .where('revokedAt', 'is', null);
-    const pendingResult = await pendingQuery
-      .select(eb => eb.fn.count('id').as('pending'))
+      .where('isDeleted', '=', false)
+      .select(eb => [
+        eb.fn.count('id').as('totalInvitations'),
+        // pending: not accepted, not revoked, not expired
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(
+                eb.and([
+                  eb('acceptedAt', 'is', null),
+                  eb('revokedAt', 'is', null),
+                  eb('linkExpiresAt', '>=', now),
+                ]),
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('pending'),
+        // accepted
+        eb.fn
+          .sum(eb.case().when('acceptedAt', 'is not', null).then(1).else(0).end())
+          .as('accepted'),
+        // expired: past linkExpiresAt, not accepted, not revoked
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(
+                eb.and([
+                  eb('linkExpiresAt', '<', now),
+                  eb('acceptedAt', 'is', null),
+                  eb('revokedAt', 'is', null),
+                ]),
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('expired'),
+      ])
       .executeTakeFirst();
-    const pending = Number(pendingResult?.pending ?? 0);
 
-    // Get count of accepted invitations
-    const acceptedQuery = analyticsQuery.where('acceptedAt', 'is not', null);
-    const acceptedResult = await acceptedQuery
-      .select(eb => eb.fn.count('id').as('accepted'))
-      .executeTakeFirst();
-    const accepted = Number(acceptedResult?.accepted ?? 0);
-
-    // Get count of expired invitations
-    const expiredQuery = analyticsQuery
-      .where('linkExpiresAt', '<', new Date())
-      .where('acceptedAt', 'is', null)
-      .where('revokedAt', 'is', null);
-    const expiredResult = await expiredQuery
-      .select(eb => eb.fn.count('id').as('expired'))
-      .executeTakeFirst();
-    const expired = Number(expiredResult?.expired ?? 0);
+    const totalInvitations = Number(guestAnalyticsRow?.totalInvitations ?? 0);
+    const pending = Number(guestAnalyticsRow?.pending ?? 0);
+    const accepted = Number(guestAnalyticsRow?.accepted ?? 0);
+    const expired = Number(guestAnalyticsRow?.expired ?? 0);
 
     // Apply sorting
     if (query.sort) {
@@ -717,74 +736,74 @@ export class PgInvitationRepo implements IInvitationRepository {
     const totalResult = await totalQuery.executeTakeFirst();
     const total = Number(totalResult?.total ?? 0);
 
-    // Get totalInvitations, active, revoked, expiring, unused, expired, totalUsers from all the records
-    const analyticsQuery = this._client
+    // Consolidated analytics (totalInvitations, active, revoked, expiring, unused, expired, totalUsers)
+    const now = new Date();
+    const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    const analyticsRow = await this._client
       .selectFrom('identity.invitations')
       .where('tenantId', '=', query.tenantId)
-      .where('isDeleted', '=', false);
-
-    const totalInvitationsQuery = analyticsQuery.select(eb => eb.fn.count('id').as('total'));
-    const totalInvitationsResult = await totalInvitationsQuery.executeTakeFirst();
-    const totalInvitations = Number(totalInvitationsResult?.total ?? 0);
-
-    // Get active invitations
-    const activeQuery = analyticsQuery.where('revokedAt', 'is', null);
-    const activeResult = await activeQuery
-      .select(eb => eb.fn.count('id').as('active'))
+      .where('isDeleted', '=', false)
+      .select(eb => [
+        eb.fn.count('id').as('totalInvitations'),
+        eb.fn.sum(eb.case().when('revokedAt', 'is', null).then(1).else(0).end()).as('active'),
+        eb.fn.sum(eb.case().when('revokedAt', 'is not', null).then(1).else(0).end()).as('revoked'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(
+                eb.and([
+                  eb('revokedAt', 'is', null),
+                  eb('expiresAt', '>=', now),
+                  eb('expiresAt', '<=', sevenDaysLater),
+                ]),
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('expiring'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(eb.and([eb('revokedAt', 'is', null), eb('lastUsedAt', 'is', null)]))
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('unused'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(eb.and([eb('revokedAt', 'is', null), eb('expiresAt', '<', now)]))
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('expired'),
+        sql<number>`(
+          select count(distinct iu."user_id")
+          from identity.invitation_usages iu
+          where iu."invitation_link_id" in (
+            select i2.id
+            from identity.invitations i2
+            where i2."tenant_id" = ${query.tenantId}
+              and i2."is_deleted" = false
+          )
+        )`.as('totalUsers'),
+      ])
       .executeTakeFirst();
-    const activeCount = Number(activeResult?.active ?? 0);
 
-    // Get revoked invitations
-    const revokedQuery = analyticsQuery.where('revokedAt', 'is not', null);
-    const revokedResult = await revokedQuery
-      .select(eb => eb.fn.count('id').as('revoked'))
-      .executeTakeFirst();
-    const revoked = Number(revokedResult?.revoked ?? 0);
-
-    // Get expiring invitations (within next 7 days)
-    const now = new Date();
-    const sevenDaysLater = new Date();
-    sevenDaysLater.setDate(now.getDate() + 7);
-    const expiringQuery = analyticsQuery
-      .where('revokedAt', 'is', null)
-      .where('expiresAt', '>=', now)
-      .where('expiresAt', '<=', sevenDaysLater);
-    const expiringResult = await expiringQuery
-      .select(eb => eb.fn.count('id').as('expiring'))
-      .executeTakeFirst();
-    const expiring = Number(expiringResult?.expiring ?? 0);
-
-    // Get unused invitations (never used)
-    const unusedQuery = analyticsQuery
-      .where('revokedAt', 'is', null)
-      .where('lastUsedAt', 'is', null);
-    const unusedResult = await unusedQuery
-      .select(eb => eb.fn.count('id').as('unused'))
-      .executeTakeFirst();
-    const unused = Number(unusedResult?.unused ?? 0);
-
-    // Get expired invitations
-    const expiredQuery = analyticsQuery
-      .where('revokedAt', 'is', null)
-      .where('expiresAt', '<', new Date());
-    const expiredResult = await expiredQuery
-      .select(eb => eb.fn.count('id').as('expired'))
-      .executeTakeFirst();
-    const expired = Number(expiredResult?.expired ?? 0);
-
-    // Get total users who have used invitations.
-    const totalUsersQuery = this._client
-      .selectFrom('identity.invitation_usages')
-      .where('invitationLinkId', 'in', eb =>
-        eb
-          .selectFrom('identity.invitations')
-          .where('tenantId', '=', query.tenantId)
-          .where('isDeleted', '=', false)
-          .select('id'),
-      )
-      .select(({ fn, ref }) => fn.count(sql`distinct ${ref('userId')}`).as('totalUsers'));
-    const totalUsersResult = await totalUsersQuery.executeTakeFirst();
-    const totalUsers = Number(totalUsersResult?.totalUsers ?? 0);
+    const totalInvitations = Number(analyticsRow?.totalInvitations ?? 0);
+    const activeCount = Number(analyticsRow?.active ?? 0);
+    const revoked = Number(analyticsRow?.revoked ?? 0);
+    const expiring = Number(analyticsRow?.expiring ?? 0);
+    const unused = Number(analyticsRow?.unused ?? 0);
+    const expired = Number(analyticsRow?.expired ?? 0);
+    const totalUsers = Number(analyticsRow?.totalUsers ?? 0);
 
     // Apply sorting
     if (query.sort) {
