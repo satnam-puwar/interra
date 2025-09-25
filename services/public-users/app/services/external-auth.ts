@@ -167,11 +167,7 @@ export class ExternalAuthService implements IExternalAuthService {
       user.id.attributes.value,
       refreshTokenTTL,
     );
-    await this.tokenStore.storeAccessToken(
-      accessToken,
-      user.id.attributes.value,
-      accessTokenTTL,
-    );
+    await this.tokenStore.storeAccessToken(accessToken, user.id.attributes.value, accessTokenTTL);
 
     return {
       accessToken,
