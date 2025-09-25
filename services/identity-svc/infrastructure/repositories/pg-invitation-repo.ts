@@ -366,7 +366,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
     }
 
-    // Apply search on email, purpose, role name, and group name
+    // Apply search on email, purpose, role name, group name
     if (query.search != null) {
       const search = `%${query.search}%`;
       baseQuery = baseQuery.where(eb =>
