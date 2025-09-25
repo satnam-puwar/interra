@@ -90,9 +90,9 @@ describe('UserService', () => {
     // provide mocked email and otp services for all tests (injected by DI in production)
     emailService = { sendEmail: vi.fn() } as any;
     otpService = { generateAndSendOtp: vi.fn(), verifyOtpForEmail: vi.fn() } as any;
-    process.env['JWT-SECRET'] = 'test-secret';
-    process.env['JWT-EXPIRES-IN'] = '15m';
-    process.env['REFRESH-EXPIRES-IN'] = '7d';
+    vi.stubEnv('JWT_SECRET', 'test-secret');
+    vi.stubEnv('JWT_EXPIRES_IN', '15m');
+    vi.stubEnv('REFRESH_EXPIRES_IN', '7d');
     service = new UserService(userRepo, tokenStore, emailService, otpService);
   });
 
