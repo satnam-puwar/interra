@@ -3,6 +3,7 @@ import { Type } from '@sinclair/typebox';
 import { getAuthenticatedUser } from '@intterra/http/middleware/authn/fastify-authn';
 import { transformTermsToDTO } from '@app/dtos/terms-and-conditions';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 import type { UpsertTermsPayload } from '@domain/interfaces/terms-and-conditions-service';
 
 // Terms & Conditions response schema (aligned with other DTOs: attributes grouping)
@@ -171,6 +172,98 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
 
       // Return standardized DTO
       return reply.status(200).send(transformTermsToDTO(terms));
+    },
+  );
+
+  // PATCH /terms-and-conditions/:id/enable - Enable specific terms
+  fastify.patch<{ Params: { id: string } }>(
+    '/:id/enable',
+    {
+      schema: {
+        description: 'Enable specific Terms & Conditions by ID',
+        tags: ['Terms & Conditions'],
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: termsAndConditionsResponseSchema,
+          404: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+          500: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const authUser = getAuthenticatedUser(request);
+      const { id } = request.params;
+
+      const terms = await request.diContainer.termsAndConditionsService.enableTerms(
+        id,
+        authUser.userId.attributes.value,
+      );
+
+      return reply.status(200).send(transformTermsToDTO(terms));
+    },
+  );
+
+  // PATCH /terms-and-conditions/:id/disable - Disable specific terms
+  fastify.patch<{ Params: { id: string } }>(
+    '/:id/disable',
+    {
+      schema: {
+        description: 'Disable specific Terms & Conditions by ID',
+        tags: ['Terms & Conditions'],
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: termsAndConditionsResponseSchema,
+          404: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+          500: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const authUser = getAuthenticatedUser(request);
+        const { id } = request.params;
+
+        const terms = await request.diContainer.termsAndConditionsService.disableTerms(
+          id,
+          authUser.userId.attributes.value,
+        );
+
+        return reply.status(200).send(transformTermsToDTO(terms));
+      } catch (error) {
+        if (error instanceof NotFoundError) {
+          return reply.status(404).send({
+            statusCode: 404,
+            error: 'Not Found',
+            message: error.message,
+          });
+        }
+        request.log.error({ err: error }, 'Error disabling Terms & Conditions');
+        return reply.status(500).send({
+          statusCode: 500,
+          error: 'Internal Server Error',
+          message: 'Failed to disable Terms & Conditions',
+        });
+      }
     },
   );
 }
