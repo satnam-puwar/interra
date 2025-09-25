@@ -450,11 +450,11 @@ describe('Terms and Conditions routes', () => {
 
     it('should return 404 when terms and conditions not found', async () => {
       // Arrange
-      const { NotFoundError } = await import('@intterra/errors');
+      const { NotFoundError: notFoundError } = await import('@intterra/errors');
       const termsId = 'f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0'; // Valid UUID format
 
       termsAndConditionsService.enableTerms.mockRejectedValue(
-        new NotFoundError(`Terms & Conditions with ID ${termsId} not found`),
+        new notFoundError(`Terms & Conditions with ID ${termsId} not found`),
       );
 
       const token = jwt.sign(userPayload, jwtSecret);
@@ -539,11 +539,11 @@ describe('Terms and Conditions routes', () => {
 
     it('should return 404 when terms and conditions not found', async () => {
       // Arrange
-      const { NotFoundError } = await import('@intterra/errors');
+      const { NotFoundError: notFoundError } = await import('@intterra/errors');
       const termsId = 'f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0'; // Valid UUID format
 
       termsAndConditionsService.disableTerms.mockRejectedValue(
-        new NotFoundError(`Terms & Conditions with ID ${termsId} not found`),
+        new notFoundError(`Terms & Conditions with ID ${termsId} not found`),
       );
 
       const token = jwt.sign(userPayload, jwtSecret);
