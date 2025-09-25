@@ -37,9 +37,9 @@ export class UserService implements IUserService {
     private readonly emailService: IEmailService,
     private readonly otpService: IOtpService,
   ) {
-    const secret = process.env['JWT-SECRET'];
+    const secret = process.env.JWT_SECRET;
     if (secret === undefined || secret === '') {
-      throw new ConfigurationError('JWT-SECRET environment variable is not set');
+      throw new ConfigurationError('JWT_SECRET environment variable is not set');
     }
     this.jwtSecret = secret as jwt.Secret;
   }

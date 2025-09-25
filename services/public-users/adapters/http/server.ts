@@ -50,7 +50,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
   });
 
-  if (process.env['NODE-ENV'] !== 'production') {
+  if (process.env.NODE_ENV !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -79,7 +79,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Register CORS plugin to handle cross-origin requests
   await fastify.register(import('@fastify/cors'), {
     origin: ((): true | string[] => {
-      const raw = process.env['ALLOWED-ORIGINS'] ?? process.env.ALLOWED_ORIGINS;
+      const raw = process.env.ALLOWED_ORIGINS;
       if (raw == null || raw.trim() === '') return ['http://localhost:3000'];
       const list = raw
         .split(',')
