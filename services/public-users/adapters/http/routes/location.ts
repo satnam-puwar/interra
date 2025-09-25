@@ -1,10 +1,9 @@
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
-import { Type } from '@sinclair/typebox';
-import type { Static } from '@sinclair/typebox';
-import { errorResponseSchemas, createEntitySchema } from '@intterra/http';
-import { NotFoundError } from '@intterra/errors';
 import { transformLocationToDTO } from '@app/dtos/location';
+import { createEntitySchema, errorResponseSchemas } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Static } from '@sinclair/typebox';
+import { Type } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 
 // === SCHEMAS ===
 export const createLocationSchema = Type.Object({
