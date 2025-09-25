@@ -160,7 +160,7 @@ export class ExternalAuthService implements IExternalAuthService {
     // Calculate TTL from tokens expiration
     const refreshTokenTTL = ExternalAuthService.calculateTokenTTL(refreshToken);
     const accessTokenTTL = ExternalAuthService.calculateTokenTTL(accessToken);
-    
+
     // Store both tokens in the cache
     await this.tokenStore.storeRefreshToken(
       refreshToken,

@@ -145,11 +145,9 @@ describe('ExternalAuthService', () => {
       );
 
       // Verify TTL values are within expected range (allowing for timing tolerance)
-      const accessTokenCall = mockTokenStore.storeAccessToken.mock.calls[0];
-      const refreshTokenCall = mockTokenStore.storeRefreshToken.mock.calls[0];
-      const accessTokenTTL = accessTokenCall[2];
-      const refreshTokenTTL = refreshTokenCall[2];
-      
+      const [, , accessTokenTTL] = mockTokenStore.storeAccessToken.mock.calls[0];
+      const [, , refreshTokenTTL] = mockTokenStore.storeRefreshToken.mock.calls[0];
+
       expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance
       expect(accessTokenTTL).toBeLessThanOrEqual(3602);
       expect(refreshTokenTTL).toBeGreaterThanOrEqual(3598);
@@ -200,11 +198,9 @@ describe('ExternalAuthService', () => {
       );
 
       // Verify TTL values are within expected range (allowing for timing tolerance)
-      const accessTokenCall = mockTokenStore.storeAccessToken.mock.calls[0]; // First call in this test
-      const refreshTokenCall = mockTokenStore.storeRefreshToken.mock.calls[0];
-      const accessTokenTTL = accessTokenCall[2];
-      const refreshTokenTTL = refreshTokenCall[2];
-      
+      const [, , accessTokenTTL] = mockTokenStore.storeAccessToken.mock.calls[0]; // First call in this test
+      const [, , refreshTokenTTL] = mockTokenStore.storeRefreshToken.mock.calls[0];
+
       expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance
       expect(accessTokenTTL).toBeLessThanOrEqual(3602);
       expect(refreshTokenTTL).toBeGreaterThanOrEqual(3598);
