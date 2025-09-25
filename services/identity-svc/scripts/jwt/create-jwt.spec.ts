@@ -7,19 +7,19 @@ describe('create-jwt script', () => {
     vi.unstubAllEnvs();
   });
 
-  it('should log error if JWT-SECRET is not set', () => {
-    vi.stubEnv('JWT-SECRET', '');
+  it('should log error if JWT_SECRET is not set', () => {
+    vi.stubEnv('JWT_SECRET', '');
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(_ => {
       /* mock */
     });
     const result = buildJwt();
-    expect(errorSpy).toHaveBeenCalledWith('JWT-SECRET environment variable is not set.');
+    expect(errorSpy).toHaveBeenCalledWith('JWT_SECRET environment variable is not set.');
     expect(result).toBeNull();
     errorSpy.mockRestore();
   });
 
-  it('should generate a JWT if JWT-SECRET is set', () => {
-    vi.stubEnv('JWT-SECRET', 'test-secret');
+  it('should generate a JWT if JWT_SECRET is set', () => {
+    vi.stubEnv('JWT_SECRET', 'test-secret');
     const logSpy = vi.spyOn(console, 'log').mockImplementation(_ => {
       /* mock */
     });

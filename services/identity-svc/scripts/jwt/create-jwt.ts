@@ -20,10 +20,10 @@ const validJwtPayload: AppTokenPayloadDTO = {
 };
 
 export function buildJwt(): string | null {
-  const secret = process.env['JWT-SECRET'] ?? '';
+  const secret = process.env.JWT_SECRET ?? '';
 
   if (secret === '') {
-    console.error('JWT-SECRET environment variable is not set.');
+    console.error('JWT_SECRET environment variable is not set.');
     return null;
   } else {
     const token = jwt.sign(validJwtPayload, secret);

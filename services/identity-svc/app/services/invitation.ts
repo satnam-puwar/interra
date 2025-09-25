@@ -29,9 +29,9 @@ export class InvitationService implements IInvitationService {
     private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
   ) {
-    const baseUrl = process.env['INVITATION-BASE-URL'];
+    const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
-      throw new ConfigurationError('INVITATION-BASE-URL environment variable is required');
+      throw new ConfigurationError('INVITATION_BASE_URL environment variable is required');
     }
     this.baseUrl = baseUrl;
   }
