@@ -157,13 +157,17 @@ export class ExternalAuthService implements IExternalAuthService {
       throw new Error('User ID is required');
     }
 
-    // Calculate TTL from refresh token expiration
+    // Calculate TTL from tokens expiration
     const refreshTokenTTL = ExternalAuthService.calculateTokenTTL(refreshToken);
+    const accessTokenTTL = ExternalAuthService.calculateTokenTTL(accessToken);
+
+    // Store both tokens in the cache
     await this.tokenStore.storeRefreshToken(
       refreshToken,
       user.id.attributes.value,
       refreshTokenTTL,
     );
+    await this.tokenStore.storeAccessToken(accessToken, user.id.attributes.value, accessTokenTTL);
 
     return {
       accessToken,
