@@ -86,10 +86,6 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, 
       const { userId } = principal;
       const locations = await locationService.getLocationsByUserId(userId);
 
-      if (locations != null && locations.length === 0) {
-        throw new NotFoundError(`Locations of ${userId.attributes.value} not found`);
-      }
-
       // ✅ return array of DTOs
       const list = locations ?? [];
       return list.map(transformLocationToDTO);
