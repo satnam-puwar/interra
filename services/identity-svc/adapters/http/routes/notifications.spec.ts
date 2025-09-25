@@ -82,7 +82,7 @@ describe('notification routes', () => {
     await fastify.ready();
   });
 
-  it('GET /notification-preferences returns preferences', async () => {
+  it('GET /:userId/notification-preferences returns preferences', async () => {
     const validUuid = userPayload.userId.attributes.value;
     const mockPrefs = {
       emailEnabled: true,
@@ -105,19 +105,20 @@ describe('notification routes', () => {
     const token = generateAuthToken(userPayload.userId);
     const res = await fastify.inject({
       method: 'GET',
-      url: '/notification-preferences',
+      url: `/${validUuid}/notification-preferences`,
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual(mockPrefs);
   });
 
-  it('GET /notification-preferences returns 404 if not found', async () => {
+  it('GET /:userId/notification-preferences returns 404 if not found', async () => {
     notificationService.getNotificationPreferences.mockResolvedValue(null);
+    const validUuid = userPayload.userId.attributes.value;
     const token = generateAuthToken(userPayload.userId);
     const res = await fastify.inject({
       method: 'GET',
-      url: '/notification-preferences',
+      url: `/${validUuid}/notification-preferences`,
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(404);
@@ -127,6 +128,7 @@ describe('notification routes', () => {
   it('PUT /notification-preferences/update updates preferences', async () => {
     const validUuid = userPayload.userId.attributes.value;
     const mockRequest = {
+      userId: validUuid,
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
@@ -172,6 +174,7 @@ describe('notification routes', () => {
     notificationService.updateNotificationPreferences.mockResolvedValue(null);
     const validUuid = userPayload.userId.attributes.value;
     const mockRequest = {
+      userId: validUuid,
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,

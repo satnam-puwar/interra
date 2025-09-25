@@ -1,6 +1,26 @@
 import type { Principal } from '@intterra/authz';
 
-export interface NotificationPrefsData {
+// Add this import or type definition for UUID
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
+export interface NotificationPrefsResponseData {
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  inAppEnabled: boolean;
+  categories: {
+    categoryId: string;
+    categoryName: string;
+    categoryCode: string;
+    severity: string;
+    description: string | null | undefined;
+    emailOverride?: boolean | null;
+    smsOverride?: boolean | null;
+    inAppOverride?: boolean | null;
+  }[];
+}
+
+export interface NotificationPrefsRequestData {
+  userId: string;
   emailEnabled: boolean;
   smsEnabled: boolean;
   inAppEnabled: boolean;
@@ -22,7 +42,7 @@ export interface UpdateNotificationPrefsCommand {
   smsEnabled: boolean;
   inAppEnabled: boolean;
   categories: {
-    categoryId: string;
+    categoryId: UUID;
     emailOverride?: boolean | null;
     smsOverride?: boolean | null;
     inAppOverride?: boolean | null;
@@ -30,9 +50,12 @@ export interface UpdateNotificationPrefsCommand {
 }
 
 export interface INotificationService {
-  getNotificationPreferences(principal: Principal): Promise<NotificationPrefsData | null>;
-  updateNotificationPreferences(
-    data: NotificationPrefsData,
+  getNotificationPreferences(
+    userId: UUID,
     principal: Principal,
-  ): Promise<NotificationPrefsData | null>;
+  ): Promise<NotificationPrefsResponseData | null>;
+  updateNotificationPreferences(
+    data: NotificationPrefsRequestData,
+    principal: Principal,
+  ): Promise<NotificationPrefsResponseData | null>;
 }

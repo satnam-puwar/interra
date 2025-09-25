@@ -1,9 +1,11 @@
 import type { INotificationRepo } from '@domain/interfaces/notification-repo';
 import type {
   INotificationService,
-  NotificationPrefsData,
+  NotificationPrefsRequestData,
+  NotificationPrefsResponseData,
 } from '@domain/interfaces/notification-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 
 export class NotificationService implements INotificationService {
@@ -12,13 +14,15 @@ export class NotificationService implements INotificationService {
     private readonly authz: IAuthorizationService,
   ) {}
 
-  async getNotificationPreferences(principal: Principal): Promise<NotificationPrefsData | null> {
-    const { userId } = principal;
+  async getNotificationPreferences(
+    userId: UUID,
+    principal: Principal,
+  ): Promise<NotificationPrefsResponseData | null> {
     await this.authz.enforceOrThrow(principal, 'notification-preferences:read', {
       kind: 'notification-preferences',
-      id: userId.attributes.value,
+      id: principal.userId.attributes.value,
       service: SERVICE_NAME,
-      uri: `user/notification-preferences/${userId.attributes.value}`,
+      uri: `user/${principal.userId.attributes.value}/notification-preferences/`,
     });
 
     const categoryPrefs =
@@ -45,21 +49,21 @@ export class NotificationService implements INotificationService {
   }
 
   async updateNotificationPreferences(
-    data: NotificationPrefsData,
+    data: NotificationPrefsRequestData,
     principal: Principal,
-  ): Promise<NotificationPrefsData | null> {
+  ): Promise<NotificationPrefsResponseData | null> {
     try {
-      const { userId } = principal;
+      const userId = new UUID(data.userId);
       await this.authz.enforceOrThrow(principal, 'notification-preferences:update', {
         kind: 'notification-preferences',
-        id: userId.attributes.value,
+        id: principal.userId.attributes.value,
         service: SERVICE_NAME,
-        uri: `user/notification-preferences/update`,
+        uri: `user/${principal.userId.attributes.value}/notification-preferences/update`,
       });
 
       const categoryPrefs = data.categories;
       const globalPrefs = {
-        userId: userId.attributes.value,
+        userId: userId,
         emailEnabled: data.emailEnabled,
         smsEnabled: data.smsEnabled,
         inAppEnabled: data.inAppEnabled,
@@ -72,8 +76,8 @@ export class NotificationService implements INotificationService {
       const categoryData = await Promise.all(
         categoryPrefs.map(async pref =>
           this.notificationRepository.saveUserNotificationCategoryPrefs({
-            userId: userId.attributes.value,
-            categoryId: pref.categoryId,
+            userId: userId,
+            categoryId: new UUID(pref.categoryId),
             emailOverride: pref.emailOverride ?? null,
             smsOverride: pref.smsOverride ?? null,
             inAppOverride: pref.inAppOverride ?? null,

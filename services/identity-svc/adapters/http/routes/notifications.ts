@@ -3,10 +3,12 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
-import type { NotificationPrefsData } from '@domain/interfaces/notification-service';
+import type { NotificationPrefsRequestData } from '@domain/interfaces/notification-service';
 import { BadValueError, NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 const notificationSchema = Type.Object({
+  userId: Type.String({ format: 'uuid' }),
   emailEnabled: Type.Boolean(),
   smsEnabled: Type.Boolean(),
   inAppEnabled: Type.Boolean(),
@@ -42,14 +44,15 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
   const { notificationService } = fastify.diContainer;
 
   // get notification-preferences
-  fastify.get(
-    '/notification-preferences',
+  fastify.get<{ Params: { userId: string } }>(
+    '/:userId/notification-preferences',
     {
       schema: {
         summary: 'Get notifications preferences',
         description: 'Get the notifications preferences for the user.',
         tags: ['notification-preferences'],
         security: [{ bearerAuth: [] }],
+        params: Type.Object({ userId: Type.String({ format: 'uuid' }) }),
         response: {
           200: notificationResponseSchema,
           400: errorResponseSchemas[400],
@@ -73,8 +76,13 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
+      const { userId } = request.params;
+      console.log('userId', userId);
 
-      const result = await notificationService.getNotificationPreferences(principal);
+      const result = await notificationService.getNotificationPreferences(
+        new UUID(userId),
+        principal,
+      );
       if (result === null) {
         throw new NotFoundError(`Notification preferences not found`);
       }
@@ -114,7 +122,7 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
-      const requestBody = request.body as NotificationPrefsData;
+      const requestBody = request.body as NotificationPrefsRequestData;
 
       const result = await notificationService.updateNotificationPreferences(
         requestBody,

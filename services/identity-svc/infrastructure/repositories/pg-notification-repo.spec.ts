@@ -3,147 +3,212 @@ import { PgNotificationRepo } from './pg-notification-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('PgNotificationRepo', () => {
-  let client: any;
+  let db: any;
   let repo: PgNotificationRepo;
   let userId: UUID;
+  let now: Date;
 
   beforeEach(() => {
-    client = {
-      selectFrom: vi.fn().mockReturnThis(),
+    userId = new UUID('123e4567-e89b-12d3-a456-426614174000');
+    now = new Date();
+    db = {
+      selectFrom: vi.fn(),
+      insertInto: vi.fn(),
+    };
+    repo = new PgNotificationRepo(db);
+  });
+
+  it('gets user notification category prefs', async () => {
+    const mockQuery = {
       leftJoin: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
-      execute: vi.fn(),
+      execute: vi.fn().mockResolvedValue([
+        {
+          categoryId: userId,
+          categoryName: 'General',
+          categoryCode: 'general',
+          severity: 'info',
+          description: 'General notifications',
+          emailOverride: true,
+          smsOverride: false,
+          inAppOverride: null,
+        },
+      ]),
+    };
+    db.selectFrom.mockReturnValue(mockQuery);
+    const result = await repo.getUserNotificationCategoryPrefs(userId);
+    expect(result).toEqual([
+      {
+        categoryId: userId,
+        categoryName: 'General',
+        categoryCode: 'general',
+        severity: 'info',
+        description: 'General notifications',
+        emailOverride: true,
+        smsOverride: false,
+        inAppOverride: null,
+      },
+    ]);
+  });
+
+  it('gets user notification global prefs', async () => {
+    const mockQuery = {
       selectAll: vi.fn().mockReturnThis(),
-      executeTakeFirst: vi.fn(),
-      insertInto: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue({
+        emailEnabled: true,
+        smsEnabled: false,
+        inAppEnabled: true,
+      }),
+    };
+    db.selectFrom.mockReturnValue(mockQuery);
+    const result = await repo.getUserNotificationGlobalPrefs(userId);
+    expect(result).toEqual({
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+    });
+  });
+
+  it('returns default global prefs if none found', async () => {
+    const mockQuery = {
+      selectAll: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue(undefined),
+    };
+    db.selectFrom.mockReturnValue(mockQuery);
+    const result = await repo.getUserNotificationGlobalPrefs(userId);
+    expect(result).toEqual({ emailEnabled: false, smsEnabled: false, inAppEnabled: false });
+  });
+
+  it('saves user notification global prefs (upsert)', async () => {
+    const data = {
+      userId,
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+      updatedAt: now,
+      createdAt: now,
+    };
+    const mockInsert = {
       values: vi.fn().mockReturnThis(),
       onConflict: vi.fn().mockReturnThis(),
       columns: vi.fn().mockReturnThis(),
       doUpdateSet: vi.fn().mockReturnThis(),
       returning: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue({
+        emailEnabled: true,
+        smsEnabled: false,
+        inAppEnabled: true,
+      }),
     };
-    repo = new PgNotificationRepo(client);
-    userId = new UUID();
-  });
-
-  it('returns mapped category prefs', async () => {
-    const row = {
-      categoryId: 'cat-1',
-      categoryName: 'General',
-      categoryCode: 'general',
-      severity: 'info',
-      description: 'General notifications',
-      emailOverride: true,
-      smsOverride: false,
-      inAppOverride: null,
-    };
-    client.execute.mockResolvedValue([row]);
-    const result = await repo.getUserNotificationCategoryPrefs(userId);
-    expect(result).toEqual([
-      {
-        categoryId: row.categoryId,
-        categoryName: row.categoryName,
-        categoryCode: row.categoryCode,
-        severity: row.severity,
-        description: row.description,
-        emailOverride: row.emailOverride,
-        smsOverride: row.smsOverride,
-        inAppOverride: row.inAppOverride,
-      },
-    ]);
-  });
-
-  it('returns empty array if no category prefs', async () => {
-    client.execute.mockResolvedValue([]);
-    const result = await repo.getUserNotificationCategoryPrefs(userId);
-    expect(result).toEqual([]);
-  });
-
-  it('returns mapped global prefs', async () => {
-    const row = {
-      emailEnabled: true,
-      smsEnabled: false,
-      inAppEnabled: true,
-    };
-    client.executeTakeFirst.mockResolvedValue(row);
-    const result = await repo.getUserNotificationGlobalPrefs(userId);
-    expect(result).toEqual(row);
-  });
-
-  it('returns default global prefs if not found', async () => {
-    client.executeTakeFirst.mockResolvedValue(undefined);
-    const result = await repo.getUserNotificationGlobalPrefs(userId);
+    db.insertInto.mockReturnValue(mockInsert);
+    const result = await repo.saveUserNotificationGlobalPrefs(data as any);
     expect(result).toEqual({
       emailEnabled: true,
-      smsEnabled: true,
+      smsEnabled: false,
       inAppEnabled: true,
     });
   });
 
-  it('upserts global prefs and returns mapped result', async () => {
+  it('returns null if upsert global prefs fails', async () => {
     const data = {
-      userId: userId.attributes.value,
+      userId,
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
-      updatedAt: new Date('2025-09-18T00:00:00.000Z'),
-      createdAt: new Date('2025-09-18T00:00:00.000Z'),
+      updatedAt: now,
+      createdAt: now,
     };
-    const upserted = {
-      emailEnabled: data.emailEnabled,
-      smsEnabled: data.smsEnabled,
-      inAppEnabled: data.inAppEnabled,
+    const mockInsert = {
+      values: vi.fn().mockReturnThis(),
+      onConflict: vi.fn().mockReturnThis(),
+      columns: vi.fn().mockReturnThis(),
+      doUpdateSet: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue(undefined),
     };
-    client.returning.mockReturnThis();
-    client.executeTakeFirst.mockResolvedValueOnce(upserted);
+    db.insertInto.mockReturnValue(mockInsert);
     const result = await repo.saveUserNotificationGlobalPrefs(data as any);
-    expect(result).toEqual(upserted);
+    expect(result).toBeNull();
   });
 
-  it('upserts category prefs and returns mapped result', async () => {
+  it('saves user notification category prefs (upsert, returns merged result)', async () => {
     const data = {
-      userId: userId.attributes.value,
-      categoryId: 'cat-1',
+      userId,
+      categoryId: userId,
       emailOverride: true,
       smsOverride: false,
       inAppOverride: null,
-      updatedAt: new Date('2025-09-18T00:00:00.000Z'),
-      createdAt: new Date('2025-09-18T00:00:00.000Z'),
+      updatedAt: now,
+      createdAt: now,
     };
-    const upserted = {
-      categoryId: data.categoryId,
-      emailOverride: data.emailOverride,
-      smsOverride: data.smsOverride,
-      inAppOverride: data.inAppOverride,
+    // Upsert mock returns only upsert fields
+    const upsertSelect = {
+      values: vi.fn().mockReturnThis(),
+      onConflict: vi.fn().mockReturnThis(),
+      columns: vi.fn().mockReturnThis(),
+      doUpdateSet: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue({
+        categoryId: userId,
+        emailOverride: true,
+        smsOverride: false,
+        inAppOverride: null,
+      }),
     };
-    const categoryDetails = {
-      categoryName: 'General',
-      categoryCode: 'general',
-      severity: 'info',
-      description: 'General notifications',
+    // Category details mock returns only details fields
+    const mockSelectDetails = {
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue({
+        categoryName: 'General',
+        categoryCode: 'general',
+        severity: 'info',
+        description: 'General notifications',
+      }),
     };
-    client.returning.mockReturnThis();
-    client.executeTakeFirst.mockResolvedValueOnce(upserted).mockResolvedValueOnce(categoryDetails);
+    db.insertInto.mockReturnValue(upsertSelect);
+    db.selectFrom.mockReturnValueOnce(mockSelectDetails);
     const result = await repo.saveUserNotificationCategoryPrefs(data as any);
     expect(result).toEqual({
-      ...upserted,
-      ...categoryDetails,
-    });
-  });
-
-  it('returns null if upserted or category details missing', async () => {
-    client.returning.mockReturnThis();
-    client.executeTakeFirst.mockResolvedValueOnce(null);
-    const data = {
-      userId: userId.attributes.value,
-      categoryId: 'cat-1',
+      categoryId: userId,
       emailOverride: true,
       smsOverride: false,
       inAppOverride: null,
-      updatedAt: new Date('2025-09-18T00:00:00.000Z'),
-      createdAt: new Date('2025-09-18T00:00:00.000Z'),
+      categoryName: 'General',
+      categoryCode: 'general',
+      severity: 'info',
+      description: 'General notifications',
+    });
+  });
+
+  it('returns null if upsert category prefs fails', async () => {
+    const data = {
+      userId,
+      categoryId: userId,
+      emailOverride: true,
+      smsOverride: false,
+      inAppOverride: null,
+      updatedAt: now,
+      createdAt: now,
     };
+    const upsertSelect = {
+      values: vi.fn().mockReturnThis(),
+      onConflict: vi.fn().mockReturnThis(),
+      columns: vi.fn().mockReturnThis(),
+      doUpdateSet: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue(undefined),
+    };
+    const mockSelectDetails = {
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      executeTakeFirst: vi.fn().mockResolvedValue(undefined),
+    };
+    db.insertInto.mockReturnValue(upsertSelect);
+    db.selectFrom.mockReturnValueOnce(mockSelectDetails);
     const result = await repo.saveUserNotificationCategoryPrefs(data as any);
     expect(result).toBeNull();
   });

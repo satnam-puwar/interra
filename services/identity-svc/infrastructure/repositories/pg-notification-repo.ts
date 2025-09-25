@@ -76,9 +76,9 @@ export class PgNotificationRepo implements INotificationRepo {
       .executeTakeFirst();
 
     return {
-      emailEnabled: result?.emailEnabled ?? true,
-      smsEnabled: result?.smsEnabled ?? true,
-      inAppEnabled: result?.inAppEnabled ?? true,
+      emailEnabled: result?.emailEnabled ?? false,
+      smsEnabled: result?.smsEnabled ?? false,
+      inAppEnabled: result?.inAppEnabled ?? false,
     };
   }
 
@@ -88,7 +88,7 @@ export class PgNotificationRepo implements INotificationRepo {
     const upserted = await this._client
       .insertInto('identity.user_notification_global_prefs')
       .values({
-        userId: globalPrefsData.userId,
+        userId: globalPrefsData.userId.attributes.value,
         emailEnabled: globalPrefsData.emailEnabled,
         smsEnabled: globalPrefsData.smsEnabled,
         inAppEnabled: globalPrefsData.inAppEnabled,
@@ -123,8 +123,8 @@ export class PgNotificationRepo implements INotificationRepo {
     const upserted = await this._client
       .insertInto('identity.user_notification_category_prefs')
       .values({
-        userId: categoryPrefsData.userId,
-        categoryId: categoryPrefsData.categoryId,
+        userId: categoryPrefsData.userId.attributes.value,
+        categoryId: categoryPrefsData.categoryId.attributes.value,
         emailOverride: categoryPrefsData.emailOverride,
         smsOverride: categoryPrefsData.smsOverride,
         inAppOverride: categoryPrefsData.inAppOverride,
@@ -145,7 +145,7 @@ export class PgNotificationRepo implements INotificationRepo {
     const categoryDetails = await this._client
       .selectFrom('identity.notification_categories')
       .select(['name as categoryName', 'code as categoryCode', 'severity', 'description'])
-      .where('id', '=', categoryPrefsData.categoryId)
+      .where('id', '=', categoryPrefsData.categoryId.attributes.value)
       .executeTakeFirst();
 
     if (upserted && categoryDetails) {

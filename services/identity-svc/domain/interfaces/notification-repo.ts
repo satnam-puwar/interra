@@ -2,7 +2,7 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 
 //For save/update operations
 export interface UserNotificationGlobalPrefsData {
-  userId: string;
+  userId: UUID;
   emailEnabled: boolean;
   smsEnabled: boolean;
   inAppEnabled: boolean;
@@ -19,8 +19,8 @@ export interface UserNotificationGlobalPrefs {
 
 // For save/update operations
 export interface UserNotificationCategoryPrefsData {
-  userId: string;
-  categoryId: string;
+  userId: UUID;
+  categoryId: UUID;
   emailOverride?: boolean | null;
   smsOverride?: boolean | null;
   inAppOverride?: boolean | null;
