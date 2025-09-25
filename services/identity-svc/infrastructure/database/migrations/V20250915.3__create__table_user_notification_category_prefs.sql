@@ -10,3 +10,4 @@ CREATE TABLE "identity"."user_notification_category_prefs" (
   PRIMARY KEY (user_id, category_id)
 );
 CREATE INDEX idx_user_cat_prefs_user ON "identity"."user_notification_category_prefs"(user_id);
+CREATE UNIQUE INDEX idx_user_cat_prefs ON "identity"."user_notification_category_prefs" (user_id, category_id);
