@@ -46,11 +46,11 @@ export interface GlobalNotificationPrefs {
 }
 
 export interface INotificationRepo {
-  getUserNotificationCategoryPrefs(userId: UUID): Promise<UserNotificationCategoryPrefs[]>;
+  getUserNotificationCategoryPrefs(userId: UUID): Promise<UserNotificationCategoryPrefs[] | null>;
   saveUserNotificationCategoryPrefs(
     data: UserNotificationCategoryPrefsData,
   ): Promise<UserNotificationCategoryPrefs | null>;
-  getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs>;
+  getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs | null>;
   saveUserNotificationGlobalPrefs(
     data: UserNotificationGlobalPrefsData,
   ): Promise<GlobalNotificationPrefs | null>;

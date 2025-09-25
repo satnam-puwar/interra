@@ -20,7 +20,7 @@ export interface NotificationPrefsResponseData {
 }
 
 export interface NotificationPrefsRequestData {
-  userId: string;
+  userId: UUID;
   emailEnabled: boolean;
   smsEnabled: boolean;
   inAppEnabled: boolean;

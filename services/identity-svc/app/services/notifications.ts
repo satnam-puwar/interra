@@ -33,9 +33,6 @@ export class NotificationService implements INotificationService {
       return null;
     }
 
-    console.log('Fetched globalPrefs:', globalPrefs);
-    console.log('Fetched categoryPrefs:', categoryPrefs);
-
     return {
       ...globalPrefs,
       categories: categoryPrefs.map(pref => ({
@@ -56,7 +53,6 @@ export class NotificationService implements INotificationService {
     principal: Principal,
   ): Promise<NotificationPrefsResponseData | null> {
     try {
-      const userId = new UUID(data.userId);
       await this.authz.enforceOrThrow(principal, 'notification-preferences:update', {
         kind: 'notification-preferences',
         id: principal.userId.attributes.value,
@@ -65,8 +61,10 @@ export class NotificationService implements INotificationService {
       });
 
       const categoryPrefs = data.categories;
+      // Accept both string and UUID for userId
+      const userIdObj = typeof data.userId === 'string' ? new UUID(data.userId) : data.userId;
       const globalPrefs = {
-        userId,
+        userId: userIdObj,
         emailEnabled: data.emailEnabled,
         smsEnabled: data.smsEnabled,
         inAppEnabled: data.inAppEnabled,
@@ -77,17 +75,19 @@ export class NotificationService implements INotificationService {
       const globalData =
         await this.notificationRepository.saveUserNotificationGlobalPrefs(globalPrefs);
       const categoryData = await Promise.all(
-        categoryPrefs.map(async pref =>
-          this.notificationRepository.saveUserNotificationCategoryPrefs({
-            userId,
-            categoryId: pref.categoryId,
+        categoryPrefs.map(async pref => {
+          const categoryIdObj =
+            typeof pref.categoryId === 'string' ? new UUID(pref.categoryId) : pref.categoryId;
+          return this.notificationRepository.saveUserNotificationCategoryPrefs({
+            userId: userIdObj,
+            categoryId: categoryIdObj,
             emailOverride: pref.emailOverride ?? null,
             smsOverride: pref.smsOverride ?? null,
             inAppOverride: pref.inAppOverride ?? null,
             updatedAt: new Date(),
             createdAt: new Date(),
-          }),
-        ),
+          });
+        }),
       ).catch((err: unknown) => {
         console.error('Error saving category preferences:', err);
         throw err;

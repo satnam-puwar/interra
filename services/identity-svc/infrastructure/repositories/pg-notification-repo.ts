@@ -17,21 +17,19 @@ export class PgNotificationRepo implements INotificationRepo {
     this._client = client;
   }
 
-  async getUserNotificationCategoryPrefs(userId: UUID): Promise<UserNotificationCategoryPrefs[]> {
+  async getUserNotificationCategoryPrefs(
+    userId: UUID,
+  ): Promise<UserNotificationCategoryPrefs[] | null> {
     const result = await this._client
-      .selectFrom('identity.notification_categories')
-      .leftJoin('identity.user_notification_category_prefs', join =>
-        join
-          .onRef(
-            'identity.user_notification_category_prefs.categoryId',
-            '=',
-            'identity.notification_categories.id',
-          )
-          .on('identity.user_notification_category_prefs.userId', '=', userId.attributes.value),
+      .selectFrom('identity.user_notification_category_prefs')
+      .innerJoin(
+        'identity.notification_categories',
+        'identity.user_notification_category_prefs.categoryId',
+        'identity.notification_categories.id',
       )
       .select([
         'identity.user_notification_category_prefs.userId',
-        'identity.notification_categories.id as categoryId',
+        'identity.user_notification_category_prefs.categoryId as categoryId',
         'identity.user_notification_category_prefs.emailOverride',
         'identity.user_notification_category_prefs.smsOverride',
         'identity.user_notification_category_prefs.inAppOverride',
@@ -40,24 +38,16 @@ export class PgNotificationRepo implements INotificationRepo {
         'identity.notification_categories.severity as severity',
         'identity.notification_categories.description as description',
       ])
-      .where(eb =>
-        eb.or([
-          eb('identity.user_notification_category_prefs.userId', '=', userId.attributes.value),
-          eb('identity.user_notification_category_prefs.userId', 'is', null),
-        ]),
-      )
+      .where('identity.user_notification_category_prefs.userId', '=', userId.attributes.value)
       .execute();
 
-    return result
-      .filter(row => row?.categoryId)
-      .map(row => {
-        if (!row?.categoryId) return null;
-        return this.mapToCategoryPrefsData({
-          ...row,
-          categoryId: new UUID(row.categoryId),
-        });
-      })
-      .filter(Boolean) as UserNotificationCategoryPrefs[];
+    if (result.length === 0) {
+      return null;
+    }
+
+    return result.map(row => {
+      return this.mapToCategoryPrefsData({ ...row, categoryId: new UUID(row.categoryId) });
+    });
   }
 
   private mapToCategoryPrefsData(
@@ -76,7 +66,7 @@ export class PgNotificationRepo implements INotificationRepo {
     };
   }
 
-  async getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs> {
+  async getUserNotificationGlobalPrefs(userId: UUID): Promise<UserNotificationGlobalPrefs | null> {
     void this;
     const result = await this._client
       .selectFrom('identity.user_notification_global_prefs')
@@ -84,16 +74,20 @@ export class PgNotificationRepo implements INotificationRepo {
       .where('userId', '=', userId.attributes.value)
       .executeTakeFirst();
 
+    if (result === null || result === undefined) {
+      return null;
+    }
     return {
-      emailEnabled: result?.emailEnabled ?? false,
-      smsEnabled: result?.smsEnabled ?? false,
-      inAppEnabled: result?.inAppEnabled ?? false,
+      emailEnabled: result.emailEnabled,
+      smsEnabled: result.smsEnabled,
+      inAppEnabled: result.inAppEnabled,
     };
   }
 
   async saveUserNotificationGlobalPrefs(
     globalPrefsData: UserNotificationGlobalPrefsData,
   ): Promise<GlobalNotificationPrefs | null> {
+    console.log('Saving global prefs for userId:', globalPrefsData.userId.attributes.value);
     const upserted = await this._client
       .insertInto('identity.user_notification_global_prefs')
       .values({
@@ -130,12 +124,6 @@ export class PgNotificationRepo implements INotificationRepo {
     categoryPrefsData: UserNotificationCategoryPrefsData,
   ): Promise<UserNotificationCategoryPrefs | null> {
     // Defensive: check for required input
-    if (
-      !categoryPrefsData?.userId?.attributes?.value ||
-      !categoryPrefsData?.categoryId?.attributes?.value
-    ) {
-      return null;
-    }
 
     const upserted = await this._client
       .insertInto('identity.user_notification_category_prefs')
@@ -159,7 +147,7 @@ export class PgNotificationRepo implements INotificationRepo {
       .returning(['categoryId', 'emailOverride', 'smsOverride', 'inAppOverride'])
       .executeTakeFirst();
 
-    if (upserted?.categoryId == null || upserted.categoryId === '') {
+    if (upserted?.categoryId == null || upserted.categoryId === '' || upserted === undefined) {
       return null;
     }
 

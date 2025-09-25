@@ -3,10 +3,10 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
-import type { NotificationPrefsRequestData } from '@domain/interfaces/notification-service';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformedResult } from '@app/dtos';
+import type { NotificationPrefsRequestData } from '@domain/interfaces/notification-service';
 
 const notificationSchema = Type.Object({
   userId: Type.String({ format: 'uuid' }),
@@ -78,7 +78,6 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     async (request, reply) => {
       const { principal } = request;
       const { userId } = request.params;
-      console.log('userId', userId);
 
       const result = await notificationService.getNotificationPreferences(
         new UUID(userId),
@@ -123,10 +122,10 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
-      const requestBody = request.body as NotificationPrefsRequestData;
+      const requestBody = request.body;
 
       const result = await notificationService.updateNotificationPreferences(
-        requestBody,
+        requestBody as NotificationPrefsRequestData,
         principal,
       );
       if (result === null) {

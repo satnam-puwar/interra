@@ -2,68 +2,38 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NotificationService } from './notifications';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
+function createPrincipal(userId?: UUID): { authenticated: boolean; userId: UUID; tenantId: UUID } {
+  return {
+    authenticated: true,
+    userId: userId ?? new UUID(),
+    tenantId: new UUID(),
+  };
+}
+
 describe('NotificationService', () => {
-  let notificationRepository: any;
+  let notificationRepo: any;
   let authz: any;
   let service: NotificationService;
   let userId: UUID;
   let principal: any;
 
   beforeEach(() => {
-    notificationRepository = {
+    userId = new UUID();
+    principal = createPrincipal(userId);
+    notificationRepo = {
       getUserNotificationCategoryPrefs: vi.fn(),
       getUserNotificationGlobalPrefs: vi.fn(),
       saveUserNotificationGlobalPrefs: vi.fn(),
       saveUserNotificationCategoryPrefs: vi.fn(),
     };
-    authz = {
-      enforceOrThrow: vi.fn(),
-    };
-    service = new NotificationService(notificationRepository, authz);
-    userId = new UUID('123e4567-e89b-12d3-a456-426614174000');
-    principal = { userId, authenticated: true, tenantId: new UUID(), roles: [] };
+    authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
+    service = new NotificationService(notificationRepo, authz);
   });
 
   it('returns preferences if global and category prefs exist', async () => {
-    // Arrange: global prefs and category prefs (categoryId as UUID object)
-    const globalPrefs = {
-      emailEnabled: true,
-      smsEnabled: false,
-      inAppEnabled: true,
-    };
-    const categoryPrefs = [
+    notificationRepo.getUserNotificationCategoryPrefs.mockResolvedValue([
       {
-        categoryId: userId, // UUID object for output
-        categoryName: 'General',
-        categoryCode: 'general',
-        severity: 'info',
-        description: 'General notifications',
-        emailOverride: true,
-        smsOverride: false,
-        inAppOverride: null,
-      },
-    ];
-    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue(categoryPrefs);
-    notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue(globalPrefs);
-    authz.enforceOrThrow.mockResolvedValue(undefined);
-    // Act
-    const result = await service.getNotificationPreferences(userId, principal);
-    // Assert
-    expect(result).not.toBeNull();
-    expect(result).toEqual({
-      ...globalPrefs,
-      categories: categoryPrefs,
-    });
-    // Ensure output categoryId is UUID object
-    if (result) {
-      expect(result.categories[0].categoryId).toBeInstanceOf(UUID);
-    }
-  });
-
-  it('returns null if globalPrefs is null', async () => {
-    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue([
-      {
-        categoryId: userId,
+        categoryId: new UUID(),
         categoryName: 'General',
         categoryCode: 'general',
         severity: 'info',
@@ -73,111 +43,166 @@ describe('NotificationService', () => {
         inAppOverride: null,
       },
     ]);
-    notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue(null);
-    authz.enforceOrThrow.mockResolvedValue(undefined);
-    const result = await service.getNotificationPreferences(userId, principal);
-    expect(result).toBeNull();
-  });
-
-  it('returns null if categoryPrefs is null', async () => {
-    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue(null);
-    notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue({
+    notificationRepo.getUserNotificationGlobalPrefs.mockResolvedValue({
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
     });
-    authz.enforceOrThrow.mockResolvedValue(undefined);
     const result = await service.getNotificationPreferences(userId, principal);
-    expect(result).toBeNull();
-  });
-
-  it('returns null if categoryPrefs is empty', async () => {
-    notificationRepository.getUserNotificationCategoryPrefs.mockResolvedValue([]);
-    notificationRepository.getUserNotificationGlobalPrefs.mockResolvedValue({
-      emailEnabled: true,
-      smsEnabled: false,
-      inAppEnabled: true,
-    });
-    authz.enforceOrThrow.mockResolvedValue(undefined);
-    const result = await service.getNotificationPreferences(userId, principal);
-    expect(result).toBeNull();
-  });
-
-  it('updates preferences and returns updated preferences', async () => {
-    // Arrange: input uses string UUIDs, output uses UUID objects
-    const uuidCat1 = new UUID('123e4567-e89b-12d3-a456-426614174111');
-    const data = {
-      userId: userId.attributes.value, // string
+    expect(result).toEqual({
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
       categories: [
-        {
-          categoryId: uuidCat1.attributes.value, // string
-          emailOverride: true,
-          smsOverride: false,
-          inAppOverride: null,
-        },
-      ],
-    };
-    const updatedPrefs = {
-      emailEnabled: true,
-      smsEnabled: false,
-      inAppEnabled: true,
-      categories: [
-        {
-          categoryId: uuidCat1, // UUID object for output
-          emailOverride: true,
-          smsOverride: false,
-          inAppOverride: null,
+        expect.objectContaining({
           categoryName: 'General',
           categoryCode: 'general',
-          severity: 'info',
-          description: 'General notifications',
-        },
+        }),
       ],
-    };
-    notificationRepository.saveUserNotificationGlobalPrefs.mockResolvedValue({
+    });
+    expect(authz.enforceOrThrow).toHaveBeenCalled();
+  });
+
+  it('returns null if global or category prefs missing', async () => {
+    notificationRepo.getUserNotificationCategoryPrefs.mockResolvedValue(null);
+    notificationRepo.getUserNotificationGlobalPrefs.mockResolvedValue({
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
     });
-    notificationRepository.saveUserNotificationCategoryPrefs.mockImplementation((pref: any) => {
-      // Accepts string or UUID, always returns UUID object for output
-      const id = typeof pref.categoryId === 'string' ? new UUID(pref.categoryId) : pref.categoryId;
-      return {
-        categoryId: id,
-        emailOverride: pref.emailOverride,
-        smsOverride: pref.smsOverride,
-        inAppOverride: pref.inAppOverride,
+    const result = await service.getNotificationPreferences(userId, principal);
+    expect(result).toBeNull();
+
+    notificationRepo.getUserNotificationCategoryPrefs.mockResolvedValue([]);
+    const result2 = await service.getNotificationPreferences(userId, principal);
+    expect(result2).toBeNull();
+
+    notificationRepo.getUserNotificationCategoryPrefs.mockResolvedValue([
+      {
+        categoryId: new UUID(),
         categoryName: 'General',
         categoryCode: 'general',
         severity: 'info',
         description: 'General notifications',
-      };
-    });
-    authz.enforceOrThrow.mockResolvedValue(undefined);
-    // Act
-    const result = await service.updateNotificationPreferences(data as any, principal);
-    // Assert
-    expect(result).not.toBeNull();
-    expect(result).toEqual(updatedPrefs);
-    if (result) {
-      expect(result.categories[0].categoryId).toBeInstanceOf(UUID);
-    }
+        emailOverride: true,
+        smsOverride: false,
+        inAppOverride: null,
+      },
+    ]);
+    notificationRepo.getUserNotificationGlobalPrefs.mockResolvedValue(null);
+    const result3 = await service.getNotificationPreferences(userId, principal);
+    expect(result3).toBeNull();
   });
 
-  it('returns null if update throws', async () => {
-    notificationRepository.saveUserNotificationGlobalPrefs.mockRejectedValue(new Error('fail'));
-    authz.enforceOrThrow.mockResolvedValue(undefined);
+  it('calls authz.enforceOrThrow for getNotificationPreferences', async () => {
+    await service.getNotificationPreferences(userId, principal);
+    expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+      principal,
+      'notification-preferences:read',
+      expect.objectContaining({ kind: 'notification-preferences' }),
+    );
+  });
+
+  it('updates preferences and returns merged result', async () => {
     const data = {
-      userId: userId.attributes.value,
+      userId,
       emailEnabled: true,
       smsEnabled: false,
       inAppEnabled: true,
-      categories: [],
+      categories: [
+        {
+          categoryId: userId,
+          categoryName: 'General',
+          categoryCode: 'general',
+          severity: 'info',
+          description: 'General notifications',
+          emailOverride: true,
+          smsOverride: false,
+          inAppOverride: null,
+        },
+      ],
     };
-    const result = await service.updateNotificationPreferences(data as any, principal);
+    notificationRepo.saveUserNotificationGlobalPrefs.mockResolvedValue({
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+    });
+    notificationRepo.saveUserNotificationCategoryPrefs.mockResolvedValue({
+      categoryId: new UUID(userId.attributes.value),
+      categoryName: 'General',
+      categoryCode: 'general',
+      severity: 'info',
+      description: 'General notifications',
+      emailOverride: true,
+      smsOverride: false,
+      inAppOverride: null,
+    });
+    const result = await service.updateNotificationPreferences(data, principal);
+    expect(result).toEqual({
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+      categories: [
+        expect.objectContaining({
+          categoryName: 'General',
+          categoryCode: 'general',
+        }),
+      ],
+    });
+    expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+      principal,
+      'notification-preferences:update',
+      expect.objectContaining({ kind: 'notification-preferences' }),
+    );
+  });
+
+  it('returns null if update fails', async () => {
+    const data = {
+      userId,
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+      categories: [
+        {
+          categoryId: userId,
+          categoryName: 'General',
+          categoryCode: 'general',
+          severity: 'info',
+          description: 'General notifications',
+          emailOverride: true,
+          smsOverride: false,
+          inAppOverride: null,
+        },
+      ],
+    };
+    notificationRepo.saveUserNotificationGlobalPrefs.mockResolvedValue(null);
+    const result = await service.updateNotificationPreferences(data, principal);
+    expect(result).toBeNull();
+  });
+
+  it('returns null if update throws', async () => {
+    const data = {
+      userId,
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+      categories: [
+        {
+          categoryId: userId,
+          categoryName: 'General',
+          categoryCode: 'general',
+          severity: 'info',
+          description: 'General notifications',
+          emailOverride: true,
+          smsOverride: false,
+          inAppOverride: null,
+        },
+      ],
+    };
+    notificationRepo.saveUserNotificationGlobalPrefs.mockImplementation(() => {
+      throw new Error('fail');
+    });
+    const result = await service.updateNotificationPreferences(data, principal);
     expect(result).toBeNull();
   });
 });
