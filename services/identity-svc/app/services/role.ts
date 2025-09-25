@@ -1,4 +1,8 @@
-import type { IRoleService } from '@domain/interfaces/role-service';
+import type {
+  IRoleService,
+  RoleListQuery,
+  RoleListResponse,
+} from '@domain/interfaces/role-service';
 import type { IRoleRepository, PermissionAttributes } from '@domain/interfaces/role-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
@@ -30,5 +34,9 @@ export class RoleService implements IRoleService {
       permissions = await this._permissionService.getPermissionsByRoleId(roleId);
     }
     return { role: roleResult.role, permissions };
+  }
+
+  async getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse> {
+    return this._roleRepo.getRolesPaginated(query);
   }
 }

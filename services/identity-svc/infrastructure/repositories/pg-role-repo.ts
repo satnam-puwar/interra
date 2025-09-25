@@ -3,6 +3,7 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { Role } from '@domain/entities/role';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { RoleListQuery, RoleListResponse } from '@domain/interfaces/role-service';
 
 function reconstructRole(roleData: {
   id: string;
@@ -142,6 +143,58 @@ export class PgRoleRepo implements IRoleRepository {
     if (!role) return null;
     return {
       role: reconstructRole(role),
+    };
+  }
+
+  async getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const offset = (page - 1) * limit;
+    const allowedSortFields = ['name', 'createdAt', 'updatedAt', 'isActive'] as const;
+    let dbQuery = this._client
+      .selectFrom('identity.roles')
+      .innerJoin(
+        'identity.tenant_modules',
+        'identity.roles.moduleId',
+        'identity.tenant_modules.moduleId',
+      )
+      .select([
+        'identity.roles.id',
+        'identity.roles.name',
+        'identity.roles.description',
+        'identity.roles.moduleId',
+        'identity.roles.isActive',
+        'identity.roles.createdAt',
+        'identity.roles.updatedAt',
+        'identity.roles.createdBy',
+        'identity.roles.updatedBy',
+      ])
+      .where('identity.tenant_modules.tenantId', '=', query.tenantId)
+      .where('identity.tenant_modules.isActive', '=', true);
+    if (query.isActive !== undefined) {
+      dbQuery = dbQuery.where('identity.roles.isActive', '=', query.isActive);
+    }
+    if (query.search !== null && query.search !== undefined) {
+      dbQuery = dbQuery.where('identity.roles.name', 'ilike', `%${query.search}%`);
+    }
+    // For total count
+    const total = (await dbQuery.execute()).length;
+    // For paginated results
+    let pagedQuery = dbQuery;
+    if (query.sortBy && allowedSortFields.includes(query.sortBy)) {
+      pagedQuery = pagedQuery.orderBy(
+        `identity.roles.${query.sortBy}`,
+        query.sortDir === 'desc' ? 'desc' : 'asc',
+      );
+    }
+    const roles = await pagedQuery.offset(offset).limit(limit).execute();
+    return {
+      roles: roles.map(reconstructRole),
+      pagination: {
+        total,
+        page,
+        limit,
+      },
     };
   }
 }

@@ -1,5 +1,6 @@
 import type { Role } from '@domain/entities/role';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { RoleListQuery, RoleListResponse } from './role-service';
 
 export type PermissionAttributes = {
   id: string;
@@ -27,4 +28,5 @@ export interface IRoleRepository {
    * - role is active.
    */
   getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null>;
+  getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse>;
 }

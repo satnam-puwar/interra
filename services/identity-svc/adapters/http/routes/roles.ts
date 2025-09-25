@@ -6,6 +6,7 @@ import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
 import type { PermissionAttributes } from '@domain/interfaces/role-repo';
+import type { RoleListApiQuery } from '@domain/interfaces/role-service';
 
 // Define role attribute schema (parallel to group pattern)
 const roleAttributes = Type.Object({
@@ -44,6 +45,33 @@ function transformRoleWithPermissionsToDTO(input: {
   };
 }
 
+// Role list query schema (pagination, sorting, filters)
+const roleListQuerySchema = Type.Object({
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+  sortBy: Type.Optional(
+    Type.Union([
+      Type.Literal('name'),
+      Type.Literal('createdAt'),
+      Type.Literal('updatedAt'),
+      Type.Literal('isActive'),
+    ]),
+  ),
+  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
+  isActive: Type.Optional(Type.Boolean()),
+  search: Type.Optional(Type.String({ minLength: 1 })),
+});
+
+const roleListItemSchema = roleSchema;
+const roleListResponseSchema = Type.Object({
+  roles: Type.Array(roleListItemSchema),
+  pagination: Type.Object({
+    total: Type.Integer({ minimum: 0 }),
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+  }),
+});
+
 const roleIdQuerySchema = Type.Object({
   include: Type.Optional(Type.Array(Type.String({ enum: ['permissions'] }))),
 });
@@ -54,24 +82,35 @@ type RoleIdParams = { id: string };
 const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { roleService } = fastify.diContainer;
 
-  // GET /roles - list roles for tenant
+  // GET /roles - paginated, filtered, sorted role list
   fastify.get(
     '/',
     {
       schema: {
+        tags: ['roles'],
+        querystring: roleListQuerySchema,
         response: {
-          200: Type.Array(roleSchema),
+          200: roleListResponseSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
-          409: errorResponseSchemas[409],
         },
       },
     },
     async (request, reply) => {
       const userPayload = getAuthenticatedUser(request);
-      const roles = await roleService.getRolesByTenantId(userPayload.tenantId.attributes.value);
-      return reply.code(200).send(roles.map(transformRoleToDTO));
+      const { tenantId } = userPayload;
+      const { page, limit, sortBy, sortDir, isActive, search } = request.query as RoleListApiQuery;
+      const result = await roleService.getRolesPaginated({
+        tenantId: tenantId.attributes.value,
+        page,
+        limit,
+        sortBy,
+        sortDir,
+        isActive,
+        search,
+      });
+      return reply.status(200).send(result);
     },
   );
   // GET /roles/:id - get specific role by ID
