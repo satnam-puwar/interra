@@ -6,9 +6,9 @@ export class NodemailerEmailService implements IEmailService {
   private readonly transporter: Transporter;
 
   constructor() {
-    const service = process.env['NODEMAILER-SERVICE'];
-    const email = process.env['NODEMAILER-EMAIL'];
-    const password = process.env['NODEMAILER-PASSWORD'];
+    const service = process.env.NODEMAILER_SERVICE;
+    const email = process.env.NODEMAILER_EMAIL;
+    const password = process.env.NODEMAILER_PASSWORD;
 
     if (
       service == null ||
@@ -34,7 +34,7 @@ export class NodemailerEmailService implements IEmailService {
     const { to, subject, html } = payload;
 
     const mailOptions = {
-      from: process.env['NODEMAILER-EMAIL'], // Use the email from environment variables
+      from: process.env.NODEMAILER_EMAIL, // Use the email from environment variables
       to,
       subject,
       html,

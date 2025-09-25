@@ -2,6 +2,7 @@ import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import externalAuthRoutes from './external-auth';
 import { buildFastifyWithMockDI } from '../tests/server-factory';
+import { createMockUser } from '../../../tests/mocks/user-mock';
 
 describe('External Auth Routes', () => {
   let fastify: FastifyInstance;
@@ -18,7 +19,9 @@ describe('External Auth Routes', () => {
   };
 
   const successResponse = {
+    user: createMockUser(),
     accessToken: 'jwt-token-123',
+    refreshToken: 'refresh-token-456',
     redirectUrl: '/dashboard',
   };
 
@@ -51,7 +54,11 @@ describe('External Auth Routes', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(JSON.parse(response.body)).toEqual(successResponse);
+      expect(JSON.parse(response.body)).toEqual({
+        accessToken: successResponse.accessToken,
+        refreshToken: successResponse.refreshToken,
+        redirectUrl: successResponse.redirectUrl,
+      });
       expect(mockExternalAuthService.processExternalSignup).toHaveBeenCalledWith(validPayload);
     });
 

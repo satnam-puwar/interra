@@ -2,13 +2,21 @@ import type { MockedObject } from 'vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExternalAuthService } from './external-auth';
 import { ValidationError } from '@intterra/errors';
-import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository } from '@domain/interfaces';
+import type {
+  IFirebaseAuthService,
+  IGoogleAuthService,
+  IUserRepository,
+  TokenStore,
+} from '@domain/interfaces';
 import { User } from '@domain/entities';
 
 // Mock JWT
 vi.mock('jsonwebtoken', () => ({
   default: {
     sign: vi.fn(() => 'mock-jwt-token'),
+    decode: vi.fn(() => ({
+      exp: Math.floor(Date.now() / 1000) + 3600, // 1 hour from now
+    })),
   },
 }));
 
@@ -35,6 +43,15 @@ const mockFirebaseAuthService: MockedObject<IFirebaseAuthService> = {
   verifyFirebaseToken: vi.fn(),
 };
 
+const mockTokenStore: MockedObject<TokenStore> = {
+  storeAccessToken: vi.fn(),
+  storeRefreshToken: vi.fn(),
+  getAccessTokenUserId: vi.fn(),
+  getRefreshTokenUserId: vi.fn(),
+  revokeRefreshToken: vi.fn(),
+  revokeAccessToken: vi.fn(),
+};
+
 describe('ExternalAuthService', () => {
   let service: ExternalAuthService;
 
@@ -43,11 +60,12 @@ describe('ExternalAuthService', () => {
       mockUserRepo as MockedObject<IUserRepository>,
       mockGoogleAuthService as any,
       mockFirebaseAuthService as any,
+      mockTokenStore as MockedObject<TokenStore>,
     );
     vi.clearAllMocks();
     // Reset environment variables (support both hyphenated and underscored names)
-    process.env['JWT-SECRET'] = 'mock-secret';
-    process.env['JWT-SECRET'] = 'mock-secret';
+    vi.unstubAllEnvs();
+    vi.stubEnv('JWT_SECRET', 'mock-secret');
   });
 
   describe('processExternalSignup', () => {
@@ -326,11 +344,10 @@ describe('ExternalAuthService', () => {
   });
 
   describe('JWT generation', () => {
-    it('should throw error if JWT-SECRET is missing', async () => {
+    it('should throw error if JWT_SECRET is empty string', async () => {
       // Arrange
-      // remove both possible env names to simulate missing secret
-      delete process.env['JWT-SECRET'];
-      delete process.env['JWT-SECRET'];
+      // empty JWT_SECRET to simulate absent secret
+      vi.stubEnv('JWT_SECRET', '');
 
       const payload = {
         provider: 'google' as const,
@@ -354,15 +371,14 @@ describe('ExternalAuthService', () => {
 
       // Act & Assert
       await expect(service.processExternalSignup(payload)).rejects.toThrow(
-        'JWT-SECRET environment variable is not set.',
+        'JWT_SECRET environment variable is not set.',
       );
     });
 
-    it('should throw error if JWT-SECRET is empty string', async () => {
+    it('should throw error if JWT_SECRET is empty string', async () => {
       // Arrange
-      // empty both possible env names to simulate missing secret
-      process.env['JWT-SECRET'] = '';
-      process.env['JWT-SECRET'] = '';
+      // empty JWT_SECRET env name to simulate missing secret
+      vi.stubEnv('JWT_SECRET', '');
 
       const payload = {
         provider: 'google' as const,
@@ -386,7 +402,7 @@ describe('ExternalAuthService', () => {
 
       // Act & Assert
       await expect(service.processExternalSignup(payload)).rejects.toThrow(
-        'JWT-SECRET environment variable is not set.',
+        'JWT_SECRET environment variable is not set.',
       );
     });
   });

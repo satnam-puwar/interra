@@ -22,10 +22,11 @@ export class ExternalAuthUserService implements IOauth2Service {
   constructor(authRepo: IOauth2Repository, userRepo: IUserRepository) {
     this.authRepo = authRepo;
     this.userRepo = userRepo;
-    if (process.env['JWT-SECRET'] === undefined) {
-      throw new ConfigurationError('JWT-SECRET environment variable is not set');
+    const jwtSecret = process.env.JWT_SECRET?.trim();
+    if (jwtSecret === undefined || jwtSecret === '') {
+      throw new ConfigurationError('JWT_SECRET environment variable is not set');
     }
-    this.jwtSecret = process.env['JWT-SECRET'];
+    this.jwtSecret = jwtSecret;
   }
 
   async externalAuthUrl(stateType: string): Promise<AuthUrlResponseData> {
