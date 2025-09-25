@@ -90,7 +90,7 @@ describe('notification routes', () => {
       inAppEnabled: true,
       categories: [
         {
-          categoryId: validUuid,
+          categoryId: new UUID(validUuid),
           categoryName: 'General',
           categoryCode: 'general',
           severity: 'info',
@@ -109,7 +109,23 @@ describe('notification routes', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body)).toEqual(mockPrefs);
+    expect(JSON.parse(res.body)).toEqual({
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+      categories: [
+        {
+          categoryId: validUuid,
+          categoryName: 'General',
+          categoryCode: 'general',
+          severity: 'info',
+          description: 'General notifications',
+          emailOverride: true,
+          smsOverride: false,
+          inAppOverride: null,
+        },
+      ],
+    });
   });
 
   it('GET /:userId/notification-preferences returns 404 if not found', async () => {
@@ -147,7 +163,7 @@ describe('notification routes', () => {
       inAppEnabled: true,
       categories: [
         {
-          categoryId: validUuid,
+          categoryId: new UUID(validUuid),
           categoryName: 'General',
           categoryCode: 'general',
           severity: 'info',
@@ -167,7 +183,23 @@ describe('notification routes', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body)).toEqual(mockResponse);
+    expect(JSON.parse(res.body)).toEqual({
+      emailEnabled: true,
+      smsEnabled: false,
+      inAppEnabled: true,
+      categories: [
+        {
+          categoryId: validUuid,
+          categoryName: 'General',
+          categoryCode: 'general',
+          severity: 'info',
+          description: 'General notifications',
+          emailOverride: true,
+          smsOverride: false,
+          inAppOverride: null,
+        },
+      ],
+    });
   });
 
   it('PUT /notification-preferences/update returns 400 if update fails', async () => {

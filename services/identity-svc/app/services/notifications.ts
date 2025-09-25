@@ -33,6 +33,9 @@ export class NotificationService implements INotificationService {
       return null;
     }
 
+    console.log('Fetched globalPrefs:', globalPrefs);
+    console.log('Fetched categoryPrefs:', categoryPrefs);
+
     return {
       ...globalPrefs,
       categories: categoryPrefs.map(pref => ({
@@ -77,7 +80,7 @@ export class NotificationService implements INotificationService {
         categoryPrefs.map(async pref =>
           this.notificationRepository.saveUserNotificationCategoryPrefs({
             userId: userId,
-            categoryId: new UUID(pref.categoryId),
+            categoryId: pref.categoryId,
             emailOverride: pref.emailOverride ?? null,
             smsOverride: pref.smsOverride ?? null,
             inAppOverride: pref.inAppOverride ?? null,
@@ -94,7 +97,7 @@ export class NotificationService implements INotificationService {
         return {
           ...globalData,
           categories: categoryData.map(pref => ({
-            categoryId: pref?.categoryId ?? '',
+            categoryId: pref?.categoryId as UUID,
             categoryName: pref?.categoryName ?? '',
             categoryCode: pref?.categoryCode ?? '',
             severity: pref?.severity ?? '',

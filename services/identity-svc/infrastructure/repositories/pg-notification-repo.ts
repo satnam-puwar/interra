@@ -8,7 +8,7 @@ import type {
   GlobalNotificationPrefs,
 } from '@domain/interfaces/notification-repo';
 import type { IdentityDatabase } from '../database/database';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgNotificationRepo implements INotificationRepo {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -48,7 +48,16 @@ export class PgNotificationRepo implements INotificationRepo {
       )
       .execute();
 
-    return result.map(row => this.mapToCategoryPrefsData(row));
+    return result
+      .filter(row => row?.categoryId)
+      .map(row => {
+        if (!row?.categoryId) return null;
+        return this.mapToCategoryPrefsData({
+          ...row,
+          categoryId: new UUID(row.categoryId),
+        });
+      })
+      .filter(Boolean) as UserNotificationCategoryPrefs[];
   }
 
   private mapToCategoryPrefsData(
@@ -120,6 +129,14 @@ export class PgNotificationRepo implements INotificationRepo {
   async saveUserNotificationCategoryPrefs(
     categoryPrefsData: UserNotificationCategoryPrefsData,
   ): Promise<UserNotificationCategoryPrefs | null> {
+    // Defensive: check for required input
+    if (
+      !categoryPrefsData?.userId?.attributes?.value ||
+      !categoryPrefsData?.categoryId?.attributes?.value
+    ) {
+      return null;
+    }
+
     const upserted = await this._client
       .insertInto('identity.user_notification_category_prefs')
       .values({
@@ -142,15 +159,19 @@ export class PgNotificationRepo implements INotificationRepo {
       .returning(['categoryId', 'emailOverride', 'smsOverride', 'inAppOverride'])
       .executeTakeFirst();
 
+    if (upserted?.categoryId == null || upserted.categoryId === '') {
+      return null;
+    }
+
     const categoryDetails = await this._client
       .selectFrom('identity.notification_categories')
       .select(['name as categoryName', 'code as categoryCode', 'severity', 'description'])
       .where('id', '=', categoryPrefsData.categoryId.attributes.value)
       .executeTakeFirst();
 
-    if (upserted && categoryDetails) {
+    if (categoryDetails) {
       return {
-        categoryId: upserted.categoryId,
+        categoryId: new UUID(upserted.categoryId),
         emailOverride: upserted.emailOverride,
         smsOverride: upserted.smsOverride,
         inAppOverride: upserted.inAppOverride,

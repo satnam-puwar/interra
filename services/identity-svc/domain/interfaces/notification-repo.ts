@@ -30,7 +30,7 @@ export interface UserNotificationCategoryPrefsData {
 
 // For fetch operations
 export interface UserNotificationCategoryPrefs {
-  categoryId: string;
+  categoryId: UUID;
   categoryName: string;
   categoryCode: string;
   severity: string;

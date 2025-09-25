@@ -8,7 +8,7 @@ export interface NotificationPrefsResponseData {
   smsEnabled: boolean;
   inAppEnabled: boolean;
   categories: {
-    categoryId: string;
+    categoryId: UUID;
     categoryName: string;
     categoryCode: string;
     severity: string;
@@ -25,7 +25,7 @@ export interface NotificationPrefsRequestData {
   smsEnabled: boolean;
   inAppEnabled: boolean;
   categories: {
-    categoryId: string;
+    categoryId: UUID;
     categoryName: string;
     categoryCode: string;
     severity: string;
@@ -35,20 +35,6 @@ export interface NotificationPrefsRequestData {
     inAppOverride?: boolean | null;
   }[];
 }
-
-// Command payload (what clients can send)
-export interface UpdateNotificationPrefsCommand {
-  emailEnabled: boolean;
-  smsEnabled: boolean;
-  inAppEnabled: boolean;
-  categories: {
-    categoryId: UUID;
-    emailOverride?: boolean | null;
-    smsOverride?: boolean | null;
-    inAppOverride?: boolean | null;
-  }[];
-}
-
 export interface INotificationService {
   getNotificationPreferences(
     userId: UUID,

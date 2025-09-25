@@ -6,6 +6,7 @@ import { SERVICE_NAME } from 'service-name';
 import type { NotificationPrefsRequestData } from '@domain/interfaces/notification-service';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { transformedResult } from '@app/dtos';
 
 const notificationSchema = Type.Object({
   userId: Type.String({ format: 'uuid' }),
@@ -86,7 +87,7 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
       if (result === null) {
         throw new NotFoundError(`Notification preferences not found`);
       }
-      return reply.code(200).send(result);
+      return reply.code(200).send(transformedResult(result));
     },
   );
 
@@ -131,7 +132,7 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
       if (result === null) {
         throw new BadValueError(`Failed to update notification preferences`);
       }
-      return reply.code(200).send(result);
+      return reply.code(200).send(transformedResult(result));
     },
   );
 };
