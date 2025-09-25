@@ -29,13 +29,13 @@ export class OtpService implements IOtpService {
     private readonly userRepo: IUserRepository,
     private readonly tokenStore: TokenStore,
   ) {
-    const secret = process.env['JWT-SECRET'];
+    const secret = process.env.JWT_SECRET;
     if (secret === undefined || secret === '') {
-      throw new ConfigurationError('JWT-SECRET environment variable is not set');
+      throw new ConfigurationError('JWT_SECRET environment variable is not set');
     }
     this.jwtSecret = secret;
-    this.accessTokenExpiry = process.env['JWT-EXPIRES-IN'];
-    this.refreshTokenExpiry = process.env['REFRESH-EXPIRES-IN'];
+    this.accessTokenExpiry = process.env.JWT_EXPIRES_IN;
+    this.refreshTokenExpiry = process.env.REFRESH_EXPIRES_IN;
   }
 
   async generateAndSendOtp(payload: GenerateOtpPayload): Promise<void> {
