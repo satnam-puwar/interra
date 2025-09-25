@@ -96,38 +96,36 @@ describe('buildEnforcer', () => {
   });
 });
 describe('getDefaultEnforcerOptions', () => {
-  const originalEnv = process.env.CASBIN_ENFORCER_MODEL_PATH;
   afterEach(() => {
-    process.env.CASBIN_ENFORCER_MODEL_PATH = originalEnv;
+    vi.unstubAllEnvs();
   });
 
   it('should use env var if set', () => {
-    process.env.CASBIN_ENFORCER_MODEL_PATH = 'custom-model.conf';
+    vi.stubEnv('CASBIN_ENFORCER_MODEL_PATH', 'custom-model.conf');
     const opts = getDefaultEnforcerOptions();
     expect(opts.modelPath.endsWith('custom-model.conf')).toBe(true);
   });
 
   it('should use default if env var not set', () => {
-    process.env.CASBIN_ENFORCER_MODEL_PATH = '';
+    vi.stubEnv('CASBIN_ENFORCER_MODEL_PATH', '');
     const opts = getDefaultEnforcerOptions();
     expect(opts.modelPath.endsWith('model.conf')).toBe(true);
   });
 });
 
 describe('getDefaultCSVEnforcerOptions', () => {
-  const originalEnv = process.env.CASBIN_ENFORCER_POLICY_PATH;
   afterEach(() => {
-    process.env.CASBIN_ENFORCER_POLICY_PATH = originalEnv;
+    vi.unstubAllEnvs();
   });
 
   it('should use env var if set', () => {
-    process.env.CASBIN_ENFORCER_POLICY_PATH = 'custom-policy.csv';
+    vi.stubEnv('CASBIN_ENFORCER_POLICY_PATH', 'custom-policy.csv');
     const opts = getDefaultCSVEnforcerOptions();
     expect(opts.policyPath.endsWith('custom-policy.csv')).toBe(true);
   });
 
   it('should use default if env var not set', () => {
-    process.env.CASBIN_ENFORCER_POLICY_PATH = '';
+    vi.stubEnv('CASBIN_ENFORCER_POLICY_PATH', '');
     const opts = getDefaultCSVEnforcerOptions();
     expect(opts.policyPath.endsWith('policy.csv')).toBe(true);
   });

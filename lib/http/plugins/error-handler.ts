@@ -7,6 +7,7 @@ import {
   UniqueConstraintViolationError,
   BadValueError,
   UnprocessableEntityError,
+  IncorrectCurrentPasswordError,
 } from '@intterra/errors';
 
 interface ErrorResponse {
@@ -53,6 +54,14 @@ function mapErrorToResponse(error: Error): ErrorResponse {
     };
   }
 
+  if (error instanceof IncorrectCurrentPasswordError) {
+    return {
+      statusCode: 409,
+      error: 'Conflict',
+      message: error.message || 'Incorrect current password',
+    };
+  }
+
   // 422 Unprocessable Entity: semantic errors like 'same email' input
   if (error instanceof UnprocessableEntityError) {
     return {
@@ -67,7 +76,7 @@ function mapErrorToResponse(error: Error): ErrorResponse {
       statusCode: 500,
       error: 'Internal Server Error',
       message:
-        process.env['NODE-ENV'] === 'production'
+        process.env.NODE_ENV === 'production'
           ? 'Service configuration error'
           : error.message || 'Configuration error occurred',
     };
@@ -86,7 +95,7 @@ function mapErrorToResponse(error: Error): ErrorResponse {
     statusCode: 500,
     error: 'Internal Server Error',
     message:
-      process.env['NODE-ENV'] === 'production'
+      process.env.NODE_ENV === 'production'
         ? 'An unexpected error occurred'
         : error.message || 'An unknown error occurred',
   };

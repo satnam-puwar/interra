@@ -1,5 +1,5 @@
 import { UnprocessableEntityError } from '@intterra/errors';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
 import { errorHandlerPlugin } from './error-handler';
 
 import {
@@ -21,6 +21,11 @@ function mockReply(): any {
 }
 
 describe('errorHandlerPlugin', () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.unstubAllEnvs();
+  });
+
   it('should handle NotFoundError as 404', () => {
     const error = new NotFoundError('User not found');
     const request: any = { log: { error: vi.fn() } };
@@ -198,8 +203,7 @@ describe('errorHandlerPlugin', () => {
   });
 
   it('should handle ConfigurationError as 500 in production', () => {
-    const originalEnv = process.env['NODE-ENV'];
-    process.env['NODE-ENV'] = 'production';
+    vi.stubEnv('NODE_ENV', 'production');
 
     const error = new ConfigurationError('Database connection failed');
     const request: any = { log: { error: vi.fn() } };
@@ -215,13 +219,10 @@ describe('errorHandlerPlugin', () => {
         message: 'Service configuration error',
       }),
     );
-
-    process.env['NODE-ENV'] = originalEnv;
   });
 
   it('should handle ConfigurationError as 500 in development', () => {
-    const originalEnv = process.env['NODE-ENV'];
-    process.env['NODE-ENV'] = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
 
     const error = new ConfigurationError('Database connection failed');
     const request: any = { log: { error: vi.fn() } };
@@ -237,13 +238,10 @@ describe('errorHandlerPlugin', () => {
         message: 'Database connection failed',
       }),
     );
-
-    process.env['NODE-ENV'] = originalEnv;
   });
 
   it('should handle ConfigurationError with default message', () => {
-    const originalEnv = process.env['NODE-ENV'];
-    process.env['NODE-ENV'] = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
 
     const error = new ConfigurationError();
     const request: any = { log: { error: vi.fn() } };
@@ -259,8 +257,6 @@ describe('errorHandlerPlugin', () => {
         message: 'Configuration error occurred',
       }),
     );
-
-    process.env['NODE-ENV'] = originalEnv;
   });
 
   it('should handle BadValueError as 400', () => {
@@ -315,8 +311,7 @@ describe('errorHandlerPlugin', () => {
   });
 
   it('should handle generic error with generic message in production', () => {
-    const originalEnv = process.env['NODE-ENV'];
-    process.env['NODE-ENV'] = 'production';
+    vi.stubEnv('NODE_ENV', 'production');
 
     const error = new Error('Sensitive info');
     const request: any = { log: { error: vi.fn() } };
@@ -332,7 +327,5 @@ describe('errorHandlerPlugin', () => {
         message: 'An unexpected error occurred',
       }),
     );
-
-    process.env['NODE-ENV'] = originalEnv;
   });
 });

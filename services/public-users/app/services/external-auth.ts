@@ -5,6 +5,9 @@ import type {
   IGoogleAuthService,
   IFirebaseAuthService,
   IUserRepository,
+  TokenStore,
+  Tokens,
+  TokenPayload,
 } from '@domain/interfaces';
 import { User } from '@domain/entities';
 import { ValidationError } from '@intterra/errors';
@@ -15,6 +18,7 @@ export class ExternalAuthService implements IExternalAuthService {
     private readonly userRepo: IUserRepository,
     private readonly googleAuthService: IGoogleAuthService,
     private readonly firebaseAuthService: IFirebaseAuthService,
+    private readonly tokenStore: TokenStore,
   ) {}
 
   public async processExternalSignup(
@@ -109,34 +113,81 @@ export class ExternalAuthService implements IExternalAuthService {
       await this.userRepo.save(user);
     }
 
-    // 5. Generate a local JWT for the user session
-    const accessToken = ExternalAuthService.generateLocalJWT(user);
+    // 5. Generate access and refresh tokens for the user session
+    const tokens = await this.generateTokens(user);
 
     // 6. Return the response as per the API contract
     return {
       user,
-      accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       redirectUrl: '/view-public-information',
     };
   }
 
-  private static generateLocalJWT(user: User): string {
-    const payload = {
-      sub: user.id,
+  private async generateTokens(user: User): Promise<Tokens> {
+    const payload: TokenPayload = {
+      userId: user.id.attributes.value, // Use UUID value for token payload
       email: user.email,
     };
 
     // Use hyphenated env key only (project convention).
-    const secret = process.env['JWT-SECRET'];
+    const secret = process.env.JWT_SECRET;
 
     // Explicitly check for null/undefined or empty string to satisfy linter.
     if (secret == null || secret === '') {
-      throw new Error('JWT-SECRET environment variable is not set.');
+      throw new Error('JWT_SECRET environment variable is not set.');
     }
 
-    // The secret and expiry should come from environment variables.
-    return jwt.sign(payload, secret, {
-      expiresIn: '1d',
+    // Access token (short-lived)
+    const accessToken = jwt.sign(payload, secret, {
+      expiresIn: '15m',
+      algorithm: 'HS256',
     });
+
+    // Refresh token (long-lived)
+    const refreshToken = jwt.sign(
+      payload,
+      secret,
+      { expiresIn: '7d', algorithm: 'HS256' }, // 7 days
+    );
+
+    // Store refresh token with 7 day expiry using injected tokenStore
+    if (user.id == null || user.id.attributes.value === '') {
+      throw new Error('User ID is required');
+    }
+
+    // Calculate TTL from tokens expiration
+    const refreshTokenTTL = ExternalAuthService.calculateTokenTTL(refreshToken);
+    const accessTokenTTL = ExternalAuthService.calculateTokenTTL(accessToken);
+
+    // Store both tokens in the cache
+    await this.tokenStore.storeRefreshToken(
+      refreshToken,
+      user.id.attributes.value,
+      refreshTokenTTL,
+    );
+    await this.tokenStore.storeAccessToken(accessToken, user.id.attributes.value, accessTokenTTL);
+
+    return {
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  // Calculate TTL (time to live) in seconds from JWT token expiration
+  private static calculateTokenTTL(token: string): number {
+    try {
+      const decoded = jwt.decode(token) as { exp?: number };
+
+      if (decoded == null || typeof decoded.exp !== 'number') {
+        throw new Error('Invalid token: missing expiration');
+      }
+
+      const now = Math.floor(Date.now() / 1000);
+      return Math.max(0, decoded.exp - now);
+    } catch (error) {
+      throw new Error(`Failed to calculate token TTL: ${String(error)}`);
+    }
   }
 }

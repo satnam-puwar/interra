@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { FirebaseAuthService } from './firebase-auth';
 
 // Shared mock for verifyIdToken so we can adjust behavior per test without touching private members
@@ -30,18 +30,20 @@ const mockDecodedToken = {
 
 describe('FirebaseAuthService', () => {
   let service: FirebaseAuthService;
-  const originalEnv = process.env;
 
   beforeEach(() => {
     vi.clearAllMocks(); // resets mocked modules
     verifyIdTokenMock.mockReset(); // ensure previous implementations are cleared
-    process.env = {
-      ...originalEnv,
-      FIREBASE_PROJECT_ID: 'mock-project-id',
-      FIREBASE_PRIVATE_KEY: 'mock-private-key',
-      FIREBASE_CLIENT_EMAIL: 'mock-client@example.com',
-    };
+    // Set required environment variables for each test
+    vi.stubEnv('FIREBASE_PROJECT_ID', 'mock-project-id');
+    vi.stubEnv('FIREBASE_PRIVATE_KEY', 'mock-private-key');
+    vi.stubEnv('FIREBASE_CLIENT_EMAIL', 'mock-client@example.com');
+
     service = new FirebaseAuthService();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs(); // clean up environment variable stubs
   });
 
   it('should throw error for invalid idToken', async () => {

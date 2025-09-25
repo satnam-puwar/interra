@@ -7,6 +7,7 @@ import type {
   ExchangeCodeResponseData,
   Oauth2CreatePayload,
   Oauth2CreateResponse,
+  ForgetPasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
@@ -21,10 +22,11 @@ export class ExternalAuthUserService implements IOauth2Service {
   constructor(authRepo: IOauth2Repository, userRepo: IUserRepository) {
     this.authRepo = authRepo;
     this.userRepo = userRepo;
-    if (process.env['JWT-SECRET'] === undefined) {
-      throw new ConfigurationError('JWT-SECRET environment variable is not set');
+    const jwtSecret = process.env.JWT_SECRET?.trim();
+    if (jwtSecret === undefined || jwtSecret === '') {
+      throw new ConfigurationError('JWT_SECRET environment variable is not set');
     }
-    this.jwtSecret = process.env['JWT-SECRET'];
+    this.jwtSecret = jwtSecret;
   }
 
   async externalAuthUrl(stateType: string): Promise<AuthUrlResponseData> {
@@ -89,5 +91,9 @@ export class ExternalAuthUserService implements IOauth2Service {
   // Generate app token (JWT)
   private generateAppToken(payload: AppTokenPayloadDTO): string {
     return jwt.sign(payload, this.jwtSecret, { expiresIn: '8h' });
+  }
+
+  async sendForgotPasswordLink(payload: ForgetPasswordPayload): Promise<void> {
+    await this.authRepo.sendForgotPasswordUrl(payload);
   }
 }
