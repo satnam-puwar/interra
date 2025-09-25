@@ -8,6 +8,7 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponse,
   ForgetPasswordPayload,
+  ChangePasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
@@ -329,12 +330,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  // method to change user password
-  async changeUserPassword(
-    loginId: string,
-    currentPassword: string,
-    newPassword: string,
-  ): Promise<void> {
+  // method to change user password (refactored to use payload object)
+  async changeUserPassword(payload: ChangePasswordPayload): Promise<void> {
+    const { authId, loginId, currentPassword, newPassword } = payload;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     let response: Response;
@@ -361,6 +359,25 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
     if (!response.ok) {
       throw new Error(`Password change failed: ${response.status}`);
+    }
+    // Attempt to send password change notification email if template configured
+    const emailRes = await fetch(
+      `${this.config.baseUrl}/api/email/send/${this.config.passwordChangeTemplateId}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.apiKey!,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userIds: [authId.attributes.value],
+        }),
+      },
+    );
+    console.log('Password change email response:', emailRes);
+    if (!emailRes.ok) {
+      const errText = await emailRes.text();
+      console.error('Password change email failed:', emailRes.status, errText);
     }
     return Promise.resolve();
   }

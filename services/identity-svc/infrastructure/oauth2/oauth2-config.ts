@@ -8,6 +8,7 @@ export interface ExternalauthConfig {
   apiKey?: string;
   magicLoginTemplateId?: string | null;
   passwordResetTemplateId?: string | null;
+  passwordChangeTemplateId?: string | null;
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {
@@ -30,6 +31,7 @@ export function getExternalauthConfig(): ExternalauthConfig {
     apiKey: process.env.EXTERNALAUTH_API_KEY,
     magicLoginTemplateId: process.env.MAGIC_LOGIN_TEMPLATE_ID ?? null,
     passwordResetTemplateId: process.env.PASSWORD_RESET_TEMPLATE_ID ?? null,
+    passwordChangeTemplateId: process.env.PASSWORD_CHANGE_TEMPLATE_ID ?? null,
   };
 
   return externalauthConfig;

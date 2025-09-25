@@ -3069,9 +3069,11 @@ describe('user routes', () => {
       expect(body).toEqual({ message: 'Password updated successfully.' });
       expect(repo.verifyUserPassword).toHaveBeenCalledWith('john.doe@example.com', 'OldPass123!');
       expect(repo.changeUserPassword).toHaveBeenCalledWith(
-        'john.doe@example.com',
-        'OldPass123!',
-        'NewPass123!',
+        expect.objectContaining({
+          loginId: 'john.doe@example.com',
+          currentPassword: 'OldPass123!',
+          newPassword: 'NewPass123!',
+        }),
       );
     });
 
@@ -3149,6 +3151,8 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(409);
+      expect(repo.verifyUserPassword).toHaveBeenCalledTimes(1);
+      expect(repo.changeUserPassword).not.toHaveBeenCalled();
     });
 
     it('returns 400 when user not found internally', async ({
@@ -3174,6 +3178,11 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
+      // should not attempt to verify or change password
+      const repoInstance = fastify.diContainer
+        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      expect(repoInstance.verifyUserPassword).not.toHaveBeenCalled();
+      expect(repoInstance.changeUserPassword).not.toHaveBeenCalled();
     });
 
     it('validates newPassword minimum length', async ({
@@ -3192,6 +3201,56 @@ describe('user routes', () => {
           currentPassword: 'OldPass123!',
           newPassword: 'short',
           confirmNewPassword: 'short',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 when confirmNewPassword is missing', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      userService.getUserById.mockResolvedValue(createMockUser({ email: 'john.doe@example.com' }));
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'OldPass123!',
+          newPassword: 'NewPass123!',
+          // confirmNewPassword missing
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 when newPassword is missing', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      userService.getUserById.mockResolvedValue(createMockUser({ email: 'john.doe@example.com' }));
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'OldPass123!',
+          // newPassword missing
+          confirmNewPassword: 'NewPass123!',
         },
         headers: { authorization: `Bearer ${token}` },
       });
