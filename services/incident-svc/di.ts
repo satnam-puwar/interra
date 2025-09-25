@@ -36,8 +36,8 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
 
-    const connectionString = process.env.PG_CONNECTION_STRING;
-  if (!connectionString || connectionString.trim() === '') {
+  const connectionString = process.env.PG_CONNECTION_STRING;
+  if (connectionString == null || connectionString.trim() === '') {
     throw new Error('PG_CONNECTION_STRING environment variable must be set and non-empty');
   }
 
