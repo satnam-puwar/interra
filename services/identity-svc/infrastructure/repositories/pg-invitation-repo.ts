@@ -746,7 +746,16 @@ export class PgInvitationRepo implements IInvitationRepository {
       .where('isDeleted', '=', false)
       .select(eb => [
         eb.fn.count('id').as('totalInvitations'),
-        eb.fn.sum(eb.case().when('revokedAt', 'is', null).then(1).else(0).end()).as('active'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(eb.and([eb('revokedAt', 'is', null), eb('expiresAt', '>=', now)]))
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('active'),
         eb.fn.sum(eb.case().when('revokedAt', 'is not', null).then(1).else(0).end()).as('revoked'),
         eb.fn
           .sum(

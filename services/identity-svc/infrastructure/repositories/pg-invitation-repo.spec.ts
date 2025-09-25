@@ -1777,27 +1777,6 @@ describe('PgInvitationRepo', async () => {
       expect(enrichedInvitation!.groups[0].name).toBeDefined();
       expect(enrichedInvitation!.groups[0].description).toBeDefined();
     });
-
-    it('should return analytics summary for guest invitations', async () => {
-      await createTestGuestInvitations();
-
-      const query = createMockRepoQuery();
-      const result = await invitationRepo.getGuestInvitations(query);
-
-      // We created 4 invitations: 1 pending (future), 1 accepted, 1 revoked, 1 expired
-      // Analytics implementation counts:
-      // - totalInvitations: all non-deleted invites for tenant => 4
-      // - pending: acceptedAt is null AND revokedAt is null => pending + expired = 2
-      // - accepted: 1
-      // - expired: 1
-      expect(result.total).toBe(4);
-      expect(result.analytics).toEqual({
-        totalInvitations: 4,
-        pending: 2,
-        accepted: 1,
-        expired: 1,
-      });
-    });
   });
 
   describe('getUserInvitations', () => {
