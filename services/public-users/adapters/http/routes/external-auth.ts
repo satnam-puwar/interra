@@ -21,6 +21,7 @@ const externalSignupRequestSchema = Type.Object({
 // Response schema as per public_portal_api_contract.pdf [cite: 117-130]
 const externalSignupResponseSchema = Type.Object({
   accessToken: Type.String(),
+  refreshToken: Type.String(),
   redirectUrl: Type.String(),
 });
 
@@ -29,7 +30,7 @@ const externalAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _op
 
   fastify.post<{
     Body: ExternalSignupPayload;
-    Reply: { accessToken: string; redirectUrl: string };
+    Reply: { accessToken: string; refreshToken: string; redirectUrl: string };
   }>(
     '/signup/external',
     {
@@ -47,6 +48,7 @@ const externalAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _op
 
         reply.code(200).send({
           accessToken: result.accessToken,
+          refreshToken: result.refreshToken,
           redirectUrl: result.redirectUrl,
         });
       } catch (error) {

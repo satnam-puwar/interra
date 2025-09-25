@@ -83,7 +83,7 @@ export interface IdentityServiceDIContainer {
 // creating repositories, and initializing services.
 export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
   // Run migrations first (optional - you can also run them separately)
-  // if (process.env.AUTO-MIGRATE === 'true') {
+  // if (process.env.AUTO_MIGRATE === 'true') {
   //   console.log('🔄 Auto-migration enabled, running migrations...');
   //   await runMigrations();
   // }
@@ -94,7 +94,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env['PG-CONNECTION-STRING'],
+        connectionString: process.env.PG_CONNECTION_STRING,
       }),
     }),
     plugins: [
@@ -171,9 +171,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
 
   // Get nodemailer configuration from environment
-  const nodemailerService = process.env['NODEMAILER-SERVICE'];
-  const nodemailerEmail = process.env['NODEMAILER-EMAIL'];
-  const nodemailerPassword = process.env['NODEMAILER-PASSWORD'];
+  const nodemailerService = process.env.NODEMAILER_SERVICE;
+  const nodemailerEmail = process.env.NODEMAILER_EMAIL;
+  const nodemailerPassword = process.env.NODEMAILER_PASSWORD;
 
   if (
     nodemailerService == null ||
@@ -184,7 +184,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     nodemailerPassword === ''
   ) {
     throw new Error(
-      'Nodemailer environment variables (NODEMAILER-SERVICE, NODEMAILER-EMAIL, NODEMAILER-PASSWORD) are required',
+      'Nodemailer environment variables (NODEMAILER_SERVICE, NODEMAILER_EMAIL, NODEMAILER_PASSWORD) are required',
     );
   }
 

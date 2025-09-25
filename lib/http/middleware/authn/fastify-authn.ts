@@ -104,8 +104,7 @@ function createAppTokenFromDTO(payload: AppTokenPayloadDTO): AppTokenPayload {
 type RawPayload = unknown;
 
 const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions<RawPayload>> = async (fastify, opts) => {
-  const jwtSecret: string | undefined =
-    opts?.jwtSecret ?? process.env.JWT_SECRET ?? process.env['JWT-SECRET'];
+  const jwtSecret: string | undefined = opts?.jwtSecret ?? process.env.JWT_SECRET;
   if (jwtSecret === undefined || jwtSecret === '') {
     // Log error and stop registration
     fastify.log.error(
