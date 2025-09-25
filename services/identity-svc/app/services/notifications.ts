@@ -66,7 +66,7 @@ export class NotificationService implements INotificationService {
 
       const categoryPrefs = data.categories;
       const globalPrefs = {
-        userId: userId,
+        userId,
         emailEnabled: data.emailEnabled,
         smsEnabled: data.smsEnabled,
         inAppEnabled: data.inAppEnabled,
@@ -79,7 +79,7 @@ export class NotificationService implements INotificationService {
       const categoryData = await Promise.all(
         categoryPrefs.map(async pref =>
           this.notificationRepository.saveUserNotificationCategoryPrefs({
-            userId: userId,
+            userId,
             categoryId: pref.categoryId,
             emailOverride: pref.emailOverride ?? null,
             smsOverride: pref.smsOverride ?? null,
