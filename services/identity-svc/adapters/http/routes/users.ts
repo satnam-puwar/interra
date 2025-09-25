@@ -841,7 +841,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // Get list of links and associated details for normal user invitations
+  // Get list of links and associated details for normal user invitations with analytics
   fastify.get<{ Querystring: Static<typeof userInvitationApiQuerySchema> }>(
     '/invitations',
     {
