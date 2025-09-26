@@ -9,6 +9,7 @@ import type {
   IModuleService,
   IUserMfaService,
   IStaffService,
+  IPasswordPolicyService,
   ITermsAndConditionsService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
@@ -20,7 +21,12 @@ import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { PgGroupRepo, PgModuleRepo, PgUserRepo } from '@infrastructure/repositories';
+import {
+  PgGroupRepo,
+  PgModuleRepo,
+  PgUserRepo,
+  PgPasswordRepo,
+} from '@infrastructure/repositories';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -30,6 +36,7 @@ import {
   UserService,
   RoleService,
   ModuleService,
+  PasswordPolicyService,
   UserMfaService,
 } from '@app/services';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
@@ -56,6 +63,8 @@ import { StaffService } from '@app/services/staff';
 import { InvitationService } from '@app/services/invitation';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { InvitationNotifier } from '@app/notifications/invitation-notifier';
+import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
+import { PermissionService } from '@app/services/permission';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -72,6 +81,7 @@ export interface IdentityServiceDIContainer {
   moduleService: IModuleService;
   userMfaService: IUserMfaService;
   staffService: IStaffService;
+  passwordPolicy: IPasswordPolicyService;
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
 }
@@ -117,6 +127,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
+  const passwordPolicyRepo = new PgPasswordRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
@@ -160,10 +171,14 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
-  const roleService = new RoleService(roleRepo);
+  const permissionRepo = new PermissionRepository(db);
+  const permissionService = new PermissionService(permissionRepo);
+  const roleService = new RoleService(roleRepo, permissionService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
+  const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
 
   // Get nodemailer configuration from environment
@@ -212,6 +227,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     moduleService,
     userMfaService,
     staffService,
+    passwordPolicy: passwordPolicyService,
     termsAndConditionsService,
     invitationService,
   };

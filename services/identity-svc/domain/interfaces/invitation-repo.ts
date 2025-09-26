@@ -99,6 +99,68 @@ export interface GuestInvitationRepoQuery {
 export interface GuestInvitationRepoResult {
   guestInvitations: GuestInvitationData[];
   total: number;
+  analytics: {
+    totalInvitations: number;
+    pending: number;
+    accepted: number;
+    expired: number;
+  };
+}
+
+export interface UserInvitationRepoQuery {
+  tenantId: string;
+  pagination: {
+    page: number;
+    limit: number;
+    offset: number;
+  };
+  filters?: {
+    status?: ('pending' | 'revoked' | 'expired')[];
+    roleIds?: string[];
+    groupIds?: string[];
+  };
+  sort?: {
+    field: 'expiresAt' | 'createdAt' | 'lastUsedAt';
+    direction: 'asc' | 'desc';
+  };
+  search?: string;
+}
+
+export interface UserInvitationData {
+  id: string;
+  tenantId: string;
+  purpose: string | null;
+  token: string;
+  targetAudience: InvitationTargetAudience;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+  lastUsedAt: Date | null;
+  createdAt: Date;
+  roles: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
+  groups: {
+    id: string;
+    name: string;
+    description: string | null;
+  }[];
+}
+
+export interface UserInvitationRepoResult {
+  userInvitations: UserInvitationData[];
+  total: number;
+  analytics: {
+    totalInvitations: number;
+    active: number;
+    revoked: number;
+    expiring: number;
+    unused: number;
+    expired: number;
+    totalUsers: number; // Total number of users who has accepted invitations
+  };
 }
 
 export interface IInvitationRepository {
@@ -113,4 +175,5 @@ export interface IInvitationRepository {
   getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
+  getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
 }
