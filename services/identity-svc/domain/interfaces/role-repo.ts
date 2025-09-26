@@ -1,6 +1,17 @@
 import type { Role } from '@domain/entities/role';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+export type PermissionAttributes = {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+};
+
 export interface IRoleRepository {
   /** @deprecated Prefer tenant-scoped getRoleById to enforce tenant isolation. */
   getById(id: UUID): Promise<Role | null>;
@@ -15,5 +26,5 @@ export interface IRoleRepository {
    * - role belongs to a module enabled for the tenant, and
    * - role is active.
    */
-  getRoleById(tenantId: UUID, id: UUID): Promise<Role | null>;
+  getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null>;
 }

@@ -110,6 +110,7 @@ describe('group routes', () => {
       moduleService: {} as any,
       userMfaService: {} as any,
       staffService: {} as any,
+      passwordPolicy: {} as any,
       invitationService: {} as any,
     };
 

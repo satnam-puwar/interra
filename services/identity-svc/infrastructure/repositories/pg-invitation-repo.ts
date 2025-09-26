@@ -1,4 +1,5 @@
 import type { Kysely, Selectable } from 'kysely';
+import { sql } from 'kysely';
 import type { IdentityDatabase } from '../database/database';
 import type {
   IInvitationRepository,
@@ -8,6 +9,9 @@ import type {
   GuestInvitationData,
   GuestInvitationRepoQuery,
   GuestInvitationRepoResult,
+  UserInvitationRepoQuery,
+  UserInvitationRepoResult,
+  UserInvitationData,
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -362,12 +366,39 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
     }
 
-    // Apply search
+    // Apply search on email, purpose, role name, group name
     if (query.search != null) {
+      const search = `%${query.search}%`;
       baseQuery = baseQuery.where(eb =>
         eb.or([
-          eb('email', 'ilike', `%${query.search}%`),
-          eb('purpose', 'ilike', `%${query.search}%`),
+          eb('email', 'ilike', search),
+          eb('purpose', 'ilike', search),
+          // Match by role name via EXISTS subquery
+          eb.exists(
+            eb
+              .selectFrom('identity.guest_invitation_roles')
+              .innerJoin(
+                'identity.roles',
+                'identity.roles.id',
+                'identity.guest_invitation_roles.roleId',
+              )
+              .select('guestInvitationId')
+              .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
+              .where('identity.roles.name', 'ilike', search),
+          ),
+          // Match by group name via EXISTS subquery
+          eb.exists(
+            eb
+              .selectFrom('identity.guest_invitation_groups')
+              .innerJoin(
+                'identity.groups',
+                'identity.groups.id',
+                'identity.guest_invitation_groups.groupId',
+              )
+              .select('guestInvitationId')
+              .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
+              .where('identity.groups.name', 'ilike', search),
+          ),
         ]),
       );
     }
@@ -377,10 +408,72 @@ export class PgInvitationRepo implements IInvitationRepository {
     const totalResult = await totalQuery.executeTakeFirst();
     const total = Number(totalResult?.total ?? 0);
 
+    // Get total invitations, pending, accepted, expired invitations from all the records
+    const now = new Date();
+
+    const guestAnalyticsRow = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('tenantId', '=', query.tenantId)
+      .where('isDeleted', '=', false)
+      .select(eb => [
+        eb.fn.count('id').as('totalInvitations'),
+        // pending: not accepted, not revoked, not expired
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(
+                eb.and([
+                  eb('acceptedAt', 'is', null),
+                  eb('revokedAt', 'is', null),
+                  eb('linkExpiresAt', '>=', now),
+                ]),
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('pending'),
+        // accepted
+        eb.fn
+          .sum(eb.case().when('acceptedAt', 'is not', null).then(1).else(0).end())
+          .as('accepted'),
+        // expired: past linkExpiresAt, not accepted, not revoked
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(
+                eb.and([
+                  eb('linkExpiresAt', '<', now),
+                  eb('acceptedAt', 'is', null),
+                  eb('revokedAt', 'is', null),
+                ]),
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('expired'),
+      ])
+      .executeTakeFirst();
+
+    const totalInvitations = Number(guestAnalyticsRow?.totalInvitations ?? 0);
+    const pending = Number(guestAnalyticsRow?.pending ?? 0);
+    const accepted = Number(guestAnalyticsRow?.accepted ?? 0);
+    const expired = Number(guestAnalyticsRow?.expired ?? 0);
+
     // Apply sorting
     if (query.sort) {
       const { field, direction } = query.sort;
-      baseQuery = baseQuery.orderBy(field, direction);
+      // Map snake_case to camelCase for Kysely
+      const fieldMap: Record<string, string> = {
+        created_at: 'createdAt',
+        expires_at: 'expiresAt',
+        last_used_at: 'lastUsedAt',
+      };
+      const mappedField = fieldMap[field] ?? field;
+      baseQuery = baseQuery.orderBy(sql.ref(mappedField), direction);
     } else {
       baseQuery = baseQuery.orderBy('createdAt', 'desc');
     }
@@ -400,6 +493,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     return {
       guestInvitations: enrichedInvitations,
       total,
+      analytics: { totalInvitations, pending, accepted, expired },
     };
   }
 
@@ -485,6 +579,273 @@ export class PgInvitationRepo implements IInvitationRepository {
         name: g.name,
         description: g.description,
       })),
+    };
+  }
+
+  private async enrichUserInvitationData(
+    invitation: Selectable<IdentityDatabase['identity.invitations']>,
+    client?: Kysely<IdentityDatabase>,
+  ): Promise<UserInvitationData> {
+    const db = client ?? this._client;
+
+    // Fetch associated roles with their details
+    const roles = await db
+      .selectFrom('identity.invitation_roles')
+      .innerJoin('identity.roles', 'identity.roles.id', 'identity.invitation_roles.roleId')
+      .where('invitationLinkId', '=', invitation.id)
+      .select([
+        'identity.invitation_roles.roleId as id',
+        'identity.roles.name',
+        'identity.roles.description',
+      ])
+      .execute();
+
+    // Fetch associated groups with their details
+    const groups = await db
+      .selectFrom('identity.invitation_groups')
+      .innerJoin('identity.groups', 'identity.groups.id', 'identity.invitation_groups.groupId')
+      .where('invitationLinkId', '=', invitation.id)
+      .select([
+        'identity.invitation_groups.groupId as id',
+        'identity.groups.name',
+        'identity.groups.description',
+      ])
+      .execute();
+
+    return {
+      id: invitation.id,
+      tenantId: invitation.tenantId,
+      purpose: invitation.purpose,
+      token: invitation.token,
+      targetAudience: invitation.targetAudience as InvitationTargetAudience,
+      expiresAt: invitation.expiresAt,
+      revokedAt: invitation.revokedAt,
+      revokedBy: invitation.revokedBy,
+      lastUsedAt: invitation.lastUsedAt,
+      createdAt: invitation.createdAt,
+      roles: roles.map(r => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+      })),
+      groups: groups.map(g => ({
+        id: g.id,
+        name: g.name,
+        description: g.description,
+      })),
+    };
+  }
+
+  async getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult> {
+    let baseQuery = this._client
+      .selectFrom('identity.invitations')
+      .where('tenantId', '=', query.tenantId)
+      .where('isDeleted', '=', false);
+
+    // Apply filters
+    if (query.filters) {
+      if (query.filters.status) {
+        baseQuery = baseQuery.where(eb => {
+          const conditions = [];
+
+          for (const status of query.filters!.status!) {
+            switch (status) {
+              case 'revoked':
+                conditions.push(eb('revokedAt', 'is not', null));
+                break;
+              case 'expired':
+                conditions.push(
+                  eb.and([eb('expiresAt', '<', new Date()), eb('revokedAt', 'is', null)]),
+                );
+                break;
+              case 'pending':
+                conditions.push(
+                  eb.and([
+                    eb('lastUsedAt', 'is', null),
+                    eb('revokedAt', 'is', null),
+                    eb('expiresAt', '>=', new Date()),
+                  ]),
+                );
+                break;
+            }
+          }
+
+          return conditions.length > 0 ? eb.or(conditions) : eb('id', 'is not', null);
+        });
+      }
+
+      if (query.filters.roleIds && query.filters.roleIds.length > 0) {
+        baseQuery = baseQuery.where(eb =>
+          eb.exists(
+            eb
+              .selectFrom('identity.invitation_roles')
+              .select('invitationLinkId')
+              .where('invitationLinkId', '=', eb.ref('identity.invitations.id'))
+              .where('roleId', 'in', query.filters!.roleIds!),
+          ),
+        );
+      }
+
+      if (query.filters.groupIds && query.filters.groupIds.length > 0) {
+        baseQuery = baseQuery.where(eb =>
+          eb.exists(
+            eb
+              .selectFrom('identity.invitation_groups')
+              .select('invitationLinkId')
+              .where('invitationLinkId', '=', eb.ref('identity.invitations.id'))
+              .where('groupId', 'in', query.filters!.groupIds!),
+          ),
+        );
+      }
+    }
+
+    // Apply search on email, purpose, role name, and group name
+    if (query.search != null) {
+      const search = `%${query.search}%`;
+      baseQuery = baseQuery.where(eb =>
+        eb.or([
+          eb('purpose', 'ilike', search),
+          // Match by role name via EXISTS subquery
+          eb.exists(
+            eb
+              .selectFrom('identity.invitation_roles')
+              .innerJoin('identity.roles', 'identity.roles.id', 'identity.invitation_roles.roleId')
+              .select('invitationLinkId')
+              .where('invitationLinkId', '=', eb.ref('identity.invitations.id'))
+              .where('identity.roles.name', 'ilike', search),
+          ),
+          // Match by group name via EXISTS subquery
+          eb.exists(
+            eb
+              .selectFrom('identity.invitation_groups')
+              .innerJoin(
+                'identity.groups',
+                'identity.groups.id',
+                'identity.invitation_groups.groupId',
+              )
+              .select('invitationLinkId')
+              .where('invitationLinkId', '=', eb.ref('identity.invitations.id'))
+              .where('identity.groups.name', 'ilike', search),
+          ),
+        ]),
+      );
+    }
+
+    // Get total count
+    const totalQuery = baseQuery.select(eb => eb.fn.count('id').as('total'));
+    const totalResult = await totalQuery.executeTakeFirst();
+    const total = Number(totalResult?.total ?? 0);
+
+    // Consolidated analytics (totalInvitations, active, revoked, expiring, unused, expired, totalUsers)
+    const now = new Date();
+    const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    const analyticsRow = await this._client
+      .selectFrom('identity.invitations')
+      .where('tenantId', '=', query.tenantId)
+      .where('isDeleted', '=', false)
+      .select(eb => [
+        eb.fn.count('id').as('totalInvitations'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(eb.and([eb('revokedAt', 'is', null), eb('expiresAt', '>=', now)]))
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('active'),
+        eb.fn.sum(eb.case().when('revokedAt', 'is not', null).then(1).else(0).end()).as('revoked'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(
+                eb.and([
+                  eb('revokedAt', 'is', null),
+                  eb('expiresAt', '>=', now),
+                  eb('expiresAt', '<=', sevenDaysLater),
+                ]),
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('expiring'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(eb.and([eb('revokedAt', 'is', null), eb('lastUsedAt', 'is', null)]))
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('unused'),
+        eb.fn
+          .sum(
+            eb
+              .case()
+              .when(eb.and([eb('revokedAt', 'is', null), eb('expiresAt', '<', now)]))
+              .then(1)
+              .else(0)
+              .end(),
+          )
+          .as('expired'),
+        sql<number>`(
+          select count(distinct iu."user_id")
+          from identity.invitation_usages iu
+          where iu."invitation_link_id" in (
+            select i2.id
+            from identity.invitations i2
+            where i2."tenant_id" = ${query.tenantId}
+              and i2."is_deleted" = false
+          )
+        )`.as('totalUsers'),
+      ])
+      .executeTakeFirst();
+
+    const totalInvitations = Number(analyticsRow?.totalInvitations ?? 0);
+    const activeCount = Number(analyticsRow?.active ?? 0);
+    const revoked = Number(analyticsRow?.revoked ?? 0);
+    const expiring = Number(analyticsRow?.expiring ?? 0);
+    const unused = Number(analyticsRow?.unused ?? 0);
+    const expired = Number(analyticsRow?.expired ?? 0);
+    const totalUsers = Number(analyticsRow?.totalUsers ?? 0);
+
+    // Apply sorting
+    if (query.sort) {
+      const { field, direction } = query.sort;
+      baseQuery = baseQuery.orderBy(field, direction);
+    } else {
+      baseQuery = baseQuery.orderBy('createdAt', 'desc');
+    }
+
+    // Apply pagination
+    const userInvitations = await baseQuery
+      .selectAll()
+      .limit(query.pagination.limit)
+      .offset(query.pagination.offset)
+      .execute();
+
+    // Enrich each user invitation with role and group data
+    const enrichedInvitations = await Promise.all(
+      userInvitations.map(async invitation => this.enrichUserInvitationData(invitation)),
+    );
+
+    return {
+      userInvitations: enrichedInvitations,
+      total,
+      analytics: {
+        totalInvitations,
+        expired,
+        active: activeCount,
+        revoked,
+        expiring,
+        unused,
+        totalUsers,
+      },
     };
   }
 }

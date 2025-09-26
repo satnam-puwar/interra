@@ -1,4 +1,4 @@
-/.pnpm-store/
+
 node_modules
 data
 coverage
@@ -6,4 +6,3 @@ dist
 .env
 .env.test
 /.pnpm-store/
-.vscode/
