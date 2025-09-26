@@ -1,4 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { UserInvitationRepoQuery, UserInvitationData } from './invitation-repo';
 
 export type InvitationTargetAudience =
   | 'MY_AGENCY_USERS'
@@ -110,10 +111,35 @@ export interface GuestInvitationServiceResponse {
     page: number;
     limit: number;
   };
+  analytics: {
+    totalInvitations: number;
+    pending: number;
+    accepted: number;
+    expired: number;
+  };
+}
+
+export interface UserInvitationServiceResponse {
+  userInvitations: UserInvitationData[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+  analytics: {
+    totalInvitations: number;
+    active: number;
+    revoked: number;
+    expiring: number;
+    unused: number;
+    expired: number;
+    totalUsers: number; // Total number of users who has accepted invitations
+  };
 }
 
 export interface IInvitationService {
   createInvitationLink(payload: CreateInvitationLinkPayload): Promise<InvitationLinkResponse>;
   createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
+  getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
 }

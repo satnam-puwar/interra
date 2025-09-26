@@ -1,0 +1,145 @@
+import { transformPasswordPolicyToDTO } from '@app/dtos/passwordPolicy';
+import type { CreatePasswordPolicyPayload } from '@domain/interfaces/password-service';
+import type { Resource } from '@intterra/authz';
+import { NotFoundError } from '@intterra/errors';
+import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects/uuid';
+import { Type } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
+import { SERVICE_NAME } from 'service-name';
+
+const createPasswordPolicyRequestDTO = Type.Object({
+  minLength: Type.Number({ minimum: 8 }),
+  maxLength: Type.Number({ minimum: 8, maximum: 256 }),
+
+  requireUppercase: Type.Boolean({ default: false }),
+  requireLowercase: Type.Boolean({ default: false }),
+  requireNumber: Type.Boolean({ default: false }),
+  requireSpecialChar: Type.Boolean({ default: false }),
+
+  history: Type.Object({
+    enabled: Type.Boolean({ default: false }),
+    count: Type.Optional(Type.Number({ minimum: 1, maximum: 24 })),
+  }),
+
+  maxAge: Type.Object({
+    enabled: Type.Boolean({ default: false }),
+    days: Type.Optional(Type.Number({ minimum: 1, maximum: 365 })),
+  }),
+
+  minAge: Type.Object({
+    enabled: Type.Boolean({ default: false }),
+    days: Type.Optional(Type.Number({ minimum: 1, maximum: 90 })),
+  }),
+
+  requireChangeOnFirstLogin: Type.Boolean({ default: false }),
+});
+
+const passwordPolicyDetails = createEntitySchema(createPasswordPolicyRequestDTO);
+
+const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+  const { passwordPolicy } = fastify.diContainer;
+
+  // === Create Password Policy ===
+  fastify.post<{
+    Body: CreatePasswordPolicyPayload;
+    Params: { tenantId: string };
+  }>(
+    '/',
+    {
+      schema: {
+        summary: 'Create a new password policy',
+        description: 'Creates a new password policy with the provided details.',
+        tags: ['Password Policy'],
+        security: [{ bearerAuth: [] }],
+        body: createPasswordPolicyRequestDTO,
+        params: Type.Object({
+          tenantId: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          201: passwordPolicyDetails,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'tenant:create',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'passwordPolicy', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal } = request;
+      const { tenantId } = request.params;
+      const payload = request.body;
+      const result = await passwordPolicy.createPasswordPolicy(
+        payload,
+        principal,
+        new UUID(tenantId),
+      );
+
+      return reply.code(201).send(transformPasswordPolicyToDTO(result));
+    },
+  );
+
+  // Get Password Policy by Tenant Id (Tenant id managed internally)
+  fastify.get<{ Params: { tenantId: string } }>(
+    '/',
+    {
+      schema: {
+        summary: 'View Password Policy as per Tenant',
+        description: 'Get Password Policy by Tenant Id (Tenant id managed internally)',
+        tags: ['Password Policy'],
+        security: [{ bearerAuth: [] }],
+        params: Type.Object({
+          tenantId: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: passwordPolicyDetails,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'tenant:read',
+              resource: (req: FastifyRequest): Resource => {
+                return {
+                  ...describeResource(req, 'passwordPolicy', SERVICE_NAME),
+                };
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal } = request;
+      const { tenantId } = request.params;
+
+      const result = await passwordPolicy.getPasswordPoliciesByTenantId(
+        new UUID(tenantId),
+        principal,
+      );
+
+      if (result === null) {
+        throw new NotFoundError(`Password policy details not found`);
+      }
+
+      return reply.code(200).send(transformPasswordPolicyToDTO(result));
+    },
+  );
+};
+
+export default passwordPolicyRoutes;

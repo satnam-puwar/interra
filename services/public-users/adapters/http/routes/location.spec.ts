@@ -150,16 +150,16 @@ describe('location routes', () => {
       expect(locationService.getLocationsByUserId).toHaveBeenCalledTimes(1);
     });
 
-    it('returns 404 when service returns empty array', async () => {
+    it('returns empty array when service returns empty array', async () => {
       locationService.getLocationsByUserId.mockResolvedValue([]);
       const res = await fastify.inject({ method: 'GET', url: '/user/locations' });
-      expect(res.statusCode).toBe(404);
-      const err = JSON.parse(res.payload);
-      expect(err).toHaveProperty('message');
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.payload);
+      expect(body).toEqual([]);
     });
 
     it('returns empty array when service returns null', async () => {
-      locationService.getLocationsByUserId.mockResolvedValue(null); // route treats null differently
+      locationService.getLocationsByUserId.mockResolvedValue(null);
       const res = await fastify.inject({ method: 'GET', url: '/user/locations' });
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.payload);
