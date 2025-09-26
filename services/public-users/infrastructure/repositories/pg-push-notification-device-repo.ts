@@ -92,7 +92,7 @@ export function reconstructPushNotificationDevice(
       registeredAt,
     },
     {
-      id: new UUID(String(idRawStr).trim()),
+      id: new UUID(idRawStr),
     },
   );
 }
