@@ -238,7 +238,7 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
           return reply.status(404).send({
             statusCode: 404,
             error: 'Not Found',
-            message: 'Terms & Conditions not found',
+            message: error.message,
           });
         }
 
@@ -317,7 +317,7 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
           return reply.status(404).send({
             statusCode: 404,
             error: 'Not Found',
-            message: 'Terms & Conditions not found',
+            message: error.message,
           });
         }
 

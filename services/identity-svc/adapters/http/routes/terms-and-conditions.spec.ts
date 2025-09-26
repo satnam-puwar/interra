@@ -452,7 +452,7 @@ describe('Terms and Conditions routes', () => {
     it('should return 403 when user does not have access to the tenant', async () => {
       // Arrange
       const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
-      const differentTenantId = 'different-tenant-id';
+      const differentTenantId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'; // Valid UUID format
 
       const token = jwt.sign(userPayload, jwtSecret);
 
@@ -567,7 +567,7 @@ describe('Terms and Conditions routes', () => {
     it('should return 403 when user does not have access to the tenant', async () => {
       // Arrange
       const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
-      const differentTenantId = 'different-tenant-id';
+      const differentTenantId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'; // Valid UUID format
 
       const token = jwt.sign(userPayload, jwtSecret);
 
