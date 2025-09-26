@@ -361,7 +361,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
       throw new Error(`Password change failed: ${response.status}`);
     }
     // Attempt to send password change notification email if template configured
-    if (this.config.passwordChangeTemplateId != null) {
+    if (
+      typeof this.config.passwordChangeTemplateId === 'string' &&
+      this.config.passwordChangeTemplateId.trim() !== ''
+    ) {
       const emailRes = await fetch(
         `${this.config.baseUrl}/api/email/send/${this.config.passwordChangeTemplateId}`,
         {
