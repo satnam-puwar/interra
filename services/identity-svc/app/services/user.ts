@@ -219,6 +219,7 @@ export class UserService implements IUserService {
     // Use domain methods
     if (status) {
       existingUser.activate(actorUuid);
+      await this.externalAuthRepository.sendAccountReenabledEmail(existingUser.attributes.authId);
     } else {
       existingUser.deactivate(actorUuid);
     }

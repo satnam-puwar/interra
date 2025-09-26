@@ -169,6 +169,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountReenabledEmail: vi.fn(),
   };
 }
 
@@ -227,11 +228,32 @@ describe('UserService', () => {
 
       userRepo.getById.mockResolvedValue(inactiveUser);
       userRepo.save.mockResolvedValue(activatedUser);
+      externalAuthRepo.sendAccountReenabledEmail.mockResolvedValue();
 
       const result = await service.setUserStatus(inactiveUser.id.attributes.value, true, actorId);
 
       expect(result.attributes.isActive).toBe(true);
       expect(userRepo.save).toHaveBeenCalledOnce();
+      expect(externalAuthRepo.sendAccountReenabledEmail).toHaveBeenCalledWith(
+        inactiveUser.attributes.authId,
+      );
+    });
+
+    it('propagates error when external auth email fails', async () => {
+      const inactiveUser = createMockUser({ isActive: false });
+      const actorId = new UUID().attributes.value;
+
+      userRepo.getById.mockResolvedValue(inactiveUser);
+      externalAuthRepo.sendAccountReenabledEmail.mockRejectedValue(new Error('Email failure'));
+
+      await expect(
+        service.setUserStatus(inactiveUser.id.attributes.value, true, actorId),
+      ).rejects.toThrow('Email failure');
+
+      expect(externalAuthRepo.sendAccountReenabledEmail).toHaveBeenCalledWith(
+        inactiveUser.attributes.authId,
+      );
+      expect(userRepo.save).not.toHaveBeenCalled();
     });
   });
 

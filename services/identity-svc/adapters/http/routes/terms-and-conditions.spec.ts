@@ -98,6 +98,7 @@ function buildFastifyWithTermsService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountReenabledEmail: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
