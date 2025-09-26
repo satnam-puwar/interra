@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GoogleAuthService } from './google-auth';
 
 // Shared mock to control verifyIdToken behavior without mutating private client
@@ -19,7 +19,7 @@ const mockPayload = {
 };
 
 const createService = (): GoogleAuthService => {
-  process.env['GOOGLE-CLIENT-IDS'] = 'mock-google-client-id';
+  vi.stubEnv('GOOGLE_CLIENT_IDS', 'mock-google-client-id');
   return new GoogleAuthService();
 };
 
@@ -27,27 +27,31 @@ describe('GoogleAuthService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     verifyIdTokenMock.mockReset();
-    process.env['GOOGLE-CLIENT-IDS'] = 'mock-google-client-id';
+    vi.stubEnv('GOOGLE_CLIENT_IDS', 'mock-google-client-id');
   });
 
-  it('should throw error if GOOGLE-CLIENT-IDS is missing', () => {
-    delete process.env['GOOGLE-CLIENT-IDS'];
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('should throw error if GOOGLE_CLIENT_IDS is missing', () => {
+    vi.stubEnv('GOOGLE_CLIENT_IDS', '');
     expect(() => new GoogleAuthService()).toThrowError(
-      'GOOGLE-CLIENT-IDS environment variable is not set.',
+      'GOOGLE_CLIENT_IDS environment variable is not set.',
     );
   });
 
-  it('should throw error if GOOGLE-CLIENT-IDS is an empty string', () => {
-    process.env['GOOGLE-CLIENT-IDS'] = '';
+  it('should throw error if GOOGLE_CLIENT_IDS is an empty string', () => {
+    vi.stubEnv('GOOGLE_CLIENT_IDS', '');
     expect(() => new GoogleAuthService()).toThrowError(
-      'GOOGLE-CLIENT-IDS environment variable is not set.',
+      'GOOGLE_CLIENT_IDS environment variable is not set.',
     );
   });
 
-  it('should throw error if GOOGLE-CLIENT-IDS contains only whitespace/commas', () => {
-    process.env['GOOGLE-CLIENT-IDS'] = ' ,  ,  ';
+  it('should throw error if GOOGLE_CLIENT_IDS contains only whitespace/commas', () => {
+    vi.stubEnv('GOOGLE_CLIENT_IDS', ' ,  ,  ');
     expect(() => new GoogleAuthService()).toThrowError(
-      'GOOGLE-CLIENT-IDS environment variable is not set.',
+      'GOOGLE_CLIENT_IDS environment variable is not set.',
     );
   });
 

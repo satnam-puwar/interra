@@ -23,7 +23,7 @@ COPY --from=builder /app/dist ./
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 USER appuser
 
-ENV NODE-ENV=production
+ENV NODE_ENV=production
 EXPOSE 3000
 
 CMD ["node", "/app/core-api.cjs"]

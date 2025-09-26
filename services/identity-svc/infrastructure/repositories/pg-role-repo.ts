@@ -114,7 +114,7 @@ export class PgRoleRepo implements IRoleRepository {
     return roles.map(reconstructRole);
   }
 
-  async getRoleById(tenantId: UUID, roleId: UUID): Promise<Role | null> {
+  async getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null> {
     const role = await this._client
       .selectFrom('identity.roles')
       .innerJoin(
@@ -139,6 +139,9 @@ export class PgRoleRepo implements IRoleRepository {
       .where('identity.roles.isActive', '=', true)
       .executeTakeFirst();
 
-    return role ? reconstructRole(role) : null;
+    if (!role) return null;
+    return {
+      role: reconstructRole(role),
+    };
   }
 }
