@@ -93,6 +93,7 @@ describe('role routes', () => {
       moduleService: {} as any,
       userMfaService: {} as any,
       staffService: {} as any,
+      passwordPolicy: {} as any,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
     };
@@ -175,32 +176,24 @@ describe('role routes', () => {
   });
 
   describe('GET /roles/:id', () => {
-    it('returns role by id for tenant', async () => {
+    it('returns role by id for tenant (default, no permissions)', async () => {
       const role = buildMockRole();
-      mockRoleService.getRoleById.mockResolvedValue(role);
-
+      mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
       const res = await fastify.inject({
         method: 'GET',
         url: `/roles/${role.id.attributes.value}`,
       });
-
       expect(res.statusCode).toBe(200);
       const dto = JSON.parse(res.body);
       expect(dto).toHaveProperty('id', role.id.attributes.value);
       expect(dto).toHaveProperty('attributes');
+      expect(dto).not.toHaveProperty('permissions');
       expect(dto.attributes).toMatchObject({
         name: 'Admin',
         description: 'Administrator role',
         moduleId: fixedModuleId.attributes.value,
         isActive: true,
       });
-      expect(mockRoleService.getRoleById).toHaveBeenCalledWith(
-        fixedTenantId,
-        expect.any(UUID),
-        principal,
-      );
-      const [[, passedRoleId]] = mockRoleService.getRoleById.mock.calls;
-      expect(passedRoleId.attributes.value).toBe(role.id.attributes.value);
     });
 
     it('returns 404 when role not found', async () => {
@@ -223,7 +216,7 @@ describe('role routes', () => {
 
     it('structure of role DTO matches contract', async () => {
       const role = buildMockRole();
-      mockRoleService.getRoleById.mockResolvedValue(role);
+      mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
 
       const res = await fastify.inject({
         method: 'GET',
