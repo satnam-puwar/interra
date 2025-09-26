@@ -3,6 +3,7 @@ import type {
   InvitationTargetAudience,
   GuestInvitationResponse,
   GuestInvitationServiceResponse,
+  UserInvitationServiceResponse,
 } from '@domain/interfaces/invitation-service';
 
 export interface InvitationDTO {
@@ -146,6 +147,54 @@ export interface GuestInvitationListResponseDTO {
     page: number;
     limit: number;
   };
+  analytics: {
+    totalInvitations: number;
+    pending: number;
+    accepted: number;
+    expired: number;
+  };
+}
+export interface UserInvitationsDTO {
+  id: string;
+  attributes: {
+    tenantId: string;
+    purpose: string | null;
+    token: string;
+    targetAudience: InvitationTargetAudience;
+    expiresAt: string;
+    revokedAt: string | null;
+    revokedBy: string | null;
+    lastUsedAt: string | null;
+    createdAt: string;
+    roles: {
+      id: string;
+      name: string;
+      description: string | null;
+    }[];
+    groups: {
+      id: string;
+      name: string;
+      description: string | null;
+    }[];
+  };
+}
+
+export interface UserInvitationListResponseDTO {
+  userInvitations: UserInvitationsDTO[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+  analytics: {
+    totalInvitations: number;
+    active: number;
+    revoked: number;
+    expiring: number;
+    unused: number;
+    expired: number;
+    totalUsers: number; // Total number of users who has accepted invitations
+  };
 }
 
 export function transformGuestInvitationListToDTO(
@@ -189,5 +238,41 @@ export function transformGuestInvitationListToDTO(
       };
     }),
     pagination: response.pagination,
+    analytics: response.analytics,
+  };
+}
+
+export function transformUserInvitationListToDTO(
+  response: UserInvitationServiceResponse,
+): UserInvitationListResponseDTO {
+  return {
+    userInvitations: response.userInvitations.map(invitation => {
+      return {
+        id: invitation.id,
+        attributes: {
+          purpose: invitation.purpose,
+          expiresAt: invitation.expiresAt.toISOString(),
+          revokedAt: invitation.revokedAt?.toISOString() ?? null,
+          revokedBy: invitation.revokedBy,
+          lastUsedAt: invitation.lastUsedAt?.toISOString() ?? null,
+          createdAt: invitation.createdAt.toISOString(),
+          tenantId: invitation.tenantId,
+          targetAudience: invitation.targetAudience,
+          token: invitation.token,
+          roles: invitation.roles.map(role => ({
+            id: role.id,
+            name: role.name,
+            description: role.description,
+          })),
+          groups: invitation.groups.map(group => ({
+            id: group.id,
+            name: group.name,
+            description: group.description,
+          })),
+        },
+      };
+    }),
+    pagination: response.pagination,
+    analytics: response.analytics,
   };
 }

@@ -152,6 +152,7 @@ function buildFastifyWithTenantService(
     moduleService: mockModuleService,
     userMfaService: mockUserMfa,
     staffService: mockStaffService,
+    passwordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
   });
@@ -171,6 +172,7 @@ function buildFastifyWithTenantService(
       moduleService: mockModuleService,
       userMfaService: mockUserMfa,
       staffService: mockStaffService,
+      passwordPolicy: {} as any,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
     }),
