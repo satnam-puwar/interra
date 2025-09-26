@@ -61,6 +61,7 @@ function buildFastifyWithUserService(
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
+    sendForgotPasswordLink: vi.fn(),
   };
   const mockExternalAuthRepo: IOauth2Repository = {
     getAuthUrl: vi.fn(),
@@ -70,6 +71,7 @@ function buildFastifyWithUserService(
     createAuthExternalStaff: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
+    sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
   };
@@ -126,7 +128,9 @@ function buildFastifyWithUserService(
     userMfaService: mockUserMfaService,
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
+    passwordPolicy: {} as any,
     invitationService: {} as any,
+    termsAndConditionsService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);

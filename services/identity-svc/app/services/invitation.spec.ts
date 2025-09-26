@@ -69,12 +69,10 @@ describe('InvitationService', () => {
   let mockRoleRepo: MockedObject<IRoleRepository>;
   let mockGroupRepo: MockedObject<IGroupRepository>;
   let mockInvitationNotifier: MockedObject<InvitationNotifier>;
-  let originalEnvVar: string | undefined;
 
   beforeEach(() => {
     // Store and set required environment variable
-    originalEnvVar = process.env['INVITATION-BASE-URL'];
-    process.env['INVITATION-BASE-URL'] = 'https://test.example.com';
+    vi.stubEnv('INVITATION_BASE_URL', 'https://test.example.com');
     mockInvitationRepo = {
       createInvitation: vi.fn(),
       createGuestInvitation: vi.fn(),
@@ -86,6 +84,7 @@ describe('InvitationService', () => {
       getGuestInvitationById: vi.fn(),
       getActiveGuestInvitationsByEmail: vi.fn(),
       getGuestInvitations: vi.fn(),
+      getUserInvitations: vi.fn(),
     } as MockedObject<IInvitationRepository>;
 
     mockRoleRepo = {
@@ -130,16 +129,12 @@ describe('InvitationService', () => {
 
   afterEach(() => {
     // Restore original environment variable
-    if (originalEnvVar !== undefined) {
-      process.env['INVITATION-BASE-URL'] = originalEnvVar;
-    } else {
-      delete process.env['INVITATION-BASE-URL'];
-    }
+    vi.unstubAllEnvs();
   });
 
   describe('constructor', () => {
-    it('should throw ConfigurationError when INVITATION-BASE-URL is not provided', () => {
-      delete process.env['INVITATION-BASE-URL'];
+    it('should throw ConfigurationError when INVITATION_BASE_URL is not provided', () => {
+      vi.stubEnv('INVITATION_BASE_URL', '');
 
       expect(() => {
         new InvitationService(
@@ -151,8 +146,8 @@ describe('InvitationService', () => {
       }).toThrow(ConfigurationError);
     });
 
-    it('should throw ConfigurationError with correct message when INVITATION-BASE-URL is not provided', () => {
-      delete process.env['INVITATION-BASE-URL'];
+    it('should throw ConfigurationError with correct message when INVITATION_BASE_URL is not provided', () => {
+      vi.stubEnv('INVITATION_BASE_URL', '');
 
       expect(() => {
         new InvitationService(
@@ -161,7 +156,7 @@ describe('InvitationService', () => {
           mockGroupRepo,
           mockInvitationNotifier,
         );
-      }).toThrow('INVITATION-BASE-URL environment variable is required');
+      }).toThrow('INVITATION_BASE_URL environment variable is required');
     });
   });
 
@@ -668,6 +663,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [mockGuestInvitation],
         total: 1,
+        analytics: {
+          totalInvitations: 1,
+          pending: 1,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -711,6 +712,7 @@ describe('InvitationService', () => {
           page: 1,
           limit: 20,
         },
+        analytics: mockRepoResponse.analytics,
       });
     });
 
@@ -726,6 +728,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [],
         total: 25,
+        analytics: {
+          totalInvitations: 25,
+          pending: 0,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -762,6 +770,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [],
         total: 0,
+        analytics: {
+          totalInvitations: 0,
+          pending: 0,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -791,6 +805,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [],
         total: 0,
+        analytics: {
+          totalInvitations: 0,
+          pending: 0,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -817,6 +837,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [],
         total: 0,
+        analytics: {
+          totalInvitations: 0,
+          pending: 0,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -855,6 +881,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [],
         total: 0,
+        analytics: {
+          totalInvitations: 0,
+          pending: 0,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -878,6 +910,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [],
         total: 0,
+        analytics: {
+          totalInvitations: 0,
+          pending: 0,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -891,6 +929,7 @@ describe('InvitationService', () => {
           page: 1,
           limit: 20,
         },
+        analytics: mockRepoResponse.analytics,
       });
     });
 
@@ -907,6 +946,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [mockGuestInvitation1, mockGuestInvitation2],
         total: 2,
+        analytics: {
+          totalInvitations: 2,
+          pending: 0,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -935,6 +980,12 @@ describe('InvitationService', () => {
       const mockRepoResponse = {
         guestInvitations: [mockGuestInvitation],
         total: 1,
+        analytics: {
+          totalInvitations: 1,
+          pending: 1,
+          accepted: 0,
+          expired: 0,
+        },
       };
 
       mockInvitationRepo.getGuestInvitations.mockResolvedValueOnce(mockRepoResponse);
@@ -962,6 +1013,114 @@ describe('InvitationService', () => {
       expect(transformedInvitation.isDeleted).toBe(mockGuestInvitation.isDeleted);
       expect(transformedInvitation.roles).toEqual(mockGuestInvitation.roles);
       expect(transformedInvitation.groups).toEqual(mockGuestInvitation.groups);
+    });
+  });
+
+  describe('InvitationService.getUserInvitations', () => {
+    it('returns mapped user invitations with pagination and analytics', async () => {
+      const service = invitationService;
+      const tenantId = '11111111-1111-1111-1111-111111111111';
+
+      const repoResult = {
+        userInvitations: [
+          {
+            id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+            tenantId,
+            purpose: 'Team invite',
+            token: 'tok-123',
+            targetAudience: 'MY_AGENCY_USERS',
+            expiresAt: new Date('2025-12-31T23:59:59.999Z'),
+            revokedAt: null,
+            revokedBy: null,
+            lastUsedAt: null,
+            createdAt: new Date('2025-01-01T00:00:00.000Z'),
+            roles: [],
+            groups: [],
+          },
+        ],
+        total: 1,
+        analytics: {
+          totalInvitations: 1,
+          active: 1,
+          revoked: 0,
+          expiring: 0,
+          unused: 1,
+          expired: 0,
+          totalUsers: 1,
+        },
+      };
+
+      (mockInvitationRepo.getUserInvitations as any).mockResolvedValueOnce(repoResult);
+
+      const result = await service.getUserInvitations({
+        tenantId,
+        pagination: { page: 1, limit: 20, offset: 0 },
+      } as any);
+
+      expect(mockInvitationRepo.getUserInvitations).toHaveBeenCalledWith({
+        tenantId,
+        pagination: { page: 1, limit: 20, offset: 0 },
+      });
+
+      expect(result.userInvitations[0]).toEqual(
+        expect.objectContaining({
+          id: repoResult.userInvitations[0].id,
+          tenantId,
+          purpose: 'Team invite',
+          token: 'tok-123',
+          targetAudience: 'MY_AGENCY_USERS',
+          roles: [],
+          groups: [],
+        }),
+      );
+      expect(result.pagination).toEqual({ total: 1, page: 1, limit: 20 });
+      expect(result.analytics).toEqual(repoResult.analytics);
+    });
+
+    it('computes offset and passes filters/sort/search', async () => {
+      const tenantId = '22222222-2222-2222-2222-222222222222';
+
+      (mockInvitationRepo.getUserInvitations as any).mockResolvedValueOnce({
+        userInvitations: [],
+        total: 0,
+        analytics: {
+          totalInvitations: 0,
+          active: 0,
+          revoked: 0,
+          expiring: 0,
+          unused: 0,
+          expired: 0,
+          totalUsers: 0,
+        },
+      });
+
+      await invitationService.getUserInvitations({
+        tenantId,
+        pagination: { page: 2, limit: 10, offset: 10 },
+        filters: { status: ['pending'], roleIds: ['r1'], groupIds: ['g1'] },
+        sort: { field: 'createdAt', direction: 'desc' },
+        search: 'team',
+      } as any);
+
+      expect(mockInvitationRepo.getUserInvitations).toHaveBeenCalledWith({
+        tenantId,
+        pagination: { page: 2, limit: 10, offset: 10 },
+        filters: { status: ['pending'], roleIds: ['r1'], groupIds: ['g1'] },
+        sort: { field: 'createdAt', direction: 'desc' },
+        search: 'team',
+      });
+    });
+
+    it('propagates repository errors', async () => {
+      const tenantId = '33333333-3333-3333-3333-333333333333';
+      (mockInvitationRepo.getUserInvitations as any).mockRejectedValueOnce(new Error('DB error'));
+
+      await expect(
+        invitationService.getUserInvitations({
+          tenantId,
+          pagination: { page: 1, limit: 20, offset: 0 },
+        } as any),
+      ).rejects.toThrow('DB error');
     });
   });
 });
