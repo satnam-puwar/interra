@@ -500,8 +500,7 @@ describe('Terms and Conditions routes', () => {
       const body = JSON.parse(response.body);
       expect(body.statusCode).toBe(500);
       expect(body.error).toBe('Internal Server Error');
-      // In non-production, the original error message should be preserved
-      expect(body.message).toContain('Database error');
+      expect(body.message).toBe('Failed to enable Terms & Conditions');
     });
   });
 

@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from '@intterra/http/middleware/authn/fastify-au
 import { transformTermsToDTO } from '@app/dtos/terms-and-conditions';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UpsertTermsPayload } from '@domain/interfaces/terms-and-conditions-service';
+import { NotFoundError } from '@intterra/errors';
 
 // Terms & Conditions response schema (aligned with other DTOs: attributes grouping)
 const termsAndConditionsResponseSchema = Type.Object({
@@ -200,15 +201,31 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
       },
     },
     async (request, reply) => {
-      const authUser = getAuthenticatedUser(request);
-      const { id } = request.params;
+      try {
+        const authUser = getAuthenticatedUser(request);
+        const { id } = request.params;
 
-      const terms = await request.diContainer.termsAndConditionsService.enableTerms(
-        id,
-        authUser.userId.attributes.value,
-      );
+        const terms = await request.diContainer.termsAndConditionsService.enableTerms(
+          id,
+          authUser.userId.attributes.value,
+        );
 
-      return reply.status(200).send(transformTermsToDTO(terms));
+        return reply.status(200).send(transformTermsToDTO(terms));
+      } catch (error) {
+        request.log.error(error);
+        
+        // Let known domain errors bubble up to the global error handler
+        if (error instanceof NotFoundError) {
+          throw error;
+        }
+        
+        // Handle generic/unexpected errors with user-friendly message
+        return reply.status(500).send({
+          statusCode: 500,
+          error: 'Internal Server Error',
+          message: 'Failed to enable Terms & Conditions',
+        });
+      }
     },
   );
 
@@ -238,15 +255,31 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
       },
     },
     async (request, reply) => {
-      const authUser = getAuthenticatedUser(request);
-      const { id } = request.params;
+      try {
+        const authUser = getAuthenticatedUser(request);
+        const { id } = request.params;
 
-      const terms = await request.diContainer.termsAndConditionsService.disableTerms(
-        id,
-        authUser.userId.attributes.value,
-      );
+        const terms = await request.diContainer.termsAndConditionsService.disableTerms(
+          id,
+          authUser.userId.attributes.value,
+        );
 
-      return reply.status(200).send(transformTermsToDTO(terms));
+        return reply.status(200).send(transformTermsToDTO(terms));
+      } catch (error) {
+        request.log.error(error);
+        
+        // Let known domain errors bubble up to the global error handler
+        if (error instanceof NotFoundError) {
+          throw error;
+        }
+        
+        // Handle generic/unexpected errors with user-friendly message
+        return reply.status(500).send({
+          statusCode: 500,
+          error: 'Internal Server Error',
+          message: 'Failed to disable Terms & Conditions',
+        });
+      }
     },
   );
 }
