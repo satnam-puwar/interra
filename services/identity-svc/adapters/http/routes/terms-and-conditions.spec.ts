@@ -211,6 +211,8 @@ describe('Terms and Conditions routes', () => {
     termsAndConditionsService = {
       getLatestTerms: vi.fn(),
       upsertTerms: vi.fn(),
+      enableTerms: vi.fn(),
+      disableTerms: vi.fn(),
     };
 
     userPayload = {
@@ -413,6 +415,234 @@ describe('Terms and Conditions routes', () => {
 
       const body = JSON.parse(response.body);
       expect(body.attributes.tenantId).toBe(differentTenantId.attributes.value);
+    });
+  });
+
+  describe('PATCH /:id/enable', () => {
+    it('should enable terms and conditions by ID', async () => {
+      // Arrange
+      const mockTerms = createMockTermsAndConditions();
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+
+      termsAndConditionsService.enableTerms.mockResolvedValue(mockTerms);
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${userPayload.tenantId.attributes.value}/terms-and-conditions/${termsId}/enable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(200);
+      expect(termsAndConditionsService.enableTerms).toHaveBeenCalledWith(
+        termsId,
+        userPayload.tenantId.attributes.value,
+        userPayload.userId.attributes.value,
+      );
+
+      const body = JSON.parse(response.body);
+      expect(body.id).toBeDefined();
+      expect(body.attributes).toBeDefined();
+      expect(body.attributes.isActive).toBe(true);
+    });
+
+    it('should return 403 when user does not have access to the tenant', async () => {
+      // Arrange
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+      const differentTenantId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'; // Valid UUID format
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${differentTenantId}/terms-and-conditions/${termsId}/enable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(403);
+      expect(termsAndConditionsService.enableTerms).not.toHaveBeenCalled();
+
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(403);
+      expect(body.error).toBe('Forbidden');
+      expect(body.message).toBe('Access denied to this tenant');
+    });
+
+    it('should return 404 when terms and conditions not found', async () => {
+      // Arrange
+      const { NotFoundError: notFoundError } = await import('@intterra/errors');
+      const termsId = 'f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0'; // Valid UUID format
+
+      termsAndConditionsService.enableTerms.mockRejectedValue(
+        new notFoundError(`Terms & Conditions with ID ${termsId} not found`),
+      );
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${userPayload.tenantId.attributes.value}/terms-and-conditions/${termsId}/enable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      // The global error handler should catch NotFoundError and return 404
+      expect(response.statusCode).toBe(404);
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(404);
+      expect(body.error).toBe('Not Found');
+      expect(body.message).toBe(`Terms & Conditions with ID ${termsId} not found`);
+    });
+
+    it('should return 500 for unexpected errors', async () => {
+      // Arrange
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+
+      termsAndConditionsService.enableTerms.mockRejectedValue(new Error('Database error'));
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${userPayload.tenantId.attributes.value}/terms-and-conditions/${termsId}/enable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      // The global error handler should catch generic errors and return 500
+      expect(response.statusCode).toBe(500);
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(500);
+      expect(body.error).toBe('Internal Server Error');
+      expect(body.message).toBe('Failed to enable Terms & Conditions');
+    });
+  });
+
+  describe('PATCH /:id/disable', () => {
+    it('should disable terms and conditions by ID', async () => {
+      // Arrange
+      const mockTerms = createMockTermsAndConditions({ isActive: false });
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+
+      termsAndConditionsService.disableTerms.mockResolvedValue(mockTerms);
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${userPayload.tenantId.attributes.value}/terms-and-conditions/${termsId}/disable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(200);
+      expect(termsAndConditionsService.disableTerms).toHaveBeenCalledWith(
+        termsId,
+        userPayload.tenantId.attributes.value,
+        userPayload.userId.attributes.value,
+      );
+
+      const body = JSON.parse(response.body);
+      expect(body.id).toBeDefined();
+      expect(body.attributes).toBeDefined();
+      expect(body.attributes.isActive).toBe(false);
+    });
+
+    it('should return 403 when user does not have access to the tenant', async () => {
+      // Arrange
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+      const differentTenantId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'; // Valid UUID format
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${differentTenantId}/terms-and-conditions/${termsId}/disable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(403);
+      expect(termsAndConditionsService.disableTerms).not.toHaveBeenCalled();
+
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(403);
+      expect(body.error).toBe('Forbidden');
+      expect(body.message).toBe('Access denied to this tenant');
+    });
+
+    it('should return 404 when terms and conditions not found', async () => {
+      // Arrange
+      const { NotFoundError: notFoundError } = await import('@intterra/errors');
+      const termsId = 'f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0'; // Valid UUID format
+
+      termsAndConditionsService.disableTerms.mockRejectedValue(
+        new notFoundError(`Terms & Conditions with ID ${termsId} not found`),
+      );
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${userPayload.tenantId.attributes.value}/terms-and-conditions/${termsId}/disable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(404);
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(404);
+      expect(body.error).toBe('Not Found');
+      expect(body.message).toBe(`Terms & Conditions with ID ${termsId} not found`);
+    });
+
+    it('should return 500 for unexpected errors', async () => {
+      // Arrange
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+
+      termsAndConditionsService.disableTerms.mockRejectedValue(new Error('Database error'));
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${userPayload.tenantId.attributes.value}/terms-and-conditions/${termsId}/disable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(500);
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(500);
+      expect(body.error).toBe('Internal Server Error');
+      expect(body.message).toBe('Failed to disable Terms & Conditions');
     });
   });
 });
