@@ -439,6 +439,7 @@ describe('Terms and Conditions routes', () => {
       expect(response.statusCode).toBe(200);
       expect(termsAndConditionsService.enableTerms).toHaveBeenCalledWith(
         termsId,
+        userPayload.tenantId.attributes.value,
         userPayload.userId.attributes.value,
       );
 
@@ -446,6 +447,32 @@ describe('Terms and Conditions routes', () => {
       expect(body.id).toBeDefined();
       expect(body.attributes).toBeDefined();
       expect(body.attributes.isActive).toBe(true);
+    });
+
+    it('should return 403 when user does not have access to the tenant', async () => {
+      // Arrange
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+      const differentTenantId = 'different-tenant-id';
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${differentTenantId}/terms-and-conditions/${termsId}/enable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(403);
+      expect(termsAndConditionsService.enableTerms).not.toHaveBeenCalled();
+
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(403);
+      expect(body.error).toBe('Forbidden');
+      expect(body.message).toBe('Access denied to this tenant');
     });
 
     it('should return 404 when terms and conditions not found', async () => {
@@ -527,6 +554,7 @@ describe('Terms and Conditions routes', () => {
       expect(response.statusCode).toBe(200);
       expect(termsAndConditionsService.disableTerms).toHaveBeenCalledWith(
         termsId,
+        userPayload.tenantId.attributes.value,
         userPayload.userId.attributes.value,
       );
 
@@ -534,6 +562,32 @@ describe('Terms and Conditions routes', () => {
       expect(body.id).toBeDefined();
       expect(body.attributes).toBeDefined();
       expect(body.attributes.isActive).toBe(false);
+    });
+
+    it('should return 403 when user does not have access to the tenant', async () => {
+      // Arrange
+      const termsId = 'c7f15a23-8d5e-4f6b-9a8f-4e2d9b6c8e5f';
+      const differentTenantId = 'different-tenant-id';
+
+      const token = jwt.sign(userPayload, jwtSecret);
+
+      // Act
+      const response = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${differentTenantId}/terms-and-conditions/${termsId}/disable`,
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(403);
+      expect(termsAndConditionsService.disableTerms).not.toHaveBeenCalled();
+
+      const body = JSON.parse(response.body);
+      expect(body.statusCode).toBe(403);
+      expect(body.error).toBe('Forbidden');
+      expect(body.message).toBe('Access denied to this tenant');
     });
 
     it('should return 404 when terms and conditions not found', async () => {

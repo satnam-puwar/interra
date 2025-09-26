@@ -4,8 +4,8 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 export interface ITermsAndConditionsService {
   getLatestTerms(tenantId: UUID, locale?: string): Promise<TermsAndConditions | null>;
   upsertTerms(payload: UpsertTermsPayload): Promise<TermsAndConditions>;
-  enableTerms(id: string, actorId: string): Promise<TermsAndConditions>;
-  disableTerms(id: string, actorId: string): Promise<TermsAndConditions>;
+  enableTerms(id: string, tenantId: string, actorId: string): Promise<TermsAndConditions>;
+  disableTerms(id: string, tenantId: string, actorId: string): Promise<TermsAndConditions>;
 }
 
 export interface UpsertTermsPayload {
