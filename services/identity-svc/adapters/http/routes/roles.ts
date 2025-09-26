@@ -110,7 +110,10 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         isActive,
         search,
       });
-      return reply.status(200).send(result);
+      return reply.status(200).send({
+        roles: result.roles.map(transformRoleToDTO),
+        pagination: result.pagination,
+      });
     },
   );
   // GET /roles/:id - get specific role by ID
