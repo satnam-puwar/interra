@@ -128,6 +128,7 @@ function buildFastifyWithUserService(
     userMfaService: mockUserMfaService,
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
+    passwordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any,

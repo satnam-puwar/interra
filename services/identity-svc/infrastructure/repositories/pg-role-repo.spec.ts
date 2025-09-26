@@ -14,15 +14,8 @@ const tenantId = new UUID();
 describe('PgRoleRepo', async () => {
   let db: Kysely<IdentityDatabase>;
   let roleRepo: PgRoleRepo;
-  // let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  // let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
   const snapshot = await setupDatabaseSnapshot();
   const { pgContainer } = snapshot;
-  // beforeAll(async () => {
-  //   const result = await setupDatabaseSnapshot();
-  //   ({ pgContainer } = result);
-  //   snapshot = result;
-  // });
 
   afterAll(async () => {
     await pgContainer.stop();
@@ -425,11 +418,11 @@ describe('PgRoleRepo', async () => {
       const foundRole = await roleRepo.getRoleById(tenantId, roleId);
 
       expect(foundRole).not.toBeNull();
-      expect(foundRole?.attributes.name).toBe('Scoped Role');
-      expect(foundRole?.attributes.description).toBe('Role scoped by tenant');
-      expect(foundRole?.attributes.moduleId.attributes.value).toBe(moduleId.attributes.value);
-      expect(foundRole?.attributes.isActive).toBe(true);
-      expect(foundRole?.id.attributes.value).toBe(roleId.attributes.value);
+      expect(foundRole?.role.attributes.name).toBe('Scoped Role');
+      expect(foundRole?.role.attributes.description).toBe('Role scoped by tenant');
+      expect(foundRole?.role.attributes.moduleId.attributes.value).toBe(moduleId.attributes.value);
+      expect(foundRole?.role.attributes.isActive).toBe(true);
+      expect(foundRole?.role.id.attributes.value).toBe(roleId.attributes.value);
     });
 
     it('should return null when role does not exist', async () => {

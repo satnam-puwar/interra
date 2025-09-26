@@ -154,6 +154,7 @@ function buildFastifyWithModuleService(
     userMfaService: mockUserMfa,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
+    passwordPolicy: {} as any,
     invitationService: {} as any,
     notificationService: {} as any,
   };

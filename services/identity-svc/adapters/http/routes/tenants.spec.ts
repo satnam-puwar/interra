@@ -152,6 +152,7 @@ function buildFastifyWithTenantService(
     moduleService: mockModuleService,
     userMfaService: mockUserMfa,
     staffService: mockStaffService,
+    passwordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any, // <-- Add this line to satisfy the DI contract
@@ -172,6 +173,7 @@ function buildFastifyWithTenantService(
       moduleService: mockModuleService,
       userMfaService: mockUserMfa,
       staffService: mockStaffService,
+      passwordPolicy: {} as any,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any, // <-- Add this line to satisfy the DI contract
