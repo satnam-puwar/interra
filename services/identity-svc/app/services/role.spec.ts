@@ -10,7 +10,6 @@ function mockRoleRepo(): IRoleRepository {
     getRoleById: vi.fn(),
     getByName: vi.fn(),
     getRolesByNames: vi.fn(),
-    getRolesByTenant: vi.fn(),
   } as unknown as IRoleRepository;
 }
 
@@ -36,27 +35,6 @@ describe('RoleService', () => {
       ]),
     };
     service = new RoleService(repo, permissionService as any);
-  });
-
-  it('returns roles for tenant', async () => {
-    const tenantId = new UUID().attributes.value;
-    const roleEntity = Role.create(
-      { name: 'User Admin', description: 'desc', moduleId: new UUID(), isActive: true },
-      new UUID(),
-      new UUID(),
-    );
-    (repo.getRolesByTenant as any).mockResolvedValue([roleEntity]);
-
-    const result = await service.getRolesByTenantId(tenantId);
-    expect(result).toHaveLength(1);
-    expect(result[0].attributes.name).toBe('User Admin');
-  });
-
-  it('returns empty list when no roles', async () => {
-    const tenantId = new UUID().attributes.value;
-    (repo.getRolesByTenant as any).mockResolvedValue([]);
-    const result = await service.getRolesByTenantId(tenantId);
-    expect(result).toEqual([]);
   });
 
   describe('getRoleById', () => {

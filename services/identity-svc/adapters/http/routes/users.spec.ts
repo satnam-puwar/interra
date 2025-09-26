@@ -176,7 +176,6 @@ function buildFastifyWithUserService(
     removeUserFromGroup: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
     getRoleById: vi.fn(),
     getRolesPaginated: vi.fn(),
   };

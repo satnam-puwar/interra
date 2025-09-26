@@ -62,7 +62,6 @@ describe('role routes', () => {
 
   beforeEach(async () => {
     mockRoleService = {
-      getRolesByTenantId: vi.fn(),
       getRoleById: vi.fn(),
       getRolesPaginated: vi.fn(),
     };

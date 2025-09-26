@@ -91,7 +91,6 @@ describe('InvitationService', () => {
       getById: vi.fn(),
       getByName: vi.fn(),
       getRolesByNames: vi.fn(),
-      getRolesByTenant: vi.fn(),
       getRoleById: vi.fn(),
     } as MockedObject<IRoleRepository>;
 
