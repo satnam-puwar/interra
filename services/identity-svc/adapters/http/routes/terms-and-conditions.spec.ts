@@ -184,6 +184,7 @@ function buildFastifyWithTermsService(
     userMfaService: mockUserMfaService,
     staffService: mockStaffService,
     invitationService: mockInvitationService,
+    passwordPolicy: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

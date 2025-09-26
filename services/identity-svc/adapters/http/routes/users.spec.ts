@@ -222,6 +222,7 @@ function buildFastifyWithUserService(
     authorizationManagementService: mockAuthorizationManagementService,
     moduleService: mockModuleService,
     staffService: mockStaffService,
+    passwordPolicy: {} as any,
     termsAndConditionsService: {} as any,
     userMfaService: mockUserMfa,
   } as IdentityServiceDIContainer;
