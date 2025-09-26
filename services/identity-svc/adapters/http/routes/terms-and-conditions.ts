@@ -213,12 +213,12 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
         return reply.status(200).send(transformTermsToDTO(terms));
       } catch (error) {
         request.log.error(error);
-        
+
         // Let known domain errors bubble up to the global error handler
         if (error instanceof NotFoundError) {
           throw error;
         }
-        
+
         // Handle generic/unexpected errors with user-friendly message
         return reply.status(500).send({
           statusCode: 500,
@@ -267,12 +267,12 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
         return reply.status(200).send(transformTermsToDTO(terms));
       } catch (error) {
         request.log.error(error);
-        
+
         // Let known domain errors bubble up to the global error handler
         if (error instanceof NotFoundError) {
           throw error;
         }
-        
+
         // Handle generic/unexpected errors with user-friendly message
         return reply.status(500).send({
           statusCode: 500,
