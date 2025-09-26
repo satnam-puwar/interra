@@ -31,6 +31,7 @@ export class PermissionRepository implements IPermissionRepository {
       .where('identity.role_permissions.roleId', '=', roleId.attributes.value)
       .where('identity.role_permissions.isActive', '=', true)
       .where('identity.permissions.isActive', '=', true)
+      .orderBy('identity.permissions.name', 'asc')
       .execute();
     return permissions as PermissionAttributes[];
   }

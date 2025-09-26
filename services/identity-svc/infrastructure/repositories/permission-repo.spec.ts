@@ -2,16 +2,16 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PermissionRepository } from './permission-repo';
 
-describe('PermissionRepository', async () => {
+describe('PermissionRepository', () => {
   let db: Kysely<any>;
   let repo: PermissionRepository;
 
-  const snapshot = await setupDatabaseSnapshot();
-  const { pgContainer } = snapshot;
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let testPgContainer: (typeof snapshot)['pgContainer'];
 
   const systemUserId = new UUID();
   const tenantId = new UUID();
@@ -20,8 +20,13 @@ describe('PermissionRepository', async () => {
   const permission1Id = new UUID();
   const permission2Id = new UUID();
 
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+    testPgContainer = snapshot.pgContainer;
+  });
+
   afterAll(async () => {
-    await pgContainer.stop();
+    await testPgContainer.stop();
   });
 
   afterEach(async () => {
@@ -29,7 +34,7 @@ describe('PermissionRepository', async () => {
   });
 
   beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
+    await testPgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
@@ -138,5 +143,11 @@ describe('PermissionRepository', async () => {
     expect(result[0].name).toBe('Permission 1');
     expect(result[1].id).toBe(permission2Id.attributes.value);
     expect(result[1].name).toBe('Permission 2');
+  });
+
+  it('returns zero permissions for role without permissions', async (): Promise<void> => {
+    const fakeRoleId = new UUID();
+    const result = await repo.getPermissionsByRoleId(fakeRoleId);
+    expect(result).toHaveLength(0);
   });
 });
