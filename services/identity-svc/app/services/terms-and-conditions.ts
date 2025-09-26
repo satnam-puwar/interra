@@ -3,10 +3,10 @@ import type {
   UpsertTermsPayload,
 } from '@domain/interfaces/terms-and-conditions-service';
 import type { ITermsAndConditionsRepository } from '@domain/interfaces/terms-and-conditions-repo';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { TermsAndConditions } from '@domain/entities/terms-and-conditions';
 import { TermsAndConditions as TermsEntity } from '@domain/entities/terms-and-conditions';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, ForbiddenError } from '@intterra/errors';
 
 export class TermsAndConditionsService implements ITermsAndConditionsService {
   constructor(private readonly termsRepo: ITermsAndConditionsRepository) {}
@@ -73,5 +73,41 @@ export class TermsAndConditionsService implements ITermsAndConditionsService {
       actor,
     );
     return await this.termsRepo.save(created);
+  }
+
+  async enableTerms(id: string, tenantId: string, actorId: string): Promise<TermsAndConditions> {
+    const termsId = new UUID(id);
+    const actor = new UUID(actorId);
+
+    const existing = await this.termsRepo.getById(termsId);
+    if (!existing) {
+      throw new NotFoundError(`Terms & Conditions with ID ${id} not found`);
+    }
+
+    // Validate that the terms belong to the specified tenant
+    if (existing.tenantId !== tenantId) {
+      throw new ForbiddenError(`Access denied to Terms & Conditions for tenant ${tenantId}`);
+    }
+
+    existing.activate(actor);
+    return await this.termsRepo.save(existing);
+  }
+
+  async disableTerms(id: string, tenantId: string, actorId: string): Promise<TermsAndConditions> {
+    const termsId = new UUID(id);
+    const actor = new UUID(actorId);
+
+    const existing = await this.termsRepo.getById(termsId);
+    if (!existing) {
+      throw new NotFoundError(`Terms & Conditions with ID ${id} not found`);
+    }
+
+    // Validate that the terms belong to the specified tenant
+    if (existing.tenantId !== tenantId) {
+      throw new ForbiddenError(`Access denied to Terms & Conditions for tenant ${tenantId}`);
+    }
+
+    existing.deactivate(actor);
+    return await this.termsRepo.save(existing);
   }
 }

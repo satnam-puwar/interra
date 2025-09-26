@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from '@intterra/http/middleware/authn/fastify-au
 import { transformTermsToDTO } from '@app/dtos/terms-and-conditions';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UpsertTermsPayload } from '@domain/interfaces/terms-and-conditions-service';
+import { NotFoundError, ForbiddenError } from '@intterra/errors';
 
 // Terms & Conditions response schema (aligned with other DTOs: attributes grouping)
 const termsAndConditionsResponseSchema = Type.Object({
@@ -31,6 +32,12 @@ const getTermsQuerySchema = Type.Object({
 // Params schema for tenantId
 const tenantParamsSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
+});
+
+// Params schema for tenantId and id
+const tenantAndIdParamsSchema = Type.Object({
+  tenantId: Type.String({ format: 'uuid' }),
+  id: Type.String({ format: 'uuid' }),
 });
 
 function termsAndConditionsRoutes(fastify: FastifyInstance): void {
@@ -171,6 +178,164 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
 
       // Return standardized DTO
       return reply.status(200).send(transformTermsToDTO(terms));
+    },
+  );
+
+  // PATCH /terms-and-conditions/:id/enable - Enable specific terms
+  fastify.patch<{ Params: { tenantId: string; id: string } }>(
+    '/:id/enable',
+    {
+      schema: {
+        description: 'Enable specific Terms & Conditions by ID',
+        tags: ['Terms & Conditions'],
+        params: tenantAndIdParamsSchema,
+        response: {
+          200: termsAndConditionsResponseSchema,
+          403: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+          404: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+          500: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const authUser = getAuthenticatedUser(request);
+        const { id, tenantId } = request.params;
+
+        // Validate that user has access to this tenant
+        if (authUser.tenantId.attributes.value !== tenantId) {
+          return reply.status(403).send({
+            statusCode: 403,
+            error: 'Forbidden',
+            message: 'Access denied to this tenant',
+          });
+        }
+
+        const terms = await request.diContainer.termsAndConditionsService.enableTerms(
+          id,
+          tenantId,
+          authUser.userId.attributes.value,
+        );
+
+        return reply.status(200).send(transformTermsToDTO(terms));
+      } catch (error) {
+        request.log.error(error);
+
+        // Handle known domain errors
+        if (error instanceof NotFoundError) {
+          return reply.status(404).send({
+            statusCode: 404,
+            error: 'Not Found',
+            message: error.message,
+          });
+        }
+
+        if (error instanceof ForbiddenError) {
+          return reply.status(403).send({
+            statusCode: 403,
+            error: 'Forbidden',
+            message: 'Access denied to this resource',
+          });
+        }
+
+        // Handle generic/unexpected errors with user-friendly message
+        return reply.status(500).send({
+          statusCode: 500,
+          error: 'Internal Server Error',
+          message: 'Failed to enable Terms & Conditions',
+        });
+      }
+    },
+  );
+
+  // PATCH /terms-and-conditions/:id/disable - Disable specific terms
+  fastify.patch<{ Params: { tenantId: string; id: string } }>(
+    '/:id/disable',
+    {
+      schema: {
+        description: 'Disable specific Terms & Conditions by ID',
+        tags: ['Terms & Conditions'],
+        params: tenantAndIdParamsSchema,
+        response: {
+          200: termsAndConditionsResponseSchema,
+          403: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+          404: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+          500: Type.Object({
+            statusCode: Type.Number(),
+            error: Type.String(),
+            message: Type.String(),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const authUser = getAuthenticatedUser(request);
+        const { id, tenantId } = request.params;
+
+        // Validate that user has access to this tenant
+        if (authUser.tenantId.attributes.value !== tenantId) {
+          return reply.status(403).send({
+            statusCode: 403,
+            error: 'Forbidden',
+            message: 'Access denied to this tenant',
+          });
+        }
+
+        const terms = await request.diContainer.termsAndConditionsService.disableTerms(
+          id,
+          tenantId,
+          authUser.userId.attributes.value,
+        );
+
+        return reply.status(200).send(transformTermsToDTO(terms));
+      } catch (error) {
+        request.log.error(error);
+
+        // Handle known domain errors
+        if (error instanceof NotFoundError) {
+          return reply.status(404).send({
+            statusCode: 404,
+            error: 'Not Found',
+            message: error.message,
+          });
+        }
+
+        if (error instanceof ForbiddenError) {
+          return reply.status(403).send({
+            statusCode: 403,
+            error: 'Forbidden',
+            message: 'Access denied to this resource',
+          });
+        }
+
+        // Handle generic/unexpected errors with user-friendly message
+        return reply.status(500).send({
+          statusCode: 500,
+          error: 'Internal Server Error',
+          message: 'Failed to disable Terms & Conditions',
+        });
+      }
     },
   );
 }

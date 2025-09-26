@@ -79,15 +79,22 @@ export function reconstructPushNotificationDevice(
     typeof deviceIdRaw === 'string' || typeof deviceIdRaw === 'number'
       ? String(deviceIdRaw).trim()
       : '';
+  const idRawStr =
+    typeof idRaw === 'string' || typeof idRaw === 'number' ? String(idRaw).trim() : '';
 
-  return new PushNotificationDevice({
-    userId: new UUID(userIdStr),
-    settingId: new UUID(settingIdStr),
-    deviceId: deviceIdStr,
-    platform,
-    enabled,
-    registeredAt,
-  });
+  return new PushNotificationDevice(
+    {
+      userId: new UUID(userIdStr),
+      settingId: new UUID(settingIdStr),
+      deviceId: deviceIdStr,
+      platform,
+      enabled,
+      registeredAt,
+    },
+    {
+      id: new UUID(idRawStr),
+    },
+  );
 }
 
 export class PgPushNotificationDevicesRepository implements IPushNotificationDevicesRepository {
