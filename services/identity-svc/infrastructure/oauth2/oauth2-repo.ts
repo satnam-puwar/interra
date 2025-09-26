@@ -63,26 +63,32 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const data = await response.json();
 
       // Send login notification email via FusionAuth template
-      const emailRes = await fetch(
-        `${this.config.baseUrl}/api/email/send/${this.config.loginNotificationTemplateId}`,
-        {
-          method: 'POST',
-          headers: {
-            ...(this.config.apiKey != null ? { Authorization: this.config.apiKey } : {}),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            userIds:
-              typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
-            requestData: {
-              loginAt: new Date().toISOString(),
+      if (
+        typeof this.config.loginNotificationTemplateId === 'string' &&
+        this.config.loginNotificationTemplateId != null &&
+        this.config.loginNotificationTemplateId.trim() !== ''
+      ) {
+        const emailRes = await fetch(
+          `${this.config.baseUrl}/api/email/send/${this.config.loginNotificationTemplateId}`,
+          {
+            method: 'POST',
+            headers: {
+              ...(this.config.apiKey != null ? { Authorization: this.config.apiKey } : {}),
+              'Content-Type': 'application/json',
             },
-          }),
-        },
-      );
-      if (!emailRes.ok) {
-        const errText = await emailRes.text();
-        throw new Error(`Login email send failed: ${emailRes.status} - ${errText}`);
+            body: JSON.stringify({
+              userIds:
+                typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
+              requestData: {
+                loginAt: new Date().toISOString(),
+              },
+            }),
+          },
+        );
+        if (!emailRes.ok) {
+          const errText = await emailRes.text();
+          throw new Error(`Login email send failed: ${emailRes.status} - ${errText}`);
+        }
       }
 
       return {
