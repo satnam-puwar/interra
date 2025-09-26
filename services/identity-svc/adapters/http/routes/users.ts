@@ -913,6 +913,55 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
+  // extend invitation link expiration
+  fastify.post<{
+    Body: { newExpiresAt: string; invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations/extend',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Extend the expiration of a user invitation link',
+        description:
+          'Extend the expiration date of an existing user invitation link. This allows the invitation to remain valid for a longer period, enabling users to join the tenant using the updated link.',
+        body: Type.Object({
+          newExpiresAt: Type.String({ format: 'date-time' }),
+          invitationIds: Type.Array(Type.String({ format: 'uuid' })),
+        }),
+        response: {
+          200: { message: Type.String() },
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:update',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { newExpiresAt, invitationIds } = req.body;
+      const { principal } = req;
+
+      // If all the invitation ids are valid and belong to the tenant, extend their expiration
+      await invitationService.extendInvitationExpiration(newExpiresAt, invitationIds, principal);
+
+      // Returning success so that FE can refetch the list to get updated data along with applied filters if any
+      return reply.status(200).send({ message: 'Invitation expiration extended successfully' });
+    },
+  );
+
   // change user password
   fastify.post(
     '/me/change-password',
