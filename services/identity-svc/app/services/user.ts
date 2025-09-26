@@ -219,12 +219,21 @@ export class UserService implements IUserService {
     // Use domain methods
     if (status) {
       existingUser.activate(actorUuid);
-      await this.externalAuthRepository.sendAccountReenabledEmail(existingUser.attributes.authId);
     } else {
       existingUser.deactivate(actorUuid);
     }
 
-    return this.userRepo.save(existingUser);
+    const persisted = await this.userRepo.save(existingUser);
+    // Send email notification if the account was re-enabled
+    if (status) {
+      try {
+        await this.externalAuthRepository.sendAccountReenabledEmail(existingUser.attributes.authId);
+      } catch (err) {
+        console.error('Failed to send account re-enabled email', err);
+      }
+    }
+
+    return persisted;
   }
 
   async getUsers(query: UserListQuery): Promise<UserListResponse> {

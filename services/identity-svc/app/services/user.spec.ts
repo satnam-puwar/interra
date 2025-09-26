@@ -239,21 +239,22 @@ describe('UserService', () => {
       );
     });
 
-    it('propagates error when external auth email fails', async () => {
+    it('continues activation even if external auth email fails', async () => {
       const inactiveUser = createMockUser({ isActive: false });
+      const activatedUser = createMockUser({ isActive: true });
       const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(inactiveUser);
+      userRepo.save.mockResolvedValue(activatedUser);
       externalAuthRepo.sendAccountReenabledEmail.mockRejectedValue(new Error('Email failure'));
 
-      await expect(
-        service.setUserStatus(inactiveUser.id.attributes.value, true, actorId),
-      ).rejects.toThrow('Email failure');
+      const result = await service.setUserStatus(inactiveUser.id.attributes.value, true, actorId);
 
+      expect(result.attributes.isActive).toBe(true);
+      expect(userRepo.save).toHaveBeenCalled();
       expect(externalAuthRepo.sendAccountReenabledEmail).toHaveBeenCalledWith(
         inactiveUser.attributes.authId,
       );
-      expect(userRepo.save).not.toHaveBeenCalled();
     });
   });
 

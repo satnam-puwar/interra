@@ -368,7 +368,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
   // Sends an account re-enabled notification email via FusionAuth template
   async sendAccountReenabledEmail(userId: UUID): Promise<void> {
     if (
-      this.config.accountReenabledTemplateId === 'string' &&
+      typeof this.config.accountReenabledTemplateId === 'string' &&
       this.config.accountReenabledTemplateId.trim() !== ''
     ) {
       try {
@@ -383,6 +383,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
             body: JSON.stringify({ userIds: [userId.attributes.value] }),
           },
         );
+        console.log('FusionAuth account re-enabled email response:', emailRes);
         if (!emailRes.ok) {
           const errText = await emailRes.text();
           throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
