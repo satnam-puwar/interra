@@ -6,4 +6,5 @@ export * from './pg-role-repo';
 export * from './pg-module-repo';
 export * from './pg-password-repo';
 export * from './pg-invitation-repo';
+export * from './permission-repo';
 /* v8 ignore end */

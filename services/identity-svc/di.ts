@@ -63,6 +63,8 @@ import { StaffService } from '@app/services/staff';
 import { InvitationService } from '@app/services/invitation';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { InvitationNotifier } from '@app/notifications/invitation-notifier';
+import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
+import { PermissionService } from '@app/services/permission';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -169,7 +171,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
-  const roleService = new RoleService(roleRepo);
+  const permissionRepo = new PermissionRepository(db);
+  const permissionService = new PermissionService(permissionRepo);
+  const roleService = new RoleService(roleRepo, permissionService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
