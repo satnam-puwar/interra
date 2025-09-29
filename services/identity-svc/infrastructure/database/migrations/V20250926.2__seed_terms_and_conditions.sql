@@ -12,7 +12,7 @@ INSERT INTO "identity"."terms_and_conditions" (
     'c1d8e5a2-4b7f-4a8c-9e3d-2f5b8a1c6e9d',
     'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f', -- System tenant ID
     '1.0.0',
-    '2025-09-05 00:00:00+00',
+    '2025-09-26 00:00:00+00',
     TRUE,
     FALSE,
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d', -- System admin user ID
@@ -52,7 +52,7 @@ INSERT INTO "identity"."terms_and_conditions_translations" (
     <h2>6. Modifications</h2>
     <p>The company may revise these terms of service at any time without notice. By using this service, you are agreeing to be bound by the then current version of these terms of service.</p>
     
-    <p><em>Last updated: September 5, 2025</em></p>',
+    <p><em>Last updated: September 26, 2025</em></p>',
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d', -- System admin user ID
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'  -- System admin user ID
 ) ON CONFLICT (terms_and_conditions_id, locale) DO NOTHING;
