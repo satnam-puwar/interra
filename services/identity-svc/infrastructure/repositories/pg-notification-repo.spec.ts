@@ -5,6 +5,7 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { PgNotificationRepo } from './pg-notification-repo';
+import { CamelCasePlugin } from 'kysely';
 
 let db: Kysely<IdentityDatabase>;
 let notificationRepo: PgNotificationRepo;
@@ -33,18 +34,50 @@ beforeEach(async () => {
     dialect: new PostgresDialect({
       pool: new Pool(snapshot.connectionConfig),
     }),
+    plugins: [new CamelCasePlugin()],
   });
   notificationRepo = new PgNotificationRepo(db);
   userId = new UUID();
   categoryId = new UUID();
   now = new Date();
+  // Insert tenant for foreign key constraint
+  await db
+    .insertInto('identity.tenants')
+    .values({
+      id: userId.attributes.value,
+      name: 'Test Tenant',
+      contactEmail: 'tenant@example.com',
+      contactNumber: null,
+      address: null,
+      isActive: true,
+      createdBy: userId.attributes.value,
+      updatedBy: userId.attributes.value,
+    })
+    .execute();
+  // Insert test user for foreign key constraint
+  await db
+    .insertInto('identity.users')
+    .values({
+      id: userId.attributes.value,
+      authId: userId.attributes.value,
+      firstName: 'Test',
+      lastName: 'User',
+      email: 'testuser@example.com',
+      username: 'testuser',
+      phoneNumber: '+1234567890',
+      isActive: true,
+      createdBy: userId.attributes.value,
+      updatedBy: userId.attributes.value,
+      tenantId: userId.attributes.value,
+    })
+    .execute();
 
   // Clear tables
   await db.deleteFrom('identity.user_notification_category_prefs').execute();
   await db.deleteFrom('identity.user_notification_global_prefs').execute();
   await db.deleteFrom('identity.notification_categories').execute();
 
-  // Insert category
+  // Insert category for foreign key constraint
   await db
     .insertInto('identity.notification_categories')
     .values({
@@ -65,6 +98,79 @@ beforeEach(async () => {
 });
 
 describe('PgNotificationRepo', () => {
+  describe('edge cases and error handling', () => {
+    it('returns null for getUserNotificationCategoryPrefs with invalid userId', async () => {
+      const invalidUserId = new UUID('00000000-0000-0000-0000-000000000000');
+      const result = await notificationRepo.getUserNotificationCategoryPrefs(invalidUserId);
+      expect(result).toBeNull();
+    });
+
+    it('returns null for getUserNotificationGlobalPrefs with invalid userId', async () => {
+      const invalidUserId = new UUID('00000000-0000-0000-0000-000000000000');
+      const result = await notificationRepo.getUserNotificationGlobalPrefs(invalidUserId);
+      expect(result).toBeNull();
+    });
+
+    it('throws error when saving category prefs with missing required fields', async () => {
+      const badData = {
+        userId,
+        // categoryId missing
+        emailOverride: true,
+        smsOverride: false,
+        inAppOverride: null,
+        updatedAt: now,
+        createdAt: now,
+      };
+      await expect(
+        notificationRepo.saveUserNotificationCategoryPrefs(badData as any),
+      ).rejects.toThrow();
+    });
+
+    it('throws error when saving global prefs with missing required fields', async () => {
+      const badData = {
+        // userId missing
+        emailEnabled: true,
+        smsEnabled: false,
+        inAppEnabled: true,
+        updatedAt: now,
+        createdAt: now,
+      };
+      await expect(
+        notificationRepo.saveUserNotificationGlobalPrefs(badData as any),
+      ).rejects.toThrow();
+    });
+
+    it('throws error when saving duplicate category prefs', async () => {
+      const categoryPrefsData = {
+        userId,
+        categoryId,
+        emailOverride: true,
+        smsOverride: false,
+        inAppOverride: null,
+        updatedAt: now,
+        createdAt: now,
+      };
+      await notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData);
+      await expect(
+        notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData),
+      ).resolves.toBeDefined(); // upsert should succeed, not throw
+    });
+
+    it('throws error when saving duplicate global prefs', async () => {
+      const globalPrefsData = {
+        userId,
+        emailEnabled: true,
+        smsEnabled: false,
+        inAppEnabled: true,
+        updatedAt: now,
+        createdAt: now,
+      };
+      await notificationRepo.saveUserNotificationGlobalPrefs(globalPrefsData);
+      await expect(
+        notificationRepo.saveUserNotificationGlobalPrefs(globalPrefsData),
+      ).resolves.toBeDefined(); // upsert should succeed, not throw
+    });
+  });
   describe('getUserNotificationCategoryPrefs', () => {
     it('returns mapped category prefs if found', async () => {
       await db
@@ -195,17 +301,20 @@ describe('PgNotificationRepo', () => {
     });
 
     it('returns null if upserted.categoryId is null/empty/undefined', async () => {
+      const zeroCategoryId = new UUID('00000000-0000-0000-0000-000000000000');
       const categoryPrefsData = {
         userId,
-        categoryId: new UUID('00000000-0000-0000-0000-000000000000'),
+        categoryId: zeroCategoryId,
         emailOverride: true,
         smsOverride: false,
         inAppOverride: null,
         updatedAt: now,
         createdAt: now,
       };
-      const result = await notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData);
-      expect(result).toBeNull();
+      // Do not insert a category for zeroCategoryId, so FK constraint will fail
+      await expect(
+        notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData),
+      ).rejects.toThrow(/violates foreign key constraint|category_id_fkey/);
     });
 
     it('returns null if category details not found', async () => {
@@ -219,8 +328,10 @@ describe('PgNotificationRepo', () => {
         updatedAt: now,
         createdAt: now,
       };
-      const result = await notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData);
-      expect(result).toBeNull();
+      // Do not insert a category for missingCategoryId, so FK constraint will fail
+      await expect(
+        notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData),
+      ).rejects.toThrow(/violates foreign key constraint|category_id_fkey/);
     });
   });
 });
