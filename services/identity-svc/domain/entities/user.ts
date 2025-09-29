@@ -76,12 +76,12 @@ export class User extends Entity<UserAttributes> {
           `Duplicate group detected: ${group.attributes.name}`,
         );
       }
-      groupIds.add(groupIdStr);
-
       // Check if group is active
       if (!group.attributes.isActive) {
-        throw new BadValueError(`Cannot assign inactive group: ${group.attributes.name}`);
+        continue; // Skip inactive groups
       }
+
+      groupIds.add(groupIdStr);
     }
   }
 
@@ -178,7 +178,7 @@ export class User extends Entity<UserAttributes> {
     }
 
     if (!group.attributes.isActive) {
-      throw new BadValueError(`Cannot assign inactive group: ${group.attributes.name}`);
+      return;
     }
 
     this._groups.push(group);
