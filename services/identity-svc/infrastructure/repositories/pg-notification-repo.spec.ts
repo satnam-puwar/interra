@@ -21,7 +21,7 @@ beforeAll(async () => {
 }, 60000);
 
 afterAll(async () => {
-  if (pgContainer) {
+  if (pgContainer !== null && pgContainer !== undefined) {
     await pgContainer.stop();
   }
 });
