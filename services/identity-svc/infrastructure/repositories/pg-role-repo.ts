@@ -169,16 +169,31 @@ export class PgRoleRepo implements IRoleRepository {
         'identity.roles.createdBy',
         'identity.roles.updatedBy',
       ])
-      .where('identity.tenant_modules.tenantId', '=', query.tenantId)
+      .where('identity.tenant_modules.tenantId', '=', query.tenantId.attributes.value)
       .where('identity.tenant_modules.isActive', '=', true);
-    if (query.isActive !== undefined) {
+    // Default: only active roles unless isActive is explicitly set
+    if (query.isActive === undefined) {
+      dbQuery = dbQuery.where('identity.roles.isActive', '=', true);
+    } else {
       dbQuery = dbQuery.where('identity.roles.isActive', '=', query.isActive);
     }
-    if (query.search !== null && query.search !== undefined) {
-      dbQuery = dbQuery.where('identity.roles.name', 'ilike', `%${query.search}%`);
+    if (typeof query.search === 'string' && query.search.trim().length > 0) {
+      dbQuery = dbQuery.where('identity.roles.name', 'ilike', `%${query.search.trim()}%`);
     }
-    // For total count
-    const total = (await dbQuery.execute()).length;
+    // For total count (performance)
+    const countResult = await this._client
+      .selectFrom('identity.roles')
+      .innerJoin(
+        'identity.tenant_modules',
+        'identity.roles.moduleId',
+        'identity.tenant_modules.moduleId',
+      )
+      .select(({ fn }) => [fn.countAll().as('total')])
+      .where('identity.tenant_modules.tenantId', '=', query.tenantId.attributes.value)
+      .where('identity.tenant_modules.isActive', '=', true)
+      .where('identity.roles.isActive', '=', query.isActive ?? true)
+      .executeTakeFirst();
+    const total = countResult?.total ?? 0;
     // For paginated results
     let pagedQuery = dbQuery;
     if (query.sortBy && allowedSortFields.includes(query.sortBy)) {
@@ -191,7 +206,7 @@ export class PgRoleRepo implements IRoleRepository {
     return {
       roles: roles.map(reconstructRole),
       pagination: {
-        total,
+        total: Number(total),
         page,
         limit,
       },

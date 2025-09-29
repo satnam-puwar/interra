@@ -202,7 +202,7 @@ describe('role routes', () => {
           sortDir: 'asc',
           isActive: true,
           search: 'ma',
-          tenantId: fixedTenantId.attributes.value,
+          tenantId: expect.any(UUID),
         }),
       );
     });

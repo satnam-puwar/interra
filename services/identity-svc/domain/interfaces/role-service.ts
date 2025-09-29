@@ -3,7 +3,7 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
 import type { PermissionAttributes } from './role-repo';
 export interface RoleListQuery {
-  tenantId: string;
+  tenantId: UUID;
   page?: number;
   limit?: number;
   sortBy?: 'name' | 'createdAt' | 'updatedAt' | 'isActive';

@@ -6,7 +6,6 @@ import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
 import type { PermissionAttributes } from '@domain/interfaces/role-repo';
-import type { RoleListApiQuery } from '@domain/interfaces/role-service';
 
 // Define role attribute schema (parallel to group pattern)
 const roleAttributes = Type.Object({
@@ -100,15 +99,22 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const userPayload = getAuthenticatedUser(request);
       const { tenantId } = userPayload;
-      const { page, limit, sortBy, sortDir, isActive, search } = request.query as RoleListApiQuery;
+      const {
+        page = 1,
+        limit = 20,
+        sortBy = 'name',
+        sortDir = 'asc',
+        isActive,
+        search,
+      } = request.query as Static<typeof roleListQuerySchema>;
       const result = await roleService.getRolesPaginated({
-        tenantId: tenantId.attributes.value,
+        tenantId: new UUID(tenantId.attributes.value),
         page,
         limit,
         sortBy,
         sortDir,
-        isActive,
-        search,
+        isActive: isActive ?? true,
+        search: search ?? '',
       });
       return reply.status(200).send({
         roles: result.roles.map(transformRoleToDTO),
