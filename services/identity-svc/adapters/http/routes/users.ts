@@ -927,10 +927,14 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           'Extend the expiration date of an existing user invitation link. This allows the invitation to remain valid for a longer period, enabling users to join the tenant using the updated link.',
         body: Type.Object({
           newExpiresAt: Type.String({ format: 'date' }),
-          invitationIds: Type.Array(Type.String({ format: 'uuid' })),
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            uniqueItems: true,
+            maxItems: 100,
+          }),
         }),
         response: {
-          200: { message: Type.String() },
+          200: Type.Object({ message: Type.String() }),
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
