@@ -1,5 +1,6 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserInvitationRepoQuery, UserInvitationData } from './invitation-repo';
+import type { Principal } from '@intterra/authz';
 
 export type InvitationTargetAudience =
   | 'MY_AGENCY_USERS'
@@ -142,4 +143,5 @@ export interface IInvitationService {
   createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
+  revokeInvitations(invitationIds: UUID[], principal: Principal): Promise<void>;
 }

@@ -19,6 +19,7 @@ import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/er
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { Principal } from '@intterra/authz';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -258,5 +259,14 @@ export class InvitationService implements IInvitationService {
       },
       analytics: result.analytics,
     };
+  }
+
+  async revokeInvitations(invitationIds: UUID[], principal: Principal): Promise<void> {
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.revokeInvitations(invitationIds, principal.userId);
   }
 }

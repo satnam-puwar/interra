@@ -848,4 +848,26 @@ export class PgInvitationRepo implements IInvitationRepository {
       },
     };
   }
+
+  async revokeInvitations(ids: UUID[], revokedBy: UUID): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+
+    await this._client
+      .updateTable('identity.invitations')
+      .set({
+        revokedAt: new Date(),
+        revokedBy: revokedBy.attributes.value,
+        updatedBy: revokedBy.attributes.value,
+      })
+      .where(
+        'id',
+        'in',
+        ids.map(id => id.attributes.value),
+      )
+      .where('isDeleted', '=', false)
+      .where('revokedAt', 'is', null) // Only revoke if not already revoked
+      .execute();
+  }
 }

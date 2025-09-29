@@ -971,6 +971,60 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       });
     },
   );
+
+  // Revoke invitation links by their ids
+  fastify.post<{
+    Body: { invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations/revoke',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Revoke user invitations by their IDs',
+        description:
+          'Revoke one or more user invitations using their unique IDs. Revoked invitations can no longer be used to join.',
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:invite:revoke',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds } = req.body;
+      const { principal } = req;
+
+      await invitationService.revokeInvitations(
+        invitationIds.map(id => new UUID(id)),
+        principal,
+      );
+
+      return reply.status(200).send({ message: 'Invitations revoked successfully' });
+    },
+  );
 };
 
 export default userRoutes;
