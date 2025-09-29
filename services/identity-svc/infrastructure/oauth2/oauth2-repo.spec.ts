@@ -152,10 +152,10 @@ describe('ExternalAuthRepository', () => {
           text: vi.fn().mockResolvedValue('server error'),
         } as unknown as Response);
 
-      await expect(repository.exchangeCodeForTokens('code3')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens('code3')).rejects.toThrow(
-        'Failed to exchange code for tokens',
-      );
+      await expect(repository.exchangeCodeForTokens('code3')).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'Failed to exchange code for tokens',
+      });
     });
 
     it('should throw UnauthorizedError when fetch returns non-ok', async () => {
@@ -829,10 +829,10 @@ describe('ExternalAuthRepository', () => {
           text: vi.fn().mockResolvedValue('bad create'),
         } as unknown as Response);
 
-      await expect(repository.createAuthExternalStaff(payload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalStaff(payload)).rejects.toThrow(
-        'Failed to create or send magic link to user',
-      );
+      await expect(repository.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'Failed to create or send magic link to user',
+      });
     });
 
     it('should throw when email send fails', async () => {
@@ -855,10 +855,10 @@ describe('ExternalAuthRepository', () => {
           text: vi.fn().mockResolvedValue('email error'),
         } as unknown as Response);
 
-      await expect(repository.createAuthExternalStaff(payload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalStaff(payload)).rejects.toThrow(
-        'Failed to create or send magic link to user',
-      );
+      await expect(repository.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'Failed to create or send magic link to user',
+      });
     });
 
     it('should throw when resulting user id is blank', async () => {
@@ -875,19 +875,19 @@ describe('ExternalAuthRepository', () => {
           text: vi.fn(),
         } as unknown as Response);
 
-      await expect(repository.createAuthExternalStaff(payload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalStaff(payload)).rejects.toThrow(
-        'Failed to create or send magic link to user',
-      );
+      await expect(repository.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'Failed to create or send magic link to user',
+      });
     });
 
     it('should throw when API key invalid', async () => {
       mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '  ' });
       const repo = new ExternalAuthRepository();
-      await expect(repo.createAuthExternalStaff(payload)).rejects.toThrow(UnauthorizedError);
-      await expect(repo.createAuthExternalStaff(payload)).rejects.toThrow(
-        'API key is not configured or is invalid',
-      );
+      await expect(repo.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'API key is not configured or is invalid',
+      });
     });
   });
   describe('sendForgotPasswordUrl', () => {
