@@ -71,6 +71,7 @@ import { NotificationService } from '@app/services/notifications';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
+import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -92,6 +93,7 @@ export interface IdentityServiceDIContainer {
   invitationService: IInvitationService;
   notificationService: INotificationService;
   user2FaService: IUser2FaService;
+  staffTenantRepo: PgStaffTenantRepo;
 }
 
 // Create and configure the DI container
@@ -141,6 +143,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const invitationRepo = new PgInvitationRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
   const user2FaRepo = new PgUser2FaRepo(db);
+  const staffTenantRepo = new PgStaffTenantRepo(db);
 
   // Create services
 
@@ -197,6 +200,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     groupRepo,
     externalAuthRepository,
     tenantRepo,
+    staffTenantRepo,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
@@ -259,5 +263,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     invitationService,
     notificationService,
     user2FaService,
+    staffTenantRepo,
   };
 }
