@@ -26,7 +26,13 @@ const policiesRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.get<{
     Params: { type: string };
     Querystring: { lang?: string | null };
-  }>('/:type', async (request, reply) => {
+  }>('/:type', {
+    schema: {
+      description: 'Fetch a specific policy by type and language. If no language is specified or an invalid language is provided, defaults to English.',
+      summary: 'Get policy by type and language',
+      tags: ['Policies'],
+    },
+  }, async (request, reply) => {
     const { type } = request.params;
     const language = getValidLanguage(request.query.lang);
     try {
@@ -42,7 +48,13 @@ const policiesRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   });
 
   // GET /policies - fetch all policies (also add error handling here)
-  fastify.get('/', async (request, reply) => {
+  fastify.get('/', {
+    schema: {
+      description: 'Fetch all available policies across all types and languages',
+      summary: 'Get all policies',
+      tags: ['Policies'],
+    },
+  }, async (request, reply) => {
     try {
       const policies = await policiesService.getAllPolicies();
       return reply.code(200).send(policies);

@@ -115,6 +115,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     '/profile',
     {
       schema: {
+        description: 'Update the authenticated user profile information',
+        summary: 'Update user profile',
+        tags: ['User'],
         body: updateUserProfileBodySchema,
         response: {
           200: userProfileResponseSchema,
@@ -154,6 +157,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     '/profile/email',
     {
       schema: {
+        description: 'Initiate email address change for the authenticated user. A verification email will be sent to the new address.',
+        summary: 'Initiate email change',
+        tags: ['User'],
         body: updateEmailBodySchema,
         response: {
           202: Type.Object({ message: Type.String() }),
@@ -182,6 +188,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     '/profile/email/verify',
     {
       schema: {
+        description: 'Verify email address change using OTP code sent to the new email address',
+        summary: 'Verify email change with OTP',
+        tags: ['User'],
         body: verifyEmailBodySchema,
         response: {
           200: userProfileResponseSchema,
@@ -224,6 +233,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     '/profile/email/verify',
     {
       schema: {
+        description: 'Verify email address change using token from verification email link',
+        summary: 'Verify email change with token',
+        tags: ['User'],
         querystring: Type.Object({ token: Type.String() }),
         response: { 200: userProfileResponseSchema, 400: Type.Object({ message: Type.String() }) },
       },
