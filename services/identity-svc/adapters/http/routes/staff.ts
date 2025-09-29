@@ -106,6 +106,37 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(201).send(transformUserToDTO(user));
     },
   );
+
+  // assign tenants route
+  const assignTenantsBodySchema = Type.Object({
+    tenantIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1 }),
+  });
+
+  fastify.post<{
+    Params: { userId: string };
+    Body: { tenantIds: string[] };
+    Reply: { success: true };
+  }>(
+    '/:userId/tenant',
+    {
+      schema: {
+        params: Type.Object({ userId: Type.String({ format: 'uuid' }) }),
+        body: assignTenantsBodySchema,
+        response: {
+          200: Type.Object({ success: Type.Literal(true) }),
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { userId } = req.params;
+      const { tenantIds } = req.body;
+      const actor = getAuthenticatedUser(req);
+      await staffService.assignTenants(userId, tenantIds, actor.userId.attributes.value);
+      return reply.status(200).send({ success: true });
+    },
+  );
 };
 
 export default staffRoutes;

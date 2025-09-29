@@ -65,6 +65,7 @@ import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { InvitationNotifier } from '@app/notifications/invitation-notifier';
 import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
 import { PermissionService } from '@app/services/permission';
+import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -84,6 +85,7 @@ export interface IdentityServiceDIContainer {
   passwordPolicy: IPasswordPolicyService;
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
+  staffTenantRepo: PgStaffTenantRepo;
 }
 
 // Create and configure the DI container
@@ -131,6 +133,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
+  const staffTenantRepo = new PgStaffTenantRepo(db);
 
   // Create services
 
@@ -176,7 +179,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleService = new RoleService(roleRepo, permissionService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
-  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const staffService = new StaffService(
+    userRepo,
+    roleRepo,
+    groupRepo,
+    externalAuthRepository,
+    staffTenantRepo,
+  );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
@@ -229,6 +238,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     staffService,
     passwordPolicy: passwordPolicyService,
     termsAndConditionsService,
-    invitationService,
+  invitationService,
+  staffTenantRepo,
   };
 }

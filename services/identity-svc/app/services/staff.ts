@@ -10,6 +10,7 @@ import type { CreateStaffPayload } from '@domain/interfaces/staff-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
+import type { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 
 export class StaffService implements IStaffService {
   constructor(
@@ -17,6 +18,7 @@ export class StaffService implements IStaffService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+    private readonly staffTenantRepo: PgStaffTenantRepo,
   ) {}
 
   async createStaff(payload: CreateStaffPayload): Promise<User> {
@@ -104,5 +106,30 @@ export class StaffService implements IStaffService {
     const savedUser = await this.userRepo.save(user);
 
     return savedUser;
+  }
+
+  async assignTenants(userId: string, tenantIds: string[], actorId: string): Promise<void> {
+    // Basic validation
+    if (tenantIds.length === 0) return;
+
+    // Ensure user exists
+    const user = await this.userRepo.getById(new UUID(userId));
+    if (!user) {
+      throw new NotFoundError(`User ${userId} not found`);
+    }
+
+    // Filter out the primary tenantId (already on user record) if included to avoid duplication
+    const filteredTenantIds = tenantIds.filter(
+      t => t !== user.attributes.tenantId.attributes.value,
+    );
+    if (filteredTenantIds.length === 0) return;
+
+    const uniqueIds = Array.from(new Set(filteredTenantIds));
+
+    await this.staffTenantRepo.assignTenants(
+      new UUID(userId),
+      uniqueIds.map(id => new UUID(id)),
+      new UUID(actorId),
+    );
   }
 }

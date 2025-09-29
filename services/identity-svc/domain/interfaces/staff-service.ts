@@ -97,4 +97,5 @@ export type UpdateStaffPayload = Partial<
 
 export interface IStaffService {
   createStaff(payload: CreateStaffPayload): Promise<User>;
+  assignTenants(userId: string, tenantIds: string[], actorId: string): Promise<void>;
 }
