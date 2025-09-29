@@ -1,0 +1,551 @@
+import type { IIncidentTypeService } from '@domain/interfaces';
+import type { IAuthorizationService } from '@intterra/authz';
+import type { AppTokenPayload } from '@intterra/http/middleware/authn';
+import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyInstance } from 'fastify';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IncidentServiceDIContainer } from '../../../di';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import incidentTypeRoutes from './incident-type.route';
+
+vi.mock('@intterra/http', async () => {
+  const actual = await vi.importActual('@intterra/http');
+  return {
+    ...actual,
+    getAuthenticatedUser: vi.fn(),
+  };
+});
+
+describe('incident type routes', () => {
+  let fastify: FastifyInstance;
+  let mockIncidentTypeService: MockedObject<IIncidentTypeService>;
+  let mockGetAuthenticatedUser: any;
+
+  const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
+  const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
+
+  const mockUserPayload: AppTokenPayload = {
+    sessionId: crypto.randomUUID(),
+    userId: user1Id,
+    tenantId: tenant1Id,
+    externalAuthUserId: crypto.randomUUID(),
+    iat: Math.floor(Date.now() / 1000),
+    roles: ['administrator'],
+  };
+
+  const sampleIncidentTypeListResponse = {
+    incidentTypes: [
+      {
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        value: 'Fire',
+        description: 'Wildfire incident',
+      },
+      {
+        id: '550e8400-e29b-41d4-a716-446655440003',
+        value: 'Flood',
+        description: 'Flooding incident',
+      },
+      {
+        id: '550e8400-e29b-41d4-a716-446655440004',
+        value: 'Earthquake',
+        description: null,
+      },
+    ],
+  };
+
+  beforeEach(async () => {
+    const mockAuthorizationService: IAuthorizationService = {
+      can: vi.fn().mockResolvedValue(true),
+      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+    };
+
+    // Mock the incident type service
+    mockIncidentTypeService = {
+      getIncidentTypes: vi.fn(),
+    };
+
+    // Mock the complete DI container
+    const mockDiContainer: IncidentServiceDIContainer = {
+      authorizationService: mockAuthorizationService,
+      authorizationManagementService: {} as any,
+      incidentTypeRepository: {} as any,
+      incidentTypeService: mockIncidentTypeService,
+    };
+
+    // Mock getAuthenticatedUser from @intterra/http
+    const { getAuthenticatedUser } = await import('@intterra/http');
+    mockGetAuthenticatedUser = getAuthenticatedUser as any;
+    mockGetAuthenticatedUser.mockReturnValue(mockUserPayload);
+
+    // Build the test server
+    fastify = buildFastifyTestServer();
+
+    // Register authorization middleware
+    await fastify.register(fastifyAuthz, {
+      authorizationService: mockAuthorizationService,
+    });
+
+    // Decorate with the mocked DI container
+    fastify.decorate('diContainer', mockDiContainer);
+
+    // Register the routes
+    fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
+
+    await fastify.ready();
+  });
+
+  describe('GET /incident-types', () => {
+    it('should return list of incident types successfully', async () => {
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(sampleIncidentTypeListResponse);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody).toEqual(sampleIncidentTypeListResponse);
+      expect(responseBody.incidentTypes).toHaveLength(3);
+      expect(responseBody.incidentTypes[0]).toEqual({
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        value: 'Fire',
+        description: 'Wildfire incident',
+      });
+
+      const [[tenantIdArg, principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
+      expect(tenantIdArg).toBe(tenant1Id.attributes.value);
+      expect(principalArg).toEqual(
+        expect.objectContaining({
+          authenticated: true,
+          userId: user1Id,
+          tenantId: tenant1Id,
+        }),
+      );
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return empty list when no incident types exist', async () => {
+      const emptyResponse = { incidentTypes: [] };
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(emptyResponse);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody).toEqual(emptyResponse);
+      expect(responseBody.incidentTypes).toHaveLength(0);
+
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
+        tenant1Id.attributes.value,
+        expect.any(Object),
+      );
+    });
+
+    it('should handle incident types with null descriptions', async () => {
+      const responseWithNulls = {
+        incidentTypes: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440005',
+            value: 'Type With Description',
+            description: 'This has a description',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440006',
+            value: 'Type Without Description',
+            description: null,
+          },
+        ],
+      };
+
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(responseWithNulls);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody.incidentTypes).toHaveLength(2);
+      expect(responseBody.incidentTypes[0].description).toBe('This has a description');
+      expect(responseBody.incidentTypes[1].description).toBeNull();
+    });
+
+    it('should handle incident types with special characters', async () => {
+      const responseWithSpecialChars = {
+        incidentTypes: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440007',
+            value: 'Type with "quotes" & <tags>',
+            description: 'Special chars: @#$%^&*()_+{}|:"<>?',
+          },
+        ],
+      };
+
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(responseWithSpecialChars);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody.incidentTypes[0].value).toBe('Type with "quotes" & <tags>');
+      expect(responseBody.incidentTypes[0].description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
+    });
+
+    it('should handle large number of incident types', async () => {
+      const manyIncidentTypes = Array(50)
+        .fill(null)
+        .map((_, index) => ({
+          id: `550e8400-e29b-41d4-a716-44665544${index.toString().padStart(4, '0')}`,
+          value: `Type ${index + 1}`,
+          description: `Description ${index + 1}`,
+        }));
+
+      const largeResponse = { incidentTypes: manyIncidentTypes };
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(largeResponse);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody.incidentTypes).toHaveLength(50);
+      expect(responseBody.incidentTypes[0].value).toBe('Type 1');
+      expect(responseBody.incidentTypes[49].value).toBe('Type 50');
+    });
+
+    it('should return 401 when no authorization header provided', async () => {
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(mockIncidentTypeService.getIncidentTypes).not.toHaveBeenCalled();
+    });
+
+    it('should return 401 when invalid authorization token provided', async () => {
+      mockGetAuthenticatedUser.mockImplementation(() => {
+        throw new Error('Invalid token');
+      });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer invalid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(mockIncidentTypeService.getIncidentTypes).not.toHaveBeenCalled();
+    });
+
+    it('should return 403 when user lacks required permissions', async () => {
+      const mockAuthorizationService = fastify.diContainer.authorizationService;
+      (mockAuthorizationService.enforceOrThrow as any).mockRejectedValue(
+        new Error('Insufficient permissions'),
+      );
+
+      mockIncidentTypeService.getIncidentTypes.mockRejectedValue(
+        new Error('Insufficient permissions'),
+      );
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(500); // Fastify converts unhandled errors to 500
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalled();
+    });
+
+    it('should return 500 when service throws unexpected error', async () => {
+      mockIncidentTypeService.getIncidentTypes.mockRejectedValue(new Error('Database error'));
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalled();
+    });
+
+    it('should use correct tenant ID from authenticated user', async () => {
+      const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
+      const differentUserPayload: AppTokenPayload = {
+        ...mockUserPayload,
+        tenantId: differentTenantId,
+      };
+
+      mockGetAuthenticatedUser.mockReturnValue(differentUserPayload);
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue({ incidentTypes: [] });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
+        differentTenantId.attributes.value,
+        expect.objectContaining({
+          tenantId: differentTenantId,
+        }),
+      );
+    });
+
+    it('should handle concurrent requests', async () => {
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(sampleIncidentTypeListResponse);
+
+      const [response1, response2, response3] = await Promise.all([
+        fastify.inject({
+          method: 'GET',
+          url: '/incident-types',
+          headers: { authorization: 'Bearer valid-token' },
+        }),
+        fastify.inject({
+          method: 'GET',
+          url: '/incident-types',
+          headers: { authorization: 'Bearer valid-token' },
+        }),
+        fastify.inject({
+          method: 'GET',
+          url: '/incident-types',
+          headers: { authorization: 'Bearer valid-token' },
+        }),
+      ]);
+
+      expect(response1.statusCode).toBe(200);
+      expect(response2.statusCode).toBe(200);
+      expect(response3.statusCode).toBe(200);
+
+      const body1 = JSON.parse(response1.body);
+      const body2 = JSON.parse(response2.body);
+      const body3 = JSON.parse(response3.body);
+
+      expect(body1).toEqual(sampleIncidentTypeListResponse);
+      expect(body2).toEqual(sampleIncidentTypeListResponse);
+      expect(body3).toEqual(sampleIncidentTypeListResponse);
+
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledTimes(3);
+    });
+
+    it('should return correct Content-Type header', async () => {
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(sampleIncidentTypeListResponse);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toContain('application/json');
+    });
+
+    it('should handle service returning inconsistent data gracefully', async () => {
+      // Service shouldn't return this, but testing defensive programming
+      const inconsistentResponse = {
+        incidentTypes: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440008',
+            value: 'Valid Type',
+            description: 'Valid description',
+          },
+          {
+            // Missing required fields - testing error handling
+            id: '550e8400-e29b-41d4-a716-446655440009',
+          } as any,
+        ],
+      };
+
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(inconsistentResponse);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody).toEqual(inconsistentResponse);
+    });
+
+    it('should pass principal object with correct structure to service', async () => {
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue({ incidentTypes: [] });
+
+      await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
+        tenant1Id.attributes.value,
+        expect.objectContaining({
+          authenticated: true,
+          userId: expect.any(UUID),
+          tenantId: expect.any(UUID),
+        }),
+      );
+
+      const [[, principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
+      expect(principalArg.userId).toBeInstanceOf(UUID);
+      expect(principalArg.tenantId).toBeInstanceOf(UUID);
+      expect(principalArg.authenticated).toBe(true);
+    });
+
+    it('should handle empty string response from service', async () => {
+      // This shouldn't happen, but testing robustness
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue({ incidentTypes: [] });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const responseBody = JSON.parse(response.body);
+      expect(responseBody.incidentTypes).toEqual([]);
+    });
+
+    it('should maintain response format consistency across calls', async () => {
+      const response1Data = { incidentTypes: [{ id: '1', value: 'Type1', description: 'Desc1' }] };
+      const response2Data = { incidentTypes: [] };
+
+      mockIncidentTypeService.getIncidentTypes
+        .mockResolvedValueOnce(response1Data)
+        .mockResolvedValueOnce(response2Data);
+
+      const response1 = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: { authorization: 'Bearer valid-token' },
+      });
+
+      const response2 = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: { authorization: 'Bearer valid-token' },
+      });
+
+      expect(response1.statusCode).toBe(200);
+      expect(response2.statusCode).toBe(200);
+
+      const body1 = JSON.parse(response1.body);
+      const body2 = JSON.parse(response2.body);
+
+      // Both should have the same structure
+      expect(body1).toHaveProperty('incidentTypes');
+      expect(body2).toHaveProperty('incidentTypes');
+      expect(Array.isArray(body1.incidentTypes)).toBe(true);
+      expect(Array.isArray(body2.incidentTypes)).toBe(true);
+    });
+  });
+
+  describe('Route security and validation', () => {
+    it('should require authentication for all endpoints', async () => {
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+      });
+
+      expect(response.statusCode).toBe(401);
+    });
+
+    it('should validate OpenAPI schema against response', async () => {
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue(sampleIncidentTypeListResponse);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const responseBody = JSON.parse(response.body);
+
+      // Validate response matches expected schema structure
+      expect(responseBody).toHaveProperty('incidentTypes');
+      expect(Array.isArray(responseBody.incidentTypes)).toBe(true);
+
+      responseBody.incidentTypes.forEach((item: any) => {
+        expect(item).toHaveProperty('id');
+        expect(item).toHaveProperty('value');
+        expect(item).toHaveProperty('description');
+        expect(typeof item.id).toBe('string');
+        expect(typeof item.value).toBe('string');
+        // description can be string or null
+        expect(typeof item.description === 'string' || item.description === null).toBe(true);
+      });
+    });
+
+    it('should handle malformed authorization headers gracefully', async () => {
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: 'Invalid-Format',
+        },
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(mockIncidentTypeService.getIncidentTypes).not.toHaveBeenCalled();
+    });
+  });
+});

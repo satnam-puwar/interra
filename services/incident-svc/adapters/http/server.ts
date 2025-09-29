@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createIncidentServiceContainer } from '../../di';
 import healthRoutes from './routes/health.route';
+import incidentTypeRoutes from './routes/incident-type.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -96,6 +97,7 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // register application routes
   fastify.register(healthRoutes, { prefix: '/health' });
+  fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
   // Ensure the server is fully ready before returning
   await fastify.ready();
 

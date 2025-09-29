@@ -2,6 +2,9 @@
 // Import necessary types and services
 
 import type { IncidentDatabase } from '@infrastructure/database/database';
+import { PgIncidentTypeRepo } from '@infrastructure/repositories';
+import { IncidentTypeService } from '@app/services';
+import type { IIncidentTypeRepository, IIncidentTypeService } from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import {
@@ -21,6 +24,8 @@ import type { IAuthorizationManagementService, IAuthorizationService } from '@in
 export interface IncidentServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
+  incidentTypeRepository: IIncidentTypeRepository;
+  incidentTypeService: IIncidentTypeService;
 }
 
 // Create and configure the DI container
@@ -61,6 +66,9 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     throw error;
   }
 
+  // Create repositories
+  const incidentTypeRepository = new PgIncidentTypeRepo(db);
+
   // Create services
 
   const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
@@ -89,8 +97,13 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
+  // Initialize application services
+  const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
+
   return {
     authorizationService,
     authorizationManagementService,
+    incidentTypeRepository,
+    incidentTypeService,
   };
 }
