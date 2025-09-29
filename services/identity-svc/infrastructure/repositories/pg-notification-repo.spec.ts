@@ -18,10 +18,12 @@ let pgContainer: any;
 beforeAll(async () => {
   snapshot = await setupDatabaseSnapshot();
   ({ pgContainer } = snapshot);
-});
+}, 60000);
 
 afterAll(async () => {
-  await pgContainer.stop();
+  if (pgContainer) {
+    await pgContainer.stop();
+  }
 });
 
 afterEach(async () => {
@@ -140,7 +142,7 @@ describe('PgNotificationRepo', () => {
       ).rejects.toThrow();
     });
 
-    it('throws error when saving duplicate category prefs', async () => {
+    it('allows idempotent upsert when saving duplicate category prefs', async () => {
       const categoryPrefsData = {
         userId,
         categoryId,
