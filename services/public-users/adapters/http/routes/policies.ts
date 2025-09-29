@@ -26,43 +26,52 @@ const policiesRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.get<{
     Params: { type: string };
     Querystring: { lang?: string | null };
-  }>('/:type', {
-    schema: {
-      description: 'Fetch a specific policy by type and language. If no language is specified or an invalid language is provided, defaults to English.',
-      summary: 'Get policy by type and language',
-      tags: ['Policies'],
+  }>(
+    '/:type',
+    {
+      schema: {
+        description:
+          'Fetch a specific policy by type and language. If no language is specified or an invalid language is provided, defaults to English.',
+        summary: 'Get policy by type and language',
+        tags: ['Policies'],
+      },
     },
-  }, async (request, reply) => {
-    const { type } = request.params;
-    const language = getValidLanguage(request.query.lang);
-    try {
-      const policy = await policiesService.getLatestPolicy(type, language);
-      if (!policy) {
-        return reply.code(404).send({ message: 'Policy not found' });
+    async (request, reply) => {
+      const { type } = request.params;
+      const language = getValidLanguage(request.query.lang);
+      try {
+        const policy = await policiesService.getLatestPolicy(type, language);
+        if (!policy) {
+          return reply.code(404).send({ message: 'Policy not found' });
+        }
+        return reply.code(200).send(policy);
+      } catch (error) {
+        request.log.error(error, 'Error fetching policy');
+        return reply.code(500).send({ message: 'Internal server error' });
       }
-      return reply.code(200).send(policy);
-    } catch (error) {
-      request.log.error(error, 'Error fetching policy');
-      return reply.code(500).send({ message: 'Internal server error' });
-    }
-  });
+    },
+  );
 
   // GET /policies - fetch all policies (also add error handling here)
-  fastify.get('/', {
-    schema: {
-      description: 'Fetch all available policies across all types and languages',
-      summary: 'Get all policies',
-      tags: ['Policies'],
+  fastify.get(
+    '/',
+    {
+      schema: {
+        description: 'Fetch all available policies across all types and languages',
+        summary: 'Get all policies',
+        tags: ['Policies'],
+      },
     },
-  }, async (request, reply) => {
-    try {
-      const policies = await policiesService.getAllPolicies();
-      return reply.code(200).send(policies);
-    } catch (error) {
-      request.log.error(error, 'Error fetching all policies');
-      return reply.code(500).send({ message: 'Internal server error' });
-    }
-  });
+    async (request, reply) => {
+      try {
+        const policies = await policiesService.getAllPolicies();
+        return reply.code(200).send(policies);
+      } catch (error) {
+        request.log.error(error, 'Error fetching all policies');
+        return reply.code(500).send({ message: 'Internal server error' });
+      }
+    },
+  );
 };
 
 export default policiesRoutes;

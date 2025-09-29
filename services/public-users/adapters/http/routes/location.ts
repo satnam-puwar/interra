@@ -44,7 +44,8 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, 
     '/locations',
     {
       schema: {
-        description: 'Create a new location for the authenticated user with address, coordinates, and radius information',
+        description:
+          'Create a new location for the authenticated user with address, coordinates, and radius information',
         summary: 'Create location',
         tags: ['Locations'],
         body: createLocationSchema,

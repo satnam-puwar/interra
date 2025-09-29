@@ -35,7 +35,8 @@ const externalAuthRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _op
     '/signup/external',
     {
       schema: {
-        description: 'Register or authenticate a user using external OAuth providers (Google, Apple). Returns access tokens and redirect URL.',
+        description:
+          'Register or authenticate a user using external OAuth providers (Google, Apple). Returns access tokens and redirect URL.',
         summary: 'External provider authentication',
         tags: ['Authentication'],
         body: externalSignupRequestSchema,

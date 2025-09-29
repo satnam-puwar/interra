@@ -157,7 +157,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done
     '/profile/email',
     {
       schema: {
-        description: 'Initiate email address change for the authenticated user. A verification email will be sent to the new address.',
+        description:
+          'Initiate email address change for the authenticated user. A verification email will be sent to the new address.',
         summary: 'Initiate email change',
         tags: ['User'],
         body: updateEmailBodySchema,
