@@ -159,6 +159,7 @@ describe('ExternalAuthRepository', () => {
     });
 
     it('should throw UnauthorizedError when fetch returns non-ok', async () => {
+      mockFetch.mockClear();
       mockFetch.mockResolvedValueOnce({ ok: false, status: 400 } as unknown as Response);
 
       await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow(UnauthorizedError);
