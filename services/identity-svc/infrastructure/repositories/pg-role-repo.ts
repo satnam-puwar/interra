@@ -180,20 +180,10 @@ export class PgRoleRepo implements IRoleRepository {
     if (typeof query.search === 'string' && query.search.trim().length > 0) {
       dbQuery = dbQuery.where('identity.roles.name', 'ilike', `%${query.search.trim()}%`);
     }
-    // For total count (performance)
-    const countResult = await this._client
-      .selectFrom('identity.roles')
-      .innerJoin(
-        'identity.tenant_modules',
-        'identity.roles.moduleId',
-        'identity.tenant_modules.moduleId',
-      )
-      .select(({ fn }) => [fn.countAll().as('total')])
-      .where('identity.tenant_modules.tenantId', '=', query.tenantId.attributes.value)
-      .where('identity.tenant_modules.isActive', '=', true)
-      .where('identity.roles.isActive', '=', query.isActive ?? true)
-      .executeTakeFirst();
-    const total = countResult?.total ?? 0;
+    // Clone dbQuery for count, but select COUNT(*)
+    const countQuery = dbQuery.clearSelect().select(({ fn }) => [fn.countAll().as('total')]);
+    const countResult = await countQuery.executeTakeFirst();
+    const total = countResult?.total !== undefined ? Number(countResult.total) : 0;
     // For paginated results
     let pagedQuery = dbQuery;
     if (query.sortBy && allowedSortFields.includes(query.sortBy)) {
@@ -206,7 +196,7 @@ export class PgRoleRepo implements IRoleRepository {
     return {
       roles: roles.map(reconstructRole),
       pagination: {
-        total: Number(total),
+        total,
         page,
         limit,
       },
