@@ -4,5 +4,5 @@ export interface PublicIncidentMetadataTable extends EntityTable {
   tenantId: string;
   incidentId: string;
   description: string | null;
-  hyperlinks: unknown[] | null;
+  hyperlinks: unknown[] | null; // JSONB array
 }

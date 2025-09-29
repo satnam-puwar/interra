@@ -6,5 +6,5 @@ export interface CountiesTable {
   fipsCounty: string;
   fipsCode: string;
   name: string;
-  geom: string;
+  geom: unknown | null; // PostGIS geometry
 }

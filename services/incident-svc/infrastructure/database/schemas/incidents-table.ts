@@ -16,9 +16,9 @@ export interface IncidentsTable extends EntityTable {
   incidentCommandTeam: string | null;
   adminUnits: string[] | null;
   locationDescription: string | null;
-  geom: string | null;
+  geom: unknown | null; // PostGIS geometry
   isPublic: Generated<boolean>;
   hasAttachments: Generated<boolean>;
   parentIncidentId: string | null;
-  hyperlinks: unknown[] | null;
+  hyperlinks: unknown[] | null; // JSONB array
 }

@@ -4,5 +4,5 @@ export interface StatesTable {
   id: Generated<string>;
   fipsState: string;
   name: string;
-  geom: string;
+  geom: unknown; // PostGIS geometry
 }

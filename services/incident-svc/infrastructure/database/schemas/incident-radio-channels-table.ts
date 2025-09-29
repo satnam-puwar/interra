@@ -1,7 +1,6 @@
 import type { Generated } from 'kysely';
-import type { MappingTable } from './base-mapping-table';
 
-export interface IncidentRadioChannelsTable extends MappingTable {
+export interface IncidentRadioChannelsTable {
   id: Generated<string>;
   tenantId: string;
   incidentId: string;
@@ -9,4 +8,8 @@ export interface IncidentRadioChannelsTable extends MappingTable {
   active: Generated<boolean>;
   deleted: Generated<boolean>;
   isPublic: Generated<boolean>;
+  createdAt: Generated<Date>;
+  createdBy: string;
+  updatedAt: Generated<Date>;
+  updatedBy: string;
 }
