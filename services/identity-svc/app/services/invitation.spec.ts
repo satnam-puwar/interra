@@ -12,6 +12,7 @@ import {
   NotFoundError,
   ConfigurationError,
   UniqueConstraintViolationError,
+  BadValueError,
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
@@ -1126,7 +1127,12 @@ describe('InvitationService', () => {
   });
 
   describe('extendInvitationExpiration', () => {
-    const principal = { sub: 'user-123', tenantId: 't-1', roles: [], permissions: [] } as any;
+    const principal = {
+      sub: 'user-123',
+      tenantId: new UUID().attributes.value,
+      roles: [],
+      permissions: [],
+    } as any;
 
     it('extends expiration for multiple invitations when date is in future and ids are valid', async () => {
       const nowPlusDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -1136,9 +1142,10 @@ describe('InvitationService', () => {
       ];
 
       // validateIds relies on repo returning non-null for each id
+      const existingSoonerExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour from now
       (mockInvitationRepo.getInvitationById as any)
-        .mockResolvedValueOnce(createMockInvitationData())
-        .mockResolvedValueOnce(createMockInvitationData());
+        .mockResolvedValueOnce({ ...createMockInvitationData(), expiresAt: existingSoonerExpiry })
+        .mockResolvedValueOnce({ ...createMockInvitationData(), expiresAt: existingSoonerExpiry });
 
       await invitationService.extendInvitationExpiration(nowPlusDay as any, ids, principal);
 
@@ -1150,13 +1157,32 @@ describe('InvitationService', () => {
       );
     });
 
-    it('throws ConfigurationError if new expiration is not in the future', async () => {
+    it('throws BadValueError if new expiration is not in the future', async () => {
       const nowOrPast = new Date(Date.now() - 1000);
       const ids = [new UUID('c75c868e-8209-4bce-8f1b-f09ee3f48b96')];
 
       await expect(
         invitationService.extendInvitationExpiration(nowOrPast as any, ids, principal),
-      ).rejects.toThrow(ConfigurationError);
+      ).rejects.toThrow(BadValueError);
+
+      expect(mockInvitationRepo.extendInvitationExpiration).not.toHaveBeenCalled();
+    });
+
+    it('throws BadValueError if attempting to shorten existing expiration', async () => {
+      const ids = [
+        new UUID('4b777390-9e64-4180-bf17-e144561be965'),
+        new UUID('c75c868e-8209-4bce-8f1b-f09ee3f48b96'),
+      ];
+      const existingFuture = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const shorterNew = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+
+      (mockInvitationRepo.getInvitationById as any)
+        .mockResolvedValueOnce({ ...createMockInvitationData(), expiresAt: existingFuture })
+        .mockResolvedValueOnce({ ...createMockInvitationData(), expiresAt: existingFuture });
+
+      await expect(
+        invitationService.extendInvitationExpiration(shorterNew as any, ids, principal),
+      ).rejects.toThrow(BadValueError);
 
       expect(mockInvitationRepo.extendInvitationExpiration).not.toHaveBeenCalled();
     });
