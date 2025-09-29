@@ -191,6 +191,8 @@ export class PgRoleRepo implements IRoleRepository {
         `identity.roles.${query.sortBy}`,
         query.sortDir === 'desc' ? 'desc' : 'asc',
       );
+    } else {
+      pagedQuery = pagedQuery.orderBy('identity.roles.name', 'asc');
     }
     const roles = await pagedQuery.offset(offset).limit(limit).execute();
     return {
