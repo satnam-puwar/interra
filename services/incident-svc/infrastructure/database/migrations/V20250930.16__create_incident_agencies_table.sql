@@ -18,7 +18,9 @@ CREATE INDEX idx_incident_agencies_updated_by ON "core"."incident_agencies" (upd
 CREATE INDEX idx_incident_agencies_created_at ON "core"."incident_agencies" (created_at);
 CREATE INDEX idx_incident_agencies_updated_at ON "core"."incident_agencies" (updated_at);
 CREATE INDEX idx_incident_agencies_deleted_at ON "core"."incident_agencies" (deleted_at);
-CREATE UNIQUE INDEX idx_incident_agencies_incident_agency ON "core"."incident_agencies" (incident_id, agency_id);
+CREATE UNIQUE INDEX idx_incident_agencies_incident_agency
+    ON "core"."incident_agencies" (incident_id, agency_id)
+    WHERE deleted_at IS NULL;
 
 CREATE OR REPLACE FUNCTION "core".trigger_incident_agencies_updated_at()
 RETURNS TRIGGER AS $$

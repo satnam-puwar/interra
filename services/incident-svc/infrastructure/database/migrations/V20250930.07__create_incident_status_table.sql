@@ -18,6 +18,8 @@ CREATE INDEX idx_incident_status_updated_by ON "core"."incident_status" (updated
 CREATE INDEX idx_incident_status_created_at ON "core"."incident_status" (created_at);
 CREATE INDEX idx_incident_status_updated_at ON "core"."incident_status" (updated_at);
 CREATE INDEX idx_incident_status_deleted_at ON "core"."incident_status" (deleted_at);
+CREATE UNIQUE INDEX incident_status_tenant_value_uindex
+    ON "core"."incident_status" (tenant_id, value);
 
 CREATE OR REPLACE FUNCTION "core".trigger_incident_status_updated_at()
 RETURNS TRIGGER AS $$

@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS "core"."incident_perimeters" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id UUID NOT NULL,
-    incident_id UUID REFERENCES "core"."incidents"(id),
+    incident_id UUID REFERENCES "core"."incidents"(id) ON DELETE CASCADE,
     active BOOLEAN DEFAULT TRUE,
     affected_area DOUBLE PRECISION,
     affected_area_unit_of_measure TEXT,

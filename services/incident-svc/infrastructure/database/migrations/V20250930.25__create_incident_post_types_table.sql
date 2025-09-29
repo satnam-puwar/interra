@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS "public_app"."incident_post_types" (
     tenant_id UUID NOT NULL,
     value TEXT NOT NULL,
     description TEXT,
-    active BOOLEAN DEFAULT TRUE,
+    active BOOLEAN DEFAULT TRUE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_by UUID NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
