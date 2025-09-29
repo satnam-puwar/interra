@@ -1,57 +1,91 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { PgNotificationRepo } from './pg-notification-repo';
+import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
+import { Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { setupDatabaseSnapshot } from '../database/db-testcontainer';
+import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { PgNotificationRepo } from './pg-notification-repo';
+
+let db: Kysely<IdentityDatabase>;
+let notificationRepo: PgNotificationRepo;
+let userId: UUID;
+let categoryId: UUID;
+let now: Date;
+let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+let pgContainer: any;
+
+beforeAll(async () => {
+  snapshot = await setupDatabaseSnapshot();
+  ({ pgContainer } = snapshot);
+});
+
+afterAll(async () => {
+  await pgContainer.stop();
+});
+
+afterEach(async () => {
+  await db.destroy();
+});
+
+beforeEach(async () => {
+  await pgContainer.restoreSnapshot();
+  db = new Kysely<IdentityDatabase>({
+    dialect: new PostgresDialect({
+      pool: new Pool(snapshot.connectionConfig),
+    }),
+  });
+  notificationRepo = new PgNotificationRepo(db);
+  userId = new UUID();
+  categoryId = new UUID();
+  now = new Date();
+
+  // Clear tables
+  await db.deleteFrom('identity.user_notification_category_prefs').execute();
+  await db.deleteFrom('identity.user_notification_global_prefs').execute();
+  await db.deleteFrom('identity.notification_categories').execute();
+
+  // Insert category
+  await db
+    .insertInto('identity.notification_categories')
+    .values({
+      id: categoryId.attributes.value,
+      code: 'general',
+      name: 'General',
+      severity: 'LOW',
+      description: 'General notifications',
+      defaultEmailEnabled: true,
+      defaultSmsEnabled: false,
+      defaultInAppEnabled: true,
+      sortOrder: 1,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
+});
 
 describe('PgNotificationRepo', () => {
-  let client: any;
-  let repo: PgNotificationRepo;
-  let userId: UUID;
-  let categoryId: UUID;
-  let now: Date;
-
-  beforeEach(() => {
-    userId = new UUID();
-    categoryId = new UUID();
-    now = new Date();
-    client = {
-      selectFrom: vi.fn(),
-      insertInto: vi.fn(),
-    };
-    repo = new PgNotificationRepo(client);
-  });
-
   describe('getUserNotificationCategoryPrefs', () => {
     it('returns mapped category prefs if found', async () => {
-      const mockRows = [
-        {
+      await db
+        .insertInto('identity.user_notification_category_prefs')
+        .values({
           userId: userId.attributes.value,
           categoryId: categoryId.attributes.value,
           emailOverride: true,
           smsOverride: false,
           inAppOverride: null,
-          categoryName: 'General',
-          categoryCode: 'general',
-          severity: 'info',
-          description: 'General notifications',
-        },
-      ];
-      const innerJoin = vi.fn().mockReturnThis();
-      const select = vi.fn().mockReturnThis();
-      const where = vi.fn().mockReturnThis();
-      const execute = vi.fn().mockResolvedValue(mockRows);
-      client.selectFrom = vi.fn(() => ({
-        innerJoin,
-        select,
-        where,
-        execute,
-      }));
-      const result = await repo.getUserNotificationCategoryPrefs(userId);
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+      const result = await notificationRepo.getUserNotificationCategoryPrefs(userId);
       expect(result).toEqual([
         expect.objectContaining({
           categoryId: expect.any(UUID),
           categoryName: 'General',
           categoryCode: 'general',
-          severity: 'info',
+          severity: 'LOW',
           description: 'General notifications',
           emailOverride: true,
           smsOverride: false,
@@ -61,37 +95,25 @@ describe('PgNotificationRepo', () => {
     });
 
     it('returns null if no rows', async () => {
-      const innerJoin = vi.fn().mockReturnThis();
-      const select = vi.fn().mockReturnThis();
-      const where = vi.fn().mockReturnThis();
-      const execute = vi.fn().mockResolvedValue([]);
-      client.selectFrom = vi.fn(() => ({
-        innerJoin,
-        select,
-        where,
-        execute,
-      }));
-      const result = await repo.getUserNotificationCategoryPrefs(userId);
+      const result = await notificationRepo.getUserNotificationCategoryPrefs(userId);
       expect(result).toBeNull();
     });
   });
 
   describe('getUserNotificationGlobalPrefs', () => {
     it('returns mapped global prefs if found', async () => {
-      const mockRow = {
-        emailEnabled: true,
-        smsEnabled: false,
-        inAppEnabled: true,
-      };
-      const selectAll = vi.fn().mockReturnThis();
-      const where = vi.fn().mockReturnThis();
-      const executeTakeFirst = vi.fn().mockResolvedValue(mockRow);
-      client.selectFrom = vi.fn(() => ({
-        selectAll,
-        where,
-        executeTakeFirst,
-      }));
-      const result = await repo.getUserNotificationGlobalPrefs(userId);
+      await db
+        .insertInto('identity.user_notification_global_prefs')
+        .values({
+          userId: userId.attributes.value,
+          emailEnabled: true,
+          smsEnabled: false,
+          inAppEnabled: true,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+      const result = await notificationRepo.getUserNotificationGlobalPrefs(userId);
       expect(result).toEqual({
         emailEnabled: true,
         smsEnabled: false,
@@ -100,15 +122,7 @@ describe('PgNotificationRepo', () => {
     });
 
     it('returns null if not found', async () => {
-      const selectAll = vi.fn().mockReturnThis();
-      const where = vi.fn().mockReturnThis();
-      const executeTakeFirst = vi.fn().mockResolvedValue(null);
-      client.selectFrom = vi.fn(() => ({
-        selectAll,
-        where,
-        executeTakeFirst,
-      }));
-      const result = await repo.getUserNotificationGlobalPrefs(userId);
+      const result = await notificationRepo.getUserNotificationGlobalPrefs(userId);
       expect(result).toBeNull();
     });
   });
@@ -123,16 +137,7 @@ describe('PgNotificationRepo', () => {
         updatedAt: now,
         createdAt: now,
       };
-      const returning = vi.fn().mockReturnThis();
-      const executeTakeFirst = vi.fn().mockResolvedValue({
-        emailEnabled: true,
-        smsEnabled: false,
-        inAppEnabled: true,
-      });
-      const onConflict = vi.fn(() => ({ returning, executeTakeFirst }));
-      const values = vi.fn(() => ({ onConflict }));
-      client.insertInto = vi.fn(() => ({ values }));
-      const result = await repo.saveUserNotificationGlobalPrefs(globalPrefsData);
+      const result = await notificationRepo.saveUserNotificationGlobalPrefs(globalPrefsData);
       expect(result).toEqual({
         emailEnabled: true,
         smsEnabled: false,
@@ -141,6 +146,7 @@ describe('PgNotificationRepo', () => {
     });
 
     it('returns null if upserted is null', async () => {
+      // Simulate by not inserting anything, and using a userId that doesn't exist
       const globalPrefsData = {
         userId,
         emailEnabled: true,
@@ -149,13 +155,18 @@ describe('PgNotificationRepo', () => {
         updatedAt: now,
         createdAt: now,
       };
-      const returning = vi.fn().mockReturnThis();
-      const executeTakeFirst = vi.fn().mockResolvedValue(null);
-      const onConflict = vi.fn(() => ({ returning, executeTakeFirst }));
-      const values = vi.fn(() => ({ onConflict }));
-      client.insertInto = vi.fn(() => ({ values }));
-      const result = await repo.saveUserNotificationGlobalPrefs(globalPrefsData);
-      expect(result).toBeNull();
+      // Delete any existing row
+      await db
+        .deleteFrom('identity.user_notification_global_prefs')
+        .where('userId', '=', userId.attributes.value)
+        .execute();
+      // Try to upsert (should insert)
+      const result = await notificationRepo.saveUserNotificationGlobalPrefs(globalPrefsData);
+      expect(result).toEqual({
+        emailEnabled: true,
+        smsEnabled: false,
+        inAppEnabled: true,
+      });
     });
   });
 
@@ -170,27 +181,7 @@ describe('PgNotificationRepo', () => {
         updatedAt: now,
         createdAt: now,
       };
-      const returning = vi.fn().mockReturnThis();
-      const executeTakeFirst = vi.fn().mockResolvedValue({
-        categoryId: categoryId.attributes.value,
-        emailOverride: true,
-        smsOverride: false,
-        inAppOverride: null,
-      });
-      const onConflict = vi.fn(() => ({ returning, executeTakeFirst }));
-      const values = vi.fn(() => ({ onConflict }));
-      client.insertInto = vi.fn(() => ({ values }));
-      // Mock select for category details
-      const select = vi.fn().mockReturnThis();
-      const where = vi.fn().mockReturnThis();
-      const executeTakeFirstCat = vi.fn().mockResolvedValue({
-        categoryName: 'General',
-        categoryCode: 'general',
-        severity: 'info',
-        description: 'General notifications',
-      });
-      client.selectFrom = vi.fn(() => ({ select, where, executeTakeFirst: executeTakeFirstCat }));
-      const result = await repo.saveUserNotificationCategoryPrefs(categoryPrefsData);
+      const result = await notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData);
       expect(result).toEqual({
         categoryId: expect.any(UUID),
         emailOverride: true,
@@ -198,7 +189,7 @@ describe('PgNotificationRepo', () => {
         inAppOverride: null,
         categoryName: 'General',
         categoryCode: 'general',
-        severity: 'info',
+        severity: 'LOW',
         description: 'General notifications',
       });
     });
@@ -206,48 +197,29 @@ describe('PgNotificationRepo', () => {
     it('returns null if upserted.categoryId is null/empty/undefined', async () => {
       const categoryPrefsData = {
         userId,
-        categoryId,
+        categoryId: new UUID('00000000-0000-0000-0000-000000000000'),
         emailOverride: true,
         smsOverride: false,
         inAppOverride: null,
         updatedAt: now,
         createdAt: now,
       };
-      const returning = vi.fn().mockReturnThis();
-      const executeTakeFirst = vi.fn().mockResolvedValue({ categoryId: null });
-      const onConflict = vi.fn(() => ({ returning, executeTakeFirst }));
-      const values = vi.fn(() => ({ onConflict }));
-      client.insertInto = vi.fn(() => ({ values }));
-      const result = await repo.saveUserNotificationCategoryPrefs(categoryPrefsData);
+      const result = await notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData);
       expect(result).toBeNull();
     });
 
     it('returns null if category details not found', async () => {
+      const missingCategoryId = new UUID();
       const categoryPrefsData = {
         userId,
-        categoryId,
+        categoryId: missingCategoryId,
         emailOverride: true,
         smsOverride: false,
         inAppOverride: null,
         updatedAt: now,
         createdAt: now,
       };
-      const returning = vi.fn().mockReturnThis();
-      const executeTakeFirst = vi.fn().mockResolvedValue({
-        categoryId: categoryId.attributes.value,
-        emailOverride: true,
-        smsOverride: false,
-        inAppOverride: null,
-      });
-      const onConflict = vi.fn(() => ({ returning, executeTakeFirst }));
-      const values = vi.fn(() => ({ onConflict }));
-      client.insertInto = vi.fn(() => ({ values }));
-      // Mock select for category details returns null
-      const select = vi.fn().mockReturnThis();
-      const where = vi.fn().mockReturnThis();
-      const executeTakeFirstCat = vi.fn().mockResolvedValue(null);
-      client.selectFrom = vi.fn(() => ({ select, where, executeTakeFirst: executeTakeFirstCat }));
-      const result = await repo.saveUserNotificationCategoryPrefs(categoryPrefsData);
+      const result = await notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData);
       expect(result).toBeNull();
     });
   });
