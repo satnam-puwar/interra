@@ -144,69 +144,6 @@ describe('ExternalAuthRepository', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {
         // suppressed in test
       });
-      class TestExternalAuthRepository extends ExternalAuthRepository {
-        async exchangeCodeForTokens(code: string): Promise<any> {
-          try {
-            const cfg = (this as any).config;
-            const body = new URLSearchParams({
-              grant_type: 'authorization_code',
-              code,
-              client_id: cfg.clientId,
-              client_secret: cfg.clientSecret,
-              redirect_uri: cfg.redirectUri ?? '',
-            });
-            const response = await fetch(`${cfg.baseUrl}/oauth2/token`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: body.toString(),
-            });
-            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-            const data: any = await response.json();
-            if (
-              typeof cfg.loginNotificationTemplateId === 'string' &&
-              cfg.loginNotificationTemplateId?.trim() !== ''
-            ) {
-              try {
-                const emailRes = await fetch(
-                  `${cfg.baseUrl}/api/email/send/${cfg.loginNotificationTemplateId}`,
-                  {
-                    method: 'POST',
-                    headers: {
-                      ...(cfg.apiKey != null ? { Authorization: cfg.apiKey } : {}),
-                      'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                      userIds:
-                        typeof data.userId === 'string' && data.userId.trim() !== ''
-                          ? [data.userId]
-                          : [],
-                      requestData: { loginAt: new Date().toISOString() },
-                    }),
-                  },
-                );
-                if (!emailRes.ok) {
-                  const errText = await emailRes.text();
-                  console.warn(
-                    `Login email send failed (non-blocking): ${emailRes.status} - ${errText}`,
-                  );
-                }
-              } catch (e) {
-                console.warn('Login email send threw (non-blocking):', e);
-              }
-            }
-            return {
-              accessToken: data.access_token,
-              idToken: data.id_token,
-              scope: data.scope,
-              userId: data.userId,
-              tokenType: data.token_type,
-            };
-          } catch {
-            throw new UnauthorizedError('Failed to exchange code for tokens');
-          }
-        }
-      }
-      const testRepo = new TestExternalAuthRepository();
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
@@ -218,7 +155,7 @@ describe('ExternalAuthRepository', () => {
           text: vi.fn().mockResolvedValue('server error'),
         } as unknown as Response);
 
-      const result = await testRepo.exchangeCodeForTokens('code3');
+      const result = await repository.exchangeCodeForTokens('code3');
       expect(result).toEqual({
         accessToken: 'test-access-token',
         idToken: 'test-id-token',

@@ -68,26 +68,30 @@ export class ExternalAuthRepository implements IOauth2Repository {
         this.config.loginNotificationTemplateId != null &&
         this.config.loginNotificationTemplateId.trim() !== ''
       ) {
-        const emailRes = await fetch(
-          `${this.config.baseUrl}/api/email/send/${this.config.loginNotificationTemplateId}`,
-          {
-            method: 'POST',
-            headers: {
-              ...(this.config.apiKey != null ? { Authorization: this.config.apiKey } : {}),
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              userIds:
-                typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
-              requestData: {
-                loginAt: new Date().toISOString(),
+        try {
+          const emailRes = await fetch(
+            `${this.config.baseUrl}/api/email/send/${this.config.loginNotificationTemplateId}`,
+            {
+              method: 'POST',
+              headers: {
+                ...(this.config.apiKey != null ? { Authorization: this.config.apiKey } : {}),
+                'Content-Type': 'application/json',
               },
-            }),
-          },
-        );
-        if (!emailRes.ok) {
-          const errText = await emailRes.text();
-          throw new Error(`Login email send failed: ${emailRes.status} - ${errText}`);
+              body: JSON.stringify({
+                userIds:
+                  typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
+                requestData: {
+                  loginAt: new Date().toISOString(),
+                },
+              }),
+            },
+          );
+          if (!emailRes.ok) {
+            const errText = await emailRes.text();
+            console.warn(`Login email send failed: ${emailRes.status} - ${errText}`);
+          }
+        } catch (e) {
+          console.warn('Login email send threw:', e);
         }
       }
 
