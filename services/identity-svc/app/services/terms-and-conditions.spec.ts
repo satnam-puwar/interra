@@ -5,7 +5,7 @@ import type { ITermsAndConditionsRepository } from '../../domain/interfaces/term
 import type { UpsertTermsPayload } from '../../domain/interfaces/terms-and-conditions-service';
 import { TermsAndConditions } from '../../domain/entities/terms-and-conditions';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, ForbiddenError } from '@intterra/errors';
 
 describe('TermsAndConditionsService', () => {
   let service: TermsAndConditionsService;
@@ -233,6 +233,192 @@ describe('TermsAndConditionsService', () => {
           expect.any(UUID),
         );
       });
+    });
+  });
+
+  describe('enableTerms', () => {
+    it('should enable existing terms and conditions by ID', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+      const activateSpy = vi.spyOn(mockTermsAndConditions, 'activate');
+
+      mockRepository.getById.mockResolvedValue(mockTermsAndConditions);
+      mockRepository.save.mockResolvedValue(mockTermsAndConditions);
+
+      // Act
+      const result = await service.enableTerms(termsId, tenantId, actorId);
+
+      // Assert
+      expect(result).toBe(mockTermsAndConditions);
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(activateSpy).toHaveBeenCalledWith(new UUID(actorId));
+      expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);
+    });
+
+    it('should throw NotFoundError when terms and conditions do not exist', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+
+      mockRepository.getById.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow(
+        new NotFoundError(`Terms & Conditions with ID ${termsId} not found`),
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository errors during getById', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+      const error = new Error('Database connection failed');
+
+      mockRepository.getById.mockRejectedValue(error);
+
+      // Act & Assert
+      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow(
+        'Database connection failed',
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository errors during save', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+      const error = new Error('Database save failed');
+
+      mockRepository.getById.mockResolvedValue(mockTermsAndConditions);
+      mockRepository.save.mockRejectedValue(error);
+
+      // Act & Assert
+      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow(
+        'Database save failed',
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);
+    });
+
+    it('should throw ForbiddenError when tenantId does not match', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const wrongTenantId = 'different-tenant-id';
+      const actorId = mockUserId.attributes.value;
+
+      mockRepository.getById.mockResolvedValue(mockTermsAndConditions);
+
+      // Act & Assert
+      await expect(service.enableTerms(termsId, wrongTenantId, actorId)).rejects.toThrow(
+        new ForbiddenError(`Access denied to Terms & Conditions for tenant ${wrongTenantId}`),
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('disableTerms', () => {
+    it('should disable existing terms and conditions by ID', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+      const deactivateSpy = vi.spyOn(mockTermsAndConditions, 'deactivate');
+
+      mockRepository.getById.mockResolvedValue(mockTermsAndConditions);
+      mockRepository.save.mockResolvedValue(mockTermsAndConditions);
+
+      // Act
+      const result = await service.disableTerms(termsId, tenantId, actorId);
+
+      // Assert
+      expect(result).toBe(mockTermsAndConditions);
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(deactivateSpy).toHaveBeenCalledWith(new UUID(actorId));
+      expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);
+    });
+
+    it('should throw NotFoundError when terms and conditions do not exist', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+
+      mockRepository.getById.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow(
+        new NotFoundError(`Terms & Conditions with ID ${termsId} not found`),
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository errors during getById', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+      const error = new Error('Database connection failed');
+
+      mockRepository.getById.mockRejectedValue(error);
+
+      // Act & Assert
+      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow(
+        'Database connection failed',
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository errors during save', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const tenantId = mockTenantId.attributes.value;
+      const actorId = mockUserId.attributes.value;
+      const error = new Error('Database save failed');
+
+      mockRepository.getById.mockResolvedValue(mockTermsAndConditions);
+      mockRepository.save.mockRejectedValue(error);
+
+      // Act & Assert
+      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow(
+        'Database save failed',
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);
+    });
+
+    it('should throw ForbiddenError when tenantId does not match', async () => {
+      // Arrange
+      const termsId = mockTermsId.attributes.value;
+      const wrongTenantId = 'different-tenant-id';
+      const actorId = mockUserId.attributes.value;
+
+      mockRepository.getById.mockResolvedValue(mockTermsAndConditions);
+
+      // Act & Assert
+      await expect(service.disableTerms(termsId, wrongTenantId, actorId)).rejects.toThrow(
+        new ForbiddenError(`Access denied to Terms & Conditions for tenant ${wrongTenantId}`),
+      );
+
+      expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
+      expect(mockRepository.save).not.toHaveBeenCalled();
     });
   });
 });
