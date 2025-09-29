@@ -85,6 +85,7 @@ describe('InvitationService', () => {
       getActiveGuestInvitationsByEmail: vi.fn(),
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
+      extendInvitationExpiration: vi.fn(),
     } as MockedObject<IInvitationRepository>;
 
     mockRoleRepo = {
@@ -1121,6 +1122,62 @@ describe('InvitationService', () => {
           pagination: { page: 1, limit: 20, offset: 0 },
         } as any),
       ).rejects.toThrow('DB error');
+    });
+  });
+
+  describe('extendInvitationExpiration', () => {
+    const principal = { sub: 'user-123', tenantId: 't-1', roles: [], permissions: [] } as any;
+
+    it('extends expiration for multiple invitations when date is in future and ids are valid', async () => {
+      const nowPlusDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const ids = [
+        new UUID('4b777390-9e64-4180-bf17-e144561be965'),
+        new UUID('c75c868e-8209-4bce-8f1b-f09ee3f48b96'),
+      ];
+
+      // validateIds relies on repo returning non-null for each id
+      (mockInvitationRepo.getInvitationById as any)
+        .mockResolvedValueOnce(createMockInvitationData())
+        .mockResolvedValueOnce(createMockInvitationData());
+
+      await invitationService.extendInvitationExpiration(nowPlusDay as any, ids, principal);
+
+      expect(mockInvitationRepo.getInvitationById).toHaveBeenCalledTimes(2);
+      expect(mockInvitationRepo.extendInvitationExpiration).toHaveBeenCalledWith(
+        expect.any(Date),
+        ids,
+        principal,
+      );
+    });
+
+    it('throws ConfigurationError if new expiration is not in the future', async () => {
+      const nowOrPast = new Date(Date.now() - 1000);
+      const ids = [new UUID('c75c868e-8209-4bce-8f1b-f09ee3f48b96')];
+
+      await expect(
+        invitationService.extendInvitationExpiration(nowOrPast as any, ids, principal),
+      ).rejects.toThrow(ConfigurationError);
+
+      expect(mockInvitationRepo.extendInvitationExpiration).not.toHaveBeenCalled();
+    });
+
+    it('validates invitation ids and throws NotFoundError when some do not exist', async () => {
+      const future = new Date(Date.now() + 60 * 60 * 1000);
+      const ids = [
+        new UUID('4b777390-9e64-4180-bf17-e144561be965'),
+        new UUID('8c82e897-711f-4c14-a15b-3d76799b7879'),
+      ];
+
+      // First exists, second missing => validateIds should raise NotFoundError
+      (mockInvitationRepo.getInvitationById as any)
+        .mockResolvedValueOnce(createMockInvitationData())
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        invitationService.extendInvitationExpiration(future as any, ids, principal),
+      ).rejects.toThrow(NotFoundError);
+
+      expect(mockInvitationRepo.extendInvitationExpiration).not.toHaveBeenCalled();
     });
   });
 });

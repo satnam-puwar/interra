@@ -1,6 +1,6 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserInvitationRepoQuery, UserInvitationData } from './invitation-repo';
-import { Principal } from '@intterra/authz';
+import type { Principal } from '@intterra/authz';
 
 export type InvitationTargetAudience =
   | 'MY_AGENCY_USERS'
@@ -144,8 +144,8 @@ export interface IInvitationService {
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
   extendInvitationExpiration(
-    newExpiresAt: string,
-    invitationIds: string[],
+    newExpiresAt: Date,
+    invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
 }

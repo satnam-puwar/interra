@@ -19,6 +19,7 @@ import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/er
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { Principal } from '@intterra/authz';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -258,5 +259,25 @@ export class InvitationService implements IInvitationService {
       },
       analytics: result.analytics,
     };
+  }
+
+  // Extend expiration for multiple invitations for normal users
+  async extendInvitationExpiration(
+    newExpiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void> {
+    // Ensure expiration date is in the future
+    const newExpiryDate = new Date(newExpiresAt);
+    if (newExpiryDate <= new Date()) {
+      throw new ConfigurationError('New expiration date must be in the future');
+    }
+
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.extendInvitationExpiration(newExpiryDate, invitationIds, principal);
   }
 }

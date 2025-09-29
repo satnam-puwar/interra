@@ -926,7 +926,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         description:
           'Extend the expiration date of an existing user invitation link. This allows the invitation to remain valid for a longer period, enabling users to join the tenant using the updated link.',
         body: Type.Object({
-          newExpiresAt: Type.String({ format: 'date-time' }),
+          newExpiresAt: Type.String({ format: 'date' }),
           invitationIds: Type.Array(Type.String({ format: 'uuid' })),
         }),
         response: {
@@ -953,9 +953,14 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { newExpiresAt, invitationIds } = req.body;
       const { principal } = req;
+      const convertedInvitationIds = invitationIds.map(id => new UUID(id));
 
       // If all the invitation ids are valid and belong to the tenant, extend their expiration
-      await invitationService.extendInvitationExpiration(newExpiresAt, invitationIds, principal);
+      await invitationService.extendInvitationExpiration(
+        new Date(newExpiresAt),
+        convertedInvitationIds,
+        principal,
+      );
 
       // Returning success so that FE can refetch the list to get updated data along with applied filters if any
       return reply.status(200).send({ message: 'Invitation expiration extended successfully' });
