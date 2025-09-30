@@ -27,7 +27,7 @@
     "pino": "^9.5.0"
   },
   "devDependencies": {
-    "@types/uuid": "^11.1.0",
+    "@types/uuid": "^11.0.0",
     "@types/pg": "^8.15.5"
   }
 }

@@ -18,7 +18,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     const now = new Date();
 
     const result = await this.db
-      .insertInto('event_types')
+      .insertInto('event_log.event_types')
       .values({
         id,
         tenantId: request.tenantId,
@@ -55,7 +55,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
 
   async findById(id: string, principal: Principal): Promise<EventType | null> {
     const result = await this.db
-      .selectFrom('event_types')
+      .selectFrom('event_log.event_types')
       .selectAll()
       .where('id', '=', id)
       .where('tenantId', '=', principal.tenantId) // Enforce tenant isolation
@@ -70,7 +70,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     principal: Principal
   ): Promise<PaginatedResult<EventType>> {
     let query = this.db
-      .selectFrom('event_types')
+      .selectFrom('event_log.event_types')
       .selectAll()
       .where('tenantId', '=', criteria.tenantId)
       .where('isDeleted', '=', false)
@@ -118,7 +118,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     const now = new Date();
 
     const result = await this.db
-      .updateTable('event_types')
+      .updateTable('event_log.event_types')
       .set({
         description: updates.description,
         schemaVersion: updates.schemaVersion,
@@ -152,7 +152,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     const now = new Date();
 
     await this.db
-      .updateTable('event_types')
+      .updateTable('event_log.event_types')
       .set({
         isActive: false,
         updatedAt: now,

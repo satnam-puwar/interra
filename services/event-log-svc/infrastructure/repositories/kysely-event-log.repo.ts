@@ -20,7 +20,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     const now = new Date();
 
     const result = await this.db
-      .insertInto('event_logs')
+      .insertInto('event_log.event_logs')
       .values({
         id,
         userId: request.userId,
@@ -64,7 +64,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
 
   async findById(id: string, principal: Principal): Promise<EventLog | null> {
     const result = await this.db
-      .selectFrom('event_logs')
+      .selectFrom('event_log.event_logs')
       .selectAll()
       .where('id', '=', id)
       .where('tenantId', '=', principal.tenantId) // Enforce tenant isolation
@@ -78,7 +78,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     principal: Principal
   ): Promise<PaginatedResult<EventLog>> {
     let query = this.db
-      .selectFrom('event_logs')
+      .selectFrom('event_log.event_logs')
       .selectAll()
       .where('tenantId', '=', criteria.tenantId)
       .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
@@ -147,7 +147,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
   ): Promise<AggregationResult> {
     // This is a simplified implementation - a production version would be more optimized
     let query = this.db
-      .selectFrom('event_logs')
+      .selectFrom('event_log.event_logs')
       .where('tenantId', '=', criteria.tenantId)
       .where('occurredAt', '>=', criteria.fromDate)
       .where('occurredAt', '<=', criteria.toDate);
