@@ -1,4 +1,5 @@
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IEventTypeService } from '../../domain/interfaces/event-type-service';
 import type { IEventTypeRepository } from '../../domain/repositories/event-type.repo';
 import type { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
@@ -35,7 +36,7 @@ export class EventTypeService implements IEventTypeService {
       createdBy: principal.userId,
     };
 
-    return await this.eventTypeRepository.create(eventTypeRequest, principal);
+    return await this.eventTypeRepository.create(eventTypeRequest);
   }
 
   async getEventTypes(
@@ -52,12 +53,15 @@ export class EventTypeService implements IEventTypeService {
       targetTenant
     );
 
+    // Create UUID object for repository call
+    const tenantUuid = new UUID(targetTenant);
+
     const tenantScopedCriteria = {
       ...criteria,
       tenantId: targetTenant,
     };
 
-    return await this.eventTypeRepository.findMany(tenantScopedCriteria, principal);
+    return await this.eventTypeRepository.findMany(tenantScopedCriteria, tenantUuid);
   }
 
   async updateEventType(
@@ -75,7 +79,11 @@ export class EventTypeService implements IEventTypeService {
       targetTenant
     );
 
-    return await this.eventTypeRepository.update(id, updates, principal);
+    // Create UUID objects for repository call
+    const tenantUuid = new UUID(targetTenant);
+    const userUuid = new UUID(principal.userId);
+
+    return await this.eventTypeRepository.update(id, updates, tenantUuid, userUuid);
   }
 
   async deactivateEventType(
@@ -92,6 +100,10 @@ export class EventTypeService implements IEventTypeService {
       targetTenant
     );
 
-    return await this.eventTypeRepository.deactivate(id, principal);
+    // Create UUID objects for repository call
+    const tenantUuid = new UUID(targetTenant);
+    const userUuid = new UUID(principal.userId);
+
+    return await this.eventTypeRepository.deactivate(id, tenantUuid, userUuid);
   }
 }

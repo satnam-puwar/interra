@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IEventTypeRepository } from '../../domain/repositories/event-type.repo';
 import type {
   EventType,
@@ -13,7 +13,7 @@ import { v4 as uuidv4 } from 'uuid';
 export class KyselyEventTypeRepository implements IEventTypeRepository {
   constructor(private db: Kysely<EventLogDatabase>) {}
 
-  async create(request: CreateEventTypeRequest, principal: Principal): Promise<EventType> {
+  async create(request: CreateEventTypeRequest): Promise<EventType> {
     const id = uuidv4();
     const now = new Date();
 
@@ -53,12 +53,12 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     return this.mapToEventType(result);
   }
 
-  async findById(id: string, principal: Principal): Promise<EventType | null> {
+  async findById(id: string, tenantId: UUID): Promise<EventType | null> {
     const result = await this.db
       .selectFrom('event_log.event_types')
       .selectAll()
       .where('id', '=', id)
-      .where('tenantId', '=', principal.tenantId) // Enforce tenant isolation
+      .where('tenantId', '=', tenantId.attributes.value) // Enforce tenant isolation
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
@@ -67,12 +67,12 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
 
   async findMany(
     criteria: EventTypeSearchCriteria,
-    principal: Principal
+    tenantId: UUID
   ): Promise<PaginatedResult<EventType>> {
     let query = this.db
       .selectFrom('event_log.event_types')
       .selectAll()
-      .where('tenantId', '=', criteria.tenantId)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .orderBy('createdAt', 'desc');
 
@@ -114,7 +114,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     };
   }
 
-  async update(id: string, updates: Partial<EventType>, principal: Principal): Promise<EventType> {
+  async update(id: string, updates: Partial<EventType>, tenantId: UUID, userId: UUID): Promise<EventType> {
     const now = new Date();
 
     const result = await this.db
@@ -124,10 +124,10 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
         schemaVersion: updates.schemaVersion,
         jsonSchema: updates.jsonSchema,
         updatedAt: now,
-        updatedBy: principal.userId,
+        updatedBy: userId.attributes.value,
       })
       .where('id', '=', id)
-      .where('tenantId', '=', principal.tenantId) // Enforce tenant isolation
+      .where('tenantId', '=', tenantId.attributes.value) // Enforce tenant isolation
       .where('isDeleted', '=', false)
       .returning([
         'id',
@@ -148,7 +148,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     return this.mapToEventType(result);
   }
 
-  async deactivate(id: string, principal: Principal): Promise<void> {
+  async deactivate(id: string, tenantId: UUID, userId: UUID): Promise<void> {
     const now = new Date();
 
     await this.db
@@ -156,10 +156,10 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       .set({
         isActive: false,
         updatedAt: now,
-        updatedBy: principal.userId,
+        updatedBy: userId.attributes.value,
       })
       .where('id', '=', id)
-      .where('tenantId', '=', principal.tenantId) // Enforce tenant isolation
+      .where('tenantId', '=', tenantId.attributes.value) // Enforce tenant isolation
       .where('isDeleted', '=', false)
       .executeTakeFirstOrThrow();
   }

@@ -1,4 +1,5 @@
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IEventService } from '../../domain/interfaces/event-service';
 import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
 import type { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
@@ -28,13 +29,16 @@ export class EventService implements IEventService {
     // Enforce authorization
     await this.authorizationClient.enforceEventRead(principal, undefined, targetTenant);
 
+    // Create UUID object for repository call
+    const tenantUuid = new UUID(targetTenant);
+
     // Ensure tenant isolation
     const tenantScopedCriteria = {
       ...criteria,
       tenantId: targetTenant,
     };
 
-    const events = await this.eventLogRepository.findMany(tenantScopedCriteria, principal);
+    const events = await this.eventLogRepository.findMany(tenantScopedCriteria, tenantUuid);
 
     // Apply PII handling (simplified for now - full implementation would include decryption logic)
     const processedEvents = events.data.map(event => this.applyPIIHandling(event, piiLevel));
@@ -56,7 +60,10 @@ export class EventService implements IEventService {
     // Enforce fine-grained authorization for specific event
     await this.authorizationClient.enforceEventRead(principal, id, targetTenant);
 
-    const event = await this.eventLogRepository.findById(id, principal);
+    // Create UUID object for repository call
+    const tenantUuid = new UUID(targetTenant);
+
+    const event = await this.eventLogRepository.findById(id, tenantUuid);
 
     if (!event) {
       return null;
@@ -75,12 +82,15 @@ export class EventService implements IEventService {
 
     await this.authorizationClient.enforceAggregateAccess(principal, targetTenant);
 
+    // Create UUID object for repository call
+    const tenantUuid = new UUID(targetTenant);
+
     const tenantScopedCriteria = {
       ...criteria,
       tenantId: targetTenant,
     };
 
-    return await this.eventLogRepository.aggregate(tenantScopedCriteria, principal);
+    return await this.eventLogRepository.aggregate(tenantScopedCriteria, tenantUuid);
   }
 
   async createEventLog(
@@ -94,7 +104,7 @@ export class EventService implements IEventService {
       tenantId: principal.tenantId,
     };
 
-    return await this.eventLogRepository.create(eventLogRequest, principal);
+    return await this.eventLogRepository.create(eventLogRequest);
   }
 
   private applyPIIHandling(event: EventLog, piiLevel: string): EventLog {

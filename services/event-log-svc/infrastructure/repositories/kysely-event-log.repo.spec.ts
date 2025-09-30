@@ -3,7 +3,6 @@ import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
 import { Pool } from 'pg';
 import { KyselyEventLogRepository } from './kysely-event-log.repo';
 import type { EventLogDatabase } from '../database/database';
-import type { Principal } from '@intterra/authz';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -16,12 +15,6 @@ describe('KyselyEventLogRepository', () => {
 
   const testUserId = new UUID();
   const testTenantId = new UUID();
-
-  const mockPrincipal: Principal = {
-    authenticated: true,
-    userId: testUserId.attributes.value,
-    tenantId: testTenantId.attributes.value,
-  };
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -51,7 +44,7 @@ describe('KyselyEventLogRepository', () => {
     it('should create an event log entry', async () => {
       const request = {
         userId: new UUID().attributes.value,
-        tenantId: mockPrincipal.tenantId,
+        tenantId: testTenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { action: 'test', value: 42 },
@@ -59,7 +52,7 @@ describe('KyselyEventLogRepository', () => {
         createdBy: 'test-service',
       };
 
-      const result = await repository.create(request, mockPrincipal);
+      const result = await repository.create(request);
 
       expect(result.id).toBeDefined();
       expect(result.userId).toBe(request.userId);
@@ -73,7 +66,7 @@ describe('KyselyEventLogRepository', () => {
     it('should create event with optional fields', async () => {
       const request = {
         userId: new UUID().attributes.value,
-        tenantId: mockPrincipal.tenantId,
+        tenantId: testTenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { action: 'test' },
@@ -85,7 +78,7 @@ describe('KyselyEventLogRepository', () => {
         createdBy: 'test-service',
       };
 
-      const result = await repository.create(request, mockPrincipal);
+      const result = await repository.create(request);
 
       expect(result.correlationId).toBe(request.correlationId);
       expect(result.sessionId).toBe(request.sessionId);

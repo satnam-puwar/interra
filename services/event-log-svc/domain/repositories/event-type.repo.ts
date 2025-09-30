@@ -1,4 +1,4 @@
-import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   EventType,
   CreateEventTypeRequest,
@@ -7,9 +7,9 @@ import type {
 } from '../entities/event-type.entity';
 
 export interface IEventTypeRepository {
-  create(request: CreateEventTypeRequest, principal: Principal): Promise<EventType>;
-  findById(id: string, principal: Principal): Promise<EventType | null>;
-  findMany(criteria: EventTypeSearchCriteria, principal: Principal): Promise<PaginatedResult<EventType>>;
-  update(id: string, updates: Partial<EventType>, principal: Principal): Promise<EventType>;
-  deactivate(id: string, principal: Principal): Promise<void>;
+  create(request: CreateEventTypeRequest): Promise<EventType>;
+  findById(id: string, tenantId: UUID): Promise<EventType | null>;
+  findMany(criteria: EventTypeSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventType>>;
+  update(id: string, updates: Partial<EventType>, tenantId: UUID, userId: UUID): Promise<EventType>;
+  deactivate(id: string, tenantId: UUID, userId: UUID): Promise<void>;
 }

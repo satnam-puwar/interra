@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
 import type {
   EventLog,
@@ -15,7 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 export class KyselyEventLogRepository implements IEventLogRepository {
   constructor(private db: Kysely<EventLogDatabase>) {}
 
-  async create(request: CreateEventLogRequest, principal: Principal): Promise<EventLog> {
+  async create(request: CreateEventLogRequest): Promise<EventLog> {
     const id = uuidv4();
     const now = new Date();
 
@@ -62,12 +62,12 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     return this.mapToEventLog(result);
   }
 
-  async findById(id: string, principal: Principal): Promise<EventLog | null> {
+  async findById(id: string, tenantId: UUID): Promise<EventLog | null> {
     const result = await this.db
       .selectFrom('event_log.event_logs')
       .selectAll()
       .where('id', '=', id)
-      .where('tenantId', '=', principal.tenantId) // Enforce tenant isolation
+      .where('tenantId', '=', tenantId.attributes.value) // Enforce tenant isolation
       .executeTakeFirst();
 
     return result ? this.mapToEventLog(result) : null;
@@ -75,12 +75,12 @@ export class KyselyEventLogRepository implements IEventLogRepository {
 
   async findMany(
     criteria: EventSearchCriteria,
-    principal: Principal
+    tenantId: UUID
   ): Promise<PaginatedResult<EventLog>> {
     let query = this.db
       .selectFrom('event_log.event_logs')
       .selectAll()
-      .where('tenantId', '=', criteria.tenantId)
+      .where('tenantId', '=', tenantId.attributes.value)
       .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
 
     // Apply filters
@@ -143,12 +143,12 @@ export class KyselyEventLogRepository implements IEventLogRepository {
 
   async aggregate(
     criteria: AggregationCriteria,
-    principal: Principal
+    tenantId: UUID
   ): Promise<AggregationResult> {
     // This is a simplified implementation - a production version would be more optimized
     let query = this.db
       .selectFrom('event_log.event_logs')
-      .where('tenantId', '=', criteria.tenantId)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('occurredAt', '>=', criteria.fromDate)
       .where('occurredAt', '<=', criteria.toDate);
 

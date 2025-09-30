@@ -1,4 +1,4 @@
-import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   EventLog,
   CreateEventLogRequest,
@@ -9,8 +9,8 @@ import type {
 } from '../entities/event-log.entity';
 
 export interface IEventLogRepository {
-  create(request: CreateEventLogRequest, principal: Principal): Promise<EventLog>;
-  findById(id: string, principal: Principal): Promise<EventLog | null>;
-  findMany(criteria: EventSearchCriteria, principal: Principal): Promise<PaginatedResult<EventLog>>;
-  aggregate(criteria: AggregationCriteria, principal: Principal): Promise<AggregationResult>;
+  create(request: CreateEventLogRequest): Promise<EventLog>;
+  findById(id: string, tenantId: UUID): Promise<EventLog | null>;
+  findMany(criteria: EventSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventLog>>;
+  aggregate(criteria: AggregationCriteria, tenantId: UUID): Promise<AggregationResult>;
 }
