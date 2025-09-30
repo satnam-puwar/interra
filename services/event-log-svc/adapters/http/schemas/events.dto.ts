@@ -1,4 +1,5 @@
 import { Type } from '@sinclair/typebox';
+import { errorResponseSchemas } from '@intterra/http/schemas/error-response-schema';
 
 export const tenantHeaderSchema = Type.Object({
   'x-tenant-id': Type.Optional(Type.String({
@@ -106,15 +107,3 @@ export const aggregationResponseSchema = Type.Object({
   }),
 });
 
-export const errorResponseSchema = Type.Object({
-  success: Type.Literal(false),
-  error: Type.Object({
-    code: Type.String(),
-    message: Type.String(),
-    details: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-  }),
-  meta: Type.Object({
-    timestamp: Type.String({ format: 'date-time' }),
-    correlationId: Type.String(),
-  }),
-});

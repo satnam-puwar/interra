@@ -1,4 +1,5 @@
 import { Type } from '@sinclair/typebox';
+import { errorResponseSchemas } from '@intterra/http/schemas/error-response-schema';
 
 export const eventTypeIdParamsSchema = Type.Object({
   id: Type.String({

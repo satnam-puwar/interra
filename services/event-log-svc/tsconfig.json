@@ -24,6 +24,7 @@
   "references": [
     { "path": "../../lib/authz" },
     { "path": "../../lib/errors" },
-    { "path": "../../lib/shared-domain" }
+    { "path": "../../lib/shared-domain" },
+    { "path": "../../lib/http" }
   ]
 }

@@ -3,7 +3,8 @@ import type { IEventTypeService } from '../../../domain/interfaces/event-type-se
 import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
 import type { TenantAwareRequest } from '../middleware/tenant-resolution.middleware';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
-import { tenantHeaderSchema, errorResponseSchema } from '../schemas/events.dto';
+import { tenantHeaderSchema } from '../schemas/events.dto';
+import { errorResponseSchemass } from '@intterra/http/schemas/error-response-schema';
 import {
   eventTypeIdParamsSchema,
   createEventTypeSchema,
@@ -31,9 +32,9 @@ export async function eventTypeRoutes(
         body: createEventTypeSchema,
         response: {
           201: eventTypeResponseSchema,
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
+          400: errorResponseSchemas,
+          401: errorResponseSchemas,
+          403: errorResponseSchemas,
         },
       },
     },
@@ -82,8 +83,8 @@ export async function eventTypeRoutes(
         querystring: eventTypeQuerySchema,
         response: {
           200: eventTypeListResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
+          401: errorResponseSchemas,
+          403: errorResponseSchemas,
         },
       },
     },
@@ -131,10 +132,10 @@ export async function eventTypeRoutes(
         body: updateEventTypeSchema,
         response: {
           200: eventTypeResponseSchema,
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
+          400: errorResponseSchemas,
+          401: errorResponseSchemas,
+          403: errorResponseSchemas,
+          404: errorResponseSchemas,
         },
       },
     },
@@ -179,9 +180,9 @@ export async function eventTypeRoutes(
         params: eventTypeIdParamsSchema,
         response: {
           204: { type: 'null' },
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
+          401: errorResponseSchemas,
+          403: errorResponseSchemas,
+          404: errorResponseSchemas,
         },
       },
     },
