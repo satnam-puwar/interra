@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import type { IEventTypeService } from '../../../domain/interfaces/event-type-service';
 import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
 import type { TenantAwareRequest } from '../middleware/tenant-resolution.middleware';
-import { authorizationMiddleware } from '../middleware/authorization.middleware';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
 import { TenantHeaderSchema, ErrorResponseSchema } from '../schemas/events.dto';
 import {
@@ -25,7 +24,7 @@ export async function eventTypeRoutes(
 
   // POST /event-types
   fastify.post('/event-types', {
-    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       headers: TenantHeaderSchema,
       body: CreateEventTypeSchema,
@@ -72,7 +71,7 @@ export async function eventTypeRoutes(
 
   // GET /event-types
   fastify.get('/event-types', {
-    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       headers: TenantHeaderSchema,
       querystring: EventTypeQuerySchema,
@@ -116,7 +115,7 @@ export async function eventTypeRoutes(
 
   // PUT /event-types/:id
   fastify.put('/event-types/:id', {
-    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       headers: TenantHeaderSchema,
       params: EventTypeIdParamsSchema,
@@ -161,7 +160,7 @@ export async function eventTypeRoutes(
 
   // DELETE /event-types/:id
   fastify.delete('/event-types/:id', {
-    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       headers: TenantHeaderSchema,
       params: EventTypeIdParamsSchema,

@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import type { IEventService } from '../../../domain/interfaces/event-service';
 import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
 import type { TenantAwareRequest } from '../middleware/tenant-resolution.middleware';
-import { authorizationMiddleware } from '../middleware/authorization.middleware';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
 import {
   TenantHeaderSchema,
@@ -26,7 +25,7 @@ export async function eventRoutes(
   
   // GET /events
   fastify.get('/events', {
-    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       headers: TenantHeaderSchema,
       querystring: EventSearchQuerySchema,
@@ -76,7 +75,7 @@ export async function eventRoutes(
 
   // GET /events/:id
   fastify.get('/events/:id', {
-    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       headers: TenantHeaderSchema,
       params: EventIdParamsSchema,
@@ -124,7 +123,7 @@ export async function eventRoutes(
 
   // GET /events/aggregate
   fastify.get('/events/aggregate', {
-    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       headers: TenantHeaderSchema,
       querystring: AggregationQuerySchema,

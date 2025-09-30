@@ -1,27 +1,41 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import type { AuthenticatedRequest } from './authorization.middleware';
+import type { Principal } from '@intterra/authz';
 
-export interface TenantAwareRequest extends AuthenticatedRequest {
+export interface TenantAwareRequest extends FastifyRequest {
   resolvedTenantId: string;
+  principal: Principal;
 }
 
 export async function tenantResolutionMiddleware(
   request: FastifyRequest,
   reply: FastifyReply
 ): Promise<void> {
-  const authenticatedRequest = request as AuthenticatedRequest;
+  // Get user payload from fastify-authn plugin
+  const userPayload = request.userPayload;
+  if (!userPayload) {
+    reply.code(401).send({
+      success: false,
+      error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+    });
+    return;
+  }
+
+  // Create principal from user payload
+  const principal: Principal = {
+    authenticated: true,
+    userId: userPayload.userId.attributes.value,
+    tenantId: userPayload.tenantId.attributes.value,
+  };
+
   const requestedTenantId = request.headers['x-tenant-id'] as string;
 
   // Use header tenant if provided, otherwise use principal's tenant
-  const resolvedTenantId = requestedTenantId || authenticatedRequest.principal.tenantId;
+  const resolvedTenantId = requestedTenantId || principal.tenantId;
 
   // Validate access to requested tenant (implement authorization logic)
-  if (requestedTenantId && requestedTenantId !== authenticatedRequest.principal.tenantId) {
+  if (requestedTenantId && requestedTenantId !== principal.tenantId) {
     // Check if user has cross-tenant access permissions
-    const hasAccess = await checkCrossTenantAccess(
-      authenticatedRequest.principal,
-      requestedTenantId
-    );
+    const hasAccess = await checkCrossTenantAccess(principal, requestedTenantId);
 
     if (!hasAccess) {
       reply.code(403).send({
@@ -32,11 +46,13 @@ export async function tenantResolutionMiddleware(
     }
   }
 
+  // Add properties to request
   (request as TenantAwareRequest).resolvedTenantId = resolvedTenantId;
+  (request as TenantAwareRequest).principal = principal;
 }
 
 async function checkCrossTenantAccess(
-  principal: any,
+  principal: Principal,
   requestedTenantId: string
 ): Promise<boolean> {
   // Implement cross-tenant access validation logic

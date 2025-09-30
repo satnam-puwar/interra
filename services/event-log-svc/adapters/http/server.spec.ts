@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from './server';
 
@@ -6,11 +6,14 @@ describe('Event Log Server', () => {
   let server: FastifyInstance;
 
   beforeEach(async () => {
+    // Set required environment variable for JWT
+    vi.stubEnv('JWT_SECRET', 'test-jwt-secret-for-testing-only');
     server = await buildServer();
   });
 
   afterEach(async () => {
     await server.close();
+    vi.unstubAllEnvs();
   });
 
   describe('Health endpoints', () => {
