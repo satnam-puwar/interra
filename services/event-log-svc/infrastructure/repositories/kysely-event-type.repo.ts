@@ -10,6 +10,21 @@ import type {
 import type { EventLogDatabase } from '../database/database';
 import { v4 as uuidv4 } from 'uuid';
 
+type EventTypeRow = {
+  tenantId: string;
+  service: string;
+  eventType: string;
+  description: string;
+  schemaVersion: string;
+  jsonSchema: Record<string, unknown> | null;
+  isActive: boolean;
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+};
+
 export class KyselyEventTypeRepository implements IEventTypeRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
@@ -50,7 +65,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    return this.mapToEventType(result);
+    return KyselyEventTypeRepository.mapToEventType(result);
   }
 
   async findById(id: string, tenantId: UUID): Promise<EventType | null> {
@@ -62,12 +77,12 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
-    return result ? this.mapToEventType(result) : null;
+    return result ? KyselyEventTypeRepository.mapToEventType(result) : null;
   }
 
   async findMany(
     criteria: EventTypeSearchCriteria,
-    tenantId: UUID
+    tenantId: UUID,
   ): Promise<PaginatedResult<EventType>> {
     let query = this.db
       .selectFrom('event_log.event_types')
@@ -86,8 +101,8 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     }
 
     // Handle cursor-based pagination
-    if (criteria.cursor) {
-      const cursor = this.decodeCursor(criteria.cursor);
+    if (criteria.cursor != null) {
+      const cursor = KyselyEventTypeRepository.decodeCursor(criteria.cursor);
       query = query.where('createdAt', '<', cursor.createdAt);
     }
 
@@ -98,19 +113,16 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     const data = hasMore ? results.slice(0, criteria.limit) : results;
 
     const nextCursor = hasMore
-      ? this.encodeCursor({
+      ? KyselyEventTypeRepository.encodeCursor({
           createdAt: data[data.length - 1].createdAt,
           id: data[data.length - 1].id,
         })
-      : undefined;
+      : '';
 
     return {
-      data: data.map(result => this.mapToEventType(result)),
-      pagination: {
-        limit: criteria.limit,
-        hasMore,
-        nextCursor,
-      },
+      data: data.map(result => KyselyEventTypeRepository.mapToEventType(result)),
+      hasMore,
+      nextCursor,
     };
   }
 
@@ -150,7 +162,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    return this.mapToEventType(result);
+    return KyselyEventTypeRepository.mapToEventType(result);
   }
 
   async deactivate(id: string, tenantId: UUID, userId: UUID): Promise<void> {
@@ -169,7 +181,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       .executeTakeFirstOrThrow();
   }
 
-  private mapToEventType(row: any): EventType {
+  private static mapToEventType(row: EventTypeRow): EventType {
     return {
       id: row.id,
       tenantId: row.tenantId,
@@ -177,7 +189,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       eventType: row.eventType,
       description: row.description,
       schemaVersion: row.schemaVersion,
-      jsonSchema: row.jsonSchema,
+      jsonSchema: row.jsonSchema ?? {},
       isActive: row.isActive,
       createdAt: row.createdAt,
       createdBy: row.createdBy,
@@ -186,14 +198,16 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     };
   }
 
-  private encodeCursor(cursor: { createdAt: Date; id: string }): string {
-    return Buffer.from(JSON.stringify({
-      created_at: cursor.createdAt.toISOString(),
-      id: cursor.id,
-    })).toString('base64');
+  private static encodeCursor(cursor: { createdAt: Date; id: string }): string {
+    return Buffer.from(
+      JSON.stringify({
+        created_at: cursor.createdAt.toISOString(),
+        id: cursor.id,
+      }),
+    ).toString('base64');
   }
 
-  private decodeCursor(cursor: string): { createdAt: Date; id: string } {
+  private static decodeCursor(cursor: string): { createdAt: Date; id: string } {
     const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString());
     return {
       createdAt: new Date(decoded.created_at),

@@ -1,6 +1,6 @@
 import { Type } from '@sinclair/typebox';
 
-export const CreateLogMessageSchema = Type.Object({
+export const createLogMessageSchema = Type.Object({
   user_id: Type.String({ format: 'uuid' }),
   tenant_id: Type.String({ format: 'uuid' }),
   service: Type.String({ maxLength: 100 }),

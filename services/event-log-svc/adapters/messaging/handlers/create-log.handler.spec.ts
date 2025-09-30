@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { EventLog } from '@domain/entities/event-log.entity';
 import type { MockedObject } from 'vitest';
-import { CreateLogMessageHandler } from './create-log.handler';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IEventService } from '../../../domain/interfaces/event-service';
 import type { CreateLogMessage } from '../schemas/create-log-message.schema';
+import { CreateLogMessageHandler } from './create-log.handler';
 
 describe('CreateLogMessageHandler', () => {
   let handler: CreateLogMessageHandler;
@@ -37,7 +38,7 @@ describe('CreateLogMessageHandler', () => {
     };
 
     it('should process valid message successfully', async () => {
-      const mockEventLog = {
+      const mockEventLog: EventLog = {
         id: 'created-event-id',
         ...validMessage,
         userId: validMessage.user_id,
@@ -75,7 +76,7 @@ describe('CreateLogMessageHandler', () => {
           authenticated: true,
           userId: 'system',
           tenantId: validMessage.tenant_id,
-        })
+        }),
       );
     });
 
@@ -112,7 +113,7 @@ describe('CreateLogMessageHandler', () => {
           ipAddress: undefined,
           userAgent: undefined,
         }),
-        expect.any(Object)
+        expect.any(Object),
       );
     });
 
@@ -124,9 +125,7 @@ describe('CreateLogMessageHandler', () => {
         // missing required fields
       };
 
-      await expect(handler.handle(invalidMessage)).rejects.toThrow(
-        'Invalid message format'
-      );
+      await expect(handler.handle(invalidMessage)).rejects.toThrow('Invalid message format');
 
       expect(mockEventService.createEventLog).not.toHaveBeenCalled();
     });
@@ -135,9 +134,7 @@ describe('CreateLogMessageHandler', () => {
       const error = new Error('Database connection failed');
       mockEventService.createEventLog.mockRejectedValue(error);
 
-      await expect(handler.handle(validMessage)).rejects.toThrow(
-        'Database connection failed'
-      );
+      await expect(handler.handle(validMessage)).rejects.toThrow('Database connection failed');
     });
   });
 });

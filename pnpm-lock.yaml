@@ -153,6 +153,58 @@ importers:
 
   lib/shared-domain: {}
 
+  services/event-log-svc:
+    dependencies:
+      '@fastify/cors':
+        specifier: ^11.1.0
+        version: 11.1.0
+      '@fastify/swagger':
+        specifier: ^9.5.1
+        version: 9.5.1
+      '@fastify/swagger-ui':
+        specifier: ^5.2.3
+        version: 5.2.3
+      '@fastify/type-provider-typebox':
+        specifier: ^5.2.0
+        version: 5.2.0(@sinclair/typebox@0.34.41)
+      '@intterra/authz':
+        specifier: workspace:*
+        version: link:../../lib/authz
+      '@intterra/errors':
+        specifier: workspace:*
+        version: link:../../lib/errors
+      '@intterra/http':
+        specifier: workspace:*
+        version: link:../../lib/http
+      '@intterra/shared-domain':
+        specifier: workspace:*
+        version: link:../../lib/shared-domain
+      '@sinclair/typebox':
+        specifier: ^0.34.40
+        version: 0.34.41
+      fastify:
+        specifier: ^5.5.0
+        version: 5.6.0
+      kysely:
+        specifier: ^0.28.5
+        version: 0.28.5
+      pg:
+        specifier: ^8.16.3
+        version: 8.16.3
+      pino:
+        specifier: ^9.5.0
+        version: 9.7.0
+      uuid:
+        specifier: ^11.1.0
+        version: 11.1.0
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.15.5
+        version: 8.15.5
+      '@types/uuid':
+        specifier: ^11.0.0
+        version: 11.0.0
+
   services/identity-svc:
     dependencies:
       '@fastify/cors':
@@ -1311,6 +1363,10 @@ packages:
 
   '@types/tough-cookie@4.0.5':
     resolution: {integrity: sha512-/Ad8+nIOV7Rl++6f1BdKxFSMgmoqEoYbHRpPcx3JEfv8VRsQe9Z4mCXeJBzxs7mbHY/XOZZuXlRNfhpVPbs6ZA==}
+
+  '@types/uuid@11.0.0':
+    resolution: {integrity: sha512-HVyk8nj2m+jcFRNazzqyVKiZezyhDKrGUA3jlEcg/nZ6Ms+qHwocba1Y/AaVaznJTAM9xpdFSh+ptbNrhOGvZA==}
+    deprecated: This is a stub types definition. uuid provides its own type definitions, so you do not need this installed.
 
   '@types/uuid@9.0.8':
     resolution: {integrity: sha512-jg+97EGIcY9AGHJJRaaPVgetKDsrTgbRjQ5Msgjh/DQKEFl0DtyRr/VCOyD1T2R1MNeWPK/u7JoGhlDZnKBAfA==}
@@ -4645,6 +4701,10 @@ snapshots:
 
   '@types/tough-cookie@4.0.5':
     optional: true
+
+  '@types/uuid@11.0.0':
+    dependencies:
+      uuid: 11.1.0
 
   '@types/uuid@9.0.8': {}
 

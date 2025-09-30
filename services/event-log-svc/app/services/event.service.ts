@@ -1,47 +1,45 @@
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IEventService } from '../../domain/interfaces/event-service';
-import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
-import type { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
 import type {
-  EventLog,
-  CreateEventLogRequest,
-  EventSearchCriteria,
-  PaginatedResult,
   AggregationCriteria,
   AggregationResult,
+  CreateEventLogRequest,
+  EventLog,
+  EventSearchCriteria,
+  PaginatedResult,
 } from '../../domain/entities/event-log.entity';
+import type { IEventService } from '../../domain/interfaces/event-service';
+import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
 
 export class EventService implements IEventService {
   constructor(
-    private eventLogRepository: IEventLogRepository,
-    private authorizationClient: EventLogAuthorizationClient
+    private readonly eventLogRepository: IEventLogRepository,
+    private readonly authorizationClient: EventLogAuthorizationClient,
   ) {}
 
   async getEvents(
     criteria: EventSearchCriteria,
     principal: Principal,
-    tenantId?: string,
-    piiLevel: 'masked' | 'partial' | 'decrypted' = 'masked'
+    tenantId?: UUID,
+    piiLevel: 'masked' | 'partial' | 'decrypted' = 'masked',
   ): Promise<PaginatedResult<EventLog>> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     // Enforce authorization
     await this.authorizationClient.enforceEventRead(principal, undefined, targetTenant);
 
-    // Create UUID object for repository call
-    const tenantUuid = new UUID(targetTenant);
-
     // Ensure tenant isolation
     const tenantScopedCriteria = {
       ...criteria,
-      tenantId: targetTenant,
+      tenantId: targetTenant.attributes.value,
     };
 
-    const events = await this.eventLogRepository.findMany(tenantScopedCriteria, tenantUuid);
+    const events = await this.eventLogRepository.findMany(tenantScopedCriteria, targetTenant);
 
     // Apply PII handling (simplified for now - full implementation would include decryption logic)
-    const processedEvents = events.data.map(event => this.applyPIIHandling(event, piiLevel));
+    const processedEvents = events.data.map(event =>
+      EventService.applyPIIHandling(event, piiLevel),
+    );
 
     return {
       ...events,
@@ -52,64 +50,55 @@ export class EventService implements IEventService {
   async getEventById(
     id: string,
     principal: Principal,
-    tenantId?: string,
-    piiLevel: 'masked' | 'partial' | 'decrypted' = 'masked'
+    tenantId?: UUID,
+    piiLevel: 'masked' | 'partial' | 'decrypted' = 'masked',
   ): Promise<EventLog | null> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     // Enforce fine-grained authorization for specific event
     await this.authorizationClient.enforceEventRead(principal, id, targetTenant);
 
-    // Create UUID object for repository call
-    const tenantUuid = new UUID(targetTenant);
-
-    const event = await this.eventLogRepository.findById(id, tenantUuid);
+    const event = await this.eventLogRepository.findById(id, targetTenant);
 
     if (!event) {
       return null;
     }
 
     // Apply PII handling
-    return this.applyPIIHandling(event, piiLevel);
+    return EventService.applyPIIHandling(event, piiLevel);
   }
 
   async getAggregations(
     criteria: AggregationCriteria,
     principal: Principal,
-    tenantId?: string
+    tenantId?: UUID,
   ): Promise<AggregationResult> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     await this.authorizationClient.enforceAggregateAccess(principal, targetTenant);
 
-    // Create UUID object for repository call
-    const tenantUuid = new UUID(targetTenant);
-
     const tenantScopedCriteria = {
       ...criteria,
-      tenantId: targetTenant,
+      tenantId: targetTenant.attributes.value,
     };
 
-    return await this.eventLogRepository.aggregate(tenantScopedCriteria, tenantUuid);
+    return await this.eventLogRepository.aggregate(tenantScopedCriteria, targetTenant);
   }
 
-  async createEventLog(
-    request: CreateEventLogRequest,
-    principal: Principal
-  ): Promise<EventLog> {
+  async createEventLog(request: CreateEventLogRequest, principal: Principal): Promise<EventLog> {
     // For event creation, always use the principal's tenant unless explicitly authorized
     // for cross-tenant operations
     const eventLogRequest = {
       ...request,
-      tenantId: principal.tenantId,
+      tenantId: principal.tenantId.attributes.value,
     };
 
     return await this.eventLogRepository.create(eventLogRequest);
   }
 
-  private applyPIIHandling(event: EventLog, piiLevel: string): EventLog {
+  private static applyPIIHandling(event: EventLog, piiLevel: string): EventLog {
     if (!event.piiClassification || piiLevel === 'masked') {
-      return this.maskPIIFields(event);
+      return EventService.maskPIIFields(event);
     }
 
     // For now, just return the event as-is for partial/decrypted levels
@@ -117,15 +106,15 @@ export class EventService implements IEventService {
     return event;
   }
 
-  private maskPIIFields(event: EventLog): EventLog {
+  private static maskPIIFields(event: EventLog): EventLog {
     const maskedEventData = { ...event.eventData };
 
     if (event.piiClassification) {
       for (const piiField of event.piiClassification) {
-        if (maskedEventData[piiField.field]) {
-          maskedEventData[piiField.field] = this.applyMasking(
+        if (maskedEventData[piiField.field] !== undefined) {
+          maskedEventData[piiField.field] = EventService.applyMasking(
             maskedEventData[piiField.field] as string,
-            piiField.maskingStrategy
+            piiField.maskingStrategy,
           );
         }
       }
@@ -137,7 +126,7 @@ export class EventService implements IEventService {
     };
   }
 
-  private applyMasking(value: string, strategy: string): string {
+  private static applyMasking(value: string, strategy: string): string {
     switch (strategy) {
       case 'hash':
         return `***${value.slice(-4)}`;

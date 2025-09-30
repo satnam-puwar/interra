@@ -22,17 +22,17 @@ export interface EventLog {
   service: string;
   eventType: string;
   eventData: Record<string, unknown>;
-  correlationId?: string;
-  sessionId?: string;
-  ipAddress?: string;
-  userAgent?: string;
+  correlationId?: string | undefined;
+  sessionId?: string | undefined;
+  ipAddress?: string | undefined;
+  userAgent?: string | undefined;
   occurredAt: Date;
   createdAt: Date;
   createdBy: string;
   // PII-related fields
-  piiClassification?: PIIClassification[];
-  encryptionMetadata?: EncryptionMetadata;
-  dataRetentionPolicyId?: string;
+  piiClassification?: PIIClassification[] | undefined;
+  encryptionMetadata?: EncryptionMetadata | undefined;
+  dataRetentionPolicyId?: string | undefined;
 }
 
 export interface CreateEventLogRequest {
@@ -41,10 +41,10 @@ export interface CreateEventLogRequest {
   service: string;
   eventType: string;
   eventData: Record<string, unknown>;
-  correlationId?: string;
-  sessionId?: string;
-  ipAddress?: string;
-  userAgent?: string;
+  correlationId?: string | undefined;
+  sessionId?: string | undefined;
+  ipAddress?: string | undefined;
+  userAgent?: string | undefined;
   occurredAt: Date;
   createdBy: string;
 }

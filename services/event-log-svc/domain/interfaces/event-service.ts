@@ -7,30 +7,28 @@ import type {
   AggregationCriteria,
   AggregationResult,
 } from '../entities/event-log.entity';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface IEventService {
   getEvents(
     criteria: EventSearchCriteria,
     principal: Principal,
-    tenantId?: string,
-    piiLevel?: 'masked' | 'partial' | 'decrypted'
+    tenantId?: UUID,
+    piiLevel?: 'masked' | 'partial' | 'decrypted',
   ): Promise<PaginatedResult<EventLog>>;
 
   getEventById(
     id: string,
     principal: Principal,
-    tenantId?: string,
-    piiLevel?: 'masked' | 'partial' | 'decrypted'
+    tenantId?: UUID,
+    piiLevel?: 'masked' | 'partial' | 'decrypted',
   ): Promise<EventLog | null>;
 
   getAggregations(
     criteria: AggregationCriteria,
     principal: Principal,
-    tenantId?: string
+    tenantId?: UUID,
   ): Promise<AggregationResult>;
 
-  createEventLog(
-    request: CreateEventLogRequest,
-    principal: Principal
-  ): Promise<EventLog>;
+  createEventLog(request: CreateEventLogRequest, principal: Principal): Promise<EventLog>;
 }

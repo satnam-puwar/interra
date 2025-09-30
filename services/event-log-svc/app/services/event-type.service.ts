@@ -12,28 +12,28 @@ import type {
 
 export class EventTypeService implements IEventTypeService {
   constructor(
-    private eventTypeRepository: IEventTypeRepository,
-    private authorizationClient: EventLogAuthorizationClient
+    private readonly eventTypeRepository: IEventTypeRepository,
+    private readonly authorizationClient: EventLogAuthorizationClient,
   ) {}
 
   async createEventType(
     request: CreateEventTypeRequest,
     principal: Principal,
-    tenantId?: string
+    tenantId?: UUID,
   ): Promise<EventType> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     await this.authorizationClient.enforceEventTypeManagement(
       principal,
       'create',
       undefined,
-      targetTenant
+      targetTenant,
     );
 
     const eventTypeRequest = {
       ...request,
-      tenantId: targetTenant,
-      createdBy: principal.userId,
+      tenantId: targetTenant.attributes.value,
+      createdBy: principal.userId.attributes.value,
     };
 
     return await this.eventTypeRepository.create(eventTypeRequest);
@@ -42,68 +42,53 @@ export class EventTypeService implements IEventTypeService {
   async getEventTypes(
     criteria: EventTypeSearchCriteria,
     principal: Principal,
-    tenantId?: string
+    tenantId?: UUID,
   ): Promise<PaginatedResult<EventType>> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     await this.authorizationClient.enforceEventTypeManagement(
       principal,
       'read',
       undefined,
-      targetTenant
+      targetTenant,
     );
-
-    // Create UUID object for repository call
-    const tenantUuid = new UUID(targetTenant);
 
     const tenantScopedCriteria = {
       ...criteria,
-      tenantId: targetTenant,
+      tenantId: targetTenant.attributes.value,
     };
 
-    return await this.eventTypeRepository.findMany(tenantScopedCriteria, tenantUuid);
+    return await this.eventTypeRepository.findMany(tenantScopedCriteria, targetTenant);
   }
 
   async updateEventType(
     id: string,
     updates: Partial<EventType>,
     principal: Principal,
-    tenantId?: string
+    tenantId?: UUID,
   ): Promise<EventType> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     await this.authorizationClient.enforceEventTypeManagement(
       principal,
       'update',
       id,
-      targetTenant
+      targetTenant,
     );
 
-    // Create UUID objects for repository call
-    const tenantUuid = new UUID(targetTenant);
-    const userUuid = new UUID(principal.userId);
-
-    return await this.eventTypeRepository.update(id, updates, tenantUuid, userUuid);
+    return await this.eventTypeRepository.update(id, updates, targetTenant, principal.userId);
   }
 
-  async deactivateEventType(
-    id: string,
-    principal: Principal,
-    tenantId?: string
-  ): Promise<void> {
-    const targetTenant = tenantId || principal.tenantId;
+  async deactivateEventType(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
 
     await this.authorizationClient.enforceEventTypeManagement(
       principal,
       'delete',
       id,
-      targetTenant
+      targetTenant,
     );
 
-    // Create UUID objects for repository call
-    const tenantUuid = new UUID(targetTenant);
-    const userUuid = new UUID(principal.userId);
-
-    return await this.eventTypeRepository.deactivate(id, tenantUuid, userUuid);
+    return await this.eventTypeRepository.deactivate(id, targetTenant, principal.userId);
   }
 }

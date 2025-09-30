@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
-import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
-import { KyselyEventLogRepository } from './kysely-event-log.repo';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EventLogDatabase } from '../database/database';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { KyselyEventLogRepository } from './kysely-event-log.repo';
 
 describe('KyselyEventLogRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -16,9 +17,10 @@ describe('KyselyEventLogRepository', () => {
   const testUserId = new UUID();
   const testTenantId = new UUID();
 
-  const mockPrincipal = {
-    userId: testUserId.attributes.value,
-    tenantId: testTenantId.attributes.value,
+  const mockPrincipal: Principal = {
+    userId: testUserId,
+    tenantId: testTenantId,
+    authenticated: true,
   };
 
   beforeAll(async () => {
@@ -97,7 +99,7 @@ describe('KyselyEventLogRepository', () => {
       // Create test event
       const request = {
         userId: new UUID().attributes.value,
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { test: true },
@@ -105,10 +107,10 @@ describe('KyselyEventLogRepository', () => {
         createdBy: 'test-service',
       };
 
-      const created = await repository.create(request, mockPrincipal);
+      const created = await repository.create(request);
 
       // Find the event
-      const found = await repository.findById(created.id, mockPrincipal);
+      const found = await repository.findById(created.id, mockPrincipal.tenantId);
 
       expect(found).toBeDefined();
       expect(found!.id).toBe(created.id);
@@ -116,22 +118,17 @@ describe('KyselyEventLogRepository', () => {
     });
 
     it('should return null for non-existent event', async () => {
-      const result = await repository.findById(new UUID().attributes.value, mockPrincipal);
+      const result = await repository.findById(new UUID().attributes.value, mockPrincipal.tenantId);
       expect(result).toBeNull();
     });
 
     it('should enforce tenant isolation', async () => {
       const otherTenantId = new UUID();
       const otherUserId = new UUID();
-      const otherTenantPrincipal: Principal = {
-        authenticated: true,
-        userId: otherUserId.attributes.value,
-        tenantId: otherTenantId.attributes.value,
-      };
 
       // Create event with different tenant
       const request = {
-        userId: new UUID().attributes.value,
+        userId: otherUserId.attributes.value,
         tenantId: otherTenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.event',
@@ -140,10 +137,10 @@ describe('KyselyEventLogRepository', () => {
         createdBy: 'test-service',
       };
 
-      const created = await repository.create(request, otherTenantPrincipal);
+      const created = await repository.create(request);
 
       // Try to find with different tenant - should return null
-      const result = await repository.findById(created.id, mockPrincipal);
+      const result = await repository.findById(created.id, mockPrincipal.tenantId);
       expect(result).toBeNull();
     });
   });
@@ -154,7 +151,7 @@ describe('KyselyEventLogRepository', () => {
       const events = [
         {
           userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId,
+          tenantId: mockPrincipal.tenantId.attributes.value,
           service: 'service-1',
           eventType: 'test.event1',
           eventData: { test: 1 },
@@ -163,7 +160,7 @@ describe('KyselyEventLogRepository', () => {
         },
         {
           userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId,
+          tenantId: mockPrincipal.tenantId.attributes.value,
           service: 'service-2',
           eventType: 'test.event2',
           eventData: { test: 2 },
@@ -172,7 +169,7 @@ describe('KyselyEventLogRepository', () => {
         },
         {
           userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId,
+          tenantId: mockPrincipal.tenantId.attributes.value,
           service: 'service-1',
           eventType: 'test.event3',
           eventData: { test: 3 },
@@ -183,33 +180,35 @@ describe('KyselyEventLogRepository', () => {
       ];
 
       for (const event of events) {
-        await repository.create(event, mockPrincipal);
+        await repository.create(event);
       }
     });
 
     it('should find events with basic criteria', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         limit: 10,
         sortOrder: 'desc' as const,
       };
 
-      const result = await repository.findMany(criteria, mockPrincipal);
+      const result = await repository.findMany(criteria, mockPrincipal.tenantId);
 
       expect(result.data).toHaveLength(3);
       expect(result.pagination.hasMore).toBe(false);
-      expect(result.data.every(event => event.tenantId === mockPrincipal.tenantId)).toBe(true);
+      expect(
+        result.data.every(event => event.tenantId === mockPrincipal.tenantId.attributes.value),
+      ).toBe(true);
     });
 
     it('should filter by service', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         service: 'service-1',
         limit: 10,
         sortOrder: 'desc' as const,
       };
 
-      const result = await repository.findMany(criteria, mockPrincipal);
+      const result = await repository.findMany(criteria, mockPrincipal.tenantId);
 
       expect(result.data).toHaveLength(2);
       expect(result.data.every(event => event.service === 'service-1')).toBe(true);
@@ -217,13 +216,13 @@ describe('KyselyEventLogRepository', () => {
 
     it('should filter by event type', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         eventType: 'test.event1',
         limit: 10,
         sortOrder: 'desc' as const,
       };
 
-      const result = await repository.findMany(criteria, mockPrincipal);
+      const result = await repository.findMany(criteria, mockPrincipal.tenantId);
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].eventType).toBe('test.event1');
@@ -231,12 +230,12 @@ describe('KyselyEventLogRepository', () => {
 
     it('should handle pagination with limit', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         limit: 2,
         sortOrder: 'desc' as const,
       };
 
-      const result = await repository.findMany(criteria, mockPrincipal);
+      const result = await repository.findMany(criteria, mockPrincipal.tenantId);
 
       expect(result.data).toHaveLength(2);
       expect(result.pagination.hasMore).toBe(true);
@@ -250,7 +249,7 @@ describe('KyselyEventLogRepository', () => {
       const events = [
         {
           userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId,
+          tenantId: mockPrincipal.tenantId.attributes.value,
           service: 'service-1',
           eventType: 'test.event1',
           eventData: {},
@@ -259,7 +258,7 @@ describe('KyselyEventLogRepository', () => {
         },
         {
           userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId,
+          tenantId: mockPrincipal.tenantId.attributes.value,
           service: 'service-1',
           eventType: 'test.event2',
           eventData: {},
@@ -268,7 +267,7 @@ describe('KyselyEventLogRepository', () => {
         },
         {
           userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId,
+          tenantId: mockPrincipal.tenantId.attributes.value,
           service: 'service-2',
           eventType: 'test.event1',
           eventData: {},
@@ -278,19 +277,19 @@ describe('KyselyEventLogRepository', () => {
       ];
 
       for (const event of events) {
-        await repository.create(event, mockPrincipal);
+        await repository.create(event);
       }
     });
 
     it('should handle service summary aggregation', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         aggregationType: 'service_summary' as const,
         fromDate: new Date('2025-01-01T00:00:00Z'),
         toDate: new Date('2025-01-01T23:59:59Z'),
       };
 
-      const result = await repository.aggregate(criteria, mockPrincipal);
+      const result = await repository.aggregate(criteria, mockPrincipal.tenantId);
 
       expect(result.aggregationType).toBe('service_summary');
       expect(result.summary.totalEvents).toBe(3);
@@ -301,13 +300,13 @@ describe('KyselyEventLogRepository', () => {
 
     it('should handle event type summary aggregation', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         aggregationType: 'event_type_summary' as const,
         fromDate: new Date('2025-01-01T00:00:00Z'),
         toDate: new Date('2025-01-01T23:59:59Z'),
       };
 
-      const result = await repository.aggregate(criteria, mockPrincipal);
+      const result = await repository.aggregate(criteria, mockPrincipal.tenantId);
 
       expect(result.aggregationType).toBe('event_type_summary');
       expect(result.summary.totalEvents).toBe(3);
@@ -317,13 +316,13 @@ describe('KyselyEventLogRepository', () => {
 
     it('should throw error for unsupported aggregation type', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         aggregationType: 'unsupported' as any,
         fromDate: new Date(),
         toDate: new Date(),
       };
 
-      await expect(repository.aggregate(criteria, mockPrincipal)).rejects.toThrow(
+      await expect(repository.aggregate(criteria, mockPrincipal.tenantId)).rejects.toThrow(
         'Unsupported aggregation type',
       );
     });

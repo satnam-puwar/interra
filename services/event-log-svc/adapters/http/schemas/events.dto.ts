@@ -1,11 +1,12 @@
 import { Type } from '@sinclair/typebox';
-import { errorResponseSchemas } from '@intterra/http/schemas/error-response-schema';
 
 export const tenantHeaderSchema = Type.Object({
-  'x-tenant-id': Type.Optional(Type.String({
-    format: 'uuid',
-    description: 'Optional tenant UUID. If not provided, uses authenticated user\'s tenant.',
-  })),
+  'x-tenant-id': Type.Optional(
+    Type.String({
+      format: 'uuid',
+      description: "Optional tenant UUID. If not provided, uses authenticated user's tenant.",
+    }),
+  ),
 });
 
 export const eventIdParamsSchema = Type.Object({
@@ -24,7 +25,11 @@ export const eventSearchQuerySchema = Type.Object({
   correlationId: Type.Optional(Type.String({ format: 'uuid' })),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000, default: 100 })),
   cursor: Type.Optional(Type.String()),
-  sort: Type.Optional(Type.Union([Type.Literal('createdAt:desc'), Type.Literal('createdAt:asc')], { default: 'createdAt:desc' })),
+  sort: Type.Optional(
+    Type.Union([Type.Literal('createdAt:desc'), Type.Literal('createdAt:asc')], {
+      default: 'createdAt:desc',
+    }),
+  ),
 });
 
 export const aggregationQuerySchema = Type.Object({
@@ -38,7 +43,9 @@ export const aggregationQuerySchema = Type.Object({
   eventType: Type.Optional(Type.String()),
   fromDate: Type.String({ format: 'date-time' }),
   toDate: Type.String({ format: 'date-time' }),
-  groupBy: Type.Optional(Type.Union([Type.Literal('service'), Type.Literal('eventType'), Type.Literal('userId')])),
+  groupBy: Type.Optional(
+    Type.Union([Type.Literal('service'), Type.Literal('eventType'), Type.Literal('userId')]),
+  ),
 });
 
 export const eventLogSchema = Type.Object({
@@ -89,11 +96,16 @@ export const aggregationResponseSchema = Type.Object({
       from: Type.String({ format: 'date-time' }),
       to: Type.String({ format: 'date-time' }),
     }),
-    results: Type.Array(Type.Object({
-      date: Type.Optional(Type.String()),
-      totalEvents: Type.Integer(),
-      breakdown: Type.Optional(Type.Record(Type.String(), Type.Integer())),
-    }, { additionalProperties: false })),
+    results: Type.Array(
+      Type.Object(
+        {
+          date: Type.Optional(Type.String()),
+          totalEvents: Type.Integer(),
+          breakdown: Type.Optional(Type.Record(Type.String(), Type.Integer())),
+        },
+        { additionalProperties: false },
+      ),
+    ),
     summary: Type.Object({
       totalEvents: Type.Integer(),
       averagePerDay: Type.Optional(Type.Number()),
@@ -106,4 +118,3 @@ export const aggregationResponseSchema = Type.Object({
     correlationId: Type.String(),
   }),
 });
-

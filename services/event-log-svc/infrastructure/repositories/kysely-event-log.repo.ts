@@ -1,16 +1,17 @@
-import type { Kysely } from 'kysely';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
+import type { Kysely, SelectQueryBuilder } from 'kysely';
+import { v4 as uuidv4 } from 'uuid';
 import type {
-  EventLog,
-  CreateEventLogRequest,
-  EventSearchCriteria,
-  PaginatedResult,
   AggregationCriteria,
   AggregationResult,
+  CreateEventLogRequest,
+  EventLog,
+  EventSearchCriteria,
+  PaginatedResult,
+  PIIClassification,
 } from '../../domain/entities/event-log.entity';
+import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
 import type { EventLogDatabase } from '../database/database';
-import { v4 as uuidv4 } from 'uuid';
 
 export class KyselyEventLogRepository implements IEventLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
@@ -59,7 +60,50 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    return this.mapToEventLog(result);
+    return {
+      id: result.id,
+      userId: result.userId,
+      tenantId: result.tenantId,
+      service: result.service,
+      eventType: result.eventType,
+      eventData: result.eventData,
+      correlationId: result.correlationId ?? undefined,
+      sessionId: result.sessionId ?? undefined,
+      ipAddress: result.ipAddress ?? undefined,
+      userAgent: result.userAgent ?? undefined,
+      occurredAt: result.occurredAt,
+      createdAt: result.createdAt,
+      createdBy: result.createdBy,
+      piiClassification: result.piiClassification
+        ? result.piiClassification.map((item: Record<string, unknown>) => {
+            const result: PIIClassification = {
+              field: item.field as string,
+              level: ['direct', 'quasi', 'sensitive'].includes(item.level as string)
+                ? (item.level as 'direct' | 'quasi' | 'sensitive')
+                : 'quasi',
+              category: item.category as string,
+              maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(
+                item.maskingStrategy as string,
+              )
+                ? (item.maskingStrategy as 'hash' | 'tokenize' | 'redact' | 'anonymize')
+                : 'redact',
+              confidence: 0,
+              autoEncrypted: false,
+            };
+            return result;
+          })
+        : undefined,
+      encryptionMetadata: result.encryptionMetadata
+        ? {
+            encryptedFields: result.encryptionMetadata.encryptedFields as string[],
+            keyVersion: result.encryptionMetadata.keyVersion as string,
+            algorithm: 'A256GCM',
+            tenantId: result.encryptionMetadata.tenantId as string,
+            encryptedAt: new Date(result.encryptionMetadata.encryptedAt as string),
+          }
+        : undefined,
+      dataRetentionPolicyId: result.dataRetentionPolicyId ?? undefined,
+    };
   }
 
   async findById(id: string, tenantId: UUID): Promise<EventLog | null> {
@@ -70,12 +114,57 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       .where('tenantId', '=', tenantId.attributes.value) // Enforce tenant isolation
       .executeTakeFirst();
 
-    return result ? this.mapToEventLog(result) : null;
+    return result
+      ? {
+          id: result.id,
+          userId: result.userId,
+          tenantId: result.tenantId,
+          service: result.service,
+          eventType: result.eventType,
+          eventData: result.eventData,
+          correlationId: result.correlationId ?? undefined,
+          sessionId: result.sessionId ?? undefined,
+          ipAddress: result.ipAddress ?? undefined,
+          userAgent: result.userAgent ?? undefined,
+          occurredAt: result.occurredAt,
+          createdAt: result.createdAt,
+          createdBy: result.createdBy,
+          piiClassification: result.piiClassification
+            ? result.piiClassification.map((item: Record<string, unknown>) => {
+                const classification: PIIClassification = {
+                  field: item.field as string,
+                  level: ['direct', 'quasi', 'sensitive'].includes(item.level as string)
+                    ? (item.level as 'direct' | 'quasi' | 'sensitive')
+                    : 'quasi',
+                  category: item.category as string,
+                  maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(
+                    item.maskingStrategy as string,
+                  )
+                    ? (item.maskingStrategy as 'hash' | 'tokenize' | 'redact' | 'anonymize')
+                    : 'redact',
+                  confidence: 0,
+                  autoEncrypted: false,
+                };
+                return classification;
+              })
+            : undefined,
+          encryptionMetadata: result.encryptionMetadata
+            ? {
+                encryptedFields: result.encryptionMetadata.encryptedFields as string[],
+                keyVersion: result.encryptionMetadata.keyVersion as string,
+                algorithm: 'A256GCM',
+                tenantId: result.encryptionMetadata.tenantId as string,
+                encryptedAt: new Date(result.encryptionMetadata.encryptedAt as string),
+              }
+            : undefined,
+          dataRetentionPolicyId: result.dataRetentionPolicyId ?? undefined,
+        }
+      : null;
   }
 
   async findMany(
     criteria: EventSearchCriteria,
-    tenantId: UUID
+    tenantId: UUID,
   ): Promise<PaginatedResult<EventLog>> {
     let query = this.db
       .selectFrom('event_log.event_logs')
@@ -96,7 +185,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       query = query.where('eventType', '=', criteria.eventType);
     }
 
-    if (criteria.correlationId) {
+    if (criteria.correlationId != null) {
       query = query.where('correlationId', '=', criteria.correlationId);
     }
 
@@ -109,8 +198,8 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     }
 
     // Handle cursor-based pagination
-    if (criteria.cursor) {
-      const cursor = this.decodeCursor(criteria.cursor);
+    if (criteria.cursor != null) {
+      const cursor = KyselyEventLogRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
         query = query.where('createdAt', '>', cursor.createdAt);
       } else {
@@ -125,26 +214,68 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     const data = hasMore ? results.slice(0, criteria.limit) : results;
 
     const nextCursor = hasMore
-      ? this.encodeCursor({
+      ? KyselyEventLogRepository.encodeCursor({
           createdAt: data[data.length - 1].createdAt,
           id: data[data.length - 1].id,
         })
       : undefined;
 
     return {
-      data: data.map(result => this.mapToEventLog(result)),
+      data: data.map(result => {
+        return {
+          id: result.id,
+          userId: result.userId,
+          tenantId: result.tenantId,
+          service: result.service,
+          eventType: result.eventType,
+          eventData: result.eventData,
+          correlationId: result.correlationId ?? undefined,
+          sessionId: result.sessionId ?? undefined,
+          ipAddress: result.ipAddress ?? undefined,
+          userAgent: result.userAgent ?? undefined,
+          occurredAt: result.occurredAt,
+          createdAt: result.createdAt,
+          createdBy: result.createdBy,
+          piiClassification: result.piiClassification
+            ? result.piiClassification.map((item: Record<string, unknown>) => {
+                const classification: PIIClassification = {
+                  field: item.field as string,
+                  level: ['direct', 'quasi', 'sensitive'].includes(item.level as string)
+                    ? (item.level as 'direct' | 'quasi' | 'sensitive')
+                    : 'quasi',
+                  category: item.category as string,
+                  maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(
+                    item.maskingStrategy as string,
+                  )
+                    ? (item.maskingStrategy as 'hash' | 'tokenize' | 'redact' | 'anonymize')
+                    : 'redact',
+                  confidence: 0,
+                  autoEncrypted: false,
+                };
+                return classification;
+              })
+            : undefined,
+          encryptionMetadata: result.encryptionMetadata
+            ? {
+                encryptedFields: result.encryptionMetadata.encryptedFields as string[],
+                keyVersion: result.encryptionMetadata.keyVersion as string,
+                algorithm: 'A256GCM',
+                tenantId: result.encryptionMetadata.tenantId as string,
+                encryptedAt: new Date(result.encryptionMetadata.encryptedAt as string),
+              }
+            : undefined,
+          dataRetentionPolicyId: result.dataRetentionPolicyId ?? undefined,
+        };
+      }),
       pagination: {
         limit: criteria.limit,
         hasMore,
-        nextCursor,
+        ...(nextCursor !== undefined ? { nextCursor } : {}),
       },
     };
   }
 
-  async aggregate(
-    criteria: AggregationCriteria,
-    tenantId: UUID
-  ): Promise<AggregationResult> {
+  async aggregate(criteria: AggregationCriteria, tenantId: UUID): Promise<AggregationResult> {
     // This is a simplified implementation - a production version would be more optimized
     let query = this.db
       .selectFrom('event_log.event_logs')
@@ -152,30 +283,36 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       .where('occurredAt', '>=', criteria.fromDate)
       .where('occurredAt', '<=', criteria.toDate);
 
-    if (criteria.service) {
+    if (criteria.service != null) {
       query = query.where('service', '=', criteria.service);
     }
 
-    if (criteria.eventType) {
+    if (criteria.eventType != null) {
       query = query.where('eventType', '=', criteria.eventType);
     }
 
     switch (criteria.aggregationType) {
       case 'daily_counts':
-        return this.getDailyCounts(query, criteria);
+        return KyselyEventLogRepository.getDailyCounts(query, criteria);
       case 'hourly_counts':
-        return this.getHourlyCounts(query, criteria);
+        return KyselyEventLogRepository.getHourlyCounts(query, criteria);
       case 'service_summary':
-        return this.getServiceSummary(query, criteria);
+        return KyselyEventLogRepository.getServiceSummary(query, criteria);
       case 'event_type_summary':
-        return this.getEventTypeSummary(query, criteria);
+        return KyselyEventLogRepository.getEventTypeSummary(query, criteria);
       default:
-        throw new Error(`Unsupported aggregation type: ${criteria.aggregationType}`);
+        throw new Error(
+          `Unsupported aggregation type: ${
+            typeof criteria.aggregationType === 'string'
+              ? criteria.aggregationType
+              : String(criteria.aggregationType)
+          }`,
+        );
     }
   }
 
-  private async getDailyCounts(
-    query: any,
+  private static async getDailyCounts(
+    query: SelectQueryBuilder<EventLogDatabase, 'event_log.event_logs', {}>,
     criteria: AggregationCriteria,
   ): Promise<AggregationResult> {
     // Simplified implementation - would use SQL date functions in production
@@ -196,10 +333,13 @@ export class KyselyEventLogRepository implements IEventLogRepository {
         {
           date: criteria.fromDate.toISOString().split('T')[0],
           totalEvents,
-          breakdown: results.reduce((acc, row) => {
-            acc[row.service] = Number(row.count);
-            return acc;
-          }, {} as Record<string, number>),
+          breakdown: results.reduce(
+            (acc, row) => {
+              acc[row.service] = Number(row.count);
+              return acc;
+            },
+            {} as Record<string, number>,
+          ),
         },
       ],
       summary: {
@@ -211,12 +351,18 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     };
   }
 
-  private async getHourlyCounts(query: any, criteria: AggregationCriteria): Promise<AggregationResult> {
+  private static async getHourlyCounts(
+    query: SelectQueryBuilder<EventLogDatabase, 'event_log.event_logs', {}>,
+    criteria: AggregationCriteria,
+  ): Promise<AggregationResult> {
     // Placeholder implementation
-    return this.getDailyCounts(query, criteria);
+    return KyselyEventLogRepository.getDailyCounts(query, criteria);
   }
 
-  private async getServiceSummary(query: any, criteria: AggregationCriteria): Promise<AggregationResult> {
+  private static async getServiceSummary(
+    query: SelectQueryBuilder<EventLogDatabase, 'event_log.event_logs', {}>,
+    criteria: AggregationCriteria,
+  ): Promise<AggregationResult> {
     const results = await query
       .select('service')
       .select(eb => eb.fn.count('id').as('count'))
@@ -234,10 +380,13 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       results: [
         {
           totalEvents,
-          breakdown: results.reduce((acc, row) => {
-            acc[row.service] = Number(row.count);
-            return acc;
-          }, {} as Record<string, number>),
+          breakdown: results.reduce(
+            (acc, row) => {
+              acc[row.service] = Number(row.count);
+              return acc;
+            },
+            {} as Record<string, number>,
+          ),
         },
       ],
       summary: {
@@ -246,7 +395,10 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     };
   }
 
-  private async getEventTypeSummary(query: any, criteria: AggregationCriteria): Promise<AggregationResult> {
+  private static async getEventTypeSummary(
+    query: SelectQueryBuilder<EventLogDatabase, 'event_log.event_logs', {}>,
+    criteria: AggregationCriteria,
+  ): Promise<AggregationResult> {
     const results = await query
       .select('eventType')
       .select(eb => eb.fn.count('id').as('count'))
@@ -264,10 +416,13 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       results: [
         {
           totalEvents,
-          breakdown: results.reduce((acc, row) => {
-            acc[row.eventType] = Number(row.count);
-            return acc;
-          }, {} as Record<string, number>),
+          breakdown: results.reduce(
+            (acc, row) => {
+              acc[row.eventType] = Number(row.count);
+              return acc;
+            },
+            {} as Record<string, number>,
+          ),
         },
       ],
       summary: {
@@ -276,35 +431,16 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     };
   }
 
-  private mapToEventLog(row: any): EventLog {
-    return {
-      id: row.id,
-      userId: row.userId,
-      tenantId: row.tenantId,
-      service: row.service,
-      eventType: row.eventType,
-      eventData: row.eventData,
-      correlationId: row.correlationId,
-      sessionId: row.sessionId,
-      ipAddress: row.ipAddress,
-      userAgent: row.userAgent,
-      occurredAt: row.occurredAt,
-      createdAt: row.createdAt,
-      createdBy: row.createdBy,
-      piiClassification: row.piiClassification,
-      encryptionMetadata: row.encryptionMetadata,
-      dataRetentionPolicyId: row.dataRetentionPolicyId,
-    };
+  private static encodeCursor(cursor: { createdAt: Date; id: string }): string {
+    return Buffer.from(
+      JSON.stringify({
+        created_at: cursor.createdAt.toISOString(),
+        id: cursor.id,
+      }),
+    ).toString('base64');
   }
 
-  private encodeCursor(cursor: { createdAt: Date; id: string }): string {
-    return Buffer.from(JSON.stringify({
-      created_at: cursor.createdAt.toISOString(),
-      id: cursor.id,
-    })).toString('base64');
-  }
-
-  private decodeCursor(cursor: string): { createdAt: Date; id: string } {
+  private static decodeCursor(cursor: string): { createdAt: Date; id: string } {
     const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString());
     return {
       createdAt: new Date(decoded.created_at),

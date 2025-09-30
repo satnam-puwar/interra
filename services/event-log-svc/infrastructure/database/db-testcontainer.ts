@@ -49,23 +49,18 @@ export async function setupDatabaseSnapshot() {
     logContent += chunk.toString();
   });
 
-  logs.on('end', () => {
-    console.log('Flyway migration logs:', logContent);
+  // Wait for logs to be fully read
+  await new Promise(resolve => {
+    logs.on('end', resolve);
   });
 
-  // Wait for flyway container to finish (it should complete migration then exit)
-  const exitCode = await flywayContainer.wait();
-
-  if (exitCode !== 0) {
-    throw new Error(`Flyway migration failed with exit code ${exitCode}. Logs: ${logContent}`);
+  // Check for success in logs
+  if (logContent.includes('Successfully applied')) {
+    await pgContainer.snapshot();
+    return { pgContainer, connectionConfig, network };
   }
 
-  // Create a snapshot for restoring database state between tests
-  const snapshot = await pgContainer.restoreSnapshot();
+  console.error('Flyway migration failed. Logs:', logContent);
 
-  return {
-    pgContainer,
-    connectionConfig,
-    snapshot,
-  };
+  throw new Error('Flyway migration failed. Check the logs for details.');
 }

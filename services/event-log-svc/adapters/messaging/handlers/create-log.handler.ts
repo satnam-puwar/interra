@@ -1,22 +1,26 @@
 import { Value } from '@sinclair/typebox/value';
 import type { IEventService } from '../../../domain/interfaces/event-service';
 import type { Principal } from '@intterra/authz';
-import { CreateLogMessageSchema, type CreateLogMessage } from '../schemas/create-log-message.schema';
+import {
+  createLogMessageSchema,
+  type CreateLogMessage,
+} from '../schemas/create-log-message.schema';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class CreateLogMessageHandler {
-  constructor(private eventService: IEventService) {}
+  constructor(private readonly eventService: IEventService) {}
 
-  async handle(messageBody: unknown, messageProperties?: any): Promise<void> {
+  async handle(messageBody: unknown, _messageProperties?: unknown): Promise<void> {
     try {
       // Validate message format
-      const message = this.validateMessage(messageBody);
+      const message = CreateLogMessageHandler.validateMessage(messageBody);
 
       // Create a system principal for message processing
       // In a real implementation, this would be based on the service identity
       const systemPrincipal: Principal = {
         authenticated: true,
-        userId: 'system',
-        tenantId: message.tenant_id,
+        userId: new UUID(),
+        tenantId: new UUID(),
       };
 
       // Transform message to create request
@@ -44,9 +48,9 @@ export class CreateLogMessageHandler {
     }
   }
 
-  private validateMessage(body: unknown): CreateLogMessage {
-    if (!Value.Check(CreateLogMessageSchema, body)) {
-      const errors = [...Value.Errors(CreateLogMessageSchema, body)];
+  private static validateMessage(body: unknown): CreateLogMessage {
+    if (!Value.Check(createLogMessageSchema, body)) {
+      const errors = [...Value.Errors(createLogMessageSchema, body)];
       throw new Error(`Invalid message format: ${errors.map(e => e.message).join(', ')}`);
     }
     return body as CreateLogMessage;

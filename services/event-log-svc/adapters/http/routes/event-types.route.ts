@@ -1,19 +1,18 @@
 import type { FastifyInstance } from 'fastify';
+import { v4 as uuidv4 } from 'uuid';
 import type { IEventTypeService } from '../../../domain/interfaces/event-type-service';
 import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
-import type { TenantAwareRequest } from '../middleware/tenant-resolution.middleware';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
-import { tenantHeaderSchema } from '../schemas/events.dto';
-import { errorResponseSchemass } from '@intterra/http/schemas/error-response-schema';
 import {
-  eventTypeIdParamsSchema,
   createEventTypeSchema,
-  updateEventTypeSchema,
+  eventTypeIdParamsSchema,
+  eventTypeListResponseSchema,
   eventTypeQuerySchema,
   eventTypeResponseSchema,
-  eventTypeListResponseSchema,
+  updateEventTypeSchema,
 } from '../schemas/event-types.dto';
-import { v4 as uuidv4 } from 'uuid';
+import { tenantHeaderSchema } from '../schemas/events.dto';
+import { errorResponseSchemas } from '@intterra/http';
 
 export async function eventTypeRoutes(
   fastify: FastifyInstance,
@@ -23,7 +22,15 @@ export async function eventTypeRoutes(
   },
 ): Promise<void> {
   // POST /event-types
-  fastify.post(
+  fastify.post<{
+    Body: {
+      service: string;
+      eventType: string;
+      description: string;
+      schemaVersion?: string;
+      jsonSchema?: Record<string, unknown>;
+    };
+  }>(
     '/event-types',
     {
       preHandler: [tenantResolutionMiddleware],
@@ -32,29 +39,27 @@ export async function eventTypeRoutes(
         body: createEventTypeSchema,
         response: {
           201: eventTypeResponseSchema,
-          400: errorResponseSchemas,
-          401: errorResponseSchemas,
-          403: errorResponseSchemas,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
     },
     async (request, reply) => {
-      const tenantAwareRequest = request as TenantAwareRequest;
-
       const createRequest = {
-        tenantId: tenantAwareRequest.resolvedTenantId,
+        tenantId: request.resolvedTenantId.attributes.value,
         service: request.body.service,
         eventType: request.body.eventType,
         description: request.body.description,
-        schemaVersion: request.body.schemaVersion || '1.0',
-        jsonSchema: request.body.jsonSchema,
-        createdBy: tenantAwareRequest.principal.userId,
+        schemaVersion: request.body.schemaVersion ?? '1.0',
+        jsonSchema: request.body.jsonSchema ?? undefined,
+        createdBy: request.principal.userId.attributes.value,
       };
 
       const eventType = await options.eventTypeService.createEventType(
         createRequest,
-        tenantAwareRequest.principal,
-        tenantAwareRequest.resolvedTenantId,
+        request.principal,
+        request.resolvedTenantId,
       );
 
       reply.code(201);
@@ -74,7 +79,14 @@ export async function eventTypeRoutes(
   );
 
   // GET /event-types
-  fastify.get(
+  fastify.get<{
+    Querystring: {
+      service?: string;
+      isActive?: boolean;
+      limit?: number;
+      cursor?: string;
+    };
+  }>(
     '/event-types',
     {
       preHandler: [tenantResolutionMiddleware],
@@ -83,26 +95,24 @@ export async function eventTypeRoutes(
         querystring: eventTypeQuerySchema,
         response: {
           200: eventTypeListResponseSchema,
-          401: errorResponseSchemas,
-          403: errorResponseSchemas,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
     },
-    async (request, reply) => {
-      const tenantAwareRequest = request as TenantAwareRequest;
-
+    async (request, _reply) => {
       const criteria = {
-        tenantId: tenantAwareRequest.resolvedTenantId,
+        tenantId: request.resolvedTenantId.attributes.value,
         service: request.query.service,
         isActive: request.query.isActive,
-        limit: request.query.limit || 50,
+        limit: request.query.limit ?? 50,
         cursor: request.query.cursor,
       };
 
       const result = await options.eventTypeService.getEventTypes(
         criteria,
-        tenantAwareRequest.principal,
-        tenantAwareRequest.resolvedTenantId,
+        request.principal,
+        request.resolvedTenantId,
       );
 
       return {
@@ -112,7 +122,11 @@ export async function eventTypeRoutes(
           createdAt: eventType.createdAt.toISOString(),
           updatedAt: eventType.updatedAt.toISOString(),
         })),
-        pagination: result.pagination,
+        pagination: {
+          limit: criteria.limit,
+          hasMore: result.hasMore,
+          nextCursor: result.nextCursor,
+        },
         meta: {
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
@@ -122,7 +136,14 @@ export async function eventTypeRoutes(
   );
 
   // PUT /event-types/:id
-  fastify.put(
+  fastify.put<{
+    Params: { id: string };
+    Body: {
+      description?: string;
+      schemaVersion?: string;
+      jsonSchema?: Record<string, unknown>;
+    };
+  }>(
     '/event-types/:id',
     {
       preHandler: [tenantResolutionMiddleware],
@@ -132,27 +153,25 @@ export async function eventTypeRoutes(
         body: updateEventTypeSchema,
         response: {
           200: eventTypeResponseSchema,
-          400: errorResponseSchemas,
-          401: errorResponseSchemas,
-          403: errorResponseSchemas,
-          404: errorResponseSchemas,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
     },
-    async (request, reply) => {
-      const tenantAwareRequest = request as TenantAwareRequest;
-
+    async request => {
       const updates = {
         ...request.body,
-        updatedBy: tenantAwareRequest.principal.userId,
+        updatedBy: request.principal.userId.attributes.value,
         updatedAt: new Date(),
       };
 
       const eventType = await options.eventTypeService.updateEventType(
         request.params.id,
         updates,
-        tenantAwareRequest.principal,
-        tenantAwareRequest.resolvedTenantId,
+        request.principal,
+        request.resolvedTenantId,
       );
 
       return {
@@ -171,7 +190,9 @@ export async function eventTypeRoutes(
   );
 
   // DELETE /event-types/:id
-  fastify.delete(
+  fastify.delete<{
+    Params: { id: string };
+  }>(
     '/event-types/:id',
     {
       preHandler: [tenantResolutionMiddleware],
@@ -180,22 +201,22 @@ export async function eventTypeRoutes(
         params: eventTypeIdParamsSchema,
         response: {
           204: { type: 'null' },
-          401: errorResponseSchemas,
-          403: errorResponseSchemas,
-          404: errorResponseSchemas,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
     },
-    async (request, reply) => {
-      const tenantAwareRequest = request as TenantAwareRequest;
-
+    async (request, _reply) => {
       await options.eventTypeService.deactivateEventType(
         request.params.id,
-        tenantAwareRequest.principal,
-        tenantAwareRequest.resolvedTenantId,
+        request.principal,
+        request.resolvedTenantId,
       );
 
-      reply.code(204).send();
+      _reply.code(204).send();
     },
   );
+
+  return Promise.resolve();
 }

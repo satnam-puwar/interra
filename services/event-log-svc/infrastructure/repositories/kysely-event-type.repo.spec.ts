@@ -1,11 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
-import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
-import { Pool } from 'pg';
-import { KyselyEventTypeRepository } from './kysely-event-type.repo';
-import type { EventLogDatabase } from '../database/database';
-import type { Principal } from '@intterra/authz';
-import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { EventLogDatabase } from '../database/database';
+import { setupDatabaseSnapshot } from '../database/db-testcontainer';
+import { KyselyEventTypeRepository } from './kysely-event-type.repo';
 
 describe('KyselyEventTypeRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -118,18 +117,13 @@ describe('KyselyEventTypeRepository', () => {
     });
 
     it('should return null for non-existent event type', async () => {
-      const result = await repository.findById(new UUID(, testTenantId).attributes.value);
+      const result = await repository.findById(new UUID().attributes.value, testTenantId);
       expect(result).toBeNull();
     });
 
     it('should enforce tenant isolation', async () => {
       const otherTenantId = new UUID();
       const otherUserId = new UUID();
-      const otherTenantPrincipal: Principal = {
-        authenticated: true,
-        userId: otherUserId.attributes.value,
-        tenantId: otherTenantId.attributes.value,
-      };
 
       // Create event type with different tenant
       const request = {
@@ -217,10 +211,10 @@ describe('KyselyEventTypeRepository', () => {
       const result = await repository.findMany(criteria, testTenantId);
 
       expect(result.data).toHaveLength(3);
-      expect(result.pagination.hasMore).toBe(false);
-      expect(result.data.every(eventType => eventType.tenantId === testTenantId.attributes.value)).toBe(
-        true,
-      );
+      expect(result.hasMore).toBe(false);
+      expect(
+        result.data.every(eventType => eventType.tenantId === testTenantId.attributes.value),
+      ).toBe(true);
     });
 
     it('should filter by service', async () => {
@@ -240,9 +234,9 @@ describe('KyselyEventTypeRepository', () => {
       // Deactivate one event type
       const allEventTypes = await repository.findMany(
         { tenantId: testTenantId.attributes.value, limit: 10 },
-        mockPrincipal,
+        testTenantId,
       );
-      await repository.deactivate(allEventTypes.data[0].id);
+      await repository.deactivate(allEventTypes.data[0].id, testTenantId, testUserId);
 
       const criteria = {
         tenantId: testTenantId.attributes.value,
@@ -265,8 +259,8 @@ describe('KyselyEventTypeRepository', () => {
       const result = await repository.findMany(criteria, testTenantId);
 
       expect(result.data).toHaveLength(2);
-      expect(result.pagination.hasMore).toBe(true);
-      expect(result.pagination.nextCursor).toBeDefined();
+      expect(result.hasMore).toBe(true);
+      expect(result.nextCursor).toBeDefined();
     });
   });
 
@@ -294,7 +288,7 @@ describe('KyselyEventTypeRepository', () => {
         },
       };
 
-      const updated = await repository.update(created.id, updates);
+      const updated = await repository.update(created.id, updates, testTenantId, testUserId);
 
       expect(updated.description).toBe(updates.description);
       expect(updated.schemaVersion).toBe(updates.schemaVersion);
@@ -304,14 +298,6 @@ describe('KyselyEventTypeRepository', () => {
     });
 
     it('should enforce tenant isolation for updates', async () => {
-      const otherTenantId = new UUID();
-      const otherUserId = new UUID();
-      const otherTenantPrincipal: Principal = {
-        authenticated: true,
-        userId: otherUserId.attributes.value,
-        tenantId: otherTenantId.attributes.value,
-      };
-
       // Create event type with different tenant
       const request = {
         tenantId: otherTenantId.attributes.value,
@@ -326,7 +312,7 @@ describe('KyselyEventTypeRepository', () => {
 
       // Try to update with different tenant - should throw error
       await expect(
-        repository.update(created.id, { description: 'Hacked!' }),
+        repository.update(created.id, { description: 'Hacked!' }, otherTenantId, otherUserId),
       ).rejects.toThrow();
     });
   });
@@ -347,7 +333,7 @@ describe('KyselyEventTypeRepository', () => {
       expect(created.isActive).toBe(true);
 
       // Deactivate the event type
-      await repository.deactivate(created.id);
+      await repository.deactivate(created.id, testTenantId, testUserId);
 
       // Verify it's deactivated
       const found = await repository.findById(created.id, testTenantId);
@@ -356,14 +342,6 @@ describe('KyselyEventTypeRepository', () => {
     });
 
     it('should enforce tenant isolation for deactivation', async () => {
-      const otherTenantId = new UUID();
-      const otherUserId = new UUID();
-      const otherTenantPrincipal: Principal = {
-        authenticated: true,
-        userId: otherUserId.attributes.value,
-        tenantId: otherTenantId.attributes.value,
-      };
-
       // Create event type with different tenant
       const request = {
         tenantId: otherTenantId.attributes.value,
@@ -377,7 +355,7 @@ describe('KyselyEventTypeRepository', () => {
       const created = await repository.create(request);
 
       // Try to deactivate with different tenant - should throw error
-      await expect(repository.deactivate(created.id)).rejects.toThrow();
+      await expect(repository.deactivate(created.id, otherTenantId, otherUserId)).rejects.toThrow();
     });
   });
 });

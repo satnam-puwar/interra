@@ -4,6 +4,7 @@ import { EventService } from './event.service';
 import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
 import type { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
 import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('EventService', () => {
   let service: EventService;
@@ -12,8 +13,8 @@ describe('EventService', () => {
 
   const mockPrincipal: Principal = {
     authenticated: true,
-    userId: 'test-user-id',
-    tenantId: 'test-tenant-id',
+    userId: new UUID(),
+    tenantId: new UUID(),
   };
 
   beforeEach(() => {
@@ -28,7 +29,7 @@ describe('EventService', () => {
       enforceEventRead: vi.fn(),
       enforceEventTypeManagement: vi.fn(),
       enforceAggregateAccess: vi.fn(),
-    };
+    } as unknown as MockedObject<EventLogAuthorizationClient>;
 
     service = new EventService(mockRepository, mockAuthClient);
   });
@@ -51,7 +52,7 @@ describe('EventService', () => {
       expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
         mockPrincipal,
         undefined,
-        'test-tenant-id'
+        'test-tenant-id',
       );
     });
 
@@ -73,7 +74,7 @@ describe('EventService', () => {
         expect.objectContaining({
           tenantId: 'resolved-tenant-id',
         }),
-        mockPrincipal
+        mockPrincipal,
       );
     });
   });
@@ -81,7 +82,7 @@ describe('EventService', () => {
   describe('getEventById', () => {
     it('should enforce fine-grained authorization for specific event', async () => {
       const eventId = 'test-event-id';
-      
+
       mockRepository.findById.mockResolvedValue(null);
 
       await service.getEventById(eventId, mockPrincipal);
@@ -89,7 +90,7 @@ describe('EventService', () => {
       expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
         mockPrincipal,
         eventId,
-        'test-tenant-id'
+        'test-tenant-id',
       );
     });
 
@@ -122,7 +123,7 @@ describe('EventService', () => {
 
       expect(mockAuthClient.enforceAggregateAccess).toHaveBeenCalledWith(
         mockPrincipal,
-        'test-tenant-id'
+        'test-tenant-id',
       );
     });
   });
@@ -153,7 +154,7 @@ describe('EventService', () => {
         expect.objectContaining({
           tenantId: 'test-tenant-id', // Should use principal's tenant
         }),
-        mockPrincipal
+        mockPrincipal,
       );
     });
   });

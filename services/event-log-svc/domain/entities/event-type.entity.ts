@@ -19,16 +19,16 @@ export interface CreateEventTypeRequest {
   eventType: string;
   description: string;
   schemaVersion: string;
-  jsonSchema?: Record<string, unknown>;
+  jsonSchema?: Record<string, unknown> | undefined;
   createdBy: string;
 }
 
 export interface EventTypeSearchCriteria {
   tenantId: string;
-  service?: string;
-  isActive?: boolean;
+  service?: string | undefined;
+  isActive?: boolean | undefined;
   limit: number;
-  cursor?: string;
+  cursor?: string | undefined;
 }
 
 export interface PaginatedResult<T> {
