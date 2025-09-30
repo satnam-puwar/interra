@@ -1,13 +1,18 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
-import pg from 'pg';
+import { Pool } from 'pg';
 import { KyselyEventLogRepository } from './kysely-event-log.repo';
 import type { EventLogDatabase } from '../database/database';
 import type { Principal } from '@intterra/authz';
+import { setupDatabaseSnapshot } from '../database/db-testcontainer';
+import { v4 as uuidv4 } from 'uuid';
 
 describe('KyselyEventLogRepository', () => {
   let db: Kysely<EventLogDatabase>;
   let repository: KyselyEventLogRepository;
+
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let testPgContainer: (typeof snapshot)['pgContainer'];
 
   const mockPrincipal: Principal = {
     authenticated: true,
@@ -15,34 +20,35 @@ describe('KyselyEventLogRepository', () => {
     tenantId: 'test-tenant',
   };
 
-  beforeEach(() => {
-    // In a real test, this would use testcontainers or a test database
-    // For now, we'll mock the database operations
-    db = new Kysely<EventLogDatabase>({
-      dialect: new PostgresDialect({
-        pool: new pg.Pool({
-          host: 'localhost',
-          port: 5432,
-          user: 'postgres',
-          password: 'password',
-          database: 'test_event_log',
-        }),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+    testPgContainer = snapshot.pgContainer;
+  });
 
-    repository = new KyselyEventLogRepository(db);
+  afterAll(async () => {
+    await testPgContainer.stop();
   });
 
   afterEach(async () => {
     await db.destroy();
   });
 
+  beforeEach(async () => {
+    await testPgContainer.restoreSnapshot();
+    db = new Kysely<EventLogDatabase>({
+      dialect: new PostgresDialect({
+        pool: new Pool(snapshot.connectionConfig),
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repository = new KyselyEventLogRepository(db);
+  });
+
   describe('create', () => {
     it('should create an event log entry', async () => {
       const request = {
-        userId: 'user-123',
-        tenantId: 'tenant-123',
+        userId: uuidv4(),
+        tenantId: mockPrincipal.tenantId,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { action: 'test', value: 42 },
@@ -50,101 +56,273 @@ describe('KyselyEventLogRepository', () => {
         createdBy: 'test-service',
       };
 
-      // This test would only pass with a real database connection
-      // In a full implementation, we'd use testcontainers
-      try {
-        const result = await repository.create(request, mockPrincipal);
-        
-        expect(result.id).toBeDefined();
-        expect(result.userId).toBe(request.userId);
-        expect(result.tenantId).toBe(request.tenantId);
-        expect(result.service).toBe(request.service);
-        expect(result.eventType).toBe(request.eventType);
-        expect(result.eventData).toEqual(request.eventData);
-      } catch (error) {
-        // Expected to fail without database connection
-        expect(error).toBeDefined();
-      }
+      const result = await repository.create(request, mockPrincipal);
+
+      expect(result.id).toBeDefined();
+      expect(result.userId).toBe(request.userId);
+      expect(result.tenantId).toBe(request.tenantId);
+      expect(result.service).toBe(request.service);
+      expect(result.eventType).toBe(request.eventType);
+      expect(result.eventData).toEqual(request.eventData);
+      expect(result.createdAt).toBeInstanceOf(Date);
+    });
+
+    it('should create event with optional fields', async () => {
+      const request = {
+        userId: uuidv4(),
+        tenantId: mockPrincipal.tenantId,
+        service: 'test-service',
+        eventType: 'test.event',
+        eventData: { action: 'test' },
+        correlationId: uuidv4(),
+        sessionId: 'test-session',
+        ipAddress: '192.168.1.1',
+        userAgent: 'test-agent',
+        occurredAt: new Date(),
+        createdBy: 'test-service',
+      };
+
+      const result = await repository.create(request, mockPrincipal);
+
+      expect(result.correlationId).toBe(request.correlationId);
+      expect(result.sessionId).toBe(request.sessionId);
+      expect(result.ipAddress).toBe(request.ipAddress);
+      expect(result.userAgent).toBe(request.userAgent);
     });
   });
 
   describe('findById', () => {
-    it('should enforce tenant isolation', async () => {
-      const eventId = 'test-event-id';
+    it('should find event by id with tenant isolation', async () => {
+      // Create test event
+      const request = {
+        userId: uuidv4(),
+        tenantId: mockPrincipal.tenantId,
+        service: 'test-service',
+        eventType: 'test.event',
+        eventData: { test: true },
+        occurredAt: new Date(),
+        createdBy: 'test-service',
+      };
 
-      try {
-        await repository.findById(eventId, mockPrincipal);
-      } catch (error) {
-        // Expected to fail without database connection
-        expect(error).toBeDefined();
-      }
+      const created = await repository.create(request, mockPrincipal);
+
+      // Find the event
+      const found = await repository.findById(created.id, mockPrincipal);
+
+      expect(found).toBeDefined();
+      expect(found!.id).toBe(created.id);
+      expect(found!.tenantId).toBe(mockPrincipal.tenantId);
+    });
+
+    it('should return null for non-existent event', async () => {
+      const result = await repository.findById(uuidv4(), mockPrincipal);
+      expect(result).toBeNull();
+    });
+
+    it('should enforce tenant isolation', async () => {
+      const otherTenantPrincipal: Principal = {
+        authenticated: true,
+        userId: 'other-user',
+        tenantId: 'other-tenant',
+      };
+
+      // Create event with different tenant
+      const request = {
+        userId: uuidv4(),
+        tenantId: 'other-tenant',
+        service: 'test-service',
+        eventType: 'test.event',
+        eventData: { test: true },
+        occurredAt: new Date(),
+        createdBy: 'test-service',
+      };
+
+      const created = await repository.create(request, otherTenantPrincipal);
+
+      // Try to find with different tenant - should return null
+      const result = await repository.findById(created.id, mockPrincipal);
+      expect(result).toBeNull();
     });
   });
 
   describe('findMany', () => {
-    it('should apply tenant scoping to criteria', async () => {
-      const criteria = {
-        tenantId: 'different-tenant',
-        limit: 10,
-        sortOrder: 'desc' as const,
-      };
+    beforeEach(async () => {
+      // Create some test events
+      const events = [
+        {
+          userId: uuidv4(),
+          tenantId: mockPrincipal.tenantId,
+          service: 'service-1',
+          eventType: 'test.event1',
+          eventData: { test: 1 },
+          occurredAt: new Date('2025-01-01T10:00:00Z'),
+          createdBy: 'test-service',
+        },
+        {
+          userId: uuidv4(),
+          tenantId: mockPrincipal.tenantId,
+          service: 'service-2',
+          eventType: 'test.event2',
+          eventData: { test: 2 },
+          occurredAt: new Date('2025-01-01T11:00:00Z'),
+          createdBy: 'test-service',
+        },
+        {
+          userId: uuidv4(),
+          tenantId: mockPrincipal.tenantId,
+          service: 'service-1',
+          eventType: 'test.event3',
+          eventData: { test: 3 },
+          correlationId: uuidv4(),
+          occurredAt: new Date('2025-01-01T12:00:00Z'),
+          createdBy: 'test-service',
+        },
+      ];
 
-      try {
-        await repository.findMany(criteria, mockPrincipal);
-      } catch (error) {
-        // Expected to fail without database connection
-        expect(error).toBeDefined();
+      for (const event of events) {
+        await repository.create(event, mockPrincipal);
       }
     });
 
-    it('should handle pagination with cursor', async () => {
+    it('should find events with basic criteria', async () => {
       const criteria = {
-        tenantId: 'test-tenant',
+        tenantId: mockPrincipal.tenantId,
         limit: 10,
         sortOrder: 'desc' as const,
-        cursor: 'eyJjcmVhdGVkX2F0IjoiMjAyNS0wOS0yOVQxMDoxNTozMVoiLCJpZCI6InRlc3QtaWQifQ==',
       };
 
-      try {
-        await repository.findMany(criteria, mockPrincipal);
-      } catch (error) {
-        // Expected to fail without database connection
-        expect(error).toBeDefined();
-      }
+      const result = await repository.findMany(criteria, mockPrincipal);
+
+      expect(result.data).toHaveLength(3);
+      expect(result.pagination.hasMore).toBe(false);
+      expect(result.data.every(event => event.tenantId === mockPrincipal.tenantId)).toBe(true);
+    });
+
+    it('should filter by service', async () => {
+      const criteria = {
+        tenantId: mockPrincipal.tenantId,
+        service: 'service-1',
+        limit: 10,
+        sortOrder: 'desc' as const,
+      };
+
+      const result = await repository.findMany(criteria, mockPrincipal);
+
+      expect(result.data).toHaveLength(2);
+      expect(result.data.every(event => event.service === 'service-1')).toBe(true);
+    });
+
+    it('should filter by event type', async () => {
+      const criteria = {
+        tenantId: mockPrincipal.tenantId,
+        eventType: 'test.event1',
+        limit: 10,
+        sortOrder: 'desc' as const,
+      };
+
+      const result = await repository.findMany(criteria, mockPrincipal);
+
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].eventType).toBe('test.event1');
+    });
+
+    it('should handle pagination with limit', async () => {
+      const criteria = {
+        tenantId: mockPrincipal.tenantId,
+        limit: 2,
+        sortOrder: 'desc' as const,
+      };
+
+      const result = await repository.findMany(criteria, mockPrincipal);
+
+      expect(result.data).toHaveLength(2);
+      expect(result.pagination.hasMore).toBe(true);
+      expect(result.pagination.nextCursor).toBeDefined();
     });
   });
 
   describe('aggregate', () => {
-    it('should handle daily counts aggregation', async () => {
+    beforeEach(async () => {
+      // Create test events for aggregation
+      const events = [
+        {
+          userId: uuidv4(),
+          tenantId: mockPrincipal.tenantId,
+          service: 'service-1',
+          eventType: 'test.event1',
+          eventData: {},
+          occurredAt: new Date('2025-01-01T10:00:00Z'),
+          createdBy: 'test-service',
+        },
+        {
+          userId: uuidv4(),
+          tenantId: mockPrincipal.tenantId,
+          service: 'service-1',
+          eventType: 'test.event2',
+          eventData: {},
+          occurredAt: new Date('2025-01-01T11:00:00Z'),
+          createdBy: 'test-service',
+        },
+        {
+          userId: uuidv4(),
+          tenantId: mockPrincipal.tenantId,
+          service: 'service-2',
+          eventType: 'test.event1',
+          eventData: {},
+          occurredAt: new Date('2025-01-01T12:00:00Z'),
+          createdBy: 'test-service',
+        },
+      ];
+
+      for (const event of events) {
+        await repository.create(event, mockPrincipal);
+      }
+    });
+
+    it('should handle service summary aggregation', async () => {
       const criteria = {
-        tenantId: 'test-tenant',
-        aggregationType: 'daily_counts' as const,
-        fromDate: new Date('2025-01-01'),
-        toDate: new Date('2025-01-31'),
+        tenantId: mockPrincipal.tenantId,
+        aggregationType: 'service_summary' as const,
+        fromDate: new Date('2025-01-01T00:00:00Z'),
+        toDate: new Date('2025-01-01T23:59:59Z'),
       };
 
-      try {
-        await repository.aggregate(criteria, mockPrincipal);
-      } catch (error) {
-        // Expected to fail without database connection
-        expect(error).toBeDefined();
-      }
+      const result = await repository.aggregate(criteria, mockPrincipal);
+
+      expect(result.aggregationType).toBe('service_summary');
+      expect(result.summary.totalEvents).toBe(3);
+      expect(result.results[0].breakdown).toBeDefined();
+      expect(result.results[0].breakdown!['service-1']).toBe(2);
+      expect(result.results[0].breakdown!['service-2']).toBe(1);
+    });
+
+    it('should handle event type summary aggregation', async () => {
+      const criteria = {
+        tenantId: mockPrincipal.tenantId,
+        aggregationType: 'event_type_summary' as const,
+        fromDate: new Date('2025-01-01T00:00:00Z'),
+        toDate: new Date('2025-01-01T23:59:59Z'),
+      };
+
+      const result = await repository.aggregate(criteria, mockPrincipal);
+
+      expect(result.aggregationType).toBe('event_type_summary');
+      expect(result.summary.totalEvents).toBe(3);
+      expect(result.results[0].breakdown!['test.event1']).toBe(2);
+      expect(result.results[0].breakdown!['test.event2']).toBe(1);
     });
 
     it('should throw error for unsupported aggregation type', async () => {
       const criteria = {
-        tenantId: 'test-tenant',
+        tenantId: mockPrincipal.tenantId,
         aggregationType: 'unsupported' as any,
         fromDate: new Date(),
         toDate: new Date(),
       };
 
-      try {
-        await repository.aggregate(criteria, mockPrincipal);
-        expect.fail('Should have thrown error');
-      } catch (error) {
-        expect(error.message).toContain('Unsupported aggregation type');
-      }
+      await expect(repository.aggregate(criteria, mockPrincipal)).rejects.toThrow(
+        'Unsupported aggregation type',
+      );
     });
   });
 });
