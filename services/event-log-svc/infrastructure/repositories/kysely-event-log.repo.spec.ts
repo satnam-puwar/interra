@@ -5,7 +5,7 @@ import { KyselyEventLogRepository } from './kysely-event-log.repo';
 import type { EventLogDatabase } from '../database/database';
 import type { Principal } from '@intterra/authz';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
-import { v4 as uuidv4 } from 'uuid';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('KyselyEventLogRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -14,10 +14,13 @@ describe('KyselyEventLogRepository', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let testPgContainer: (typeof snapshot)['pgContainer'];
 
+  const testUserId = new UUID();
+  const testTenantId = new UUID();
+
   const mockPrincipal: Principal = {
     authenticated: true,
-    userId: 'test-user',
-    tenantId: 'test-tenant',
+    userId: testUserId.attributes.value,
+    tenantId: testTenantId.attributes.value,
   };
 
   beforeAll(async () => {
@@ -47,7 +50,7 @@ describe('KyselyEventLogRepository', () => {
   describe('create', () => {
     it('should create an event log entry', async () => {
       const request = {
-        userId: uuidv4(),
+        userId: new UUID().attributes.value,
         tenantId: mockPrincipal.tenantId,
         service: 'test-service',
         eventType: 'test.event',
@@ -69,12 +72,12 @@ describe('KyselyEventLogRepository', () => {
 
     it('should create event with optional fields', async () => {
       const request = {
-        userId: uuidv4(),
+        userId: new UUID().attributes.value,
         tenantId: mockPrincipal.tenantId,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { action: 'test' },
-        correlationId: uuidv4(),
+        correlationId: new UUID().attributes.value,
         sessionId: 'test-session',
         ipAddress: '192.168.1.1',
         userAgent: 'test-agent',
@@ -95,7 +98,7 @@ describe('KyselyEventLogRepository', () => {
     it('should find event by id with tenant isolation', async () => {
       // Create test event
       const request = {
-        userId: uuidv4(),
+        userId: new UUID().attributes.value,
         tenantId: mockPrincipal.tenantId,
         service: 'test-service',
         eventType: 'test.event',
@@ -115,21 +118,23 @@ describe('KyselyEventLogRepository', () => {
     });
 
     it('should return null for non-existent event', async () => {
-      const result = await repository.findById(uuidv4(), mockPrincipal);
+      const result = await repository.findById(new UUID().attributes.value, mockPrincipal);
       expect(result).toBeNull();
     });
 
     it('should enforce tenant isolation', async () => {
+      const otherTenantId = new UUID();
+      const otherUserId = new UUID();
       const otherTenantPrincipal: Principal = {
         authenticated: true,
-        userId: 'other-user',
-        tenantId: 'other-tenant',
+        userId: otherUserId.attributes.value,
+        tenantId: otherTenantId.attributes.value,
       };
 
       // Create event with different tenant
       const request = {
-        userId: uuidv4(),
-        tenantId: 'other-tenant',
+        userId: new UUID().attributes.value,
+        tenantId: otherTenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { test: true },
@@ -150,7 +155,7 @@ describe('KyselyEventLogRepository', () => {
       // Create some test events
       const events = [
         {
-          userId: uuidv4(),
+          userId: new UUID().attributes.value,
           tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event1',
@@ -159,7 +164,7 @@ describe('KyselyEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: uuidv4(),
+          userId: new UUID().attributes.value,
           tenantId: mockPrincipal.tenantId,
           service: 'service-2',
           eventType: 'test.event2',
@@ -168,12 +173,12 @@ describe('KyselyEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: uuidv4(),
+          userId: new UUID().attributes.value,
           tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event3',
           eventData: { test: 3 },
-          correlationId: uuidv4(),
+          correlationId: new UUID().attributes.value,
           occurredAt: new Date('2025-01-01T12:00:00Z'),
           createdBy: 'test-service',
         },
@@ -246,7 +251,7 @@ describe('KyselyEventLogRepository', () => {
       // Create test events for aggregation
       const events = [
         {
-          userId: uuidv4(),
+          userId: new UUID().attributes.value,
           tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event1',
@@ -255,7 +260,7 @@ describe('KyselyEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: uuidv4(),
+          userId: new UUID().attributes.value,
           tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event2',
@@ -264,7 +269,7 @@ describe('KyselyEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: uuidv4(),
+          userId: new UUID().attributes.value,
           tenantId: mockPrincipal.tenantId,
           service: 'service-2',
           eventType: 'test.event1',

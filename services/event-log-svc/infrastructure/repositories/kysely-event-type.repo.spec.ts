@@ -5,7 +5,7 @@ import { KyselyEventTypeRepository } from './kysely-event-type.repo';
 import type { EventLogDatabase } from '../database/database';
 import type { Principal } from '@intterra/authz';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
-import { v4 as uuidv4 } from 'uuid';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('KyselyEventTypeRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -14,10 +14,13 @@ describe('KyselyEventTypeRepository', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let testPgContainer: (typeof snapshot)['pgContainer'];
 
+  const testUserId = new UUID();
+  const testTenantId = new UUID();
+
   const mockPrincipal: Principal = {
     authenticated: true,
-    userId: 'test-user',
-    tenantId: 'test-tenant',
+    userId: testUserId.attributes.value,
+    tenantId: testTenantId.attributes.value,
   };
 
   beforeAll(async () => {
@@ -119,20 +122,22 @@ describe('KyselyEventTypeRepository', () => {
     });
 
     it('should return null for non-existent event type', async () => {
-      const result = await repository.findById(uuidv4(), mockPrincipal);
+      const result = await repository.findById(new UUID().attributes.value, mockPrincipal);
       expect(result).toBeNull();
     });
 
     it('should enforce tenant isolation', async () => {
+      const otherTenantId = new UUID();
+      const otherUserId = new UUID();
       const otherTenantPrincipal: Principal = {
         authenticated: true,
-        userId: 'other-user',
-        tenantId: 'other-tenant',
+        userId: otherUserId.attributes.value,
+        tenantId: otherTenantId.attributes.value,
       };
 
       // Create event type with different tenant
       const request = {
-        tenantId: 'other-tenant',
+        tenantId: otherTenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.isolated',
         description: 'Test event type for isolation',
@@ -303,15 +308,17 @@ describe('KyselyEventTypeRepository', () => {
     });
 
     it('should enforce tenant isolation for updates', async () => {
+      const otherTenantId = new UUID();
+      const otherUserId = new UUID();
       const otherTenantPrincipal: Principal = {
         authenticated: true,
-        userId: 'other-user',
-        tenantId: 'other-tenant',
+        userId: otherUserId.attributes.value,
+        tenantId: otherTenantId.attributes.value,
       };
 
       // Create event type with different tenant
       const request = {
-        tenantId: 'other-tenant',
+        tenantId: otherTenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.other-tenant',
         description: 'Other tenant event type',
@@ -353,15 +360,17 @@ describe('KyselyEventTypeRepository', () => {
     });
 
     it('should enforce tenant isolation for deactivation', async () => {
+      const otherTenantId = new UUID();
+      const otherUserId = new UUID();
       const otherTenantPrincipal: Principal = {
         authenticated: true,
-        userId: 'other-user',
-        tenantId: 'other-tenant',
+        userId: otherUserId.attributes.value,
+        tenantId: otherTenantId.attributes.value,
       };
 
       // Create event type with different tenant
       const request = {
-        tenantId: 'other-tenant',
+        tenantId: otherTenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.protected',
         description: 'Protected event type',
