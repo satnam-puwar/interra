@@ -157,7 +157,7 @@ export class PgNotificationRepo implements INotificationRepo {
       .where('id', '=', categoryPrefsData.categoryId.attributes.value)
       .executeTakeFirst();
 
-    if (categoryDetails) {
+    if (categoryDetails !== null && categoryDetails !== undefined) {
       return {
         categoryId: new UUID(upserted.categoryId),
         emailOverride: upserted.emailOverride,
