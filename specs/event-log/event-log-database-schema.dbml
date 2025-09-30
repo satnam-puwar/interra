@@ -78,8 +78,9 @@ Table event_log_processing {
 // Event type registry for validation and documentation
 Table event_types {
   id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant that owns this event type definition']
   service varchar(100) [not null, note: 'Service that owns this event type']
-  event_type varchar(200) [not null, unique, note: 'Full event type name (service.action)']
+  event_type varchar(200) [not null, note: 'Full event type name (service.action)']
   description text [not null, note: 'Human-readable description of the event']
   schema_version varchar(20) [not null, default: '1.0', note: 'Schema version for event_data validation']
   json_schema jsonb [null, note: 'JSON schema for event_data validation']
@@ -90,15 +91,19 @@ Table event_types {
   updated_by varchar(100) [not null]
   
   Indexes {
-    event_type [unique, name: 'idx_event_types_name']
+    (tenant_id, event_type) [unique, name: 'idx_event_types_tenant_name']
+    (tenant_id, service) [name: 'idx_event_types_tenant_service']
+    tenant_id [name: 'idx_event_types_tenant']
     service [name: 'idx_event_types_service']
     is_active [name: 'idx_event_types_active']
   }
   
   Note: '''
-  Registry of all valid event types across services.
-  Enables validation and self-documentation.
+  Registry of valid event types per tenant and service.
+  Enables validation, self-documentation, and schema governance.
   Supports schema evolution through versioning.
+  Tenant isolation ensures each tenant can define their own event types.
+  Services can register event types through the API.
   '''
 }
 
@@ -147,6 +152,35 @@ Table event_aggregations {
   Pre-computed aggregations for dashboard and reporting.
   Improves performance of analytics queries.
   Updated by background batch processes.
+  '''
+}
+
+// Resource access permissions for fine-grained authorization
+Table resource_permissions {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant this permission applies to']
+  resource_type varchar(100) [not null, note: 'Type of resource (event, event-type)']
+  resource_id uuid [null, note: 'Specific resource ID, null for resource type permissions']
+  subject_type varchar(50) [not null, note: 'user, group, or role']
+  subject_id varchar(255) [not null, note: 'ID of the subject']
+  action varchar(100) [not null, note: 'Permission action (read, write, delete, etc.)']
+  granted boolean [not null, default: true, note: 'Whether permission is granted or denied']
+  created_at timestamptz [not null, default: `now()`]
+  created_by varchar(100) [not null]
+  expires_at timestamptz [null, note: 'Optional expiration time for temporary permissions']
+  
+  Indexes {
+    (tenant_id, resource_type, subject_type, subject_id) [name: 'idx_permissions_tenant_resource_subject']
+    (resource_type, resource_id) [name: 'idx_permissions_resource']
+    tenant_id [name: 'idx_permissions_tenant']
+    expires_at [name: 'idx_permissions_expiry']
+  }
+  
+  Note: '''
+  Fine-grained resource permissions for event logs and event types.
+  Integrates with the authorization service for resource-level access control.
+  Supports temporary permissions with expiration times.
+  Used for cases where standard role-based access isn\'t sufficient.
   '''
 }
 

@@ -6,6 +6,7 @@ This guide provides step-by-step instructions for implementing the Event Log Ser
 - [Requirements Specification](./event-log-requirements.md)
 - [Database Schema (dbdiagram.io)](./event-log-database-schema.dbml)
 - [API Specification](./event-log-api-spec.md)
+- [PII Handling Strategy](./pii-handling-strategy.md)
 
 ## Quick Start - Database Schema Visualization
 
@@ -58,10 +59,26 @@ To visualize the database schema:
    - Duplicate detection and idempotency
    - Error handling and monitoring
 
-### Phase 4: Analytics & Aggregations
+### Phase 4: PII Protection & Compliance
+1. **PII Classification System**
+   - Implement automatic PII detection and classification
+   - Configure classification rules and patterns
+   - Integration with Azure ML classification service
+
+2. **Field-Level Encryption**
+   - Azure Key Vault integration for key management
+   - Tenant-specific encryption key setup
+   - Field-level encryption/decryption services
+
+3. **Compliance Automation**
+   - GDPR data subject rights endpoints
+   - CCPA compliance automation
+   - Data erasure and portability features
+
+### Phase 5: Analytics & Aggregations
 1. **Aggregation System**
    - Implement `GET /events/aggregate` endpoint
-   - Background aggregation processes
+   - Background aggregation processes with PII protection
    - Cache management for performance
 
 2. **Advanced Features**
@@ -69,14 +86,14 @@ To visualize the database schema:
    - Tenant-specific retention policies
    - Data archival and cleanup processes
 
-### Phase 5: Production Readiness
+### Phase 6: Production Readiness
 1. **Security & Compliance**
    - Authentication and authorization
-   - Data encryption and PII handling
-   - Audit logging and compliance features
+   - PII breach detection and monitoring
+   - Comprehensive audit logging
 
 2. **Monitoring & Operations**
-   - Comprehensive metrics and alerting
+   - PII-specific metrics and alerting
    - Performance monitoring and SLAs
    - Documentation and runbooks
 
@@ -86,9 +103,11 @@ To visualize the database schema:
 1. `schema_migrations` - Migration tracking
 2. `event_types` - Event type registry
 3. `retention_policies` - Data retention rules  
-4. `event_logs` - Main event storage (with partitioning)
-5. `event_log_processing` - Message processing tracking
-6. `event_aggregations` - Pre-computed analytics
+4. `event_logs` - Main event storage (with partitioning and PII metadata)
+5. `pii_access_log` - PII access audit trail
+6. `pii_classification_rules` - PII classification configuration
+7. `event_log_processing` - Message processing tracking
+8. `event_aggregations` - Pre-computed analytics
 
 ### Key Database Features
 
@@ -133,6 +152,16 @@ ON event_logs (correlation_id) WHERE correlation_id IS NOT NULL;
 -- JSONB indexes for common event_data queries (add as needed)
 CREATE INDEX CONCURRENTLY idx_event_logs_event_data_gin 
 ON event_logs USING GIN (event_data);
+
+-- PII-specific indexes
+CREATE INDEX CONCURRENTLY idx_event_logs_pii_classification_gin
+ON event_logs USING GIN (pii_classification);
+
+CREATE INDEX CONCURRENTLY idx_pii_access_log_principal_date
+ON pii_access_log (principal_id, accessed_at DESC);
+
+CREATE INDEX CONCURRENTLY idx_pii_access_log_event_access_type
+ON pii_access_log (event_id, access_type);
 ```
 
 ## Service Architecture
@@ -150,60 +179,295 @@ services/event-log-svc/
 ├── adapters/
 │   ├── http/
 │   │   ├── server.ts
+│   │   ├── server.spec.ts
 │   │   ├── routes/
-│   │   │   ├── events.ts
-│   │   │   ├── health.ts
-│   │   │   └── aggregations.ts
+│   │   │   ├── events.route.ts
+│   │   │   ├── events.route.spec.ts
+│   │   │   ├── event-types.route.ts
+│   │   │   ├── event-types.route.spec.ts
+│   │   │   ├── health.route.ts
+│   │   │   ├── health.route.spec.ts
+│   │   │   ├── pii-management.route.ts
+│   │   │   └── pii-management.route.spec.ts
+│   │   ├── middleware/
+│   │   │   ├── authorization.middleware.ts
+│   │   │   ├── authorization.middleware.spec.ts
+│   │   │   ├── tenant-validation.middleware.ts
+│   │   │   └── tenant-validation.middleware.spec.ts
 │   │   └── schemas/
-│   │       ├── event-schemas.ts
-│   │       └── query-schemas.ts
+│   │       ├── events.dto.ts
+│   │       ├── events.dto.spec.ts
+│   │       ├── event-types.dto.ts
+│   │       └── event-types.dto.spec.ts
 │   └── messaging/
 │       ├── service-bus-consumer.ts
+│       ├── service-bus-consumer.spec.ts
 │       └── message-handlers/
-│           └── create-log-handler.ts
+│           ├── create-log-handler.ts
+│           └── create-log-handler.spec.ts
 ├── app/
 │   ├── use-cases/
-│   │   ├── get-events.ts
-│   │   ├── get-event-by-id.ts
-│   │   ├── create-event-log.ts
-│   │   └── get-aggregations.ts
+│   │   ├── get-events.service.ts
+│   │   ├── get-events.service.spec.ts
+│   │   ├── get-event-by-id.service.ts
+│   │   ├── get-event-by-id.service.spec.ts
+│   │   ├── create-event-log.service.ts
+│   │   ├── create-event-log.service.spec.ts
+│   │   ├── manage-event-types.service.ts
+│   │   ├── manage-event-types.service.spec.ts
+│   │   ├── get-aggregations.service.ts
+│   │   ├── get-aggregations.service.spec.ts
+│   │   ├── process-erasure-request.service.ts
+│   │   ├── process-erasure-request.service.spec.ts
+│   │   ├── export-personal-data.service.ts
+│   │   ├── export-personal-data.service.spec.ts
+│   │   ├── classify-pii.service.ts
+│   │   └── classify-pii.service.spec.ts
 │   └── services/
-│       ├── event-service.ts
-│       └── aggregation-service.ts
+│       ├── event.service.ts
+│       ├── event.service.spec.ts
+│       ├── event-type.service.ts
+│       ├── event-type.service.spec.ts
+│       ├── aggregation.service.ts
+│       ├── aggregation.service.spec.ts
+│       ├── pii-compliance.service.ts
+│       ├── pii-compliance.service.spec.ts
+│       ├── data-export.service.ts
+│       ├── data-export.service.spec.ts
+│       ├── erasure-request.service.ts
+│       └── erasure-request.service.spec.ts
 ├── domain/
 │   ├── entities/
-│   │   ├── event-log.ts
-│   │   ├── event-type.ts
-│   │   └── retention-policy.ts
+│   │   ├── event-log.entity.ts
+│   │   ├── event-log.entity.spec.ts
+│   │   ├── event-type.entity.ts
+│   │   ├── event-type.entity.spec.ts
+│   │   ├── retention-policy.entity.ts
+│   │   ├── retention-policy.entity.spec.ts
+│   │   ├── pii-access-log.entity.ts
+│   │   ├── pii-access-log.entity.spec.ts
+│   │   ├── erasure-request.entity.ts
+│   │   └── erasure-request.entity.spec.ts
 │   ├── value-objects/
 │   │   ├── event-data.ts
-│   │   └── date-range.ts
+│   │   ├── event-data.spec.ts
+│   │   ├── date-range.ts
+│   │   └── date-range.spec.ts
 │   └── repositories/
-│       ├── event-log-repository.ts
-│       └── event-type-repository.ts
+│       ├── event-log.repo.ts
+│       ├── event-type.repo.ts
+│       └── resource-permission.repo.ts
 ├── infrastructure/
 │   ├── database/
 │   │   ├── database.ts
+│   │   ├── database.spec.ts
 │   │   ├── migrations/
 │   │   └── schemas/
 │   │       ├── event-logs-table.ts
 │   │       ├── event-types-table.ts
-│   │       └── retention-policies-table.ts
+│   │       ├── retention-policies-table.ts
+│   │       ├── resource-permissions-table.ts
+│   │       ├── pii-access-log-table.ts
+│   │       └── pii-classification-rules-table.ts
 │   ├── messaging/
-│   │   └── azure-service-bus.ts
+│   │   ├── azure-service-bus.ts
+│   │   └── azure-service-bus.spec.ts
+│   ├── authorization/
+│   │   ├── authorization-client.ts
+│   │   ├── authorization-client.spec.ts
+│   │   ├── resource-factory.ts
+│   │   └── resource-factory.spec.ts
+│   ├── pii/
+│   │   ├── pii-encryption.service.ts
+│   │   ├── pii-encryption.service.spec.ts
+│   │   ├── pii-classification.service.ts
+│   │   ├── pii-classification.service.spec.ts
+│   │   ├── azure-key-vault-client.ts
+│   │   ├── azure-key-vault-client.spec.ts
+│   │   ├── breach-detection.service.ts
+│   │   └── breach-detection.service.spec.ts
 │   └── repositories/
-│       ├── kysely-event-log-repository.ts
-│       └── kysely-event-type-repository.ts
+│       ├── kysely-event-log.repo.ts
+│       ├── kysely-event-log.repo.spec.ts
+│       ├── kysely-event-type.repo.ts
+│       ├── kysely-event-type.repo.spec.ts
+│       ├── kysely-resource-permission.repo.ts
+│       ├── kysely-resource-permission.repo.spec.ts
+│       ├── kysely-pii-access-log.repo.ts
+│       └── kysely-pii-access-log.repo.spec.ts
 └── tests/
-    ├── unit/
     ├── integration/
+    │   ├── api.integration.spec.ts
+    │   ├── messaging.integration.spec.ts
+    │   └── database.integration.spec.ts
     └── fixtures/
+        ├── events.fixtures.ts
+        ├── event-types.fixtures.ts
+        └── principals.fixtures.ts
 ```
 
 ### Key Implementation Files
 
-#### Event Log Entity (`domain/entities/event-log.ts`)
+#### Authorization Integration (`infrastructure/authorization/authorization-client.ts`)
 ```typescript
+import { IAuthorizationService, Principal, Resource } from '@intterra/authz';
+
+export class EventLogAuthorizationClient {
+  constructor(private authService: IAuthorizationService) {}
+
+  async enforceEventRead(
+    principal: Principal, 
+    eventId?: string,
+    tenantId?: string
+  ): Promise<void> {
+    const targetTenant = tenantId || principal.tenantId;
+    const resource: Resource = {
+      kind: 'event-log',
+      id: eventId,
+      tenant: targetTenant,
+      service: 'event-log-svc'
+    };
+    
+    await this.authService.enforceOrThrow(principal, 'read', resource, 'fine');
+  }
+
+  async enforceEventTypeManagement(
+    principal: Principal, 
+    action: 'create' | 'read' | 'update' | 'delete',
+    eventTypeId?: string,
+    tenantId?: string
+  ): Promise<void> {
+    const targetTenant = tenantId || principal.tenantId;
+    const resource: Resource = {
+      kind: 'event-type',
+      id: eventTypeId,
+      tenant: targetTenant,
+      service: 'event-log-svc'
+    };
+    
+    await this.authService.enforceOrThrow(principal, action, resource, 'fine');
+  }
+
+  async enforceAggregateAccess(
+    principal: Principal,
+    tenantId?: string
+  ): Promise<void> {
+    const targetTenant = tenantId || principal.tenantId;
+    const resource: Resource = {
+      kind: 'event-log',
+      tenant: targetTenant,
+      service: 'event-log-svc'
+    };
+    
+    await this.authService.enforceOrThrow(principal, 'aggregate', resource, 'coarse');
+  }
+}
+```
+
+#### Principal Extraction Middleware (`adapters/http/middleware/authorization.middleware.ts`)
+```typescript
+import { FastifyRequest, FastifyReply } from 'fastify';
+import { Principal } from '@intterra/authz';
+import jwt from 'jsonwebtoken';
+
+export interface AuthenticatedRequest extends FastifyRequest {
+  principal: Principal;
+}
+
+export async function authorizationMiddleware(
+  request: FastifyRequest,
+  reply: FastifyReply
+): Promise<void> {
+  try {
+    const token = extractTokenFromHeader(request.headers.authorization);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+    
+    (request as AuthenticatedRequest).principal = {
+      authenticated: true,
+      userId: decoded.sub,
+      tenantId: decoded.tenant_id
+    };
+  } catch (error) {
+    reply.code(401).send({ 
+      success: false, 
+      error: { code: 'UNAUTHORIZED', message: 'Invalid or missing token' } 
+    });
+  }
+}
+
+function extractTokenFromHeader(authHeader?: string): string {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new Error('Missing Authorization header');
+  }
+  return authHeader.substring(7);
+}
+```
+
+#### Tenant Resolution Middleware (`adapters/http/middleware/tenant-resolution.middleware.ts`)
+```typescript
+import { FastifyRequest, FastifyReply } from 'fastify';
+import { AuthenticatedRequest } from './authorization.middleware';
+
+export interface TenantAwareRequest extends AuthenticatedRequest {
+  resolvedTenantId: string;
+}
+
+export async function tenantResolutionMiddleware(
+  request: FastifyRequest,
+  reply: FastifyReply
+): Promise<void> {
+  const authenticatedRequest = request as AuthenticatedRequest;
+  const requestedTenantId = request.headers['x-tenant-id'] as string;
+  
+  // Use header tenant if provided, otherwise use principal's tenant
+  const resolvedTenantId = requestedTenantId || authenticatedRequest.principal.tenantId;
+  
+  // Validate access to requested tenant (implement authorization logic)
+  if (requestedTenantId && requestedTenantId !== authenticatedRequest.principal.tenantId) {
+    // Check if user has cross-tenant access permissions
+    const hasAccess = await checkCrossTenantAccess(
+      authenticatedRequest.principal,
+      requestedTenantId
+    );
+    
+    if (!hasAccess) {
+      reply.code(403).send({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Access denied to tenant resources' }
+      });
+      return;
+    }
+  }
+  
+  (request as TenantAwareRequest).resolvedTenantId = resolvedTenantId;
+}
+
+async function checkCrossTenantAccess(
+  principal: Principal,
+  requestedTenantId: string
+): Promise<boolean> {
+  // Implement cross-tenant access validation logic
+  // This could check for admin roles, multi-tenant user permissions, etc.
+  return false; // Default: only allow access to user's own tenant
+}
+```
+
+#### Event Log Entity (`domain/entities/event-log.entity.ts`)
+```typescript
+export interface PIIClassification {
+  field: string;
+  level: 'direct' | 'quasi' | 'sensitive';
+  category: string;
+  maskingStrategy: 'hash' | 'tokenize' | 'redact' | 'anonymize';
+}
+
+export interface EncryptionMetadata {
+  encryptedFields: string[];
+  keyVersion: string;
+  algorithm: 'A256GCM';
+  tenantId: string;
+}
+
 export interface EventLog {
   id: string;
   userId: string;
@@ -218,6 +482,10 @@ export interface EventLog {
   occurredAt: Date;
   createdAt: Date;
   createdBy: string;
+  // PII-related fields
+  piiClassification?: PIIClassification[];
+  encryptionMetadata?: EncryptionMetadata;
+  dataRetentionPolicyId?: string;
 }
 
 export interface CreateEventLogRequest {
@@ -233,16 +501,455 @@ export interface CreateEventLogRequest {
   occurredAt: Date;
   createdBy: string;
 }
+
+export interface PIIAccessLog {
+  id: string;
+  eventId: string;
+  principalId: string;
+  tenantId: string;
+  accessType: 'read' | 'decrypt' | 'export' | 'erase';
+  piiFields: string[];
+  accessReason?: string;
+  accessedAt: Date;
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+export interface ErasureRequest {
+  id: string;
+  subjectId: string;
+  tenantId: string;
+  requestedBy: string;
+  piiFields?: string[];
+  legalBasis: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  createdAt: Date;
+  completedAt?: Date;
+  affectedEvents: string[];
+}
 ```
 
-#### Event Repository Interface (`domain/repositories/event-log-repository.ts`)
+#### Event Repository Interface (`domain/repositories/event-log.repo.ts`)
 ```typescript
+import { Principal } from '@intterra/authz';
+
 export interface EventLogRepository {
-  create(request: CreateEventLogRequest): Promise<EventLog>;
-  findById(id: string, tenantId: string): Promise<EventLog | null>;
-  findMany(criteria: EventSearchCriteria): Promise<PaginatedResult<EventLog>>;
-  aggregate(criteria: AggregationCriteria): Promise<AggregationResult>;
+  create(request: CreateEventLogRequest, principal: Principal): Promise<EventLog>;
+  findById(id: string, principal: Principal): Promise<EventLog | null>;
+  findMany(criteria: EventSearchCriteria, principal: Principal): Promise<PaginatedResult<EventLog>>;
+  aggregate(criteria: AggregationCriteria, principal: Principal): Promise<AggregationResult>;
 }
+
+export interface EventTypeRepository {
+  create(request: CreateEventTypeRequest, principal: Principal): Promise<EventType>;
+  findById(id: string, principal: Principal): Promise<EventType | null>;
+  findMany(criteria: EventTypeSearchCriteria, principal: Principal): Promise<PaginatedResult<EventType>>;
+  update(id: string, updates: Partial<EventType>, principal: Principal): Promise<EventType>;
+  deactivate(id: string, principal: Principal): Promise<void>;
+}
+```
+
+#### PII Encryption Service (`infrastructure/pii/pii-encryption.service.ts`)
+```typescript
+import { KeyClient, CryptographyClient } from '@azure/keyvault-keys';
+import { DefaultAzureCredential } from '@azure/identity';
+import { Principal } from '@intterra/authz';
+
+export interface EncryptedValue {
+  ciphertext: Uint8Array;
+  keyVersion: string;
+  encryptionContext: Record<string, string>;
+  algorithm: string;
+}
+
+export class PIIEncryptionService {
+  private keyVaultClient: KeyClient;
+  private cryptoClients: Map<string, CryptographyClient> = new Map();
+  
+  constructor(
+    private authService: IAuthorizationService
+  ) {
+    const credential = new DefaultAzureCredential();
+    this.keyVaultClient = new KeyClient(
+      process.env.AZURE_KEY_VAULT_URL!,
+      credential
+    );
+  }
+  
+  async encryptField(
+    value: string, 
+    fieldType: string, 
+    tenantId: string
+  ): Promise<EncryptedValue> {
+    const keyName = `${process.env.PII_ENCRYPTION_KEY_NAME}-${tenantId}`;
+    const key = await this.keyVaultClient.getKey(keyName);
+    
+    const cryptoClient = new CryptographyClient(
+      key.id!, 
+      new DefaultAzureCredential()
+    );
+    
+    const encryptionContext = {
+      tenant: tenantId,
+      field: fieldType,
+      timestamp: Date.now().toString()
+    };
+    
+    const plaintext = Buffer.from(value, 'utf8');
+    const encryptResult = await cryptoClient.encrypt(
+      'A256GCM',
+      plaintext,
+      { 
+        additionalAuthenticatedData: Buffer.from(
+          JSON.stringify(encryptionContext)
+        ) 
+      }
+    );
+    
+    return {
+      ciphertext: encryptResult.result,
+      keyVersion: key.properties.version!,
+      encryptionContext,
+      algorithm: 'A256GCM'
+    };
+  }
+  
+  async decryptField(
+    encryptedValue: EncryptedValue,
+    principal: Principal
+  ): Promise<string> {
+    // Verify principal has permission to decrypt
+    await this.authService.enforceOrThrow(
+      principal, 
+      'decrypt', 
+      { 
+        kind: 'pii-data', 
+        tenant: encryptedValue.encryptionContext.tenant,
+        field: encryptedValue.encryptionContext.field
+      }
+    );
+    
+    const keyName = `${process.env.PII_ENCRYPTION_KEY_NAME}-${encryptedValue.encryptionContext.tenant}`;
+    const key = await this.keyVaultClient.getKey(
+      keyName, 
+      { version: encryptedValue.keyVersion }
+    );
+    
+    const cryptoClient = new CryptographyClient(
+      key.id!, 
+      new DefaultAzureCredential()
+    );
+    
+    const decryptResult = await cryptoClient.decrypt(
+      encryptedValue.algorithm,
+      encryptedValue.ciphertext,
+      { 
+        additionalAuthenticatedData: Buffer.from(
+          JSON.stringify(encryptedValue.encryptionContext)
+        ) 
+      }
+    );
+    
+    return decryptResult.result.toString('utf8');
+  }
+}
+```
+
+#### Event Service with Authorization (`app/services/event.service.ts`)
+```typescript
+import { IAuthorizationService, Principal, Resource } from '@intterra/authz';
+import { EventLogRepository } from '../../domain/repositories/event-log.repo';
+import { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
+import { PIIEncryptionService } from '../../infrastructure/pii/pii-encryption.service';
+import { PIIClassificationService } from '../../infrastructure/pii/pii-classification.service';
+
+export class EventService {
+  constructor(
+    private eventLogRepository: EventLogRepository,
+    private authorizationClient: EventLogAuthorizationClient,
+    private piiEncryption: PIIEncryptionService,
+    private piiClassification: PIIClassificationService
+  ) {}
+
+  async getEvents(
+    criteria: EventSearchCriteria, 
+    principal: Principal,
+    tenantId?: string,
+    piiLevel: 'masked' | 'partial' | 'decrypted' = 'masked'
+  ): Promise<PaginatedResult<EventLog>> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    // Enforce authorization
+    await this.authorizationClient.enforceEventRead(
+      principal, 
+      targetTenant
+    );
+    
+    // Get events from repository
+    const events = await this.eventLogRepository.findMany(
+      { ...criteria, tenantId: targetTenant }, 
+      principal
+    );
+    
+    // Apply PII handling based on requested level
+    const processedEvents = await Promise.all(
+      events.data.map(event => 
+        this.applyPIIHandling(event, principal, piiLevel)
+      )
+    );
+    
+    return {
+      ...events,
+      data: processedEvents
+    };
+  }
+  
+  private async applyPIIHandling(
+    event: EventLog,
+    principal: Principal,
+    piiLevel: string
+  ): Promise<EventLog> {
+    if (!event.piiClassification || piiLevel === 'masked') {
+      return this.maskPIIFields(event);
+    }
+    
+    if (piiLevel === 'decrypted') {
+      return this.decryptPIIFields(event, principal);
+    }
+    
+    // Partial decryption based on permissions
+    return this.applyPartialDecryption(event, principal);
+  }
+  
+  private async maskPIIFields(event: EventLog): Promise<EventLog> {
+    // Apply masking strategies based on PII classification
+    const maskedEventData = { ...event.eventData };
+    
+    if (event.piiClassification) {
+      for (const piiField of event.piiClassification) {
+        if (maskedEventData[piiField.field]) {
+          maskedEventData[piiField.field] = this.applyMasking(
+            maskedEventData[piiField.field] as string,
+            piiField.maskingStrategy
+          );
+        }
+      }
+    }
+    
+    return {
+      ...event,
+      eventData: maskedEventData
+    };
+  }
+  
+  private applyMasking(value: string, strategy: string): string {
+    switch (strategy) {
+      case 'hash':
+        return `***${value.slice(-4)}`;
+      case 'redact':
+        return '[REDACTED]';
+      case 'tokenize':
+        return `TOKEN_${Buffer.from(value).toString('base64').slice(0, 8)}`;
+      case 'anonymize':
+        return '[ANONYMIZED]';
+      default:
+        return '[MASKED]';
+    }
+  }
+}
+```
+```typescript
+import { IAuthorizationService, Principal, Resource } from '@intterra/authz';
+import { EventLogRepository } from '../../domain/repositories/event-log.repo';
+import { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
+
+export class EventService {
+  constructor(
+    private eventLogRepository: EventLogRepository,
+    private authorizationClient: EventLogAuthorizationClient
+  ) {}
+
+  async getEvents(
+    criteria: EventSearchCriteria, 
+    principal: Principal,
+    tenantId?: string
+  ): Promise<PaginatedResult<EventLog>> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    // Enforce coarse-grained authorization
+    await this.authorizationClient.enforceEventRead(principal, undefined, targetTenant);
+    
+    // Ensure tenant isolation
+    const tenantScopedCriteria = {
+      ...criteria,
+      tenantId: targetTenant
+    };
+    
+    return await this.eventLogRepository.findMany(tenantScopedCriteria, principal);
+  }
+
+  async getEventById(
+    id: string, 
+    principal: Principal,
+    tenantId?: string
+  ): Promise<EventLog | null> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    // Enforce fine-grained authorization for specific event
+    await this.authorizationClient.enforceEventRead(principal, id, targetTenant);
+    
+    return await this.eventLogRepository.findById(id, principal);
+  }
+
+  async getAggregations(
+    criteria: AggregationCriteria,
+    principal: Principal,
+    tenantId?: string
+  ): Promise<AggregationResult> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    await this.authorizationClient.enforceAggregateAccess(principal, targetTenant);
+    
+    const tenantScopedCriteria = {
+      ...criteria,
+      tenantId: targetTenant
+    };
+    
+    return await this.eventLogRepository.aggregate(tenantScopedCriteria, principal);
+  }
+
+  async createEventLog(
+    request: CreateEventLogRequest, 
+    principal: Principal
+  ): Promise<EventLog> {
+    // For event creation, always use the principal's tenant unless explicitly authorized
+    // for cross-tenant operations
+    const targetTenant = principal.tenantId;
+    
+    const eventLogRequest = {
+      ...request,
+      tenantId: targetTenant
+    };
+    
+    return await this.eventLogRepository.create(eventLogRequest, principal);
+  }
+}
+```
+
+#### Event Type Service (`app/services/event-type.service.ts`)
+```typescript
+export class EventTypeService {
+  constructor(
+    private eventTypeRepository: EventTypeRepository,
+    private authorizationClient: EventLogAuthorizationClient
+  ) {}
+
+  async createEventType(
+    request: CreateEventTypeRequest,
+    principal: Principal,
+    tenantId?: string
+  ): Promise<EventType> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    await this.authorizationClient.enforceEventTypeManagement(
+      principal, 
+      'create', 
+      undefined, 
+      targetTenant
+    );
+    
+    const eventTypeRequest = {
+      ...request,
+      tenantId: targetTenant,
+      createdBy: principal.userId
+    };
+    
+    return await this.eventTypeRepository.create(eventTypeRequest, principal);
+  }
+
+  async getEventTypes(
+    criteria: EventTypeSearchCriteria,
+    principal: Principal,
+    tenantId?: string
+  ): Promise<PaginatedResult<EventType>> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    await this.authorizationClient.enforceEventTypeManagement(
+      principal, 
+      'read', 
+      undefined, 
+      targetTenant
+    );
+    
+    const tenantScopedCriteria = {
+      ...criteria,
+      tenantId: targetTenant
+    };
+    
+    return await this.eventTypeRepository.findMany(tenantScopedCriteria, principal);
+  }
+
+  async updateEventType(
+    id: string,
+    updates: Partial<EventType>,
+    principal: Principal,
+    tenantId?: string
+  ): Promise<EventType> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    await this.authorizationClient.enforceEventTypeManagement(
+      principal, 
+      'update', 
+      id, 
+      targetTenant
+    );
+    
+    return await this.eventTypeRepository.update(id, updates, principal);
+  }
+
+  async deactivateEventType(
+    id: string, 
+    principal: Principal,
+    tenantId?: string
+  ): Promise<void> {
+    const targetTenant = tenantId || principal.tenantId;
+    
+    await this.authorizationClient.enforceEventTypeManagement(
+      principal, 
+      'delete', 
+      id, 
+      targetTenant
+    );
+    
+    return await this.eventTypeRepository.deactivate(id, principal);
+  }
+}
+```
+
+#### Header Schema Definitions (`adapters/http/schemas/headers.dto.ts`)
+```typescript
+import { Type } from '@sinclair/typebox';
+
+export const TenantHeaderSchema = Type.Object({
+  'x-tenant-id': Type.Optional(Type.String({
+    format: 'uuid',
+    description: 'Optional tenant UUID. If not provided, uses authenticated user\'s tenant.'
+  }))
+});
+
+export const EventIdParamsSchema = Type.Object({
+  id: Type.String({
+    format: 'uuid',
+    description: 'Event UUID'
+  })
+});
+
+export const EventTypeIdParamsSchema = Type.Object({
+  id: Type.String({
+    format: 'uuid',
+    description: 'Event type UUID'
+  })
+});
 
 export interface EventSearchCriteria {
   tenantId: string;
@@ -317,30 +1024,57 @@ export class CreateLogMessageHandler {
 
 ## API Implementation
 
-### Event Routes (`adapters/http/routes/events.ts`)
+#### Event Routes (`adapters/http/routes/events.route.ts`)
 ```typescript
+import { FastifyInstance, FastifyPluginOptions } from 'fastify';
+import { TenantAwareRequest } from '../middleware/tenant-resolution.middleware';
+import { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
+
 export async function eventRoutes(
   fastify: FastifyInstance,
-  options: FastifyPluginOptions
+  options: {
+    eventService: EventService;
+    authClient: EventLogAuthorizationClient;
+  }
 ): Promise<void> {
   
   // GET /events
   fastify.get('/events', {
+    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
     schema: {
+      headers: TenantHeaderSchema,
       querystring: EventSearchQuerySchema,
       response: {
         200: EventListResponseSchema
       }
     }
   }, async (request, reply) => {
-    const criteria = mapQueryToCriteria(request.query, request.user.tenantId);
-    const result = await eventService.getEvents(criteria);
+    const tenantAwareRequest = request as TenantAwareRequest;
+    
+    // Enforce coarse-grained authorization with resolved tenant
+    await options.authClient.enforceEventRead(
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    const criteria = mapQueryToCriteria(
+      request.query, 
+      tenantAwareRequest.resolvedTenantId
+    );
+    const result = await options.eventService.getEvents(
+      criteria, 
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
     return { success: true, data: result.data, pagination: result.pagination };
   });
 
   // GET /events/:id
   fastify.get('/events/:id', {
+    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
     schema: {
+      headers: TenantHeaderSchema,
       params: EventIdParamsSchema,
       response: {
         200: EventResponseSchema,
@@ -348,9 +1082,19 @@ export async function eventRoutes(
       }
     }
   }, async (request, reply) => {
-    const event = await eventService.getEventById(
+    const tenantAwareRequest = request as TenantAwareRequest;
+    
+    // Enforce fine-grained authorization for specific event
+    await options.authClient.enforceEventRead(
+      tenantAwareRequest.principal, 
       request.params.id,
-      request.user.tenantId
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    const event = await options.eventService.getEventById(
+      request.params.id,
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
     );
     
     if (!event) {
@@ -359,6 +1103,164 @@ export async function eventRoutes(
     }
     
     return { success: true, data: event };
+  });
+
+  // GET /events/aggregate
+  fastify.get('/events/aggregate', {
+    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    schema: {
+      headers: TenantHeaderSchema,
+      querystring: AggregationQuerySchema,
+      response: {
+        200: AggregationResponseSchema
+      }
+    }
+  }, async (request, reply) => {
+    const tenantAwareRequest = request as TenantAwareRequest;
+    
+    await options.authClient.enforceAggregateAccess(
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    const result = await options.eventService.getAggregations(
+      request.query,
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    return { success: true, data: result };
+  });
+}
+```
+
+#### Event Type Routes (`adapters/http/routes/event-types.route.ts`)
+```typescript
+export async function eventTypeRoutes(
+  fastify: FastifyInstance,
+  options: {
+    eventTypeService: EventTypeService;
+    authClient: EventLogAuthorizationClient;
+  }
+): Promise<void> {
+
+  // POST /event-types
+  fastify.post('/event-types', {
+    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    schema: {
+      headers: TenantHeaderSchema,
+      body: CreateEventTypeSchema,
+      response: {
+        201: EventTypeResponseSchema
+      }
+    }
+  }, async (request, reply) => {
+    const tenantAwareRequest = request as TenantAwareRequest;
+    
+    await options.authClient.enforceEventTypeManagement(
+      tenantAwareRequest.principal,
+      'create',
+      undefined,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    const eventType = await options.eventTypeService.createEventType(
+      request.body,
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    reply.code(201);
+    return { success: true, data: eventType };
+  });
+
+  // GET /event-types
+  fastify.get('/event-types', {
+    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    schema: {
+      headers: TenantHeaderSchema,
+      querystring: EventTypeQuerySchema,
+      response: {
+        200: EventTypeListResponseSchema
+      }
+    }
+  }, async (request, reply) => {
+    const tenantAwareRequest = request as TenantAwareRequest;
+    
+    await options.authClient.enforceEventTypeManagement(
+      tenantAwareRequest.principal,
+      'read',
+      undefined,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    const result = await options.eventTypeService.getEventTypes(
+      request.query,
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    return { success: true, data: result.data, pagination: result.pagination };
+  });
+
+  // PUT /event-types/:id
+  fastify.put('/event-types/:id', {
+    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    schema: {
+      headers: TenantHeaderSchema,
+      params: EventTypeIdParamsSchema,
+      body: UpdateEventTypeSchema,
+      response: {
+        200: EventTypeResponseSchema
+      }
+    }
+  }, async (request, reply) => {
+    const tenantAwareRequest = request as TenantAwareRequest;
+    
+    await options.authClient.enforceEventTypeManagement(
+      tenantAwareRequest.principal,
+      'update',
+      request.params.id,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    const eventType = await options.eventTypeService.updateEventType(
+      request.params.id,
+      request.body,
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    return { success: true, data: eventType };
+  });
+
+  // DELETE /event-types/:id
+  fastify.delete('/event-types/:id', {
+    preHandler: [authorizationMiddleware, tenantResolutionMiddleware],
+    schema: {
+      headers: TenantHeaderSchema,
+      params: EventTypeIdParamsSchema,
+      response: {
+        204: { type: 'null' }
+      }
+    }
+  }, async (request, reply) => {
+    const tenantAwareRequest = request as TenantAwareRequest;
+    
+    await options.authClient.enforceEventTypeManagement(
+      tenantAwareRequest.principal,
+      'delete',
+      request.params.id,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    await options.eventTypeService.deactivateEventType(
+      request.params.id,
+      tenantAwareRequest.principal,
+      tenantAwareRequest.resolvedTenantId
+    );
+    
+    reply.code(204).send();
   });
 }
 ```
@@ -392,6 +1294,12 @@ export async function eventRoutes(
 - **Error Rates**: Failed requests and message processing failures
 - **Database Performance**: Query execution times and connection pool usage
 - **Resource Usage**: Memory, CPU, and disk utilization
+- **PII-Specific Metrics**:
+  - `pii_events_processed_total{tenant_id, pii_level, encryption_status}`
+  - `pii_access_requests_total{principal_id, tenant_id, access_level}`
+  - `pii_encryption_errors_total{tenant_id, error_type}`
+  - `pii_breach_risk_score{tenant_id, risk_level}`
+  - `pii_compliance_requests_total{request_type, status, tenant_id}`
 
 ### Logging Strategy
 ```typescript
@@ -449,23 +1357,219 @@ function ensureTenantAccess(userTenantId: string, requestedTenantId?: string) {
 
 ## Testing Strategy
 
-### Unit Tests
-- Domain entity validation
-- Use case business logic
-- Repository implementations
-- Message handling logic
+### Co-located Testing Approach
+All test files are placed next to the modules they test using `.spec.ts` suffix:
 
-### Integration Tests
-- Database operations with test containers
-- API endpoint testing
-- Message processing workflows
-- Authentication and authorization
+#### Unit Tests (Co-located)
+```typescript
+// domain/entities/event-log.entity.spec.ts
+import { EventLog } from './event-log.entity';
+
+describe('EventLog Entity', () => {
+  it('should validate required fields', () => {
+    // Test entity validation logic
+  });
+  
+  it('should handle event data serialization', () => {
+    // Test JSON serialization/deserialization
+  });
+});
+
+// app/services/event.service.spec.ts
+import { EventService } from './event.service';
+import { createMockPrincipal } from '../../tests/fixtures/principals.fixtures';
+
+describe('EventService', () => {
+  let service: EventService;
+  let mockAuthClient: jest.Mocked<EventLogAuthorizationClient>;
+  
+  beforeEach(() => {
+    mockAuthClient = createMockAuthorizationClient();
+    service = new EventService(mockRepository, mockAuthClient);
+  });
+  
+  it('should enforce authorization before retrieving events', async () => {
+    const principal = createMockPrincipal();
+    await service.getEvents(criteria, principal);
+    
+    expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(principal);
+  });
+});
+
+// infrastructure/repositories/kysely-event-log.repo.spec.ts
+import { KyselyEventLogRepository } from './kysely-event-log.repo';
+import { createTestDatabase } from '../../tests/fixtures/database.fixtures';
+
+describe('KyselyEventLogRepository', () => {
+  let repository: KyselyEventLogRepository;
+  let testDb: TestDatabase;
+  
+  beforeEach(async () => {
+    testDb = await createTestDatabase();
+    repository = new KyselyEventLogRepository(testDb.client);
+  });
+  
+  it('should enforce tenant isolation in queries', async () => {
+    const principal = createMockPrincipal({ tenantId: 'tenant-1' });
+    const events = await repository.findMany(criteria, principal);
+    
+    // Verify all returned events belong to the correct tenant
+    events.data.forEach(event => {
+      expect(event.tenantId).toBe('tenant-1');
+    });
+  });
+});
+```
+
+#### Integration Tests
+```typescript
+// tests/integration/api.integration.spec.ts
+import { buildTestServer } from '../fixtures/server.fixtures';
+import { createMockPrincipal } from '../fixtures/principals.fixtures';
+
+describe('Event Log API Integration', () => {
+  let server: FastifyInstance;
+  let authToken: string;
+  
+  beforeEach(async () => {
+    server = await buildTestServer();
+    authToken = generateTestJWT(createMockPrincipal());
+  });
+  
+  describe('GET /events/:tenantId', () => {
+    it('should return events for authorized tenant', async () => {
+      const response = await server.inject({
+        method: 'GET',
+        url: '/events/tenant-123',
+        headers: {
+          authorization: `Bearer ${authToken}`
+        }
+      });
+      
+      expect(response.statusCode).toBe(200);
+      expect(response.json().success).toBe(true);
+    });
+    
+    it('should reject access to different tenant', async () => {
+      const response = await server.inject({
+        method: 'GET',
+        url: '/events/different-tenant',
+        headers: {
+          authorization: `Bearer ${authToken}`
+        }
+      });
+      
+      expect(response.statusCode).toBe(403);
+    });
+  });
+});
+```
+
+### Test Fixtures and Utilities
+```typescript
+// tests/fixtures/principals.fixtures.ts
+import { Principal } from '@intterra/authz';
+
+export function createMockPrincipal(overrides?: Partial<Principal>): Principal {
+  return {
+    authenticated: true,
+    userId: 'user-123',
+    tenantId: 'tenant-123',
+    ...overrides
+  };
+}
+
+// tests/fixtures/events.fixtures.ts
+export function createMockEventLog(overrides?: Partial<EventLog>): EventLog {
+  return {
+    id: 'event-123',
+    userId: 'user-123',
+    tenantId: 'tenant-123',
+    service: 'test-service',
+    eventType: 'test.event',
+    eventData: { test: true },
+    occurredAt: new Date(),
+    createdAt: new Date(),
+    createdBy: 'test-service',
+    ...overrides
+  };
+}
+```
+
+### Authorization Testing
+- Mock `IAuthorizationService` for unit tests
+- Test authorization middleware with different user roles
+- Verify tenant isolation across all operations
+- Test fine-grained permissions for specific resources
+- Validate coarse-grained permissions at endpoint level
+
+### PII Protection Testing
+```typescript
+// infrastructure/pii/pii-encryption.service.spec.ts
+import { PIIEncryptionService } from './pii-encryption.service';
+import { createMockPrincipal } from '../../tests/fixtures/principals.fixtures';
+
+describe('PIIEncryptionService', () => {
+  let service: PIIEncryptionService;
+  
+  beforeEach(() => {
+    // Mock Azure Key Vault client
+    service = new PIIEncryptionService(mockAuthService);
+  });
+  
+  it('should encrypt PII fields with tenant-specific keys', async () => {
+    const encrypted = await service.encryptField(
+      'user@example.com',
+      'email',
+      'tenant-123'
+    );
+    
+    expect(encrypted.ciphertext).toBeDefined();
+    expect(encrypted.encryptionContext.tenant).toBe('tenant-123');
+    expect(encrypted.algorithm).toBe('A256GCM');
+  });
+  
+  it('should enforce authorization before decryption', async () => {
+    const principal = createMockPrincipal({ tenantId: 'tenant-123' });
+    const encrypted = createMockEncryptedValue();
+    
+    await expect(
+      service.decryptField(encrypted, principal)
+    ).rejects.toThrow('Insufficient permissions');
+  });
+});
+
+// app/services/pii-compliance.service.spec.ts
+describe('PIIComplianceService', () => {
+  it('should process GDPR erasure requests', async () => {
+    const request = createMockErasureRequest();
+    const principal = createMockPrincipal();
+    
+    const result = await service.processErasureRequest(request, principal);
+    
+    expect(result.status).toBe('completed');
+    expect(result.affectedEvents.length).toBeGreaterThan(0);
+  });
+  
+  it('should export personal data in compliant format', async () => {
+    const export = await service.exportPersonalData(
+      'user-123',
+      createMockPrincipal(),
+      'json'
+    );
+    
+    expect(export.format).toBe('json');
+    expect(export.data).toBeDefined();
+    expect(export.auditTrail).toBeDefined();
+  });
+});
+```
 
 ### Performance Tests
 - Load testing for high-throughput scenarios
 - Database performance under various loads
-- Message processing performance
-- API response time validation
+- Message processing performance with authorization overhead
+- API response time validation including authorization checks
 
 ## Deployment
 
@@ -493,8 +1597,33 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 DATABASE_URL=postgresql://user:pass@host:5432/eventlog
 AZURE_SERVICE_BUS_CONNECTION_STRING=Endpoint=sb://...
 JWT_SECRET=your-jwt-secret
+AUTHORIZATION_SERVICE_URL=https://authz-svc.intterra.io
+AUTHORIZATION_SERVICE_TIMEOUT=5000
 LOG_LEVEL=info
 PORT=3003
+
+# Authorization configuration
+ENFORCER_DRIVER=pg
+AUTHZ_MODEL_PATH=/app/config/authz-model.conf
+AUTHZ_POLICY_PATH=/app/config/authz-policy.csv
+
+# PII Protection configuration
+AZURE_KEY_VAULT_URL=https://event-log-pii-kv.vault.azure.net/
+PII_ENCRYPTION_KEY_NAME=event-log-pii-key
+PII_KEY_ROTATION_DAYS=90
+
+# PII Classification
+PII_AUTO_CLASSIFICATION_ENABLED=true
+PII_CLASSIFICATION_MODEL_ENDPOINT=https://ml-classifier.intterra.io
+
+# Compliance
+GDPR_MODE_ENABLED=true
+CCPA_MODE_ENABLED=true
+PII_BREACH_NOTIFICATION_WEBHOOK=https://compliance.intterra.io/breach-alert
+
+# Audit
+PII_ACCESS_AUDIT_ENABLED=true
+PII_ACCESS_LOG_RETENTION_DAYS=2555  # 7 years
 ```
 
 ### Kubernetes Deployment
@@ -545,4 +1674,28 @@ spec:
           periodSeconds: 30
 ```
 
-This implementation guide provides a comprehensive foundation for building the Event Log Service according to the specifications. Follow the phases sequentially for a structured development approach.
+## Conclusion
+
+This implementation guide provides a comprehensive foundation for building the Event Log Service with enterprise-grade PII protection and compliance automation. The implementation includes:
+
+### Key Features Delivered
+- **Comprehensive PII Protection**: Field-level encryption with Azure Key Vault integration
+- **Compliance Automation**: GDPR and CCPA data subject rights with automated workflows
+- **Security by Design**: Fine-grained authorization with audit trails for all PII operations
+- **Breach Detection**: Real-time monitoring and risk assessment for PII access patterns
+- **Scalable Architecture**: Microservice design with horizontal scaling capabilities
+
+### Integration Points
+- All PII handling components integrate seamlessly with the existing authorization system
+- Azure-native approach leverages managed identity and Key Vault for secure operations
+- Comprehensive audit trails support compliance reporting and breach investigation
+- Co-located testing ensures all PII protection features are thoroughly validated
+
+### Next Steps
+1. Follow the implementation phases sequentially for structured development
+2. Set up Azure Key Vault and managed identity infrastructure first
+3. Implement core PII classification and encryption services
+4. Add compliance endpoints and automation workflows
+5. Configure comprehensive monitoring and alerting
+
+Refer to the [PII Handling Strategy](./pii-handling-strategy.md) document for detailed technical specifications and compliance requirements.

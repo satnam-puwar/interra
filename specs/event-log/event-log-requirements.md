@@ -1,7 +1,7 @@
 # Event Log Service Requirements
 
 ## Overview
-The Event Log Service is a microservice designed to capture, store, and retrieve audit trail events across the Horizon Platform. This service provides centralized event logging capabilities for compliance, debugging, and analytics purposes.
+The Event Log Service is a microservice designed to capture, store, and retrieve audit trail events across the Platform. This service provides centralized event logging capabilities for compliance, debugging, and analytics purposes with comprehensive PII (Personally Identifiable Information) protection and GDPR/CCPA compliance.
 
 ## Functional Requirements
 
@@ -9,7 +9,12 @@ The Event Log Service is a microservice designed to capture, store, and retrieve
 1. **Event Ingestion**: Receive and process event log requests from multiple sources
 2. **Event Storage**: Persist event data with proper indexing for efficient retrieval
 3. **Event Retrieval**: Provide query capabilities for event history and analytics
-4. **Health Monitoring**: Expose health check endpoints for service monitoring
+4. **Event Type Management**: Allow services to register and manage their event type schemas
+5. **Authorization Integration**: Enforce coarse and fine-grained access control using the platform authorization service
+6. **Multi-tenant Access**: Support flexible tenant access via X-Tenant-Id header with authorization validation
+7. **PII Data Protection**: Automatically classify, encrypt, and manage personally identifiable information
+8. **Compliance Automation**: GDPR/CCPA compliance with data subject rights automation
+9. **Health Monitoring**: Expose health check endpoints for service monitoring
 
 ### Data Requirements
 
@@ -38,6 +43,45 @@ Each event log entry must capture:
 - Events should be retained for a minimum of 7 years for compliance
 - Implement data archival strategy for events older than 2 years
 - Support for data purging based on tenant-specific retention policies
+- PII-specific retention with automatic deletion based on legal basis
+- Data subject erasure capabilities (GDPR Article 17 "Right to be Forgotten")
+
+#### PII Data Protection Requirements
+
+##### PII Classification
+- **Automatic PII Detection**: Real-time classification of PII fields in event_data
+- **Classification Categories**:
+  - Direct Identifiers: Email, phone, SSN, government IDs, biometric data
+  - Quasi-Identifiers: IP addresses, device IDs, user agents, location data
+  - Sensitive Personal Data: Health, financial, authentication, legal information
+- **Classification Metadata**: Store PII classification results with each event
+
+##### Data Minimization
+- Only collect PII necessary for the specific event purpose
+- Purpose limitation enforcement per event type
+- Automatic deletion of unnecessary PII fields
+- Configurable retention periods per PII category
+
+##### Field-Level Encryption
+- **Encryption at Rest**: AES-256-GCM encryption for all PII fields
+- **Azure Key Vault Integration**: Tenant-specific encryption keys
+- **Key Management**: Automatic key rotation (90-day default)
+- **Encryption Context**: Tenant, field type, and timestamp metadata
+- **Managed Identity**: Azure AD managed identity for key access
+
+##### Dynamic Data Masking
+- **Strategy-Based Masking**: Hash, tokenize, redact, or anonymize based on field type
+- **Format Preservation**: Maintain data format for compatibility
+- **Reversible Masking**: Tokenization for authorized decryption
+- **Query-Time Masking**: Apply masking during retrieval based on permissions
+
+##### Data Subject Rights (GDPR/CCPA)
+- **Right of Access**: Export all personal data for a data subject
+- **Right to Rectification**: Update or correct personal data
+- **Right to Erasure**: Delete or anonymize personal data
+- **Right to Portability**: Machine-readable personal data export
+- **Right to Restrict Processing**: Temporary processing restrictions
+- **Automated Compliance**: Workflow automation for data subject requests
 
 ### Performance Requirements
 
@@ -89,8 +133,25 @@ Each event log entry must capture:
 
 #### Authentication & Authorization
 - All API endpoints require valid JWT token
-- Tenant isolation enforced - users can only access their tenant's events
-- Role-based access control for administrative operations
+- Integration with `@intterra/authz` authorization service
+- **Coarse-grained Authorization**: Role-based access control at endpoint level
+  - `events:read` - Read access to event logs
+  - `events:aggregate` - Access to aggregated event data
+  - `event-types:create` - Create new event type registrations
+  - `event-types:read` - Read event type definitions
+  - `event-types:update` - Modify event type definitions
+  - `event-types:delete` - Deactivate event types
+  - `pii:decrypt` - Decrypt PII fields for authorized users
+  - `pii:export` - Export personal data for data subject requests
+  - `pii:erase` - Process data erasure requests
+  - `pii:audit` - Access PII processing audit logs
+- **Fine-grained Authorization**: Resource-specific permissions
+  - Individual event access based on tenant, service, and user context
+  - Event type management restricted to service owners
+- **Tenant isolation**: All operations scoped to specified tenant (via X-Tenant-Id header) or authenticated user's default tenant
+- **Cross-tenant access**: Users with appropriate permissions can access other tenants via X-Tenant-Id header
+- **Principal Context**: Authorization service receives Principal object from JWT token
+- **Header-based tenant selection**: Optional X-Tenant-Id header allows tenant switching for authorized users
 - Service-to-service authentication for internal calls
 
 #### REST API Endpoints
@@ -101,10 +162,11 @@ Each event log entry must capture:
 - **GET /health/live**: Liveness probe for Kubernetes
 
 ##### Event Retrieval
-- **GET /events**: Search and retrieve events with filtering
+- **GET /events**: Search and retrieve events with filtering (supports X-Tenant-Id header)
+  - Headers:
+    - `X-Tenant-Id`: Optional tenant UUID (defaults to authenticated user's tenant)
   - Query Parameters:
     - `user_id`: Filter by user (optional)
-    - `tenant_id`: Filter by tenant (auto-populated from auth context)
     - `service`: Filter by service name (optional)
     - `event_type`: Filter by event type (optional)
     - `from_date`: Start date for date range (ISO format)
@@ -113,8 +175,22 @@ Each event log entry must capture:
     - `cursor`: Pagination cursor for next page
     - `sort`: Sort order (created_at:desc, created_at:asc)
 
-- **GET /events/{id}**: Retrieve specific event by ID
-- **GET /events/aggregate**: Get event aggregations (counts, trends)
+- **GET /events/{id}**: Retrieve specific event by ID (supports X-Tenant-Id header)
+- **GET /events/aggregate**: Get event aggregations (counts, trends) (supports X-Tenant-Id header)
+
+##### Event Type Management
+- **POST /event-types**: Register new event type with schema validation (supports X-Tenant-Id header)
+- **GET /event-types**: List registered event types for tenant (supports X-Tenant-Id header)
+- **PUT /event-types/{id}**: Update event type definition (supports X-Tenant-Id header)
+- **DELETE /event-types/{id}**: Deactivate event type (soft delete) (supports X-Tenant-Id header)
+
+##### PII Management Endpoints
+- **POST /pii/erasure-request**: Process GDPR Article 17 data erasure requests
+- **POST /pii/data-export**: Export personal data for data portability (GDPR Article 20)
+- **GET /pii/audit-log**: Retrieve PII access audit trail
+- **PUT /pii/retention-policy**: Configure PII-specific retention policies
+- **GET /events/{id}?pii_level=masked|partial|decrypted**: Enhanced event retrieval with PII level control
+- **GET /pii/classification**: Retrieve PII classification rules and status
 
 #### Response Formats
 All responses follow standard JSON API format with proper HTTP status codes:
@@ -131,8 +207,25 @@ All responses follow standard JSON API format with proper HTTP status codes:
 ### Security
 - All data encrypted at rest using AES-256
 - TLS 1.3 for data in transit
-- PII data in event_data must be properly masked/encrypted
-- Audit logging for all administrative operations
+- **PII Protection Framework**:
+  - Field-level encryption using Azure Key Vault (AES-256-GCM)
+  - Tenant-specific encryption keys with automatic rotation
+  - Azure AD managed identity for secure key access
+  - Encryption context metadata for audit trails
+- **Access Control**:
+  - Role-based access control for PII decryption
+  - Fine-grained permissions per PII category
+  - Business justification required for sensitive data access
+- **Audit and Monitoring**:
+  - Comprehensive PII access logging
+  - Breach detection and automated alerting
+  - Suspicious access pattern monitoring
+  - Real-time risk assessment scoring
+- **Compliance Automation**:
+  - GDPR Article 17 (Right to Erasure) automation
+  - GDPR Article 20 (Data Portability) support
+  - CCPA data subject rights automation
+  - Data retention policy enforcement
 - Rate limiting: 1000 requests per minute per user
 
 ### Monitoring & Observability
@@ -161,6 +254,8 @@ All responses follow standard JSON API format with proper HTTP status codes:
 - **Framework**: Fastify (following project conventions)
 - **Database**: PostgreSQL 15+
 - **Message Queue**: Azure Service Bus
+- **Key Management**: Azure Key Vault for PII encryption keys
+- **Identity**: Azure AD Managed Identity for secure authentication
 - **Container**: Docker with multi-stage builds
 
 ### Development
@@ -173,9 +268,16 @@ All responses follow standard JSON API format with proper HTTP status codes:
 ## Deployment Requirements
 
 ### Environment Configuration
-- **Development**: Single instance with local PostgreSQL
-- **Staging**: 2 instances with managed PostgreSQL
-- **Production**: 3+ instances with high-availability PostgreSQL cluster
+- **Development**: Single instance with local PostgreSQL, Azure Key Vault integration
+- **Staging**: 2 instances with managed PostgreSQL, full PII protection enabled
+- **Production**: 3+ instances with high-availability PostgreSQL cluster, comprehensive PII compliance
+
+### PII Configuration Requirements
+- Azure Key Vault for encryption key management
+- Tenant-specific encryption keys with automatic rotation
+- PII classification model endpoint configuration
+- Compliance webhook endpoints for breach notifications
+- Audit log retention configuration (7 years minimum)
 
 ### Container Requirements
 - Base image: Node.js 20 Alpine
@@ -190,22 +292,53 @@ All responses follow standard JSON API format with proper HTTP status codes:
 
 ## Compliance Requirements
 
-### Data Protection
-- GDPR compliance for EU users
-- CCPA compliance for California users
-- SOC 2 Type II compliance
-- Data anonymization capabilities
+### Data Protection Regulations
+- **GDPR Compliance** (General Data Protection Regulation)
+  - Lawful basis for processing personal data
+  - Data subject rights automation (Articles 15-22)
+  - Privacy by design and by default (Article 25)
+  - Data protection impact assessments (Article 35)
+  - Breach notification within 72 hours (Article 33)
+- **CCPA Compliance** (California Consumer Privacy Act)
+  - Consumer rights to know, delete, and opt-out
+  - Data minimization and purpose limitation
+  - Third-party data sharing transparency
+- **SOC 2 Type II compliance**
+- **HIPAA Compliance** (for health-related events)
+  - Administrative safeguards for PII access
+  - Physical and technical safeguards
+
+### PII-Specific Compliance Features
+- **Data Minimization**: Collect only necessary PII for event purposes
+- **Purpose Limitation**: Use PII only for declared purposes
+- **Storage Limitation**: Automatic deletion based on retention policies
+- **Accuracy**: Data correction capabilities for data subjects
+- **Security**: Appropriate technical and organizational measures
+- **Accountability**: Comprehensive audit trails and documentation
 
 ### Audit Requirements
 - Immutable event logs (no updates/deletes except for compliance)
+- **PII Processing Audit Trail**:
+  - All PII access attempts (successful and failed)
+  - Encryption/decryption operations with business justification
+  - Data subject rights request processing
+  - Retention policy enforcement actions
+  - Breach detection and response activities
 - Administrative action logging
-- Data access logging
-- Retention policy enforcement
+- Data access logging with correlation IDs
+- Retention policy enforcement with compliance reporting
+
+### Breach Response
+- **Automated Detection**: Unusual access patterns and bulk data extraction
+- **Risk Assessment**: Real-time scoring of potential breach scenarios
+- **Notification Automation**: Automated alerts to compliance team
+- **Documentation**: Comprehensive breach investigation audit trails
+- **Regulatory Reporting**: Automated compliance reporting capabilities
 
 ## Success Criteria
 
 ### Performance Metrics
-- 99.9% uptime SLA
+- 99.99% uptime SLA
 - Sub-100ms message processing latency (p95)
 - Sub-500ms query response time (p95)
 - 10,000+ events per second throughput
