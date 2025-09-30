@@ -30,3 +30,9 @@ export interface EventTypeSearchCriteria {
   limit: number;
   cursor?: string;
 }
+
+export interface PaginatedResult<T> {
+  data: T[];
+  nextCursor?: string;
+  hasMore: boolean;
+}

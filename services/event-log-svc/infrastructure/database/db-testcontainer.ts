@@ -61,7 +61,7 @@ export async function setupDatabaseSnapshot() {
   }
 
   // Create a snapshot for restoring database state between tests
-  const snapshot = await pgContainer.createSnapshot();
+  const snapshot = await pgContainer.restoreSnapshot();
 
   return {
     pgContainer,

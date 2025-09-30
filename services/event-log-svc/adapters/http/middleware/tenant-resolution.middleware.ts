@@ -1,18 +1,19 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { Principal } from '@intterra/authz';
 
-export interface TenantAwareRequest extends FastifyRequest {
-  resolvedTenantId: string;
-  principal: Principal;
+declare module 'fastify' {
+  interface FastifyRequest {
+    resolvedTenantId: string;
+  }
 }
 
 export async function tenantResolutionMiddleware(
   request: FastifyRequest,
-  reply: FastifyReply
+  reply: FastifyReply,
 ): Promise<void> {
-  // Get user payload from fastify-authn plugin
-  const userPayload = request.userPayload;
-  if (!userPayload) {
+  // Use existing principal from fastify-authn plugin
+  const principal = request.principal;
+  if (!principal) {
     reply.code(401).send({
       success: false,
       error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
@@ -20,17 +21,10 @@ export async function tenantResolutionMiddleware(
     return;
   }
 
-  // Create principal from user payload
-  const principal: Principal = {
-    authenticated: true,
-    userId: userPayload.userId.attributes.value,
-    tenantId: userPayload.tenantId.attributes.value,
-  };
-
   const requestedTenantId = request.headers['x-tenant-id'] as string;
 
   // Use header tenant if provided, otherwise use principal's tenant
-  const resolvedTenantId = requestedTenantId || principal.tenantId;
+  const resolvedTenantId = requestedTenantId ?? principal.tenantId;
 
   // Validate access to requested tenant (implement authorization logic)
   if (requestedTenantId && requestedTenantId !== principal.tenantId) {
@@ -46,9 +40,8 @@ export async function tenantResolutionMiddleware(
     }
   }
 
-  // Add properties to request
-  (request as TenantAwareRequest).resolvedTenantId = resolvedTenantId;
-  (request as TenantAwareRequest).principal = principal;
+  // Decorate request with resolved tenant ID
+  request.resolvedTenantId = resolvedTenantId;
 }
 
 async function checkCrossTenantAccess(

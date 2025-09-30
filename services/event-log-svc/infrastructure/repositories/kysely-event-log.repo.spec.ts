@@ -16,6 +16,11 @@ describe('KyselyEventLogRepository', () => {
   const testUserId = new UUID();
   const testTenantId = new UUID();
 
+  const mockPrincipal = {
+    userId: testUserId.attributes.value,
+    tenantId: testTenantId.attributes.value,
+  };
+
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     testPgContainer = snapshot.pgContainer;

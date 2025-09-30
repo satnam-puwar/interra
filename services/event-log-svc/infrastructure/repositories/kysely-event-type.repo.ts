@@ -11,7 +11,7 @@ import type { EventLogDatabase } from '../database/database';
 import { v4 as uuidv4 } from 'uuid';
 
 export class KyselyEventTypeRepository implements IEventTypeRepository {
-  constructor(private db: Kysely<EventLogDatabase>) {}
+  constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
   async create(request: CreateEventTypeRequest): Promise<EventType> {
     const id = uuidv4();
@@ -26,7 +26,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
         eventType: request.eventType,
         description: request.description,
         schemaVersion: request.schemaVersion,
-        jsonSchema: request.jsonSchema || null,
+        jsonSchema: request.jsonSchema ?? null,
         isActive: true,
         createdAt: now,
         createdBy: request.createdBy,
@@ -77,7 +77,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       .orderBy('createdAt', 'desc');
 
     // Apply filters
-    if (criteria.service) {
+    if (criteria.service !== undefined && criteria.service !== null) {
       query = query.where('service', '=', criteria.service);
     }
 
@@ -114,7 +114,12 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     };
   }
 
-  async update(id: string, updates: Partial<EventType>, tenantId: UUID, userId: UUID): Promise<EventType> {
+  async update(
+    id: string,
+    updates: Partial<EventType>,
+    tenantId: UUID,
+    userId: UUID,
+  ): Promise<EventType> {
     const now = new Date();
 
     const result = await this.db
