@@ -10,6 +10,8 @@ import type { IAuthorizationService } from '@intterra/authz';
 import { EventService } from './app/services/event.service';
 import { EventTypeService } from './app/services/event-type.service';
 import { EventLogAuthorizationClient as AuthClient } from './infrastructure/authorization/authorization-client';
+import { KyselyEventLogRepository } from './infrastructure/repositories/kysely-event-log.repo';
+import { KyselyEventTypeRepository } from './infrastructure/repositories/kysely-event-type.repo';
 
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -73,44 +75,9 @@ export async function createEventLogServiceContainer(): Promise<EventLogServiceD
 
   const authorizationClient = new AuthClient(authorizationService);
 
-  // Create mock repositories for now
-  const eventLogRepository: IEventLogRepository = {
-    async create() {
-      throw new Error('Repository not implemented');
-    },
-    async findById() {
-      return null;
-    },
-    async findMany() {
-      return { data: [], pagination: { limit: 100, hasMore: false } };
-    },
-    async aggregate() {
-      return {
-        aggregationType: 'daily_counts',
-        period: { from: new Date(), to: new Date() },
-        results: [],
-        summary: { totalEvents: 0 },
-      };
-    },
-  };
-
-  const eventTypeRepository: IEventTypeRepository = {
-    async create() {
-      throw new Error('Repository not implemented');
-    },
-    async findById() {
-      return null;
-    },
-    async findMany() {
-      return { data: [], pagination: { limit: 50, hasMore: false } };
-    },
-    async update() {
-      throw new Error('Repository not implemented');
-    },
-    async deactivate() {
-      throw new Error('Repository not implemented');
-    },
-  };
+  // Create repositories
+  const eventLogRepository = new KyselyEventLogRepository(db);
+  const eventTypeRepository = new KyselyEventTypeRepository(db);
 
   // Create services
   const eventService = new EventService(eventLogRepository, authorizationClient);
