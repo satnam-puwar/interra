@@ -1,0 +1,29 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": ".",
+    "outDir": "./dist",
+    "baseUrl": ".",
+    "paths": {
+      "@domain/*": ["./domain/*"],
+      "@app/*": ["./app/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@adapters/*": ["./adapters/*"]
+    }
+  },
+  "include": [
+    "**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.spec.ts",
+    "**/*.test.ts"
+  ],
+  "references": [
+    { "path": "../../lib/authz" },
+    { "path": "../../lib/errors" },
+    { "path": "../../lib/shared-domain" }
+  ]
+}

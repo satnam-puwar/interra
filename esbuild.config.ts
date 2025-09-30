@@ -12,16 +12,46 @@ const external = [
   'pg-query-stream',
 ];
 
-// build the identity service
+// Get service from command line arguments
+const serviceArg = process.argv.find(arg => arg.startsWith('--service='));
+const serviceName = serviceArg ? serviceArg.split('=')[1] : 'identity-svc';
+
+// Service configuration
+const serviceConfig = {
+  'identity-svc': {
+    entryPoint: 'services/identity-svc/main.ts',
+    outfile: 'dist/identity-svc.cjs',
+    tsconfig: 'services/identity-svc/tsconfig.json',
+  },
+  'incident-svc': {
+    entryPoint: 'services/incident-svc/main.ts',
+    outfile: 'dist/incident-svc.cjs',
+    tsconfig: 'services/incident-svc/tsconfig.json',
+  },
+  'event-log-svc': {
+    entryPoint: 'services/event-log-svc/main.ts',
+    outfile: 'dist/event-log-svc.cjs',
+    tsconfig: 'services/event-log-svc/tsconfig.json',
+  },
+};
+
+const config = serviceConfig[serviceName];
+
+if (!config) {
+  console.error(`Unknown service: ${serviceName}`);
+  console.error(`Available services: ${Object.keys(serviceConfig).join(', ')}`);
+  process.exit(1);
+}
+
 build({
-  entryPoints: ['services/identity-svc/main.ts'],
+  entryPoints: [config.entryPoint],
   bundle: true,
   platform: 'node',
-  outfile: 'dist/identity-svc.cjs',
+  outfile: config.outfile,
   target: 'node22',
   format: 'cjs',
   sourcemap: true,
-  tsconfig: 'services/identity-svc/tsconfig.json',
+  tsconfig: config.tsconfig,
   external,
 }).catch(err => {
   console.error(err);

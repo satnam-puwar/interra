@@ -1,0 +1,160 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { MockedObject } from 'vitest';
+import { EventService } from './event.service';
+import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
+import type { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
+import type { Principal } from '@intterra/authz';
+
+describe('EventService', () => {
+  let service: EventService;
+  let mockRepository: MockedObject<IEventLogRepository>;
+  let mockAuthClient: MockedObject<EventLogAuthorizationClient>;
+
+  const mockPrincipal: Principal = {
+    authenticated: true,
+    userId: 'test-user-id',
+    tenantId: 'test-tenant-id',
+  };
+
+  beforeEach(() => {
+    mockRepository = {
+      create: vi.fn(),
+      findById: vi.fn(),
+      findMany: vi.fn(),
+      aggregate: vi.fn(),
+    };
+
+    mockAuthClient = {
+      enforceEventRead: vi.fn(),
+      enforceEventTypeManagement: vi.fn(),
+      enforceAggregateAccess: vi.fn(),
+    };
+
+    service = new EventService(mockRepository, mockAuthClient);
+  });
+
+  describe('getEvents', () => {
+    it('should enforce authorization before retrieving events', async () => {
+      const criteria = {
+        tenantId: 'test-tenant-id',
+        limit: 100,
+        sortOrder: 'desc' as const,
+      };
+
+      mockRepository.findMany.mockResolvedValue({
+        data: [],
+        pagination: { limit: 100, hasMore: false },
+      });
+
+      await service.getEvents(criteria, mockPrincipal);
+
+      expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        undefined,
+        'test-tenant-id'
+      );
+    });
+
+    it('should use resolved tenant ID in criteria', async () => {
+      const criteria = {
+        tenantId: 'original-tenant-id',
+        limit: 100,
+        sortOrder: 'desc' as const,
+      };
+
+      mockRepository.findMany.mockResolvedValue({
+        data: [],
+        pagination: { limit: 100, hasMore: false },
+      });
+
+      await service.getEvents(criteria, mockPrincipal, 'resolved-tenant-id');
+
+      expect(mockRepository.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: 'resolved-tenant-id',
+        }),
+        mockPrincipal
+      );
+    });
+  });
+
+  describe('getEventById', () => {
+    it('should enforce fine-grained authorization for specific event', async () => {
+      const eventId = 'test-event-id';
+      
+      mockRepository.findById.mockResolvedValue(null);
+
+      await service.getEventById(eventId, mockPrincipal);
+
+      expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        eventId,
+        'test-tenant-id'
+      );
+    });
+
+    it('should return null when event not found', async () => {
+      mockRepository.findById.mockResolvedValue(null);
+
+      const result = await service.getEventById('nonexistent-id', mockPrincipal);
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe('getAggregations', () => {
+    it('should enforce aggregate access authorization', async () => {
+      const criteria = {
+        tenantId: 'test-tenant-id',
+        aggregationType: 'daily_counts' as const,
+        fromDate: new Date(),
+        toDate: new Date(),
+      };
+
+      mockRepository.aggregate.mockResolvedValue({
+        aggregationType: 'daily_counts',
+        period: { from: new Date(), to: new Date() },
+        results: [],
+        summary: { totalEvents: 0 },
+      });
+
+      await service.getAggregations(criteria, mockPrincipal);
+
+      expect(mockAuthClient.enforceAggregateAccess).toHaveBeenCalledWith(
+        mockPrincipal,
+        'test-tenant-id'
+      );
+    });
+  });
+
+  describe('createEventLog', () => {
+    it('should use principal tenant for event creation', async () => {
+      const request = {
+        userId: 'user-id',
+        tenantId: 'request-tenant-id',
+        service: 'test-service',
+        eventType: 'test.event',
+        eventData: {},
+        occurredAt: new Date(),
+        createdBy: 'test-service',
+      };
+
+      const mockEvent = {
+        ...request,
+        id: 'created-event-id',
+        createdAt: new Date(),
+      };
+
+      mockRepository.create.mockResolvedValue(mockEvent);
+
+      await service.createEventLog(request, mockPrincipal);
+
+      expect(mockRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: 'test-tenant-id', // Should use principal's tenant
+        }),
+        mockPrincipal
+      );
+    });
+  });
+});
