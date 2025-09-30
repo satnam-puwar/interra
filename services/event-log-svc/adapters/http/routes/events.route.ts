@@ -4,14 +4,14 @@ import type { EventLogAuthorizationClient } from '../../../infrastructure/author
 import type { TenantAwareRequest } from '../middleware/tenant-resolution.middleware';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
 import {
-  TenantHeaderSchema,
-  EventIdParamsSchema,
-  EventSearchQuerySchema,
-  AggregationQuerySchema,
-  EventListResponseSchema,
-  EventResponseSchema,
-  AggregationResponseSchema,
-  ErrorResponseSchema,
+  tenantHeaderSchema,
+  eventIdParamsSchema,
+  eventSearchQuerySchema,
+  aggregationQuerySchema,
+  eventListResponseSchema,
+  eventResponseSchema,
+  aggregationResponseSchema,
+  errorResponseSchema,
 } from '../schemas/events.dto';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -27,13 +27,13 @@ export async function eventRoutes(
   fastify.get('/events', {
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      headers: TenantHeaderSchema,
-      querystring: EventSearchQuerySchema,
+      headers: tenantHeaderSchema,
+      querystring: eventSearchQuerySchema,
       response: {
-        200: EventListResponseSchema,
-        400: ErrorResponseSchema,
-        401: ErrorResponseSchema,
-        403: ErrorResponseSchema,
+        200: eventListResponseSchema,
+        400: errorResponseSchema,
+        401: errorResponseSchema,
+        403: errorResponseSchema,
       },
     },
   }, async (request, reply) => {
@@ -41,15 +41,15 @@ export async function eventRoutes(
     
     const criteria = {
       tenantId: tenantAwareRequest.resolvedTenantId,
-      userId: request.query.user_id,
+      userId: request.query.userId,
       service: request.query.service,
-      eventType: request.query.event_type,
-      fromDate: request.query.from_date ? new Date(request.query.from_date) : undefined,
-      toDate: request.query.to_date ? new Date(request.query.to_date) : undefined,
-      correlationId: request.query.correlation_id,
+      eventType: request.query.eventType,
+      fromDate: request.query.fromDate ? new Date(request.query.fromDate) : undefined,
+      toDate: request.query.toDate ? new Date(request.query.toDate) : undefined,
+      correlationId: request.query.correlationId,
       limit: request.query.limit || 100,
       cursor: request.query.cursor,
-      sortOrder: (request.query.sort === 'created_at:asc' ? 'asc' : 'desc') as 'asc' | 'desc',
+      sortOrder: (request.query.sort === 'createdAt:asc' ? 'asc' : 'desc') as 'asc' | 'desc',
     };
 
     const result = await options.eventService.getEvents(
@@ -62,13 +62,13 @@ export async function eventRoutes(
       success: true,
       data: result.data.map(event => ({
         ...event,
-        occurred_at: event.occurredAt.toISOString(),
-        created_at: event.createdAt.toISOString(),
+        occurredAt: event.occurredAt.toISOString(),
+        createdAt: event.createdAt.toISOString(),
       })),
       pagination: result.pagination,
       meta: {
         timestamp: new Date().toISOString(),
-        correlation_id: uuidv4(),
+        correlationId: uuidv4(),
       },
     };
   });
@@ -77,13 +77,13 @@ export async function eventRoutes(
   fastify.get('/events/:id', {
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      headers: TenantHeaderSchema,
-      params: EventIdParamsSchema,
+      headers: tenantHeaderSchema,
+      params: eventIdParamsSchema,
       response: {
-        200: EventResponseSchema,
-        404: ErrorResponseSchema,
-        401: ErrorResponseSchema,
-        403: ErrorResponseSchema,
+        200: eventResponseSchema,
+        404: errorResponseSchema,
+        401: errorResponseSchema,
+        403: errorResponseSchema,
       },
     },
   }, async (request, reply) => {
@@ -102,7 +102,7 @@ export async function eventRoutes(
         error: { code: 'NOT_FOUND', message: 'Event not found' },
         meta: {
           timestamp: new Date().toISOString(),
-          correlation_id: uuidv4(),
+          correlationId: uuidv4(),
         },
       };
     }
@@ -111,12 +111,12 @@ export async function eventRoutes(
       success: true,
       data: {
         ...event,
-        occurred_at: event.occurredAt.toISOString(),
-        created_at: event.createdAt.toISOString(),
+        occurredAt: event.occurredAt.toISOString(),
+        createdAt: event.createdAt.toISOString(),
       },
       meta: {
         timestamp: new Date().toISOString(),
-        correlation_id: uuidv4(),
+        correlationId: uuidv4(),
       },
     };
   });
@@ -125,13 +125,13 @@ export async function eventRoutes(
   fastify.get('/events/aggregate', {
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      headers: TenantHeaderSchema,
-      querystring: AggregationQuerySchema,
+      headers: tenantHeaderSchema,
+      querystring: aggregationQuerySchema,
       response: {
-        200: AggregationResponseSchema,
-        400: ErrorResponseSchema,
-        401: ErrorResponseSchema,
-        403: ErrorResponseSchema,
+        200: aggregationResponseSchema,
+        400: errorResponseSchema,
+        401: errorResponseSchema,
+        403: errorResponseSchema,
       },
     },
   }, async (request, reply) => {
@@ -139,12 +139,12 @@ export async function eventRoutes(
 
     const criteria = {
       tenantId: tenantAwareRequest.resolvedTenantId,
-      aggregationType: request.query.aggregation_type,
+      aggregationType: request.query.aggregationType,
       service: request.query.service,
-      eventType: request.query.event_type,
-      fromDate: new Date(request.query.from_date),
-      toDate: new Date(request.query.to_date),
-      groupBy: request.query.group_by,
+      eventType: request.query.eventType,
+      fromDate: new Date(request.query.fromDate),
+      toDate: new Date(request.query.toDate),
+      groupBy: request.query.groupBy,
     };
 
     const result = await options.eventService.getAggregations(
@@ -164,7 +164,7 @@ export async function eventRoutes(
       },
       meta: {
         timestamp: new Date().toISOString(),
-        correlation_id: uuidv4(),
+        correlationId: uuidv4(),
       },
     };
   });

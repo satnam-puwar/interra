@@ -3,14 +3,14 @@ import type { IEventTypeService } from '../../../domain/interfaces/event-type-se
 import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
 import type { TenantAwareRequest } from '../middleware/tenant-resolution.middleware';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
-import { TenantHeaderSchema, ErrorResponseSchema } from '../schemas/events.dto';
+import { tenantHeaderSchema, errorResponseSchema } from '../schemas/events.dto';
 import {
-  EventTypeIdParamsSchema,
-  CreateEventTypeSchema,
-  UpdateEventTypeSchema,
-  EventTypeQuerySchema,
-  EventTypeResponseSchema,
-  EventTypeListResponseSchema,
+  eventTypeIdParamsSchema,
+  createEventTypeSchema,
+  updateEventTypeSchema,
+  eventTypeQuerySchema,
+  eventTypeResponseSchema,
+  eventTypeListResponseSchema,
 } from '../schemas/event-types.dto';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -27,13 +27,13 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
-        headers: TenantHeaderSchema,
-        body: CreateEventTypeSchema,
+        headers: tenantHeaderSchema,
+        body: createEventTypeSchema,
         response: {
-          201: EventTypeResponseSchema,
-          400: ErrorResponseSchema,
-          401: ErrorResponseSchema,
-          403: ErrorResponseSchema,
+          201: eventTypeResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
         },
       },
     },
@@ -43,10 +43,10 @@ export async function eventTypeRoutes(
       const createRequest = {
         tenantId: tenantAwareRequest.resolvedTenantId,
         service: request.body.service,
-        eventType: request.body.event_type,
+        eventType: request.body.eventType,
         description: request.body.description,
-        schemaVersion: request.body.schema_version || '1.0',
-        jsonSchema: request.body.json_schema,
+        schemaVersion: request.body.schemaVersion || '1.0',
+        jsonSchema: request.body.jsonSchema,
         createdBy: tenantAwareRequest.principal.userId,
       };
 
@@ -61,12 +61,12 @@ export async function eventTypeRoutes(
         success: true,
         data: {
           ...eventType,
-          created_at: eventType.createdAt.toISOString(),
-          updated_at: eventType.updatedAt.toISOString(),
+          createdAt: eventType.createdAt.toISOString(),
+          updatedAt: eventType.updatedAt.toISOString(),
         },
         meta: {
           timestamp: new Date().toISOString(),
-          correlation_id: uuidv4(),
+          correlationId: uuidv4(),
         },
       };
     },
@@ -78,12 +78,12 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
-        headers: TenantHeaderSchema,
-        querystring: EventTypeQuerySchema,
+        headers: tenantHeaderSchema,
+        querystring: eventTypeQuerySchema,
         response: {
-          200: EventTypeListResponseSchema,
-          401: ErrorResponseSchema,
-          403: ErrorResponseSchema,
+          200: eventTypeListResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
         },
       },
     },
@@ -93,7 +93,7 @@ export async function eventTypeRoutes(
       const criteria = {
         tenantId: tenantAwareRequest.resolvedTenantId,
         service: request.query.service,
-        isActive: request.query.is_active,
+        isActive: request.query.isActive,
         limit: request.query.limit || 50,
         cursor: request.query.cursor,
       };
@@ -108,13 +108,13 @@ export async function eventTypeRoutes(
         success: true,
         data: result.data.map(eventType => ({
           ...eventType,
-          created_at: eventType.createdAt.toISOString(),
-          updated_at: eventType.updatedAt.toISOString(),
+          createdAt: eventType.createdAt.toISOString(),
+          updatedAt: eventType.updatedAt.toISOString(),
         })),
         pagination: result.pagination,
         meta: {
           timestamp: new Date().toISOString(),
-          correlation_id: uuidv4(),
+          correlationId: uuidv4(),
         },
       };
     },
@@ -126,15 +126,15 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
-        headers: TenantHeaderSchema,
-        params: EventTypeIdParamsSchema,
-        body: UpdateEventTypeSchema,
+        headers: tenantHeaderSchema,
+        params: eventTypeIdParamsSchema,
+        body: updateEventTypeSchema,
         response: {
-          200: EventTypeResponseSchema,
-          400: ErrorResponseSchema,
-          401: ErrorResponseSchema,
-          403: ErrorResponseSchema,
-          404: ErrorResponseSchema,
+          200: eventTypeResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+          404: errorResponseSchema,
         },
       },
     },
@@ -158,12 +158,12 @@ export async function eventTypeRoutes(
         success: true,
         data: {
           ...eventType,
-          created_at: eventType.createdAt.toISOString(),
-          updated_at: eventType.updatedAt.toISOString(),
+          createdAt: eventType.createdAt.toISOString(),
+          updatedAt: eventType.updatedAt.toISOString(),
         },
         meta: {
           timestamp: new Date().toISOString(),
-          correlation_id: uuidv4(),
+          correlationId: uuidv4(),
         },
       };
     },
@@ -175,13 +175,13 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
-        headers: TenantHeaderSchema,
-        params: EventTypeIdParamsSchema,
+        headers: tenantHeaderSchema,
+        params: eventTypeIdParamsSchema,
         response: {
           204: { type: 'null' },
-          401: ErrorResponseSchema,
-          403: ErrorResponseSchema,
-          404: ErrorResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+          404: errorResponseSchema,
         },
       },
     },

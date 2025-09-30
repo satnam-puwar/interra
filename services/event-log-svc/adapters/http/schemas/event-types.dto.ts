@@ -1,6 +1,6 @@
 import { Type } from '@sinclair/typebox';
 
-export const EventTypeIdParamsSchema = Type.Object({
+export const eventTypeIdParamsSchema = Type.Object({
   id: Type.String({
     format: 'uuid',
     description: 'Event type UUID',
