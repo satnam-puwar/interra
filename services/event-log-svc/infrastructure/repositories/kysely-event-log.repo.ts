@@ -13,7 +13,7 @@ import type { EventLogDatabase } from '../database/database';
 import { v4 as uuidv4 } from 'uuid';
 
 export class KyselyEventLogRepository implements IEventLogRepository {
-  constructor(private db: Kysely<EventLogDatabase>) {}
+  constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
   async create(request: CreateEventLogRequest): Promise<EventLog> {
     const id = uuidv4();

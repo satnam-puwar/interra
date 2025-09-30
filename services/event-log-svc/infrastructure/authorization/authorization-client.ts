@@ -4,11 +4,7 @@ import { SERVICE_NAME } from '../../service-name';
 export class EventLogAuthorizationClient {
   constructor(private authService: IAuthorizationService) {}
 
-  async enforceEventRead(
-    principal: Principal,
-    eventId?: string,
-    tenantId?: string
-  ): Promise<void> {
+  async enforceEventRead(principal: Principal, eventId?: string, tenantId?: string): Promise<void> {
     const targetTenant = tenantId || principal.tenantId;
     const resource: Resource = {
       kind: 'event-log',
@@ -25,7 +21,7 @@ export class EventLogAuthorizationClient {
     principal: Principal,
     action: 'create' | 'read' | 'update' | 'delete',
     eventTypeId?: string,
-    tenantId?: string
+    tenantId?: string,
   ): Promise<void> {
     const targetTenant = tenantId || principal.tenantId;
     const resource: Resource = {
@@ -39,10 +35,7 @@ export class EventLogAuthorizationClient {
     await this.authService.enforceOrThrow(principal, action, resource, level);
   }
 
-  async enforceAggregateAccess(
-    principal: Principal,
-    tenantId?: string
-  ): Promise<void> {
+  async enforceAggregateAccess(principal: Principal, tenantId?: string): Promise<void> {
     const targetTenant = tenantId || principal.tenantId;
     const resource: Resource = {
       kind: 'event-log',
