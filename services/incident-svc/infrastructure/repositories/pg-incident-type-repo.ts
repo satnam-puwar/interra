@@ -5,7 +5,7 @@ import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 function reconstructIncidentType(
-  incidentTypeData: Selectable<IncidentDatabase['incident.incident_type']>,
+  incidentTypeData: Selectable<IncidentDatabase['core.incident_type']>,
 ): IncidentType {
   return new IncidentType(
     {
@@ -33,7 +33,7 @@ export class PgIncidentTypeRepo implements IIncidentTypeRepository {
 
   async getByTenantId(tenantId: string): Promise<IncidentType[]> {
     const incidentTypes = await this._client
-      .selectFrom('incident.incident_type')
+      .selectFrom('core.incident_type')
       .where('tenantId', '=', tenantId)
       .where('active', '=', true)
       .where('deletedAt', 'is', null)

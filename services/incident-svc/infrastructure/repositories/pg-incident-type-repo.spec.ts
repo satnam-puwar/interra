@@ -73,7 +73,7 @@ describe('PgIncidentTypeRepo', () => {
 
       // Insert them directly into the database
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values([
           {
             id: incidentType1.id.attributes.value,
@@ -138,7 +138,7 @@ describe('PgIncidentTypeRepo', () => {
 
       // Insert both incident types
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values([
           {
             id: activeIncidentType.id.attributes.value,
@@ -183,7 +183,7 @@ describe('PgIncidentTypeRepo', () => {
 
       // Insert active incident type
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values({
           id: activeIncidentType.id.attributes.value,
           tenantId: testTenantId,
@@ -199,7 +199,7 @@ describe('PgIncidentTypeRepo', () => {
 
       // Insert soft-deleted incident type
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values({
           id: deletedIncidentType.id.attributes.value,
           tenantId: testTenantId,
@@ -232,7 +232,7 @@ describe('PgIncidentTypeRepo', () => {
       });
 
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values([
           {
             id: typeWithDescription.id.attributes.value,
@@ -286,7 +286,7 @@ describe('PgIncidentTypeRepo', () => {
       });
 
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values([
           {
             id: tenant1Type.id.attributes.value,
@@ -333,7 +333,7 @@ describe('PgIncidentTypeRepo', () => {
 
       // Insert in non-alphabetical order
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values([
           {
             id: typeC.id.attributes.value,
@@ -386,7 +386,7 @@ describe('PgIncidentTypeRepo', () => {
       });
 
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values({
           id: incidentType.id.attributes.value,
           tenantId: testTenantId,
@@ -428,7 +428,7 @@ describe('PgIncidentTypeRepo', () => {
       });
 
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values({
           id: specialType.id.attributes.value,
           tenantId: testTenantId,
@@ -460,7 +460,7 @@ describe('PgIncidentTypeRepo', () => {
           });
 
           await db
-            .insertInto('incident.incident_type')
+            .insertInto('core.incident_type')
             .values({
               id: incidentType.id.attributes.value,
               tenantId: testTenantId,
@@ -492,7 +492,7 @@ describe('PgIncidentTypeRepo', () => {
       });
 
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values({
           id: incidentType.id.attributes.value,
           tenantId: testTenantId,
@@ -544,7 +544,7 @@ describe('PgIncidentTypeRepo', () => {
       });
 
       await db
-        .insertInto('incident.incident_type')
+        .insertInto('core.incident_type')
         .values({
           id: incidentType.id.attributes.value,
           tenantId: testTenantId,
@@ -559,7 +559,7 @@ describe('PgIncidentTypeRepo', () => {
         .execute();
 
       const rawData = await db
-        .selectFrom('incident.incident_type')
+        .selectFrom('core.incident_type')
         .where('id', '=', incidentType.id.attributes.value)
         .selectAll()
         .executeTakeFirst();
