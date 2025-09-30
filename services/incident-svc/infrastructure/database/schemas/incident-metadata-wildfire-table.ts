@@ -1,3 +1,4 @@
+import type { Generated } from 'kysely';
 import type { EntityTable } from './base-entity-table';
 
 export interface IncidentMetadataWildfireTable extends EntityTable {
@@ -6,6 +7,6 @@ export interface IncidentMetadataWildfireTable extends EntityTable {
   cause: string | null;
   acresBurned: number | null;
   fuelType: string | null;
-  containmentPercentage: number;
+  containmentPercentage: Generated<number>;
   expectedFullContainmentDate: Date | null;
 }

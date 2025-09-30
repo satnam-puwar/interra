@@ -93,6 +93,7 @@ describe('userMfa routes', () => {
       termsAndConditionsService: {} as any,
       invitationService: {} as any,
       passwordPolicy: {} as any,
+      notificationService: {} as any,
     };
 
     fastify = buildFastifyTestServer();
