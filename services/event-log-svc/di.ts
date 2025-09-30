@@ -20,6 +20,9 @@ import {
   buildEnforcer,
   buildCasbinAuthorizationService,
   buildAlwaysTrueAuthorizationService,
+  getDefaultPGEnforcerOptions,
+  buildRedisWatcher,
+  addWatcherToEnforcer,
 } from '@intterra/authz';
 
 // Define the DI container interface
@@ -39,12 +42,12 @@ export async function createEventLogServiceContainer(): Promise<EventLogServiceD
   const db = new Kysely<EventLogDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        host: process.env.DB_HOST || 'localhost',
-        port: parseInt(process.env.DB_PORT || '5432'),
-        user: process.env.DB_USER || 'postgres',
-        password: process.env.DB_PASSWORD || 'password',
-        database: process.env.DB_NAME || 'event_log',
-        max: parseInt(process.env.DB_POOL_MAX || '10'),
+        host: process.env.DB_HOST ?? 'localhost',
+        port: parseInt(process.env.DB_PORT ?? '5432'),
+        user: process.env.DB_USER ?? 'postgres',
+        password: process.env.DB_PASSWORD ?? 'password',
+        database: process.env.DB_NAME ?? 'event_log',
+        max: parseInt(process.env.DB_POOL_MAX ?? '10'),
       }),
     }),
     plugins: [
@@ -64,13 +67,24 @@ export async function createEventLogServiceContainer(): Promise<EventLogServiceD
   // Authorization setup
   const ignoreAuthorization = (process.env.AUTHZ_IGNORE_AUTHORIZATION ?? 'true') === 'true';
   let authorizationService: IAuthorizationService;
-
   if (ignoreAuthorization) {
-    console.warn('[authz] Authorization is DISABLED (AUTHZ_IGNORE_AUTHORIZATION=true)');
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
   } else {
-    // TODO: Implement proper Casbin setup when ready
-    authorizationService = buildAlwaysTrueAuthorizationService();
+    // Initialize the authentication service and user service.
+    const enforcerSettings = getDefaultPGEnforcerOptions();
+    const enforcer = await buildEnforcer('pg', enforcerSettings);
+    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
+    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+      try {
+        const watcher = await buildRedisWatcher(redisUrl);
+        addWatcherToEnforcer(enforcer, watcher);
+      } catch (err) {
+        console.warn('[authz] Redis watcher init failed; continuing without it.', err);
+      }
+    }
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
   }
 
   const authorizationClient = new AuthClient(authorizationService);
