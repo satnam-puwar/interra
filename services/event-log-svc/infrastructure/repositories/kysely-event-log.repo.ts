@@ -28,10 +28,10 @@ export class KyselyEventLogRepository implements IEventLogRepository {
         service: request.service,
         eventType: request.eventType,
         eventData: request.eventData,
-        correlationId: request.correlationId || null,
-        sessionId: request.sessionId || null,
-        ipAddress: request.ipAddress || null,
-        userAgent: request.userAgent || null,
+        correlationId: request.correlationId ?? null,
+        sessionId: request.sessionId ?? null,
+        ipAddress: request.ipAddress ?? null,
+        userAgent: request.userAgent ?? null,
         occurredAt: request.occurredAt,
         createdBy: request.createdBy,
         createdAt: now,
@@ -84,15 +84,15 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
 
     // Apply filters
-    if (criteria.userId) {
+    if (criteria.userId !== undefined && criteria.userId !== null) {
       query = query.where('userId', '=', criteria.userId);
     }
 
-    if (criteria.service) {
+    if (criteria.service !== undefined && criteria.service !== null) {
       query = query.where('service', '=', criteria.service);
     }
 
-    if (criteria.eventType) {
+    if (criteria.eventType !== undefined && criteria.eventType !== null) {
       query = query.where('eventType', '=', criteria.eventType);
     }
 
@@ -174,7 +174,10 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     }
   }
 
-  private async getDailyCounts(query: any, criteria: AggregationCriteria): Promise<AggregationResult> {
+  private async getDailyCounts(
+    query: any,
+    criteria: AggregationCriteria,
+  ): Promise<AggregationResult> {
     // Simplified implementation - would use SQL date functions in production
     const results = await query
       .select(['service', 'eventType'])
