@@ -12,9 +12,11 @@
     "lint": "eslint . && pnpm type-check",
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
-    "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json --inspect=0.0.0.0:9230 services/public-users/main.ts",
+     "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json --inspect=0.0.0.0:9230 services/public-users/main.ts",
     "serve:identity-svc": "tsx watch --tsconfig ./services/identity-svc/tsconfig.json --inspect=0.0.0.0:9229 services/identity-svc/main.ts",
+    "serve:incident-svc": "tsx watch --tsconfig ./services/incident-svc/tsconfig.json --inspect=0.0.0.0:9228 services/incident-svc/main.ts",
     "build:identity-svc": "tsx esbuild.config.ts",
+    "build:incident-svc": "tsx esbuild.config.ts --service=incident-svc",
     "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts"
   },
   "keywords": [],
