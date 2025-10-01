@@ -68,7 +68,7 @@ export async function createEventLogServiceContainer(): Promise<EventLogServiceD
   const ignoreAuthorization = (process.env.AUTHZ_IGNORE_AUTHORIZATION ?? 'true') === 'true';
   let authorizationService: IAuthorizationService;
   if (ignoreAuthorization) {
-    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
+    console.warn('[authz] CASBIN authorization is DISABLED (AUTHZ_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
   } else {
     // Initialize the authentication service and user service.

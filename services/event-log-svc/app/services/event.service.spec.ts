@@ -37,7 +37,7 @@ describe('EventService', () => {
   describe('getEvents', () => {
     it('should enforce authorization before retrieving events', async () => {
       const criteria = {
-        tenantId: 'test-tenant-id',
+        tenantId: mockPrincipal.tenantId.attributes.value,
         limit: 100,
         sortOrder: 'desc' as const,
       };
@@ -52,13 +52,13 @@ describe('EventService', () => {
       expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
         mockPrincipal,
         undefined,
-        'test-tenant-id',
+        mockPrincipal.tenantId,
       );
     });
 
     it('should use resolved tenant ID in criteria', async () => {
       const criteria = {
-        tenantId: 'original-tenant-id',
+        tenantId: mockPrincipal.tenantId.attributes.value,
         limit: 100,
         sortOrder: 'desc' as const,
       };
@@ -68,13 +68,16 @@ describe('EventService', () => {
         pagination: { limit: 100, hasMore: false },
       });
 
-      await service.getEvents(criteria, mockPrincipal, 'resolved-tenant-id');
+      // Simulate passing a different tenant ID for resolution
+      const anotherTenantId = new UUID();
+
+      await service.getEvents(criteria, mockPrincipal, anotherTenantId);
 
       expect(mockRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          tenantId: 'resolved-tenant-id',
+          tenantId: anotherTenantId.attributes.value,
         }),
-        mockPrincipal,
+        anotherTenantId,
       );
     });
   });
@@ -90,7 +93,7 @@ describe('EventService', () => {
       expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
         mockPrincipal,
         eventId,
-        'test-tenant-id',
+        mockPrincipal.tenantId,
       );
     });
 
@@ -106,7 +109,7 @@ describe('EventService', () => {
   describe('getAggregations', () => {
     it('should enforce aggregate access authorization', async () => {
       const criteria = {
-        tenantId: 'test-tenant-id',
+        tenantId: mockPrincipal.tenantId.attributes.value,
         aggregationType: 'daily_counts' as const,
         fromDate: new Date(),
         toDate: new Date(),
@@ -123,7 +126,7 @@ describe('EventService', () => {
 
       expect(mockAuthClient.enforceAggregateAccess).toHaveBeenCalledWith(
         mockPrincipal,
-        'test-tenant-id',
+        mockPrincipal.tenantId,
       );
     });
   });
@@ -131,8 +134,8 @@ describe('EventService', () => {
   describe('createEventLog', () => {
     it('should use principal tenant for event creation', async () => {
       const request = {
-        userId: 'user-id',
-        tenantId: 'request-tenant-id',
+        userId: mockPrincipal.userId.attributes.value,
+        tenantId: mockPrincipal.tenantId.attributes.value,
         service: 'test-service',
         eventType: 'test.event',
         eventData: {},
@@ -152,9 +155,8 @@ describe('EventService', () => {
 
       expect(mockRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          tenantId: 'test-tenant-id', // Should use principal's tenant
+          tenantId: mockPrincipal.tenantId.attributes.value, // Should use principal's tenant
         }),
-        mockPrincipal,
       );
     });
   });

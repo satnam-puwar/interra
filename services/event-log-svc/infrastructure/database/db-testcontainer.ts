@@ -1,6 +1,7 @@
 /* v8 ignore start */
 import { GenericContainer, Network } from 'testcontainers';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -22,7 +23,9 @@ export async function setupDatabaseSnapshot() {
     database: pgContainer.getDatabase(),
   };
 
-  const migrationsDir = path.resolve(__dirname, 'migrations');
+  const currentFilename = fileURLToPath(import.meta.url);
+  const currentDirname = path.dirname(currentFilename);
+  const migrationsDir = path.resolve(currentDirname, 'migrations');
   const flywayContainer = await new GenericContainer('flyway/flyway')
     .withNetwork(network)
     .withCommand([

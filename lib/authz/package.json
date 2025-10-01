@@ -2,7 +2,8 @@
   "name": "@intterra/authz",
   "version": "1.0.0",
   "description": "Authorization utilities and middleware for Horizon Platform",
-  "main": "index.js",
+  "type": "module",
+  "main": "index.ts",
   "dependencies": {
     "@casbin/redis-watcher": "^1.0.2",
     "@intterra/errors": "workspace:*",

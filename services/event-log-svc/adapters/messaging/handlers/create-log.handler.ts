@@ -1,14 +1,17 @@
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { Value } from '@sinclair/typebox/value';
 import type { IEventService } from '../../../domain/interfaces/event-service';
-import type { Principal } from '@intterra/authz';
 import {
   createLogMessageSchema,
   type CreateLogMessage,
 } from '../schemas/create-log-message.schema';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { createTypeBoxValidators } from '../validation/create-typebox-validators';
 
 export class CreateLogMessageHandler {
-  constructor(private readonly eventService: IEventService) {}
+  constructor(private readonly eventService: IEventService) {
+    createTypeBoxValidators();
+  }
 
   async handle(messageBody: unknown, _messageProperties?: unknown): Promise<void> {
     try {
@@ -20,7 +23,7 @@ export class CreateLogMessageHandler {
       const systemPrincipal: Principal = {
         authenticated: true,
         userId: new UUID(),
-        tenantId: new UUID(),
+        tenantId: new UUID(message.tenant_id),
       };
 
       // Transform message to create request

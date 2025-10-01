@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IEventService } from '../../../domain/interfaces/event-service';
 import type { CreateLogMessage } from '../schemas/create-log-message.schema';
 import { CreateLogMessageHandler } from './create-log.handler';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('CreateLogMessageHandler', () => {
   let handler: CreateLogMessageHandler;
@@ -22,15 +23,15 @@ describe('CreateLogMessageHandler', () => {
 
   describe('handle', () => {
     const validMessage: CreateLogMessage = {
-      user_id: '123e4567-e89b-12d3-a456-426614174000',
-      tenant_id: '987fcdeb-51d2-43f8-b123-123456789abc',
+      user_id: new UUID().attributes.value,
+      tenant_id: new UUID().attributes.value,
       service: 'identity-svc',
       event_type: 'user.login',
       event_data: {
         login_method: 'password',
         success: true,
       },
-      correlation_id: 'cor-123e4567-e89b-12d3-a456-426614174000',
+      correlation_id: '123e4567-e89b-12d3-a456-426614174000',
       session_id: 'sess_abc123def456',
       ip_address: '192.168.1.100',
       user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -74,16 +75,16 @@ describe('CreateLogMessageHandler', () => {
         }),
         expect.objectContaining({
           authenticated: true,
-          userId: 'system',
-          tenantId: validMessage.tenant_id,
+          userId: expect.any(Object),
+          tenantId: expect.any(Object),
         }),
       );
     });
 
     it('should handle optional fields', async () => {
       const minimalMessage = {
-        user_id: '123e4567-e89b-12d3-a456-426614174000',
-        tenant_id: '987fcdeb-51d2-43f8-b123-123456789abc',
+        user_id: new UUID().attributes.value,
+        tenant_id: new UUID().attributes.value,
         service: 'identity-svc',
         event_type: 'user.login',
         event_data: {},

@@ -168,7 +168,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
   async deactivate(id: string, tenantId: UUID, userId: UUID): Promise<void> {
     const now = new Date();
 
-    await this.db
+    const result = await this.db
       .updateTable('event_log.event_types')
       .set({
         isActive: false,
@@ -178,7 +178,11 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       .where('id', '=', id)
       .where('tenantId', '=', tenantId.attributes.value) // Enforce tenant isolation
       .where('isDeleted', '=', false)
-      .executeTakeFirstOrThrow();
+      .execute();
+
+    if (result.length === 0 || result[0].numUpdatedRows === 0n) {
+      throw new Error(`Event type with id ${id} not found or access denied`);
+    }
   }
 
   private static mapToEventType(row: EventTypeRow): EventType {

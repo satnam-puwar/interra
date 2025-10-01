@@ -26,10 +26,10 @@ describe('KyselyEventLogRepository', () => {
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     testPgContainer = snapshot.pgContainer;
-  });
+  }, 30000); // 30 second timeout for container setup
 
   afterAll(async () => {
-    await testPgContainer.stop();
+    await testPgContainer?.stop();
   });
 
   afterEach(async () => {
@@ -114,7 +114,7 @@ describe('KyselyEventLogRepository', () => {
 
       expect(found).toBeDefined();
       expect(found!.id).toBe(created.id);
-      expect(found!.tenantId).toBe(mockPrincipal.tenantId);
+      expect(found!.tenantId).toBe(mockPrincipal.tenantId.attributes.value);
     });
 
     it('should return null for non-existent event', async () => {

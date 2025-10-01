@@ -1,23 +1,45 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import { type FastifyInstance } from 'fastify';
 import { buildServer } from './server';
+import type { EventLogServiceDIContainer } from 'di';
 
 describe('Event Log Server', () => {
-  let server: FastifyInstance;
+  let server: FastifyInstance | undefined;
 
   beforeEach(async () => {
     // Set required environment variable for JWT
     vi.stubEnv('JWT_SECRET', 'test-jwt-secret-for-testing-only');
-    server = await buildServer();
+
+    const container: EventLogServiceDIContainer = {
+      eventService: {} as any,
+      eventTypeService: {} as any,
+      database: {} as any,
+      authorizationService: {} as any,
+      authorizationClient: {} as any,
+      eventLogRepository: {} as any,
+      eventTypeRepository: {} as any,
+    };
+
+    try {
+      server = await buildServer(container);
+    } catch (error) {
+      console.error('Failed to build server:', error);
+      server = undefined;
+    }
   });
 
   afterEach(async () => {
-    await server.close();
+    if (server) {
+      await server.close();
+    }
     vi.unstubAllEnvs();
   });
 
   describe('Health endpoints', () => {
     it('GET /health should return service status', async () => {
+      expect(server).toBeDefined();
+      if (!server) throw new Error('Server failed to initialize');
+
       const response = await server.inject({
         method: 'GET',
         url: '/health',
@@ -32,6 +54,9 @@ describe('Event Log Server', () => {
     });
 
     it('GET /health/ready should return readiness status', async () => {
+      expect(server).toBeDefined();
+      if (!server) throw new Error('Server failed to initialize');
+
       const response = await server.inject({
         method: 'GET',
         url: '/health/ready',
@@ -45,6 +70,9 @@ describe('Event Log Server', () => {
     });
 
     it('GET /health/live should return liveness status', async () => {
+      expect(server).toBeDefined();
+      if (!server) throw new Error('Server failed to initialize');
+
       const response = await server.inject({
         method: 'GET',
         url: '/health/live',
@@ -60,6 +88,9 @@ describe('Event Log Server', () => {
 
   describe('Protected endpoints require authentication', () => {
     it('GET /events should return 401 without token', async () => {
+      expect(server).toBeDefined();
+      if (!server) throw new Error('Server failed to initialize');
+
       const response = await server.inject({
         method: 'GET',
         url: '/events',
@@ -69,6 +100,9 @@ describe('Event Log Server', () => {
     });
 
     it('GET /event-types should return 401 without token', async () => {
+      expect(server).toBeDefined();
+      if (!server) throw new Error('Server failed to initialize');
+
       const response = await server.inject({
         method: 'GET',
         url: '/event-types',

@@ -75,7 +75,7 @@ describe('PgUserRepo', async () => {
   const { pgContainer } = snapshot;
 
   afterAll(async () => {
-    await pgContainer.stop();
+    await pgContainer?.stop();
   });
 
   afterEach(async () => {

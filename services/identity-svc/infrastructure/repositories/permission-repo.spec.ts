@@ -23,10 +23,10 @@ describe('PermissionRepository', () => {
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     testPgContainer = snapshot.pgContainer;
-  });
+  }, 30000); // 30 second timeout for container setup
 
   afterAll(async () => {
-    await testPgContainer.stop();
+    await testPgContainer?.stop();
   });
 
   afterEach(async () => {

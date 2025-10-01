@@ -2,6 +2,7 @@
   "name": "@intterra/http",
   "version": "1.0.0",
   "description": "HTTP utilities and middleware for Horizon Platform",
+  "type": "module",
   "main": "index.ts",
   "dependencies": {
     "@intterra/authz": "workspace:*",

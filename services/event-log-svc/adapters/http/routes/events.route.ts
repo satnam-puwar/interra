@@ -15,10 +15,7 @@ import {
   eventResponseSchema,
   aggregationResponseSchema,
 } from '../schemas/events.dto';
-import {
-  errorResponseSchema,
-  errorResponseSchemas,
-} from '@intterra/http/schemas/error-response-schema';
+import { errorResponseSchemas } from '@intterra/http';
 import { v4 as uuidv4 } from 'uuid';
 
 export async function eventRoutes(
@@ -50,9 +47,9 @@ export async function eventRoutes(
         querystring: eventSearchQuerySchema,
         response: {
           200: eventListResponseSchema,
-          400: errorResponseSchema[400],
-          401: errorResponseSchema[401],
-          403: errorResponseSchema[403],
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
     },

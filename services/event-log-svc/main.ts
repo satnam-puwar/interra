@@ -1,9 +1,12 @@
 /* v8 ignore start */
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 // Load environment variables from the .env file located in the current directory.
-dotenv.config({ path: path.resolve(__dirname, './.env') });
+const currentFilename = fileURLToPath(import.meta.url);
+const currentDirname = path.dirname(currentFilename);
+dotenv.config({ path: path.resolve(currentDirname, './.env') });
 
 import { buildServer } from './adapters/http/server';
 import { createEventLogServiceContainer } from './di';
