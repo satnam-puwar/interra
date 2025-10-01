@@ -1004,7 +1004,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'user:invite:revoke',
+              action: 'user:update',
               resource: (req: FastifyRequest): Resource => {
                 return describeResource(req, 'user', SERVICE_NAME);
               },

@@ -556,6 +556,186 @@ describe('PgInvitationRepo', async () => {
     });
   });
 
+  describe('revokeInvitations (bulk)', () => {
+    it('should revoke multiple invitations and set metadata', async () => {
+      const id1 = new UUID();
+      const id2 = new UUID();
+      const revokedBy = new UUID();
+
+      // Seed two active invitations
+      await db
+        .insertInto('identity.invitations')
+        .values([
+          {
+            id: id1.attributes.value,
+            tenantId: tenantId.attributes.value,
+            purpose: 'Bulk revoke A',
+            token: 'bulk-a',
+            targetAudience: 'MY_AGENCY_USERS',
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            revokedAt: null,
+            revokedBy: null,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            id: id2.attributes.value,
+            tenantId: tenantId.attributes.value,
+            purpose: 'Bulk revoke B',
+            token: 'bulk-b',
+            targetAudience: 'MY_AGENCY_USERS',
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            revokedAt: null,
+            revokedBy: null,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+        ])
+        .execute();
+
+      await invitationRepo.revokeInvitations([id1, id2], revokedBy);
+
+      const rows = await db
+        .selectFrom('identity.invitations')
+        .where('id', 'in', [id1.attributes.value, id2.attributes.value])
+        .select(['id', 'revokedAt', 'revokedBy', 'updatedBy'])
+        .execute();
+
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        expect(row.revokedAt).toBeInstanceOf(Date);
+        expect(row.revokedBy).toBe(revokedBy.attributes.value);
+        expect(row.updatedBy).toBe(revokedBy.attributes.value);
+      }
+    });
+
+    it('should ignore already revoked, deleted, and unknown invitations', async () => {
+      const idActive = new UUID();
+      const idRevoked = new UUID();
+      const idDeleted = new UUID();
+      const unknownId = new UUID();
+      const revokedBy = new UUID();
+      const originalRevokedAt = new Date(Date.now() - 60 * 1000);
+
+      // Active (eligible) invitation
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id: idActive.attributes.value,
+          tenantId: tenantId.attributes.value,
+          purpose: 'Active to revoke',
+          token: 'active-bulk',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          revokedAt: null,
+          revokedBy: null,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Already revoked invitation
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id: idRevoked.attributes.value,
+          tenantId: tenantId.attributes.value,
+          purpose: 'Already revoked',
+          token: 'already-revoked',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          revokedAt: originalRevokedAt,
+          revokedBy: systemUserId.attributes.value,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Deleted invitation
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id: idDeleted.attributes.value,
+          tenantId: tenantId.attributes.value,
+          purpose: 'Deleted invite',
+          token: 'deleted-bulk',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          isDeleted: true,
+          revokedAt: null,
+          revokedBy: null,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await invitationRepo.revokeInvitations(
+        [idActive, idRevoked, idDeleted, unknownId],
+        revokedBy,
+      );
+
+      // Active should now be revoked
+      const activeRow = await db
+        .selectFrom('identity.invitations')
+        .where('id', '=', idActive.attributes.value)
+        .select(['revokedAt', 'revokedBy', 'updatedBy'])
+        .executeTakeFirstOrThrow();
+      expect(activeRow.revokedAt).toBeInstanceOf(Date);
+      expect(activeRow.revokedBy).toBe(revokedBy.attributes.value);
+      expect(activeRow.updatedBy).toBe(revokedBy.attributes.value);
+
+      // Already revoked should remain unchanged
+      const revokedRow = await db
+        .selectFrom('identity.invitations')
+        .where('id', '=', idRevoked.attributes.value)
+        .select(['revokedAt', 'revokedBy'])
+        .executeTakeFirstOrThrow();
+      expect(revokedRow.revokedAt!.getTime()).toBe(originalRevokedAt.getTime());
+      expect(revokedRow.revokedBy).toBe(systemUserId.attributes.value);
+
+      // Deleted should remain not revoked
+      const deletedRow = await db
+        .selectFrom('identity.invitations')
+        .where('id', '=', idDeleted.attributes.value)
+        .select(['revokedAt', 'revokedBy'])
+        .executeTakeFirstOrThrow();
+      expect(deletedRow.revokedAt).toBeNull();
+      expect(deletedRow.revokedBy).toBeNull();
+    });
+
+    it('should do nothing when ids array is empty', async () => {
+      const id = new UUID();
+      const revokedBy = new UUID();
+
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id: id.attributes.value,
+          tenantId: tenantId.attributes.value,
+          purpose: 'No-op bulk',
+          token: 'noop-bulk',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          revokedAt: null,
+          revokedBy: null,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(invitationRepo.revokeInvitations([], revokedBy)).resolves.not.toThrow();
+
+      const row = await db
+        .selectFrom('identity.invitations')
+        .where('id', '=', id.attributes.value)
+        .select(['revokedAt', 'revokedBy'])
+        .executeTakeFirstOrThrow();
+
+      expect(row.revokedAt).toBeNull();
+      expect(row.revokedBy).toBeNull();
+    });
+  });
+
   describe('updateLastUsed', () => {
     it('should update lastUsedAt timestamp', async () => {
       const invitationId = new UUID();

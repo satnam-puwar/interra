@@ -19,7 +19,8 @@ import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/er
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
-import type { Principal } from '@intterra/authz';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -29,6 +30,7 @@ export class InvitationService implements IInvitationService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
+    private readonly authz: IAuthorizationService,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -262,6 +264,12 @@ export class InvitationService implements IInvitationService {
   }
 
   async revokeInvitations(invitationIds: UUID[], principal: Principal): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'user:update', {
+      kind: 'invitation',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/revoke/`,
+    });
     const invitations = await Promise.all(
       invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
     );

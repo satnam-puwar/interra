@@ -16,6 +16,7 @@ import {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { IAuthorizationService } from '@intterra/authz';
 
 const FUTURE_EXPIRES_AT = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -69,6 +70,7 @@ describe('InvitationService', () => {
   let mockRoleRepo: MockedObject<IRoleRepository>;
   let mockGroupRepo: MockedObject<IGroupRepository>;
   let mockInvitationNotifier: MockedObject<InvitationNotifier>;
+  let authService: MockedObject<IAuthorizationService>;
 
   beforeEach(() => {
     // Store and set required environment variable
@@ -79,6 +81,7 @@ describe('InvitationService', () => {
       getInvitationByToken: vi.fn(),
       getInvitationById: vi.fn(),
       revokeInvitation: vi.fn(),
+      revokeInvitations: vi.fn(),
       updateLastUsed: vi.fn(),
       getGuestInvitationByToken: vi.fn(),
       getGuestInvitationById: vi.fn(),
@@ -112,11 +115,21 @@ describe('InvitationService', () => {
       sendGuestInvitation: vi.fn(),
     } as MockedObject<InvitationNotifier>;
 
+    function mockAuthService(): MockedObject<IAuthorizationService> {
+      return {
+        enforceOrThrow: vi.fn(),
+        can: vi.fn(),
+      };
+    }
+
+    authService = mockAuthService();
+
     invitationService = new InvitationService(
       mockInvitationRepo,
       mockRoleRepo,
       mockGroupRepo,
       mockInvitationNotifier,
+      authService,
     );
 
     // Mock crypto.randomBytes
@@ -142,6 +155,7 @@ describe('InvitationService', () => {
           mockRoleRepo,
           mockGroupRepo,
           mockInvitationNotifier,
+          authService,
         );
       }).toThrow(ConfigurationError);
     });
@@ -155,6 +169,7 @@ describe('InvitationService', () => {
           mockRoleRepo,
           mockGroupRepo,
           mockInvitationNotifier,
+          authService,
         );
       }).toThrow('INVITATION_BASE_URL environment variable is required');
     });
@@ -1121,6 +1136,69 @@ describe('InvitationService', () => {
           pagination: { page: 1, limit: 20, offset: 0 },
         } as any),
       ).rejects.toThrow('DB error');
+    });
+  });
+
+  describe('revokeInvitations', () => {
+    const principal = {
+      authenticated: true,
+      userId: new UUID('123e4567-e89b-12d3-a456-426614174111'),
+      tenantId: new UUID('123e4567-e89b-12d3-a456-426614174222'),
+    } as any;
+
+    it('revokes invitations after authz and id validation', async () => {
+      const id1 = new UUID('123e4567-e89b-12d3-a456-426614174333');
+      const id2 = new UUID('123e4567-e89b-12d3-a456-426614174444');
+
+      authService.enforceOrThrow.mockResolvedValueOnce(undefined as any);
+      mockInvitationRepo.getInvitationById
+        .mockResolvedValueOnce({ id: id1.attributes.value } as any)
+        .mockResolvedValueOnce({ id: id2.attributes.value } as any);
+      (mockInvitationRepo.revokeInvitations as any).mockResolvedValueOnce(undefined as any);
+
+      await invitationService.revokeInvitations([id1, id2], principal);
+
+      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'user:update', {
+        kind: 'invitation',
+        tenant: principal.tenantId.attributes.value,
+        service: expect.any(String),
+        uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/revoke/`,
+      });
+      expect(mockInvitationRepo.getInvitationById).toHaveBeenCalledTimes(2);
+      expect(mockInvitationRepo.getInvitationById).toHaveBeenNthCalledWith(1, id1);
+      expect(mockInvitationRepo.getInvitationById).toHaveBeenNthCalledWith(2, id2);
+      expect(mockInvitationRepo.revokeInvitations).toHaveBeenCalledWith(
+        [id1, id2],
+        principal.userId,
+      );
+    });
+
+    it('throws NotFoundError when any invitation id does not exist', async () => {
+      const id1 = new UUID('123e4567-e89b-12d3-a456-426614174333');
+      const id2 = new UUID('123e4567-e89b-12d3-a456-426614174445');
+
+      authService.enforceOrThrow.mockResolvedValueOnce(undefined as any);
+      mockInvitationRepo.getInvitationById
+        .mockResolvedValueOnce({ id: id1.attributes.value } as any)
+        .mockResolvedValueOnce(null as any);
+
+      await expect(invitationService.revokeInvitations([id1, id2], principal)).rejects.toThrow(
+        NotFoundError,
+      );
+
+      expect(mockInvitationRepo.revokeInvitations).not.toHaveBeenCalled();
+    });
+
+    it('propagates authz errors', async () => {
+      const id1 = new UUID('123e4567-e89b-12d3-a456-426614174333');
+      authService.enforceOrThrow.mockRejectedValueOnce(new Error('forbidden'));
+
+      await expect(invitationService.revokeInvitations([id1], principal)).rejects.toThrow(
+        'forbidden',
+      );
+
+      expect(mockInvitationRepo.getInvitationById).not.toHaveBeenCalled();
+      expect(mockInvitationRepo.revokeInvitations).not.toHaveBeenCalled();
     });
   });
 });
