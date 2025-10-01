@@ -1,4 +1,7 @@
-import type { FastifyInstance } from 'fastify';
+import type { Resource } from '@intterra/authz';
+import { describeResource, errorResponseSchemas } from '@intterra/http';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { SERVICE_NAME } from 'service-name';
 import { v4 as uuidv4 } from 'uuid';
 import type { IEventTypeService } from '../../../domain/interfaces/event-type-service';
 import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
@@ -12,7 +15,6 @@ import {
   updateEventTypeSchema,
 } from '../schemas/event-types.dto';
 import { tenantHeaderSchema } from '../schemas/events.dto';
-import { errorResponseSchemas } from '@intterra/http';
 
 export async function eventTypeRoutes(
   fastify: FastifyInstance,
@@ -35,6 +37,10 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Create a new event type',
+        description: 'Creates a new event type with the provided details.',
+        tags: ['Event Types'],
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         body: createEventTypeSchema,
         response: {
@@ -42,6 +48,17 @@ export async function eventTypeRoutes(
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'event-type:create',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'event-type', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -91,12 +108,27 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Get event types',
+        description: 'Retrieves a list of event types based on the provided query parameters.',
+        tags: ['Event Types'],
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         querystring: eventTypeQuerySchema,
         response: {
           200: eventTypeListResponseSchema,
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'event-type:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'event-type', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -148,6 +180,10 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Update event type',
+        description: 'Updates an existing event type with the provided details.',
+        tags: ['Event Types'],
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         params: eventTypeIdParamsSchema,
         body: updateEventTypeSchema,
@@ -157,6 +193,17 @@ export async function eventTypeRoutes(
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'event-type:update',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'event-type', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -197,6 +244,10 @@ export async function eventTypeRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Delete event type',
+        description: 'Deletes an existing event type by ID.',
+        tags: ['Event Types'],
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         params: eventTypeIdParamsSchema,
         response: {
@@ -204,6 +255,17 @@ export async function eventTypeRoutes(
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'event-type:delete',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'event-type', SERVICE_NAME),
+            },
+          ],
         },
       },
     },

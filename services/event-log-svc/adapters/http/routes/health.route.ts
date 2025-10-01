@@ -7,6 +7,9 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
     '/health',
     {
       schema: {
+        summary: 'Health Check',
+        description: 'Retrieves the health status of the service.',
+        tags: ['Health'],
         response: {
           200: Type.Object({
             status: Type.String(),
@@ -16,6 +19,7 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
           }),
         },
       },
+      config: { allowAnonymous: true },
     },
     () => {
       return {
@@ -32,6 +36,9 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
     '/health/ready',
     {
       schema: {
+        summary: 'Readiness Check',
+        description: 'Checks if the service is ready to handle requests.',
+        tags: ['Health'],
         response: {
           200: Type.Object({
             status: Type.String(),
@@ -49,10 +56,21 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
           }),
         },
       },
+      config: { allowAnonymous: true },
     },
-    async (_request, reply) => {
-      // TODO: Add actual database connectivity check
-      const isReady = true;
+    async (request, reply) => {
+      let isReady = true;
+
+      try {
+        // Test database connection
+        const db = fastify.diContainer.database;
+        await db.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
+        request.log.info('✅ Database connection successful');
+      } catch (error) {
+        request.log.error('❌ Database connection failed:', error);
+        isReady = false;
+      }
+
       const status = isReady ? 'ready' : 'not ready';
       const statusCode = isReady ? 200 : 503;
 
@@ -72,6 +90,10 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
     '/health/live',
     {
       schema: {
+        summary: 'Liveness Check',
+        description: 'Checks if the service is alive.',
+        tags: ['Health'],
+
         response: {
           200: Type.Object({
             status: Type.String(),
@@ -80,6 +102,7 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
           }),
         },
       },
+      config: { allowAnonymous: true },
     },
     () => {
       return {

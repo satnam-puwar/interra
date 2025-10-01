@@ -1,22 +1,24 @@
-import type { FastifyInstance } from 'fastify';
-import type { IEventService } from '../../../domain/interfaces/event-service';
+import type { Resource } from '@intterra/authz';
+import { describeResource, errorResponseSchemas } from '@intterra/http';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { SERVICE_NAME } from 'service-name';
+import { v4 as uuidv4 } from 'uuid';
 import type {
   AggregationCriteria,
   EventSearchCriteria,
 } from '../../../domain/entities/event-log.entity';
+import type { IEventService } from '../../../domain/interfaces/event-service';
 import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
 import {
-  tenantHeaderSchema,
-  eventIdParamsSchema,
-  eventSearchQuerySchema,
   aggregationQuerySchema,
+  aggregationResponseSchema,
+  eventIdParamsSchema,
   eventListResponseSchema,
   eventResponseSchema,
-  aggregationResponseSchema,
+  eventSearchQuerySchema,
+  tenantHeaderSchema,
 } from '../schemas/events.dto';
-import { errorResponseSchemas } from '@intterra/http';
-import { v4 as uuidv4 } from 'uuid';
 
 export async function eventRoutes(
   fastify: FastifyInstance,
@@ -43,6 +45,10 @@ export async function eventRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Get event types',
+        description: 'Retrieves a list of event types based on the provided query parameters.',
+        tags: ['Event Types'],
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         querystring: eventSearchQuerySchema,
         response: {
@@ -50,6 +56,17 @@ export async function eventRoutes(
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'event:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'event', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -102,6 +119,10 @@ export async function eventRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Get event by ID',
+        description: 'Retrieves a specific event by its ID.',
+        tags: ['Events'],
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         params: eventIdParamsSchema,
         response: {
@@ -109,6 +130,17 @@ export async function eventRoutes(
           404: errorResponseSchemas[404],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'event:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'event', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
@@ -161,6 +193,10 @@ export async function eventRoutes(
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Get event aggregations',
+        description: 'Retrieves aggregated event data based on the provided criteria.',
+        tags: ['Events'],
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         querystring: aggregationQuerySchema,
         response: {
@@ -168,6 +204,17 @@ export async function eventRoutes(
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'event:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'event-aggregate', SERVICE_NAME),
+            },
+          ],
         },
       },
     },

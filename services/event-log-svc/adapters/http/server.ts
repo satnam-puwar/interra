@@ -15,8 +15,10 @@ import { eventTypeRoutes } from './routes/event-types.route';
 export async function buildServer(
   container?: EventLogServiceDIContainer,
 ): Promise<FastifyInstance> {
-  if (process.env.JWT_SECRET === undefined || process.env.JWT_SECRET === '')
+  const jwtSecret = process.env.JWT_SECRET?.trim();
+  if (jwtSecret == null) {
     throw new ConfigurationError('JWT_SECRET must be set');
+  }
 
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
