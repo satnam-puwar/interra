@@ -18,6 +18,7 @@ import termsAndConditionsRoutes from './routes/terms-and-conditions';
 import userRoutes from './routes/users';
 import passwordPolicyRoutes from './routes/password-policy';
 import userMfaRoutes from './routes/user-mfa';
+import notificationRoutes from './routes/notifications';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -120,7 +121,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(passwordPolicyRoutes, { prefix: '/tenants/:tenantId/password-policy' });
   fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
 
-  fastify.register(userMfaRoutes, { prefix: '/user' });
+  fastify.register(userMfaRoutes, { prefix: '/users' });
+  fastify.register(notificationRoutes, { prefix: '/users' });
   // Ensure the server is fully ready before returning
   await fastify.ready();
 

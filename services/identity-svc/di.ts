@@ -11,6 +11,7 @@ import type {
   IStaffService,
   IPasswordPolicyService,
   ITermsAndConditionsService,
+  INotificationService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
@@ -65,6 +66,8 @@ import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { InvitationNotifier } from '@app/notifications/invitation-notifier';
 import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
 import { PermissionService } from '@app/services/permission';
+import { NotificationService } from '@app/services/notifications';
+import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -85,6 +88,7 @@ export interface IdentityServiceDIContainer {
   passwordPolicy: IPasswordPolicyService;
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
+  notificationService: INotificationService;
   staffTenantRepo: PgStaffTenantRepo;
 }
 
@@ -134,6 +138,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
   const staffTenantRepo = new PgStaffTenantRepo(db);
+  const notificationRepo = new PgNotificationRepo(db);
 
   // Create services
 
@@ -189,6 +194,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
+  const notificationService = new NotificationService(notificationRepo, authorizationService);
 
   // Get nodemailer configuration from environment
   const nodemailerService = process.env.NODEMAILER_SERVICE;
@@ -238,7 +244,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     staffService,
     passwordPolicy: passwordPolicyService,
     termsAndConditionsService,
-  invitationService,
-  staffTenantRepo,
+    invitationService,
+    notificationService,
+    staffTenantRepo,
   };
 }
