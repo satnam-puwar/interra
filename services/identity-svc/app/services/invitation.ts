@@ -277,4 +277,19 @@ export class InvitationService implements IInvitationService {
 
     await this.invitationRepo.revokeInvitations(invitationIds, principal.userId);
   }
+
+  async deleteInvitations(invitationIds: UUID[], principal: Principal): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'user:delete', {
+      kind: 'invitation',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/delete/`,
+    });
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.deleteInvitations(invitationIds);
+  }
 }

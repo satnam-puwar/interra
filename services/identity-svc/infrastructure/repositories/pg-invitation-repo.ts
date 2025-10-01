@@ -870,4 +870,65 @@ export class PgInvitationRepo implements IInvitationRepository {
       .where('revokedAt', 'is', null) // Only revoke if not already revoked
       .execute();
   }
+
+  // Hard delete invitations. Also delete the associated roles and groups mappings
+  async deleteInvitations(invitationIds: UUID[]): Promise<void> {
+    // Fetch invitations to ensure they exist and belong to the tenant
+    const invitations = await this._client
+      .selectFrom('identity.invitations')
+      .where(
+        'id',
+        'in',
+        invitationIds.map(id => id.attributes.value),
+      )
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .execute();
+
+    if (invitations.length !== invitationIds.length) {
+      throw new Error('One or more invitations not found or do not belong to the tenant');
+    }
+
+    await this._client.transaction().execute(async trx => {
+      // Delete associated roles
+      await trx
+        .deleteFrom('identity.invitation_roles')
+        .where(
+          'invitationLinkId',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+
+      // Delete associated groups
+      await trx
+        .deleteFrom('identity.invitation_groups')
+        .where(
+          'invitationLinkId',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+
+      // Delete invitation usages
+      await trx
+        .deleteFrom('identity.invitation_usages')
+        .where(
+          'invitationLinkId',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+
+      // Finally, delete the invitations
+      await trx
+        .deleteFrom('identity.invitations')
+        .where(
+          'id',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+    });
+  }
 }

@@ -144,4 +144,5 @@ export interface IInvitationService {
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
   revokeInvitations(invitationIds: UUID[], principal: Principal): Promise<void>;
+  deleteInvitations(invitationIds: UUID[], principal: Principal): Promise<void>;
 }

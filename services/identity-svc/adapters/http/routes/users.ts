@@ -1025,6 +1025,60 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ message: 'Invitations revoked successfully' });
     },
   );
+
+  // Hard delete invitation links by their ids
+  fastify.delete<{
+    Body: { invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Delete user invitations by their IDs',
+        description:
+          'Permanently delete one or more user invitations using their unique IDs. This action is irreversible.',
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds } = req.body;
+      const { principal } = req;
+
+      await invitationService.deleteInvitations(
+        invitationIds.map(id => new UUID(id)),
+        principal,
+      );
+
+      return reply.status(200).send({ message: 'Invitations deleted successfully' });
+    },
+  );
 };
 
 export default userRoutes;
