@@ -1,10 +1,15 @@
 import {
-  ServiceBusClient,
   ServiceBusAdministrationClient,
+  ServiceBusClient,
+  type ServiceBusReceivedMessage,
   type ServiceBusReceiver,
 } from '@azure/service-bus';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { BaseLogger } from 'pino';
+import type { IEventLogProcessingRepository } from '../../domain/repositories/event-log-processing.repo';
 import type { CreateLogMessageHandler } from './handlers/create-log.handler';
+import type { CreateLogMessage } from './schemas/create-log-message.schema';
 
 export interface ServiceBusConsumerConfig {
   connectionString: string;
@@ -29,6 +34,7 @@ export class ServiceBusConsumer {
   constructor(
     private readonly config: ServiceBusConsumerConfig,
     private readonly messageHandler: CreateLogMessageHandler,
+    private readonly processingRepository: IEventLogProcessingRepository,
     private readonly logger: BaseLogger,
   ) {}
 
@@ -170,43 +176,7 @@ export class ServiceBusConsumer {
     this.receiver.subscribe(
       {
         processMessage: async message => {
-          const startTime = Date.now();
-          const correlationId = message.correlationId ?? 'unknown';
-
-          this.logger.info({
-            messageId: message.messageId,
-            correlationId,
-            event: 'message_received',
-          });
-
-          try {
-            // Process the message using the handler
-            await this.messageHandler.handle(message.body, message.applicationProperties);
-
-            // Complete the message (remove from queue)
-            await this.receiver!.completeMessage(message);
-
-            const processingTime = Date.now() - startTime;
-            this.logger.info({
-              messageId: message.messageId,
-              correlationId,
-              processingTimeMs: processingTime,
-              event: 'message_processed_successfully',
-            });
-          } catch (error) {
-            const processingTime = Date.now() - startTime;
-            this.logger.error({
-              messageId: message.messageId,
-              correlationId,
-              processingTimeMs: processingTime,
-              error: error instanceof Error ? error.message : 'Unknown error',
-              event: 'message_processing_failed',
-            });
-
-            // Abandon the message (will be retried)
-            await this.receiver!.abandonMessage(message);
-            throw error;
-          }
+          await this.processMessageWithDeduplication(message);
         },
         processError: async args => {
           this.logger.error({
@@ -223,6 +193,160 @@ export class ServiceBusConsumer {
         maxConcurrentCalls: this.config.maxConcurrentCalls ?? 1,
       },
     );
+  }
+
+  private async processMessageWithDeduplication(message: ServiceBusReceivedMessage): Promise<void> {
+    const startTime = Date.now();
+    const messageId = String(message.messageId);
+    const correlationId = message.correlationId != null ? String(message.correlationId) : 'unknown';
+
+    this.logger.info({
+      messageId,
+      correlationId,
+      event: 'message_received',
+    });
+
+    try {
+      // Assume message body has the required structure (will be validated by handler)
+      const messageBody = message.body as CreateLogMessage;
+
+      // Create system principal for processing repository operations
+      const tenantId = new UUID(messageBody.tenant_id);
+      const systemPrincipal: Principal = {
+        authenticated: true,
+        // TODO - create a user identity for system operations and pull from config
+        userId: new UUID(),
+        tenantId: tenantId,
+      };
+
+      // Check for duplicate message
+      const isProcessed = await this.processingRepository.isMessageProcessed(
+        messageId,
+        systemPrincipal,
+        tenantId,
+      );
+
+      if (isProcessed) {
+        this.logger.info({
+          messageId,
+          correlationId,
+          tenantId: messageBody.tenant_id,
+          event: 'message_already_processed',
+        });
+
+        // Complete the message to remove it from queue
+        await this.receiver!.completeMessage(message);
+        return;
+      }
+
+      // Create processing record
+      const processingRecord = await this.processingRepository.create(
+        {
+          messageId,
+          correlationId: correlationId === 'unknown' ? null : correlationId,
+          tenantId: messageBody.tenant_id,
+          service: messageBody.service,
+          eventType: messageBody.event_type,
+          maxRetries: 3,
+          messageSize: JSON.stringify(message.body).length,
+        },
+        systemPrincipal,
+        tenantId,
+      );
+
+      // Update status to processing
+      await this.processingRepository.update(
+        processingRecord.id,
+        {
+          processingStatus: 'processing',
+          startedAt: new Date(),
+        },
+        systemPrincipal,
+        tenantId,
+      );
+
+      try {
+        // Process the message using the handler
+        await this.messageHandler.handle(message.body, message.applicationProperties);
+
+        // Update processing record to completed
+        const processingTime = Date.now() - startTime;
+        await this.processingRepository.update(
+          processingRecord.id,
+          {
+            processingStatus: 'completed',
+            completedAt: new Date(),
+            processingDurationMs: processingTime,
+          },
+          systemPrincipal,
+          tenantId,
+        );
+
+        // Complete the message (remove from queue)
+        await this.receiver!.completeMessage(message);
+
+        this.logger.info({
+          messageId,
+          correlationId,
+          processingTimeMs: processingTime,
+          event: 'message_processed_successfully',
+        });
+      } catch (processingError) {
+        // Update processing record to failed
+        const processingTime = Date.now() - startTime;
+        await this.processingRepository.update(
+          processingRecord.id,
+          {
+            processingStatus: 'failed',
+            errorMessage:
+              processingError instanceof Error ? processingError.message : 'Unknown error',
+            errorDetails: {
+              error: processingError instanceof Error ? processingError.stack : processingError,
+              messageId,
+              correlationId,
+            },
+            processingDurationMs: processingTime,
+            retryCount: processingRecord.retryCount + 1,
+            nextRetryAt: ServiceBusConsumer.calculateNextRetryTime(processingRecord.retryCount + 1),
+          },
+          systemPrincipal,
+          tenantId,
+        );
+
+        this.logger.error({
+          messageId,
+          correlationId,
+          processingTimeMs: processingTime,
+          error: processingError instanceof Error ? processingError.message : 'Unknown error',
+          event: 'message_processing_failed',
+        });
+
+        // Abandon the message (will be retried by Service Bus)
+        await this.receiver!.abandonMessage(message);
+        throw processingError;
+      }
+    } catch (error) {
+      const processingTime = Date.now() - startTime;
+      this.logger.error({
+        messageId,
+        correlationId,
+        processingTimeMs: processingTime,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        event: 'message_processing_failed',
+      });
+
+      // Abandon the message (will be retried)
+      await this.receiver!.abandonMessage(message);
+      throw error;
+    }
+  }
+
+  private static calculateNextRetryTime(retryCount: number): Date {
+    // Exponential backoff: 2^retryCount minutes
+    const delayMinutes = Math.pow(2, retryCount);
+    const nextRetryTime = new Date();
+    nextRetryTime.setMinutes(nextRetryTime.getMinutes() + delayMinutes);
+    return nextRetryTime;
   }
 
   async stop(): Promise<void> {

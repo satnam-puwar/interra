@@ -2,6 +2,7 @@
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './service-bus-consumer';
 import type { CreateLogMessageHandler } from './handlers/create-log.handler';
+import type { IEventLogProcessingRepository } from '../../domain/repositories/event-log-processing.repo';
 import type { Logger } from 'pino';
 
 // Mock Azure Service Bus with async-aware implementations
@@ -35,6 +36,7 @@ vi.mock('@azure/service-bus', () => {
 describe('ServiceBusConsumer', () => {
   let consumer: ServiceBusConsumer;
   let mockMessageHandler: CreateLogMessageHandler;
+  let mockProcessingRepository: IEventLogProcessingRepository;
   let mockLogger: Logger;
   let config: ServiceBusConsumerConfig;
 
@@ -45,6 +47,15 @@ describe('ServiceBusConsumer', () => {
     mockMessageHandler = {
       handle: vi.fn().mockResolvedValue(undefined),
     } as unknown as CreateLogMessageHandler;
+
+    mockProcessingRepository = {
+      create: vi.fn().mockResolvedValue({ id: 'mock-processing-id' }),
+      findByMessageId: vi.fn(),
+      update: vi.fn().mockResolvedValue(undefined),
+      isMessageProcessed: vi.fn().mockResolvedValue(false),
+      findReadyForRetry: vi.fn(),
+      cleanupOldRecords: vi.fn(),
+    } as unknown as IEventLogProcessingRepository;
 
     mockLogger = {
       info: vi.fn(),
@@ -61,7 +72,12 @@ describe('ServiceBusConsumer', () => {
       maxAutoLockRenewalDurationInMs: 30000,
     };
 
-    consumer = new ServiceBusConsumer(config, mockMessageHandler, mockLogger);
+    consumer = new ServiceBusConsumer(
+      config,
+      mockMessageHandler,
+      mockProcessingRepository,
+      mockLogger,
+    );
   });
 
   afterEach(async () => {
@@ -114,6 +130,7 @@ describe('ServiceBusConsumer', () => {
       const consumerWithNoRetries = new ServiceBusConsumer(
         configWithNoRetries,
         mockMessageHandler,
+        mockProcessingRepository,
         mockLogger,
       );
 
@@ -181,7 +198,14 @@ describe('ServiceBusConsumer', () => {
       const mockMessage = {
         messageId: 'test-message-id',
         correlationId: 'test-correlation-id',
-        body: { test: 'data' },
+        body: {
+          user_id: '550e8400-e29b-41d4-a716-446655440000',
+          tenant_id: '550e8400-e29b-41d4-a716-446655440001',
+          service: 'test-service',
+          event_type: 'test.event',
+          event_data: { test: 'data' },
+          occurred_at: '2023-01-01T00:00:00Z',
+        },
         applicationProperties: {},
       };
 
@@ -212,7 +236,14 @@ describe('ServiceBusConsumer', () => {
       const mockMessage = {
         messageId: 'test-message-id',
         correlationId: 'test-correlation-id',
-        body: { test: 'data' },
+        body: {
+          user_id: '550e8400-e29b-41d4-a716-446655440000',
+          tenant_id: '550e8400-e29b-41d4-a716-446655440001',
+          service: 'test-service',
+          event_type: 'test.event',
+          event_data: { test: 'data' },
+          occurred_at: '2023-01-01T00:00:00Z',
+        },
         applicationProperties: {},
       };
 

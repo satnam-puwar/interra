@@ -11,6 +11,7 @@ import type { IEventTypeRepository } from '@domain/repositories/event-type.repo'
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
+import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
 import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import type { EventLogDatabase } from '@infrastructure/database/database';
 
@@ -31,6 +32,7 @@ import { KyselyEventTypeRepository } from '@infrastructure/repositories/kysely-e
 import { KyselyRetentionPolicyRepository } from '@infrastructure/repositories/kysely-retention-policy.repo';
 import { KyselyPIIAccessLogRepository } from '@infrastructure/repositories/kysely-pii-access-log.repo';
 import { KyselyPIIClassificationRuleRepository } from '@infrastructure/repositories/kysely-pii-classification-rule.repo';
+import { KyselyEventLogProcessingRepository } from '@infrastructure/repositories/kysely-event-log-processing.repo';
 
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -54,6 +56,7 @@ export interface EventLogServiceDIContainer {
   retentionPolicyRepository: IRetentionPolicyRepository;
   piiAccessLogRepository: IPIIAccessLogRepository;
   piiClassificationRuleRepository: IPIIClassificationRuleRepository;
+  eventLogProcessingRepository: IEventLogProcessingRepository;
   eventService: IEventService;
   eventTypeService: IEventTypeService;
   retentionPolicyService: IRetentionPolicyService;
@@ -124,6 +127,7 @@ export async function createEventLogServiceContainer(
   const retentionPolicyRepository = new KyselyRetentionPolicyRepository(db);
   const piiAccessLogRepository = new KyselyPIIAccessLogRepository(db);
   const piiClassificationRuleRepository = new KyselyPIIClassificationRuleRepository(db);
+  const eventLogProcessingRepository = new KyselyEventLogProcessingRepository(db);
 
   // Create services
   const eventService = new EventService(eventLogRepository, authorizationClient);
@@ -158,7 +162,12 @@ export async function createEventLogServiceContainer(
         piiClassificationService,
         piiAccessLogService,
       );
-      serviceBusConsumer = new ServiceBusConsumer(config, messageHandler, logger);
+      serviceBusConsumer = new ServiceBusConsumer(
+        config,
+        messageHandler,
+        eventLogProcessingRepository,
+        logger,
+      );
 
       console.log('✅ ServiceBusConsumer configured');
     } catch (error) {
@@ -181,6 +190,7 @@ export async function createEventLogServiceContainer(
     retentionPolicyRepository,
     piiAccessLogRepository,
     piiClassificationRuleRepository,
+    eventLogProcessingRepository,
     eventService,
     eventTypeService,
     retentionPolicyService,
