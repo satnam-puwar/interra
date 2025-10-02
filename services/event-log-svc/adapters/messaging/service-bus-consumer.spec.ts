@@ -1,18 +1,36 @@
+/* eslint-disable @typescript-eslint/naming-convention */
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './service-bus-consumer';
 import type { CreateLogMessageHandler } from './handlers/create-log.handler';
 import type { Logger } from 'pino';
 
-// Mock Azure Service Bus
-vi.mock('@azure/service-bus', () => ({
-  ServiceBusClient: vi.fn(() => ({
-    createReceiver: vi.fn(() => ({
-      subscribe: vi.fn(),
-      close: vi.fn(),
-    })),
-    close: vi.fn(),
-  })),
-}));
+// Mock Azure Service Bus with async-aware implementations
+vi.mock('@azure/service-bus', () => {
+  const createMockReceiver = (): any => ({
+    subscribe: vi.fn().mockResolvedValue(undefined),
+    completeMessage: vi.fn().mockResolvedValue(undefined),
+    abandonMessage: vi.fn().mockResolvedValue(undefined),
+    peekMessages: vi.fn().mockResolvedValue([]), // Mock the connection test
+    close: vi.fn().mockResolvedValue(undefined),
+  });
+
+  const createMockAdminClient = (): any => ({
+    topicExists: vi.fn().mockResolvedValue(true),
+    subscriptionExists: vi.fn().mockResolvedValue(true),
+    createTopic: vi.fn().mockResolvedValue(undefined),
+    createSubscription: vi.fn().mockResolvedValue(undefined),
+  });
+
+  const createMockClient = (): any => ({
+    createReceiver: vi.fn(() => createMockReceiver()),
+    close: vi.fn().mockResolvedValue(undefined),
+  });
+
+  return {
+    ServiceBusClient: vi.fn(() => createMockClient()),
+    ServiceBusAdministrationClient: vi.fn(() => createMockAdminClient()),
+  };
+});
 
 describe('ServiceBusConsumer', () => {
   let consumer: ServiceBusConsumer;
@@ -21,8 +39,11 @@ describe('ServiceBusConsumer', () => {
   let config: ServiceBusConsumerConfig;
 
   beforeEach(() => {
+    // Reset all mocks
+    vi.clearAllMocks();
+
     mockMessageHandler = {
-      handle: vi.fn(),
+      handle: vi.fn().mockResolvedValue(undefined),
     } as unknown as CreateLogMessageHandler;
 
     mockLogger = {
@@ -32,7 +53,8 @@ describe('ServiceBusConsumer', () => {
     } as unknown as Logger;
 
     config = {
-      connectionString: 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
+      connectionString:
+        'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
       topicName: 'eventlog.createLogRequest',
       subscriptionName: 'event-log-svc',
       maxConcurrentCalls: 5,
@@ -59,9 +81,15 @@ describe('ServiceBusConsumer', () => {
   describe('start', () => {
     it('should start successfully', async () => {
       await consumer.start();
-      
+
       expect(consumer.started).toBe(true);
-      expect(mockLogger.info).toHaveBeenCalledWith('Starting ServiceBusConsumer...');
+      expect(mockLogger.info).toHaveBeenCalledWith({
+        attempt: 1,
+        maxRetries: 4,
+        topicName: config.topicName,
+        subscriptionName: config.subscriptionName,
+        event: 'starting_service_bus_consumer',
+      });
       expect(mockLogger.info).toHaveBeenCalledWith({
         topicName: config.topicName,
         subscriptionName: config.subscriptionName,
@@ -78,13 +106,24 @@ describe('ServiceBusConsumer', () => {
     });
 
     it('should handle start errors gracefully', async () => {
+      // Create consumer with no retries to get immediate error
+      const configWithNoRetries = {
+        ...config,
+        retryOptions: { maxRetries: 0 },
+      };
+      const consumerWithNoRetries = new ServiceBusConsumer(
+        configWithNoRetries,
+        mockMessageHandler,
+        mockLogger,
+      );
+
       const { ServiceBusClient } = await import('@azure/service-bus');
       (ServiceBusClient as any).mockImplementationOnce(() => {
         throw new Error('Connection failed');
       });
 
-      await expect(consumer.start()).rejects.toThrow('Connection failed');
-      expect(consumer.started).toBe(false);
+      await expect(consumerWithNoRetries.start()).rejects.toThrow('Connection failed');
+      expect(consumerWithNoRetries.started).toBe(false);
     });
   });
 
@@ -100,44 +139,43 @@ describe('ServiceBusConsumer', () => {
 
     it('should not fail when stopping non-started consumer', async () => {
       await consumer.stop();
-      
+
       expect(consumer.started).toBe(false);
     });
 
     it('should handle stop errors gracefully', async () => {
       await consumer.start();
-      
+
+      // Access the mock client from the ServiceBusClient constructor
       const { ServiceBusClient } = await import('@azure/service-bus');
       const mockClient = (ServiceBusClient as any).mock.results[0].value;
       mockClient.close.mockRejectedValueOnce(new Error('Close failed'));
 
-      await expect(consumer.stop()).rejects.toThrow('Close failed');
+      // The cleanup method catches and logs errors, so stop() should succeed
+      await consumer.stop();
+      expect(consumer.started).toBe(false);
+
+      // Verify that the error was logged
+      expect(mockLogger.warn).toHaveBeenCalledWith({
+        error: 'Close failed',
+        event: 'client_close_failed',
+      });
     });
   });
 
   describe('message processing', () => {
     it('should process messages successfully', async () => {
-      const { ServiceBusClient } = await import('@azure/service-bus');
-      const mockReceiver = {
-        subscribe: vi.fn(),
-        completeMessage: vi.fn(),
-        abandonMessage: vi.fn(),
-        close: vi.fn(),
-      };
-      
-      const mockClient = {
-        createReceiver: vi.fn(() => mockReceiver),
-        close: vi.fn(),
-      };
-      
-      (ServiceBusClient as any).mockImplementationOnce(() => mockClient);
-
       await consumer.start();
+
+      // Get the mock client and receiver from the existing mocks
+      const { ServiceBusClient } = await import('@azure/service-bus');
+      const mockClient = (ServiceBusClient as any).mock.results[0].value;
+      const mockReceiver = mockClient.createReceiver.mock.results[0].value;
 
       // Get the message processor from the subscribe call
       expect(mockReceiver.subscribe).toHaveBeenCalledTimes(1);
-      const subscribeCall = mockReceiver.subscribe.mock.calls[0];
-      const messageProcessor = subscribeCall[0];
+      const [[subscribeOptions]] = mockReceiver.subscribe.mock.calls;
+      const messageProcessor = subscribeOptions.processMessage;
 
       // Mock message
       const mockMessage = {
@@ -148,38 +186,28 @@ describe('ServiceBusConsumer', () => {
       };
 
       // Process message
-      await messageProcessor.processMessage(mockMessage);
+      await messageProcessor(mockMessage);
 
       expect(mockMessageHandler.handle).toHaveBeenCalledWith(
         mockMessage.body,
-        mockMessage.applicationProperties
+        mockMessage.applicationProperties,
       );
       expect(mockReceiver.completeMessage).toHaveBeenCalledWith(mockMessage);
     });
 
     it('should abandon message on processing error', async () => {
-      const { ServiceBusClient } = await import('@azure/service-bus');
-      const mockReceiver = {
-        subscribe: vi.fn(),
-        completeMessage: vi.fn(),
-        abandonMessage: vi.fn(),
-        close: vi.fn(),
-      };
-      
-      const mockClient = {
-        createReceiver: vi.fn(() => mockReceiver),
-        close: vi.fn(),
-      };
-      
-      (ServiceBusClient as any).mockImplementationOnce(() => mockClient);
-
       // Make handler throw error
       vi.mocked(mockMessageHandler.handle).mockRejectedValueOnce(new Error('Processing failed'));
 
       await consumer.start();
 
-      const subscribeCall = mockReceiver.subscribe.mock.calls[0];
-      const messageProcessor = subscribeCall[0];
+      // Get the mock client and receiver from the existing mocks
+      const { ServiceBusClient } = await import('@azure/service-bus');
+      const mockClient = (ServiceBusClient as any).mock.results[0].value;
+      const mockReceiver = mockClient.createReceiver.mock.results[0].value;
+
+      const [[subscribeOptions]] = mockReceiver.subscribe.mock.calls;
+      const messageProcessor = subscribeOptions.processMessage;
 
       const mockMessage = {
         messageId: 'test-message-id',
@@ -188,30 +216,22 @@ describe('ServiceBusConsumer', () => {
         applicationProperties: {},
       };
 
-      await expect(messageProcessor.processMessage(mockMessage)).rejects.toThrow('Processing failed');
-      
+      await expect(messageProcessor(mockMessage)).rejects.toThrow('Processing failed');
+
       expect(mockReceiver.abandonMessage).toHaveBeenCalledWith(mockMessage);
       expect(mockReceiver.completeMessage).not.toHaveBeenCalled();
     });
 
     it('should handle service bus errors', async () => {
-      const { ServiceBusClient } = await import('@azure/service-bus');
-      const mockReceiver = {
-        subscribe: vi.fn(),
-        close: vi.fn(),
-      };
-      
-      const mockClient = {
-        createReceiver: vi.fn(() => mockReceiver),
-        close: vi.fn(),
-      };
-      
-      (ServiceBusClient as any).mockImplementationOnce(() => mockClient);
-
       await consumer.start();
 
-      const subscribeCall = mockReceiver.subscribe.mock.calls[0];
-      const errorProcessor = subscribeCall[0];
+      // Get the mock client and receiver from the existing mocks
+      const { ServiceBusClient } = await import('@azure/service-bus');
+      const mockClient = (ServiceBusClient as any).mock.results[0].value;
+      const mockReceiver = mockClient.createReceiver.mock.results[0].value;
+
+      const [[subscribeOptions]] = mockReceiver.subscribe.mock.calls;
+      const errorProcessor = subscribeOptions.processError;
 
       const mockErrorArgs = {
         error: new Error('Service Bus error'),
@@ -220,7 +240,7 @@ describe('ServiceBusConsumer', () => {
         fullyQualifiedNamespace: 'test.servicebus.windows.net',
       };
 
-      await errorProcessor.processError(mockErrorArgs);
+      await errorProcessor(mockErrorArgs);
 
       expect(mockLogger.error).toHaveBeenCalledWith({
         error: 'Service Bus error',

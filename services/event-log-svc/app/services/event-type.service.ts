@@ -1,14 +1,14 @@
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IEventTypeService } from '../../domain/interfaces/event-type-service';
-import type { IEventTypeRepository } from '../../domain/repositories/event-type.repo';
-import type { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
+import type { IEventTypeService } from '@domain/interfaces/event-type-service';
+import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
+import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import type {
   EventType,
   CreateEventTypeRequest,
   EventTypeSearchCriteria,
   PaginatedResult,
-} from '../../domain/entities/event-type.entity';
+} from '@domain/entities/event-type.entity';
 
 export class EventTypeService implements IEventTypeService {
   constructor(

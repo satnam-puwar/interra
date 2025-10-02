@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { MockedObject } from 'vitest';
 import { EventService } from './event.service';
-import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
-import type { EventLogAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
+import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
+import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 

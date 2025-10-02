@@ -9,8 +9,8 @@ import type {
   EventSearchCriteria,
   PaginatedResult,
   PIIClassification,
-} from '../../domain/entities/event-log.entity';
-import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
+} from '@domain/entities/event-log.entity';
+import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { EventLogDatabase } from '../database/database';
 
 export class KyselyEventLogRepository implements IEventLogRepository {

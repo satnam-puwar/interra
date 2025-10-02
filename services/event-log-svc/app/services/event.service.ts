@@ -7,9 +7,10 @@ import type {
   EventLog,
   EventSearchCriteria,
   PaginatedResult,
-} from '../../domain/entities/event-log.entity';
-import type { IEventService } from '../../domain/interfaces/event-service';
-import type { IEventLogRepository } from '../../domain/repositories/event-log.repo';
+} from '@domain/entities/event-log.entity';
+import type { IEventService } from '@domain/interfaces/event-service';
+import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
+import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 
 export class EventService implements IEventService {
   constructor(

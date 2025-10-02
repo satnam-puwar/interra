@@ -16,16 +16,22 @@ The Event Log Service provides centralized event logging capabilities with compr
 - **Tenant Isolation**: X-Tenant-Id header support with cross-tenant access validation
 - **Event Type Registry**: Schema validation and event type management
 - **Message Processing**: Azure Service Bus integration for event ingestion with automatic startup alongside web server
+- **Message Processing Tracking**: Comprehensive tracking of Service Bus message processing with retry logic
 - **Health Monitoring**: Kubernetes-ready health check endpoints
 - **Performance Optimization**: Cursor-based pagination and indexing
 - **Graceful Shutdown**: Proper cleanup of Service Bus connections and database pools
+- **Data Retention Policies**: Configurable retention rules with GDPR compliance support
+- **PII Access Logging**: Comprehensive audit trail for all PII data access with risk scoring
+- **PII Classification**: Automatic PII detection and classification with configurable rules
+- **Event Aggregations**: Pre-computed analytics for improved performance
+- **PII Management Endpoints**: REST APIs for data erasure, export, and compliance operations
 
 ### 🚧 In Development
 
-- **PII Protection**: Field-level encryption with Azure Key Vault
-- **GDPR/CCPA Compliance**: Data subject rights automation
-- **Advanced Analytics**: Pre-computed aggregations and caching
+- **Field-Level Encryption**: Azure Key Vault integration for PII encryption
+- **Advanced Analytics**: Machine learning-based PII classification
 - **Breach Detection**: Real-time monitoring and alerting
+- **Automated Compliance**: Full GDPR/CCPA automation workflows
 
 ## API Endpoints
 
@@ -44,6 +50,33 @@ The Event Log Service provides centralized event logging capabilities with compr
 - `GET /event-types` - List registered event types
 - `PUT /event-types/{id}` - Update event type definition
 - `DELETE /event-types/{id}` - Deactivate event type
+
+### Data Retention Policy Management
+- `POST /retention-policies` - Create new retention policy
+- `GET /retention-policies` - List retention policies
+- `GET /retention-policies/{id}` - Get specific retention policy
+- `PUT /retention-policies/{id}` - Update retention policy
+- `PUT /retention-policies/{id}/set-default` - Set as default policy
+- `DELETE /retention-policies/{id}` - Delete retention policy
+
+### PII Management and Compliance
+- `POST /pii/erasure-request` - Process GDPR Article 17 data erasure requests
+- `POST /pii/data-export` - Export personal data for data portability (GDPR Article 20)
+- `GET /pii/audit-log` - Retrieve PII access audit trail
+- `PUT /pii/retention-policy` - Configure PII-specific retention policies
+- `GET /events/{id}?pii_level=masked|partial|decrypted` - Enhanced event retrieval with PII level control
+- `GET /pii/classification` - Retrieve PII classification rules and status
+
+### PII Classification Management
+- `POST /pii/classification-rules` - Create PII classification rule
+- `GET /pii/classification-rules` - List classification rules
+- `PUT /pii/classification-rules/{id}` - Update classification rule
+- `DELETE /pii/classification-rules/{id}` - Delete classification rule
+
+### Message Processing Monitoring
+- `GET /processing/status` - Get message processing status and statistics
+- `GET /processing/failed` - List failed message processing attempts
+- `POST /processing/retry/{id}` - Retry failed message processing
 
 All endpoints support the `X-Tenant-Id` header for multi-tenant operations.
 
@@ -102,22 +135,48 @@ The service will be available at `http://localhost:3003`.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
+| **Server Configuration** |
 | `PORT` | Server port | `3003` |
 | `LOG_LEVEL` | Logging level | `info` |
+| **Database Configuration** |
 | `DB_HOST` | Database host | `localhost` |
 | `DB_PORT` | Database port | `5432` |
 | `DB_USER` | Database user | `postgres` |
 | `DB_PASSWORD` | Database password | `password` |
 | `DB_NAME` | Database name | `event_log` |
+| **Authorization Configuration** |
 | `AUTHZ_IGNORE_AUTHORIZATION` | Disable authorization (dev only) | `true` |
 | `JWT_SECRET` | JWT validation secret | Required in production |
+| **PII Protection Configuration** |
+| `PII_CLASSIFICATION_ENABLED` | Enable automatic PII classification | `true` |
+| `PII_AUTO_CLASSIFICATION` | Enable real-time PII classification | `true` |
+| `PII_HIGH_RISK_THRESHOLD` | Risk score threshold for alerts | `70` |
+| `AZURE_KEY_VAULT_URL` | Azure Key Vault URL for PII encryption | Required for production |
+| **Compliance Configuration** |
+| `GDPR_MODE_ENABLED` | Enable GDPR compliance features | `true` |
+| `CCPA_MODE_ENABLED` | Enable CCPA compliance features | `true` |
+| `DEFAULT_RETENTION_DAYS` | Default data retention period | `2555` (7 years) |
+| `DEFAULT_PII_RETENTION_DAYS` | Default PII retention period | `1095` (3 years) |
+| `AUTO_DELETE_EXPIRED_DATA` | Enable automatic data deletion | `true` |
+| **Message Processing Configuration** |
+| `MESSAGE_PROCESSING_TRACKING_ENABLED` | Track message processing | `true` |
+| `MESSAGE_RETRY_MAX_ATTEMPTS` | Max retry attempts for failed messages | `5` |
+| **Analytics Configuration** |
+| `AGGREGATION_ENABLED` | Enable pre-computed aggregations | `true` |
+| `AGGREGATION_SCHEDULE_DAILY` | Enable daily aggregations | `true` |
+| `AGGREGATION_RETENTION_DAYS` | Aggregation data retention | `365` |
 
 ### Database Schema
 
 The service uses PostgreSQL with the following core tables:
 
-- **`event_logs`**: Main audit trail storage with PII metadata
-- **`event_types`**: Event type registry for validation
+- **`event_logs`**: Main audit trail storage with PII metadata and classification
+- **`event_types`**: Event type registry for schema validation
+- **`retention_policies`**: Data retention policies with GDPR compliance support
+- **`pii_access_log`**: Comprehensive PII access audit trail with risk scoring
+- **`pii_classification_rules`**: Rules for automatic PII detection and classification
+- **`event_log_processing`**: Message processing tracking with retry logic
+- **`event_aggregations`**: Pre-computed analytics and reporting data
 
 See `infrastructure/database/migrations/` for complete schema definitions.
 

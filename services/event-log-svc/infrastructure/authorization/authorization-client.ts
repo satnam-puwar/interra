@@ -51,4 +51,101 @@ export class EventLogAuthorizationClient {
 
     await this.authService.enforceOrThrow(principal, 'aggregate', resource, 'fine');
   }
+
+  // Retention Policy Authorization
+  async enforceRetentionPolicyRead(principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'retention-policy',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, 'read', resource, 'coarse');
+  }
+
+  async enforceRetentionPolicyWrite(principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'retention-policy',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, 'write', resource, 'coarse');
+  }
+
+  // PII Access Log Authorization
+  async enforcePIIAuditRead(principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'pii-audit',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, 'read', resource, 'coarse');
+  }
+
+  // PII Classification Authorization
+  async enforcePIIClassificationRead(principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'pii-classification',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, 'read', resource, 'coarse');
+  }
+
+  async enforcePIIClassificationWrite(principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'pii-classification',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, 'write', resource, 'coarse');
+  }
+
+  // PII Data Management Authorization (high privilege)
+  async enforcePIIDataManagement(
+    principal: Principal,
+    action: 'export' | 'erasure' | 'decrypt',
+    tenantId?: UUID,
+  ): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'pii-data',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, action, resource, 'fine');
+  }
+
+  // Message Processing Authorization
+  async enforceMessageProcessingRead(principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'message-processing',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, 'read', resource, 'coarse');
+  }
+
+  async enforceMessageProcessingWrite(principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId ?? principal.tenantId;
+    const resource: Resource = {
+      kind: 'message-processing',
+      tenant: targetTenant.attributes.value,
+      service: SERVICE_NAME,
+    };
+
+    await this.authService.enforceOrThrow(principal, 'write', resource, 'coarse');
+  }
 }

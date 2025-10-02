@@ -3,12 +3,9 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { v4 as uuidv4 } from 'uuid';
-import type {
-  AggregationCriteria,
-  EventSearchCriteria,
-} from '../../../domain/entities/event-log.entity';
-import type { IEventService } from '../../../domain/interfaces/event-service';
-import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
+import type { AggregationCriteria, EventSearchCriteria } from '@domain/entities/event-log.entity';
+import type { IEventService } from '@domain/interfaces/event-service';
+import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
 import {
   aggregationQuerySchema,

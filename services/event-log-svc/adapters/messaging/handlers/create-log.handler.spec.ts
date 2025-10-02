@@ -1,7 +1,7 @@
 import type { EventLog } from '@domain/entities/event-log.entity';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IEventService } from '../../../domain/interfaces/event-service';
+import type { IEventService } from '@domain/interfaces/event-service';
 import type { CreateLogMessage } from '../schemas/create-log-message.schema';
 import { CreateLogMessageHandler } from './create-log.handler';
 import { UUID } from '@intterra/shared-domain/value-objects';

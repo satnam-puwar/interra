@@ -3,8 +3,8 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { v4 as uuidv4 } from 'uuid';
-import type { IEventTypeService } from '../../../domain/interfaces/event-type-service';
-import type { EventLogAuthorizationClient } from '../../../infrastructure/authorization/authorization-client';
+import type { IEventTypeService } from '@domain/interfaces/event-type-service';
+import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
 import {
   createEventTypeSchema,

@@ -11,13 +11,24 @@ describe('Event Log Server', () => {
     vi.stubEnv('JWT_SECRET', 'test-jwt-secret-for-testing-only');
 
     const container: EventLogServiceDIContainer = {
-      eventService: {} as any,
-      eventTypeService: {} as any,
-      database: {} as any,
+      database: {
+        selectNoFrom: vi.fn().mockReturnValue({
+          executeTakeFirst: vi.fn().mockResolvedValue({ test: 1 }),
+        }),
+      } as any,
       authorizationService: {} as any,
       authorizationClient: {} as any,
       eventLogRepository: {} as any,
       eventTypeRepository: {} as any,
+      retentionPolicyRepository: {} as any,
+      piiAccessLogRepository: {} as any,
+      piiClassificationRuleRepository: {} as any,
+      eventService: {} as any,
+      eventTypeService: {} as any,
+      retentionPolicyService: {} as any,
+      piiAccessLogService: {} as any,
+      piiClassificationService: {} as any,
+      serviceBusConsumer: undefined,
     };
 
     try {

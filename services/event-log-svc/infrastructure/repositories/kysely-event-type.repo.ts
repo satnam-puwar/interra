@@ -1,14 +1,14 @@
-import type { Kysely } from 'kysely';
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IEventTypeRepository } from '../../domain/repositories/event-type.repo';
 import type {
-  EventType,
   CreateEventTypeRequest,
+  EventType,
   EventTypeSearchCriteria,
   PaginatedResult,
-} from '../../domain/entities/event-type.entity';
-import type { EventLogDatabase } from '../database/database';
+} from '@domain/entities/event-type.entity';
+import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Kysely } from 'kysely';
 import { v4 as uuidv4 } from 'uuid';
+import type { EventLogDatabase } from '../database/database';
 
 type EventTypeRow = {
   tenantId: string;
