@@ -48,7 +48,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   ): Promise<PaginatedPIIAccessLogResult> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIAuditRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
     return this.repository.findMany(criteria, resolvedTenantId);
   }
@@ -60,7 +60,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   ): Promise<PIIAccessLog | null> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIAuditRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIAuditRead(principal, id, resolvedTenantId);
 
     return this.repository.findById(id, resolvedTenantId);
   }
@@ -72,7 +72,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   ): Promise<PIIAccessLog[]> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIAuditRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
     return this.repository.findByEventId(eventId, resolvedTenantId);
   }
@@ -85,7 +85,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   ): Promise<PIIAccessLog[]> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIAuditRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
     return this.repository.findHighRiskAccesses(minRiskScore, resolvedTenantId, limit);
   }
@@ -103,7 +103,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   }> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIAuditRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
     return this.repository.getAccessStats(userId, resolvedTenantId, periodHours);
   }
@@ -180,7 +180,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   }> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIAuditRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
     // Query access logs for the period
     const searchCriteria: PIIAccessLogSearchCriteria = {
@@ -246,7 +246,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   ): Promise<PIIAccessLog[]> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIAuditRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
     const accessLogs = await this.repository.findByEventId(eventLogId, resolvedTenantId);
 

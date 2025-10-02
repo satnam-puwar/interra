@@ -193,7 +193,11 @@ describe('PIIAccessLogService', () => {
 
       const result = await service.getAccessLogs(criteria, mockPrincipal);
 
-      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
+      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        undefined,
+        mockTenantId,
+      );
       expect(mockRepository.findMany).toHaveBeenCalledWith(criteria, mockTenantId);
       expect(result).toMatchObject({
         items: [mockAccessLog],
@@ -206,7 +210,11 @@ describe('PIIAccessLogService', () => {
 
       const result = await service.getAccessLogsByEvent(eventId, mockPrincipal);
 
-      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
+      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        undefined,
+        mockTenantId,
+      );
       expect(mockRepository.findByEventId).toHaveBeenCalledWith(eventId, mockTenantId);
       expect(result).toEqual([mockAccessLog]);
     });
@@ -222,7 +230,11 @@ describe('PIIAccessLogService', () => {
         limit,
       );
 
-      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
+      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        undefined,
+        mockTenantId,
+      );
       expect(mockRepository.findHighRiskAccesses).toHaveBeenCalledWith(
         minRiskScore,
         mockTenantId,
@@ -237,7 +249,11 @@ describe('PIIAccessLogService', () => {
 
       const result = await service.getUserAccessStats(userId, periodHours, mockPrincipal);
 
-      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
+      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        undefined,
+        mockTenantId,
+      );
       expect(mockRepository.getAccessStats).toHaveBeenCalledWith(userId, mockTenantId, periodHours);
       expect(result).toMatchObject({
         totalAccesses: 10,
@@ -295,7 +311,11 @@ describe('PIIAccessLogService', () => {
         ]),
       });
 
-      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
+      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        undefined,
+        mockTenantId,
+      );
     });
 
     it('should generate report without details when not requested', async () => {
@@ -383,7 +403,11 @@ describe('PIIAccessLogService', () => {
 
       expect(mockRepository.findByEventId).toHaveBeenCalledWith(eventLogId, mockTenantId);
       expect(result).toHaveLength(2); // Both system and user access
-      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
+      expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        undefined,
+        mockTenantId,
+      );
     });
 
     it('should filter out system access when requested', async () => {

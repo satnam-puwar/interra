@@ -38,7 +38,7 @@ export type Resource = {
   /**
    * Optional - id of the resource used in authorization checks
    */
-  id?: string;
+  id?: string | undefined;
   /**
    * Optional - tenant of the resource used in authorization checks
    */
@@ -47,6 +47,16 @@ export type Resource = {
    * Optional - service that owns the resource
    */
   service?: string | undefined;
+
+  /**
+   * Optional - URI of the resource used in fine grained authorization checks
+   * Prefer using `uri` over `id` for fine-grained checks when possible.
+   */
+  uri?: string | undefined;
+
+  /**
+   * Optional - additional properties for flexibility in resource representation.
+   */
   [k: string]: unknown;
 };
 

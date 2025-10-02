@@ -104,7 +104,7 @@ describe('Event Log Server', () => {
 
       const response = await server.inject({
         method: 'GET',
-        url: '/events',
+        url: '/api/v1/events',
       });
 
       expect(response.statusCode).toBe(401);
@@ -116,7 +116,7 @@ describe('Event Log Server', () => {
 
       const response = await server.inject({
         method: 'GET',
-        url: '/event-types',
+        url: '/api/v1/event-types',
       });
 
       expect(response.statusCode).toBe(401);

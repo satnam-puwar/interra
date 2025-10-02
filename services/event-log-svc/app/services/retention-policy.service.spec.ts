@@ -34,7 +34,6 @@ const mockAuthClient: EventLogAuthorizationClient = {
   enforcePIIAuditRead: vi.fn(),
   enforcePIIClassificationRead: vi.fn(),
   enforcePIIClassificationWrite: vi.fn(),
-  enforcePIIDataManagement: vi.fn(),
   enforceMessageProcessingRead: vi.fn(),
   enforceMessageProcessingWrite: vi.fn(),
 } as any;
@@ -95,6 +94,8 @@ describe('RetentionPolicyService', () => {
       expect(result).toEqual(expectedPolicy);
       expect(mockAuthClient.enforceRetentionPolicyWrite).toHaveBeenCalledWith(
         mockPrincipal,
+        'create',
+        undefined,
         mockTenantId,
       );
       expect(mockRetentionPolicyRepository.create).toHaveBeenCalledWith(
@@ -215,6 +216,8 @@ describe('RetentionPolicyService', () => {
       expect(result).toEqual(updatedPolicy);
       expect(mockAuthClient.enforceRetentionPolicyWrite).toHaveBeenCalledWith(
         mockPrincipal,
+        'update',
+        policyId,
         mockTenantId,
       );
       expect(mockRetentionPolicyRepository.update).toHaveBeenCalledWith(
@@ -240,6 +243,8 @@ describe('RetentionPolicyService', () => {
 
       expect(mockAuthClient.enforceRetentionPolicyWrite).toHaveBeenCalledWith(
         mockPrincipal,
+        'update',
+        policyId,
         mockTenantId,
       );
       expect(mockRetentionPolicyRepository.setAsDefault).toHaveBeenCalledWith(
@@ -261,6 +266,8 @@ describe('RetentionPolicyService', () => {
 
       expect(mockAuthClient.enforceRetentionPolicyWrite).toHaveBeenCalledWith(
         mockPrincipal,
+        'delete',
+        policyId,
         mockTenantId,
       );
       expect(mockRetentionPolicyRepository.softDelete).toHaveBeenCalledWith(

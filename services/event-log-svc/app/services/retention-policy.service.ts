@@ -25,7 +25,12 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     // Authorization check
-    await this.authClient.enforceRetentionPolicyWrite(principal, resolvedTenantId);
+    await this.authClient.enforceRetentionPolicyWrite(
+      principal,
+      'create',
+      undefined,
+      resolvedTenantId,
+    );
 
     return this.repository.create({
       ...request,
@@ -92,7 +97,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     // Authorization check
-    await this.authClient.enforceRetentionPolicyWrite(principal, resolvedTenantId);
+    await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
     return this.repository.update(
       id,
@@ -108,7 +113,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     // Authorization check
-    await this.authClient.enforceRetentionPolicyWrite(principal, resolvedTenantId);
+    await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
     await this.repository.setAsDefault(id, resolvedTenantId, principal.userId.attributes.value);
   }
@@ -117,7 +122,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     // Authorization check
-    await this.authClient.enforceRetentionPolicyWrite(principal, resolvedTenantId);
+    await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
     await this.repository.deactivate(id, resolvedTenantId, principal.userId.attributes.value);
   }
@@ -126,7 +131,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     // Authorization check
-    await this.authClient.enforceRetentionPolicyWrite(principal, resolvedTenantId);
+    await this.authClient.enforceRetentionPolicyWrite(principal, 'delete', id, resolvedTenantId);
 
     await this.repository.softDelete(id, resolvedTenantId, principal.userId.attributes.value);
   }

@@ -28,7 +28,12 @@ export class PIIClassificationService implements IPIIClassificationService {
   ): Promise<PIIClassificationRule> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIClassificationWrite(principal, resolvedTenantId);
+    await this.authClient.enforcePIIClassificationWrite(
+      principal,
+      'create',
+      undefined,
+      resolvedTenantId,
+    );
 
     return this.ruleRepository.create({
       ...request,
@@ -44,7 +49,7 @@ export class PIIClassificationService implements IPIIClassificationService {
   ): Promise<PIIClassificationRule | null> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIClassificationRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIClassificationRead(principal, id, resolvedTenantId);
 
     return this.ruleRepository.findById(id, resolvedTenantId);
   }
@@ -56,7 +61,7 @@ export class PIIClassificationService implements IPIIClassificationService {
   ): Promise<PaginatedPIIClassificationRuleResult> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIClassificationRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIClassificationRead(principal, undefined, resolvedTenantId);
 
     return this.ruleRepository.findMany(criteria, resolvedTenantId);
   }
@@ -69,7 +74,7 @@ export class PIIClassificationService implements IPIIClassificationService {
   ): Promise<PIIClassificationRule> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIClassificationWrite(principal, resolvedTenantId);
+    await this.authClient.enforcePIIClassificationWrite(principal, 'update', id, resolvedTenantId);
 
     return this.ruleRepository.update(
       id,
@@ -84,7 +89,7 @@ export class PIIClassificationService implements IPIIClassificationService {
   async deleteRule(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIClassificationWrite(principal, resolvedTenantId);
+    await this.authClient.enforcePIIClassificationWrite(principal, 'delete', id, resolvedTenantId);
 
     await this.ruleRepository.softDelete(id, resolvedTenantId, principal.userId.attributes.value);
   }
@@ -289,7 +294,7 @@ export class PIIClassificationService implements IPIIClassificationService {
   }> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIClassificationRead(principal, resolvedTenantId);
+    await this.authClient.enforcePIIClassificationClassify(principal, resolvedTenantId);
 
     // Get applicable rules
     const rules = await this.ruleRepository.findApplicableRules(

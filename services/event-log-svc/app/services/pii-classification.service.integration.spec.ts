@@ -67,6 +67,7 @@ describe('PIIClassificationService Integration Tests', () => {
     mockAuthClient = {
       enforcePIIClassificationRead: vi.fn(),
       enforcePIIClassificationWrite: vi.fn(),
+      enforcePIIClassificationClassify: vi.fn(),
     } as any;
 
     service = new PIIClassificationService(mockRepository, mockAuthClient);
@@ -95,6 +96,8 @@ describe('PIIClassificationService Integration Tests', () => {
 
       expect(mockAuthClient.enforcePIIClassificationWrite).toHaveBeenCalledWith(
         mockPrincipal,
+        'create',
+        undefined,
         mockTenantId,
       );
       expect(mockRepository.create).toHaveBeenCalledWith({
@@ -116,6 +119,8 @@ describe('PIIClassificationService Integration Tests', () => {
 
       expect(mockAuthClient.enforcePIIClassificationWrite).toHaveBeenCalledWith(
         mockPrincipal,
+        'update',
+        'rule-1',
         mockTenantId,
       );
       expect(mockRepository.update).toHaveBeenCalledWith(
@@ -134,6 +139,7 @@ describe('PIIClassificationService Integration Tests', () => {
 
       expect(mockAuthClient.enforcePIIClassificationRead).toHaveBeenCalledWith(
         mockPrincipal,
+        'rule-123',
         mockTenantId,
       );
       expect(mockRepository.findById).toHaveBeenCalledWith('rule-123', mockTenantId);
@@ -147,6 +153,8 @@ describe('PIIClassificationService Integration Tests', () => {
 
       expect(mockAuthClient.enforcePIIClassificationWrite).toHaveBeenCalledWith(
         mockPrincipal,
+        'delete',
+        ruleId,
         mockTenantId,
       );
       expect(mockRepository.softDelete).toHaveBeenCalledWith(

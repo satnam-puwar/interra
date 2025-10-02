@@ -27,6 +27,7 @@ describe('EventService', () => {
 
     mockAuthClient = {
       enforceEventRead: vi.fn(),
+      enforceEventCreate: vi.fn(),
       enforceEventTypeManagement: vi.fn(),
       enforceAggregateAccess: vi.fn(),
     } as unknown as MockedObject<EventLogAuthorizationClient>;
