@@ -8,18 +8,20 @@ const currentFilename = fileURLToPath(import.meta.url);
 const currentDirname = path.dirname(currentFilename);
 dotenv.config({ path: path.resolve(currentDirname, './.env') });
 
+import type { FastifyInstance } from 'fastify';
+import type { BaseLogger } from 'pino';
 import { buildServer } from './adapters/http/server';
-import { createEventLogServiceContainer } from './di';
+import { createEventLogServiceContainer, type EventLogServiceDIContainer } from './di';
 
 // Main function to start the server.
 async function startServer(): Promise<void> {
-  let fastify: any;
-  let container: any;
+  let fastify: FastifyInstance;
+  let container: EventLogServiceDIContainer | undefined = undefined;
 
   try {
     // Build the Fastify server instance first to get the logger
     const tempFastify = await buildServer();
-    const logger = tempFastify.log;
+    const logger: BaseLogger = tempFastify.log;
     await tempFastify.close(); // Close temporary instance
 
     // Create DI container with logger
@@ -29,7 +31,7 @@ async function startServer(): Promise<void> {
     fastify = await buildServer(container);
 
     // Start Service Bus Consumer if available
-    if (container.serviceBusConsumer) {
+    if (container.serviceBusConsumer !== undefined && container.serviceBusConsumer !== null) {
       try {
         await container.serviceBusConsumer.start();
         fastify.log.info('✅ ServiceBusConsumer started successfully');
@@ -39,12 +41,15 @@ async function startServer(): Promise<void> {
     }
 
     // Graceful shutdown handling
-    const gracefulShutdown = async (signal: string) => {
+    const gracefulShutdown = async (signal: string): Promise<void> => {
       fastify.log.info(`Received ${signal}, shutting down gracefully...`);
 
       try {
         // Stop Service Bus Consumer first
-        if (container?.serviceBusConsumer?.started) {
+        if (
+          typeof container?.serviceBusConsumer?.started === 'boolean' &&
+          container.serviceBusConsumer.started === true
+        ) {
           fastify.log.info('Stopping ServiceBusConsumer...');
           await container.serviceBusConsumer.stop();
           fastify.log.info('ServiceBusConsumer stopped');
@@ -55,7 +60,7 @@ async function startServer(): Promise<void> {
         fastify.log.info('Server closed');
 
         // Close database connection
-        if (container?.database) {
+        if (container?.database !== undefined && container?.database !== null) {
           await container.database.destroy();
           fastify.log.info('Database connection closed');
         }
@@ -68,16 +73,16 @@ async function startServer(): Promise<void> {
     };
 
     // Register signal handlers
-    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+    process.on('SIGTERM', async () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', async () => gracefulShutdown('SIGINT'));
 
     // Start the server and listen on the specified port and host.
-    fastify.listen(
+    void fastify.listen(
       {
         port: parseInt(process.env.PORT ?? '3003'), // Port is retrieved from environment variables or defaults to 3003.
         host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
       },
-      (err, address) => {
+      (err: Error | null, address: string) => {
         // Handle errors during server startup.
         if (err != null) {
           fastify.log.error(err); // Log the error using Fastify's logger.
@@ -92,7 +97,7 @@ async function startServer(): Promise<void> {
     console.error('Error starting server:', error); // Log the error to the console.
 
     // Cleanup if needed
-    if (container?.serviceBusConsumer?.started) {
+    if (container?.serviceBusConsumer?.started === true) {
       try {
         await container.serviceBusConsumer.stop();
       } catch (cleanupError) {

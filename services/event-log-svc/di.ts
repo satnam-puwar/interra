@@ -1,32 +1,35 @@
 /* v8 ignore start */
+import type { IAuthorizationService } from '@intterra/authz';
+import type { BaseLogger } from 'pino';
 import type { IEventService } from './domain/interfaces/event-service';
 import type { IEventTypeService } from './domain/interfaces/event-type-service';
 import type { IEventLogRepository } from './domain/repositories/event-log.repo';
 import type { IEventTypeRepository } from './domain/repositories/event-type.repo';
 import type { EventLogAuthorizationClient } from './infrastructure/authorization/authorization-client';
 import type { EventLogDatabase } from './infrastructure/database/database';
-import type { IAuthorizationService } from '@intterra/authz';
-import type { Logger } from 'pino';
 
-import { EventService } from './app/services/event.service';
+import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
+import {
+  ServiceBusConsumer,
+  type ServiceBusConsumerConfig,
+} from './adapters/messaging/service-bus-consumer';
 import { EventTypeService } from './app/services/event-type.service';
+import { EventService } from './app/services/event.service';
+import { getDatabaseConfig, getServiceBusConfig } from './config/environment';
 import { EventLogAuthorizationClient as AuthClient } from './infrastructure/authorization/authorization-client';
 import { KyselyEventLogRepository } from './infrastructure/repositories/kysely-event-log.repo';
 import { KyselyEventTypeRepository } from './infrastructure/repositories/kysely-event-type.repo';
-import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './adapters/messaging/service-bus-consumer';
-import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
-import { getServiceBusConfig, getDatabaseConfig } from './config/environment';
 
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 
 import {
-  buildEnforcer,
-  buildCasbinAuthorizationService,
-  buildAlwaysTrueAuthorizationService,
-  getDefaultPGEnforcerOptions,
-  buildRedisWatcher,
   addWatcherToEnforcer,
+  buildAlwaysTrueAuthorizationService,
+  buildCasbinAuthorizationService,
+  buildEnforcer,
+  buildRedisWatcher,
+  getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
 
 // Define the DI container interface
@@ -38,11 +41,13 @@ export interface EventLogServiceDIContainer {
   eventTypeRepository: IEventTypeRepository;
   eventService: IEventService;
   eventTypeService: IEventTypeService;
-  serviceBusConsumer?: ServiceBusConsumer;
+  serviceBusConsumer?: ServiceBusConsumer | undefined;
 }
 
 // Create and configure the DI container
-export async function createEventLogServiceContainer(logger?: Logger): Promise<EventLogServiceDIContainer> {
+export async function createEventLogServiceContainer(
+  logger?: BaseLogger,
+): Promise<EventLogServiceDIContainer> {
   // Database setup
   const dbConfig = getDatabaseConfig();
   const db = new Kysely<EventLogDatabase>({
@@ -115,18 +120,21 @@ export async function createEventLogServiceContainer(logger?: Logger): Promise<E
         subscriptionName: serviceBusConfig.subscriptionName,
         maxConcurrentCalls: serviceBusConfig.maxConcurrentCalls,
         maxAutoLockRenewalDurationInMs: serviceBusConfig.maxAutoLockRenewalDurationMs,
+        autoCreateEntities: serviceBusConfig.autoCreateEntities,
       };
 
       const messageHandler = new CreateLogMessageHandler(eventService);
       serviceBusConsumer = new ServiceBusConsumer(config, messageHandler, logger);
-      
+
       console.log('✅ ServiceBusConsumer configured');
     } catch (error) {
       console.warn('⚠️ Failed to configure ServiceBusConsumer:', error);
     }
   } else {
     if (!serviceBusConfig) {
-      console.warn('⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided');
+      console.warn(
+        '⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided',
+      );
     }
   }
 
