@@ -13,12 +13,63 @@ import { createEventLogServiceContainer } from './di';
 
 // Main function to start the server.
 async function startServer(): Promise<void> {
-  try {
-    // Create DI container
-    const container = await createEventLogServiceContainer();
+  let fastify: any;
+  let container: any;
 
-    // Build the Fastify server instance using the buildServer function.
-    const fastify = await buildServer(container);
+  try {
+    // Build the Fastify server instance first to get the logger
+    const tempFastify = await buildServer();
+    const logger = tempFastify.log;
+    await tempFastify.close(); // Close temporary instance
+
+    // Create DI container with logger
+    container = await createEventLogServiceContainer(logger);
+
+    // Build the final Fastify server instance using the container
+    fastify = await buildServer(container);
+
+    // Start Service Bus Consumer if available
+    if (container.serviceBusConsumer) {
+      try {
+        await container.serviceBusConsumer.start();
+        fastify.log.info('✅ ServiceBusConsumer started successfully');
+      } catch (error) {
+        fastify.log.warn('⚠️ Failed to start ServiceBusConsumer, continuing without it:', error);
+      }
+    }
+
+    // Graceful shutdown handling
+    const gracefulShutdown = async (signal: string) => {
+      fastify.log.info(`Received ${signal}, shutting down gracefully...`);
+
+      try {
+        // Stop Service Bus Consumer first
+        if (container?.serviceBusConsumer?.started) {
+          fastify.log.info('Stopping ServiceBusConsumer...');
+          await container.serviceBusConsumer.stop();
+          fastify.log.info('ServiceBusConsumer stopped');
+        }
+
+        // Close Fastify server
+        await fastify.close();
+        fastify.log.info('Server closed');
+
+        // Close database connection
+        if (container?.database) {
+          await container.database.destroy();
+          fastify.log.info('Database connection closed');
+        }
+
+        process.exit(0);
+      } catch (error) {
+        fastify.log.error('Error during graceful shutdown:', error);
+        process.exit(1);
+      }
+    };
+
+    // Register signal handlers
+    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
     // Start the server and listen on the specified port and host.
     fastify.listen(
@@ -39,6 +90,16 @@ async function startServer(): Promise<void> {
   } catch (error) {
     // Handle unexpected errors during server initialization.
     console.error('Error starting server:', error); // Log the error to the console.
+
+    // Cleanup if needed
+    if (container?.serviceBusConsumer?.started) {
+      try {
+        await container.serviceBusConsumer.stop();
+      } catch (cleanupError) {
+        console.error('Error during cleanup:', cleanupError);
+      }
+    }
+
     process.exit(1); // Exit the process with a failure code.
   }
 }

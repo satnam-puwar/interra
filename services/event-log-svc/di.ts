@@ -6,12 +6,16 @@ import type { IEventTypeRepository } from './domain/repositories/event-type.repo
 import type { EventLogAuthorizationClient } from './infrastructure/authorization/authorization-client';
 import type { EventLogDatabase } from './infrastructure/database/database';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { Logger } from 'pino';
 
 import { EventService } from './app/services/event.service';
 import { EventTypeService } from './app/services/event-type.service';
 import { EventLogAuthorizationClient as AuthClient } from './infrastructure/authorization/authorization-client';
 import { KyselyEventLogRepository } from './infrastructure/repositories/kysely-event-log.repo';
 import { KyselyEventTypeRepository } from './infrastructure/repositories/kysely-event-type.repo';
+import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './adapters/messaging/service-bus-consumer';
+import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
+import { getServiceBusConfig, getDatabaseConfig } from './config/environment';
 
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -34,20 +38,22 @@ export interface EventLogServiceDIContainer {
   eventTypeRepository: IEventTypeRepository;
   eventService: IEventService;
   eventTypeService: IEventTypeService;
+  serviceBusConsumer?: ServiceBusConsumer;
 }
 
 // Create and configure the DI container
-export async function createEventLogServiceContainer(): Promise<EventLogServiceDIContainer> {
+export async function createEventLogServiceContainer(logger?: Logger): Promise<EventLogServiceDIContainer> {
   // Database setup
+  const dbConfig = getDatabaseConfig();
   const db = new Kysely<EventLogDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        host: process.env.DB_HOST ?? 'localhost',
-        port: parseInt(process.env.DB_PORT ?? '5432'),
-        user: process.env.DB_USER ?? 'postgres',
-        password: process.env.DB_PASSWORD ?? 'password',
-        database: process.env.DB_NAME ?? 'event_log',
-        max: parseInt(process.env.DB_POOL_MAX ?? '10'),
+        host: dbConfig.host,
+        port: dbConfig.port,
+        user: dbConfig.user,
+        password: dbConfig.password,
+        database: dbConfig.database,
+        max: dbConfig.maxConnections,
       }),
     }),
     plugins: [
@@ -97,6 +103,33 @@ export async function createEventLogServiceContainer(): Promise<EventLogServiceD
   const eventService = new EventService(eventLogRepository, authorizationClient);
   const eventTypeService = new EventTypeService(eventTypeRepository, authorizationClient);
 
+  // Create Service Bus Consumer if configuration is provided
+  let serviceBusConsumer: ServiceBusConsumer | undefined;
+  const serviceBusConfig = getServiceBusConfig();
+
+  if (serviceBusConfig && logger) {
+    try {
+      const config: ServiceBusConsumerConfig = {
+        connectionString: serviceBusConfig.connectionString!,
+        topicName: serviceBusConfig.topicName,
+        subscriptionName: serviceBusConfig.subscriptionName,
+        maxConcurrentCalls: serviceBusConfig.maxConcurrentCalls,
+        maxAutoLockRenewalDurationInMs: serviceBusConfig.maxAutoLockRenewalDurationMs,
+      };
+
+      const messageHandler = new CreateLogMessageHandler(eventService);
+      serviceBusConsumer = new ServiceBusConsumer(config, messageHandler, logger);
+      
+      console.log('✅ ServiceBusConsumer configured');
+    } catch (error) {
+      console.warn('⚠️ Failed to configure ServiceBusConsumer:', error);
+    }
+  } else {
+    if (!serviceBusConfig) {
+      console.warn('⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided');
+    }
+  }
+
   return {
     database: db,
     authorizationService,
@@ -105,5 +138,6 @@ export async function createEventLogServiceContainer(): Promise<EventLogServiceD
     eventTypeRepository,
     eventService,
     eventTypeService,
+    serviceBusConsumer,
   };
 }

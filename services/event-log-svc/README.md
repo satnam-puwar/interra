@@ -15,9 +15,10 @@ The Event Log Service provides centralized event logging capabilities with compr
 - **REST API**: Complete CRUD operations for events and event types
 - **Tenant Isolation**: X-Tenant-Id header support with cross-tenant access validation
 - **Event Type Registry**: Schema validation and event type management
-- **Message Processing**: Azure Service Bus integration for event ingestion
+- **Message Processing**: Azure Service Bus integration for event ingestion with automatic startup alongside web server
 - **Health Monitoring**: Kubernetes-ready health check endpoints
 - **Performance Optimization**: Cursor-based pagination and indexing
+- **Graceful Shutdown**: Proper cleanup of Service Bus connections and database pools
 
 ### 🚧 In Development
 
@@ -178,7 +179,22 @@ curl -X POST \
 
 ## Message Processing
 
-The service integrates with Azure Service Bus for asynchronous event ingestion:
+The service integrates with Azure Service Bus for asynchronous event ingestion. The ServiceBusConsumer starts automatically alongside the Fastify web server when properly configured.
+
+### Configuration
+
+Add the following environment variables to enable message processing:
+
+```bash
+# Required
+AZURE_SERVICE_BUS_CONNECTION_STRING=Endpoint=sb://your-namespace.servicebus.windows.net/;SharedAccessKeyName=your-policy;SharedAccessKey=your-key
+
+# Optional (with defaults)
+AZURE_SERVICE_BUS_TOPIC_NAME=eventlog.createLogRequest
+AZURE_SERVICE_BUS_SUBSCRIPTION_NAME=event-log-svc
+AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS=5
+AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS=30000
+```
 
 ### Topic: `eventlog.createLogRequest`
 
@@ -199,10 +215,13 @@ The service integrates with Azure Service Bus for asynchronous event ingestion:
 ```
 
 **Features**:
-- Automatic retry with exponential backoff
-- Dead letter queue for failed messages
-- Validation and transformation
-- Duplicate detection
+- **Automatic startup**: ServiceBusConsumer starts with the web server
+- **Graceful shutdown**: Proper cleanup on service termination
+- **Automatic retry**: Exponential backoff with abandon/retry logic
+- **Dead letter queue**: Failed messages routed to DLQ for investigation
+- **Message validation**: TypeBox schema validation with detailed error reporting
+- **Correlation tracking**: Full message lifecycle logging with correlation IDs
+- **Tenant isolation**: Messages processed with proper tenant context
 
 ## Testing
 
