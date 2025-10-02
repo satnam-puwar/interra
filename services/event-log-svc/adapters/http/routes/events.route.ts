@@ -220,7 +220,7 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         ],
       },
     },
-    handler: async (request, _reply) => {
+    handler: async request => {
       const { principal, resolvedTenantId } = request as AuthenticatedRequest;
       const { id } = request.params as { id: string };
 

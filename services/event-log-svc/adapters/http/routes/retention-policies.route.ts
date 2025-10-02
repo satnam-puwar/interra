@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import type { AuthenticatedRequest } from '../schemas/request.schema';
 import { tenantHeaderSchema } from '../schemas/header.schema';
+import { NotFoundError } from '@intterra/errors';
 
 // Request/Response schemas
 const createRetentionPolicySchema = Type.Object({
@@ -182,7 +183,7 @@ export function retentionPoliciesRoutes(
       const policy = await retentionPolicyService.getPolicyById(id, principal, resolvedTenantId);
 
       if (!policy) {
-        return reply.code(404).send({ error: 'Retention policy not found' });
+        throw new NotFoundError(`Retention policy not found with id: ${id}`);
       }
 
       return reply.send(policy);

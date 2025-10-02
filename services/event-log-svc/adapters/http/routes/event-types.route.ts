@@ -175,7 +175,7 @@ export function eventTypeRoutes(
         ],
       },
     },
-    handler: async (request, _reply) => {
+    handler: async request => {
       const { principal, resolvedTenantId } = request as AuthenticatedRequest;
       const query = request.query as typeof eventTypeQuerySchema.static;
 
@@ -304,13 +304,13 @@ export function eventTypeRoutes(
         ],
       },
     },
-    handler: async (request, _reply) => {
+    handler: async (request, reply) => {
       const { principal, resolvedTenantId } = request as AuthenticatedRequest;
       const { id } = request.params as { id: string };
 
       await eventTypeService.deactivateEventType(id, principal, resolvedTenantId);
 
-      _reply.code(204).send();
+      reply.code(204).send();
     },
   };
 

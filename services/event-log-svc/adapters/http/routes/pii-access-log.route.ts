@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { tenantHeaderSchema } from '../schemas/header.schema';
 import type { AuthenticatedRequest } from '../schemas/request.schema';
+import { NotFoundError } from '@intterra/errors';
 
 // Request/Response schemas
 const logPIIAccessSchema = Type.Object({
@@ -243,7 +244,7 @@ export function piiAccessLogRoutes(
       const accessLog = await piiAccessLogService.getAccessLogById(id, principal, resolvedTenantId);
 
       if (!accessLog) {
-        return reply.code(404).send({ error: 'PII access log not found' });
+        throw new NotFoundError(`PII access log not found with id: ${id}`);
       }
 
       return reply.send(accessLog);
