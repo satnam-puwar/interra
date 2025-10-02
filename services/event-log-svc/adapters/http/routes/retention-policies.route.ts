@@ -1,10 +1,11 @@
 import type { IRetentionPolicyService } from '@domain/interfaces/retention-policy-service';
-import type { Principal, Resource } from '@intterra/authz';
+import type { Resource } from '@intterra/authz';
 import { describeResource } from '@intterra/http';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
+import type { AuthenticatedRequest } from '../schemas/request.schema';
+import { tenantHeaderSchema } from '../schemas/header.schema';
 
 // Request/Response schemas
 const createRetentionPolicySchema = Type.Object({
@@ -42,11 +43,6 @@ const searchRetentionPoliciesSchema = Type.Object({
   sortOrder: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
 });
 
-interface AuthenticatedRequest {
-  principal: Principal;
-  resolvedTenantId: UUID;
-}
-
 export function retentionPoliciesRoutes(
   fastify: FastifyInstance,
   retentionPolicyService: IRetentionPolicyService,
@@ -60,6 +56,7 @@ export function retentionPoliciesRoutes(
       description: 'Creates a new retention policy for the tenant.',
       tags: ['Retention Policies'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       body: createRetentionPolicySchema,
       response: {
         201: Type.Object({
@@ -111,6 +108,7 @@ export function retentionPoliciesRoutes(
       description: 'Retrieves a list of retention policies for the tenant.',
       tags: ['Retention Policies'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       querystring: searchRetentionPoliciesSchema,
       response: {
         200: Type.Object({
@@ -161,6 +159,7 @@ export function retentionPoliciesRoutes(
       description: 'Retrieves a retention policy by its ID.',
       tags: ['Retention Policies'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
@@ -199,6 +198,7 @@ export function retentionPoliciesRoutes(
       description: 'Updates an existing retention policy.',
       tags: ['Retention Policies'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
@@ -243,6 +243,7 @@ export function retentionPoliciesRoutes(
       description: 'Sets a retention policy as the default policy for the tenant.',
       tags: ['Retention Policies'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
@@ -277,6 +278,7 @@ export function retentionPoliciesRoutes(
       description: 'Deletes a retention policy by its ID.',
       tags: ['Retention Policies'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),

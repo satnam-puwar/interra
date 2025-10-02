@@ -1,10 +1,11 @@
 import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
-import type { Principal, Resource } from '@intterra/authz';
+import type { Resource } from '@intterra/authz';
 import { describeResource } from '@intterra/http';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
+import { tenantHeaderSchema } from '../schemas/header.schema';
+import type { AuthenticatedRequest } from '../schemas/request.schema';
 
 // Request/Response schemas
 const logPIIAccessSchema = Type.Object({
@@ -67,11 +68,6 @@ const complianceReportSchema = Type.Object({
   ),
 });
 
-interface AuthenticatedRequest {
-  principal: Principal;
-  resolvedTenantId: UUID;
-}
-
 export function piiAccessLogRoutes(
   fastify: FastifyInstance,
   piiAccessLogService: IPIIAccessLogService,
@@ -86,6 +82,7 @@ export function piiAccessLogRoutes(
       tags: ['PII Access Logs'],
       security: [{ bearerAuth: [] }],
       body: logPIIAccessSchema,
+      headers: tenantHeaderSchema,
       response: {
         201: Type.Object({
           id: Type.String(),
@@ -139,6 +136,7 @@ export function piiAccessLogRoutes(
       tags: ['PII Access Logs'],
       security: [{ bearerAuth: [] }],
       querystring: getPIIAccessLogsSchema,
+      headers: tenantHeaderSchema,
       response: {
         200: Type.Object({
           items: Type.Array(
@@ -225,6 +223,7 @@ export function piiAccessLogRoutes(
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
+      headers: tenantHeaderSchema,
     },
     config: {
       auth: {
@@ -260,6 +259,7 @@ export function piiAccessLogRoutes(
       description: 'Generates a compliance report for PII access logs.',
       tags: ['PII Access Logs'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       body: complianceReportSchema,
       response: {
         200: Type.Object({
@@ -328,6 +328,7 @@ export function piiAccessLogRoutes(
       params: Type.Object({
         eventLogId: Type.String({ format: 'uuid' }),
       }),
+      headers: tenantHeaderSchema,
       querystring: Type.Object({
         includeSystemAccess: Type.Optional(Type.Boolean()),
         sortOrder: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),

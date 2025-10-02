@@ -1,10 +1,11 @@
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
-import { Type } from '@sinclair/typebox';
-import type { Principal, Resource } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
-import { SERVICE_NAME } from 'service-name';
+import type { Resource } from '@intterra/authz';
 import { describeResource } from '@intterra/http';
+import { Type } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import { SERVICE_NAME } from 'service-name';
+import type { AuthenticatedRequest } from '../schemas/request.schema';
+import { tenantHeaderSchema } from '../schemas/header.schema';
 
 // Request/Response schemas
 const createClassificationRuleSchema = Type.Object({
@@ -108,11 +109,6 @@ const classifyDataSchema = Type.Object({
   source: Type.Optional(Type.String()),
 });
 
-interface AuthenticatedRequest {
-  principal: Principal;
-  resolvedTenantId: UUID;
-}
-
 export function piiClassificationRoutes(
   fastify: FastifyInstance,
   piiClassificationService: IPIIClassificationService,
@@ -126,6 +122,7 @@ export function piiClassificationRoutes(
       description: 'Creates a new PII classification rule for the tenant.',
       tags: ['PII Classification'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       body: createClassificationRuleSchema,
       response: {
         201: Type.Object({
@@ -179,6 +176,7 @@ export function piiClassificationRoutes(
       tags: ['PII Classification'],
       security: [{ bearerAuth: [] }],
       querystring: searchClassificationRulesSchema,
+      headers: tenantHeaderSchema,
       response: {
         200: Type.Object({
           items: Type.Array(
@@ -233,6 +231,7 @@ export function piiClassificationRoutes(
       description: 'Retrieves a specific PII classification rule by its ID.',
       tags: ['PII Classification'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
@@ -271,6 +270,7 @@ export function piiClassificationRoutes(
       description: 'Updates a specific PII classification rule by its ID.',
       tags: ['PII Classification'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
@@ -315,6 +315,7 @@ export function piiClassificationRoutes(
       description: 'Deletes a specific PII classification rule by its ID.',
       tags: ['PII Classification'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
@@ -349,6 +350,7 @@ export function piiClassificationRoutes(
       description: "Classifies the provided data for PII using the tenant's classification rules.",
       tags: ['PII Classification'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       body: classifyDataSchema,
       response: {
         200: Type.Object({
@@ -418,6 +420,7 @@ export function piiClassificationRoutes(
       description: "Classifies multiple data sets for PII using the tenant's classification rules.",
       tags: ['PII Classification'],
       security: [{ bearerAuth: [] }],
+      headers: tenantHeaderSchema,
       body: Type.Object({
         datasets: Type.Array(
           Type.Object({

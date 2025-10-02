@@ -7,9 +7,8 @@ import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import type { EventLogServiceDIContainer } from '../../di';
+import { registerEventLogRoutes } from './routes';
 import { healthRoutes } from './routes/health.route';
-import { eventRoutes } from './routes/events.route';
-import { eventTypeRoutes } from './routes/event-types.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(
@@ -62,18 +61,6 @@ export async function buildServer(
     });
   }
 
-  if (container) {
-    // Decorate Fastify instance with DI container (makes it available globally)
-    fastify.decorate('diContainer', {
-      getter: () => container, // Provides access to the DI container globally
-    });
-
-    // Decorate request with DI container (makes it available per request)
-    fastify.decorateRequest('diContainer', {
-      getter: () => container, // Provides access to the DI container per request
-    });
-  }
-
   // Set custom error handler plugin for handling errors
   fastify.setErrorHandler(errorHandlerPlugin);
 
@@ -104,19 +91,19 @@ export async function buildServer(
     });
   }
 
-  // Register health routes (no DI required)
-  await fastify.register(healthRoutes);
+  // Register health routes
+  await fastify.register(fastify => {
+    healthRoutes(fastify, container?.database);
+  });
 
+  // Register application routes if DI container is provided
   if (container) {
-    // Register main API routes with DI container
-    await fastify.register(eventRoutes, {
-      eventService: container.eventService,
-      authClient: container.authorizationClient,
-    });
-
-    await fastify.register(eventTypeRoutes, {
+    await registerEventLogRoutes(fastify, {
+      retentionPolicyService: container.retentionPolicyService,
+      piiAccessLogService: container.piiAccessLogService,
+      piiClassificationService: container.piiClassificationService,
       eventTypeService: container.eventTypeService,
-      authClient: container.authorizationClient,
+      eventService: container.eventService,
     });
   }
 
