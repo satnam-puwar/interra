@@ -25,7 +25,7 @@ import { EventService } from './app/services/event.service';
 import { RetentionPolicyService } from './app/services/retention-policy.service';
 import { PIIAccessLogService } from './app/services/pii-access-log.service';
 import { PIIClassificationService } from './app/services/pii-classification.service';
-import { getDatabaseConfig, getServiceBusConfig } from './config/environment';
+import { getDatabaseConfig, getServiceBusConfig, getSystemUserConfig } from './config/environment';
 import { EventLogAuthorizationClient as AuthClient } from '@infrastructure/authorization/authorization-client';
 import { KyselyEventLogRepository } from '@infrastructure/repositories/kysely-event-log.repo';
 import { KyselyEventTypeRepository } from '@infrastructure/repositories/kysely-event-type.repo';
@@ -162,10 +162,12 @@ export async function createEventLogServiceContainer(
         piiClassificationService,
         piiAccessLogService,
       );
+      const systemUserConfig = getSystemUserConfig();
       serviceBusConsumer = new ServiceBusConsumer(
         config,
         messageHandler,
         eventLogProcessingRepository,
+        systemUserConfig,
         logger,
       );
 

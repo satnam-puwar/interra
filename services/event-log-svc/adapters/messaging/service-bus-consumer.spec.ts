@@ -3,6 +3,7 @@ import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './service-bus-consumer';
 import type { CreateLogMessageHandler } from './handlers/create-log.handler';
 import type { IEventLogProcessingRepository } from '../../domain/repositories/event-log-processing.repo';
+import type { SystemUserConfig } from '../../config/environment';
 import type { Logger } from 'pino';
 
 // Mock Azure Service Bus with async-aware implementations
@@ -37,6 +38,7 @@ describe('ServiceBusConsumer', () => {
   let consumer: ServiceBusConsumer;
   let mockMessageHandler: CreateLogMessageHandler;
   let mockProcessingRepository: IEventLogProcessingRepository;
+  let mockSystemUserConfig: SystemUserConfig;
   let mockLogger: Logger;
   let config: ServiceBusConsumerConfig;
 
@@ -49,19 +51,24 @@ describe('ServiceBusConsumer', () => {
     } as unknown as CreateLogMessageHandler;
 
     mockProcessingRepository = {
-      create: vi.fn().mockResolvedValue({ id: 'mock-processing-id' }),
-      findByMessageId: vi.fn(),
-      update: vi.fn().mockResolvedValue(undefined),
+      create: vi.fn().mockResolvedValue({
+        id: 'processing-record-id',
+        retryCount: 0,
+      }),
+      update: vi.fn().mockResolvedValue({}),
       isMessageProcessed: vi.fn().mockResolvedValue(false),
-      findReadyForRetry: vi.fn(),
-      cleanupOldRecords: vi.fn(),
-    } as unknown as IEventLogProcessingRepository;
+    } as any;
+
+    mockSystemUserConfig = {
+      userId: '550e8400-e29b-41d4-a716-446655440000',
+      tenantId: '6ba7b810-9dad-11d1-80b4-00c04fd430c8',
+    };
 
     mockLogger = {
       info: vi.fn(),
       warn: vi.fn(),
       error: vi.fn(),
-    } as unknown as Logger;
+    } as any;
 
     config = {
       connectionString:
@@ -76,6 +83,7 @@ describe('ServiceBusConsumer', () => {
       config,
       mockMessageHandler,
       mockProcessingRepository,
+      mockSystemUserConfig,
       mockLogger,
     );
   });
@@ -131,6 +139,7 @@ describe('ServiceBusConsumer', () => {
         configWithNoRetries,
         mockMessageHandler,
         mockProcessingRepository,
+        mockSystemUserConfig,
         mockLogger,
       );
 

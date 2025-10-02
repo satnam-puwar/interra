@@ -161,6 +161,9 @@ The service will be available at `http://localhost:3003`.
 | **Message Processing Configuration** |
 | `MESSAGE_PROCESSING_TRACKING_ENABLED` | Track message processing | `true` |
 | `MESSAGE_RETRY_MAX_ATTEMPTS` | Max retry attempts for failed messages | `5` |
+| **System User Configuration** |
+| `SYSTEM_USER_ID` | UUID of system user for message processing operations | Required for production |
+| `SYSTEM_TENANT_ID` | UUID of system tenant for message processing operations | Required for production |
 | **Analytics Configuration** |
 | `AGGREGATION_ENABLED` | Enable pre-computed aggregations | `true` |
 | `AGGREGATION_SCHEDULE_DAILY` | Enable daily aggregations | `true` |
@@ -248,6 +251,10 @@ Add the following environment variables to enable message processing:
 # Required
 AZURE_SERVICE_BUS_CONNECTION_STRING=Endpoint=sb://your-namespace.servicebus.windows.net/;SharedAccessKeyName=your-policy;SharedAccessKey=your-key
 
+# System User Configuration (Required for production)
+SYSTEM_USER_ID=550e8400-e29b-41d4-a716-446655440000
+SYSTEM_TENANT_ID=6ba7b810-9dad-11d1-80b4-00c04fd430c8
+
 # Optional (with defaults)
 AZURE_SERVICE_BUS_TOPIC_NAME=eventlog.createLogRequest
 AZURE_SERVICE_BUS_SUBSCRIPTION_NAME=event-log-svc
@@ -255,6 +262,8 @@ AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS=5
 AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS=30000
 AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES=true
 ```
+
+**System User Configuration**: The `SYSTEM_USER_ID` and `SYSTEM_TENANT_ID` environment variables define the system identity used for message processing operations. These UUIDs must correspond to a valid user and tenant in your authorization system. The system user should have appropriate permissions to create event logs across all tenants that will be sending messages.
 
 ### Topic: `eventlog.createLogRequest`
 

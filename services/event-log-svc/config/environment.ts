@@ -45,3 +45,26 @@ export function getDatabaseConfig(): DatabaseEnvironmentConfig {
     maxConnections: parseInt(process.env.DB_POOL_MAX ?? '10'),
   };
 }
+
+export interface SystemUserConfig {
+  userId: string;
+  tenantId: string;
+}
+
+export function getSystemUserConfig(): SystemUserConfig {
+  const userId = process.env.SYSTEM_USER_ID;
+  const tenantId = process.env.SYSTEM_TENANT_ID;
+
+  if (userId == null || userId.length === 0) {
+    throw new Error('SYSTEM_USER_ID environment variable is required');
+  }
+
+  if (tenantId == null || tenantId.length === 0) {
+    throw new Error('SYSTEM_TENANT_ID environment variable is required');
+  }
+
+  return {
+    userId,
+    tenantId,
+  };
+}

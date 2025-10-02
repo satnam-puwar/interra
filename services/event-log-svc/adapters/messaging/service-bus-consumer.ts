@@ -7,6 +7,7 @@ import {
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { BaseLogger } from 'pino';
+import type { SystemUserConfig } from '../../config/environment';
 import type { IEventLogProcessingRepository } from '../../domain/repositories/event-log-processing.repo';
 import type { CreateLogMessageHandler } from './handlers/create-log.handler';
 import type { CreateLogMessage } from './schemas/create-log-message.schema';
@@ -35,6 +36,7 @@ export class ServiceBusConsumer {
     private readonly config: ServiceBusConsumerConfig,
     private readonly messageHandler: CreateLogMessageHandler,
     private readonly processingRepository: IEventLogProcessingRepository,
+    private readonly systemUserConfig: SystemUserConfig,
     private readonly logger: BaseLogger,
   ) {}
 
@@ -214,9 +216,8 @@ export class ServiceBusConsumer {
       const tenantId = new UUID(messageBody.tenant_id);
       const systemPrincipal: Principal = {
         authenticated: true,
-        // TODO - create a user identity for system operations and pull from config
-        userId: new UUID(),
-        tenantId: tenantId,
+        userId: new UUID(this.systemUserConfig.userId),
+        tenantId: new UUID(this.systemUserConfig.tenantId),
       };
 
       // Check for duplicate message
