@@ -1,3 +1,5 @@
+import { ConfigurationError } from '@intterra/errors';
+
 export interface ServiceBusEnvironmentConfig {
   connectionString?: string;
   topicName: string;
@@ -52,15 +54,15 @@ export interface SystemUserConfig {
 }
 
 export function getSystemUserConfig(): SystemUserConfig {
-  const userId = process.env.SYSTEM_USER_ID;
-  const tenantId = process.env.SYSTEM_TENANT_ID;
+  const userId = process.env.SYSTEM_USER_ID?.trim();
+  const tenantId = process.env.SYSTEM_TENANT_ID?.trim();
 
   if (userId == null || userId.length === 0) {
-    throw new Error('SYSTEM_USER_ID environment variable is required');
+    throw new ConfigurationError('SYSTEM_USER_ID environment variable is required');
   }
 
   if (tenantId == null || tenantId.length === 0) {
-    throw new Error('SYSTEM_TENANT_ID environment variable is required');
+    throw new ConfigurationError('SYSTEM_TENANT_ID environment variable is required');
   }
 
   return {

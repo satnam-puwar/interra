@@ -67,7 +67,7 @@ export interface EventLogServiceDIContainer {
 
 // Create and configure the DI container
 export async function createEventLogServiceContainer(
-  logger?: BaseLogger,
+  logger: BaseLogger,
 ): Promise<EventLogServiceDIContainer> {
   // Database setup
   const dbConfig = getDatabaseConfig();
@@ -90,9 +90,9 @@ export async function createEventLogServiceContainer(
   // Test database connection
   try {
     await db.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
-    console.log('✅ Database connection successful');
+    logger.info('✅ Database connection successful');
   } catch (error) {
-    console.error('❌ Database connection failed:', error);
+    logger.error('❌ Database connection failed:', error);
     throw error;
   }
 
@@ -100,7 +100,7 @@ export async function createEventLogServiceContainer(
   const ignoreAuthorization = (process.env.AUTHZ_IGNORE_AUTHORIZATION ?? 'true') === 'true';
   let authorizationService: IAuthorizationService;
   if (ignoreAuthorization) {
-    console.warn('[authz] CASBIN authorization is DISABLED (AUTHZ_IGNORE_AUTHORIZATION=true)');
+    logger.warn('[authz] CASBIN authorization is DISABLED (AUTHZ_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
   } else {
     // Initialize the authentication service and user service.
@@ -113,7 +113,7 @@ export async function createEventLogServiceContainer(
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);
       } catch (err) {
-        console.warn('[authz] Redis watcher init failed; continuing without it.', err);
+        logger.warn('[authz] Redis watcher init failed; continuing without it.', err);
       }
     }
     authorizationService = await buildCasbinAuthorizationService(enforcer);
@@ -146,7 +146,7 @@ export async function createEventLogServiceContainer(
   let serviceBusConsumer: ServiceBusConsumer | undefined;
   const serviceBusConfig = getServiceBusConfig();
 
-  if (serviceBusConfig && logger) {
+  if (serviceBusConfig) {
     try {
       const config: ServiceBusConsumerConfig = {
         connectionString: serviceBusConfig.connectionString!,
@@ -171,13 +171,14 @@ export async function createEventLogServiceContainer(
         logger,
       );
 
-      console.log('✅ ServiceBusConsumer configured');
+      logger.info('✅ ServiceBusConsumer configured');
     } catch (error) {
-      console.warn('⚠️ Failed to configure ServiceBusConsumer:', error);
+      logger.warn('⚠️ Failed to configure ServiceBusConsumer:', error);
+      throw error;
     }
   } else {
-    if (!serviceBusConfig) {
-      console.warn(
+    if (serviceBusConfig === undefined || serviceBusConfig === null) {
+      logger.warn(
         '⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided',
       );
     }

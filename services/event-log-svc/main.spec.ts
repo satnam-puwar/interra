@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createEventLogServiceContainer } from './di';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { ConfigurationError } from '@intterra/errors';
 
 // Mock Azure Service Bus
 vi.mock('@azure/service-bus', () => ({
@@ -60,6 +62,8 @@ describe('Event Log Service Integration', () => {
     );
     vi.stubEnv('AZURE_SERVICE_BUS_TOPIC_NAME', 'test-topic');
     vi.stubEnv('AZURE_SERVICE_BUS_SUBSCRIPTION_NAME', 'test-sub');
+    vi.stubEnv('SYSTEM_USER_ID', new UUID().attributes.value);
+    vi.stubEnv('SYSTEM_TENANT_ID', new UUID().attributes.value);
 
     const mockLogger = {
       info: vi.fn(),
@@ -80,7 +84,8 @@ describe('Event Log Service Integration', () => {
     vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', 'invalid-connection-string');
     vi.stubEnv('AZURE_SERVICE_BUS_TOPIC_NAME', 'test-topic');
     vi.stubEnv('AZURE_SERVICE_BUS_SUBSCRIPTION_NAME', 'test-sub');
-
+    vi.stubEnv('SYSTEM_USER_ID', new UUID().attributes.value);
+    vi.stubEnv('SYSTEM_TENANT_ID', new UUID().attributes.value);
     const mockLogger = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -93,5 +98,43 @@ describe('Event Log Service Integration', () => {
     expect(container).toBeDefined();
     expect(container.serviceBusConsumer).toBeDefined();
     expect(container.serviceBusConsumer!.started).toBe(false);
+  });
+
+  it('should handle ServiceBusConsumer throw ConfigurationError when SYSTEM_USER_ID is missing', async () => {
+    vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', 'invalid-connection-string');
+    vi.stubEnv('AZURE_SERVICE_BUS_TOPIC_NAME', 'test-topic');
+    vi.stubEnv('AZURE_SERVICE_BUS_SUBSCRIPTION_NAME', 'test-sub');
+    vi.stubEnv('SYSTEM_USER_ID', '');
+    vi.stubEnv('SYSTEM_TENANT_ID', new UUID().attributes.value);
+
+    const mockLogger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    } as any;
+
+    // throw errors when the SYSTEM_USER_ID is missing
+    await expect(createEventLogServiceContainer(mockLogger)).rejects.toThrowError(
+      ConfigurationError,
+    );
+  });
+
+  it('should handle ServiceBusConsumer throw ConfigurationError when SYSTEM_USER_ID is missing', async () => {
+    vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', 'invalid-connection-string');
+    vi.stubEnv('AZURE_SERVICE_BUS_TOPIC_NAME', 'test-topic');
+    vi.stubEnv('AZURE_SERVICE_BUS_SUBSCRIPTION_NAME', 'test-sub');
+    vi.stubEnv('SYSTEM_USER_ID', new UUID().attributes.value);
+    vi.stubEnv('SYSTEM_TENANT_ID', '');
+
+    const mockLogger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    } as any;
+
+    // throw errors when the SYSTEM_TENANT_ID is missing
+    await expect(createEventLogServiceContainer(mockLogger)).rejects.toThrowError(
+      ConfigurationError,
+    );
   });
 });
