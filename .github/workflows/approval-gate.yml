@@ -1,0 +1,208 @@
+name: PR Approval Gate
+
+on:
+    pull_request_target:
+        types:
+            [opened, reopened, synchronize, review_requested, ready_for_review]
+    pull_request_review:
+        types: [submitted, edited, dismissed]
+
+permissions:
+    contents: read
+    pull-requests: write # request reviewers
+    issues: write # assign / reassign
+    statuses: write # commit statuses
+
+env:
+    PARTNER_TEAM_SLUG: ${{ vars.PARTNER_TEAM_SLUG }}
+    INTERNAL_TEAM_SLUG: ${{ vars.INTERNAL_TEAM_SLUG }}
+    PTL_ASSIGNEE_FALLBACK: ${{ vars.PTL_ASSIGNEE_FALLBACK }}
+    IL_ASSIGNEE_FALLBACK: ${{ vars.IL_ASSIGNEE_FALLBACK }}
+
+jobs:
+    gate:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Evaluate approvals, manage assignments (PTL→IL), and set gate
+              uses: actions/github-script@v7
+              with:
+                  script: |
+                      const owner = context.repo.owner;
+                      const repo = context.repo.repo;
+                      const pr = context.payload.pull_request || (context.payload.review && context.payload.pull_request);
+                      if (!pr) {
+                        core.info("No PR found in context; exiting.");
+                        return;
+                      }
+                      const prNumber = pr.number;
+
+                      const PTL_SLUG = process.env.PARTNER_TEAM_SLUG;
+                      const IL_SLUG  = process.env.INTERNAL_TEAM_SLUG;
+                      if (!PTL_SLUG || !IL_SLUG) {
+                        core.setFailed("Missing Variables: PARTNER_TEAM_SLUG or INTERNAL_TEAM_SLUG.");
+                        return;
+                      }
+
+                      // ---------- Helpers ----------
+                      async function listAllReviews() {
+                        return await github.paginate(github.rest.pulls.listReviews, {
+                          owner, repo, pull_number: prNumber
+                        });
+                      }
+
+                      async function getTeam(slug) {
+                        const teams = await github.paginate(github.rest.teams.list, { org: owner, per_page: 100 });
+                        return teams.find(t => t.slug === slug);
+                      }
+
+                      async function memberSet(slug) {
+                        const members = await github.paginate(github.rest.teams.listMembersInOrg, {
+                          org: owner, team_slug: slug, per_page: 100
+                        });
+                        return new Set(members.map(m => m.login.toLowerCase()));
+                      }
+
+                      async function requestedReviewers() {
+                        const { data } = await github.rest.pulls.listRequestedReviewers({ owner, repo, pull_number: prNumber });
+                        return {
+                          users: (data.users || []).map(u => u.login.toLowerCase()),
+                          teams: (data.teams || []).map(t => t.slug)
+                        };
+                      }
+
+                      function latestStateByUser(reviews) {
+                        const m = new Map();
+                        for (const r of reviews) {
+                          m.set(r.user.login.toLowerCase(), r.state); // APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED
+                        }
+                        return m;
+                      }
+
+                      async function addAssigneeIfNeeded(login) {
+                        if (!login) return false;
+                        const already = (pr.assignees || []).map(a => a.login.toLowerCase());
+                        if (already.includes(login.toLowerCase())) {
+                          core.info(`Assignee already ${login}; skipping.`);
+                          return true;
+                        }
+                        try {
+                          await github.rest.issues.addAssignees({ owner, repo, issue_number: prNumber, assignees: [login] });
+                          core.info(`Assigned PR #${prNumber} to ${login}`);
+                          return true;
+                        } catch (e) {
+                          core.info(`Assign failed for ${login}: ${e.message}`);
+                          return false;
+                        }
+                      }
+
+                      async function replaceAssignee(newLogin) {
+                        if (!newLogin) return false;
+                        try {
+                          const currentAssignees = (pr.assignees || []).map(a => a.login);
+                          if (currentAssignees.length) {
+                            await github.rest.issues.removeAssignees({
+                              owner, repo, issue_number: prNumber, assignees: currentAssignees
+                            });
+                          }
+                          await github.rest.issues.addAssignees({ owner, repo, issue_number: prNumber, assignees: [newLogin] });
+                          core.info(`Reassigned PR #${prNumber} to ${newLogin}`);
+                          return true;
+                        } catch (e) {
+                          core.info(`Reassign failed: ${e.message}`);
+                          return false;
+                        }
+                      }
+                      // -----------------------------
+
+                      // Load teams & members
+                      const ptlTeam = await getTeam(PTL_SLUG);
+                      const ilTeam  = await getTeam(IL_SLUG);
+                      if (!ptlTeam || !ilTeam) {
+                        core.setFailed(`Team not found. PTL=${PTL_SLUG} IL=${IL_SLUG}`);
+                        return;
+                      }
+                      const ptlMembers = await memberSet(PTL_SLUG);
+                      const ilMembers  = await memberSet(IL_SLUG);
+
+                      // Reviews & states
+                      const reviews = await listAllReviews();
+                      const latestByUser = latestStateByUser(reviews);
+
+                      // Compute approvals
+                      let ptlApproved = false;
+                      let ilApproved  = false;
+                      for (const [login, state] of latestByUser.entries()) {
+                        if (state !== "APPROVED") continue;
+                        if (ptlMembers.has(login)) ptlApproved = true;
+                        if (ilMembers.has(login))  ilApproved  = true;
+                      }
+
+                      // ---- Stage 1: Ensure early PTL ownership (assignee) ----
+                      async function pickPTLAssignee() {
+                        const rr = await requestedReviewers();
+                        const ptlIndividuals = rr.users.filter(u => ptlMembers.has(u));
+                        if (ptlIndividuals.length === 1) return ptlIndividuals[0];
+                        // else most-recent PTL reviewer (any state)
+                        for (let i = reviews.length - 1; i >= 0; i--) {
+                          const login = reviews[i].user.login.toLowerCase();
+                          if (ptlMembers.has(login)) return login;
+                        }
+                        // fallback variable
+                        return (process.env.PTL_ASSIGNEE_FALLBACK || "").toLowerCase() || null;
+                      }
+
+                      // ---- Stage 2: Handoff to IL once PTL approves ----
+                      async function pickILAssignee() {
+                        // If exactly one IL individual is already requested, prefer that person
+                        const rr = await requestedReviewers();
+                        const ilIndividuals = rr.users.filter(u => ilMembers.has(u));
+                        if (ilIndividuals.length === 1) return ilIndividuals[0];
+
+                        // Else most recent IL reviewer (any state)
+                        for (let i = reviews.length - 1; i >= 0; i--) {
+                          const login = reviews[i].user.login.toLowerCase();
+                          if (ilMembers.has(login)) return login;
+                        }
+
+                        // Else fallback variable
+                        return (process.env.IL_ASSIGNEE_FALLBACK || "").toLowerCase() || null;
+                      }
+
+                      // Initial ownership (PTL) — idempotent; safe to run every event
+                      if (!ptlApproved) {
+                        const ptl = await pickPTLAssignee();
+                        if (ptl) await addAssigneeIfNeeded(ptl);
+                      }
+
+                      // If PTL approved but IL not yet → request IL review and reassign to IL
+                      if (ptlApproved && !ilApproved) {
+                        try {
+                          await github.rest.pulls.requestReviewers({
+                            owner, repo, pull_number: prNumber, team_reviewers: [IL_SLUG]
+                          });
+                          core.info("Requested review from Internal Leads team.");
+                        } catch (e) {
+                          core.info("Request IL reviewers skipped/failed (maybe already requested): " + e.message);
+                        }
+                        const il = await pickILAssignee();
+                        if (il) await replaceAssignee(il);
+                      }
+
+                      // Gate status
+                      const prData = (await github.rest.pulls.get({ owner, repo, pull_number: prNumber })).data;
+                      const sha = prData.head.sha;
+
+                      const state = (ptlApproved && ilApproved) ? "success" : "pending";
+                      const description = (state === "success")
+                        ? "PTL and Internal Lead approvals present."
+                        : (!ptlApproved && !ilApproved)
+                          ? "Waiting for Partner Tech Lead and Internal Lead approvals."
+                          : (!ptlApproved)
+                            ? "Waiting for Partner Tech Lead approval."
+                            : "Waiting for Internal Lead approval.";
+
+                      await github.rest.repos.createCommitStatus({
+                        owner, repo, sha, state, context: "approval-gate", description
+                      });
+
+                      core.info(`approval-gate: ${state} — ${description}`);
