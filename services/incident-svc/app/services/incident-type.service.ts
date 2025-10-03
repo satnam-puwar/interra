@@ -29,7 +29,7 @@ export class IncidentTypeService implements IIncidentTypeService {
       incidentTypes: incidentTypes.map(incidentType => ({
         id: incidentType.id.attributes.value,
         value: incidentType.attributes.value,
-        description: incidentType.attributes.description,
+        description: incidentType.attributes.description ?? null,
       })),
     };
   }
