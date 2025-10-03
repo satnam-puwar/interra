@@ -1,15 +1,21 @@
 // application/services/user-service.ts
 
 import { User } from '@domain/entities/user';
-import type { IStaffService } from '@domain/interfaces/staff-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import type { CreateStaffPayload } from '@domain/interfaces/staff-service';
+import type {
+  CreateStaffPayload,
+  CreateTenantStaffPayload,
+  IStaffService,
+} from '@domain/interfaces/staff-service';
+import type { IOauth2Repository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
+import { StaffTenant } from '@domain/entities/staff-tenant';
 import type { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 
 export class StaffService implements IStaffService {
@@ -137,28 +143,33 @@ export class StaffService implements IStaffService {
     }
   }
 
-  async assignTenants(userId: string, tenantIds: string[], actorId: string): Promise<void> {
-    // Basic validation
-    if (tenantIds.length === 0) return;
+  async assignTenantsToStaff(payload: CreateTenantStaffPayload): Promise<StaffTenant[]> {
+    if (payload.tenantIds.length === 0) return [];
 
     // Ensure user exists
-    const user = await this.userRepo.getById(new UUID(userId));
+    const user = await this.userRepo.getById(new UUID(payload.userId));
     if (!user) {
-      throw new NotFoundError(`User ${userId} not found`);
+      throw new NotFoundError(`User not found`);
     }
-
-    // Filter out the primary tenantId (already on user record) if included to avoid duplication
-    const filteredTenantIds = tenantIds.filter(
-      t => t !== user.attributes.tenantId.attributes.value,
-    );
-    if (filteredTenantIds.length === 0) return;
-
-    const uniqueIds = Array.from(new Set(filteredTenantIds));
-
-    await this.staffTenantRepo.assignTenants(
-      new UUID(userId),
-      uniqueIds.map(id => new UUID(id)),
-      new UUID(actorId),
-    );
+    // Create StaffTenant domain entities for each tenant and persist
+    const created: StaffTenant[] = [];
+    for (const tenantId of payload.tenantIds) {
+      const staffTenant = new StaffTenant(
+        {
+          userId: new UUID(payload.userId),
+          tenantId: new UUID(tenantId),
+          isActive: true,
+        },
+        {
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: new UUID(payload.actorId),
+          updatedBy: new UUID(payload.actorId),
+        },
+      );
+      const saved = await this.staffTenantRepo.save(staffTenant);
+      created.push(saved);
+    }
+    return created;
   }
 }

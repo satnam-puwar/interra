@@ -2,6 +2,7 @@ import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { StaffService } from './staff';
 import { User, Role, Group } from '@domain/entities';
+import type { StaffTenant } from '@domain/entities/staff-tenant';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
@@ -87,6 +88,7 @@ describe('StaffService', () => {
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let tenantRepo: MockedObject<ITenantRepository>;
   let service: StaffService;
+  let staffTenantRepo: { save: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     userRepo = mockUserRepo();
@@ -94,7 +96,14 @@ describe('StaffService', () => {
     groupRepo = mockGroupRepo();
     externalAuthRepo = mockExternalAuthRepo();
     tenantRepo = mockTenantRepo();
-    service = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepo, tenantRepo);
+    service = new StaffService(
+      userRepo,
+      roleRepo,
+      groupRepo,
+      externalAuthRepo,
+      tenantRepo,
+      staffTenantRepo,
+    );
   });
 
   describe('createStaff', () => {
@@ -259,6 +268,56 @@ describe('StaffService', () => {
       externalAuthRepo.createAuthExternalStaff.mockRejectedValue(new Error('External auth failed'));
 
       await expect(service.createStaff(basePayload)).rejects.toThrow('External auth failed');
+    });
+  });
+
+  describe('assignTenantsToStaff', () => {
+    const baseUserId = new UUID().attributes.value;
+    const actorId = new UUID().attributes.value;
+
+    it('returns empty array when tenantIds empty', async () => {
+      const result = await service.assignTenantsToStaff({
+        userId: baseUserId,
+        tenantIds: [],
+        actorId,
+      });
+      expect(result).toEqual([]);
+      expect(userRepo.getById).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundError when user does not exist', async () => {
+      userRepo.getById.mockResolvedValue(null);
+      await expect(
+        service.assignTenantsToStaff({
+          userId: baseUserId,
+          tenantIds: [new UUID().attributes.value],
+          actorId,
+        }),
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it('creates staffTenant entries for each tenant', async () => {
+      // Mock existing user
+      const existingUser = {} as User;
+      userRepo.getById.mockResolvedValue(existingUser);
+      const tenantIds = [new UUID().attributes.value, new UUID().attributes.value];
+
+      // Simulate repo save returning provided StaffTenant entity (with id)
+      staffTenantRepo.save.mockImplementation((st: StaffTenant) => st);
+
+      const result = await service.assignTenantsToStaff({
+        userId: baseUserId,
+        tenantIds,
+        actorId,
+      });
+
+      expect(userRepo.getById).toHaveBeenCalled();
+      expect(staffTenantRepo.save).toHaveBeenCalledTimes(tenantIds.length);
+      expect(result).toHaveLength(tenantIds.length);
+      // Validate mapping of tenantIds in result
+      const returnedTenantIds = result.map(r => r.attributes.tenantId.attributes.value);
+      expect(returnedTenantIds).toEqual(tenantIds);
+      result.forEach(r => expect(r.attributes.userId.attributes.value).toBe(baseUserId));
     });
   });
 });

@@ -211,6 +211,7 @@ function buildFastifyWithUserService(
   };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
   // Add a mock notificationService to satisfy the DI container type
   const mockNotificationService = {
@@ -239,6 +240,7 @@ function buildFastifyWithUserService(
     userMfaService: mockUserMfa,
     notificationService: mockNotificationService,
     user2FaService: {} as any,
+    staffTenantRepo: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);

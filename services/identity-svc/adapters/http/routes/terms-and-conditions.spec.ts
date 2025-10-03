@@ -161,6 +161,7 @@ function buildFastifyWithTermsService(
 
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
 
   const mockInvitationService: MockedObject<IInvitationService> = {
@@ -209,6 +210,7 @@ function buildFastifyWithTermsService(
     passwordPolicy: {} as any,
     notificationService: mockNotificationService,
     user2FaService: {} as any,
+    staffTenantRepo: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

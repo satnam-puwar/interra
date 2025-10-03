@@ -3,6 +3,16 @@ import { describe, it, beforeEach, expect, vi } from 'vitest';
 import staffRoutes from './staff';
 import type { FastifyInstance } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
+
+// Partial mock to override getAuthenticatedUser only
+vi.mock('@intterra/http', async () => {
+  const actual = await vi.importActual('@intterra/http');
+  return {
+    ...actual,
+    getAuthenticatedUser: vi.fn(),
+  };
+});
 import type {
   IUserService,
   IOauth2Service,
@@ -55,6 +65,7 @@ function buildFastifyWithUserService(
   userService: MockedObject<IUserService>,
   entraUserService: { checkUserExists: ReturnType<typeof vi.fn> },
   userPayload: AppTokenPayload,
+  staffService: MockedObject<IStaffService>,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
   const mockExternalUserService: IOauth2Service = {
@@ -112,9 +123,10 @@ function buildFastifyWithUserService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
-  const mockStaffService: MockedObject<IStaffService> = {
-    createStaff: vi.fn(),
-  };
+  const mockStaffService = staffService;
+  const mockStaffTenantRepo = {
+    save: vi.fn(),
+  } as any;
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
     getMfaByUserId: vi.fn(),
@@ -138,15 +150,14 @@ function buildFastifyWithUserService(
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any,
+    staffTenantRepo: mockStaffTenantRepo,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', {
     getter: () => diContainer,
   });
-  fastify.decorateRequest('userPayload', {
-    getter: () => userPayload,
-  });
+  fastify.decorateRequest('userPayload', { getter: () => userPayload });
   fastify.register(staffRoutes);
   return fastify;
 }
@@ -173,9 +184,18 @@ describe('staff routes', () => {
     };
     staffService = {
       createStaff: vi.fn(),
-    };
+      assignTenantsToStaff: vi.fn(),
+    } as any;
     context.userPayload = createMockUserPayload();
-    fastify = buildFastifyWithUserService(userService, entraUserService, context.userPayload);
+    // set mocked getAuthenticatedUser return
+    const { getAuthenticatedUser } = await import('@intterra/http');
+    (getAuthenticatedUser as any).mockReturnValue(context.userPayload);
+    fastify = buildFastifyWithUserService(
+      userService,
+      entraUserService,
+      context.userPayload,
+      staffService,
+    );
 
     await fastify.ready();
   });
@@ -241,6 +261,87 @@ describe('staff routes', () => {
       expect(res.statusCode).toBe(404);
       const error = JSON.parse(res.body);
       expect(error.message).toMatch(/not found in Microsoft Entra ID/i);
+    });
+  });
+
+  describe('POST /:userId/tenant', () => {
+    it<CustomTestContext>('assigns tenants to staff (success)', async ({ userPayload }) => {
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      const userId = new UUID().attributes.value;
+      const tenantIds = [new UUID().attributes.value, new UUID().attributes.value];
+
+      // Mock service response
+      const now = new Date();
+      staffService.assignTenantsToStaff.mockResolvedValue(
+        tenantIds.map(tid => ({
+          id: { attributes: { value: new UUID().attributes.value } },
+          createdAt: now,
+          updatedAt: now,
+          createdBy: { attributes: { value: userPayload.userId.attributes.value } },
+          updatedBy: { attributes: { value: userPayload.userId.attributes.value } },
+          attributes: {
+            userId: { attributes: { value: userId } },
+            tenantId: { attributes: { value: tid } },
+            isActive: true,
+          },
+        })) as any,
+      );
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${userId}/tenant`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { tenantIds },
+      });
+      // debug output removed once stable
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(Array.isArray(body)).toBe(true);
+      expect(body).toHaveLength(tenantIds.length);
+      expect(staffService.assignTenantsToStaff).toHaveBeenCalledWith({
+        userId,
+        tenantIds,
+        actorId: userPayload.userId.attributes.value,
+      });
+      // Basic shape checks
+      expect(body[0]).toHaveProperty('id');
+      expect(body[0]).toHaveProperty('attributes');
+      expect(body[0].attributes).toMatchObject({ userId, isActive: true });
+    });
+
+    it<CustomTestContext>('returns 404 when user not found', async ({ userPayload }) => {
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      const userId = new UUID().attributes.value;
+      const tenantIds = [new UUID().attributes.value];
+      staffService.assignTenantsToStaff.mockRejectedValue(new NotFoundError('User not found'));
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${userId}/tenant`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { tenantIds },
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ message: expect.stringMatching(/user not found/i) });
+    });
+
+    it<CustomTestContext>('validates body - empty tenantIds array', async ({ userPayload }) => {
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      const userId = new UUID().attributes.value;
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${userId}/tenant`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { tenantIds: [] },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body).toHaveProperty('message');
+      // generic validation error OK; schema library may not list specific field
+      expect(body.message).toMatch(/validation/i);
     });
   });
 });
