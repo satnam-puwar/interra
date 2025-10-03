@@ -140,8 +140,10 @@ describe('PermissionRepository', () => {
     const result = await repo.getPermissionsByRoleId(roleId);
     expect(result).toHaveLength(2);
     expect(result[0].id).toBeInstanceOf(UUID);
+    expect(result[0].id.attributes.value).toBe(permission1Id.attributes.value);
     expect(result[0].name).toBe('Permission 1');
-    expect(result[1].id).toBe(permission2Id.attributes.value);
+    expect(result[1].id).toBeInstanceOf(UUID);
+    expect(result[1].id.attributes.value).toBe(permission2Id.attributes.value);
     expect(result[1].name).toBe('Permission 2');
   });
 
