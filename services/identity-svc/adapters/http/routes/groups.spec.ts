@@ -113,6 +113,7 @@ describe('group routes', () => {
       passwordPolicy: {} as any,
       invitationService: {} as any,
       notificationService: {} as any, // Added mock notificationService
+      staffTenantRepo: {} as any,
     };
 
     // Mock getAuthenticatedUser function

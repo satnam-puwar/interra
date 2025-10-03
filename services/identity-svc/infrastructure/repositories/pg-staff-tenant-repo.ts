@@ -1,63 +1,71 @@
-import type { Kysely } from 'kysely';
-import type { IdentityDatabase } from '../database/database';
+import { sql, type Kysely } from 'kysely';
+import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { StaffTenant } from '@domain/entities/staff-tenant';
+import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 
-export interface StaffTenantAssignment {
-  userId: UUID;
-  tenantId: UUID;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
+export class PgStaffTenantRepo implements IStaffTenantRepository {
+  private readonly _client: Kysely<IdentityDatabase>;
+  constructor(client: Kysely<IdentityDatabase>) {
+    this._client = client;
+  }
 
-export class PgStaffTenantRepo {
-  constructor(private readonly db: Kysely<IdentityDatabase>) {}
-
-  async assignTenants(userId: UUID, tenantIds: UUID[], actor: UUID): Promise<void> {
-    if (tenantIds.length === 0) return;
-
-    const values = tenantIds.map(tid => ({
-      userId: userId.attributes.value,
-      tenantId: tid.attributes.value,
-      isActive: true,
-      createdBy: actor.attributes.value,
-      updatedBy: actor.attributes.value,
-    }));
-
-    await this.db
+  async save(staffTenant: StaffTenant): Promise<StaffTenant> {
+    const attrs = staffTenant.attributes;
+    const inserted = await this._client
       .insertInto('identity.staff_tenants')
-      .values(values)
-      .onConflict(oc =>
-        oc.columns(['userId', 'tenantId']).doUpdateSet({
-          isActive: true,
-          updatedAt: new Date(),
-          updatedBy: actor.attributes.value,
-        }),
-      )
-      .execute();
+      .values({
+        userId: attrs.userId.attributes.value,
+        tenantId: attrs.tenantId.attributes.value,
+        isActive: attrs.isActive,
+        createdBy: staffTenant.createdBy.attributes.value,
+        updatedBy: staffTenant.updatedBy.attributes.value,
+        createdAt: sql<Date>`NOW()`,
+        updatedAt: sql<Date>`NOW()`,
+      })
+      .onConflict(oc => oc.columns(['userId', 'tenantId']).doNothing())
+      .returningAll()
+      .executeTakeFirst();
+
+    if (!inserted) {
+      const existing = await this._client
+        .selectFrom('identity.staff_tenants')
+        .selectAll()
+        .where('userId', '=', attrs.userId.attributes.value)
+        .where('tenantId', '=', attrs.tenantId.attributes.value)
+        .executeTakeFirst();
+      if (!existing) throw new Error('Failed to save staff tenant');
+      return PgStaffTenantRepo.mapToStaffTenant(existing as StaffTenantRow);
+    }
+    return PgStaffTenantRepo.mapToStaffTenant(inserted as StaffTenantRow);
   }
 
-  async getTenantsForUser(userId: UUID): Promise<UUID[]> {
-    const rows = await this.db
-      .selectFrom('identity.staff_tenants')
-      .select(['tenantId'])
-      .where('userId', '=', userId.attributes.value)
-      .where('isActive', '=', true)
-      .execute();
-    return rows.map(r => new UUID(r.tenantId));
-  }
-
-  async removeTenants(userId: UUID, tenantIds: UUID[], actor: UUID): Promise<void> {
-    if (tenantIds.length === 0) return;
-    await this.db
-      .updateTable('identity.staff_tenants')
-      .set({ isActive: false, updatedAt: new Date(), updatedBy: actor.attributes.value })
-      .where('userId', '=', userId.attributes.value)
-      .where(
-        'tenantId',
-        'in',
-        tenantIds.map(t => t.attributes.value),
-      )
-      .execute();
+  private static mapToStaffTenant(row: StaffTenantRow): StaffTenant {
+    return new StaffTenant(
+      {
+        userId: new UUID(row.userId),
+        tenantId: new UUID(row.tenantId),
+        isActive: Boolean(row.isActive),
+      },
+      {
+        id: new UUID(row.id),
+        createdAt: new Date(row.createdAt),
+        updatedAt: new Date(row.updatedAt),
+        createdBy: new UUID(row.createdBy),
+        updatedBy: new UUID(row.updatedBy),
+      },
+    );
   }
 }
+
+// Row type for identity.staff_tenants
+type StaffTenantRow = {
+  id: string;
+  userId: string;
+  tenantId: string;
+  isActive: boolean;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  createdBy: string;
+  updatedBy: string;
+};

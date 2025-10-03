@@ -138,6 +138,7 @@ function buildFastifyWithModuleService(
   };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
   const diContainer: IdentityServiceDIContainer = {
     moduleService,
@@ -157,6 +158,7 @@ function buildFastifyWithModuleService(
     passwordPolicy: {} as any,
     invitationService: {} as any,
     notificationService: {} as any,
+    staffTenantRepo: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

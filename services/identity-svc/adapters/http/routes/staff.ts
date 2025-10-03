@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
-import { transformUserToDTO } from '@app/dtos';
+import { transformUserToDTO, transformTenantStaffToDTO } from '@app/dtos';
 import { NotFoundError } from '@intterra/errors';
 
 //=== SCHEMAS ===
@@ -60,6 +60,26 @@ const userSchema = Type.Object({
   groups: Type.Array(groupSchema),
 });
 
+export const assignTenantSchema = Type.Object({
+  tenantIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1 }),
+});
+
+export const assignTenantParamsSchema = Type.Object({
+  userId: Type.String({ format: 'uuid' }),
+});
+
+const staffTenantAttributes = Type.Object({
+  userId: Type.String({ format: 'uuid' }),
+  tenantId: Type.String({ format: 'uuid' }),
+  isActive: Type.Boolean(),
+});
+
+const baseStaffTenantSchema = createEntitySchema(staffTenantAttributes);
+
+export const staffTenantSchema = Type.Object({
+  ...baseStaffTenantSchema.properties,
+});
+
 //*****************************Routes start from here************ */
 const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { entraUserService, staffService } = fastify.diContainer;
@@ -107,23 +127,19 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // assign tenants route
-  const assignTenantsBodySchema = Type.Object({
-    tenantIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1 }),
-  });
-
+  // assign tenants to staff
   fastify.post<{
-    Params: { userId: string };
-    Body: { tenantIds: string[] };
-    Reply: { success: true };
+    Params: Static<typeof assignTenantParamsSchema>;
+    Body: Static<typeof assignTenantSchema>;
+    Reply: Static<typeof staffTenantSchema>[];
   }>(
     '/:userId/tenant',
     {
       schema: {
-        params: Type.Object({ userId: Type.String({ format: 'uuid' }) }),
-        body: assignTenantsBodySchema,
+        params: assignTenantParamsSchema,
+        body: assignTenantSchema,
         response: {
-          200: Type.Object({ success: Type.Literal(true) }),
+          200: Type.Array(staffTenantSchema),
           400: errorResponseSchemas[400],
           404: errorResponseSchemas[404],
         },
@@ -133,8 +149,12 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { userId } = req.params;
       const { tenantIds } = req.body;
       const actor = getAuthenticatedUser(req);
-      await staffService.assignTenants(userId, tenantIds, actor.userId.attributes.value);
-      return reply.status(200).send({ success: true });
+      const result = await staffService.assignTenantsToStaff({
+        userId,
+        tenantIds,
+        actorId: actor.userId.attributes.value,
+      });
+      return reply.status(200).send(result.map(transformTenantStaffToDTO));
     },
   );
 };

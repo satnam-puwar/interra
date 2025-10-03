@@ -1,6 +1,5 @@
-// domain/interfaces/user-service.ts
-
 import type { User } from '@domain/entities/user';
+import type { StaffTenant } from '@domain/entities';
 
 export type StaffStatus = 'active' | 'suspended' | 'disabled';
 export type SortStaffDirection = 'asc' | 'desc';
@@ -90,6 +89,11 @@ export interface CreateStaffPayload {
   roleIds?: string[];
   groupIds?: string[];
 }
+export interface CreateTenantStaffPayload {
+  userId: string;
+  tenantIds: string[];
+  actorId: string;
+}
 
 export type UpdateStaffPayload = Partial<
   Omit<CreateStaffPayload, 'authId' | 'email' | 'username' | 'tenantId'>
@@ -97,5 +101,5 @@ export type UpdateStaffPayload = Partial<
 
 export interface IStaffService {
   createStaff(payload: CreateStaffPayload): Promise<User>;
-  assignTenants(userId: string, tenantIds: string[], actorId: string): Promise<void>;
+  assignTenantsToStaff(payload: CreateTenantStaffPayload): Promise<StaffTenant[]>;
 }
