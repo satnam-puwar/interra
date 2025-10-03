@@ -971,6 +971,53 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       });
     },
   );
+
+  // Get one invitation by its ID
+  fastify.get<{
+    Params: { id: string };
+    Reply: Static<typeof invitationResponseSchema>;
+  }>(
+    '/invitations/:id',
+    {
+      schema: {
+        summary: 'Get a user invitation by ID',
+        description:
+          'Retrieve a specific user invitation using its unique ID. This endpoint returns detailed information about the invitation, including its purpose, target audience, expiration date, and associated roles and groups.',
+        tags: ['Users'],
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: Type.Object({}),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const { principal } = req;
+      const invitation = await invitationService.getInvitationById(new UUID(id), principal);
+      if (!invitation) {
+        throw new NotFoundError('Invitation not found');
+      }
+      return reply.status(200).send((invitation));
+    },
+  );
 };
 
 export default userRoutes;
