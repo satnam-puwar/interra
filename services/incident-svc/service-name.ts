@@ -1,1 +1,1 @@
-export const SERVICE_NAME = 'incident';
+export const SERVICE_NAME = 'incident-svc';
