@@ -119,32 +119,37 @@ export class StaffService implements IStaffService {
     // Ensure user exists
     const user = await this.userRepo.getById(new UUID(payload.userId));
     if (!user) {
-      throw new NotFoundError(`User not found`);
+      throw new NotFoundError(`User not found: ${payload.userId}`);
     }
-    // Create StaffTenant domain entities for each tenant and persist
-    const created: StaffTenant[] = [];
-    for (const tenantId of payload.tenantIds) {
-      // Ensure tenant exists before creating relationship
-      const tenant = await this.tenantRepo.getById(new UUID(tenantId));
-      if (!tenant) {
-        throw new NotFoundError(`Tenant not found: ${tenantId}`);
-      }
-      const staffTenant = new StaffTenant(
+    const uniqueTenantIds = [...new Set(payload.tenantIds)];
+
+    // Pre-validate all tenants in parallel
+    const tenantResults = await Promise.all(
+      uniqueTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
+    );
+
+    const missing: string[] = [];
+    tenantResults.forEach((tenant, idx) => {
+      if (!tenant) missing.push(uniqueTenantIds[idx]);
+    });
+
+    if (missing.length > 0) {
+      throw new NotFoundError(`Tenants not found: ${missing.join(', ')}`);
+    }
+
+    // Build StaffTenant entities
+    const staffTenants = uniqueTenantIds.map(tenantId =>
+      StaffTenant.create(
         {
           userId: new UUID(payload.userId),
           tenantId: new UUID(tenantId),
           isActive: true,
         },
-        {
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: new UUID(payload.actorId),
-          updatedBy: new UUID(payload.actorId),
-        },
-      );
-      const saved = await this.staffTenantRepo.save(staffTenant);
-      created.push(saved);
-    }
-    return created;
+        new UUID(payload.actorId),
+        new UUID(payload.actorId),
+      ),
+    );
+
+    return Promise.all(staffTenants.map(async st => this.staffTenantRepo.save(st)));
   }
 }

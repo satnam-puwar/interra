@@ -258,12 +258,15 @@ describe('StaffService', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
-    it('creates staffTenant entries for each tenant', async () => {
+    it('creates staffTenant entries for each unique tenant (deduplicates duplicates)', async () => {
       // Mock existing user
       const existingUser = {} as User;
       userRepo.getById.mockResolvedValue(existingUser);
-      const tenantIds = [new UUID().attributes.value, new UUID().attributes.value];
-      // mock all tenants exist
+      const t1 = new UUID().attributes.value;
+      const t2 = new UUID().attributes.value;
+      // include duplicate ids intentionally
+      const tenantIds = [t1, t2, t1, t2];
+      // mock all tenants exist (called only for unique ones)
       tenantRepo.getById.mockResolvedValue({} as any);
 
       // Simulate repo save returning provided StaffTenant entity (with id)
@@ -280,15 +283,15 @@ describe('StaffService', () => {
       });
 
       expect(userRepo.getById).toHaveBeenCalled();
-      expect(staffTenantRepo.save).toHaveBeenCalledTimes(tenantIds.length);
-      expect(result).toHaveLength(tenantIds.length);
-      // Validate mapping of tenantIds in result
-      const returnedTenantIds = result.map(r => r.attributes.tenantId.attributes.value);
-      expect(returnedTenantIds).toEqual(tenantIds);
+      // should save only for unique tenants
+      expect(staffTenantRepo.save).toHaveBeenCalledTimes(2);
+      expect(result).toHaveLength(2);
+      const returnedTenantIds = result.map(r => r.attributes.tenantId.attributes.value).sort();
+      expect(returnedTenantIds).toEqual([t1, t2].sort());
       result.forEach(r => expect(r.attributes.userId.attributes.value).toBe(baseUserId));
     });
 
-    it('throws NotFoundError if a tenant does not exist', async () => {
+    it('throws NotFoundError if a single tenant does not exist', async () => {
       const existingUser = {} as User;
       userRepo.getById.mockResolvedValue(existingUser);
       const missingTenantId = new UUID().attributes.value;
@@ -302,6 +305,25 @@ describe('StaffService', () => {
         }),
       ).rejects.toThrow(NotFoundError);
       expect(tenantRepo.getById).toHaveBeenCalled();
+      expect(staffTenantRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundError listing all missing tenants when multiple not found', async () => {
+      const existingUser = {} as User;
+      userRepo.getById.mockResolvedValue(existingUser);
+      const missing1 = new UUID().attributes.value;
+      const missing2 = new UUID().attributes.value;
+      // first call -> null, second call -> null
+      tenantRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+
+      await expect(
+        service.assignTenantsToStaff({
+          userId: baseUserId,
+          tenantIds: [missing1, missing2],
+          actorId,
+        }),
+      ).rejects.toThrow(new RegExp(`${missing1}.*${missing2}|${missing2}.*${missing1}`));
+      expect(tenantRepo.getById).toHaveBeenCalledTimes(2);
       expect(staffTenantRepo.save).not.toHaveBeenCalled();
     });
   });
