@@ -116,7 +116,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   );
 
   // === de-activate 2FA  ===
-  fastify.delete(
+  fastify.post(
     '/deactivate',
     {
       schema: {

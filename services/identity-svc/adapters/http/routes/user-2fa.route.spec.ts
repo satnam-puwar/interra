@@ -159,7 +159,7 @@ describe('user2Fa routes', () => {
         code: '123456',
       };
       const res = await fastify.inject({
-        method: 'DELETE',
+        method: 'POST',
         url: '/user/deactivate',
         payload,
       });
