@@ -88,7 +88,7 @@ describe('user2Fa routes', () => {
     };
 
     fastify = buildFastifyTestServer();
-    fastify.decorate('diContainer', di);
+    fastify.decorate('diContainer', { getter: () => di });
     fastify.register(user2FaRoutes, { prefix: '/user' });
     fastify.addHook('preHandler', async (request, _) => {
       request.userPayload = mockUserPayload;

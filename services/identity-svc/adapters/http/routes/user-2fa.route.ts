@@ -28,7 +28,7 @@ const activate2faRequestSchema = Type.Object({
 const deactivate2faRequestSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
   userId: Type.String({ format: 'uuid' }),
-  method: Type.String(),
+  method: Type.Union([Type.Literal('email'), Type.Literal('sms'), Type.Literal('authenticator')]),
   code: Type.String(),
 });
 

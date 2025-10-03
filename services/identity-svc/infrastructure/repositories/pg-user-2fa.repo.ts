@@ -29,7 +29,10 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       }),
     });
 
-    if (response.status !== 200) return '';
+    if (response.status !== 200) {
+      const error = await response.text();
+      throw new Error(`Failed to send 2FA code: ${response.status} ${error}`);
+    }
     return 'Success';
   }
 
@@ -54,7 +57,9 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       },
       body: JSON.stringify(payload),
     });
-    if (response.status !== 200) throw new Error('Failed to activate 2FA');
+    if (response.status !== 200) {
+      throw new Error('Failed to activate 2FA');
+    }
     return response.json();
   }
 
@@ -74,7 +79,9 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     if (user.user.twoFactor.methods.length === 0) {
       throw new Error('2FA is not enabled for this user');
     }
-    const methodId = user.user.twoFactor.methods.find((m: { id: string }) => body.method in m)?.id;
+    const methodId = user.user.twoFactor.methods.find(
+      (m: { id: string; method: string }) => m.method === body.method,
+    )?.id;
 
     const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${body.userId}`, {
       method: 'DELETE',

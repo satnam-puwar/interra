@@ -40,16 +40,18 @@ describe('PgUser2FaRepo', () => {
       );
       expect(result).toBe('Success');
     });
-    it('returns empty string on non-200 response', async () => {
-      fetchMock.mockResolvedValueOnce({ status: 400 });
+    it('throws on non-200 response', async () => {
+      const textMock = vi.fn().mockResolvedValue('Bad Request');
+      fetchMock.mockResolvedValueOnce({ status: 400, text: textMock });
       const body: User2FaRequest = {
         tenantId: 'tenant-uuid' as `${string}-${string}-${string}-${string}-${string}`,
         userId: 'user-uuid' as `${string}-${string}-${string}-${string}-${string}`,
         method: 'email',
         email: 'user@example.com',
       };
-      const result = await repo.send2FaCode(body);
-      expect(result).toBe('');
+      await expect(repo.send2FaCode(body)).rejects.toThrow(
+        'Failed to send 2FA code: 400 Bad Request',
+      );
     });
   });
 
@@ -113,6 +115,9 @@ describe('PgUser2FaRepo', () => {
       };
       const result = await repo.deactivate2Fa(body);
       expect(result).toBe('2Fa deactivated successfully');
+      // Assert methodId is forwarded
+      const [, [, deactivateInit]] = fetchMock.mock.calls;
+      expect(JSON.parse(deactivateInit.body)).toEqual(expect.objectContaining({ methodId: 'mid' }));
     });
     it('throws if user not found', async () => {
       fetchMock.mockResolvedValueOnce({ ok: false });
