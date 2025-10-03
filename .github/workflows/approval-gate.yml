@@ -107,8 +107,8 @@ jobs:
                           await github.rest.issues.addAssignees({ owner, repo, issue_number: prNumber, assignees: [newLogin] });
                           core.info(`Reassigned PR #${prNumber} to ${newLogin}`);
                           return true;
-                        } catch (e) {
-                          core.info(`Reassign failed: ${e.message}`);
+                        } catch (e) { 
+                          core.warning(`Reassign failed for ${newLogin}: ${e.message}. PR may have no assignee.`);
                           return false;
                         }
                       }

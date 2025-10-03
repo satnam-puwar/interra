@@ -219,7 +219,11 @@ Set the following:
 Use CODEOWNERS to auto-request Partner Tech Leads on all PRs:  
 ```txt
 # .github/CODEOWNERS
-* @<org>/${{ vars.PARTNER_TEAM_SLUG }}
+# Everything defaults to partner-techleads
+*                                   @intterra-io/capital-numbers-tl-backend
+
+# Granular ownership:
+services/commercial/press-releases  @intterra-io/intterra-tech-leads
 ```
 
 ---
