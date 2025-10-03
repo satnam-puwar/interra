@@ -156,6 +156,7 @@ function buildFastifyWithModuleService(
     authorizationService: {} as any,
     passwordPolicy: {} as any,
     invitationService: {} as any,
+    notificationService: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);
