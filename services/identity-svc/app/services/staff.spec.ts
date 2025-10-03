@@ -2,6 +2,7 @@ import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { StaffService } from './staff';
 import { User, Role, Group } from '@domain/entities';
+import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 import type { StaffTenant } from '@domain/entities/staff-tenant';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
@@ -88,22 +89,15 @@ describe('StaffService', () => {
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let tenantRepo: MockedObject<ITenantRepository>;
   let service: StaffService;
-  let staffTenantRepo: { save: ReturnType<typeof vi.fn> };
+  let staffTenantRepo: MockedObject<IStaffTenantRepository>;
 
   beforeEach(() => {
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     groupRepo = mockGroupRepo();
     externalAuthRepo = mockExternalAuthRepo();
-    tenantRepo = mockTenantRepo();
-    service = new StaffService(
-      userRepo,
-      roleRepo,
-      groupRepo,
-      externalAuthRepo,
-      tenantRepo,
-      staffTenantRepo,
-    );
+    staffTenantRepo = { save: vi.fn() } as unknown as MockedObject<IStaffTenantRepository>;
+    service = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepo, staffTenantRepo);
   });
 
   describe('createStaff', () => {
@@ -303,7 +297,11 @@ describe('StaffService', () => {
       const tenantIds = [new UUID().attributes.value, new UUID().attributes.value];
 
       // Simulate repo save returning provided StaffTenant entity (with id)
-      staffTenantRepo.save.mockImplementation((st: StaffTenant) => st);
+      staffTenantRepo.save.mockImplementation(async (st: StaffTenant) => {
+        // mimic async db save
+        await Promise.resolve();
+        return st;
+      });
 
       const result = await service.assignTenantsToStaff({
         userId: baseUserId,

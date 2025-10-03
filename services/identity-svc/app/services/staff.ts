@@ -16,7 +16,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import { StaffTenant } from '@domain/entities/staff-tenant';
-import type { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
+import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 
 export class StaffService implements IStaffService {
   constructor(
@@ -24,8 +24,12 @@ export class StaffService implements IStaffService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+<<<<<<< HEAD
     private readonly tenantRepo: ITenantRepository,
     private readonly staffTenantRepo: PgStaffTenantRepo,
+=======
+    private readonly staffTenantRepo: IStaffTenantRepository,
+>>>>>>> f30fb083 (Coderabbit suggestion resolved)
   ) {}
 
   async createStaff(payload: CreateStaffPayload): Promise<User> {
