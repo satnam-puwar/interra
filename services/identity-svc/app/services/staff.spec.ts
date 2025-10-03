@@ -7,7 +7,7 @@ import type { StaffTenant } from '@domain/entities/staff-tenant';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IOauth2Repository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 
@@ -70,6 +70,7 @@ describe('StaffService', () => {
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let service: StaffService;
   let staffTenantRepo: MockedObject<IStaffTenantRepository>;
+  let tenantRepo: MockedObject<ITenantRepository>;
 
   beforeEach(() => {
     userRepo = mockUserRepo();
@@ -77,7 +78,15 @@ describe('StaffService', () => {
     groupRepo = mockGroupRepo();
     externalAuthRepo = mockExternalAuthRepo();
     staffTenantRepo = { save: vi.fn() } as unknown as MockedObject<IStaffTenantRepository>;
-    service = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepo, staffTenantRepo);
+    tenantRepo = { getById: vi.fn() } as unknown as MockedObject<ITenantRepository>;
+    service = new StaffService(
+      userRepo,
+      roleRepo,
+      groupRepo,
+      externalAuthRepo,
+      staffTenantRepo,
+      tenantRepo,
+    );
   });
 
   describe('createStaff', () => {
@@ -254,6 +263,8 @@ describe('StaffService', () => {
       const existingUser = {} as User;
       userRepo.getById.mockResolvedValue(existingUser);
       const tenantIds = [new UUID().attributes.value, new UUID().attributes.value];
+      // mock all tenants exist
+      tenantRepo.getById.mockResolvedValue({} as any);
 
       // Simulate repo save returning provided StaffTenant entity (with id)
       staffTenantRepo.save.mockImplementation(async (st: StaffTenant) => {
@@ -275,6 +286,23 @@ describe('StaffService', () => {
       const returnedTenantIds = result.map(r => r.attributes.tenantId.attributes.value);
       expect(returnedTenantIds).toEqual(tenantIds);
       result.forEach(r => expect(r.attributes.userId.attributes.value).toBe(baseUserId));
+    });
+
+    it('throws NotFoundError if a tenant does not exist', async () => {
+      const existingUser = {} as User;
+      userRepo.getById.mockResolvedValue(existingUser);
+      const missingTenantId = new UUID().attributes.value;
+      tenantRepo.getById.mockResolvedValueOnce(null); // first tenant missing
+
+      await expect(
+        service.assignTenantsToStaff({
+          userId: baseUserId,
+          tenantIds: [missingTenantId],
+          actorId,
+        }),
+      ).rejects.toThrow(NotFoundError);
+      expect(tenantRepo.getById).toHaveBeenCalled();
+      expect(staffTenantRepo.save).not.toHaveBeenCalled();
     });
   });
 });

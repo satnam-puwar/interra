@@ -9,7 +9,7 @@ import type {
   CreateTenantStaffPayload,
   IStaffService,
 } from '@domain/interfaces/staff-service';
-import type { IOauth2Repository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
@@ -23,6 +23,7 @@ export class StaffService implements IStaffService {
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
     private readonly staffTenantRepo: IStaffTenantRepository,
+    private readonly tenantRepo: ITenantRepository,
   ) {}
 
   async createStaff(payload: CreateStaffPayload): Promise<User> {
@@ -123,6 +124,11 @@ export class StaffService implements IStaffService {
     // Create StaffTenant domain entities for each tenant and persist
     const created: StaffTenant[] = [];
     for (const tenantId of payload.tenantIds) {
+      // Ensure tenant exists before creating relationship
+      const tenant = await this.tenantRepo.getById(new UUID(tenantId));
+      if (!tenant) {
+        throw new NotFoundError(`Tenant not found: ${tenantId}`);
+      }
       const staffTenant = new StaffTenant(
         {
           userId: new UUID(payload.userId),
