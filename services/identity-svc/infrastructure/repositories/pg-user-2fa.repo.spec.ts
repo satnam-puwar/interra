@@ -97,6 +97,23 @@ describe('PgUser2FaRepo', () => {
   });
 
   describe('deactivate2Fa', () => {
+    it('throws if requested method is not enabled for user', async () => {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          user: { twoFactor: { methods: [{ id: 'mid', method: 'sms' }] } },
+        }),
+      });
+      const body: UserDeactivate2FaRequest = {
+        tenantId: 'tenant-uuid' as `${string}-${string}-${string}-${string}-${string}`,
+        userId: 'user-uuid' as `${string}-${string}-${string}-${string}-${string}`,
+        method: 'email',
+        code: '123456',
+      };
+      await expect(repo.deactivate2Fa(body)).rejects.toThrow(
+        'Requested 2FA method "email" is not enabled for this user',
+      );
+    });
     it('returns success if all steps pass', async () => {
       // Mock userData fetch
       fetchMock

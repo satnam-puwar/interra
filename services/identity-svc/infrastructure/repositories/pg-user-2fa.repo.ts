@@ -83,6 +83,10 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       (m: { id: string; method: string }) => m.method === body.method,
     )?.id;
 
+    if (methodId === undefined || methodId === null) {
+      throw new Error(`Requested 2FA method "${body.method}" is not enabled for this user`);
+    }
+
     const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${body.userId}`, {
       method: 'DELETE',
       headers: {
