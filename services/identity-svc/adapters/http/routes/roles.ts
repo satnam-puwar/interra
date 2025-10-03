@@ -18,7 +18,7 @@ const roleAttributes = Type.Object({
 const roleSchema = createEntitySchema(roleAttributes);
 
 const permissionAttributesSchema = Type.Object({
-  id: Type.String(),
+  id: Type.String({ format: 'uuid' }),
   name: Type.String(),
   description: Type.Union([Type.String(), Type.Null()]),
   isActive: Type.Boolean(),

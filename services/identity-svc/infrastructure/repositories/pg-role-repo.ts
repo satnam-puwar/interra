@@ -147,9 +147,13 @@ export class PgRoleRepo implements IRoleRepository {
   }
 
   async getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse> {
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const pageInput = Number(query.page);
+    const page = Number.isFinite(pageInput) && pageInput > 0 ? Math.floor(pageInput) : 1;
+    const limitInput = Number(query.limit);
+    const limit = Number.isFinite(limitInput) && limitInput > 0 ? Math.floor(limitInput) : 10;
+
     const offset = (page - 1) * limit;
+
     const allowedSortFields = ['name', 'createdAt', 'updatedAt', 'isActive'] as const;
     let dbQuery = this._client
       .selectFrom('identity.roles')

@@ -3,7 +3,7 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { RoleListQuery, RoleListResponse } from './role-service';
 
 export type PermissionAttributes = {
-  id: string;
+  id: UUID;
   name: string;
   description: string | null;
   isActive: boolean;
