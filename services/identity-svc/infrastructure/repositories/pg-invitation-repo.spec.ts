@@ -2145,4 +2145,116 @@ describe('PgInvitationRepo', async () => {
       expect(byGroup.userInvitations.length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  describe('deleteInvitations', () => {
+    it('should hard delete invitations and cascade delete associations', async () => {
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      // Create two invitations, one with associations
+      const inv1 = await invitationRepo.createInvitation(
+        createMockInvitationData({
+          tenantId: tenantId,
+          token: 'delete-test-token-1',
+          roleIds: [new UUID(roleId1)],
+          groupIds: [new UUID(groupId1)],
+        }),
+      );
+      const inv2 = await invitationRepo.createInvitation(
+        createMockInvitationData({
+          tenantId: tenantId,
+          token: 'delete-test-token-2',
+        }),
+      );
+
+      // Pre-assert: rows exist in invitations and association tables
+      const beforeInvs = await db
+        .selectFrom('identity.invitations')
+        .where('id', 'in', [inv1.id, inv2.id])
+        .selectAll()
+        .execute();
+      expect(beforeInvs).toHaveLength(2);
+
+      const beforeRoles = await db
+        .selectFrom('identity.invitation_roles')
+        .where('invitationLinkId', 'in', [inv1.id, inv2.id])
+        .selectAll()
+        .execute();
+      expect(beforeRoles.length).toBeGreaterThanOrEqual(1);
+
+      const beforeGroups = await db
+        .selectFrom('identity.invitation_groups')
+        .where('invitationLinkId', 'in', [inv1.id, inv2.id])
+        .selectAll()
+        .execute();
+      expect(beforeGroups.length).toBeGreaterThanOrEqual(1);
+
+      // Perform deletion
+      await invitationRepo.deleteInvitations([new UUID(inv1.id), new UUID(inv2.id)]);
+
+      // Invitations are removed
+      const afterInvs = await db
+        .selectFrom('identity.invitations')
+        .where('id', 'in', [inv1.id, inv2.id])
+        .selectAll()
+        .execute();
+      expect(afterInvs).toHaveLength(0);
+
+      // Associations are removed
+      const afterRoles = await db
+        .selectFrom('identity.invitation_roles')
+        .where('invitationLinkId', 'in', [inv1.id, inv2.id])
+        .selectAll()
+        .execute();
+      expect(afterRoles).toHaveLength(0);
+
+      const afterGroups = await db
+        .selectFrom('identity.invitation_groups')
+        .where('invitationLinkId', 'in', [inv1.id, inv2.id])
+        .selectAll()
+        .execute();
+      expect(afterGroups).toHaveLength(0);
+    });
+
+    it('should throw error when any invitation id does not exist and not delete existing ones', async () => {
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      const inv = await invitationRepo.createInvitation(
+        createMockInvitationData({
+          tenantId: tenantId,
+          roleIds: [new UUID(roleId1)],
+          groupIds: [new UUID(groupId1)],
+        }),
+      );
+
+      const unknownId = new UUID().attributes.value;
+
+      await expect(
+        invitationRepo.deleteInvitations([new UUID(inv.id), new UUID(unknownId)]),
+      ).rejects.toThrow('One or more invitations not found');
+
+      // Ensure the existing invitation and its associations still remain
+      const remainingInv = await db
+        .selectFrom('identity.invitations')
+        .where('id', '=', inv.id)
+        .selectAll()
+        .execute();
+      expect(remainingInv).toHaveLength(1);
+
+      const remainingRoles = await db
+        .selectFrom('identity.invitation_roles')
+        .where('invitationLinkId', '=', inv.id)
+        .selectAll()
+        .execute();
+      expect(remainingRoles.length).toBeGreaterThanOrEqual(1);
+
+      const remainingGroups = await db
+        .selectFrom('identity.invitation_groups')
+        .where('invitationLinkId', '=', inv.id)
+        .selectAll()
+        .execute();
+      expect(remainingGroups.length).toBeGreaterThanOrEqual(1);
+    });
+  });
 });

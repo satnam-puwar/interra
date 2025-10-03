@@ -82,6 +82,7 @@ describe('InvitationService', () => {
       getInvitationById: vi.fn(),
       revokeInvitation: vi.fn(),
       revokeInvitations: vi.fn(),
+      deleteInvitations: vi.fn(),
       updateLastUsed: vi.fn(),
       getGuestInvitationByToken: vi.fn(),
       getGuestInvitationById: vi.fn(),
@@ -1199,6 +1200,72 @@ describe('InvitationService', () => {
 
       expect(mockInvitationRepo.getInvitationById).not.toHaveBeenCalled();
       expect(mockInvitationRepo.revokeInvitations).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteInvitations', () => {
+    const principal = {
+      authenticated: true,
+      userId: new UUID('123e4567-e89b-12d3-a456-426614174333'),
+      tenantId: new UUID('123e4567-e89b-12d3-a456-426614174444'),
+    } as any;
+
+    it('deletes invitations after authz and id validation', async () => {
+      const id1 = new UUID('123e4567-e89b-12d3-a456-426614174555');
+      const id2 = new UUID('123e4567-e89b-12d3-a456-426614174666');
+
+      authService.enforceOrThrow.mockResolvedValue(undefined as any);
+      mockInvitationRepo.getInvitationById
+        .mockResolvedValueOnce({ id: id1.attributes.value } as any)
+        .mockResolvedValueOnce({ id: id2.attributes.value } as any);
+      mockInvitationRepo.deleteInvitations.mockResolvedValue(undefined as any);
+
+      await invitationService.deleteInvitations([id1, id2], principal);
+
+      // authz check
+      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'user:delete', {
+        kind: 'invitation',
+        tenant: principal.tenantId.attributes.value,
+        service: expect.any(String),
+        uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/delete/`,
+      });
+
+      // id validation
+      expect(mockInvitationRepo.getInvitationById).toHaveBeenCalledTimes(2);
+      expect(mockInvitationRepo.getInvitationById).toHaveBeenCalledWith(id1);
+      expect(mockInvitationRepo.getInvitationById).toHaveBeenCalledWith(id2);
+
+      // deletion
+      expect(mockInvitationRepo.deleteInvitations).toHaveBeenCalledWith([id1, id2]);
+    });
+
+    it('throws NotFoundError when any invitation id does not exist', async () => {
+      const id1 = new UUID('123e4567-e89b-12d3-a456-426614174777');
+      const id2 = new UUID('123e4567-e89b-12d3-a456-426614174888');
+
+      authService.enforceOrThrow.mockResolvedValue(undefined as any);
+      mockInvitationRepo.getInvitationById
+        .mockResolvedValueOnce({ id: id1.attributes.value } as any)
+        .mockResolvedValueOnce(null as any);
+
+      await expect(invitationService.deleteInvitations([id1, id2], principal)).rejects.toThrow(
+        NotFoundError,
+      );
+
+      expect(mockInvitationRepo.deleteInvitations).not.toHaveBeenCalled();
+    });
+
+    it('propagates authz errors', async () => {
+      const id1 = new UUID('123e4567-e89b-12d3-a456-426614174999');
+
+      authService.enforceOrThrow.mockRejectedValue(new Error('forbidden'));
+
+      await expect(invitationService.deleteInvitations([id1], principal)).rejects.toThrow(
+        'forbidden',
+      );
+
+      expect(mockInvitationRepo.getInvitationById).not.toHaveBeenCalled();
+      expect(mockInvitationRepo.deleteInvitations).not.toHaveBeenCalled();
     });
   });
 });

@@ -15,7 +15,11 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  ConfigurationError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
@@ -43,6 +47,11 @@ export class InvitationService implements IInvitationService {
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     const tenantId = new UUID(payload.tenantId);
+    // validate expiresAt. It should be a future date.
+    const expiresAt = new Date(payload.expiresAt);
+    if (isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
+      throw new BadValueError('Expiring date must be a valid future date');
+    }
 
     // Validate roles if provided
     if (payload.roleIds && payload.roleIds.length > 0) {
