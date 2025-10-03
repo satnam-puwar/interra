@@ -1,8 +1,8 @@
 import type { Kysely } from 'kysely';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { PermissionAttributes } from '@domain/interfaces/role-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import type { IPermissionRepository } from '@domain/interfaces/permission-repo';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PermissionRepository implements IPermissionRepository {
   private readonly _db: Kysely<IdentityDatabase>;
@@ -33,6 +33,30 @@ export class PermissionRepository implements IPermissionRepository {
       .where('identity.permissions.isActive', '=', true)
       .orderBy('identity.permissions.name', 'asc')
       .execute();
-    return permissions as PermissionAttributes[];
+    return reConstructPermissions(permissions ?? []);
   }
+}
+
+function reConstructPermissions(
+  permissions: Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    createdBy: string;
+    updatedBy: string;
+  }>,
+): PermissionAttributes[] {
+  return permissions.map(p => ({
+    id: new UUID(p.id),
+    name: p.name,
+    description: p.description,
+    isActive: p.isActive,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+    createdBy: p.createdBy,
+    updatedBy: p.updatedBy,
+  }));
 }
