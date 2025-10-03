@@ -1,0 +1,96 @@
+import type {
+  UserActivate2FaRequest,
+  User2FaRequest,
+  UserDeactivate2FaRequest,
+  User2FaPayload,
+} from '@domain/interfaces/user-2fa-service';
+import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
+import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
+import type { IUser2FaRepository } from '@domain/interfaces/user-2fa-repo';
+
+export class PgUser2FaRepo implements IUser2FaRepository {
+  private readonly config: ExternalauthConfig;
+  constructor() {
+    this.config = getExternalauthConfig();
+  }
+
+  async send2FaCode(body: User2FaRequest): Promise<string> {
+    const response = await fetch(`${this.config.baseUrl}/api/two-factor/send`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-FusionAuth-TenantId': body.tenantId,
+        Authorization: this.config.apiKey ?? '',
+      },
+      body: JSON.stringify({
+        userId: body.userId,
+        method: body.method,
+        email: body.email, // temporary email to bypass validation (body.email)
+      }),
+    });
+
+    if (response.status !== 200) return '';
+    return 'Success';
+  }
+
+  async activate2Fa(body: UserActivate2FaRequest): Promise<object> {
+    const payload: User2FaPayload = {
+      method: body.method,
+      email: body.email,
+      code: body.code,
+    };
+    if (body.method === 'authenticator') {
+      if (body.secret === null || body.secret === undefined || body.secret === '') {
+        throw new Error('Secret is required for authenticator method');
+      }
+      payload.secret = body.secret;
+    }
+    const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${body.userId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-FusionAuth-TenantId': body.tenantId,
+        Authorization: this.config.apiKey ?? '',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (response.status !== 200) throw new Error('Failed to activate 2FA');
+    return response.json();
+  }
+
+  async deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string> {
+    const userData = await fetch(`${this.config.baseUrl}/api/user/${body.userId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-FusionAuth-TenantId': body.tenantId,
+        Authorization: this.config.apiKey ?? '',
+      },
+    });
+
+    if (!userData.ok) throw new Error('User not found in FusionAuth');
+
+    const user = await userData.json();
+    if (user.user.twoFactor.methods.length === 0) {
+      throw new Error('2FA is not enabled for this user');
+    }
+    const methodId = user.user.twoFactor.methods.find((m: { id: string }) => body.method in m)?.id;
+
+    const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${body.userId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-FusionAuth-TenantId': body.tenantId,
+        Authorization: this.config.apiKey ?? '',
+      },
+      body: JSON.stringify({
+        code: body.code,
+        methodId: methodId,
+      }),
+    });
+
+    if (response.status !== 200) throw new Error('Failed to deactivate 2FA');
+
+    return '2Fa deactivated successfully';
+  }
+}
