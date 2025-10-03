@@ -23,20 +23,17 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
         createdAt: sql<Date>`NOW()`,
         updatedAt: sql<Date>`NOW()`,
       })
-      .onConflict(oc => oc.columns(['userId', 'tenantId']).doNothing())
+      .onConflict(oc =>
+        oc.columns(['userId', 'tenantId']).doUpdateSet(() => ({
+          isActive: sql`excluded.is_active`,
+          updatedBy: sql`excluded.updated_by`,
+          updatedAt: sql<Date>`NOW()`,
+        })),
+      )
       .returningAll()
       .executeTakeFirst();
 
-    if (!inserted) {
-      const existing = await this._client
-        .selectFrom('identity.staff_tenants')
-        .selectAll()
-        .where('userId', '=', attrs.userId.attributes.value)
-        .where('tenantId', '=', attrs.tenantId.attributes.value)
-        .executeTakeFirst();
-      if (!existing) throw new Error('Failed to save staff tenant');
-      return PgStaffTenantRepo.mapToStaffTenant(existing as StaffTenantRow);
-    }
+    if (!inserted) throw new Error('Failed to save staff tenant');
     return PgStaffTenantRepo.mapToStaffTenant(inserted as StaffTenantRow);
   }
 
