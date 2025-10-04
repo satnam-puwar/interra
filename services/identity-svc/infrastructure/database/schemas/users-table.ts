@@ -11,4 +11,5 @@ export interface UsersTable extends EntityTable {
   username: string;
   phoneNumber: string | null;
   isActive: Generated<boolean>;
+  isTwoFactor: Generated<boolean>;
 }

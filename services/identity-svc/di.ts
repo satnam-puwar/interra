@@ -140,7 +140,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
-  const user2FaRepo = new PgUser2FaRepo();
+  const user2FaRepo = new PgUser2FaRepo(db);
 
   // Create services
 

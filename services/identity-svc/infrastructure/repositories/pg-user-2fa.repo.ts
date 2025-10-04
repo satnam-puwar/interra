@@ -7,11 +7,15 @@ import type {
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { IUser2FaRepository } from '@domain/interfaces/user-2fa-repo';
+import type { IdentityDatabase } from '@infrastructure/database/database';
+import type { Kysely } from 'kysely';
 
 export class PgUser2FaRepo implements IUser2FaRepository {
   private readonly config: ExternalauthConfig;
-  constructor() {
+  private readonly _client: Kysely<IdentityDatabase>;
+  constructor(client: Kysely<IdentityDatabase>) {
     this.config = getExternalauthConfig();
+    this._client = client;
   }
 
   async send2FaCode(body: User2FaRequest): Promise<string> {
@@ -60,6 +64,11 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     if (response.status !== 200) {
       throw new Error('Failed to activate 2FA');
     }
+    await this._client
+      .updateTable('identity.users')
+      .set({ isTwoFactor: true })
+      .where('authId', '=', body.userId)
+      .execute();
     return response.json();
   }
 
@@ -100,7 +109,15 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       }),
     });
 
-    if (response.status !== 200) throw new Error('Failed to deactivate 2FA');
+    if (response.status !== 200) {
+      throw new Error('Failed to deactivate 2FA');
+    }
+
+    await this._client
+      .updateTable('identity.users')
+      .set({ isTwoFactor: false })
+      .where('authId', '=', body.userId)
+      .execute();
 
     return '2Fa deactivated successfully';
   }

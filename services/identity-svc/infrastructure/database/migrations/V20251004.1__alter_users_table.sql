@@ -1,0 +1,2 @@
+ALTER TABLE "identity"."users"
+ADD COLUMN IF NOT EXISTS is_two_factor BOOLEAN NOT NULL DEFAULT FALSE;
