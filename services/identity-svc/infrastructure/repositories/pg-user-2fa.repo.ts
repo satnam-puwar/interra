@@ -85,6 +85,9 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     if (!userData.ok) throw new Error('User not found in FusionAuth');
 
     const user = await userData.json();
+    if (user.user.twoFactor === undefined) {
+      throw new Error('2FA is not enabled for this user');
+    }
     if (user.user.twoFactor.methods.length === 0) {
       throw new Error('2FA is not enabled for this user');
     }
