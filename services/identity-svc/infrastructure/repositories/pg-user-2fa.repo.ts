@@ -41,6 +41,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   }
 
   async activate2Fa(body: UserActivate2FaRequest): Promise<object> {
+    let fusionAuthActivated = false;
     try {
       const payload: User2FaPayload = {
         method: body.method,
@@ -66,6 +67,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         const error = await response.text();
         throw new Error(`Failed to activate 2FA: ${response.status} ${error}`);
       }
+      fusionAuthActivated = true;
       await this._client
         .updateTable('identity.users')
         .set({ twoFactorEnabled: true })
@@ -74,6 +76,14 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         .execute();
       return response.json();
     } catch (error) {
+      if (fusionAuthActivated) {
+        await this._client
+          .updateTable('identity.users')
+          .set({ twoFactorEnabled: false })
+          .set({ twoFactorMethod: body.method })
+          .where('authId', '=', body.userId)
+          .execute();
+      }
       throw new Error(
         `Failed to activate 2FA: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -81,6 +91,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   }
 
   async deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string> {
+    let fusionAuthActivated = true;
     try {
       const userData = await fetch(`${this.config.baseUrl}/api/user/${body.userId}`, {
         method: 'GET',
@@ -125,6 +136,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         const error = await response.text();
         throw new Error(`Failed to deactivate 2FA: ${response.status} ${error}`);
       }
+      fusionAuthActivated = false;
 
       await this._client
         .updateTable('identity.users')
@@ -135,6 +147,14 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
       return '2Fa deactivated successfully';
     } catch (error) {
+      if (!fusionAuthActivated) {
+        await this._client
+          .updateTable('identity.users')
+          .set({ twoFactorEnabled: true })
+          .set({ twoFactorMethod: 'email' })
+          .where('authId', '=', body.userId)
+          .execute();
+      }
       throw new Error(
         `Failed to deactivate 2FA: ${error instanceof Error ? error.message : String(error)}`,
       );

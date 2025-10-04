@@ -377,6 +377,64 @@ describe('PgUser2FaRepo', () => {
     } as any;
     await expect(repo.deactivate2Fa(body)).rejects.toThrow();
   });
+
+  it('rolls back twoFactorEnabled and twoFactorMethod on activate2Fa error', async () => {
+    // Force an error in the DB update by providing an invalid UUID
+    const body: UserActivate2FaRequest = {
+      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: 'invalid-uuid' as `${string}-${string}-${string}-${string}-${string}`,
+      method: 'email',
+      email: 'testuser@example.com',
+      code: '123456',
+    };
+    await expect(repo.activate2Fa(body)).rejects.toThrow();
+    // Assert DB twoFactorEnabled is rolled back to false
+    const dbUser = await db
+      .selectFrom('identity.users')
+      .selectAll()
+      .where('id', '=', userId.attributes.value)
+      .executeTakeFirst();
+    expect(dbUser?.twoFactorEnabled).toBe(false);
+    expect(dbUser?.twoFactorMethod).toBe('email');
+  });
+
+  it('rolls back twoFactorEnabled and twoFactorMethod on deactivate2Fa error', async () => {
+    // First, activate 2FA
+    fetchMock.mockResolvedValueOnce({
+      status: 200,
+      json: vi.fn().mockResolvedValue({ recoveryCodes: ['abc'] }),
+    });
+    await repo.activate2Fa({
+      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      method: 'email',
+      email: 'testuser@example.com',
+      code: '123456',
+    });
+    // Now, force an error in the DB update on deactivation
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: vi
+        .fn()
+        .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
+    });
+    fetchMock.mockResolvedValueOnce({ status: 500 });
+    const body: UserDeactivate2FaRequest = {
+      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      method: 'email',
+      code: '123456',
+    };
+    await expect(repo.deactivate2Fa(body)).rejects.toThrow('Failed to deactivate 2FA');
+    // Assert DB twoFactorEnabled is rolled back to true
+    const dbUser = await db
+      .selectFrom('identity.users')
+      .selectAll()
+      .where('id', '=', userId.attributes.value)
+      .executeTakeFirst();
+    expect(dbUser?.twoFactorEnabled).toBe(true);
+    expect(dbUser?.twoFactorMethod).toBe('email');
+  });
 });
 
 describe('PgUser2FaRepo', () => {
@@ -453,9 +511,9 @@ describe('PgUser2FaRepo', () => {
     // Now, mock FusionAuth user fetch and 2FA deactivation
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: vi.fn().mockResolvedValue({
-        user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } },
-      }),
+      json: vi
+        .fn()
+        .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
     fetchMock.mockResolvedValueOnce({ status: 200 });
     const body: UserDeactivate2FaRequest = {
@@ -675,5 +733,63 @@ describe('PgUser2FaRepo', () => {
       code: '123456',
     } as any;
     await expect(repo.deactivate2Fa(body)).rejects.toThrow();
+  });
+
+  it('rolls back twoFactorEnabled and twoFactorMethod on activate2Fa error', async () => {
+    // Force an error in the DB update by providing an invalid UUID
+    const body: UserActivate2FaRequest = {
+      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: 'invalid-uuid' as `${string}-${string}-${string}-${string}-${string}`,
+      method: 'email',
+      email: 'testuser@example.com',
+      code: '123456',
+    };
+    await expect(repo.activate2Fa(body)).rejects.toThrow();
+    // Assert DB twoFactorEnabled is rolled back to false
+    const dbUser = await db
+      .selectFrom('identity.users')
+      .selectAll()
+      .where('id', '=', userId.attributes.value)
+      .executeTakeFirst();
+    expect(dbUser?.twoFactorEnabled).toBe(false);
+    expect(dbUser?.twoFactorMethod).toBe('email');
+  });
+
+  it('rolls back twoFactorEnabled and twoFactorMethod on deactivate2Fa error', async () => {
+    // First, activate 2FA
+    fetchMock.mockResolvedValueOnce({
+      status: 200,
+      json: vi.fn().mockResolvedValue({ recoveryCodes: ['abc'] }),
+    });
+    await repo.activate2Fa({
+      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      method: 'email',
+      email: 'testuser@example.com',
+      code: '123456',
+    });
+    // Now, force an error in the DB update on deactivation
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: vi
+        .fn()
+        .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
+    });
+    fetchMock.mockResolvedValueOnce({ status: 500 });
+    const body: UserDeactivate2FaRequest = {
+      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      method: 'email',
+      code: '123456',
+    };
+    await expect(repo.deactivate2Fa(body)).rejects.toThrow('Failed to deactivate 2FA');
+    // Assert DB twoFactorEnabled is rolled back to true
+    const dbUser = await db
+      .selectFrom('identity.users')
+      .selectAll()
+      .where('id', '=', userId.attributes.value)
+      .executeTakeFirst();
+    expect(dbUser?.twoFactorEnabled).toBe(true);
+    expect(dbUser?.twoFactorMethod).toBe('email');
   });
 });
