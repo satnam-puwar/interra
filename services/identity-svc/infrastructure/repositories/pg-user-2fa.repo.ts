@@ -91,7 +91,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   }
 
   async deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string> {
-    let fusionAuthActivated = true;
+    let fusionAuthActivated = false;
     try {
       const userData = await fetch(`${this.config.baseUrl}/api/user/${body.userId}`, {
         method: 'GET',
@@ -136,7 +136,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         const error = await response.text();
         throw new Error(`Failed to deactivate 2FA: ${response.status} ${error}`);
       }
-      fusionAuthActivated = false;
+      fusionAuthActivated = true;
 
       await this._client
         .updateTable('identity.users')
@@ -147,7 +147,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
       return '2Fa deactivated successfully';
     } catch (error) {
-      if (!fusionAuthActivated) {
+      if (fusionAuthActivated) {
         await this._client
           .updateTable('identity.users')
           .set({ twoFactorEnabled: true })
