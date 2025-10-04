@@ -62,7 +62,8 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       body: JSON.stringify(payload),
     });
     if (response.status !== 200) {
-      throw new Error('Failed to activate 2FA');
+      const error = await response.text();
+      throw new Error(`Failed to activate 2FA: ${response.status} ${error}`);
     }
     await this._client
       .updateTable('identity.users')
@@ -113,7 +114,8 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     });
 
     if (response.status !== 200) {
-      throw new Error('Failed to deactivate 2FA');
+      const error = await response.text();
+      throw new Error(`Failed to deactivate 2FA: ${response.status} ${error}`);
     }
 
     await this._client
