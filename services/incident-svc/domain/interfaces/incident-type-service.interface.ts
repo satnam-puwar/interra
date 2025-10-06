@@ -1,13 +1,14 @@
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface IncidentTypeListResponse {
   incidentTypes: {
-    id: string;
+    id: UUID;
     value: string;
     description: string | null;
   }[];
 }
 
 export interface IIncidentTypeService {
-  getIncidentTypes(tenantId: string, principal: Principal): Promise<IncidentTypeListResponse>;
+  getIncidentTypes(principal: Principal): Promise<IncidentTypeListResponse>;
 }

@@ -31,10 +31,10 @@ export class PgIncidentTypeRepo implements IIncidentTypeRepository {
     this._client = client;
   }
 
-  async getByTenantId(tenantId: string): Promise<IncidentType[]> {
+  async getByTenantId(tenantId: UUID): Promise<IncidentType[]> {
     const incidentTypes = await this._client
       .selectFrom('core.incident_type')
-      .where('tenantId', '=', tenantId)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('active', '=', true)
       .where('deletedAt', 'is', null)
       .selectAll()

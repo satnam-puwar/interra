@@ -100,7 +100,7 @@ describe('PgIncidentTypeRepo', () => {
         ])
         .execute();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(2);
       expect(result.every(incidentType => incidentType instanceof IncidentType)).toBe(true);
@@ -119,7 +119,7 @@ describe('PgIncidentTypeRepo', () => {
 
     it('should return empty array when no incident types exist for tenant', async () => {
       const emptyTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d499';
-      const result = await incidentTypeRepo.getByTenantId(emptyTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(emptyTenantId));
 
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);
@@ -165,7 +165,7 @@ describe('PgIncidentTypeRepo', () => {
         ])
         .execute();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(1);
       expect(result[0].attributes.value).toBe('Active Type');
@@ -214,7 +214,7 @@ describe('PgIncidentTypeRepo', () => {
         })
         .execute();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(1);
       expect(result[0].attributes.value).toBe('Active Type');
@@ -259,7 +259,7 @@ describe('PgIncidentTypeRepo', () => {
         ])
         .execute();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(2);
 
@@ -314,13 +314,13 @@ describe('PgIncidentTypeRepo', () => {
         .execute();
 
       // Get incident types for first tenant
-      const tenant1Results = await incidentTypeRepo.getByTenantId(testTenantId);
+      const tenant1Results = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
       expect(tenant1Results).toHaveLength(1);
       expect(tenant1Results[0].attributes.value).toBe('Tenant 1 Type');
       expect(tenant1Results[0].attributes.tenantId.attributes.value).toBe(testTenantId);
 
       // Get incident types for second tenant
-      const tenant2Results = await incidentTypeRepo.getByTenantId(secondTenantId);
+      const tenant2Results = await incidentTypeRepo.getByTenantId(new UUID(secondTenantId));
       expect(tenant2Results).toHaveLength(1);
       expect(tenant2Results[0].attributes.value).toBe('Tenant 2 Type');
       expect(tenant2Results[0].attributes.tenantId.attributes.value).toBe(secondTenantId);
@@ -371,7 +371,7 @@ describe('PgIncidentTypeRepo', () => {
         ])
         .execute();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(3);
       expect(result[0].attributes.value).toBe('A Type');
@@ -400,7 +400,7 @@ describe('PgIncidentTypeRepo', () => {
         })
         .execute();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(1);
       const [returnedType] = result;
@@ -442,7 +442,7 @@ describe('PgIncidentTypeRepo', () => {
         })
         .execute();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(1);
       expect(result[0].attributes.value).toBe('Type with "quotes" & <tags>');
@@ -477,7 +477,7 @@ describe('PgIncidentTypeRepo', () => {
 
       await Promise.all(incidentTypePromises);
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
 
       expect(result).toHaveLength(25);
       result.forEach(incidentType => {
@@ -508,9 +508,9 @@ describe('PgIncidentTypeRepo', () => {
 
       // Make concurrent calls
       const [result1, result2, result3] = await Promise.all([
-        incidentTypeRepo.getByTenantId(testTenantId),
-        incidentTypeRepo.getByTenantId(testTenantId),
-        incidentTypeRepo.getByTenantId(testTenantId),
+        incidentTypeRepo.getByTenantId(new UUID(testTenantId)),
+        incidentTypeRepo.getByTenantId(new UUID(testTenantId)),
+        incidentTypeRepo.getByTenantId(new UUID(testTenantId)),
       ]);
 
       // All should return the same results
@@ -529,7 +529,7 @@ describe('PgIncidentTypeRepo', () => {
 
     it('should handle non-existent tenant ID gracefully', async () => {
       const nonExistentTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d999';
-      const result = await incidentTypeRepo.getByTenantId(nonExistentTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(nonExistentTenantId));
 
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);
@@ -566,7 +566,7 @@ describe('PgIncidentTypeRepo', () => {
 
       expect(rawData).not.toBeNull();
 
-      const result = await incidentTypeRepo.getByTenantId(testTenantId);
+      const result = await incidentTypeRepo.getByTenantId(new UUID(testTenantId));
       const [foundType] = result;
 
       expect(foundType).toBeInstanceOf(IncidentType);

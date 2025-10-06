@@ -3,6 +3,7 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { incidentTypeListResponseSchema } from '../schemas/incident-type.schema';
+import { serializeIncidentTypeListResponseDTO } from '@app/dtos/incident-type.dto';
 
 const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { incidentTypeService } = fastify.diContainer;
@@ -37,11 +38,10 @@ const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
     },
     async (request, reply) => {
       const { principal } = request;
-      const tenantId = principal.tenantId.attributes.value;
 
-      const result = await incidentTypeService.getIncidentTypes(tenantId, principal);
+      const result = await incidentTypeService.getIncidentTypes(principal);
 
-      return reply.code(200).send(result);
+      return reply.code(200).send(serializeIncidentTypeListResponseDTO(result));
     },
   );
 };

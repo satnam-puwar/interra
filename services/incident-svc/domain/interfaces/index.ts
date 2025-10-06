@@ -1,4 +1,4 @@
 /* v8 ignore start */
-export type * from './incident-type-repo';
-export type * from './incident-type-service';
+export type * from './incident-type-repo.interface';
+export type * from './incident-type-service.interface';
 /* v8 ignore end */
