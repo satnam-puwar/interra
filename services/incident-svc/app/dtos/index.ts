@@ -1,2 +1,1 @@
-/* v8 ignore start */
-export type * from './incident-type';
+export * from './incident-type.dto';

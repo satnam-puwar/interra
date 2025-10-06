@@ -37,6 +37,26 @@ describe('incident type routes', () => {
   const sampleIncidentTypeListResponse = {
     incidentTypes: [
       {
+        id: new UUID('550e8400-e29b-41d4-a716-446655440002'),
+        value: 'Fire',
+        description: 'Wildfire incident',
+      },
+      {
+        id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
+        value: 'Flood',
+        description: 'Flooding incident',
+      },
+      {
+        id: new UUID('550e8400-e29b-41d4-a716-446655440004'),
+        value: 'Earthquake',
+        description: null,
+      },
+    ],
+  };
+
+  const expectedSerializedResponse = {
+    incidentTypes: [
+      {
         id: '550e8400-e29b-41d4-a716-446655440002',
         value: 'Fire',
         description: 'Wildfire incident',
@@ -117,7 +137,7 @@ describe('incident type routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody).toEqual(sampleIncidentTypeListResponse);
+      expect(responseBody).toEqual(expectedSerializedResponse);
       expect(responseBody.incidentTypes).toHaveLength(3);
       expect(responseBody.incidentTypes[0]).toEqual({
         id: '550e8400-e29b-41d4-a716-446655440002',
@@ -125,8 +145,7 @@ describe('incident type routes', () => {
         description: 'Wildfire incident',
       });
 
-      const [[tenantIdArg, principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
-      expect(tenantIdArg).toBe(tenant1Id.attributes.value);
+      const [[principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
       expect(principalArg).toEqual(
         expect.objectContaining({
           authenticated: true,
@@ -155,22 +174,19 @@ describe('incident type routes', () => {
       expect(responseBody).toEqual(emptyResponse);
       expect(responseBody.incidentTypes).toHaveLength(0);
 
-      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
-        tenant1Id.attributes.value,
-        expect.any(Object),
-      );
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(expect.any(Object));
     });
 
     it('should handle incident types with null descriptions', async () => {
       const responseWithNulls = {
         incidentTypes: [
           {
-            id: '550e8400-e29b-41d4-a716-446655440005',
+            id: new UUID('550e8400-e29b-41d4-a716-446655440005'),
             value: 'Type With Description',
             description: 'This has a description',
           },
           {
-            id: '550e8400-e29b-41d4-a716-446655440006',
+            id: new UUID('550e8400-e29b-41d4-a716-446655440006'),
             value: 'Type Without Description',
             description: null,
           },
@@ -199,7 +215,7 @@ describe('incident type routes', () => {
       const responseWithSpecialChars = {
         incidentTypes: [
           {
-            id: '550e8400-e29b-41d4-a716-446655440007',
+            id: new UUID('550e8400-e29b-41d4-a716-446655440007'),
             value: 'Type with "quotes" & <tags>',
             description: 'Special chars: @#$%^&*()_+{}|:"<>?',
           },
@@ -227,7 +243,7 @@ describe('incident type routes', () => {
       const manyIncidentTypes = Array(50)
         .fill(null)
         .map((_, index) => ({
-          id: `550e8400-e29b-41d4-a716-44665544${index.toString().padStart(4, '0')}`,
+          id: new UUID(`550e8400-e29b-41d4-a716-44665544${index.toString().padStart(4, '0')}`),
           value: `Type ${index + 1}`,
           description: `Description ${index + 1}`,
         }));
@@ -328,7 +344,6 @@ describe('incident type routes', () => {
 
       expect(response.statusCode).toBe(200);
       expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
-        differentTenantId.attributes.value,
         expect.objectContaining({
           tenantId: differentTenantId,
         }),
@@ -365,9 +380,9 @@ describe('incident type routes', () => {
       const body2 = JSON.parse(response2.body);
       const body3 = JSON.parse(response3.body);
 
-      expect(body1).toEqual(sampleIncidentTypeListResponse);
-      expect(body2).toEqual(sampleIncidentTypeListResponse);
-      expect(body3).toEqual(sampleIncidentTypeListResponse);
+      expect(body1).toEqual(expectedSerializedResponse);
+      expect(body2).toEqual(expectedSerializedResponse);
+      expect(body3).toEqual(expectedSerializedResponse);
 
       expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledTimes(3);
     });
@@ -392,13 +407,13 @@ describe('incident type routes', () => {
       const inconsistentResponse = {
         incidentTypes: [
           {
-            id: '550e8400-e29b-41d4-a716-446655440008',
+            id: new UUID('550e8400-e29b-41d4-a716-446655440008'),
             value: 'Valid Type',
             description: 'Valid description',
           },
           {
             // Missing required fields - testing error handling
-            id: '550e8400-e29b-41d4-a716-446655440009',
+            id: new UUID('550e8400-e29b-41d4-a716-446655440009'),
           } as any,
         ],
       };
@@ -429,7 +444,6 @@ describe('incident type routes', () => {
       });
 
       expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
-        tenant1Id.attributes.value,
         expect.objectContaining({
           authenticated: true,
           userId: expect.any(UUID),
@@ -437,7 +451,7 @@ describe('incident type routes', () => {
         }),
       );
 
-      const [[, principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
+      const [[principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
       expect(principalArg.userId).toBeInstanceOf(UUID);
       expect(principalArg.tenantId).toBeInstanceOf(UUID);
       expect(principalArg.authenticated).toBe(true);
@@ -461,7 +475,15 @@ describe('incident type routes', () => {
     });
 
     it('should maintain response format consistency across calls', async () => {
-      const response1Data = { incidentTypes: [{ id: '1', value: 'Type1', description: 'Desc1' }] };
+      const response1Data = {
+        incidentTypes: [
+          {
+            id: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+            value: 'Type1',
+            description: 'Desc1',
+          },
+        ],
+      };
       const response2Data = { incidentTypes: [] };
 
       mockIncidentTypeService.getIncidentTypes

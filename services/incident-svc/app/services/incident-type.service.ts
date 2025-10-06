@@ -12,10 +12,9 @@ export class IncidentTypeService implements IIncidentTypeService {
     private readonly incidentTypeRepo: IIncidentTypeRepository,
   ) {}
 
-  async getIncidentTypes(
-    tenantId: string,
-    principal: Principal,
-  ): Promise<IncidentTypeListResponse> {
+  async getIncidentTypes(principal: Principal): Promise<IncidentTypeListResponse> {
+    const tenantId = principal.tenantId.attributes.value;
+
     await this.authz.enforceOrThrow(principal, 'incident-type:read', {
       kind: 'incident-type',
       tenant: tenantId,
@@ -23,11 +22,11 @@ export class IncidentTypeService implements IIncidentTypeService {
       uri: `tenant/${tenantId}/incident-type`,
     });
 
-    const incidentTypes = await this.incidentTypeRepo.getByTenantId(tenantId);
+    const incidentTypes = await this.incidentTypeRepo.getByTenantId(principal.tenantId);
 
     return {
       incidentTypes: incidentTypes.map(incidentType => ({
-        id: incidentType.id.attributes.value,
+        id: incidentType.id,
         value: incidentType.attributes.value,
         description: incidentType.attributes.description ?? null,
       })),
