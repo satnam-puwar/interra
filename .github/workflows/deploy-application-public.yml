@@ -1,0 +1,61 @@
+name: Trigger Application Deployment Pull Request - Public
+
+# Documentation Comment:
+#
+# This workflow requires the following secrets to be set in the repository settings:
+# Please ensure all required secrets and variables are configured in your repository or organization settings before running this workflow.
+#
+# Secrets:
+# - ACR_NAME_PUBLIC: Full name for the Azure Container Registry (ACR).
+# - PUBLIC_PAT: Personal access token for GitHub API access to trigger updates in the public-k8s repository.
+
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "The environment to deploy"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - staging
+          - production
+      app:
+        description: "The application to deploy"
+        required: true
+        default: "public-users"
+        type: choice
+        options:
+          - public-users
+      tag:
+        description: "The tag to deploy"
+        required: true
+        default: "latest"
+        type: string
+
+jobs:
+  create-pr:
+    name: Trigger PR to deploy application ${{ inputs.app }} to k8s ${{ inputs.environment }}
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update K8s manifests for ${{ inputs.environment }} environment
+        run: |
+          # Download the trigger script
+          curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
+
+          # Make the script executable
+          chmod +x trigger-image-update.sh
+
+          # Trigger update for production environment
+          ./trigger-image-update.sh \
+            --app-name ${{ inputs.app }} \
+            --environment ${{ inputs.environment }} \
+            --git-sha ${{ inputs.tag }} \
+            --images "${{ secrets.ACR_NAME_PUBLIC }}/${{ inputs.app }}" \
+            --token ${{ secrets.PUBLIC_PAT }}
