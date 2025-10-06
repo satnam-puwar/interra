@@ -56,7 +56,7 @@ function reConstructPermissions(
     isActive: p.isActive,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
-    createdBy: p.createdBy,
-    updatedBy: p.updatedBy,
+    createdBy: new UUID(p.createdBy),
+    updatedBy: new UUID(p.updatedBy),
   }));
 }
