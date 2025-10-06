@@ -52,6 +52,11 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   }
 
   async activate2Fa(body: UserActivate2FaRequest): Promise<object> {
+    if (body.method !== 'email') {
+      throw new Error(
+        `Two-factor method '${body.method}' is not yet supported. Currently only 'email' is implemented.`,
+      );
+    }
     let fusionAuthActivated = false;
     if (body.userId === undefined || body.userId === null) {
       throw new Error('User ID is required');
@@ -111,6 +116,11 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   }
 
   async deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string> {
+    if (body.method !== 'email') {
+      throw new Error(
+        `Two-factor method '${body.method}' is not yet supported. Currently only 'email' is implemented.`,
+      );
+    }
     let fusionAuthDeactivated = false;
     if (body.userId === undefined || body.userId === null) {
       throw new Error('User ID is required');
