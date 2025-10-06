@@ -1,0 +1,207 @@
+name: PR Approval Gate
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, review_requested, ready_for_review]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: write # request reviewers
+  issues: write # assign / reassign
+  statuses: write # commit statuses
+
+env:
+  # CSV lists of GitHub usernames (no @), ideally lowercase.
+  PARTNER_USERS_CSV: ${{ vars.PARTNER_USERS_CSV }}
+  INTERNAL_USERS_CSV: ${{ vars.INTERNAL_USERS_CSV }}
+  # Optional: team slugs used only to REQUEST team reviews (we don't read org teams).
+  PARTNER_TEAM_SLUG: ${{ vars.PARTNER_TEAM_SLUG }}
+  INTERNAL_TEAM_SLUG: ${{ vars.INTERNAL_TEAM_SLUG }}
+  # Optional: fallback assignees if we can't infer an individual
+  PTL_ASSIGNEE_FALLBACK: ${{ vars.PTL_ASSIGNEE_FALLBACK }}
+  IL_ASSIGNEE_FALLBACK: ${{ vars.IL_ASSIGNEE_FALLBACK }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate approvals, manage assignments (PTL→IL), and set gate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request || (context.payload.review && context.payload.pull_request);
+            if (!pr) { core.info("No PR found in context; exiting."); return; }
+            const prNumber = pr.number;
+
+            // ------- Inputs via CSV (no org/team read APIs) -------
+            function toSet(csv) {
+              return new Set((csv || "")
+                .split(",")
+                .map(s => s.trim().toLowerCase())
+                .filter(Boolean));
+            }
+            const PTL_SET = toSet(process.env.PARTNER_USERS_CSV);
+            const IL_SET  = toSet(process.env.INTERNAL_USERS_CSV);
+
+            const PTL_TEAM = (process.env.PARTNER_TEAM_SLUG || "").trim();
+            const IL_TEAM  = (process.env.INTERNAL_TEAM_SLUG || "").trim();
+
+            const PTL_FALLBACK = (process.env.PTL_ASSIGNEE_FALLBACK || "").trim().toLowerCase();
+            const IL_FALLBACK  = (process.env.IL_ASSIGNEE_FALLBACK  || "").trim().toLowerCase();
+
+            if (!PTL_SET.size || !IL_SET.size) {
+              core.setFailed("Missing PARTNER_USERS_CSV or INTERNAL_USERS_CSV variables.");
+              return;
+            }
+
+            // ------------------ Helpers ------------------
+            async function listAllReviews() {
+              return github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: prNumber });
+            }
+
+            function latestStateByUser(reviews) {
+              const map = new Map();
+              for (const r of reviews) map.set(r.user.login.toLowerCase(), r.state); // APPROVED/CHANGES_REQUESTED/COMMENTED/DISMISSED
+              return map;
+            }
+
+            async function listRequestedReviewers() {
+              const { data } = await github.rest.pulls.listRequestedReviewers({ owner, repo, pull_number: prNumber });
+              return {
+                users: (data.users || []).map(u => u.login.toLowerCase()),
+                teams: (data.teams || []).map(t => t.slug)
+              };
+            }
+
+            async function requestTeamOrUsers(teamSlug, userSet) {
+              // Try requesting the team first (if provided).
+              if (teamSlug) {
+                try {
+                  await github.rest.pulls.requestReviewers({
+                    owner, repo, pull_number: prNumber, team_reviewers: [teamSlug]
+                  });
+                  core.info(`Requested team reviewers: ${teamSlug}`);
+                  return;
+                } catch (e) {
+                  core.info(`Team reviewer request failed (${teamSlug}); falling back to users. Reason: ${e.message}`);
+                }
+              }
+              // Fallback to requesting individuals (cap to avoid API limits)
+              const reviewers = Array.from(userSet).slice(0, 15);
+              if (reviewers.length) {
+                try {
+                  await github.rest.pulls.requestReviewers({
+                    owner, repo, pull_number: prNumber, reviewers
+                  });
+                  core.info(`Requested user reviewers: ${reviewers.join(", ")}`);
+                } catch (e) {
+                  core.info(`User reviewer request failed: ${e.message}`);
+                }
+              }
+            }
+
+            async function addAssigneeIfNeeded(login) {
+              if (!login) return false;
+              const current = (pr.assignees || []).map(a => a.login.toLowerCase());
+              if (current.includes(login.toLowerCase())) { core.info(`Already assigned to ${login}`); return true; }
+              try {
+                await github.rest.issues.addAssignees({ owner, repo, issue_number: prNumber, assignees: [login] });
+                core.info(`Assigned PR #${prNumber} to ${login}`);
+                return true;
+              } catch (e) {
+                core.info(`Assign failed for ${login}: ${e.message}`);
+                return false;
+              }
+            }
+
+            async function replaceAssignee(newLogin) {
+              if (!newLogin) return false;
+              try {
+                const current = (pr.assignees || []).map(a => a.login);
+                if (current.length) {
+                  await github.rest.issues.removeAssignees({ owner, repo, issue_number: prNumber, assignees: current });
+                }
+                await github.rest.issues.addAssignees({ owner, repo, issue_number: prNumber, assignees: [newLogin] });
+                core.info(`Reassigned PR #${prNumber} to ${newLogin}`);
+                return true;
+              } catch (e) {
+                core.warning(`Reassign failed for ${newLogin}: ${e.message}. PR may have no assignee.`);
+                return false;
+              }
+            }
+
+            function mostRecentReviewer(reviews, inSet) {
+              for (let i = reviews.length - 1; i >= 0; i--) {
+                const login = reviews[i].user.login.toLowerCase();
+                if (inSet.has(login)) return login;
+              }
+              return null;
+            }
+            // -------------------------------------------------------
+
+            // Reviews & approvals
+            const reviews = await listAllReviews();
+            const latestByUser = latestStateByUser(reviews);
+
+            let ptlApproved = false, ilApproved = false;
+            for (const [login, state] of latestByUser.entries()) {
+              if (state !== "APPROVED") continue;
+              if (PTL_SET.has(login)) ptlApproved = true;
+              if (IL_SET.has(login))  ilApproved  = true;
+            }
+
+            // ---- Stage 1: Ensure early PTL ownership & request PTL reviewers ----
+            if (!ptlApproved) {
+              const rr = await listRequestedReviewers();
+              const requestedPTLs = rr.users.filter(u => PTL_SET.has(u));
+              let ptlAssignee = null;
+
+              if (requestedPTLs.length === 1) ptlAssignee = requestedPTLs[0];
+              if (!ptlAssignee) ptlAssignee = mostRecentReviewer(reviews, PTL_SET);
+              if (!ptlAssignee) ptlAssignee = PTL_FALLBACK || null;
+
+              if (ptlAssignee) await addAssigneeIfNeeded(ptlAssignee);
+
+              // Make sure PTL reviewers are actually requested (team or users)
+              await requestTeamOrUsers(PTL_TEAM, PTL_SET);
+            }
+
+            // ---- Stage 2: Handoff to IL once PTL approves (and IL not yet) ----
+            if (ptlApproved && !ilApproved) {
+              // Request IL review (team if provided, else users)
+              await requestTeamOrUsers(IL_TEAM, IL_SET);
+
+              // Choose IL assignee: single requested IL → most recent IL reviewer → fallback
+              const rr = await listRequestedReviewers();
+              const requestedILs = rr.users.filter(u => IL_SET.has(u));
+              let ilAssignee = null;
+
+              if (requestedILs.length === 1) ilAssignee = requestedILs[0];
+              if (!ilAssignee) ilAssignee = mostRecentReviewer(reviews, IL_SET);
+              if (!ilAssignee) ilAssignee = IL_FALLBACK || null;
+
+              if (ilAssignee) await replaceAssignee(ilAssignee);
+            }
+
+            // ---- Status gate ----
+            const { data: prData } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+            const sha = prData.head.sha;
+
+            const state = (ptlApproved && ilApproved) ? "success" : "pending";
+            const description =
+              state === "success"
+                ? "PTL and Internal Lead approvals present."
+                : (!ptlApproved && !ilApproved)
+                  ? "Waiting for Partner Tech Lead and Internal Lead approvals."
+                  : (!ptlApproved)
+                    ? "Waiting for Partner Tech Lead approval."
+                    : "Waiting for Internal Lead approval.";
+
+            await github.rest.repos.createCommitStatus({
+              owner, repo, sha, state, context: "approval-gate", description
+            });
+
+            core.info(`approval-gate: ${state} — ${description}`);
