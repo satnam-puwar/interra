@@ -1,13 +1,22 @@
 name: CI/CD Workflow for DEVELOPMENT build and push image
 
+# Documentation Comment:
+#
+# This workflow requires the following secrets to be set in the repository settings:
+# Please ensure all required secrets and variables are configured in your repository or organization settings before running this workflow.
+#
+# Secrets:
+# - AZURE_CLIENT_ID: Client ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_CLIENT_SECRET: Client secret for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_TENANT_ID: Tenant ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - ACR_IDENTITY_SHORT_PATH: Short path for the Azure Container Registry (ACR).
+# - ACR_NAME_IDENTITY: Full name for the Azure Container Registry (ACR).
+# - NODE_ENV_IDENTITY: Node environment variable for building the Docker image.
+# - HORIZON_PAT: Personal access token for GitHub API access to trigger updates in the horizon-k8s repository.
+
 on:
   push:
-    branches: [dev, main]
-    paths-ignore:
-      - "services/**"
-      - "!services/identity-svc/**"
-
-  pull_request:
     branches: [dev, main]
     paths-ignore:
       - "services/**"
@@ -76,7 +85,7 @@ jobs:
         if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
+          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
                "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -89,13 +98,13 @@ jobs:
             --environment dev \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
             --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
-            --token ${{ secrets.PUBLIC_PAT }}
+            --token ${{ secrets.HORIZON_PAT }}
 
       - name: Update K8s manifests for staging environment
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
+          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
                "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -108,7 +117,7 @@ jobs:
             --environment staging \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
             --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
-            --token ${{ secrets.PUBLIC_PAT }}
+            --token ${{ secrets.HORIZON_PAT }}
 
     # Manual deployment to production (requires approval)
   update-k8-manifests-production:
@@ -122,7 +131,7 @@ jobs:
       - name: Update K8s manifests for production environment
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
+          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
                "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -135,12 +144,6 @@ jobs:
             --environment production \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
             --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
-            --token ${{ secrets.PUBLIC_PAT }}
+            --token ${{ secrets.HORIZON_PAT }}
 
-  # NOTE: The following variables are defined in the repository secrets and are not dead, just not used in this workflow.
-  # TODO remove if confirmed dead.
-  # DEAD VARIABLES
-  # RG_DEV
-  # dev_aks
-  # ACR_NAME_IDENTITY
-  # GH_PAT
+  

@@ -1,4 +1,18 @@
 name: CI/CD Workflow for DEVELOPMENT public build and push image
+# Documentation Comment:
+#
+# This workflow requires the following secrets to be set in the repository settings:
+# Please ensure all required secrets and variables are configured in your repository or organization settings before running this workflow.
+#
+# Secrets:
+# - AZURE_CLIENT_ID_PUBLIC: Client ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_CLIENT_SECRET_PUBLIC: Client secret for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_TENANT_ID_PUBLIC: Tenant ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_SUBSCRIPTION_ID_PUBLIC: Subscription ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - ACR_SHORT_PATH_PUBLIC: Short path for the Azure Container Registry (ACR).
+# - ACR_NAME_PUBLIC: Full name for the Azure Container Registry (ACR).
+# - NODE_ENV_PUBLIC: Node environment variable for building the Docker image.
+# - PUBLIC_PAT: Personal access token for GitHub API access to trigger updates in the public-k8s repository.
 
 on:
   push:
@@ -7,18 +21,7 @@ on:
       - "services/**"
       - "!services/public-users/**"
 
-  pull_request:
-    branches: [dev, main]
-    paths-ignore:
-      - "services/**"
-      - "!services/public-users/**"
-
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: "The environment to deploy"
-        required: true
-        default: "dev"
+  workflow_dispatch: {}
 
 jobs:
   build-public:
@@ -89,7 +92,7 @@ jobs:
             --app-name identity-service \
             --environment dev \
             --git-sha ${{ needs.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/public-users,${{ secrets.ACR_NAME_IDENTITY }}/public-users-migrations" \
+            --images "${{ secrets.ACR_NAME_PUBLIC }}/public-users,${{ secrets.ACR_NAME_PUBLIC }}/public-users-migrations" \
             --token ${{ secrets.PUBLIC_PAT }}
 
       - name: Update K8s manifests for staging environment
@@ -108,7 +111,7 @@ jobs:
             --app-name identity-service \
             --environment staging \
             --git-sha ${{ needs.build-public.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/public-users,${{ secrets.ACR_NAME_IDENTITY }}/public-users-migrations" \
+            --images "${{ secrets.ACR_NAME_PUBLIC }}/public-users,${{ secrets.ACR_NAME_PUBLIC }}/public-users-migrations" \
             --token ${{ secrets.PUBLIC_PAT }}
 
     # Manual deployment to production (requires approval)
@@ -135,5 +138,5 @@ jobs:
             --app-name identity-service \
             --environment production \
             --git-sha ${{ needs.build-public.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/public-users,${{ secrets.ACR_NAME_IDENTITY }}/public-users-migrations" \
+            --images "${{ secrets.ACR_NAME_PUBLIC }}/public-users,${{ secrets.ACR_NAME_PUBLIC }}/public-users-migrations" \
             --token ${{ secrets.PUBLIC_PAT }}
