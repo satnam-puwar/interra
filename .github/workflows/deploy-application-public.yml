@@ -64,5 +64,5 @@ jobs:
             --app-name ${{ inputs.app }} \
             --environment ${{ inputs.environment }} \
             --git-sha ${{ inputs.tag }} \
-            --images "${{ secrets.ACR_NAME_PUBLIC }}/${{ inputs.app }}" \
+            --images "$IMAGES" \
             --token ${{ secrets.PUBLIC_PAT }}
