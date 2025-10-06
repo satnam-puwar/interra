@@ -12,10 +12,9 @@ export class CommandTeamService implements ICommandTeamService {
     private readonly commandTeamRepo: ICommandTeamRepository,
   ) {}
 
-  async getCommandTeams(
-    tenantId: string,
-    principal: Principal,
-  ): Promise<CommandTeamListResponse> {
+  async getCommandTeams(principal: Principal): Promise<CommandTeamListResponse> {
+    const tenantId = principal.tenantId.attributes.value;
+
     await this.authz.enforceOrThrow(principal, 'command-team:read', {
       kind: 'command-team',
       tenant: tenantId,
@@ -23,11 +22,11 @@ export class CommandTeamService implements ICommandTeamService {
       uri: `tenant/${tenantId}/command-team`,
     });
 
-    const commandTeams = await this.commandTeamRepo.getByTenantId(tenantId);
+    const commandTeams = await this.commandTeamRepo.getByTenantId(principal.tenantId);
 
     return {
       commandTeams: commandTeams.map(commandTeam => ({
-        id: commandTeam.id.attributes.value,
+        id: commandTeam.id,
         name: commandTeam.attributes.name,
         description: commandTeam.attributes.description ?? null,
       })),

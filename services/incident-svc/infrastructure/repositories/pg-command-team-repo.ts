@@ -30,10 +30,10 @@ export class PgCommandTeamRepo implements ICommandTeamRepository {
     this._client = client;
   }
 
-  async getByTenantId(tenantId: string): Promise<CommandTeam[]> {
+  async getByTenantId(tenantId: UUID): Promise<CommandTeam[]> {
     const commandTeams = await this._client
       .selectFrom('core.command_teams')
-      .where('tenantId', '=', tenantId)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('deletedAt', 'is', null)
       .selectAll()
       .orderBy('name', 'asc')

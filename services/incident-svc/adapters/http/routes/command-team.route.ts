@@ -3,6 +3,7 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { commandTeamListResponseSchema } from '../schemas/command-team.schema';
+import { serializeCommandTeamListResponseDTO } from '@app/dtos/command-team.dto';
 
 const commandTeamRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { commandTeamService } = fastify.diContainer;
@@ -37,11 +38,10 @@ const commandTeamRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const tenantId = principal.tenantId.attributes.value;
 
-      const result = await commandTeamService.getCommandTeams(tenantId, principal);
+      const result = await commandTeamService.getCommandTeams(principal);
 
-      return reply.code(200).send(result);
+      return reply.code(200).send(serializeCommandTeamListResponseDTO(result));
     },
   );
 };

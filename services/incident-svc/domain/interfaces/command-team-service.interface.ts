@@ -1,13 +1,14 @@
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CommandTeamListResponse {
   commandTeams: {
-    id: string;
+    id: UUID;
     name: string;
     description: string | null;
   }[];
 }
 
 export interface ICommandTeamService {
-  getCommandTeams(tenantId: string, principal: Principal): Promise<CommandTeamListResponse>;
+  getCommandTeams(principal: Principal): Promise<CommandTeamListResponse>;
 }
