@@ -111,7 +111,7 @@ function buildFastifyWithModuleService(
     sendForgotPasswordUrl: vi.fn(),
     changeUserPassword: vi.fn(),
     verifyUserPassword: vi.fn(),
-    sendAccountReenabledEmail: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),

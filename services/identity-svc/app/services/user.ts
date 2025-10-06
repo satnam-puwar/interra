@@ -224,13 +224,14 @@ export class UserService implements IUserService {
     }
 
     const persisted = await this.userRepo.save(existingUser);
-    // Send email notification if the account was re-enabled
-    if (status) {
-      try {
-        await this.externalAuthRepository.sendAccountReenabledEmail(existingUser.attributes.authId);
-      } catch (err) {
-        console.error('Failed to send account re-enabled email', err);
-      }
+    // Send email notification if the account was re-enabled or disabled
+    try {
+      await this.externalAuthRepository.sendAccountStatusEmail(
+        existingUser.attributes.authId,
+        status,
+      );
+    } catch (err) {
+      console.error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`, err);
     }
 
     return persisted;

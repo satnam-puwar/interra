@@ -366,32 +366,28 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   // Sends an account re-enabled notification email via FusionAuth template
-  async sendAccountReenabledEmail(userId: UUID): Promise<void> {
-    if (
-      typeof this.config.accountReenabledTemplateId === 'string' &&
-      this.config.accountReenabledTemplateId.trim() !== ''
-    ) {
+  async sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void> {
+    const templateId = status
+      ? this.config.accountReenabledTemplateId
+      : this.config.accountDisabledTemplateId;
+    if (typeof templateId === 'string' && templateId.trim() !== '') {
       try {
-        const emailRes = await fetch(
-          `${this.config.baseUrl}/api/email/send/${this.config.accountReenabledTemplateId}`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: this.config.apiKey!,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ userIds: [userId.attributes.value] }),
+        const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
+          method: 'POST',
+          headers: {
+            Authorization: this.config.apiKey!,
+            'Content-Type': 'application/json',
           },
-        );
-        console.log('FusionAuth account re-enabled email response:', emailRes);
+          body: JSON.stringify({ userIds: [userId.attributes.value] }),
+        });
         if (!emailRes.ok) {
           const errText = await emailRes.text();
           throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
         }
         return Promise.resolve();
       } catch (err) {
-        console.error('FusionAuth account re-enabled email error:', err);
-        throw new Error('Failed to send account re-enabled email');
+        console.error(`FusionAuth account ${status ? 're-enabled' : 'disabled'} email error:`, err);
+        throw new Error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`);
       }
     }
   }

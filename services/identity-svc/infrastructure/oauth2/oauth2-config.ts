@@ -9,6 +9,7 @@ export interface ExternalauthConfig {
   magicLoginTemplateId?: string | null;
   passwordResetTemplateId?: string | null;
   accountReenabledTemplateId?: string | null;
+  accountDisabledTemplateId?: string | null;
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {
@@ -32,6 +33,7 @@ export function getExternalauthConfig(): ExternalauthConfig {
     magicLoginTemplateId: process.env.MAGIC_LOGIN_TEMPLATE_ID ?? null,
     passwordResetTemplateId: process.env.PASSWORD_RESET_TEMPLATE_ID ?? null,
     accountReenabledTemplateId: process.env.ACCOUNT_REENABLED_TEMPLATE_ID ?? null,
+    accountDisabledTemplateId: process.env.ACCOUNT_DISABLED_TEMPLATE_ID ?? null,
   };
 
   return externalauthConfig;
