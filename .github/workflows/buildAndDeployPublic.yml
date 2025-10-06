@@ -76,7 +76,7 @@ jobs:
         if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
               -H "Accept: application/vnd.github.v3.raw" \
               -o trigger-image-update.sh \
               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -89,13 +89,13 @@ jobs:
             --environment dev \
             --git-sha ${{ steps.vars.outputs.git_sha }} \
             --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
-            --token ${{ secrets.GITHUB_TOKEN }}
+            --token ${{ secrets.HORIZON_PAT }}
 
       - name: Update K8s manifests for staging environment
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
               -H "Accept: application/vnd.github.v3.raw" \
               -o trigger-image-update.sh \
               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -108,7 +108,7 @@ jobs:
             --environment staging \
             --git-sha ${{ steps.vars.outputs.git_sha }} \
             --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
-            --token ${{ secrets.GITHUB_TOKEN }}
+            --token ${{ secrets.HORIZON_PAT }}
 
     # Manual deployment to production (requires approval)
   update-k8-manifests-production:
@@ -122,7 +122,7 @@ jobs:
       - name: Update K8s manifests for production environment
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
               -H "Accept: application/vnd.github.v3.raw" \
               -o trigger-image-update.sh \
               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -135,4 +135,4 @@ jobs:
             --environment production \
             --git-sha ${{ needs.build.outputs.git_sha }} \
             --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
-            --token ${{ secrets.GITHUB_TOKEN }}
+            --token ${{ secrets.HORIZON_PAT }}
