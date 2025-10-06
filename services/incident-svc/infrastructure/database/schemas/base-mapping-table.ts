@@ -5,4 +5,5 @@ export interface MappingTable {
   updatedAt: Generated<Date>;
   createdBy: string;
   updatedBy: string;
+  deletedAt: Date | null;
 }

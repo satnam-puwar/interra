@@ -110,6 +110,7 @@ describe('password policy routes', () => {
       passwordPolicy: mockPasswordPolicyService,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
+      notificationService: {} as any,
     };
 
     const { getAuthenticatedUser } = await import('@intterra/http');

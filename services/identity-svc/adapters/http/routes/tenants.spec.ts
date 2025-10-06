@@ -156,6 +156,7 @@ function buildFastifyWithTenantService(
     passwordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
+    notificationService: {} as any, // <-- Add this line to satisfy the DI contract
   });
 
   fastify.decorateRequest('diContainer', {
@@ -176,6 +177,7 @@ function buildFastifyWithTenantService(
       passwordPolicy: {} as any,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
+      notificationService: {} as any, // <-- Add this line to satisfy the DI contract
     }),
   });
   fastify.decorateRequest('userPayload', {

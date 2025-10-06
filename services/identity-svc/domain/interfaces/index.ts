@@ -23,6 +23,8 @@ export type * from './terms-and-conditions-service';
 export type * from './terms-and-conditions-repo';
 export type * from './invitation-repo';
 export type * from './invitation-service';
+export type * from './notification-repo';
+export type * from './notification-service';
 export type * from './email-service';
 export type * from './permission-repo';
 /* v8 ignore end */
