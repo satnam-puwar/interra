@@ -2,9 +2,14 @@
 // Import necessary types and services
 
 import type { IncidentDatabase } from '@infrastructure/database/database';
-import { PgIncidentTypeRepo } from '@infrastructure/repositories';
-import { IncidentTypeService } from '@app/services';
-import type { IIncidentTypeRepository, IIncidentTypeService } from '@domain/interfaces';
+import { PgCommandTeamRepo, PgIncidentTypeRepo } from '@infrastructure/repositories';
+import { CommandTeamService, IncidentTypeService } from '@app/services';
+import type {
+  ICommandTeamRepository,
+  ICommandTeamService,
+  IIncidentTypeRepository,
+  IIncidentTypeService,
+} from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import {
@@ -24,6 +29,8 @@ import type { IAuthorizationManagementService, IAuthorizationService } from '@in
 export interface IncidentServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
+  commandTeamRepository: ICommandTeamRepository;
+  commandTeamService: ICommandTeamService;
   incidentTypeRepository: IIncidentTypeRepository;
   incidentTypeService: IIncidentTypeService;
 }
@@ -67,6 +74,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   }
 
   // Create repositories
+  const commandTeamRepository = new PgCommandTeamRepo(db);
   const incidentTypeRepository = new PgIncidentTypeRepo(db);
 
   // Create services
@@ -98,11 +106,14 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   }
 
   // Initialize application services
+  const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
   const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
 
   return {
     authorizationService,
     authorizationManagementService,
+    commandTeamRepository,
+    commandTeamService,
     incidentTypeRepository,
     incidentTypeService,
   };
