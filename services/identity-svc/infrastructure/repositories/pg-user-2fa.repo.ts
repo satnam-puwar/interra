@@ -99,7 +99,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (fusionAuthActivated) {
         await this._client
           .updateTable('identity.users')
-          .set({ twoFactorEnabled: false })
+          .set({ twoFactorEnabled: true })
           .set({ twoFactorMethod: body.method })
           .where('authId', '=', userData.authId)
           .execute();
@@ -184,7 +184,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (fusionAuthActivated) {
         await this._client
           .updateTable('identity.users')
-          .set({ twoFactorEnabled: true })
+          .set({ twoFactorEnabled: false })
           .set({ twoFactorMethod: 'email' })
           .where('authId', '=', userData.authId)
           .execute();
