@@ -97,7 +97,7 @@ jobs:
             --app-name identity-service \
             --environment dev \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
             --token ${{ secrets.HORIZON_PAT }}
 
       - name: Update K8s manifests for staging environment
@@ -116,7 +116,7 @@ jobs:
             --app-name identity-service \
             --environment staging \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
             --token ${{ secrets.HORIZON_PAT }}
 
     # Manual deployment to production (requires approval)
@@ -143,7 +143,7 @@ jobs:
             --app-name identity-service \
             --environment production \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
             --token ${{ secrets.HORIZON_PAT }}
 
   
