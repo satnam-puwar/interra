@@ -1,4 +1,4 @@
-name: CI/CD Workflow for DEVELOPMENT public build and push image
+name: Build and Deploy Public Applications
 # Documentation Comment:
 #
 # This workflow requires the following secrets to be set in the repository settings:

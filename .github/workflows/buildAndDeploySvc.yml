@@ -1,4 +1,4 @@
-name: CI/CD Workflow for DEVELOPMENT build and push image
+name: Build and Deploy Commercial Applications
 
 # Documentation Comment:
 #
@@ -22,12 +22,7 @@ on:
       - "services/**"
       - "!services/identity-svc/**"
 
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: "The environment to deploy"
-        required: true
-        default: "dev"
+  workflow_dispatch: {}
 
 jobs:
   build-identity:
