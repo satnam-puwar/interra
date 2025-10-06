@@ -22,10 +22,10 @@ const permissionAttributesSchema = Type.Object({
   name: Type.String(),
   description: Type.Union([Type.String(), Type.Null()]),
   isActive: Type.Boolean(),
-  createdAt: Type.String(),
-  updatedAt: Type.String(),
-  createdBy: Type.String(),
-  updatedBy: Type.String(),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  createdBy: Type.String({ format: 'uuid' }),
+  updatedBy: Type.String({ format: 'uuid' }),
 });
 
 const roleWithPermissionsSchema = Type.Intersect([
