@@ -66,6 +66,7 @@ jobs:
           echo "building IMAGE: $IMAGE"
           docker build -f ./services/public-users/Dockerfile.public-users-migrations -t $IMAGE ./services/public-users/
           docker push $IMAGE
+
   update-k8-manifests:
     name: Update k8s manifests
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
@@ -76,7 +77,7 @@ jobs:
         if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+          curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
               -H "Accept: application/vnd.github.v3.raw" \
               -o trigger-image-update.sh \
               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -87,15 +88,15 @@ jobs:
           ./trigger-image-update.sh \
             --app-name identity-service \
             --environment dev \
-            --git-sha ${{ steps.vars.outputs.git_sha }} \
-            --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
-            --token ${{ secrets.HORIZON_PAT }}
+            --git-sha ${{ needs.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/public-users,${{ secrets.ACR_NAME_IDENTITY }}/public-users-migrations" \
+            --token ${{ secrets.PUBLIC_PAT }}
 
       - name: Update K8s manifests for staging environment
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+          curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
               -H "Accept: application/vnd.github.v3.raw" \
               -o trigger-image-update.sh \
               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -106,9 +107,9 @@ jobs:
           ./trigger-image-update.sh \
             --app-name identity-service \
             --environment staging \
-            --git-sha ${{ steps.vars.outputs.git_sha }} \
-            --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
-            --token ${{ secrets.HORIZON_PAT }}
+            --git-sha ${{ needs.build-public.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/public-users,${{ secrets.ACR_NAME_IDENTITY }}/public-users-migrations" \
+            --token ${{ secrets.PUBLIC_PAT }}
 
     # Manual deployment to production (requires approval)
   update-k8-manifests-production:
@@ -122,7 +123,7 @@ jobs:
       - name: Update K8s manifests for production environment
         run: |
           # Download the trigger script
-          curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+          curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
               -H "Accept: application/vnd.github.v3.raw" \
               -o trigger-image-update.sh \
               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
@@ -133,6 +134,6 @@ jobs:
           ./trigger-image-update.sh \
             --app-name identity-service \
             --environment production \
-            --git-sha ${{ needs.build.outputs.git_sha }} \
-            --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
-            --token ${{ secrets.HORIZON_PAT }}
+            --git-sha ${{ needs.build-public.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/public-users,${{ secrets.ACR_NAME_IDENTITY }}/public-users-migrations" \
+            --token ${{ secrets.PUBLIC_PAT }}

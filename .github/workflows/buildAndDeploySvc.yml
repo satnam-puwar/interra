@@ -25,10 +25,6 @@ jobs:
     name: Build & Push identity-svc
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      SERVICE_NAME: identity-svc
-      DOCKERFILE: Dockerfile.identity
-      IMAGE_NAME: horizon-platform
     outputs:
       git_sha: ${{ steps.vars.outputs.git_sha }}
     steps:
@@ -65,9 +61,9 @@ jobs:
           docker push $IMAGE
 
           # building the migration image
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform-migrations:${{ steps.vars.outputs.git_sha }}
+          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations:${{ steps.vars.outputs.git_sha }}
           echo "building IMAGE: $IMAGE"
-          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} -t $IMAGE ./services/identity-svc/
+          docker build -f ./services/identity-service-migrations/Dockerfile.identity-migrations -t $IMAGE ./services/identity-svc/
           docker push $IMAGE
 
   update-k8-manifests:
@@ -88,11 +84,11 @@ jobs:
           chmod +x trigger-image-update.sh
 
           # Trigger update for dev environment
-          ./trigger-image-update.sh \
+          ./trigger-image-update.sh \d
             --app-name identity-service \
             --environment dev \
-            --git-sha ${{ steps.vars.outputs.git_sha }} \
-            --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
+            --git-sha ${{ needs.build-identity.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
             --token ${{ secrets.PUBLIC_PAT }}
 
       - name: Update K8s manifests for staging environment
@@ -110,8 +106,8 @@ jobs:
           ./trigger-image-update.sh \
             --app-name identity-service \
             --environment staging \
-            --git-sha ${{ steps.vars.outputs.git_sha }} \
-            --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
+            --git-sha ${{ needs.build-identity.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
             --token ${{ secrets.PUBLIC_PAT }}
 
     # Manual deployment to production (requires approval)
@@ -137,8 +133,8 @@ jobs:
           ./trigger-image-update.sh \
             --app-name identity-service \
             --environment production \
-            --git-sha ${{ needs.build.outputs.git_sha }} \
-            --images "${{ env.REGISTRY }}/horizon-platform,${{ env.REGISTRY }}/identity-svc-migrations" \
+            --git-sha ${{ needs.build-identity.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-svc-migrations" \
             --token ${{ secrets.PUBLIC_PAT }}
 
   # NOTE: The following variables are defined in the repository secrets and are not dead, just not used in this workflow.
