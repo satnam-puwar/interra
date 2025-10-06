@@ -93,7 +93,7 @@ jobs:
           ./trigger-image-update.sh \
             --app-name public-users \
             --environment dev \
-            --git-sha ${{ needs.outputs.git_sha }} \
+            --git-sha ${{ needs.build-public.outputs.git_sha }} \
             --images "${{ secrets.ACR_NAME_PUBLIC }}/public-users,${{ secrets.ACR_NAME_PUBLIC }}/public-users-migrations" \
             --token ${{ secrets.PUBLIC_PAT }}
 
