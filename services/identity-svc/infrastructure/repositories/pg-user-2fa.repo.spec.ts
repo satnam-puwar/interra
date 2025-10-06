@@ -115,9 +115,7 @@ describe('PgUser2FaRepo', () => {
     expect(dbUser?.twoFactorEnabled).toBe(true);
   });
 
-  it('activates 2FA with authenticator method and secret', async () => {
-    const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['abc'] });
-    fetchMock.mockResolvedValueOnce({ status: 200, json: jsonMock });
+  it('throws when trying to activate non-email method', async () => {
     const body: UserActivate2FaRequest = {
       tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
       userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
@@ -126,17 +124,9 @@ describe('PgUser2FaRepo', () => {
       code: '123456',
       secret: 'AUTHENTICATOR_SECRET',
     };
-    const result = await repo.activate2Fa(body);
-    expect(jsonMock).toHaveBeenCalled();
-    expect(result).toEqual({ recoveryCodes: ['abc'] });
-    // Assert DB twoFactorEnabled is true
-    const dbUser = await db
-      .selectFrom('identity.users')
-      .selectAll()
-      .where('id', '=', userId.attributes.value)
-      .executeTakeFirst();
-    expect(dbUser?.twoFactorEnabled).toBe(true);
-    expect(dbUser?.twoFactorMethod).toBe('authenticator');
+    await expect(repo.activate2Fa(body)).rejects.toThrow(
+      `Two-factor method 'authenticator' is not yet supported. Currently only 'email' is implemented.`,
+    );
   });
 
   it('throws on non-200 response from activate2Fa', async () => {
