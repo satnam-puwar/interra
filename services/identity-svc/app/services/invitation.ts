@@ -7,6 +7,7 @@ import type {
   GuestInvitationServiceQuery,
   GuestInvitationServiceResponse,
   UserInvitationServiceResponse,
+  UserInvitationDetails,
 } from '@domain/interfaces/invitation-service';
 import type {
   IInvitationRepository,
@@ -258,5 +259,14 @@ export class InvitationService implements IInvitationService {
       },
       analytics: result.analytics,
     };
+  }
+
+  async getInvitationById(id: UUID): Promise<UserInvitationDetails | null> {
+    const invitation = await this.invitationRepo.getInvitationWithUsages(id);
+    if (!invitation) {
+      return null;
+    }
+
+    return invitation;
   }
 }

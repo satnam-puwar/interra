@@ -13,7 +13,10 @@ import type {
   UserInvitationRepoResult,
   UserInvitationData,
 } from '@domain/interfaces/invitation-repo';
-import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
+import type {
+  InvitationTargetAudience,
+  UserInvitationDetails,
+} from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgInvitationRepo implements IInvitationRepository {
@@ -847,5 +850,78 @@ export class PgInvitationRepo implements IInvitationRepository {
         totalUsers,
       },
     };
+  }
+
+  async getInvitationWithUsages(id: UUID): Promise<UserInvitationDetails | null> {
+    const invitation = await this._client
+      .selectFrom('identity.invitations')
+      .where('id', '=', id.attributes.value)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!invitation) {
+      return null;
+    }
+
+    // Core invitation with roles and groups
+    const enrichedInvitation = await this.enrichUserInvitationData(invitation);
+
+    // Analytics: total usage count and last used timestamp
+    const usageAgg = (await this._client
+      .selectFrom('identity.invitation_usages')
+      .where('invitationLinkId', '=', invitation.id)
+      .select(eb => [eb.fn.count('id').as('totalUsage'), eb.fn.max('usedAt').as('lastUsedAt')])
+      .executeTakeFirst()) as { totalUsage: unknown; lastUsedAt: Date | null } | undefined;
+
+    const totalUsage = Number(usageAgg?.totalUsage ?? 0);
+    const lastUsedAt = usageAgg?.lastUsedAt ?? null;
+
+    // Days left to expire (null if already expired)
+    const now = new Date();
+    const { expiresAt } = enrichedInvitation;
+    const daysLeftToExpire =
+      expiresAt > now
+        ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+        : null;
+
+    // Recent usages: group by usedAt (or list latest usages) and set location to 'New york'
+    const recentUsagesRows = (await this._client
+      .selectFrom('identity.invitation_usages')
+      .where('invitationLinkId', '=', invitation.id)
+      .select(['usedAt'])
+      .orderBy('usedAt', 'desc')
+      .limit(10)
+      .execute()) as Array<{ usedAt: Date }>;
+
+    const recentUsages = recentUsagesRows.map(r => ({
+      usedAt: r.usedAt,
+      location: 'New york' as const,
+      count: 1,
+    }));
+
+    return {
+      invitationDetails: {
+        id: enrichedInvitation.id,
+        tenantId: enrichedInvitation.tenantId,
+        purpose: enrichedInvitation.purpose,
+        token: enrichedInvitation.token,
+        targetAudience: enrichedInvitation.targetAudience,
+        expiresAt: enrichedInvitation.expiresAt,
+        revokedAt: enrichedInvitation.revokedAt,
+        lastUsedAt: enrichedInvitation.lastUsedAt,
+        createdAt: enrichedInvitation.createdAt,
+        isDeleted: invitation.isDeleted,
+        roles: enrichedInvitation.roles,
+        groups: enrichedInvitation.groups,
+      },
+      analytics: {
+        totalUsage,
+        lastUsedAt,
+        daysLeftToExpire,
+      },
+      recentUsages,
+      activityLogs: [],
+    } as UserInvitationDetails;
   }
 }

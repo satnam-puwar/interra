@@ -4,6 +4,7 @@ import {
   transformGuestInvitationResponseToDTO,
   transformGuestInvitationListToDTO,
   transformUserInvitationListToDTO,
+  transformIntoInvitationDetailsDTO,
 } from '@app/dtos/invitation';
 import type { GuestInvitationServiceQuery } from '@domain/interfaces/invitation-service';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
@@ -403,6 +404,61 @@ const userInvitationApiResponseSchema = Type.Object({
     expiring: Type.Integer({ minimum: 0 }),
     unused: Type.Integer({ minimum: 0 }),
     totalUsers: Type.Integer({ minimum: 0 }),
+  }),
+});
+
+// Single invitation details response schema for GET /invitations/:id
+const invitationDetailsResponseSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  attributes: Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    purpose: Type.Union([Type.String(), Type.Null()]),
+    token: Type.String(),
+    targetAudience: Type.Union([
+      Type.Literal('MY_AGENCY_USERS'),
+      Type.Literal('EXTERNAL_INTERRA_USERS'),
+      Type.Literal('ANY_AUTHENTICATED_USER'),
+    ]),
+    expiresAt: Type.String({ format: 'date-time' }),
+    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    isDeleted: Type.Boolean(),
+    roles: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
+      }),
+    ),
+    groups: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
+      }),
+    ),
+    analytics: Type.Object({
+      totalUsage: Type.Integer({ minimum: 0 }),
+      lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+      daysLeftToExpire: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
+    }),
+    recentUsages: Type.Array(
+      Type.Object({
+        usedAt: Type.String({ format: 'date-time' }),
+        location: Type.Union([Type.String(), Type.Null()]),
+        count: Type.Integer({ minimum: 0 }),
+      }),
+    ),
+    activityLogs: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        action: Type.String(),
+        performedBy: Type.String({ format: 'uuid' }),
+        performedAt: Type.String({ format: 'date-time' }),
+        location: Type.Union([Type.String(), Type.Null()]),
+      }),
+    ),
   }),
 });
 
@@ -975,7 +1031,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Get one invitation by its ID
   fastify.get<{
     Params: { id: string };
-    Reply: Static<typeof invitationResponseSchema>;
+    Reply: Static<typeof invitationDetailsResponseSchema>;
   }>(
     '/invitations/:id',
     {
@@ -988,7 +1044,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           id: Type.String({ format: 'uuid' }),
         }),
         response: {
-          200: Type.Object({}),
+          200: invitationDetailsResponseSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -1015,7 +1071,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (!invitation) {
         throw new NotFoundError('Invitation not found');
       }
-      return reply.status(200).send((invitation));
+      return reply.status(200).send(transformIntoInvitationDetailsDTO(invitation));
     },
   );
 };

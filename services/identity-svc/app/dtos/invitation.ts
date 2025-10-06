@@ -4,6 +4,7 @@ import type {
   GuestInvitationResponse,
   GuestInvitationServiceResponse,
   UserInvitationServiceResponse,
+  UserInvitationDetails,
 } from '@domain/interfaces/invitation-service';
 
 export interface InvitationDTO {
@@ -274,5 +275,91 @@ export function transformUserInvitationListToDTO(
     }),
     pagination: response.pagination,
     analytics: response.analytics,
+  };
+}
+
+// Invitation details (single) DTO for GET /invitations/:id
+export interface InvitationDetailsDTO {
+  id: string;
+  createdAt: string;
+  attributes: {
+    tenantId: string;
+    purpose: string | null;
+    token: string;
+    targetAudience: InvitationTargetAudience;
+    expiresAt: string;
+    revokedAt: string | null;
+    lastUsedAt: string | null;
+    isDeleted: boolean;
+    roles: Array<{ id: string; name: string; description: string | null }>;
+    groups: Array<{ id: string; name: string; description: string | null }>;
+    analytics: {
+      totalUsage: number;
+      lastUsedAt: string | null;
+      daysLeftToExpire: number | null;
+    };
+    recentUsages: Array<{ usedAt: string; location: string | null; count: number }>;
+    activityLogs: Array<{
+      id: string;
+      action: string;
+      performedBy: string;
+      performedAt: string;
+      location: string | null;
+    }>;
+  };
+}
+
+export function transformIntoInvitationDetailsDTO(
+  invitation: UserInvitationDetails,
+): InvitationDetailsDTO {
+  return {
+    id: invitation.invitationDetails.id,
+    createdAt: new Date(invitation.invitationDetails.createdAt).toISOString(),
+    attributes: {
+      tenantId: invitation.invitationDetails.tenantId,
+      purpose: invitation.invitationDetails.purpose,
+      token: invitation.invitationDetails.token,
+      targetAudience: invitation.invitationDetails.targetAudience,
+      expiresAt: new Date(invitation.invitationDetails.expiresAt).toISOString(),
+      revokedAt:
+        invitation.invitationDetails.revokedAt != null
+          ? new Date(invitation.invitationDetails.revokedAt).toISOString()
+          : null,
+      lastUsedAt:
+        invitation.invitationDetails.lastUsedAt != null
+          ? new Date(invitation.invitationDetails.lastUsedAt).toISOString()
+          : null,
+      isDeleted: invitation.invitationDetails.isDeleted,
+      roles: invitation.invitationDetails.roles.map(r => ({
+        id: r.id,
+        name: r.name,
+        description: r.description ?? null,
+      })),
+      groups: invitation.invitationDetails.groups.map(g => ({
+        id: g.id,
+        name: g.name,
+        description: g.description ?? null,
+      })),
+      analytics: {
+        totalUsage: invitation.analytics.totalUsage,
+        lastUsedAt:
+          invitation.analytics.lastUsedAt != null
+            ? new Date(invitation.analytics.lastUsedAt).toISOString()
+            : null,
+        daysLeftToExpire: invitation.analytics.daysLeftToExpire,
+      },
+      recentUsages: invitation.recentUsages.map(u => ({
+        usedAt: new Date(u.usedAt).toISOString(),
+        location: u.location ?? null,
+        count: u.count,
+      })),
+      activityLogs: invitation.activityLogs.map(a => ({
+        id: a.id,
+        action: a.action,
+        performedBy: a.performedBy,
+        performedAt: new Date(a.performedAt).toISOString(),
+        location: a.location ?? null,
+      })),
+    },
   };
 }

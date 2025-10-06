@@ -139,7 +139,28 @@ export interface UserInvitationServiceResponse {
 }
 
 export interface UserInvitationDetails {
-  invitationDetails: UserInvitationData;
+  invitationDetails: {
+    id: string;
+    tenantId: string;
+    purpose: string | null;
+    token: string;
+    targetAudience: InvitationTargetAudience;
+    expiresAt: Date;
+    revokedAt: Date | null;
+    lastUsedAt: Date | null;
+    createdAt: Date;
+    isDeleted: boolean;
+    roles: {
+      id: string;
+      name: string;
+      description: string | null;
+    }[];
+    groups: {
+      id: string;
+      name: string;
+      description: string | null;
+    }[];
+  };
   analytics: {
     totalUsage: number;
     lastUsedAt: Date | null;
@@ -149,6 +170,13 @@ export interface UserInvitationDetails {
     usedAt: Date;
     location: string | null;
     count: number;
+  }[];
+  activityLogs: {
+    id: string;
+    action: string;
+    performedBy: string;
+    performedAt: Date;
+    location: string | null;
   }[];
 }
 
