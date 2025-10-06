@@ -32,7 +32,6 @@ on:
       tag:
         description: "The tag to deploy"
         required: true
-        default: "latest"
         type: string
 
 jobs:

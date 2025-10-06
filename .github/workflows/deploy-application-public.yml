@@ -32,7 +32,6 @@ on:
       tag:
         description: "The tag to deploy"
         required: true
-        default: "latest"
         type: string
 
 jobs:
@@ -47,7 +46,7 @@ jobs:
           curl -s -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
-               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh"
+               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
           # Make the script executable
           chmod +x trigger-image-update.sh
