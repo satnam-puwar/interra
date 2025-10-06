@@ -72,7 +72,7 @@ jobs:
           # building the migration image
           IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations:${{ steps.vars.outputs.git_sha }}
           echo "building IMAGE: $IMAGE"
-          docker build -f ./services/identity-service-migrations/Dockerfile.identity-migrations -t $IMAGE ./services/identity-svc/
+          docker build -f ./services/identity-svc/Dockerfile.identity-migrations -t $IMAGE ./services/identity-svc/
           docker push $IMAGE
 
   update-k8-manifests:
@@ -93,7 +93,7 @@ jobs:
           chmod +x trigger-image-update.sh
 
           # Trigger update for dev environment
-          ./trigger-image-update.sh \d
+          ./trigger-image-update.sh \
             --app-name identity-service \
             --environment dev \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
