@@ -94,6 +94,8 @@ describe('incident type routes', () => {
       authorizationManagementService: {} as any,
       incidentTypeRepository: {} as any,
       incidentTypeService: mockIncidentTypeService,
+      commandTeamRepository: {} as any,
+      commandTeamService: {} as any,
     };
 
     // Build the test server
