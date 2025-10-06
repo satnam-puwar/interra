@@ -885,19 +885,21 @@ export class PgInvitationRepo implements IInvitationRepository {
         ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
         : null;
 
-    // Recent usages: group by usedAt (or list latest usages) and set location to 'New york'
-    const recentUsagesRows = (await this._client
+    // Recent usages: group by usedAt and include count per timestamp; set location to 'New york'
+    const recentUsageGroups = (await this._client
       .selectFrom('identity.invitation_usages')
       .where('invitationLinkId', '=', invitation.id)
       .select(['usedAt'])
+      .select(eb => eb.fn.count('id').as('count'))
+      .groupBy('usedAt')
       .orderBy('usedAt', 'desc')
       .limit(10)
-      .execute()) as Array<{ usedAt: Date }>;
+      .execute()) as Array<{ usedAt: Date; count: unknown }>;
 
-    const recentUsages = recentUsagesRows.map(r => ({
-      usedAt: r.usedAt,
-      location: 'New york' as const,
-      count: 1,
+    const recentUsages = recentUsageGroups.map(g => ({
+      usedAt: g.usedAt,
+      location: 'New York, NY' as const,
+      count: Number(g.count ?? 0),
     }));
 
     return {
@@ -921,7 +923,6 @@ export class PgInvitationRepo implements IInvitationRepository {
         daysLeftToExpire,
       },
       recentUsages,
-      activityLogs: [],
-    } as UserInvitationDetails;
+    };
   }
 }

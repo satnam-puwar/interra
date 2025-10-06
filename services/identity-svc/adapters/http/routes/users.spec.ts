@@ -274,6 +274,7 @@ describe('user routes', () => {
       createGuestInvitations: vi.fn(),
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
+      getInvitationById: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -2997,6 +2998,139 @@ describe('user routes', () => {
 
       expect(response.guestInvitations).toEqual([]);
       expect(response.pagination.total).toBe(0);
+    });
+  });
+
+  describe('GET /invitations/:id', () => {
+    it('should return invitation details when found and map to DTO shape', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      // Rebuild fastify to use provided payload
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const id = new UUID();
+      const token = generateAuthToken(userPayload.userId);
+
+      const serviceResult = {
+        invitationDetails: {
+          id: id.attributes.value,
+          tenantId: userPayload.tenantId.attributes.value,
+          purpose: 'Team invite',
+          token: 'tok-abc',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date('2030-01-01T00:00:00.000Z'),
+          revokedAt: null,
+          lastUsedAt: null,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          isDeleted: false,
+          roles: [{ id: new UUID().attributes.value, name: 'Role A', description: 'desc' }],
+          groups: [{ id: new UUID().attributes.value, name: 'Group A', description: 'gdesc' }],
+        },
+        analytics: { totalUsage: 3, lastUsedAt: null, daysLeftToExpire: 10 },
+        recentUsages: [
+          { usedAt: new Date('2025-01-02T00:00:00.000Z'), location: 'New York, NY', count: 2 },
+        ],
+      };
+
+      (invitationService.getInvitationById as any).mockResolvedValueOnce(serviceResult);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/${id.attributes.value}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+
+      // Service should be called with UUID and principal
+      expect(invitationService.getInvitationById).toHaveBeenCalledWith(
+        expect.any(UUID),
+        expect.objectContaining({ authenticated: true, tenantId: userPayload.tenantId }),
+      );
+
+      // Top-level fields
+      expect(body.id).toBe(serviceResult.invitationDetails.id);
+      expect(typeof body.createdAt).toBe('string');
+
+      // Attributes mapping
+      expect(body.attributes).toEqual(
+        expect.objectContaining({
+          tenantId: serviceResult.invitationDetails.tenantId,
+          purpose: 'Team invite',
+          token: 'tok-abc',
+          targetAudience: 'MY_AGENCY_USERS',
+          isDeleted: false,
+        }),
+      );
+      expect(body.attributes.expiresAt).toBe(
+        serviceResult.invitationDetails.expiresAt.toISOString(),
+      );
+      expect(body.attributes.revokedAt).toBeNull();
+      expect(body.attributes.lastUsedAt).toBeNull();
+
+      // Roles & groups
+      expect(body.attributes.roles).toHaveLength(1);
+      expect(body.attributes.roles[0]).toEqual(
+        expect.objectContaining({ name: 'Role A', description: 'desc' }),
+      );
+      expect(body.attributes.groups).toHaveLength(1);
+      expect(body.attributes.groups[0]).toEqual(
+        expect.objectContaining({ name: 'Group A', description: 'gdesc' }),
+      );
+
+      // Analytics & usage
+      expect(body.attributes.analytics.totalUsage).toBe(3);
+      expect(body.attributes.analytics.lastUsedAt).toBeNull();
+      expect(body.attributes.analytics.daysLeftToExpire).toBe(10);
+      expect(body.attributes.recentUsages).toHaveLength(1);
+      expect(body.attributes.recentUsages[0]).toEqual(
+        expect.objectContaining({ location: 'New York, NY', count: 2 }),
+      );
+      expect(typeof body.attributes.recentUsages[0].usedAt).toBe('string');
+    });
+
+    it('should return 404 when invitation is not found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const id = new UUID();
+      const token = generateAuthToken(userPayload.userId);
+      (invitationService.getInvitationById as any).mockResolvedValueOnce(null);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/${id.attributes.value}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('should return 400 for invalid UUID param', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/not-a-uuid`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
     });
   });
 

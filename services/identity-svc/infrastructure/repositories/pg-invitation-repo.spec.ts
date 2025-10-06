@@ -1965,4 +1965,167 @@ describe('PgInvitationRepo', async () => {
       expect(byGroup.userInvitations.length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  describe('getInvitationWithUsages', () => {
+    it('should return invitation details with analytics and grouped recent usages', async () => {
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000); // +2 days
+
+      // Create a unique token to avoid constraint collisions
+      const token = `tok-analytics-${new UUID().attributes.value.slice(0, 8)}`;
+
+      // Create invitation using repository to ensure enrichment works as in production
+      const created = await invitationRepo.createInvitation({
+        tenantId,
+        purpose: 'Analytics test',
+        token,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+        roleIds: [new UUID(roleId1)],
+        groupIds: [new UUID(groupId1)],
+      });
+
+      // Seed usages: two at the same timestamp (usedAtA) and one later (usedAtB)
+      const usedAtA = new Date(now.getTime() - 60 * 60 * 1000); // 1 hour ago
+      const usedAtB = new Date(now.getTime() - 30 * 60 * 1000); // 30 minutes ago
+
+      await db
+        .insertInto('identity.invitation_usages')
+        .values([
+          {
+            invitationLinkId: created.id,
+            userId: new UUID().attributes.value,
+            usedAt: usedAtA,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            invitationLinkId: created.id,
+            userId: new UUID().attributes.value,
+            usedAt: usedAtA,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            invitationLinkId: created.id,
+            userId: new UUID().attributes.value,
+            usedAt: usedAtB,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+        ])
+        .execute();
+
+      const result = await invitationRepo.getInvitationWithUsages(new UUID(created.id));
+
+      expect(result).not.toBeNull();
+
+      // Invitation details
+      expect(result!.invitationDetails.id).toBe(created.id);
+      expect(result!.invitationDetails.tenantId).toBe(tenantId.attributes.value);
+      expect(result!.invitationDetails.purpose).toBe('Analytics test');
+      expect(result!.invitationDetails.token).toBe(token);
+      expect(result!.invitationDetails.targetAudience).toBe('MY_AGENCY_USERS');
+      expect(result!.invitationDetails.expiresAt.getTime()).toBe(expiresAt.getTime());
+      expect(result!.invitationDetails.roles).toHaveLength(1);
+      expect(result!.invitationDetails.roles[0].id).toBe(roleId1);
+      expect(result!.invitationDetails.groups).toHaveLength(1);
+      expect(result!.invitationDetails.groups[0].id).toBe(groupId1);
+
+      // Analytics
+      expect(result!.analytics.totalUsage).toBe(3);
+      expect(result!.analytics.lastUsedAt!.getTime()).toBe(usedAtB.getTime());
+      const expectedDaysLeft = Math.ceil(
+        (expiresAt.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24),
+      );
+      // daysLeftToExpire should be close to calculated value (>=1 and <=2 typically)
+      expect(result!.analytics.daysLeftToExpire).toBeGreaterThanOrEqual(expectedDaysLeft - 1);
+      expect(result!.analytics.daysLeftToExpire).toBeLessThanOrEqual(expectedDaysLeft + 1);
+
+      // Recent usages grouped by usedAt, ordered desc, with fixed location
+      expect(result!.recentUsages).toHaveLength(2);
+      // First is usedAtB (latest)
+      expect(result!.recentUsages[0].usedAt.getTime()).toBe(usedAtB.getTime());
+      expect(result!.recentUsages[0].count).toBe(1);
+      expect(result!.recentUsages[0].location).toBe('New York, NY');
+      // Second is usedAtA with count 2
+      expect(result!.recentUsages[1].usedAt.getTime()).toBe(usedAtA.getTime());
+      expect(result!.recentUsages[1].count).toBe(2);
+      expect(result!.recentUsages[1].location).toBe('New York, NY');
+    });
+
+    it('should return null for non-existent invitation id', async () => {
+      const result = await invitationRepo.getInvitationWithUsages(new UUID());
+      expect(result).toBeNull();
+    });
+
+    it('should return null for deleted invitation', async () => {
+      const id = new UUID().attributes.value;
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id,
+          tenantId: tenantId.attributes.value,
+          purpose: 'Deleted',
+          token: `tok-deleted-${new UUID().attributes.value.slice(0, 8)}`,
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          isDeleted: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.getInvitationWithUsages(new UUID(id));
+      expect(result).toBeNull();
+    });
+
+    it('should limit recent usages to 10 and order by usedAt desc', async () => {
+      const token = `tok-limit-${new UUID().attributes.value.slice(0, 8)}`;
+      const created = await invitationRepo.createInvitation({
+        tenantId,
+        purpose: 'Limit test',
+        token,
+        targetAudience: 'MY_AGENCY_USERS',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+        roleIds: [],
+        groupIds: [],
+      });
+
+      const base = Date.now();
+      // Insert 12 distinct usage timestamps
+      const usages = Array.from({ length: 12 }, (_, i) => new Date(base - i * 60 * 1000));
+      await db
+        .insertInto('identity.invitation_usages')
+        .values(
+          usages.map(u => ({
+            invitationLinkId: created.id,
+            userId: new UUID().attributes.value,
+            usedAt: u,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })),
+        )
+        .execute();
+
+      const result = await invitationRepo.getInvitationWithUsages(new UUID(created.id));
+
+      expect(result).not.toBeNull();
+      expect(result!.recentUsages.length).toBe(10);
+      // Ensure ordered desc by usedAt
+      const times = result!.recentUsages.map(r => r.usedAt.getTime());
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i]).toBeLessThanOrEqual(times[i - 1]);
+      }
+      // Top should be the newest usage (usages[0])
+      expect(result!.recentUsages[0].usedAt.getTime()).toBe(usages[0].getTime());
+    });
+  });
 });

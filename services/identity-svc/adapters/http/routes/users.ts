@@ -450,15 +450,6 @@ const invitationDetailsResponseSchema = Type.Object({
         count: Type.Integer({ minimum: 0 }),
       }),
     ),
-    activityLogs: Type.Array(
-      Type.Object({
-        id: Type.String({ format: 'uuid' }),
-        action: Type.String(),
-        performedBy: Type.String({ format: 'uuid' }),
-        performedAt: Type.String({ format: 'date-time' }),
-        location: Type.Union([Type.String(), Type.Null()]),
-      }),
-    ),
   }),
 });
 

@@ -78,6 +78,7 @@ describe('InvitationService', () => {
       createGuestInvitation: vi.fn(),
       getInvitationByToken: vi.fn(),
       getInvitationById: vi.fn(),
+      getInvitationWithUsages: vi.fn(),
       revokeInvitation: vi.fn(),
       updateLastUsed: vi.fn(),
       getGuestInvitationByToken: vi.fn(),
@@ -1121,6 +1122,60 @@ describe('InvitationService', () => {
           pagination: { page: 1, limit: 20, offset: 0 },
         } as any),
       ).rejects.toThrow('DB error');
+    });
+  });
+
+  describe('InvitationService.getInvitationById', () => {
+    it('returns invitation details when found', async () => {
+      const id = new UUID();
+      const repoValue = {
+        invitationDetails: {
+          id: id.attributes.value,
+          tenantId: new UUID().attributes.value,
+          purpose: 'Team invite',
+          token: 'tok-abc',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date('2025-12-31T23:59:59.999Z'),
+          revokedAt: null,
+          lastUsedAt: null,
+          createdAt: new Date('2025-01-01T00:00:00.000Z'),
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        },
+        analytics: {
+          totalUsage: 3,
+          lastUsedAt: null,
+          daysLeftToExpire: 10,
+        },
+        recentUsages: [
+          { usedAt: new Date('2025-01-02T00:00:00.000Z'), location: 'New York, NY', count: 2 },
+        ],
+      } as any;
+
+      (mockInvitationRepo.getInvitationWithUsages as any).mockResolvedValueOnce(repoValue);
+
+      const result = await invitationService.getInvitationById(id);
+
+      expect(mockInvitationRepo.getInvitationWithUsages).toHaveBeenCalledWith(id);
+      expect(result).toEqual(repoValue);
+    });
+
+    it('returns null when repository returns null', async () => {
+      const id = new UUID();
+      (mockInvitationRepo.getInvitationWithUsages as any).mockResolvedValueOnce(null);
+
+      const result = await invitationService.getInvitationById(id);
+      expect(result).toBeNull();
+    });
+
+    it('propagates repository errors', async () => {
+      const id = new UUID();
+      (mockInvitationRepo.getInvitationWithUsages as any).mockRejectedValueOnce(
+        new Error('db failed'),
+      );
+
+      await expect(invitationService.getInvitationById(id)).rejects.toThrow('db failed');
     });
   });
 });

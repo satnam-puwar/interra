@@ -299,13 +299,6 @@ export interface InvitationDetailsDTO {
       daysLeftToExpire: number | null;
     };
     recentUsages: Array<{ usedAt: string; location: string | null; count: number }>;
-    activityLogs: Array<{
-      id: string;
-      action: string;
-      performedBy: string;
-      performedAt: string;
-      location: string | null;
-    }>;
   };
 }
 
@@ -352,13 +345,6 @@ export function transformIntoInvitationDetailsDTO(
         usedAt: new Date(u.usedAt).toISOString(),
         location: u.location ?? null,
         count: u.count,
-      })),
-      activityLogs: invitation.activityLogs.map(a => ({
-        id: a.id,
-        action: a.action,
-        performedBy: a.performedBy,
-        performedAt: new Date(a.performedAt).toISOString(),
-        location: a.location ?? null,
       })),
     },
   };

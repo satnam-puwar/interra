@@ -171,13 +171,6 @@ export interface UserInvitationDetails {
     location: string | null;
     count: number;
   }[];
-  activityLogs: {
-    id: string;
-    action: string;
-    performedBy: string;
-    performedAt: Date;
-    location: string | null;
-  }[];
 }
 
 export interface IInvitationService {
