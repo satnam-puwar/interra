@@ -166,3 +166,75 @@ You can also use the "Serve Identity Service" or "Run Tests" launch profiles to 
 
 - **ESLint**: Linting and code quality.
 - **Vitest**: Test runner integration.
+
+## 🔒 Pull Request Approval Workflow
+
+This repository enforces a **two-stage PR approval process** using a custom GitHub Actions workflow.
+
+### How it works
+
+1. **Developer opens a PR**  
+   - The PR is automatically assigned to a **Partner Tech Lead (PTL)**.  
+   - PTLs are responsible for the **first layer of review**.  
+
+2. **PTL Review**  
+   - Once a PTL **approves**, the workflow automatically:  
+     - Requests review from the **Internal Lead (IL)** team.  
+     - Reassigns the PR to an Internal Lead for ownership.  
+
+3. **Internal Lead Review**  
+   - The Internal Lead provides the **final approval**.  
+   - Only when **both a PTL and an IL have approved**, the workflow marks the PR as passing the `approval-gate` check.
+
+4. **Merge requirements**  
+   - Branch protection rules require the `approval-gate` check to be **successful** before merging.  
+   - This ensures **no PR merges without review and approval from both sides**.  
+
+---
+
+### 🛠 Setup Details
+
+#### Teams
+- Two GitHub teams are used:
+  - Partner Tech Leads (`PARTNER_TEAM_SLUG`)
+  - Internal Leads (`INTERNAL_TEAM_SLUG`)  
+
+#### Variables
+The workflow is parameterized with repository variables so it can be reused across projects.  
+Go to: **Settings → Secrets and variables → Variables → Add new variable**  
+Set the following:
+
+| Variable Name            | Example Value                 | Purpose |
+|---------------------------|------------------------------|---------|
+| `PARTNER_USERS_CSV`      | `lalittecharch`               | CSV list of members of the Partener Tech Lead team (no @ sign) |
+| `INTERNAL_USERS_CSV`     | `jspradlin-intterra,tomeldar`         | CSV list of members of the Internal Lead team no (@ sign) |
+| `PARTNER_TEAM_SLUG`      | `capital-numbers-tl-backend`  | Slug of the Partner Tech Lead team |
+| `INTERNAL_TEAM_SLUG`     | `intterra-tech-leads`         | Slug of the Internal Lead team |
+| `PTL_ASSIGNEE_FALLBACK`  | `lalittecharch`               | Default PTL if no individual reviewer can be inferred |
+| `IL_ASSIGNEE_FALLBACK`   | `jspradlin-intterra`          | Default IL if no individual reviewer can be inferred |
+
+#### Branch Protection
+- Require status check: `approval-gate`  
+- Optional: reduce “required reviewers” to 0 in GitHub’s native rule (since approvals are enforced by the workflow).  
+
+#### CODEOWNERS
+Use CODEOWNERS to auto-request Partner Tech Leads on all PRs:  
+```txt
+# .github/CODEOWNERS
+# Everything defaults to partner-techleads
+*                                   @intterra-io/capital-numbers-tl-backend
+
+# Granular ownership:
+services/commercial/press-releases  @intterra-io/intterra-tech-leads
+```
+
+---
+
+### ✅ Summary
+
+This workflow guarantees:
+- Every PR is first reviewed by a **Partner Tech Lead**.  
+- Every PR then goes through a **final review by an Internal Lead**.  
+- Merges are only possible once **both approvals are present**.  
+
+This ensures code quality and compliance with our **two-layer review policy** across partner and internal teams.
