@@ -17,10 +17,12 @@ name: Build and Deploy Commercial Applications
 
 on:
   push:
-    branches: [dev, main]
-    paths-ignore:
-      - "services/**"
-      - "!services/identity-svc/**"
+    branches: 
+      - dev
+      - main
+    paths:
+      - ".github/workflows/buildAndDeploySvc.yml" 
+      - "services/identity-svc/**"
 
   workflow_dispatch: {}
 
@@ -83,7 +85,7 @@ jobs:
           curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
-               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh"
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
           chmod +x trigger-image-update.sh
 
@@ -102,7 +104,7 @@ jobs:
           curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
-               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh"
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
           chmod +x trigger-image-update.sh
 
@@ -129,7 +131,7 @@ jobs:
           curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
-               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh"
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
           chmod +x trigger-image-update.sh
 

@@ -16,10 +16,12 @@ name: Build and Deploy Public Applications
 
 on:
   push:
-    branches: [dev, main]
-    paths-ignore:
-      - "services/**"
-      - "!services/public-users/**"
+    branches: 
+      - dev
+      - main
+    paths:
+      - ".github/workflows/buildAndDeployPublic.yml"
+      - "services/public-users/**"
 
   workflow_dispatch: {}
 

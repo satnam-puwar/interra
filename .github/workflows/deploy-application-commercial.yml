@@ -46,15 +46,23 @@ jobs:
           curl -s -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
-               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh"
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
           # Make the script executable
           chmod +x trigger-image-update.sh
+
+          # check to see if we need to deploy multiple images
+          IMAGES=""
+          if [ "${{ inputs.app }}" == "identity-service" || "${{ inputs.app }}" == "incident-service" ]; then
+            IMAGES="${{ secrets.ACR_NAME_IDENTITY }}/${{ inputs.app }},${{ secrets.ACR_NAME_IDENTITY }}/${{ inputs.app }}-migrations"
+          else
+            IMAGES="${{ secrets.ACR_NAME_IDENTITY }}/${{ inputs.app }}"
+          fi
 
           # Trigger update for production environment
           ./trigger-image-update.sh \
             --app-name ${{ inputs.app }} \
             --environment ${{ inputs.environment }} \
             --git-sha ${{ inputs.tag }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/${{ inputs.app }}" \
+            --images "$IMAGES" \
             --token ${{ secrets.HORIZON_PAT }}
