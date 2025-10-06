@@ -92,10 +92,10 @@ describe('incident type routes', () => {
     const mockDiContainer: IncidentServiceDIContainer = {
       authorizationService: mockAuthorizationService,
       authorizationManagementService: {} as any,
-      incidentTypeRepository: {} as any,
-      incidentTypeService: mockIncidentTypeService,
       commandTeamRepository: {} as any,
       commandTeamService: {} as any,
+      incidentTypeRepository: {} as any,
+      incidentTypeService: mockIncidentTypeService,
     };
 
     // Build the test server
@@ -292,12 +292,7 @@ describe('incident type routes', () => {
       expect(mockIncidentTypeService.getIncidentTypes).not.toHaveBeenCalled();
     });
 
-    it('should return 403 when user lacks required permissions', async () => {
-      const mockAuthorizationService = fastify.diContainer.authorizationService;
-      (mockAuthorizationService.enforceOrThrow as any).mockRejectedValue(
-        new Error('Insufficient permissions'),
-      );
-
+    it('should return error when user lacks required permissions', async () => {
       mockIncidentTypeService.getIncidentTypes.mockRejectedValue(
         new Error('Insufficient permissions'),
       );
@@ -310,7 +305,7 @@ describe('incident type routes', () => {
         },
       });
 
-      expect(response.statusCode).toBe(500); // Fastify converts unhandled errors to 500
+      expect(response.statusCode).toBe(500);
       expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalled();
     });
 

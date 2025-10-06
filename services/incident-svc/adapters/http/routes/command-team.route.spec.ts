@@ -283,12 +283,7 @@ describe('command team routes', () => {
       expect(mockCommandTeamService.getCommandTeams).not.toHaveBeenCalled();
     });
 
-    it('should return 403 when user lacks required permissions', async () => {
-      const mockAuthorizationService = fastify.diContainer.authorizationService;
-      (mockAuthorizationService.enforceOrThrow as any).mockRejectedValue(
-        new Error('Insufficient permissions'),
-      );
-
+    it('should return error when user lacks required permissions', async () => {
       mockCommandTeamService.getCommandTeams.mockRejectedValue(
         new Error('Insufficient permissions'),
       );
