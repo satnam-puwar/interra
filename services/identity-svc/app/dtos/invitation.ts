@@ -141,6 +141,36 @@ export interface GuestInvitationListItemDTO {
   };
 }
 
+export interface GuestInvitationDetailsDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
+    email: string;
+    token: string;
+    linkExpiresAt: string;
+    accountExpiresAt: string;
+    purpose: string | null;
+    acceptedAt: string | null;
+    acceptedUserId: string | null;
+    revokedAt: string | null;
+    revokedBy: string | null;
+    roles: Array<{
+      id: string;
+      name: string;
+      description: string | null;
+    }>;
+    groups: Array<{
+      id: string;
+      name: string;
+      description: string | null;
+    }>;
+  };
+}
+
 export interface GuestInvitationListResponseDTO {
   guestInvitations: GuestInvitationListItemDTO[];
   pagination: {
@@ -345,6 +375,40 @@ export function transformIntoInvitationDetailsDTO(
         usedAt: new Date(u.usedAt).toISOString(),
         location: u.location ?? null,
         count: u.count,
+      })),
+    },
+  };
+}
+
+export function transformGuestInvitationToDetailsDTO(
+  guestInvitation: GuestInvitationData,
+): GuestInvitationDetailsDTO {
+  return {
+    id: guestInvitation.id,
+    createdAt: guestInvitation.createdAt.toISOString(),
+    updatedAt: guestInvitation.updatedAt.toISOString(),
+    createdBy: guestInvitation.createdBy,
+    updatedBy: guestInvitation.updatedBy,
+    attributes: {
+      tenantId: guestInvitation.tenantId,
+      email: guestInvitation.email,
+      token: guestInvitation.token,
+      linkExpiresAt: guestInvitation.linkExpiresAt.toISOString(),
+      accountExpiresAt: guestInvitation.accountExpiresAt.toISOString(),
+      purpose: guestInvitation.purpose,
+      acceptedAt: guestInvitation.acceptedAt?.toISOString() ?? null,
+      acceptedUserId: guestInvitation.acceptedUserId,
+      revokedAt: guestInvitation.revokedAt?.toISOString() ?? null,
+      revokedBy: guestInvitation.revokedBy,
+      roles: guestInvitation.roles.map(role => ({
+        id: role.id,
+        name: role.name,
+        description: role.description,
+      })),
+      groups: guestInvitation.groups.map(group => ({
+        id: group.id,
+        name: group.name,
+        description: group.description,
       })),
     },
   };

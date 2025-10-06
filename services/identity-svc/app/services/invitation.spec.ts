@@ -1178,4 +1178,54 @@ describe('InvitationService', () => {
       await expect(invitationService.getInvitationById(id)).rejects.toThrow('db failed');
     });
   });
+
+  describe('InvitationService.getGuestInvitationById', () => {
+    it('returns guest invitation when found', async () => {
+      const id = new UUID();
+      const guest = {
+        id: id.attributes.value,
+        tenantId: new UUID().attributes.value,
+        email: 'guest@example.com',
+        token: 'guest-token',
+        linkExpiresAt: new Date('2026-01-01T00:00:00.000Z'),
+        accountExpiresAt: new Date('2027-01-01T00:00:00.000Z'),
+        purpose: 'Guest invite',
+        acceptedAt: null,
+        acceptedUserId: null,
+        revokedAt: null,
+        revokedBy: null,
+        createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+        isDeleted: false,
+        roles: [{ id: new UUID().attributes.value, name: 'Viewer', description: null }],
+        groups: [{ id: new UUID().attributes.value, name: 'Guests', description: 'grp' }],
+      } as any;
+
+      (mockInvitationRepo.getGuestInvitationById as any).mockResolvedValueOnce(guest);
+
+      const result = await invitationService.getGuestInvitationById(id);
+
+      expect(mockInvitationRepo.getGuestInvitationById).toHaveBeenCalledWith(id);
+      expect(result).toEqual(guest);
+    });
+
+    it('returns null when repository returns null', async () => {
+      const id = new UUID();
+      (mockInvitationRepo.getGuestInvitationById as any).mockResolvedValueOnce(null);
+
+      const result = await invitationService.getGuestInvitationById(id);
+      expect(result).toBeNull();
+    });
+
+    it('propagates repository errors', async () => {
+      const id = new UUID();
+      (mockInvitationRepo.getGuestInvitationById as any).mockRejectedValueOnce(
+        new Error('db failed'),
+      );
+
+      await expect(invitationService.getGuestInvitationById(id)).rejects.toThrow('db failed');
+    });
+  });
 });

@@ -275,6 +275,7 @@ describe('user routes', () => {
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
       getInvitationById: vi.fn(),
+      getGuestInvitationById: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -3127,6 +3128,136 @@ describe('user routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/invitations/not-a-uuid`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('GET /invitations/guests/:id', () => {
+    it('should return guest invitation details when found and map to DTO shape', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      // Rebuild fastify to use provided payload
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const id = new UUID();
+      const token = generateAuthToken(userPayload.userId);
+
+      const now = new Date('2025-01-01T00:00:00.000Z');
+      const linkExp = new Date('2025-12-31T23:59:59.000Z');
+      const acctExp = new Date('2026-12-31T23:59:59.000Z');
+
+      const serviceResult = {
+        id: id.attributes.value,
+        tenantId: userPayload.tenantId.attributes.value,
+        email: 'guest@example.com',
+        token: 'guest-token-123',
+        linkExpiresAt: linkExp,
+        accountExpiresAt: acctExp,
+        purpose: 'Guest invite',
+        acceptedAt: null,
+        acceptedUserId: null,
+        revokedAt: null,
+        revokedBy: null,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: new UUID().attributes.value,
+        updatedBy: new UUID().attributes.value,
+        isDeleted: false,
+        roles: [{ id: new UUID().attributes.value, name: 'Viewer', description: null }],
+        groups: [{ id: new UUID().attributes.value, name: 'Guests', description: 'Guest grp' }],
+      };
+
+      (invitationService.getGuestInvitationById as any).mockResolvedValueOnce(serviceResult);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/guests/${id.attributes.value}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+
+      // Service should be called with UUID and principal
+      expect(invitationService.getGuestInvitationById).toHaveBeenCalledWith(
+        expect.any(UUID),
+        expect.objectContaining({ authenticated: true, tenantId: userPayload.tenantId }),
+      );
+
+      // Top-level fields
+      expect(body.id).toBe(serviceResult.id);
+      expect(typeof body.createdAt).toBe('string');
+      expect(typeof body.updatedAt).toBe('string');
+      expect(body.createdBy).toBe(serviceResult.createdBy);
+      expect(body.updatedBy).toBe(serviceResult.updatedBy);
+
+      // Attributes mapping
+      expect(body.attributes).toEqual(
+        expect.objectContaining({
+          tenantId: serviceResult.tenantId,
+          email: 'guest@example.com',
+          token: 'guest-token-123',
+          purpose: 'Guest invite',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+        }),
+      );
+      expect(body.attributes.linkExpiresAt).toBe(linkExp.toISOString());
+      expect(body.attributes.accountExpiresAt).toBe(acctExp.toISOString());
+
+      // Roles & groups
+      expect(body.attributes.roles).toHaveLength(1);
+      expect(body.attributes.roles[0]).toEqual(
+        expect.objectContaining({ name: 'Viewer', description: null }),
+      );
+      expect(body.attributes.groups).toHaveLength(1);
+      expect(body.attributes.groups[0]).toEqual(
+        expect.objectContaining({ name: 'Guests', description: 'Guest grp' }),
+      );
+    });
+
+    it('should return 404 when guest invitation is not found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const id = new UUID();
+      const token = generateAuthToken(userPayload.userId);
+      (invitationService.getGuestInvitationById as any).mockResolvedValueOnce(null);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/guests/${id.attributes.value}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('should return 400 for invalid UUID param', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/guests/not-a-uuid`,
         headers: { authorization: `Bearer ${token}` },
       });
 

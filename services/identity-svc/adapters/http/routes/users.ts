@@ -5,6 +5,7 @@ import {
   transformGuestInvitationListToDTO,
   transformUserInvitationListToDTO,
   transformIntoInvitationDetailsDTO,
+  transformGuestInvitationToDetailsDTO,
 } from '@app/dtos/invitation';
 import type { GuestInvitationServiceQuery } from '@domain/interfaces/invitation-service';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
@@ -448,6 +449,41 @@ const invitationDetailsResponseSchema = Type.Object({
         usedAt: Type.String({ format: 'date-time' }),
         location: Type.Union([Type.String(), Type.Null()]),
         count: Type.Integer({ minimum: 0 }),
+      }),
+    ),
+  }),
+});
+
+// Single guest invitation details response schema for GET /invitations/guests/:id
+export const guestInvitationDetailsResponseSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  createdBy: Type.String({ format: 'uuid' }),
+  updatedBy: Type.String({ format: 'uuid' }),
+  attributes: Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    email: Type.String({ format: 'email' }),
+    token: Type.String(),
+    linkExpiresAt: Type.String({ format: 'date-time' }),
+    accountExpiresAt: Type.String({ format: 'date-time' }),
+    purpose: Type.Union([Type.String(), Type.Null()]),
+    acceptedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    acceptedUserId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+    roles: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
+      }),
+    ),
+    groups: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
       }),
     ),
   }),
@@ -1063,6 +1099,53 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new NotFoundError('Invitation not found');
       }
       return reply.status(200).send(transformIntoInvitationDetailsDTO(invitation));
+    },
+  );
+
+  // Get guest invitation by its ID
+  fastify.get<{
+    Params: { id: string };
+    Reply: Static<typeof guestInvitationDetailsResponseSchema>;
+  }>(
+    '/invitations/guests/:id',
+    {
+      schema: {
+        summary: 'Get a guest user invitation by ID',
+        description:
+          'Retrieve a specific guest user invitation using its unique ID. This endpoint returns detailed information about the guest invitation, including its status, expiration dates, and associated roles and groups.',
+        tags: ['Users'],
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: guestInvitationDetailsResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const { principal } = req;
+      const invitation = await invitationService.getGuestInvitationById(new UUID(id), principal);
+      if (!invitation) {
+        throw new NotFoundError('Guest Invitation not found');
+      }
+      return reply.status(200).send(transformGuestInvitationToDetailsDTO(invitation));
     },
   );
 };
