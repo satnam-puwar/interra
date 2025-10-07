@@ -21,9 +21,8 @@ export class CauseOfFire extends Entity<CauseOfFireAttributes> {
     updatedBy: UUID,
   ): CauseOfFire {
     if (attributes.value.trim().length === 0) {
-      throw new BadValueError('Cause of fire value cannot be empty');
+      throw new BadValueError('Cause of fire value cannot be empty or null');
     }
-
     return new CauseOfFire(
       {
         tenantId: attributes.tenantId,
@@ -40,7 +39,7 @@ export class CauseOfFire extends Entity<CauseOfFireAttributes> {
 
   updateValue(newValue: string, actorId: UUID): void {
     if (newValue.trim().length === 0) {
-      throw new BadValueError('Cause of fire value cannot be empty');
+      throw new BadValueError('Cause of fire value cannot be empty or null');
     }
     this.attributes.value = newValue.trim();
     this.touch(actorId);
