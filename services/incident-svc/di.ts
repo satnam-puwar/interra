@@ -8,7 +8,12 @@ import {
   PgAgencyRepo,
   PgCauseOfFireRepo,
 } from '@infrastructure/repositories';
-import { CommandTeamService, IncidentTypeService, AgencyService, CauseOfFireService } from '@app/services';
+import {
+  CommandTeamService,
+  IncidentTypeService,
+  AgencyService,
+  CauseOfFireService,
+} from '@app/services';
 import type {
   ICommandTeamRepository,
   ICommandTeamService,
