@@ -276,7 +276,7 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/invitations/users`,
     });
-    const invitation = await this.invitationRepo.getInvitationWithUsages(id);
+    const invitation = await this.invitationRepo.getInvitationWithUsages(id, principal.tenantId);
     if (!invitation) {
       return null;
     }
@@ -291,7 +291,7 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/invitations/guests`,
     });
-    const invitation = await this.invitationRepo.getGuestInvitationById(id);
+    const invitation = await this.invitationRepo.getGuestInvitationById(id, principal.tenantId);
     if (!invitation) {
       return null;
     }
@@ -312,6 +312,7 @@ export class InvitationService implements IInvitationService {
     const revokedInvitations = await this.invitationRepo.revokeGuestInvitation(
       invitationIds,
       principal.userId,
+      principal.tenantId,
     );
 
     if (revokedInvitations.length === 0) {

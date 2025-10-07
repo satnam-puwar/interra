@@ -172,10 +172,14 @@ export interface IInvitationRepository {
 
   createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
   getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null>;
-  getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
+  getGuestInvitationById(id: UUID, tenantId: UUID): Promise<GuestInvitationData | null>;
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
-  getInvitationWithUsages(id: UUID): Promise<UserInvitationDetails | null>;
-  revokeGuestInvitation(invitationIds: UUID[], revokedBy: UUID): Promise<GuestInvitationData[]>;
+  getInvitationWithUsages(id: UUID, tenantId: UUID): Promise<UserInvitationDetails | null>;
+  revokeGuestInvitation(
+    invitationIds: UUID[],
+    revokedBy: UUID,
+    tenantId: UUID,
+  ): Promise<GuestInvitationData[]>;
 }

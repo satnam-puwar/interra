@@ -255,6 +255,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       // Fetch and return the complete guest invitation with associations
       return this.getGuestInvitationById(
         new UUID(guestInvitationResult.id),
+        data.tenantId,
         trx,
       ) as Promise<GuestInvitationData>;
     });
@@ -277,6 +278,7 @@ export class PgInvitationRepo implements IInvitationRepository {
 
   async getGuestInvitationById(
     id: UUID,
+    tenantId: UUID,
     trx?: Kysely<IdentityDatabase>,
   ): Promise<GuestInvitationData | null> {
     const client = trx ?? this._client;
@@ -284,6 +286,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     const guestInvitation = await client
       .selectFrom('identity.guest_invitations')
       .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
@@ -852,10 +855,11 @@ export class PgInvitationRepo implements IInvitationRepository {
     };
   }
 
-  async getInvitationWithUsages(id: UUID): Promise<UserInvitationDetails | null> {
+  async getInvitationWithUsages(id: UUID, tenantId: UUID): Promise<UserInvitationDetails | null> {
     const invitation = await this._client
       .selectFrom('identity.invitations')
       .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
@@ -929,6 +933,7 @@ export class PgInvitationRepo implements IInvitationRepository {
   async revokeGuestInvitation(
     invitationIds: UUID[],
     revokedBy: UUID,
+    tenantId: UUID,
   ): Promise<GuestInvitationData[]> {
     // Here at once we revoke multiple invitations, but we want to return the details of each revoked invitation
     const revokedInvitations = await this._client
@@ -945,6 +950,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       )
       .where('isDeleted', '=', false)
       .where('revokedAt', 'is', null) // Only revoke if not already revoked
+      .where('tenantId', '=', tenantId.attributes.value)
       .returningAll()
       .execute();
 
