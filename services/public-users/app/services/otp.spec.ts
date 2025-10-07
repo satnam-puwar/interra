@@ -70,8 +70,11 @@ describe('OtpService', () => {
       expect(dependencies.otpRepo.save).toHaveBeenCalled();
       expect(dependencies.emailService.sendEmail).toHaveBeenCalledWith(
         expect.objectContaining({
-          to: 'test@example.com',
+          to: 'TEST@EXAMPLE.COM',
           subject: 'Your Intterra Registration OTP',
+          html: expect.stringContaining(
+            '<div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto;">',
+          ),
         }),
       );
     });
