@@ -37,7 +37,7 @@ function mockDependencies(): {
     } as MockedObject<IUserRepository>,
     tokenStore: {
       storeAccessToken: vi.fn(),
-      storeRefreshToken: vi.fn(), // Added mock for storeRefreshToken
+      storeRefreshToken: vi.fn(),
     } as MockedObject<TokenStore>,
   };
 }
@@ -83,10 +83,10 @@ describe('OtpService', () => {
       const oldOtp = new Otp({
         email: 'test@example.com',
         otpCode: '654321',
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000), // Ensure OTP is not expired
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
         isUsed: false,
       });
-      vi.spyOn(oldOtp, 'isExpired').mockReturnValue(false); // Mock isExpired to return false
+      vi.spyOn(oldOtp, 'isExpired').mockReturnValue(false);
       vi.spyOn(oldOtp, 'markAsUsed');
       dependencies.otpRepo.findActiveOtpsByEmail.mockResolvedValue([oldOtp]);
 
@@ -97,7 +97,7 @@ describe('OtpService', () => {
     });
 
     it('should handle email service failure', async () => {
-      dependencies.otpRepo.findActiveOtpsByEmail.mockResolvedValue([]); // Ensure it returns an iterable
+      dependencies.otpRepo.findActiveOtpsByEmail.mockResolvedValue([]);
       dependencies.emailService.sendEmail.mockRejectedValue(new Error('Email failed'));
 
       await expect(service.generateAndSendOtp({ email: 'test@example.com' })).rejects.toThrow(
@@ -108,14 +108,14 @@ describe('OtpService', () => {
 
   describe('verifyOtp', () => {
     it('should verify valid OTP and return tokens', async () => {
-      const payload: VerifyOtpPayload = { email: 'test@example.com', otpCode: '123456' };
+      const payload: VerifyOtpPayload = { email: 'TEST@EXAMPLE.COM', otpCode: '123456' };
       const otp = new Otp({
         email: 'test@example.com',
         otpCode: '123456',
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000), // Ensure OTP is not expired
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
         isUsed: false,
       });
-      vi.spyOn(otp, 'isExpired').mockReturnValue(false); // Mock isExpired to return false
+      vi.spyOn(otp, 'isExpired').mockReturnValue(false);
       vi.spyOn(otp, 'isValid').mockReturnValue(true);
       dependencies.otpRepo.findByEmailAndCode.mockResolvedValue(otp);
 
@@ -132,6 +132,11 @@ describe('OtpService', () => {
       const result = await service.verifyOtp(payload);
 
       expect(result.isValid).toBe(true);
+      expect(dependencies.otpRepo.findByEmailAndCode).toHaveBeenCalledWith(
+        'test@example.com',
+        '123456',
+      );
+      expect(dependencies.userRepo.getByEmail).toHaveBeenCalledWith('test@example.com');
       expect(dependencies.otpRepo.save).toHaveBeenCalled();
     });
 
