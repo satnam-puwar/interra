@@ -82,7 +82,7 @@ jobs:
         if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -sL-H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+          curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
                "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
@@ -101,7 +101,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
           # Download the trigger script
-          curl -sL-H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+          curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
                "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
@@ -128,7 +128,7 @@ jobs:
       - name: Update K8s manifests for production environment
         run: |
           # Download the trigger script
-          curl -sL-H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+          curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
                "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"

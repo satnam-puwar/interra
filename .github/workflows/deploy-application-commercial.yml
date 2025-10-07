@@ -43,7 +43,7 @@ jobs:
       - name: Update K8s manifests for ${{ inputs.environment }} environment
         run: |
           # Download the trigger script
-          curl -sL-H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+          curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
                -H "Accept: application/vnd.github.v3.raw" \
                -o trigger-image-update.sh \
                "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
