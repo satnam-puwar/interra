@@ -1,31 +1,48 @@
-name: CI/CD Workflow for DEVELOPMENT build and push image
+name: Build and Deploy Commercial Applications
+
+# Documentation Comment:
+#
+# This workflow requires the following secrets to be set in the repository settings:
+# Please ensure all required secrets and variables are configured in your repository or organization settings before running this workflow.
+#
+# Secrets:
+# - AZURE_CLIENT_ID: Client ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_CLIENT_SECRET: Client secret for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_TENANT_ID: Tenant ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - ACR_IDENTITY_SHORT_PATH: Short path for the Azure Container Registry (ACR).
+# - ACR_NAME_IDENTITY: Full name for the Azure Container Registry (ACR).
+# - NODE_ENV_IDENTITY: Node environment variable for building the Docker image.
+# - HORIZON_PAT: Personal access token for GitHub API access to trigger updates in the horizon-k8s repository.
 
 on:
   push:
-    branches:
+    branches: 
       - dev
-    paths-ignore:
-      - 'services/**'
-      - '!services/identity-svc/**'
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: 'The environment to deploy'
-        required: true
-        default: 'dev'
-jobs:  
+      - main
+    paths:
+      - ".github/workflows/buildAndDeploySvc.yml" 
+      - "services/identity-svc/**"
+
+  workflow_dispatch: {}
+
+jobs:
   build-identity:
     name: Build & Push identity-svc
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' 
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      SERVICE_NAME: identity-svc
-      DOCKERFILE: Dockerfile.identity
-      IMAGE_NAME: horizon-platform
     outputs:
-      image_tag: ${{ steps.set_tag.outputs.tag }}
+      git_sha: ${{ steps.vars.outputs.git_sha }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set variables
+        id: vars
+        run: |
+          # Get short SHA
+          GIT_SHA=$(git rev-parse --short HEAD)
+          echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
+          echo "Git SHA: $GIT_SHA"
 
       - name: Azure Login
         uses: azure/login@v1
@@ -41,107 +58,89 @@ jobs:
       - name: ACR Login
         run: az acr login --name ${{ secrets.ACR_IDENTITY_SHORT_PATH }}
 
-      - name: Set image tag
-        id: set_tag
-        run: |
-          TAG=${GITHUB_SHA::7}
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-
       - name: Build & Push Docker image
         run: |
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
-          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} -t $IMAGE .
+          # build the main image
+          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform:${{ steps.vars.outputs.git_sha }}
+          echo "building IMAGE: $IMAGE"
+          docker build -f ./services/identity-svc/Dockerfile.identity --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} -t $IMAGE .
           docker push $IMAGE
 
-  build-identity-migrations:
-    name: Build & Push identity-svc-migrations
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' 
-    runs-on: ubuntu-latest
-    env:
-      SERVICE_NAME: identity-svc
-      DOCKERFILE: Dockerfile.identity-migrations
-      IMAGE_NAME: identity-svc-migrations
-    outputs:
-      image_tag: ${{ steps.set_tag.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Azure Login
-        uses: azure/login@v1
-        with:
-          creds: |
-            {
-              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
-              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
-              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
-              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
-            }
-
-      - name: ACR Login
-        run: az acr login --name ${{ secrets.ACR_IDENTITY_SHORT_PATH }}
-
-      - name: Set image tag
-        id: set_tag
-        run: |
-          TAG=${GITHUB_SHA::7}
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-
-      - name: Build & Push Docker image
-        # docker build -f ./services/identity-svc/Dockerfile.identity-migrations -t identitysvcdev.azurecr.io/identity-migrations:latest ./services/identity-svc/
-        # docker push identitysvcdev.azurecr.io/identity-migrations:latest
-        run: |
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/${{ env.IMAGE_NAME }}:${{ steps.set_tag.outputs.tag }}
-          docker build -f ./services/${{ env.SERVICE_NAME }}/${{ env.DOCKERFILE }} -t $IMAGE ./services/${{ env.SERVICE_NAME }}/
+          # building the migration image
+          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations:${{ steps.vars.outputs.git_sha }}
+          echo "building IMAGE: $IMAGE"
+          docker build -f ./services/identity-svc/Dockerfile.identity-migrations -t $IMAGE ./services/identity-svc/
           docker push $IMAGE
 
-
-  update-deploy-and-aks:
-    name: Update DEV Deployment YAML & Deploy to AKS
-    needs: build-identity
+  update-k8-manifests:
+    name: Update k8s manifests
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    needs: [build-identity]
     runs-on: ubuntu-latest
-    env:
-      DEPLOY_REPO: intterra-io/horizon-k8s
-      DEPLOY_BRANCH: dev
-      SERVICE_NAME: platform-identity 
-      AKS_SERVICE_NAME: identity-svc
-      AKS_DEPLOYMENT: identity-deployment         
-      NAMESPACE: identity-dev
-      ACR_NAME: ${{ secrets.ACR_NAME_IDENTITY }}
-      IMAGE_NAME: horizon-platform
-      TAG: ${{ needs.build-identity.outputs.image_tag }}   
     steps:
-      - name: Checkout Kubernetes repo
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ env.DEPLOY_REPO }}
-          ref: ${{ env.DEPLOY_BRANCH }}
-          token: ${{ secrets.GH_PAT }}
-
-      - name: Update image with sed
+      - name: Update K8s manifests for dev environment
+        if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
         run: |
-          #sed -i "s|^\(\s*image:\s*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
-          sed -i "s|^\([[:space:]]*image:[[:space:]]*\).*$|\1${ACR_NAME}/${IMAGE_NAME}:${TAG}|" platform-identity/deployment.yml
+          # Download the trigger script
+          curl -sL-H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
-      - name: debug file output 
+          chmod +x trigger-image-update.sh
+
+          # Trigger update for dev environment
+          ./trigger-image-update.sh \
+            --app-name identity-service \
+            --environment dev \
+            --git-sha ${{ needs.build-identity.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
+            --token ${{ secrets.HORIZON_PAT }}
+
+      - name: Update K8s manifests for staging environment
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
-          cat ./${{ env.SERVICE_NAME }}/deployment.yml
+          # Download the trigger script
+          curl -sL-H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
-      - name: Azure Login
-        uses: azure/login@v1
-        with:
-          creds: |
-            {
-              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
-              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
-              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
-              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
-            }
+          chmod +x trigger-image-update.sh
 
-      - name: Get AKS credentials
+          # Trigger update for staging environment  
+          ./trigger-image-update.sh \
+            --app-name identity-service \
+            --environment staging \
+            --git-sha ${{ needs.build-identity.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
+            --token ${{ secrets.HORIZON_PAT }}
+
+    # Manual deployment to production (requires approval)
+  update-k8-manifests-production:
+    runs-on: ubuntu-latest
+    needs: [build-identity]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment:
+      name: production
+
+    steps:
+      - name: Update K8s manifests for production environment
         run: |
-          az aks get-credentials --resource-group ${{ secrets.RG_DEV }} --name ${{ secrets.dev_aks }} --overwrite-existing
+          # Download the trigger script
+          curl -sL-H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
 
-      - name: Deploy to AKS
-        run: |
-          kubectl apply -f ./${{ env.SERVICE_NAME }}/deployment.yml -n ${{ env.NAMESPACE }}
-          kubectl rollout status deployment/${{ env.AKS_DEPLOYMENT }} -n ${{ env.NAMESPACE }}
+          chmod +x trigger-image-update.sh
+
+          # Trigger update for production environment
+          ./trigger-image-update.sh \
+            --app-name identity-service \
+            --environment production \
+            --git-sha ${{ needs.build-identity.outputs.git_sha }} \
+            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
+            --token ${{ secrets.HORIZON_PAT }}
+
+  
