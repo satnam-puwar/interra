@@ -89,12 +89,8 @@ describe('incident type routes', () => {
     };
 
     // Mock the complete DI container
-    const mockDiContainer: IncidentServiceDIContainer = {
+    const mockDiContainer: Partial<IncidentServiceDIContainer> = {
       authorizationService: mockAuthorizationService,
-      authorizationManagementService: {} as any,
-      commandTeamRepository: {} as any,
-      commandTeamService: {} as any,
-      incidentTypeRepository: {} as any,
       incidentTypeService: mockIncidentTypeService,
     };
 
@@ -115,7 +111,7 @@ describe('incident type routes', () => {
     });
 
     // Decorate with the mocked DI container
-    fastify.decorate('diContainer', mockDiContainer);
+    fastify.decorate('diContainer', mockDiContainer as IncidentServiceDIContainer);
 
     // Register the routes
     fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });

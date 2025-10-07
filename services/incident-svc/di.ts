@@ -2,13 +2,15 @@
 // Import necessary types and services
 
 import type { IncidentDatabase } from '@infrastructure/database/database';
-import { PgCommandTeamRepo, PgIncidentTypeRepo } from '@infrastructure/repositories';
-import { CommandTeamService, IncidentTypeService } from '@app/services';
+import { PgCommandTeamRepo, PgIncidentTypeRepo, PgAgencyRepo } from '@infrastructure/repositories';
+import { CommandTeamService, IncidentTypeService, AgencyService } from '@app/services';
 import type {
   ICommandTeamRepository,
   ICommandTeamService,
   IIncidentTypeRepository,
   IIncidentTypeService,
+  IAgencyRepository,
+  IAgencyService,
 } from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -33,6 +35,8 @@ export interface IncidentServiceDIContainer {
   commandTeamService: ICommandTeamService;
   incidentTypeRepository: IIncidentTypeRepository;
   incidentTypeService: IIncidentTypeService;
+  agencyRepository: IAgencyRepository;
+  agencyService: IAgencyService;
 }
 
 // Create and configure the DI container
@@ -76,6 +80,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Create repositories
   const commandTeamRepository = new PgCommandTeamRepo(db);
   const incidentTypeRepository = new PgIncidentTypeRepo(db);
+  const agencyRepository = new PgAgencyRepo(db);
 
   // Create services
 
@@ -108,6 +113,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Initialize application services
   const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
   const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
+  const agencyService = new AgencyService(authorizationService, agencyRepository);
 
   return {
     authorizationService,
@@ -116,5 +122,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     commandTeamService,
     incidentTypeRepository,
     incidentTypeService,
+    agencyRepository,
+    agencyService,
   };
 }

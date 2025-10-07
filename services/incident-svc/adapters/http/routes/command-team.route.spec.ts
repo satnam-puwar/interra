@@ -85,12 +85,8 @@ describe('command team routes', () => {
       getCommandTeams: vi.fn(),
     };
 
-    const mockDiContainer: IncidentServiceDIContainer = {
+    const mockDiContainer: Partial<IncidentServiceDIContainer> = {
       authorizationService: mockAuthorizationService,
-      authorizationManagementService: {} as any,
-      incidentTypeRepository: {} as any,
-      incidentTypeService: {} as any,
-      commandTeamRepository: {} as any,
       commandTeamService: mockCommandTeamService,
     };
 
@@ -107,7 +103,7 @@ describe('command team routes', () => {
       authorizationService: mockAuthorizationService,
     });
 
-    fastify.decorate('diContainer', mockDiContainer);
+    fastify.decorate('diContainer', mockDiContainer as IncidentServiceDIContainer);
 
     fastify.register(commandTeamRoutes, { prefix: '/command-teams' });
 

@@ -7,6 +7,7 @@ import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createIncidentServiceContainer } from '../../di';
+import agencyRoutes from './routes/agency.route';
 import commandTeamRoutes from './routes/command-team.route';
 import healthRoutes from './routes/health.route';
 import incidentTypeRoutes from './routes/incident-type.route';
@@ -98,6 +99,7 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // register application routes
   fastify.register(healthRoutes, { prefix: '/health' });
+  fastify.register(agencyRoutes, { prefix: '/agencies' });
   fastify.register(commandTeamRoutes, { prefix: '/command-teams' });
   fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
   // Ensure the server is fully ready before returning
