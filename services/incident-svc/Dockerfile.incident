@@ -8,7 +8,6 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Optional build-time ARGs for flexibility
 ARG NODE_ENV=production
-
 ENV NODE_ENV=$NODE_ENV
 
 COPY ../../pnpm-workspace.yaml ./
@@ -33,6 +32,9 @@ WORKDIR /app
 
 # Enable pnpm
 RUN corepack enable && corepack prepare pnpm@latest --activate
+
+ARG NODE_ENV=production
+ENV NODE_ENV=$NODE_ENV
 
 # Copy built repo
 COPY --from=builder /app .
