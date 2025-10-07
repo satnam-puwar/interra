@@ -17,10 +17,15 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  ConfigurationError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { Principal } from '@intterra/authz';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -278,5 +283,20 @@ export class InvitationService implements IInvitationService {
     }
 
     return invitation;
+  }
+
+  async revokeGuestInvitation(
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<GuestInvitation[]> {
+    const revokedInvitations = await this.invitationRepo.revokeGuestInvitation(
+      invitationIds,
+      principal.userId,
+    );
+
+    if (revokedInvitations.length === 0) {
+      throw new BadValueError('No invitations were revoked. Please check the provided IDs.');
+    }
+    return revokedInvitations;
   }
 }

@@ -180,4 +180,5 @@ export interface IInvitationService {
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
   getInvitationById(id: UUID, principal: Principal): Promise<UserInvitationDetails | null>;
   getGuestInvitationById(id: UUID, principal: Principal): Promise<GuestInvitation | null>;
+  revokeGuestInvitation(invitationIds: UUID[], principal: Principal): Promise<GuestInvitation[]>;
 }

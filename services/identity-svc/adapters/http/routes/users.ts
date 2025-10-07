@@ -1148,6 +1148,57 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send(transformGuestInvitationToDetailsDTO(invitation));
     },
   );
+
+  // Revoke guest invitations at bulk
+  fastify.post<{
+    Body: { invitationIds: string[] };
+    Reply: Static<typeof guestInvitationDetailsResponseSchema>[];
+  }>(
+    '/invitations/guests/revoke',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Revoke multiple guest user invitations',
+        description:
+          'Revoke multiple guest user invitations by providing their IDs. Revoked invitations can no longer be used to register as guest users.',
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
+        }),
+        response: {
+          200: Type.Array(guestInvitationDetailsResponseSchema),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds } = req.body;
+      const { principal } = req;
+      const result = await invitationService.revokeGuestInvitation(
+        invitationIds.map((id: string) => new UUID(id)),
+        principal,
+      );
+      const response = result.map(data => transformGuestInvitationToDetailsDTO(data));
+      return reply.status(200).send(response);
+    },
+  );
 };
 
 export default userRoutes;

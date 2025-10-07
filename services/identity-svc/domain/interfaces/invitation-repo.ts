@@ -177,4 +177,5 @@ export interface IInvitationRepository {
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
   getInvitationWithUsages(id: UUID): Promise<UserInvitationDetails | null>;
+  revokeGuestInvitation(invitationIds: UUID[], revokedBy: UUID): Promise<GuestInvitationData[]>;
 }
