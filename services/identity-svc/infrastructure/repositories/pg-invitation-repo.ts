@@ -936,51 +936,50 @@ export class PgInvitationRepo implements IInvitationRepository {
     tenantId: UUID,
   ): Promise<GuestInvitationData[]> {
     // Here at once we revoke multiple invitations, but we want to return the details of each revoked invitation
-    const revokedInvitations = await this._client
-      .updateTable('identity.guest_invitations')
-      .set({
-        revokedAt: new Date(),
-        revokedBy: revokedBy.attributes.value,
+    return this._client.transaction().execute(async trx => {
+      if (invitationIds.length === 0) return [];
+      const revokedInvitations = await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          revokedAt: new Date(),
+          revokedBy: revokedBy.attributes.value,
+          updatedBy: revokedBy.attributes.value,
+        })
+        .where(
+          'id',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .where('isDeleted', '=', false)
+        .where('revokedAt', 'is', null) // Only revoke if not already revoked
+        .where('tenantId', '=', tenantId.attributes.value)
+        .returningAll()
+        .execute();
+
+      if (revokedInvitations.length === 0) {
+        return [];
+      }
+
+      // Log events for each revoked invitation
+      const eventInserts = revokedInvitations.map(invitation => ({
+        guestInvitationId: invitation.id,
+        eventType: 'REVOKED' as const,
+        occurredAt: new Date(),
+        actorId: revokedBy.attributes.value,
+        metadata: {
+          email: invitation.email,
+        },
+        createdBy: revokedBy.attributes.value,
         updatedBy: revokedBy.attributes.value,
-      })
-      .where(
-        'id',
-        'in',
-        invitationIds.map(id => id.attributes.value),
-      )
-      .where('isDeleted', '=', false)
-      .where('revokedAt', 'is', null) // Only revoke if not already revoked
-      .where('tenantId', '=', tenantId.attributes.value)
-      .returningAll()
-      .execute();
+      }));
 
-    if (revokedInvitations.length === 0) {
-      return [];
-    }
+      await trx.insertInto('identity.guest_invitation_events').values(eventInserts).execute();
 
-    // Log events for each revoked invitation
-    const eventInserts = revokedInvitations.map(invitation => ({
-      guestInvitationId: invitation.id,
-      eventType: 'REVOKED' as const,
-      occurredAt: new Date(),
-      actorId: revokedBy.attributes.value,
-      metadata: {
-        email: invitation.email,
-      },
-      createdBy: revokedBy.attributes.value,
-      updatedBy: revokedBy.attributes.value,
-    }));
-
-    await this._client
-      .insertInto('identity.guest_invitation_events')
-      .values(eventInserts)
-      .execute();
-
-    // Enrich and return the revoked invitations
-    const enrichedInvitations = await Promise.all(
-      revokedInvitations.map(async invitation => this.enrichGuestInvitationData(invitation)),
-    );
-
-    return enrichedInvitations;
+      // Enrich and return the revoked invitations
+      const enrichedInvitations = await Promise.all(
+        revokedInvitations.map(async invitation => this.enrichGuestInvitationData(invitation, trx)),
+      );
+      return enrichedInvitations;
+    });
   }
 }

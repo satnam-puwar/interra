@@ -508,7 +508,11 @@ describe('InvitationService', () => {
         'invitation:revoke',
         expect.objectContaining({ kind: 'invitation' }),
       );
-      expect(mockInvitationRepo.revokeGuestInvitation).toHaveBeenCalledWith(ids, principal.userId);
+      expect(mockInvitationRepo.revokeGuestInvitation).toHaveBeenCalledWith(
+        ids,
+        principal.userId,
+        principal.tenantId,
+      );
     });
 
     it('throws BadValueError when no invitations revoked', async () => {

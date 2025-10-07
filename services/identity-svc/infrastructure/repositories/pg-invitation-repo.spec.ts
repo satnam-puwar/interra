@@ -908,7 +908,7 @@ describe('PgInvitationRepo', async () => {
         })
         .execute();
 
-      const result = await invitationRepo.getGuestInvitationById(guestInvitationId);
+      const result = await invitationRepo.getGuestInvitationById(guestInvitationId, tenantId);
 
       expect(result).not.toBeNull();
       expect(result!.id).toBe(guestInvitationId.attributes.value);
@@ -918,7 +918,7 @@ describe('PgInvitationRepo', async () => {
 
     it('should return null for non-existent id', async () => {
       const nonExistentId = new UUID();
-      const result = await invitationRepo.getGuestInvitationById(nonExistentId);
+      const result = await invitationRepo.getGuestInvitationById(nonExistentId, tenantId);
       expect(result).toBeNull();
     });
 
@@ -941,7 +941,7 @@ describe('PgInvitationRepo', async () => {
         })
         .execute();
 
-      const result = await invitationRepo.getGuestInvitationById(guestInvitationId);
+      const result = await invitationRepo.getGuestInvitationById(guestInvitationId, tenantId);
       expect(result).toBeNull();
     });
 
@@ -966,7 +966,7 @@ describe('PgInvitationRepo', async () => {
 
       // Test with transaction
       const result = await db.transaction().execute(async trx => {
-        return invitationRepo.getGuestInvitationById(guestInvitationId, trx);
+        return invitationRepo.getGuestInvitationById(guestInvitationId, tenantId, trx);
       });
 
       expect(result).not.toBeNull();
@@ -2021,7 +2021,7 @@ describe('PgInvitationRepo', async () => {
         ])
         .execute();
 
-      const result = await invitationRepo.getInvitationWithUsages(new UUID(created.id));
+      const result = await invitationRepo.getInvitationWithUsages(new UUID(created.id), tenantId);
 
       expect(result).not.toBeNull();
 
@@ -2060,7 +2060,7 @@ describe('PgInvitationRepo', async () => {
     });
 
     it('should return null for non-existent invitation id', async () => {
-      const result = await invitationRepo.getInvitationWithUsages(new UUID());
+      const result = await invitationRepo.getInvitationWithUsages(new UUID(), tenantId);
       expect(result).toBeNull();
     });
 
@@ -2081,7 +2081,7 @@ describe('PgInvitationRepo', async () => {
         })
         .execute();
 
-      const result = await invitationRepo.getInvitationWithUsages(new UUID(id));
+      const result = await invitationRepo.getInvitationWithUsages(new UUID(id), tenantId);
       expect(result).toBeNull();
     });
 
@@ -2115,7 +2115,7 @@ describe('PgInvitationRepo', async () => {
         )
         .execute();
 
-      const result = await invitationRepo.getInvitationWithUsages(new UUID(created.id));
+      const result = await invitationRepo.getInvitationWithUsages(new UUID(created.id), tenantId);
 
       expect(result).not.toBeNull();
       expect(result!.recentUsages.length).toBe(10);
@@ -2195,6 +2195,7 @@ describe('PgInvitationRepo', async () => {
           nonExistent,
         ],
         revokedBy,
+        tenantId,
       );
 
       // Only A and B should be revoked and returned
@@ -2262,7 +2263,11 @@ describe('PgInvitationRepo', async () => {
         .execute();
 
       const revokedBy = new UUID();
-      const res = await invitationRepo.revokeGuestInvitation([new UUID(invite.id)], revokedBy);
+      const res = await invitationRepo.revokeGuestInvitation(
+        [new UUID(invite.id)],
+        revokedBy,
+        tenantId,
+      );
       expect(res).toEqual([]);
 
       // No additional REVOKED events should have been created for this ID
