@@ -1,0 +1,277 @@
+name: Build and Deploy Commercial Services
+
+# Documentation Comment:
+#
+# This unified workflow builds and deploys multiple services in the mono-repo based on detected changes.
+# It replaces individual service workflows and supports dynamic service detection.
+#
+# Required Secrets:
+# - AZURE_CLIENT_ID: Client ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_CLIENT_SECRET: Client secret for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_TENANT_ID: Tenant ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - ACR_COMMERCIAL_SHORT_PATH: Short path for the Azure Container Registry (ACR).
+# - ACR_COMMERCIAL_FULL_PATH: Full name for the Azure Container Registry (ACR).
+# - NODE_ENV_IDENTITY: Node environment variable for building the identity service Docker image.
+# - NODE_ENV_INCIDENT: Node environment variable for building the incident service Docker image.
+# - HORIZON_PAT: Personal access token for GitHub API access to trigger updates in the horizon-k8s repository.
+
+on:
+    push:
+        branches:
+            - dev
+            - main
+        paths:
+            - ".github/workflows/buildAndDeployCommercialServices.yml"
+            - "services/**"
+            - "lib/**"
+
+    workflow_dispatch:
+        inputs:
+            services:
+                description: "Comma-separated list of services to build (e.g., identity-svc,incident-svc). Leave empty to build all services."
+                required: false
+                type: string
+            force_build_all:
+                description: "Force build all services regardless of changes"
+                required: false
+                type: boolean
+                default: false
+
+jobs:
+    detect-changes:
+        name: Detect Changed Services
+        runs-on: ubuntu-latest
+        outputs:
+            services: ${{ steps.changes.outputs.services }}
+            has_changes: ${{ steps.changes.outputs.has_changes }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 2 # Need at least 2 commits to compare
+
+            - name: Detect changed services
+              id: changes
+              run: |
+                  # Service configuration mapping
+                  declare -A SERVICE_CONFIG=(
+                    ["identity-svc"]='{"name":"identity-service","dockerfile":"Dockerfile.identity","migrations_dockerfile":"Dockerfile.identity-migrations","node_env_secret":"NODE_ENV_IDENTITY"}'
+                    ["incident-svc"]='{"name":"incident-service","dockerfile":"Dockerfile.incident","migrations_dockerfile":"Dockerfile.incident-migrations","node_env_secret":"NODE_ENV_INCIDENT"}'
+                  )
+
+                  # Initialize empty services array
+                  SERVICES="[]"
+                  HAS_CHANGES=false
+
+                  if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+                    if [[ "${{ github.event.inputs.force_build_all }}" == "true" ]]; then
+                      echo "Force building all services"
+                      CHANGED_SERVICES=("identity-svc" "incident-svc")
+                      HAS_CHANGES=true
+                    elif [[ -n "${{ github.event.inputs.services }}" ]]; then
+                      echo "Building specified services: ${{ github.event.inputs.services }}"
+                      IFS=',' read -ra CHANGED_SERVICES <<< "${{ github.event.inputs.services }}"
+                      HAS_CHANGES=true
+                    else
+                      echo "No services specified for manual run"
+                      CHANGED_SERVICES=()
+                    fi
+                  else
+                    # Detect changes in push events
+                    echo "Detecting changed services..."
+                    
+                    # Check if lib directory changed (affects all services)
+                    if git diff --name-only HEAD~1 HEAD | grep -q "^lib/"; then
+                      echo "Library changes detected - will build all services"
+                      CHANGED_SERVICES=("identity-svc" "incident-svc")
+                      HAS_CHANGES=true
+                    else
+                      # Check for service-specific changes
+                      CHANGED_SERVICES=()
+                      for service in "${!SERVICE_CONFIG[@]}"; do
+                        if git diff --name-only HEAD~1 HEAD | grep -q "^services/${service}/"; then
+                          echo "Changes detected in services/${service}/"
+                          CHANGED_SERVICES+=("$service")
+                          HAS_CHANGES=true
+                        fi
+                      done
+                    fi
+                  fi
+
+                  # Build JSON array for matrix
+                  if [[ ${#CHANGED_SERVICES[@]} -gt 0 ]]; then
+                    SERVICE_LIST=""
+                    for service in "${CHANGED_SERVICES[@]}"; do
+                      if [[ -n "${SERVICE_CONFIG[$service]:-}" ]]; then
+                        SERVICE_ITEM=$(echo "${SERVICE_CONFIG[$service]}" | jq -c ". + {\"key\": \"$service\"}")
+                        if [[ -z "$SERVICE_LIST" ]]; then
+                          SERVICE_LIST="$SERVICE_ITEM"
+                        else
+                          SERVICE_LIST="$SERVICE_LIST,$SERVICE_ITEM"
+                        fi
+                      else
+                        echo "Warning: Service $service not found in configuration"
+                      fi
+                    done
+                    
+                    if [[ -n "$SERVICE_LIST" ]]; then
+                      SERVICES="[$SERVICE_LIST]"
+                    fi
+                  fi
+
+                  echo "services=$SERVICES" >> $GITHUB_OUTPUT
+                  echo "has_changes=$HAS_CHANGES" >> $GITHUB_OUTPUT
+
+                  echo "Services to build: $SERVICES"
+                  echo "Has changes: $HAS_CHANGES"
+
+    build-services:
+        name: Build & Push Services
+        if: needs.detect-changes.outputs.has_changes == 'true'
+        needs: detect-changes
+        runs-on: ubuntu-latest
+        strategy:
+            matrix:
+                service: ${{ fromJson(needs.detect-changes.outputs.services) }}
+            fail-fast: false # Continue building other services if one fails
+        outputs:
+            git_sha: ${{ steps.vars.outputs.git_sha }}
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set variables
+              id: vars
+              run: |
+                  # Get short SHA
+                  GIT_SHA=$(git rev-parse --short HEAD)
+                  echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
+                  echo "Git SHA: $GIT_SHA"
+                  echo "Building service: ${{ matrix.service.name }}"
+
+            - name: Azure Login
+              uses: azure/login@v1
+              with:
+                  creds: |
+                      {
+                        "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
+                        "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
+                        "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
+                        "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+                      }
+
+            - name: ACR Login
+              run: az acr login --name ${{ secrets.ACR_COMMERCIAL_SHORT_PATH }}
+
+            - name: Build & Push Docker Images
+              run: |
+                  SERVICE_PATH="./services/${{ matrix.service.key }}"
+
+                  # Build the main service image
+                  MAIN_IMAGE="${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }}:${{ steps.vars.outputs.git_sha }}"
+                  echo "Building main image: $MAIN_IMAGE"
+
+                  # Check if Dockerfile exists
+                  if [[ -f "${SERVICE_PATH}/${{ matrix.service.dockerfile }}" ]]; then
+                    docker build \
+                      -f "${SERVICE_PATH}/${{ matrix.service.dockerfile }}" \
+                      --build-arg NODE_ENV="${{ secrets[matrix.service.node_env_secret] }}" \
+                      -t "$MAIN_IMAGE" \
+                      .
+                    docker push "$MAIN_IMAGE"
+                    echo "✅ Successfully built and pushed main image"
+                  else
+                    echo "⚠️  Dockerfile ${SERVICE_PATH}/${{ matrix.service.dockerfile }} not found - skipping main image"
+                  fi
+
+                  # Build the migrations image
+                  MIGRATIONS_IMAGE="${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }}-migrations:${{ steps.vars.outputs.git_sha }}"
+                  echo "Building migrations image: $MIGRATIONS_IMAGE"
+
+                  # Check if migrations Dockerfile exists
+                  if [[ -f "${SERVICE_PATH}/${{ matrix.service.migrations_dockerfile }}" ]]; then
+                    docker build \
+                      -f "${SERVICE_PATH}/${{ matrix.service.migrations_dockerfile }}" \
+                      -t "$MIGRATIONS_IMAGE" \
+                      "$SERVICE_PATH/"
+                    docker push "$MIGRATIONS_IMAGE"
+                    echo "✅ Successfully built and pushed migrations image"
+                  else
+                    echo "⚠️  Migrations Dockerfile ${SERVICE_PATH}/${{ matrix.service.migrations_dockerfile }} not found - skipping migrations image"
+                  fi
+
+    update-k8s-manifests:
+        name: Update K8s Manifests
+        if: needs.detect-changes.outputs.has_changes == 'true' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        needs: [detect-changes, build-services]
+        runs-on: ubuntu-latest
+        strategy:
+            matrix:
+                service: ${{ fromJson(needs.detect-changes.outputs.services) }}
+        steps:
+            - name: Update K8s manifests for dev environment
+              if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
+              run: |
+                  # Download the trigger script
+                  curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+                       -H "Accept: application/vnd.github.v3.raw" \
+                       -o trigger-image-update.sh \
+                       "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
+
+                  chmod +x trigger-image-update.sh
+
+                  # Trigger update for dev environment
+                  ./trigger-image-update.sh \
+                    --app-name "${{ matrix.service.name }}" \
+                    --environment dev \
+                    --git-sha "${{ needs.build-services.outputs.git_sha }}" \
+                    --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }},${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }}-migrations" \
+                    --token "${{ secrets.HORIZON_PAT }}"
+
+            - name: Update K8s manifests for staging environment
+              if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+              run: |
+                  # Download the trigger script
+                  curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+                       -H "Accept: application/vnd.github.v3.raw" \
+                       -o trigger-image-update.sh \
+                       "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
+
+                  chmod +x trigger-image-update.sh
+
+                  # Trigger update for staging environment  
+                  ./trigger-image-update.sh \
+                    --app-name "${{ matrix.service.name }}" \
+                    --environment staging \
+                    --git-sha "${{ needs.build-services.outputs.git_sha }}" \
+                    --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }},${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }}-migrations" \
+                    --token "${{ secrets.HORIZON_PAT }}"
+
+    # Manual deployment to production (requires approval)
+    update-k8s-manifests-production:
+        name: Update K8s Manifests (Production)
+        runs-on: ubuntu-latest
+        needs: [detect-changes, build-services]
+        if: needs.detect-changes.outputs.has_changes == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        environment:
+            name: production
+        strategy:
+            matrix:
+                service: ${{ fromJson(needs.detect-changes.outputs.services) }}
+        steps:
+            - name: Update K8s manifests for production environment
+              run: |
+                  # Download the trigger script
+                  curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+                       -H "Accept: application/vnd.github.v3.raw" \
+                       -o trigger-image-update.sh \
+                       "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
+
+                  chmod +x trigger-image-update.sh
+
+                  # Trigger update for production environment
+                  ./trigger-image-update.sh \
+                    --app-name "${{ matrix.service.name }}" \
+                    --environment production \
+                    --git-sha "${{ needs.build-services.outputs.git_sha }}" \
+                    --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }},${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/${{ matrix.service.name }}-migrations" \
+                    --token "${{ secrets.HORIZON_PAT }}"

@@ -1,0 +1,48 @@
+# Stage 1: Build
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+# Enable pnpm using corepack
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Optional build-time ARGs for flexibility
+ARG NODE_ENV=production
+
+ENV NODE_ENV=$NODE_ENV
+
+COPY ../../pnpm-workspace.yaml ./
+
+# Copy the entire monorepo
+COPY . .
+
+# Set working directory to the service
+WORKDIR /app/services/incident-svc
+
+# Install only service-specific deps
+RUN pnpm install
+
+# Build service from root (assuming build:incident-svc exists at root)
+WORKDIR /app
+RUN pnpm run build:incident-svc
+
+# Stage 2: Runtime
+FROM node:22-alpine AS runtime
+
+WORKDIR /app
+
+# Enable pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy built repo
+COPY --from=builder /app .
+
+# Set working directory to the service
+WORKDIR /app/services/incident-svc
+
+# Expose default port
+EXPOSE 3000
+
+# Final working directory (root) and start command
+WORKDIR /app
+CMD ["pnpm", "run", "start:incident-svc"]
