@@ -1,4 +1,4 @@
-name: Build and Deploy Commercial Applications
+name: Build and Deploy Commercial Identity Service
 
 # Documentation Comment:
 #
@@ -10,8 +10,8 @@ name: Build and Deploy Commercial Applications
 # - AZURE_CLIENT_SECRET: Client secret for Azure authentication for accessing the Azure Container Registry (ACR).
 # - AZURE_TENANT_ID: Tenant ID for Azure authentication for accessing the Azure Container Registry (ACR).
 # - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication for accessing the Azure Container Registry (ACR).
-# - ACR_IDENTITY_SHORT_PATH: Short path for the Azure Container Registry (ACR).
-# - ACR_NAME_IDENTITY: Full name for the Azure Container Registry (ACR).
+# - ACR_COMMERCIAL_SHORT_PATH: Short path for the Azure Container Registry (ACR).
+# - ACR_COMMERCIAL_FULL_PATH: Full name for the Azure Container Registry (ACR).
 # - NODE_ENV_IDENTITY: Node environment variable for building the Docker image.
 # - HORIZON_PAT: Personal access token for GitHub API access to trigger updates in the horizon-k8s repository.
 
@@ -21,7 +21,7 @@ on:
       - dev
       - main
     paths:
-      - ".github/workflows/buildAndDeploySvc.yml" 
+      - ".github/workflows/buildAndDeployIdentityService.yml" 
       - "services/identity-svc/**"
 
   workflow_dispatch: {}
@@ -56,18 +56,18 @@ jobs:
             }
 
       - name: ACR Login
-        run: az acr login --name ${{ secrets.ACR_IDENTITY_SHORT_PATH }}
+        run: az acr login --name ${{ secrets.ACR_COMMERCIAL_SHORT_PATH }}
 
       - name: Build & Push Docker image
         run: |
           # build the main image
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform:${{ steps.vars.outputs.git_sha }}
+          IMAGE=${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service:${{ steps.vars.outputs.git_sha }}
           echo "building IMAGE: $IMAGE"
           docker build -f ./services/identity-svc/Dockerfile.identity --build-arg NODE_ENV=${{ secrets.NODE_ENV_IDENTITY }} -t $IMAGE .
           docker push $IMAGE
 
           # building the migration image
-          IMAGE=${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations:${{ steps.vars.outputs.git_sha }}
+          IMAGE=${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service-migrations:${{ steps.vars.outputs.git_sha }}
           echo "building IMAGE: $IMAGE"
           docker build -f ./services/identity-svc/Dockerfile.identity-migrations -t $IMAGE ./services/identity-svc/
           docker push $IMAGE
@@ -94,7 +94,7 @@ jobs:
             --app-name identity-service \
             --environment dev \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
+            --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service,${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service-migrations" \
             --token ${{ secrets.HORIZON_PAT }}
 
       - name: Update K8s manifests for staging environment
@@ -113,7 +113,7 @@ jobs:
             --app-name identity-service \
             --environment staging \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
+            --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service,${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service-migrations" \
             --token ${{ secrets.HORIZON_PAT }}
 
     # Manual deployment to production (requires approval)
@@ -140,7 +140,7 @@ jobs:
             --app-name identity-service \
             --environment production \
             --git-sha ${{ needs.build-identity.outputs.git_sha }} \
-            --images "${{ secrets.ACR_NAME_IDENTITY }}/horizon-platform,${{ secrets.ACR_NAME_IDENTITY }}/identity-service-migrations" \
+            --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service,${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/identity-service-migrations" \
             --token ${{ secrets.HORIZON_PAT }}
 
   

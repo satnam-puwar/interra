@@ -1,0 +1,146 @@
+name: Build and Deploy Commercial Incident Service
+
+# Documentation Comment:
+#
+# This workflow requires the following secrets to be set in the repository settings:
+# Please ensure all required secrets and variables are configured in your repository or organization settings before running this workflow.
+#
+# Secrets:
+# - AZURE_CLIENT_ID: Client ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_CLIENT_SECRET: Client secret for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_TENANT_ID: Tenant ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication for accessing the Azure Container Registry (ACR).
+# - ACR_COMMERCIAL_SHORT_PATH: Short path for the Azure Container Registry (ACR).
+# - ACR_COMMERCIAL_FULL_PATH: Full name for the Azure Container Registry (ACR).
+# - NODE_ENV_INCIDENT: Node environment variable for building the Docker image.
+# - HORIZON_PAT: Personal access token for GitHub API access to trigger updates in the horizon-k8s repository.
+
+on:
+  push:
+    branches: 
+      - dev
+      - main
+    paths:
+      - ".github/workflows/buildAndDeployIncidentService.yml" 
+      - "services/incident-svc/**"
+
+  workflow_dispatch: {}
+
+jobs:
+  build-incident:
+    name: Build & Push incident-svc
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      git_sha: ${{ steps.vars.outputs.git_sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set variables
+        id: vars
+        run: |
+          # Get short SHA
+          GIT_SHA=$(git rev-parse --short HEAD)
+          echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
+          echo "Git SHA: $GIT_SHA"
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: |
+            {
+              "clientId": "${{ secrets.AZURE_CLIENT_ID }}",
+              "clientSecret": "${{ secrets.AZURE_CLIENT_SECRET }}",
+              "tenantId": "${{ secrets.AZURE_TENANT_ID }}",
+              "subscriptionId": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+            }
+
+      - name: ACR Login
+        run: az acr login --name ${{ secrets.ACR_COMMERCIAL_SHORT_PATH }}
+
+      - name: Build & Push Docker image
+        run: |
+          # build the main image
+          IMAGE=${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service:${{ steps.vars.outputs.git_sha }}
+          echo "building IMAGE: $IMAGE"
+          docker build -f ./services/incident-svc/Dockerfile.incident --build-arg NODE_ENV=${{ secrets.NODE_ENV_INCIDENT }} -t $IMAGE .
+          docker push $IMAGE
+
+          # building the migration image
+          IMAGE=${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service-migrations:${{ steps.vars.outputs.git_sha }}
+          echo "building IMAGE: $IMAGE"
+          docker build -f ./services/incident-svc/Dockerfile.incident-migrations -t $IMAGE ./services/incident-svc/
+          docker push $IMAGE
+
+  update-k8-manifests:
+    name: Update k8s manifests
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    needs: [build-incident]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update K8s manifests for dev environment
+        if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
+        run: |
+          # Download the trigger script
+          curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
+
+          chmod +x trigger-image-update.sh
+
+          # Trigger update for dev environment
+          ./trigger-image-update.sh \
+            --app-name incident-service \
+            --environment dev \
+            --git-sha ${{ needs.build-incident.outputs.git_sha }} \
+            --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service,${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service-migrations" \
+            --token ${{ secrets.HORIZON_PAT }}
+
+      - name: Update K8s manifests for staging environment
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          # Download the trigger script
+          curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
+
+          chmod +x trigger-image-update.sh
+
+          # Trigger update for staging environment  
+          ./trigger-image-update.sh \
+            --app-name incident-service \
+            --environment staging \
+            --git-sha ${{ needs.build-incident.outputs.git_sha }} \
+            --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service,${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service-migrations" \
+            --token ${{ secrets.HORIZON_PAT }}
+
+    # Manual deployment to production (requires approval)
+  update-k8-manifests-production:
+    runs-on: ubuntu-latest
+    needs: [build-incident]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment:
+      name: production
+
+    steps:
+      - name: Update K8s manifests for production environment
+        run: |
+          # Download the trigger script
+          curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/horizon-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
+
+          chmod +x trigger-image-update.sh
+
+          # Trigger update for production environment
+          ./trigger-image-update.sh \
+            --app-name incident-service \
+            --environment production \
+            --git-sha ${{ needs.build-incident.outputs.git_sha }} \
+            --images "${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service,${{ secrets.ACR_COMMERCIAL_FULL_PATH }}/incident-service-migrations" \
+            --token ${{ secrets.HORIZON_PAT }}
+
+  
