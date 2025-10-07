@@ -12,6 +12,7 @@ import {
   NotFoundError,
   ConfigurationError,
   UniqueConstraintViolationError,
+  BadValueError,
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
@@ -80,6 +81,7 @@ describe('InvitationService', () => {
       getInvitationById: vi.fn(),
       getInvitationWithUsages: vi.fn(),
       revokeInvitation: vi.fn(),
+      revokeGuestInvitation: vi.fn(),
       updateLastUsed: vi.fn(),
       getGuestInvitationByToken: vi.fn(),
       getGuestInvitationById: vi.fn(),
@@ -1176,6 +1178,77 @@ describe('InvitationService', () => {
       );
 
       await expect(invitationService.getInvitationById(id)).rejects.toThrow('db failed');
+    });
+  });
+
+  describe('InvitationService.revokeGuestInvitation', () => {
+    it('revokes guest invitations via repo and returns enriched list', async () => {
+      const id1 = new UUID();
+      const id2 = new UUID();
+      const principal = { userId: new UUID(), tenantId: new UUID(), authenticated: true } as any;
+
+      const repoReturn = [
+        {
+          id: id1.attributes.value,
+          tenantId: new UUID().attributes.value,
+          email: 'a@example.com',
+          token: 'tok-a',
+          linkExpiresAt: new Date('2026-01-01T00:00:00.000Z'),
+          accountExpiresAt: new Date('2027-01-01T00:00:00.000Z'),
+          purpose: null,
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: new Date('2025-01-01T00:00:00.000Z'),
+          revokedBy: principal.userId.attributes.value,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T00:00:00.000Z'),
+          createdBy: new UUID().attributes.value,
+          updatedBy: principal.userId.attributes.value,
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        },
+        {
+          id: id2.attributes.value,
+          tenantId: new UUID().attributes.value,
+          email: 'b@example.com',
+          token: 'tok-b',
+          linkExpiresAt: new Date('2026-06-01T00:00:00.000Z'),
+          accountExpiresAt: new Date('2027-06-01T00:00:00.000Z'),
+          purpose: 'Guest',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: new Date('2025-01-02T00:00:00.000Z'),
+          revokedBy: principal.userId.attributes.value,
+          createdAt: new Date('2024-06-01T00:00:00.000Z'),
+          updatedAt: new Date('2025-01-02T00:00:00.000Z'),
+          createdBy: new UUID().attributes.value,
+          updatedBy: principal.userId.attributes.value,
+          isDeleted: false,
+          roles: [{ id: new UUID().attributes.value, name: 'Viewer', description: null }],
+          groups: [{ id: new UUID().attributes.value, name: 'Guests', description: null }],
+        },
+      ];
+
+      (mockInvitationRepo.revokeGuestInvitation as any).mockResolvedValueOnce(repoReturn);
+
+      const result = await invitationService.revokeGuestInvitation([id1, id2], principal);
+
+      expect(mockInvitationRepo.revokeGuestInvitation).toHaveBeenCalledWith(
+        [id1, id2],
+        principal.userId,
+      );
+      expect(result).toEqual(repoReturn);
+    });
+
+    it('throws BadValueError when no invitations were revoked', async () => {
+      const id = new UUID();
+      const principal = { userId: new UUID(), tenantId: new UUID(), authenticated: true } as any;
+      (mockInvitationRepo.revokeGuestInvitation as any).mockResolvedValueOnce([]);
+
+      await expect(invitationService.revokeGuestInvitation([id], principal)).rejects.toThrow(
+        BadValueError,
+      );
     });
   });
 

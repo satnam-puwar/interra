@@ -16,7 +16,7 @@ import type {
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import type { UserListItem, UserListResponse } from '@domain/interfaces/user-service';
 import type { IAuthorizationManagementService } from '@intterra/authz';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IdentityServiceDIContainer } from 'di';
@@ -276,6 +276,7 @@ describe('user routes', () => {
       getUserInvitations: vi.fn(),
       getInvitationById: vi.fn(),
       getGuestInvitationById: vi.fn(),
+      revokeGuestInvitation: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -3721,6 +3722,139 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('POST /invitations/guests/revoke', () => {
+    it('should revoke multiple guest invitations and map to DTO list', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const ids = [new UUID(), new UUID()];
+      const now = new Date('2025-09-20T12:00:00.000Z');
+
+      const revoked = ids.map(id => ({
+        id: id.attributes.value,
+        tenantId: userPayload.tenantId.attributes.value,
+        email: `guest-${id.attributes.value.slice(0, 6)}@example.com`,
+        token: `tok-${id.attributes.value.slice(0, 8)}`,
+        linkExpiresAt: new Date('2026-01-01T00:00:00.000Z'),
+        accountExpiresAt: new Date('2027-01-01T00:00:00.000Z'),
+        purpose: 'Test',
+        acceptedAt: null,
+        acceptedUserId: null,
+        revokedAt: now,
+        revokedBy: userPayload.userId.attributes.value,
+        createdAt: new Date('2025-01-01T00:00:00.000Z'),
+        updatedAt: now,
+        createdBy: userPayload.userId.attributes.value,
+        updatedBy: userPayload.userId.attributes.value,
+        isDeleted: false,
+        roles: [],
+        groups: [],
+      }));
+
+      (invitationService.revokeGuestInvitation as any).mockResolvedValueOnce(revoked);
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/guests/revoke',
+        payload: { invitationIds: ids.map(x => x.attributes.value) },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      // Service is called with UUID[] and principal
+      expect(invitationService.revokeGuestInvitation).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
+        expect.objectContaining({ authenticated: true }),
+      );
+
+      const body = JSON.parse(res.body);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body).toHaveLength(2);
+      // Basic DTO mapping checks
+      expect(body[0]).toEqual(
+        expect.objectContaining({
+          id: revoked[0].id,
+          createdAt: expect.any(String),
+          updatedAt: expect.any(String),
+          createdBy: revoked[0].createdBy,
+          updatedBy: revoked[0].updatedBy,
+          attributes: expect.objectContaining({
+            email: revoked[0].email,
+            token: revoked[0].token,
+            linkExpiresAt: revoked[0].linkExpiresAt.toISOString(),
+            accountExpiresAt: revoked[0].accountExpiresAt.toISOString(),
+            revokedAt: now.toISOString(),
+            revokedBy: revoked[0].revokedBy,
+          }),
+        }),
+      );
+    });
+
+    it('should validate UUID array for invitationIds', async () => {
+      const token = generateAuthToken(new UUID());
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/guests/revoke',
+        payload: { invitationIds: ['not-a-uuid'] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('should return 400 when no invitations were revoked (BadValueError)', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      (invitationService.revokeGuestInvitation as any).mockRejectedValueOnce(
+        new BadValueError('no_invites_revoked'),
+      );
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/guests/revoke',
+        payload: { invitationIds: [new UUID().attributes.value] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('should return 500 on generic service error', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      (invitationService.revokeGuestInvitation as any).mockRejectedValueOnce(
+        new Error('unexpected'),
+      );
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/guests/revoke',
+        payload: { invitationIds: [new UUID().attributes.value] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(500);
     });
   });
 });

@@ -2128,4 +2128,151 @@ describe('PgInvitationRepo', async () => {
       expect(result!.recentUsages[0].usedAt.getTime()).toBe(usages[0].getTime());
     });
   });
+
+  describe('revokeGuestInvitation', () => {
+    it('should revoke multiple guest invitations, return enriched details, and log events', async () => {
+      const { roleId1 } = await createTestRoles();
+      const { groupId1 } = await createTestGroups();
+
+      // Create eligible invitation A (with associations)
+      const inviteA = await invitationRepo.createGuestInvitation(
+        createMockGuestInvitationData({
+          tenantId,
+          email: 'revoke-a@example.com',
+          token: `revoke-a-${new UUID().attributes.value.slice(0, 8)}`,
+          roleIds: [new UUID(roleId1)],
+          groupIds: [new UUID(groupId1)],
+        }),
+      );
+
+      // Create eligible invitation B (no associations)
+      const inviteB = await invitationRepo.createGuestInvitation(
+        createMockGuestInvitationData({
+          tenantId,
+          email: 'revoke-b@example.com',
+          token: `revoke-b-${new UUID().attributes.value.slice(0, 8)}`,
+        }),
+      );
+
+      // Create already revoked invitation C
+      const inviteC = await invitationRepo.createGuestInvitation(
+        createMockGuestInvitationData({
+          tenantId,
+          email: 'already-revoked@example.com',
+          token: `revoke-c-${new UUID().attributes.value.slice(0, 8)}`,
+        }),
+      );
+      const previousRevoker = new UUID();
+      await db
+        .updateTable('identity.guest_invitations')
+        .set({ revokedAt: new Date(), revokedBy: previousRevoker.attributes.value })
+        .where('id', '=', inviteC.id)
+        .execute();
+
+      // Create deleted invitation D
+      const inviteD = await invitationRepo.createGuestInvitation(
+        createMockGuestInvitationData({
+          tenantId,
+          email: 'deleted@example.com',
+          token: `revoke-d-${new UUID().attributes.value.slice(0, 8)}`,
+        }),
+      );
+      await db
+        .updateTable('identity.guest_invitations')
+        .set({ isDeleted: true })
+        .where('id', '=', inviteD.id)
+        .execute();
+
+      const revokedBy = new UUID();
+      const nonExistent = new UUID();
+
+      const result = await invitationRepo.revokeGuestInvitation(
+        [
+          new UUID(inviteA.id),
+          new UUID(inviteB.id),
+          new UUID(inviteC.id),
+          new UUID(inviteD.id),
+          nonExistent,
+        ],
+        revokedBy,
+      );
+
+      // Only A and B should be revoked and returned
+      expect(result).toHaveLength(2);
+      const returnedIds = result.map(r => r.id);
+      expect(returnedIds).toEqual(expect.arrayContaining([inviteA.id, inviteB.id]));
+      expect(returnedIds).not.toEqual(expect.arrayContaining([inviteC.id, inviteD.id]));
+
+      // Validate fields for revoked invitations
+      const resA = result.find(r => r.id === inviteA.id)!;
+      const resB = result.find(r => r.id === inviteB.id)!;
+      expect(resA.revokedAt).toBeInstanceOf(Date);
+      expect(resA.revokedBy).toBe(revokedBy.attributes.value);
+      expect(resA.updatedBy).toBe(revokedBy.attributes.value);
+      // Enrichment preserved
+      expect(resA.roles).toHaveLength(1);
+      expect(resA.groups).toHaveLength(1);
+      expect(resB.roles).toHaveLength(0);
+      expect(resB.groups).toHaveLength(0);
+
+      // Verify DB rows actually updated for A and B
+      const rows = await db
+        .selectFrom('identity.guest_invitations')
+        .select(['id', 'revokedAt', 'revokedBy'])
+        .where('id', 'in', [inviteA.id, inviteB.id])
+        .execute();
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        expect(row.revokedAt).toBeInstanceOf(Date);
+        expect(row.revokedBy).toBe(revokedBy.attributes.value);
+      }
+
+      // Verify C remains with previous revoker and was not changed
+      const rowC = await db
+        .selectFrom('identity.guest_invitations')
+        .select(['revokedAt', 'revokedBy'])
+        .where('id', '=', inviteC.id)
+        .executeTakeFirstOrThrow();
+      expect(rowC.revokedAt).toBeInstanceOf(Date);
+      expect(rowC.revokedBy).toBe(previousRevoker.attributes.value);
+
+      // Verify events logged for revoked invitations A and B
+      const events = await db
+        .selectFrom('identity.guest_invitation_events')
+        .selectAll()
+        .where('eventType', '=', 'REVOKED')
+        .where('guestInvitationId', 'in', [inviteA.id, inviteB.id])
+        .execute();
+      expect(events).toHaveLength(2);
+    });
+
+    it('should return empty array when no eligible invitations found', async () => {
+      // Create a guest invitation and mark it as already revoked
+      const invite = await invitationRepo.createGuestInvitation(
+        createMockGuestInvitationData({
+          tenantId,
+          email: 'already@example.com',
+          token: `already-${new UUID().attributes.value.slice(0, 8)}`,
+        }),
+      );
+      await db
+        .updateTable('identity.guest_invitations')
+        .set({ revokedAt: new Date(), revokedBy: systemUserId.attributes.value })
+        .where('id', '=', invite.id)
+        .execute();
+
+      const revokedBy = new UUID();
+      const res = await invitationRepo.revokeGuestInvitation([new UUID(invite.id)], revokedBy);
+      expect(res).toEqual([]);
+
+      // No additional REVOKED events should have been created for this ID
+      const events = await db
+        .selectFrom('identity.guest_invitation_events')
+        .selectAll()
+        .where('eventType', '=', 'REVOKED')
+        .where('guestInvitationId', '=', invite.id)
+        .execute();
+      expect(events).toHaveLength(0);
+    });
+  });
 });
