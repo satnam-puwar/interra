@@ -45,20 +45,4 @@ EXPOSE 3000
 
 # Final working directory (root) and start command
 WORKDIR /app
-CMD ["pnpm", "run", "serve:identity-svc"]
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+CMD ["pnpm", "run", "start:identity-svc"]
