@@ -15,8 +15,8 @@ COPY ./pnpm-workspace.yaml ./
 # Copy the entire monorepo
 COPY . .
 
-# Install all dependencies at root
-RUN pnpm install
+# Install all dependencies at root including dev dependencies for build
+RUN NODE_ENV=development pnpm install
 
 # build service from root
 RUN pnpm run build:incident-svc
