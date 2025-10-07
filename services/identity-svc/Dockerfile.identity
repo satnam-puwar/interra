@@ -8,7 +8,6 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Optional build-time ARGs for flexibility
 ARG NODE_ENV=production
-
 ENV NODE_ENV=$NODE_ENV
 
 COPY ../../pnpm-workspace.yaml ./
@@ -36,6 +35,7 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Copy built repo
 COPY --from=builder /app .
+COPY --from=builder /root/.local/share/pnpm /root/.local/share/pnpm
 
 # Set working directory to the service
 WORKDIR /app/services/identity-svc

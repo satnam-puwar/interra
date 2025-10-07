@@ -36,6 +36,7 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Copy built repo
 COPY --from=builder /app .
+COPY --from=builder /root/.local/share/pnpm /root/.local/share/pnpm
 
 # Set working directory to the service
 WORKDIR /app/services/incident-svc
