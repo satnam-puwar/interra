@@ -25,7 +25,8 @@ import {
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
-import type { Principal } from '@intterra/authz';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -35,6 +36,7 @@ export class InvitationService implements IInvitationService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
+    private readonly authz: IAuthorizationService,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -267,7 +269,13 @@ export class InvitationService implements IInvitationService {
     };
   }
 
-  async getInvitationById(id: UUID): Promise<UserInvitationDetails | null> {
+  async getInvitationById(id: UUID, principal: Principal): Promise<UserInvitationDetails | null> {
+    await this.authz.enforceOrThrow(principal, 'invitation:users', {
+      kind: 'invitation',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/invitations/users`,
+    });
     const invitation = await this.invitationRepo.getInvitationWithUsages(id);
     if (!invitation) {
       return null;
@@ -276,7 +284,13 @@ export class InvitationService implements IInvitationService {
     return invitation;
   }
 
-  async getGuestInvitationById(id: UUID): Promise<GuestInvitation | null> {
+  async getGuestInvitationById(id: UUID, principal: Principal): Promise<GuestInvitation | null> {
+    await this.authz.enforceOrThrow(principal, 'invitation:guests', {
+      kind: 'invitation',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/invitations/guests`,
+    });
     const invitation = await this.invitationRepo.getGuestInvitationById(id);
     if (!invitation) {
       return null;
@@ -289,6 +303,12 @@ export class InvitationService implements IInvitationService {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<GuestInvitation[]> {
+    await this.authz.enforceOrThrow(principal, 'invitation:revoke', {
+      kind: 'invitation',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/invitations/guests/revoke`,
+    });
     const revokedInvitations = await this.invitationRepo.revokeGuestInvitation(
       invitationIds,
       principal.userId,
