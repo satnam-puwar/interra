@@ -54,9 +54,6 @@ export class OtpService implements IOtpService {
       expiresAt,
     });
 
-    console.log(
-      `Generated OTP for ${payload.email}: ${otpCode} (expires at ${expiresAt.toISOString()})`,
-    );
     // SAVE via repository
     await this.otpRepo.save(otp);
     await this.sendOtpEmail(payload.email, otpCode);
