@@ -42,7 +42,7 @@ INSERT INTO "core"."incident_type" (
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'
 );
 
--- Insert incident types for second tenant (b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4g)
+-- Insert incident types for second tenant (b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4a)
 INSERT INTO "core"."incident_type" (
     tenant_id,
     value,
@@ -54,7 +54,7 @@ INSERT INTO "core"."incident_type" (
     updated_by
 ) VALUES
 (
-    'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4g',
+    'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4a',
     'Vehicle Accident',
     'Traffic collision or vehicle accident',
     TRUE,
@@ -64,7 +64,7 @@ INSERT INTO "core"."incident_type" (
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'
 ),
 (
-    'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4g',
+    'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4a',
     'Hazardous Materials',
     'Hazmat incident requiring specialized response',
     TRUE,
@@ -74,7 +74,7 @@ INSERT INTO "core"."incident_type" (
     'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'
 ),
 (
-    'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4g',
+    'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4a',
     'Natural Disaster',
     'Earthquake, flood, hurricane, or other natural disaster',
     TRUE,
