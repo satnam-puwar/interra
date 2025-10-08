@@ -15,6 +15,7 @@ import type {
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -847,5 +848,105 @@ export class PgInvitationRepo implements IInvitationRepository {
         totalUsers,
       },
     };
+  }
+
+  async validateExpiry(id: UUID, newDate: Date, type: 'link' | 'account'): Promise<void> {
+    // if the invitation does not exist or is deleted, this will throw error
+    const existingInvitation = await this.getGuestInvitationById(id);
+    if (!existingInvitation) {
+      throw new BadValueError('Guest invitation not found');
+    }
+    if (existingInvitation.revokedAt) {
+      throw new BadValueError('Cannot extend a revoked guest invitation');
+    }
+    if (existingInvitation.acceptedAt) {
+      throw new BadValueError('Cannot extend an accepted guest invitation');
+    }
+    if (newDate <= existingInvitation.linkExpiresAt) {
+      throw new BadValueError('New expiry must be later than the current link expiry');
+    }
+    if (type === 'link' && newDate >= existingInvitation.accountExpiresAt) {
+      throw new BadValueError('The link expiry cannot be later than account expiry');
+    }
+  }
+
+  async extendGuestInvitationLinkExpiry(
+    id: UUID,
+    newExpiry: Date,
+    updatedBy: UUID,
+    tenantId: UUID,
+  ): Promise<void> {
+    await this.validateExpiry(id, newExpiry, 'link');
+    const updateResult = await this._client
+      .updateTable('identity.guest_invitations')
+      .set({
+        linkExpiresAt: newExpiry,
+        updatedBy: updatedBy.attributes.value,
+      })
+      .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .executeTakeFirst();
+
+    if (Number(updateResult?.numUpdatedRows ?? 0) === 0) {
+      throw new Error('Failed to extend guest invitation link expiry');
+    }
+
+    // Log the extension event
+    await this._client
+      .insertInto('identity.guest_invitation_events')
+      .values({
+        guestInvitationId: id.attributes.value,
+        eventType: 'EXTENDED',
+        occurredAt: new Date(),
+        actorId: updatedBy.attributes.value,
+        metadata: {
+          newExpiry: newExpiry.toISOString(),
+          type: 'link',
+        },
+        createdBy: updatedBy.attributes.value,
+        updatedBy: updatedBy.attributes.value,
+      })
+      .execute();
+  }
+
+  async extendGuestInvitationAccountExpiry(
+    id: UUID,
+    newExpiry: Date,
+    updatedBy: UUID,
+    tenantId: UUID,
+  ): Promise<void> {
+    await this.validateExpiry(id, newExpiry, 'account');
+    const updateResult = await this._client
+      .updateTable('identity.guest_invitations')
+      .set({
+        accountExpiresAt: newExpiry,
+        updatedBy: updatedBy.attributes.value,
+      })
+      .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .executeTakeFirst();
+
+    if (Number(updateResult?.numUpdatedRows ?? 0) === 0) {
+      throw new Error('Failed to extend guest invitation account expiry');
+    }
+
+    // Log the extension event
+    await this._client
+      .insertInto('identity.guest_invitation_events')
+      .values({
+        guestInvitationId: id.attributes.value,
+        eventType: 'EXTENDED',
+        occurredAt: new Date(),
+        actorId: updatedBy.attributes.value,
+        metadata: {
+          newExpiry: newExpiry.toISOString(),
+          type: 'account',
+        },
+        createdBy: updatedBy.attributes.value,
+        updatedBy: updatedBy.attributes.value,
+      })
+      .execute();
   }
 }

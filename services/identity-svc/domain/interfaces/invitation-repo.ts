@@ -176,4 +176,16 @@ export interface IInvitationRepository {
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
+  extendGuestInvitationLinkExpiry(
+    id: UUID,
+    newExpiry: Date,
+    updatedBy: UUID,
+    tenantId: UUID,
+  ): Promise<void>;
+  extendGuestInvitationAccountExpiry(
+    id: UUID,
+    newExpiry: Date,
+    updatedBy: UUID,
+    tenantId: UUID,
+  ): Promise<void>;
 }

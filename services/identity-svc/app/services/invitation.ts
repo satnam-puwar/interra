@@ -19,6 +19,8 @@ import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/er
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { Principal } from '@intterra/authz';
+import { InvitationExpiryType } from '@domain/interfaces/invitation-service';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -258,5 +260,31 @@ export class InvitationService implements IInvitationService {
       },
       analytics: result.analytics,
     };
+  }
+
+  async extendGuestInvitationExpiry(
+    id: UUID,
+    type: InvitationExpiryType,
+    newExpiry: Date,
+    principal: Principal,
+  ): Promise<void> {
+    // Call the appropriate repository method to extend the expiry based on the type
+    if (type === InvitationExpiryType.LINK) {
+      await this.invitationRepo.extendGuestInvitationLinkExpiry(
+        id,
+        newExpiry,
+        principal.userId,
+        principal.tenantId,
+      );
+    } else if (type === InvitationExpiryType.ACCOUNT) {
+      await this.invitationRepo.extendGuestInvitationAccountExpiry(
+        id,
+        newExpiry,
+        principal.userId,
+        principal.tenantId,
+      );
+    } else {
+      throw new ConfigurationError('Invalid invitation expiry type');
+    }
   }
 }
