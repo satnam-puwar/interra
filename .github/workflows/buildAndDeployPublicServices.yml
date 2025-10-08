@@ -88,8 +88,35 @@ jobs:
                       git fetch origin "$BASE_SHA" --depth=1
                       DIFF_RANGE="$BASE_SHA $HEAD_SHA"
 
+                      # Define files that affect all services when changed
+                      WATCHED_FILES=(
+                        "^.github/workflows/buildAndDeployPublicServices.yml$"
+                        "^.dockerignore$"
+                        "^package.json$"
+                        "^pnpm-lock.yaml$"
+                        "^pnpm-workspace.yaml$"
+                        "^tsconfig.base.json$"
+                        "^tsconfig.json$"
+                        "^vitest.config.ts$"
+                        "^esbuild.config.ts$"
+                        "^eslint.config.ts$"
+                      )
+
+                      # Check if any watched files changed (affects all services)
+                      WATCHED_FILES_CHANGED=false
+                      for pattern in "${WATCHED_FILES[@]}"; do
+                        if git diff --name-only $DIFF_RANGE | grep -q "$pattern"; then
+                          echo "Watched file matching pattern '$pattern' changed - will build all services"
+                          WATCHED_FILES_CHANGED=true
+                          break
+                        fi
+                      done
+
+                      if [[ "$WATCHED_FILES_CHANGED" == "true" ]]; then
+                        CHANGED_SERVICES=("public-users")
+                        HAS_CHANGES=true
                       # Check if lib directory changed (affects all services)
-                      if git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
+                      elif git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
                         echo "Library changes detected - will build all services"
                         CHANGED_SERVICES=("public-users")
                         HAS_CHANGES=true
