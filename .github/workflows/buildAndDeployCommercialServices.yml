@@ -37,6 +37,17 @@ on:
                 required: false
                 type: boolean
                 default: false
+            deploy_environment:
+                description: "Environment to deploy to (dev, qa, production, or none)"
+                required: false
+                type: choice
+                options:
+                    - "auto"
+                    - "dev"
+                    - "qa"
+                    - "production"
+                    - "none"
+                default: "auto"
 
 jobs:
     detect-changes:
@@ -337,8 +348,16 @@ jobs:
         needs: [detect-changes, build-services, collect-images]
         runs-on: ubuntu-latest
         steps:
+            - name: Debug deployment decision
+              if: github.event_name == 'workflow_dispatch'
+              run: |
+                  echo "Manual workflow dispatch detected"
+                  echo "Branch: ${{ github.ref }}"
+                  echo "Deploy environment input: ${{ github.event.inputs.deploy_environment }}"
+                  echo "Available images: ${{ needs.collect-images.outputs.all_images }}"
             - name: Update K8s manifests for dev environment
-              if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
+              if: |
+                (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
               run: |
                   # Download the trigger script
                   curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
@@ -356,8 +375,9 @@ jobs:
                     --images "${{ needs.collect-images.outputs.all_images }}" \
                     --token "${{ secrets.HORIZON_PAT }}"
 
-            - name: Update K8s manifests for staging environment
-              if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+            - name: Update K8s manifests for qa environment
+              if: |
+                (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'qa'))))
               run: |
                   # Download the trigger script
                   curl -sL -H "Authorization: token ${{ secrets.HORIZON_PAT }}" \
@@ -367,10 +387,10 @@ jobs:
 
                   chmod +x trigger-image-update.sh
 
-                  # Trigger batch update for staging environment with all built images
-                  echo "Updating k8s manifests for staging with images: ${{ needs.collect-images.outputs.all_images }}"
+                  # Trigger batch update for qa environment with all built images
+                  echo "Updating k8s manifests for qa with images: ${{ needs.collect-images.outputs.all_images }}"
                   ./trigger-image-update.sh \
-                    --environment staging \
+                    --environment qa \
                     --git-sha "${{ needs.build-services.outputs.git_sha }}" \
                     --images "${{ needs.collect-images.outputs.all_images }}" \
                     --token "${{ secrets.HORIZON_PAT }}"
@@ -380,8 +400,7 @@ jobs:
         name: Update K8s Manifests (Production)
         runs-on: ubuntu-latest
         needs: [detect-changes, build-services, collect-images]
-        if: needs.collect-images.outputs.all_images != '' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
-        environment: production
+        if: needs.collect-images.outputs.all_images != '' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_environment == 'production'
         steps:
             - name: Update K8s manifests for production environment
               run: |
