@@ -978,7 +978,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Route to extend expiry of guest invitation link and account expiry. The type of expiry will be decided based on the type paramater we get in the query.
   fastify.patch<{
     Params: { id: string };
-    Querystring: { type: string; newExpiry: string };
+    Querystring: { type: InvitationExpiryType; newExpiry: string };
     Reply: { message: string };
   }>(
     '/invitations/guests/:id/extend-expiry',

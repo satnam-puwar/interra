@@ -12,6 +12,7 @@ import type {
   GuestInvitationRepoQuery,
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
+import { BadValueError } from '@intterra/errors';
 
 const systemUserId = new UUID();
 const tenantId = new UUID();
@@ -1963,6 +1964,219 @@ describe('PgInvitationRepo', async () => {
         search: 'Test Group 1',
       });
       expect(byGroup.userInvitations.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('extend guest invitation expiry', () => {
+    async function seedGuestInvitation(
+      overrides?: Partial<CreateGuestInvitationData>,
+    ): Promise<{ created: { id: string }; link: Date; account: Date }> {
+      const now = new Date();
+      const link = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+      const account = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000);
+      const data = createMockGuestInvitationData({
+        tenantId,
+        email: `extend-${Math.random().toString(36).slice(2)}@example.com`,
+        token: `tok-${Math.random().toString(36).slice(2)}`,
+        linkExpiresAt: link,
+        accountExpiresAt: account,
+        ...overrides,
+      });
+      const created = await invitationRepo.createGuestInvitation(data);
+      return { created, link, account };
+    }
+
+    describe('link expiry', () => {
+      it('updates linkExpiresAt and logs event', async () => {
+        const { created, link, account } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const newLink = new Date(link.getTime() + 3 * 24 * 60 * 60 * 1000); // > current link
+        // ensure still < account
+        expect(newLink.getTime()).toBeLessThan(account.getTime());
+
+        await invitationRepo.extendGuestInvitationLinkExpiry(id, newLink, systemUserId, tenantId);
+
+        const row = await db
+          .selectFrom('identity.guest_invitations')
+          .where('id', '=', created.id)
+          .select(['linkExpiresAt', 'accountExpiresAt', 'updatedBy'])
+          .executeTakeFirst();
+        expect(row).toBeDefined();
+        expect(row!.linkExpiresAt.getTime()).toBe(newLink.getTime());
+        expect(row!.accountExpiresAt.getTime()).toBe(account.getTime());
+        expect(row!.updatedBy).toBe(systemUserId.attributes.value);
+
+        const event = await db
+          .selectFrom('identity.guest_invitation_events')
+          .where('guestInvitationId', '=', created.id)
+          .orderBy('occurredAt', 'desc')
+          .selectAll()
+          .executeTakeFirst();
+        expect(event).toBeDefined();
+        expect(event!.eventType).toBe('EXTENDED');
+        expect(event!.actorId).toBe(systemUserId.attributes.value);
+        expect((event!.metadata as any).type).toBe('link');
+        expect((event!.metadata as any).newExpiry).toBe(newLink.toISOString());
+      });
+
+      it('rejects when new expiry is <= current link', async () => {
+        const { created, link } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const invalid = new Date(link.getTime()); // equal
+
+        await expect(
+          invitationRepo.extendGuestInvitationLinkExpiry(id, invalid, systemUserId, tenantId),
+        ).rejects.toBeInstanceOf(BadValueError);
+      });
+
+      it('rejects when new link >= account expiry', async () => {
+        const { created, account } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const invalid = new Date(account.getTime()); // equal to account
+
+        await expect(
+          invitationRepo.extendGuestInvitationLinkExpiry(id, invalid, systemUserId, tenantId),
+        ).rejects.toBeInstanceOf(BadValueError);
+      });
+
+      it('rejects when tenant does not match', async () => {
+        const { created, link } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const otherTenant = new UUID();
+        const newLink = new Date(link.getTime() + 24 * 60 * 60 * 1000);
+
+        await expect(
+          invitationRepo.extendGuestInvitationLinkExpiry(id, newLink, systemUserId, otherTenant),
+        ).rejects.toThrow('Failed to extend guest invitation link expiry');
+      });
+
+      it('rejects when invitation is revoked or accepted', async () => {
+        const { created, link } = await seedGuestInvitation();
+        // mark as revoked
+        await db
+          .updateTable('identity.guest_invitations')
+          .set({ revokedAt: new Date() })
+          .where('id', '=', created.id)
+          .execute();
+
+        const id = new UUID(created.id);
+        const newLink = new Date(link.getTime() + 24 * 60 * 60 * 1000);
+
+        await expect(
+          invitationRepo.extendGuestInvitationLinkExpiry(id, newLink, systemUserId, tenantId),
+        ).rejects.toBeInstanceOf(BadValueError);
+
+        // mark accepted and clear revoked
+        await db
+          .updateTable('identity.guest_invitations')
+          .set({
+            revokedAt: null,
+            acceptedAt: new Date(),
+            acceptedUserId: systemUserId.attributes.value,
+          })
+          .where('id', '=', created.id)
+          .execute();
+
+        await expect(
+          invitationRepo.extendGuestInvitationLinkExpiry(id, newLink, systemUserId, tenantId),
+        ).rejects.toBeInstanceOf(BadValueError);
+      });
+
+      it('rejects when invitation not found', async () => {
+        await expect(
+          invitationRepo.extendGuestInvitationLinkExpiry(
+            new UUID(),
+            new Date(),
+            systemUserId,
+            tenantId,
+          ),
+        ).rejects.toBeInstanceOf(BadValueError);
+      });
+    });
+
+    describe('account expiry', () => {
+      it('updates accountExpiresAt and logs event', async () => {
+        const { created, link, account } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const newAccount = new Date(account.getTime() + 5 * 24 * 60 * 60 * 1000); // > current account
+        // ensure > link
+        expect(newAccount.getTime()).toBeGreaterThan(link.getTime());
+
+        await invitationRepo.extendGuestInvitationAccountExpiry(
+          id,
+          newAccount,
+          systemUserId,
+          tenantId,
+        );
+
+        const row = await db
+          .selectFrom('identity.guest_invitations')
+          .where('id', '=', created.id)
+          .select(['linkExpiresAt', 'accountExpiresAt', 'updatedBy'])
+          .executeTakeFirst();
+        expect(row).toBeDefined();
+        expect(row!.accountExpiresAt.getTime()).toBe(newAccount.getTime());
+        expect(row!.linkExpiresAt.getTime()).toBe(link.getTime());
+        expect(row!.updatedBy).toBe(systemUserId.attributes.value);
+
+        const event = await db
+          .selectFrom('identity.guest_invitation_events')
+          .where('guestInvitationId', '=', created.id)
+          .orderBy('occurredAt', 'desc')
+          .selectAll()
+          .executeTakeFirst();
+        expect(event).toBeDefined();
+        expect(event!.eventType).toBe('EXTENDED');
+        expect((event!.metadata as any).type).toBe('account');
+        expect((event!.metadata as any).newExpiry).toBe(newAccount.toISOString());
+      });
+
+      it('rejects when new account <= current account', async () => {
+        const { created, account } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const invalid = new Date(account.getTime());
+
+        await expect(
+          invitationRepo.extendGuestInvitationAccountExpiry(id, invalid, systemUserId, tenantId),
+        ).rejects.toBeInstanceOf(BadValueError);
+      });
+
+      it('rejects when new account <= link expiry', async () => {
+        const { created, link } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const invalid = new Date(link.getTime());
+
+        await expect(
+          invitationRepo.extendGuestInvitationAccountExpiry(id, invalid, systemUserId, tenantId),
+        ).rejects.toBeInstanceOf(BadValueError);
+      });
+
+      it('rejects when tenant does not match', async () => {
+        const { created, account } = await seedGuestInvitation();
+        const id = new UUID(created.id);
+        const otherTenant = new UUID();
+        const newAccount = new Date(account.getTime() + 24 * 60 * 60 * 1000);
+
+        await expect(
+          invitationRepo.extendGuestInvitationAccountExpiry(
+            id,
+            newAccount,
+            systemUserId,
+            otherTenant,
+          ),
+        ).rejects.toThrow('Failed to extend guest invitation account expiry');
+      });
+
+      it('rejects when invitation not found', async () => {
+        await expect(
+          invitationRepo.extendGuestInvitationAccountExpiry(
+            new UUID(),
+            new Date(),
+            systemUserId,
+            tenantId,
+          ),
+        ).rejects.toBeInstanceOf(BadValueError);
+      });
     });
   });
 });

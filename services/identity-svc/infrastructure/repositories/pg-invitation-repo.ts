@@ -862,11 +862,20 @@ export class PgInvitationRepo implements IInvitationRepository {
     if (existingInvitation.acceptedAt) {
       throw new BadValueError('Cannot extend an accepted guest invitation');
     }
-    if (newDate <= existingInvitation.linkExpiresAt) {
-      throw new BadValueError('New expiry must be later than the current link expiry');
-    }
-    if (type === 'link' && newDate >= existingInvitation.accountExpiresAt) {
-      throw new BadValueError('The link expiry cannot be later than account expiry');
+    if (type === 'link') {
+      if (newDate <= existingInvitation.linkExpiresAt) {
+        throw new BadValueError('New link expiry must be later than the current link expiry');
+      }
+      if (newDate >= existingInvitation.accountExpiresAt) {
+        throw new BadValueError('The link expiry cannot be later than account expiry');
+      }
+    } else if (type === 'account') {
+      if (newDate <= existingInvitation.accountExpiresAt) {
+        throw new BadValueError('New account expiry must be later than the current account expiry');
+      }
+      if (newDate <= existingInvitation.linkExpiresAt) {
+        throw new BadValueError('The account expiry cannot be earlier than link expiry');
+      }
     }
   }
 

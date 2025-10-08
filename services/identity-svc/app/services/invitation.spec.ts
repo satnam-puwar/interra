@@ -16,6 +16,7 @@ import {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import { InvitationExpiryType } from '@domain/interfaces/invitation-service';
 
 const FUTURE_EXPIRES_AT = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -85,6 +86,8 @@ describe('InvitationService', () => {
       getActiveGuestInvitationsByEmail: vi.fn(),
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
+      extendGuestInvitationLinkExpiry: vi.fn(),
+      extendGuestInvitationAccountExpiry: vi.fn(),
     } as MockedObject<IInvitationRepository>;
 
     mockRoleRepo = {
@@ -1121,6 +1124,92 @@ describe('InvitationService', () => {
           pagination: { page: 1, limit: 20, offset: 0 },
         } as any),
       ).rejects.toThrow('DB error');
+    });
+  });
+
+  describe('extendGuestInvitationExpiry', () => {
+    const principal = {
+      authenticated: true,
+      userId: new UUID(),
+      tenantId: new UUID(),
+    } as any;
+
+    it('extends link expiry via repository with correct params', async () => {
+      mockInvitationRepo.extendGuestInvitationLinkExpiry.mockResolvedValueOnce(undefined);
+
+      const id = new UUID();
+      const newExpiry = new Date('2026-01-31T00:00:00.000Z');
+
+      await invitationService.extendGuestInvitationExpiry(
+        id,
+        InvitationExpiryType.LINK,
+        newExpiry,
+        principal,
+      );
+
+      expect(mockInvitationRepo.extendGuestInvitationLinkExpiry).toHaveBeenCalledWith(
+        id,
+        newExpiry,
+        principal.userId,
+        principal.tenantId,
+      );
+      expect(mockInvitationRepo.extendGuestInvitationAccountExpiry).not.toHaveBeenCalled();
+    });
+
+    it('extends account expiry via repository with correct params', async () => {
+      mockInvitationRepo.extendGuestInvitationAccountExpiry.mockResolvedValueOnce(undefined);
+
+      const id = new UUID();
+      const newExpiry = new Date('2027-12-01T00:00:00.000Z');
+
+      await invitationService.extendGuestInvitationExpiry(
+        id,
+        InvitationExpiryType.ACCOUNT,
+        newExpiry,
+        principal,
+      );
+
+      expect(mockInvitationRepo.extendGuestInvitationAccountExpiry).toHaveBeenCalledWith(
+        id,
+        newExpiry,
+        principal.userId,
+        principal.tenantId,
+      );
+      expect(mockInvitationRepo.extendGuestInvitationLinkExpiry).not.toHaveBeenCalled();
+    });
+
+    it('throws ConfigurationError for invalid type', async () => {
+      const id = new UUID();
+      const newExpiry = new Date();
+
+      await expect(
+        invitationService.extendGuestInvitationExpiry(
+          id,
+          'invalid' as unknown as any,
+          newExpiry,
+          principal,
+        ),
+      ).rejects.toThrow(ConfigurationError);
+
+      expect(mockInvitationRepo.extendGuestInvitationLinkExpiry).not.toHaveBeenCalled();
+      expect(mockInvitationRepo.extendGuestInvitationAccountExpiry).not.toHaveBeenCalled();
+    });
+
+    it('propagates repository errors', async () => {
+      const id = new UUID();
+      const newExpiry = new Date();
+      mockInvitationRepo.extendGuestInvitationLinkExpiry.mockRejectedValueOnce(
+        new Error('db failed'),
+      );
+
+      await expect(
+        invitationService.extendGuestInvitationExpiry(
+          id,
+          InvitationExpiryType.LINK,
+          newExpiry,
+          principal,
+        ),
+      ).rejects.toThrow('db failed');
     });
   });
 });

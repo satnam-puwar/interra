@@ -274,6 +274,7 @@ describe('user routes', () => {
       createGuestInvitations: vi.fn(),
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
+      extendGuestInvitationExpiry: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -281,6 +282,152 @@ describe('user routes', () => {
     fastify = buildFastifyWithUserService(userService, invitationService, context.userPayload);
 
     await fastify.ready();
+  });
+
+  describe('PATCH /invitations/guests/:id/extend-expiry', () => {
+    it('extends link expiry successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      invitationService.extendGuestInvitationExpiry.mockResolvedValue(undefined);
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=2026-01-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Expiry extended successfully' });
+
+      expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalledTimes(1);
+      const [[callId, callType, callDate, callPrincipal]] =
+        invitationService.extendGuestInvitationExpiry.mock.calls;
+      expect(callId).toEqual(
+        expect.objectContaining({ attributes: expect.objectContaining({ value: id }) }),
+      );
+      expect(callType).toBe('link');
+      expect(callDate).toBeInstanceOf(Date);
+      expect((callDate as Date).toISOString().startsWith('2026-01-31')).toBe(true);
+      expect(callPrincipal).toEqual(
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('extends account expiry successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      invitationService.extendGuestInvitationExpiry.mockResolvedValue(undefined);
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=account&newExpiry=2027-12-01`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalledWith(
+        expect.objectContaining({ attributes: expect.objectContaining({ value: id }) }),
+        'account',
+        expect.any(Date),
+        expect.any(Object),
+      );
+    });
+
+    it('validates UUID param id', async () => {
+      const token = generateAuthToken(new UUID());
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/not-a-uuid/extend-expiry?type=link&newExpiry=2025-12-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.extendGuestInvitationExpiry).not.toHaveBeenCalled();
+    });
+
+    it('validates type enum', async () => {
+      const token = generateAuthToken(new UUID());
+      const id = new UUID().attributes.value;
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=invalid&newExpiry=2025-12-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.extendGuestInvitationExpiry).not.toHaveBeenCalled();
+    });
+
+    it('validates newExpiry date format (YYYY-MM-DD)', async () => {
+      const token = generateAuthToken(new UUID());
+      const id = new UUID().attributes.value;
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=12-31-2025`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.extendGuestInvitationExpiry).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when invitation not found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      invitationService.extendGuestInvitationExpiry.mockRejectedValue(
+        new NotFoundError('not found'),
+      );
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=2025-12-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('returns 500 on generic service error', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      invitationService.extendGuestInvitationExpiry.mockRejectedValue(new Error('unexpected'));
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=2025-12-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(500);
+    });
   });
 
   describe('POST /', () => {
