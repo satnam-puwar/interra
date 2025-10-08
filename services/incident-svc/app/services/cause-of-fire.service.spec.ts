@@ -98,7 +98,7 @@ describe('CauseOfFireService', () => {
 
       causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
 
-      const result = await service.getCauseOfFires(principal);
+      const result = await service.getCauseOfFires(validTenantId, principal);
 
       expect(result.causeOfFires).toHaveLength(3);
       expect(result.causeOfFires[0]).toEqual({
@@ -127,7 +127,7 @@ describe('CauseOfFireService', () => {
     it('should return empty array when no cause of fires exist for tenant', async () => {
       causeOfFireRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getCauseOfFires(principal);
+      const result = await service.getCauseOfFires(validTenantId, principal);
 
       expect(result.causeOfFires).toEqual([]);
       expect(result.causeOfFires).toHaveLength(0);
@@ -144,7 +144,7 @@ describe('CauseOfFireService', () => {
 
       causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
 
-      await service.getCauseOfFires(principal);
+      await service.getCauseOfFires(validTenantId, principal);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'cause-of-fire:read', {
         kind: 'cause-of-fire',
@@ -159,7 +159,7 @@ describe('CauseOfFireService', () => {
     it('should handle repository failure', async () => {
       causeOfFireRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getCauseOfFires(principal)).rejects.toThrow(
+      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow(
         'Database connection failed',
       );
 
@@ -169,7 +169,9 @@ describe('CauseOfFireService', () => {
     it('should handle authorization failure', async () => {
       authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getCauseOfFires(principal)).rejects.toThrow('Unauthorized');
+      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow(
+        'Unauthorized',
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(causeOfFireRepo.getByTenantId).not.toHaveBeenCalled();
@@ -191,7 +193,7 @@ describe('CauseOfFireService', () => {
 
       causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
 
-      const result = await service.getCauseOfFires(principal);
+      const result = await service.getCauseOfFires(validTenantId, principal);
 
       expect(result.causeOfFires).toHaveLength(2);
       expect(result.causeOfFires[0].description).toBe('This has a description');
@@ -209,7 +211,7 @@ describe('CauseOfFireService', () => {
 
       causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
 
-      const result = await service.getCauseOfFires(principal);
+      const result = await service.getCauseOfFires(validTenantId, principal);
 
       expect(result.causeOfFires).toHaveLength(1);
       expect(result.causeOfFires[0].active).toBe(true);
@@ -226,7 +228,7 @@ describe('CauseOfFireService', () => {
 
       causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
 
-      const result = await service.getCauseOfFires(principal);
+      const result = await service.getCauseOfFires(validTenantId, principal);
 
       expect(result.causeOfFires).toHaveLength(1);
       expect(result.causeOfFires[0].value).toBe('Cause with "quotes" & <tags>');
@@ -246,7 +248,7 @@ describe('CauseOfFireService', () => {
 
       causeOfFireRepo.getByTenantId.mockResolvedValue(manyCauseOfFires);
 
-      const result = await service.getCauseOfFires(principal);
+      const result = await service.getCauseOfFires(validTenantId, principal);
 
       expect(result.causeOfFires).toHaveLength(100);
       expect(result.causeOfFires[0].value).toBe('Cause 1');
@@ -266,7 +268,7 @@ describe('CauseOfFireService', () => {
 
       causeOfFireRepo.getByTenantId.mockResolvedValue([mockCauseOfFire]);
 
-      const result = await service.getCauseOfFires(principal);
+      const result = await service.getCauseOfFires(validTenantId, principal);
 
       expect(result.causeOfFires).toHaveLength(1);
       const [returnedCauseOfFire] = result.causeOfFires;
@@ -288,9 +290,9 @@ describe('CauseOfFireService', () => {
       causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
 
       const [result1, result2, result3] = await Promise.all([
-        service.getCauseOfFires(principal),
-        service.getCauseOfFires(principal),
-        service.getCauseOfFires(principal),
+        service.getCauseOfFires(validTenantId, principal),
+        service.getCauseOfFires(validTenantId, principal),
+        service.getCauseOfFires(validTenantId, principal),
       ]);
 
       expect(result1.causeOfFires).toHaveLength(1);
@@ -315,7 +317,7 @@ describe('CauseOfFireService', () => {
         return Promise.resolve([]);
       });
 
-      await service.getCauseOfFires(principal);
+      await service.getCauseOfFires(validTenantId, principal);
 
       expect(executionOrder).toEqual(['auth', 'repo']);
     });
@@ -323,7 +325,7 @@ describe('CauseOfFireService', () => {
     it('should not call repository if authorization fails', async () => {
       authService.enforceOrThrow.mockRejectedValue(new Error('Forbidden'));
 
-      await expect(service.getCauseOfFires(principal)).rejects.toThrow('Forbidden');
+      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow('Forbidden');
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(causeOfFireRepo.getByTenantId).not.toHaveBeenCalled();
@@ -365,8 +367,8 @@ describe('CauseOfFireService', () => {
         return Promise.resolve([]);
       });
 
-      const result1 = await service.getCauseOfFires(principal1);
-      const result2 = await service.getCauseOfFires(principal2);
+      const result1 = await service.getCauseOfFires(tenant1, principal1);
+      const result2 = await service.getCauseOfFires(tenant2, principal2);
 
       expect(result1.causeOfFires[0].value).toBe('Tenant 1 Cause');
       expect(result2.causeOfFires[0].value).toBe('Tenant 2 Cause');

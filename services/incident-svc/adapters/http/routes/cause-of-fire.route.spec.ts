@@ -141,7 +141,8 @@ describe('cause-of-fire routes', () => {
         active: true,
       });
 
-      const [[principalArg]] = mockCauseOfFireService.getCauseOfFires.mock.calls;
+      const [[tenantArg, principalArg]] = mockCauseOfFireService.getCauseOfFires.mock.calls;
+      expect(tenantArg).toEqual(tenant1Id);
       expect(principalArg).toEqual(
         expect.objectContaining({
           authenticated: true,
@@ -170,7 +171,10 @@ describe('cause-of-fire routes', () => {
       expect(responseBody).toEqual(emptyResponse);
       expect(responseBody.causeOfFires).toHaveLength(0);
 
-      expect(mockCauseOfFireService.getCauseOfFires).toHaveBeenCalledWith(expect.any(Object));
+      expect(mockCauseOfFireService.getCauseOfFires).toHaveBeenCalledWith(
+        tenant1Id,
+        expect.any(Object),
+      );
     });
 
     it('should return only active cause of fires', async () => {
@@ -367,7 +371,8 @@ describe('cause-of-fire routes', () => {
 
       expect(response.statusCode).toBe(200);
 
-      const [[principalArg]] = mockCauseOfFireService.getCauseOfFires.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockCauseOfFireService.getCauseOfFires.mock.calls;
+      expect(tenantIdArg).toEqual(customTenantId);
       expect(principalArg).toEqual(
         expect.objectContaining({
           userId: customUserId,

@@ -11,5 +11,5 @@ export interface CauseOfFireListResponse {
 }
 
 export interface ICauseOfFireService {
-  getCauseOfFires(principal: Principal): Promise<CauseOfFireListResponse>;
+  getCauseOfFires(tenantId: UUID, principal: Principal): Promise<CauseOfFireListResponse>;
 }

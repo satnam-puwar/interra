@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fas
 import { SERVICE_NAME } from 'service-name';
 import { causeOfFireListResponseSchema } from '../schemas/cause-of-fire.schema';
 import { serializeCauseOfFireListResponseDTO } from '@app/dtos/cause-of-fire.dto';
+import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 
 const causeOfFireRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { causeOfFireService } = fastify.diContainer;
@@ -12,11 +13,13 @@ const causeOfFireRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.get(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         summary: 'Get all cause of fires',
         description: 'Retrieve a list of cause of fires for dropdown usage.',
         tags: ['Cause of Fires'],
         security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
         response: {
           200: causeOfFireListResponseSchema,
           400: errorResponseSchemas[400],
@@ -37,9 +40,9 @@ const causeOfFireRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { principal } = request;
+      const { principal, resolvedTenantId } = request;
 
-      const result = await causeOfFireService.getCauseOfFires(principal);
+      const result = await causeOfFireService.getCauseOfFires(resolvedTenantId, principal);
 
       return reply.code(200).send(serializeCauseOfFireListResponseDTO(result));
     },
