@@ -19,7 +19,7 @@ on:
         type: choice
         options:
           - dev
-          - staging
+          - qa
           - production
       app:
         description: "The application to deploy"
