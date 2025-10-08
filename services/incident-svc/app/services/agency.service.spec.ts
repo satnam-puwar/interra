@@ -118,7 +118,7 @@ describe('AgencyService', () => {
     it('should return empty array when no agencies exist for tenant', async () => {
       agencyRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getAgencies(validTenantId);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toEqual([]);
       expect(result.agencies).toHaveLength(0);
