@@ -154,4 +154,5 @@ export interface IInvitationService {
     newExpiry: Date,
     principal: Principal,
   ): Promise<void>;
+  deleteGuestInvitation(id: UUID, principal: Principal): Promise<void>;
 }

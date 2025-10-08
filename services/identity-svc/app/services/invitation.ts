@@ -287,4 +287,8 @@ export class InvitationService implements IInvitationService {
       throw new ConfigurationError('Invalid invitation expiry type');
     }
   }
+
+  async deleteGuestInvitation(id: UUID, principal: Principal): Promise<void> {
+    await this.invitationRepo.deleteGuestInvitation(id, principal.userId, principal.tenantId);
+  }
 }

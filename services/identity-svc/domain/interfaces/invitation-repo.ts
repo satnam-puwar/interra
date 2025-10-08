@@ -188,4 +188,5 @@ export interface IInvitationRepository {
     updatedBy: UUID,
     tenantId: UUID,
   ): Promise<void>;
+  deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void>;
 }

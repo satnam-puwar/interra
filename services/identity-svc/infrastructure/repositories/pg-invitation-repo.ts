@@ -958,4 +958,49 @@ export class PgInvitationRepo implements IInvitationRepository {
       })
       .execute();
   }
+
+  async deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void> {
+    // Check if the invitation exists in the tenant and is not already deleted
+    const existingInvitation = await this.getGuestInvitationById(id);
+    if (!existingInvitation || existingInvitation.tenantId !== tenantId.attributes.value) {
+      throw new BadValueError('Guest invitation not found or does not belong to the tenant');
+    }
+    if (existingInvitation.isDeleted) {
+      throw new BadValueError('Guest invitation is already deleted');
+    }
+    await this._client.transaction().execute(async trx => {
+      const deleteResult = await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          isDeleted: true,
+          updatedBy: deletedBy.attributes.value,
+        })
+        .where('id', '=', id.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('isDeleted', '=', false)
+        .executeTakeFirst();
+
+      if (Number(deleteResult?.numUpdatedRows ?? 0) === 0) {
+        throw new Error('Failed to delete guest invitation');
+      }
+
+      // Hard delete associated roles
+      await trx
+        .deleteFrom('identity.guest_invitation_roles')
+        .where('guestInvitationId', '=', id.attributes.value)
+        .execute();
+
+      // Hard delete associated groups
+      await trx
+        .deleteFrom('identity.guest_invitation_groups')
+        .where('guestInvitationId', '=', id.attributes.value)
+        .execute();
+
+      // Hard delete associated events
+      await trx
+        .deleteFrom('identity.guest_invitation_events')
+        .where('guestInvitationId', '=', id.attributes.value)
+        .execute();
+    });
+  }
 }

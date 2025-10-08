@@ -1038,5 +1038,55 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ message: 'Expiry extended successfully' });
     },
   );
+
+  // Route to delete a guest invitation by ID
+  fastify.delete<{
+    Params: { id: string };
+    Reply: { message: string };
+  }>(
+    '/invitations/guests/:id',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Delete a guest user invitation',
+        description:
+          'Delete a specific guest user invitation by its ID. This action deletes the invitation and prevents the associated email from being used to register as a guest user.',
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'invitation:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const { principal } = req;
+
+      await invitationService.deleteGuestInvitation(new UUID(id), principal);
+
+      return reply
+        .status(200)
+        .send({ message: `Guest invitation with ID ${id} deleted successfully` });
+    },
+  );
 };
 export default userRoutes;
