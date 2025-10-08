@@ -1,6 +1,7 @@
 import type { IAgencyRepository, AgencyListResponse, IAgencyService } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class AgencyService implements IAgencyService {
   constructor(
@@ -8,17 +9,15 @@ export class AgencyService implements IAgencyService {
     private readonly agencyRepo: IAgencyRepository,
   ) {}
 
-  async getAgencies(principal: Principal): Promise<AgencyListResponse> {
-    const tenantId = principal.tenantId.attributes.value;
-
+  async getAgencies(tenantId: UUID, principal: Principal): Promise<AgencyListResponse> {
     await this.authz.enforceOrThrow(principal, 'agency:read', {
       kind: 'agency',
-      tenant: tenantId,
+      tenant: tenantId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId}/agency`,
+      uri: `tenant/${tenantId.attributes.value}/agency`,
     });
 
-    const agencies = await this.agencyRepo.getByTenantId(principal.tenantId);
+    const agencies = await this.agencyRepo.getByTenantId(tenantId);
 
     return {
       agencies: agencies.map(agency => ({

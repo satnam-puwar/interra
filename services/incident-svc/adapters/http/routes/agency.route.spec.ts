@@ -134,7 +134,8 @@ describe('agency routes', () => {
         description: 'Primary fire response agency',
       });
 
-      const [[principalArg]] = mockAgencyService.getAgencies.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockAgencyService.getAgencies.mock.calls;
+      expect(tenantIdArg).toEqual(tenant1Id);
       expect(principalArg).toEqual(
         expect.objectContaining({
           authenticated: true,
@@ -163,7 +164,7 @@ describe('agency routes', () => {
       expect(responseBody).toEqual(emptyResponse);
       expect(responseBody.agencies).toHaveLength(0);
 
-      expect(mockAgencyService.getAgencies).toHaveBeenCalledWith(expect.any(Object));
+      expect(mockAgencyService.getAgencies).toHaveBeenCalledWith(tenant1Id, expect.any(Object));
     });
 
     it('should handle agencies with null descriptions', async () => {
@@ -326,8 +327,33 @@ describe('agency routes', () => {
 
       expect(response.statusCode).toBe(200);
       expect(mockAgencyService.getAgencies).toHaveBeenCalledWith(
+        differentTenantId,
         expect.objectContaining({
           tenantId: differentTenantId,
+        }),
+      );
+    });
+
+    it('should use the x-tenant-id header for tenant ID from authenticated user', async () => {
+      const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
+      const token = generateAuthToken(user1Id, tenant1Id);
+
+      mockAgencyService.getAgencies.mockResolvedValue({ agencies: [] });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/agencies',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': differentTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockAgencyService.getAgencies).toHaveBeenCalledWith(
+        differentTenantId,
+        expect.objectContaining({
+          tenantId: tenant1Id,
         }),
       );
     });
@@ -423,6 +449,7 @@ describe('agency routes', () => {
       });
 
       expect(mockAgencyService.getAgencies).toHaveBeenCalledWith(
+        tenant1Id,
         expect.objectContaining({
           authenticated: true,
           userId: expect.any(UUID),
@@ -430,7 +457,8 @@ describe('agency routes', () => {
         }),
       );
 
-      const [[principalArg]] = mockAgencyService.getAgencies.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockAgencyService.getAgencies.mock.calls;
+      expect(tenantIdArg).toEqual(tenant1Id);
       expect(principalArg.userId).toBeInstanceOf(UUID);
       expect(principalArg.tenantId).toBeInstanceOf(UUID);
       expect(principalArg.authenticated).toBe(true);

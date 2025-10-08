@@ -92,7 +92,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(3);
       expect(result.agencies[0]).toEqual({
@@ -118,7 +118,7 @@ describe('AgencyService', () => {
     it('should return empty array when no agencies exist for tenant', async () => {
       agencyRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId);
 
       expect(result.agencies).toEqual([]);
       expect(result.agencies).toHaveLength(0);
@@ -135,7 +135,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
-      await service.getAgencies(principal);
+      await service.getAgencies(validTenantId, principal);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'agency:read', {
         kind: 'agency',
@@ -150,7 +150,9 @@ describe('AgencyService', () => {
     it('should handle repository failure', async () => {
       agencyRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getAgencies(principal)).rejects.toThrow('Database connection failed');
+      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow(
+        'Database connection failed',
+      );
 
       expect(agencyRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -158,7 +160,7 @@ describe('AgencyService', () => {
     it('should handle authorization failure', async () => {
       authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getAgencies(principal)).rejects.toThrow('Unauthorized');
+      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow('Unauthorized');
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(agencyRepo.getByTenantId).not.toHaveBeenCalled();
@@ -180,7 +182,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(2);
       expect(result.agencies[0].description).toBe('This has a description');
@@ -198,7 +200,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(1);
       expect(result.agencies[0].name).toBe('Agency with "quotes" & <tags>');
@@ -218,7 +220,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(manyAgencies);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(100);
       expect(result.agencies[0].name).toBe('Agency 1');
@@ -237,7 +239,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue([mockAgency]);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(1);
       const [returnedAgency] = result.agencies;
@@ -253,8 +255,8 @@ describe('AgencyService', () => {
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
       const [result1, result2] = await Promise.all([
-        service.getAgencies(principal),
-        service.getAgencies(principal),
+        service.getAgencies(validTenantId, principal),
+        service.getAgencies(validTenantId, principal),
       ]);
 
       expect(result1.agencies).toHaveLength(1);
@@ -277,8 +279,8 @@ describe('AgencyService', () => {
       const principal1 = { ...principal, tenantId: tenant1Id };
       const principal2 = { ...principal, tenantId: tenant2Id };
 
-      const result1 = await service.getAgencies(principal1);
-      const result2 = await service.getAgencies(principal2);
+      const result1 = await service.getAgencies(tenant1Id, principal1);
+      const result2 = await service.getAgencies(tenant2Id, principal2);
 
       expect(result1.agencies[0].name).toBe('Tenant 1 Agency');
       expect(result2.agencies[0].name).toBe('Tenant 2 Agency');
@@ -295,7 +297,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(originalAgencies);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(2);
       expect(result.agencies[0].name).toBe('Original Agency 1');
@@ -311,7 +313,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue([mockAgency]);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(1);
       expect(result.agencies[0].description).toBe('');
@@ -320,7 +322,7 @@ describe('AgencyService', () => {
     it('should pass correct parameters to repository method', async () => {
       agencyRepo.getByTenantId.mockResolvedValue([]);
 
-      await service.getAgencies(principal);
+      await service.getAgencies(validTenantId, principal);
 
       expect(agencyRepo.getByTenantId).toHaveBeenCalledTimes(1);
       expect(agencyRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
@@ -330,7 +332,7 @@ describe('AgencyService', () => {
       const mockAgencies = [createMockAgency({ tenantId: validTenantId })];
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
-      await service.getAgencies(principal);
+      await service.getAgencies(validTenantId, principal);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledBefore(agencyRepo.getByTenantId as any);
     });
@@ -338,7 +340,7 @@ describe('AgencyService', () => {
     it('should extract tenantId from principal correctly', async () => {
       agencyRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toEqual([]);
       expect(agencyRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
@@ -355,7 +357,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result).toHaveProperty('agencies');
       expect(Array.isArray(result.agencies)).toBe(true);
@@ -377,7 +379,7 @@ describe('AgencyService', () => {
 
       agencyRepo.getByTenantId.mockResolvedValue(mockAgencies);
 
-      const result = await service.getAgencies(principal);
+      const result = await service.getAgencies(validTenantId, principal);
 
       expect(result.agencies).toHaveLength(1);
       expect(result.agencies[0].name).toBe('Agency from different tenant');
@@ -388,7 +390,9 @@ describe('AgencyService', () => {
     it('should handle repository method throwing unexpected errors', async () => {
       agencyRepo.getByTenantId.mockRejectedValue(new TypeError('Unexpected error'));
 
-      await expect(service.getAgencies(principal)).rejects.toThrow('Unexpected error');
+      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow(
+        'Unexpected error',
+      );
 
       expect(agencyRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -396,7 +400,9 @@ describe('AgencyService', () => {
     it('should handle authorization service throwing unexpected errors', async () => {
       authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
-      await expect(service.getAgencies(principal)).rejects.toThrow('Auth service error');
+      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow(
+        'Auth service error',
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(agencyRepo.getByTenantId).not.toHaveBeenCalled();

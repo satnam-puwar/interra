@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fas
 import { SERVICE_NAME } from 'service-name';
 import { agencyListResponseSchema } from '../schemas/agency.schema';
 import { serializeAgencyListResponseDTO } from '@app/dtos/agency.dto';
+import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 
 const agencyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { agencyService } = fastify.diContainer;
@@ -12,11 +13,13 @@ const agencyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.get(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         summary: 'Get all agencies',
         description: 'Retrieve a list of agencies for dropdown usage.',
         tags: ['Agencies'],
         security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
         response: {
           200: agencyListResponseSchema,
           400: errorResponseSchemas[400],
@@ -37,9 +40,9 @@ const agencyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { principal } = request;
+      const { principal, resolvedTenantId } = request;
 
-      const result = await agencyService.getAgencies(principal);
+      const result = await agencyService.getAgencies(resolvedTenantId, principal);
 
       return reply.code(200).send(serializeAgencyListResponseDTO(result));
     },

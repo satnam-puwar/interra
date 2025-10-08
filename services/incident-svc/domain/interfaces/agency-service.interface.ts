@@ -10,5 +10,5 @@ export interface AgencyListResponse {
 }
 
 export interface IAgencyService {
-  getAgencies(principal: Principal): Promise<AgencyListResponse>;
+  getAgencies(tenantId: UUID, principal: Principal): Promise<AgencyListResponse>;
 }
