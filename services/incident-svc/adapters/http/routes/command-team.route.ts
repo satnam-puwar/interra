@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fas
 import { SERVICE_NAME } from 'service-name';
 import { commandTeamListResponseSchema } from '../schemas/command-team.schema';
 import { serializeCommandTeamListResponseDTO } from '@app/dtos/command-team.dto';
+import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 
 const commandTeamRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { commandTeamService } = fastify.diContainer;
@@ -12,11 +13,13 @@ const commandTeamRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.get(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         summary: 'Get all command teams',
         description: 'Retrieve a list of command teams for dropdown usage.',
         tags: ['Command Teams'],
         security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
         response: {
           200: commandTeamListResponseSchema,
           400: errorResponseSchemas[400],
@@ -37,9 +40,9 @@ const commandTeamRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { principal } = request;
+      const { principal, resolvedTenantId } = request;
 
-      const result = await commandTeamService.getCommandTeams(principal);
+      const result = await commandTeamService.getCommandTeams(resolvedTenantId, principal);
 
       return reply.code(200).send(serializeCommandTeamListResponseDTO(result));
     },

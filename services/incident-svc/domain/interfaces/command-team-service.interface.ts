@@ -10,5 +10,5 @@ export interface CommandTeamListResponse {
 }
 
 export interface ICommandTeamService {
-  getCommandTeams(principal: Principal): Promise<CommandTeamListResponse>;
+  getCommandTeams(tenantId: UUID, principal: Principal): Promise<CommandTeamListResponse>;
 }

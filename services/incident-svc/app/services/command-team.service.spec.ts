@@ -94,7 +94,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(3);
       expect(result.commandTeams[0]).toEqual({
@@ -120,7 +120,7 @@ describe('CommandTeamService', () => {
     it('should return empty array when no command teams exist for tenant', async () => {
       commandTeamRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toEqual([]);
       expect(result.commandTeams).toHaveLength(0);
@@ -137,7 +137,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
-      await service.getCommandTeams(principal);
+      await service.getCommandTeams(validTenantId, principal);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'command-team:read', {
         kind: 'command-team',
@@ -152,7 +152,7 @@ describe('CommandTeamService', () => {
     it('should handle repository failure', async () => {
       commandTeamRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getCommandTeams(principal)).rejects.toThrow(
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
         'Database connection failed',
       );
 
@@ -162,7 +162,9 @@ describe('CommandTeamService', () => {
     it('should handle authorization failure', async () => {
       authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getCommandTeams(principal)).rejects.toThrow('Unauthorized');
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
+        'Unauthorized',
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(commandTeamRepo.getByTenantId).not.toHaveBeenCalled();
@@ -184,7 +186,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(2);
       expect(result.commandTeams[0].description).toBe('This has a description');
@@ -202,7 +204,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(1);
       expect(result.commandTeams[0].name).toBe('Team with "quotes" & <tags>');
@@ -222,7 +224,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(manyCommandTeams);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(100);
       expect(result.commandTeams[0].name).toBe('Team 1');
@@ -241,7 +243,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue([mockCommandTeam]);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(1);
       const [returnedTeam] = result.commandTeams;
@@ -257,8 +259,8 @@ describe('CommandTeamService', () => {
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
       const [result1, result2] = await Promise.all([
-        service.getCommandTeams(principal),
-        service.getCommandTeams(principal),
+        service.getCommandTeams(validTenantId, principal),
+        service.getCommandTeams(validTenantId, principal),
       ]);
 
       expect(result1.commandTeams).toHaveLength(1);
@@ -281,8 +283,8 @@ describe('CommandTeamService', () => {
       const principal1 = { ...principal, tenantId: tenant1Id };
       const principal2 = { ...principal, tenantId: tenant2Id };
 
-      const result1 = await service.getCommandTeams(principal1);
-      const result2 = await service.getCommandTeams(principal2);
+      const result1 = await service.getCommandTeams(tenant1Id, principal1);
+      const result2 = await service.getCommandTeams(tenant2Id, principal2);
 
       expect(result1.commandTeams[0].name).toBe('Tenant 1 Team');
       expect(result2.commandTeams[0].name).toBe('Tenant 2 Team');
@@ -299,7 +301,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(originalCommandTeams);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(2);
       expect(result.commandTeams[0].name).toBe('Original Team 1');
@@ -315,7 +317,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue([mockCommandTeam]);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(1);
       expect(result.commandTeams[0].description).toBe('');
@@ -324,7 +326,7 @@ describe('CommandTeamService', () => {
     it('should pass correct parameters to repository method', async () => {
       commandTeamRepo.getByTenantId.mockResolvedValue([]);
 
-      await service.getCommandTeams(principal);
+      await service.getCommandTeams(validTenantId, principal);
 
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledTimes(1);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
@@ -334,7 +336,7 @@ describe('CommandTeamService', () => {
       const mockCommandTeams = [createMockCommandTeam({ tenantId: validTenantId })];
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
-      await service.getCommandTeams(principal);
+      await service.getCommandTeams(validTenantId, principal);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledBefore(
         commandTeamRepo.getByTenantId as any,
@@ -344,7 +346,7 @@ describe('CommandTeamService', () => {
     it('should extract tenantId from principal correctly', async () => {
       commandTeamRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result.commandTeams).toEqual([]);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
@@ -361,7 +363,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(validTenantId, principal);
 
       expect(result).toHaveProperty('commandTeams');
       expect(Array.isArray(result.commandTeams)).toBe(true);
@@ -383,7 +385,7 @@ describe('CommandTeamService', () => {
 
       commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
 
-      const result = await service.getCommandTeams(principal);
+      const result = await service.getCommandTeams(differentTenantId, principal);
 
       expect(result.commandTeams).toHaveLength(1);
       expect(result.commandTeams[0].name).toBe('Team from different tenant');
@@ -394,7 +396,9 @@ describe('CommandTeamService', () => {
     it('should handle repository method throwing unexpected errors', async () => {
       commandTeamRepo.getByTenantId.mockRejectedValue(new TypeError('Unexpected error'));
 
-      await expect(service.getCommandTeams(principal)).rejects.toThrow('Unexpected error');
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
+        'Unexpected error',
+      );
 
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -402,7 +406,9 @@ describe('CommandTeamService', () => {
     it('should handle authorization service throwing unexpected errors', async () => {
       authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
-      await expect(service.getCommandTeams(principal)).rejects.toThrow('Auth service error');
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
+        'Auth service error',
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(commandTeamRepo.getByTenantId).not.toHaveBeenCalled();

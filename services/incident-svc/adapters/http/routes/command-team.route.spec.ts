@@ -134,7 +134,8 @@ describe('command team routes', () => {
         description: 'First response team',
       });
 
-      const [[principalArg]] = mockCommandTeamService.getCommandTeams.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockCommandTeamService.getCommandTeams.mock.calls;
+      expect(tenantIdArg).toEqual(tenant1Id);
       expect(principalArg).toEqual(
         expect.objectContaining({
           authenticated: true,
@@ -163,7 +164,10 @@ describe('command team routes', () => {
       expect(responseBody).toEqual(emptyResponse);
       expect(responseBody.commandTeams).toHaveLength(0);
 
-      expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(expect.any(Object));
+      expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(
+        tenant1Id,
+        expect.any(Object),
+      );
     });
 
     it('should handle command teams with null descriptions', async () => {
@@ -328,8 +332,34 @@ describe('command team routes', () => {
 
       expect(response.statusCode).toBe(200);
       expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(
+        differentTenantId,
         expect.objectContaining({
           tenantId: differentTenantId,
+        }),
+      );
+    });
+
+    it('should use correct tenant ID from x-tenant-id header', async () => {
+      const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
+      const differentToken = generateAuthToken(user1Id, tenant1Id);
+
+      mockCommandTeamService.getCommandTeams.mockResolvedValue({ commandTeams: [] });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/command-teams',
+        headers: {
+          authorization: `Bearer ${differentToken}`,
+          'x-tenant-id': differentTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(
+        differentTenantId,
+        expect.objectContaining({
+          userId: user1Id,
+          tenantId: tenant1Id,
         }),
       );
     });
@@ -425,6 +455,7 @@ describe('command team routes', () => {
       });
 
       expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(
+        tenant1Id,
         expect.objectContaining({
           authenticated: true,
           userId: expect.any(UUID),
@@ -432,7 +463,8 @@ describe('command team routes', () => {
         }),
       );
 
-      const [[principalArg]] = mockCommandTeamService.getCommandTeams.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockCommandTeamService.getCommandTeams.mock.calls;
+      expect(tenantIdArg).toEqual(tenant1Id);
       expect(principalArg.userId).toBeInstanceOf(UUID);
       expect(principalArg.tenantId).toBeInstanceOf(UUID);
       expect(principalArg.authenticated).toBe(true);
