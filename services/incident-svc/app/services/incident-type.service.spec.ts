@@ -96,7 +96,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toHaveLength(3);
       expect(result.incidentTypes[0]).toEqual({
@@ -122,7 +122,7 @@ describe('IncidentTypeService', () => {
     it('should return empty array when no incident types exist for tenant', async () => {
       incidentTypeRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toEqual([]);
       expect(result.incidentTypes).toHaveLength(0);
@@ -139,7 +139,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
 
-      await service.getIncidentTypes(principal);
+      await service.getIncidentTypes(validTenantId, principal);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident-type:read', {
         kind: 'incident-type',
@@ -154,7 +154,7 @@ describe('IncidentTypeService', () => {
     it('should handle repository failure', async () => {
       incidentTypeRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getIncidentTypes(principal)).rejects.toThrow(
+      await expect(service.getIncidentTypes(validTenantId, principal)).rejects.toThrow(
         'Database connection failed',
       );
 
@@ -164,7 +164,9 @@ describe('IncidentTypeService', () => {
     it('should handle authorization failure', async () => {
       authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getIncidentTypes(principal)).rejects.toThrow('Unauthorized');
+      await expect(service.getIncidentTypes(validTenantId, principal)).rejects.toThrow(
+        'Unauthorized',
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentTypeRepo.getByTenantId).not.toHaveBeenCalled();
@@ -186,7 +188,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toHaveLength(2);
       expect(result.incidentTypes[0].description).toBe('This has a description');
@@ -204,7 +206,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toHaveLength(1);
       expect(result.incidentTypes[0].value).toBe('Type with "quotes" & <tags>');
@@ -225,7 +227,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(manyIncidentTypes);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toHaveLength(100);
       expect(result.incidentTypes[0].value).toBe('Type 1');
@@ -244,7 +246,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue([mockIncidentType]);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toHaveLength(1);
       const [returnedType] = result.incidentTypes;
@@ -262,8 +264,8 @@ describe('IncidentTypeService', () => {
 
       // Make two concurrent calls
       const [result1, result2] = await Promise.all([
-        service.getIncidentTypes(principal),
-        service.getIncidentTypes(principal),
+        service.getIncidentTypes(validTenantId, principal),
+        service.getIncidentTypes(validTenantId, principal),
       ]);
 
       expect(result1.incidentTypes).toHaveLength(1);
@@ -290,8 +292,8 @@ describe('IncidentTypeService', () => {
       const principal1 = { ...principal, tenantId: tenant1Id };
       const principal2 = { ...principal, tenantId: tenant2Id };
 
-      const result1 = await service.getIncidentTypes(principal1);
-      const result2 = await service.getIncidentTypes(principal2);
+      const result1 = await service.getIncidentTypes(tenant1Id, principal1);
+      const result2 = await service.getIncidentTypes(tenant2Id, principal2);
 
       expect(result1.incidentTypes[0].value).toBe('Tenant 1 Type');
       expect(result2.incidentTypes[0].value).toBe('Tenant 2 Type');
@@ -308,7 +310,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(originalIncidentTypes);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       // Verify the service correctly transforms the entities to DTOs
       expect(result.incidentTypes).toHaveLength(2);
@@ -325,7 +327,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue([mockIncidentType]);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toHaveLength(1);
       expect(result.incidentTypes[0].description).toBe('');
@@ -334,7 +336,7 @@ describe('IncidentTypeService', () => {
     it('should pass correct parameters to repository method', async () => {
       incidentTypeRepo.getByTenantId.mockResolvedValue([]);
 
-      await service.getIncidentTypes(principal);
+      await service.getIncidentTypes(validTenantId, principal);
 
       // Verify exact parameters passed to repository method
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledTimes(1);
@@ -345,7 +347,7 @@ describe('IncidentTypeService', () => {
       const mockIncidentTypes = [createMockIncidentType({ tenantId: validTenantId })];
       incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
 
-      await service.getIncidentTypes(principal);
+      await service.getIncidentTypes(validTenantId, principal);
 
       // Authorization should be called before repository
       expect(authService.enforceOrThrow).toHaveBeenCalledBefore(
@@ -356,7 +358,7 @@ describe('IncidentTypeService', () => {
     it('should extract tenantId from principal correctly', async () => {
       incidentTypeRepo.getByTenantId.mockResolvedValue([]);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       expect(result.incidentTypes).toEqual([]);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
@@ -373,7 +375,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(validTenantId, principal);
 
       // Verify the response structure is consistent
       expect(result).toHaveProperty('incidentTypes');
@@ -397,7 +399,7 @@ describe('IncidentTypeService', () => {
 
       incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
 
-      const result = await service.getIncidentTypes(principal);
+      const result = await service.getIncidentTypes(differentTenantId, principal);
 
       // Service should still return the data as-is since it trusts the repository
       expect(result.incidentTypes).toHaveLength(1);
@@ -409,7 +411,9 @@ describe('IncidentTypeService', () => {
     it('should handle repository method throwing unexpected errors', async () => {
       incidentTypeRepo.getByTenantId.mockRejectedValue(new TypeError('Unexpected error'));
 
-      await expect(service.getIncidentTypes(principal)).rejects.toThrow('Unexpected error');
+      await expect(service.getIncidentTypes(validTenantId, principal)).rejects.toThrow(
+        'Unexpected error',
+      );
 
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -417,7 +421,9 @@ describe('IncidentTypeService', () => {
     it('should handle authorization service throwing unexpected errors', async () => {
       authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
-      await expect(service.getIncidentTypes(principal)).rejects.toThrow('Auth service error');
+      await expect(service.getIncidentTypes(validTenantId, principal)).rejects.toThrow(
+        'Auth service error',
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentTypeRepo.getByTenantId).not.toHaveBeenCalled();

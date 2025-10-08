@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fas
 import { SERVICE_NAME } from 'service-name';
 import { incidentTypeListResponseSchema } from '../schemas/incident-type.schema';
 import { serializeIncidentTypeListResponseDTO } from '@app/dtos/incident-type.dto';
+import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 
 const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { incidentTypeService } = fastify.diContainer;
@@ -12,11 +13,13 @@ const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
   fastify.get(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         summary: 'Get all incident types',
         description: 'Retrieve a list of active incident types for dropdown usage.',
         tags: ['Incident Types'],
         security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
         response: {
           200: incidentTypeListResponseSchema,
           400: errorResponseSchemas[400],
@@ -37,9 +40,9 @@ const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
       },
     },
     async (request, reply) => {
-      const { principal } = request;
+      const { principal, resolvedTenantId } = request;
 
-      const result = await incidentTypeService.getIncidentTypes(principal);
+      const result = await incidentTypeService.getIncidentTypes(resolvedTenantId, principal);
 
       return reply.code(200).send(serializeIncidentTypeListResponseDTO(result));
     },

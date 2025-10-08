@@ -143,7 +143,8 @@ describe('incident type routes', () => {
         description: 'Wildfire incident',
       });
 
-      const [[principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
+      expect(tenantIdArg).toEqual(tenant1Id);
       expect(principalArg).toEqual(
         expect.objectContaining({
           authenticated: true,
@@ -172,7 +173,10 @@ describe('incident type routes', () => {
       expect(responseBody).toEqual(emptyResponse);
       expect(responseBody.incidentTypes).toHaveLength(0);
 
-      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(expect.any(Object));
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
+        tenant1Id,
+        expect.any(Object),
+      );
     });
 
     it('should handle incident types with null descriptions', async () => {
@@ -337,8 +341,34 @@ describe('incident type routes', () => {
 
       expect(response.statusCode).toBe(200);
       expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
+        differentTenantId,
         expect.objectContaining({
           tenantId: differentTenantId,
+        }),
+      );
+    });
+
+    it('should use correct tenant ID from authenticated user', async () => {
+      const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
+      const differentToken = generateAuthToken(user1Id, tenant1Id);
+
+      mockIncidentTypeService.getIncidentTypes.mockResolvedValue({ incidentTypes: [] });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incident-types',
+        headers: {
+          authorization: `Bearer ${differentToken}`,
+          'X-Tenant-ID': differentTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
+        differentTenantId,
+        expect.objectContaining({
+          userId: user1Id,
+          tenantId: tenant1Id,
         }),
       );
     });
@@ -437,6 +467,7 @@ describe('incident type routes', () => {
       });
 
       expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
+        tenant1Id,
         expect.objectContaining({
           authenticated: true,
           userId: expect.any(UUID),
@@ -444,7 +475,8 @@ describe('incident type routes', () => {
         }),
       );
 
-      const [[principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockIncidentTypeService.getIncidentTypes.mock.calls;
+      expect(tenantIdArg).toEqual(tenant1Id);
       expect(principalArg.userId).toBeInstanceOf(UUID);
       expect(principalArg.tenantId).toBeInstanceOf(UUID);
       expect(principalArg.authenticated).toBe(true);

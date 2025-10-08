@@ -10,5 +10,5 @@ export interface IncidentTypeListResponse {
 }
 
 export interface IIncidentTypeService {
-  getIncidentTypes(principal: Principal): Promise<IncidentTypeListResponse>;
+  getIncidentTypes(tenantId: UUID, principal: Principal): Promise<IncidentTypeListResponse>;
 }
