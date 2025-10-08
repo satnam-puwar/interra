@@ -207,7 +207,7 @@ Set the following:
 | Variable Name            | Example Value                 | Purpose |
 |---------------------------|------------------------------|---------|
 | `PARTNER_USERS_CSV`      | `lalittecharch`               | CSV list of members of the Partner Tech Lead team (no @ sign) |
-| `INTERNAL_USERS_CSV`     | `jspradlin-intterra,tomeldar` | CSV list of members of the Internal Lead team no (@ sign) |
+| `INTERNAL_USERS_CSV`     | `jspradlin-intterra,tomeldar` | CSV list of members of the Internal Lead team (no @ sign) |
 | `PARTNER_TEAM_SLUG`      | `capital-numbers-tl-backend`  | Slug of the Partner Tech Lead team |
 | `INTERNAL_TEAM_SLUG`     | `intterra-tech-leads`         | Slug of the Internal Lead team |
 | `PTL_ASSIGNEE_FALLBACK`  | `lalittecharch`               | Default PTL if no individual reviewer can be inferred |
