@@ -1,0 +1,67 @@
+name: Trigger Application Deployment Pull Request - Public
+
+# Documentation Comment:
+#
+# This workflow requires the following secrets to be set in the repository settings:
+# Please ensure all required secrets and variables are configured in your repository or organization settings before running this workflow.
+#
+# Secrets:
+# - ACR_NAME_PUBLIC: Full name for the Azure Container Registry (ACR).
+# - PUBLIC_PAT: Personal access token for GitHub API access to trigger updates in the public-k8s repository.
+
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "The environment to deploy"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+      app:
+        description: "The application to deploy"
+        required: true
+        default: "public-users"
+        type: choice
+        options:
+          - public-users
+      tag:
+        description: "The tag to deploy"
+        required: true
+        type: string
+
+jobs:
+  create-pr:
+    name: Trigger PR to deploy application ${{ inputs.app }} to k8s ${{ inputs.environment }}
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update K8s manifests for ${{ inputs.environment }} environment
+        run: |
+          # Download the trigger script
+          curl -sL -H "Authorization: token ${{ secrets.PUBLIC_PAT }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o trigger-image-update.sh \
+               "https://api.github.com/repos/intterra-io/public-k8s/contents/scripts/ci/trigger-image-update.sh?ref=dev"
+
+          # Make the script executable
+          chmod +x trigger-image-update.sh
+
+          # check to see if we need to deploy multiple images
+          IMAGES=""
+          if [ "${{ inputs.app }}" == "public-users" ]; then
+            IMAGES="${{ secrets.ACR_NAME_PUBLIC }}/${{ inputs.app }},${{ secrets.ACR_NAME_PUBLIC }}/${{ inputs.app }}-migrations"
+          else
+            IMAGES="${{ secrets.ACR_NAME_PUBLIC }}/${{ inputs.app }}"
+          fi
+
+          # Trigger update for production environment
+          ./trigger-image-update.sh \
+            --environment ${{ inputs.environment }} \
+            --git-sha ${{ inputs.tag }} \
+            --images "$IMAGES" \
+            --token ${{ secrets.PUBLIC_PAT }}

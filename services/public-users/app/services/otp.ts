@@ -61,7 +61,7 @@ export class OtpService implements IOtpService {
 
   private async invalidateExistingOtps(email: string): Promise<void> {
     // Find all active OTPs for this email
-    const activeOtps = await this.otpRepo.findActiveOtpsByEmail(email);
+    const activeOtps = await this.otpRepo.findActiveOtpsByEmail(email.toLowerCase());
 
     // Mark all existing active OTPs as used to invalidate them
     for (const otp of activeOtps) {
@@ -84,7 +84,7 @@ export class OtpService implements IOtpService {
     }
 
     // FIND existing OTP entity
-    const otpRecord = await this.otpRepo.findByEmailAndCode(email, otpCode);
+    const otpRecord = await this.otpRepo.findByEmailAndCode(email.toLowerCase(), otpCode);
 
     if (!otpRecord || otpRecord.isValid() !== true) {
       return {
