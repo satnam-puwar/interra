@@ -66,8 +66,8 @@ services:
     networks:
       - horizon
 
-  identity-svc-migrate:
-    container_name: horizon-platform-identity-svc-migrate
+  identity-service-migrations:
+    container_name: horizon-platform-identity-service-migrations
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/identity-svc
       dockerfile: Dockerfile.identity-migrations
@@ -120,7 +120,7 @@ services:
     depends_on:
       dev-pg-1:
         condition: service_healthy
-      identity-svc-migrate:
+      identity-service-migrations:
         condition: service_completed_successfully
 
   public-users-svc-migrate:
