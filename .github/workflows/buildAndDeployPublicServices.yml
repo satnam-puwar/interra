@@ -78,21 +78,32 @@ jobs:
                     # Detect changes in push events
                     echo "Detecting changed services..."
                     
-                    # Check if lib directory changed (affects all services)
-                    if git diff --name-only HEAD~1 HEAD | grep -q "^lib/"; then
-                      echo "Library changes detected - will build all services"
+                    BASE_SHA="${{ github.event.before }}"
+                    HEAD_SHA="${{ github.sha }}"
+                    if [[ -z "$BASE_SHA" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then  
+                      echo "No valid BASE_SHA (branch creation or first push) - building all services"
                       CHANGED_SERVICES=("public-users")
                       HAS_CHANGES=true
                     else
-                      # Check for service-specific changes
-                      CHANGED_SERVICES=()
-                      for service in "${!SERVICE_CONFIG[@]}"; do
-                        if git diff --name-only HEAD~1 HEAD | grep -q "^services/${service}/"; then
-                          echo "Changes detected in services/${service}/"
-                          CHANGED_SERVICES+=("$service")
-                          HAS_CHANGES=true
-                        fi
-                      done
+                      git fetch origin "$BASE_SHA" --depth=1
+                      DIFF_RANGE="$BASE_SHA $HEAD_SHA"
+
+                      # Check if lib directory changed (affects all services)
+                      if git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
+                        echo "Library changes detected - will build all services"
+                        CHANGED_SERVICES=("public-users")
+                        HAS_CHANGES=true
+                      else
+                        # Check for service-specific changes
+                        CHANGED_SERVICES=()
+                        for service in "${!SERVICE_CONFIG[@]}"; do
+                          if git diff --name-only $DIFF_RANGE | grep -q "^services/${service}/"; then
+                            echo "Changes detected in services/${service}/"
+                            CHANGED_SERVICES+=("$service")
+                            HAS_CHANGES=true
+                          fi
+                        done
+                      fi
                     fi
                   fi
 
@@ -161,8 +172,10 @@ jobs:
               run: az acr login --name ${{ secrets.ACR_PUBLIC_SHORT_PATH }}
 
             - name: Build & Push Docker Images
+              id: build-images
               run: |
                   SERVICE_PATH="./services/${{ matrix.service.key }}"
+                  BUILT_IMAGES=()
 
                   # Build the main service image
                   MAIN_IMAGE="${{ secrets.ACR_PUBLIC_FULL_PATH }}/${{ matrix.service.name }}:${{ steps.vars.outputs.git_sha }}"
@@ -170,12 +183,23 @@ jobs:
 
                   # Check if Dockerfile exists
                   if [[ -f "${SERVICE_PATH}/${{ matrix.service.dockerfile }}" ]]; then
+                    # Get the NODE_ENV value based on service
+                    case "${{ matrix.service.key }}" in
+                      "public-users")
+                        NODE_ENV_VALUE="${{ secrets.NODE_ENV_PUBLIC_USERS }}"
+                        ;;
+                      *)
+                        NODE_ENV_VALUE="production"
+                        ;;
+                    esac
+                    
                     docker build \
                       -f "${SERVICE_PATH}/${{ matrix.service.dockerfile }}" \
-                      --build-arg NODE_ENV="${{ secrets[matrix.service.node_env_secret] }}" \
+                      --build-arg NODE_ENV="$NODE_ENV_VALUE" \
                       -t "$MAIN_IMAGE" \
                       .
                     docker push "$MAIN_IMAGE"
+                    BUILT_IMAGES+=("$MAIN_IMAGE")
                     echo "✅ Successfully built and pushed main image"
                   else
                     echo "⚠️  Dockerfile ${SERVICE_PATH}/${{ matrix.service.dockerfile }} not found - skipping main image"
@@ -192,19 +216,94 @@ jobs:
                       -t "$MIGRATIONS_IMAGE" \
                       "$SERVICE_PATH/"
                     docker push "$MIGRATIONS_IMAGE"
+                    BUILT_IMAGES+=("$MIGRATIONS_IMAGE")
                     echo "✅ Successfully built and pushed migrations image"
                   else
                     echo "⚠️  Migrations Dockerfile ${SERVICE_PATH}/${{ matrix.service.migrations_dockerfile }} not found - skipping migrations image"
                   fi
 
-    update-k8s-manifests:
-        name: Update K8s Manifests
-        if: needs.detect-changes.outputs.has_changes == 'true' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+                  # Extract image names without tags for CSV output
+                  IMAGE_NAMES=()
+                  for img in "${BUILT_IMAGES[@]}"; do
+                    # Extract image name without tag (everything before the last ':')
+                    IMAGE_NAME="${img%:*}"
+                    IMAGE_NAMES+=("$IMAGE_NAME")
+                  done
+                  
+                  # Output image names (without tags) for this service
+                  IFS=',' 
+                  IMAGES_CSV="${IMAGE_NAMES[*]}"
+                  echo "images=${IMAGES_CSV}" >> $GITHUB_OUTPUT
+                  echo "service_name=${{ matrix.service.name }}" >> $GITHUB_OUTPUT
+                  echo "Built images for ${{ matrix.service.name }}: ${IMAGES_CSV}"
+                  echo "Full image tags built: ${BUILT_IMAGES[*]}"
+
+            - name: Create images file
+              run: |
+                  mkdir -p /tmp
+                  echo "${{ steps.build-images.outputs.images }}" > /tmp/images-${{ matrix.service.key }}.txt
+
+            - name: Upload built images artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: built-images-${{ matrix.service.key }}
+                  path: /tmp/images-${{ matrix.service.key }}.txt
+                  retention-days: 1
+
+    collect-images:
+        name: Collect All Built Images
+        if: needs.detect-changes.outputs.has_changes == 'true'
         needs: [detect-changes, build-services]
         runs-on: ubuntu-latest
-        strategy:
-            matrix:
-                service: ${{ fromJson(needs.detect-changes.outputs.services) }}
+        outputs:
+            all_images: ${{ steps.aggregate.outputs.all_images }}
+            services_list: ${{ steps.aggregate.outputs.services_list }}
+        steps:
+            - name: Download all image artifacts
+              uses: actions/download-artifact@v4
+              with:
+                  pattern: built-images-*
+                  path: /tmp/artifacts
+                  merge-multiple: true
+
+            - name: Aggregate all images
+              id: aggregate
+              run: |
+                  ALL_IMAGES=()
+                  SERVICES=()
+                  
+                  echo "Collecting images from artifacts:"
+                  for file in /tmp/artifacts/*.txt; do
+                    if [[ -f "$file" ]]; then
+                      echo "Processing $file:"
+                      while IFS= read -r line; do
+                        if [[ -n "$line" ]]; then
+                          # Split CSV line into individual images
+                          IFS=',' read -ra IMAGES <<< "$line"
+                          for img in "${IMAGES[@]}"; do
+                            if [[ -n "$img" ]]; then
+                              ALL_IMAGES+=("$img")
+                              echo "  - $img"
+                            fi
+                          done
+                        fi
+                      done < "$file"
+                    fi
+                  done
+                  
+                  # Create CSV list of all images
+                  IFS=','
+                  ALL_IMAGES_CSV="${ALL_IMAGES[*]}"
+                  
+                  echo "all_images=${ALL_IMAGES_CSV}" >> $GITHUB_OUTPUT
+                  echo "Total images built: ${#ALL_IMAGES[@]}"
+                  echo "All images CSV: ${ALL_IMAGES_CSV}"
+
+    update-k8s-manifests:
+        name: Update K8s Manifests
+        if: needs.collect-images.outputs.all_images != '' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        needs: [detect-changes, build-services, collect-images]
+        runs-on: ubuntu-latest
         steps:
             - name: Update K8s manifests for dev environment
               if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
@@ -217,12 +316,12 @@ jobs:
 
                   chmod +x trigger-image-update.sh
 
-                  # Trigger update for dev environment
+                  # Trigger batch update for dev environment with all built images
+                  echo "Updating k8s manifests for dev with images: ${{ needs.collect-images.outputs.all_images }}"
                   ./trigger-image-update.sh \
-                    --app-name "${{ matrix.service.name }}" \
                     --environment dev \
                     --git-sha "${{ needs.build-services.outputs.git_sha }}" \
-                    --images "${{ secrets.ACR_PUBLIC_FULL_PATH }}/${{ matrix.service.name }},${{ secrets.ACR_PUBLIC_FULL_PATH }}/${{ matrix.service.name }}-migrations" \
+                    --images "${{ needs.collect-images.outputs.all_images }}" \
                     --token "${{ secrets.PUBLIC_PAT }}"
 
             - name: Update K8s manifests for qa environment
@@ -236,25 +335,21 @@ jobs:
 
                   chmod +x trigger-image-update.sh
 
-                  # Trigger update for qa environment  
+                  # Trigger batch update for qa environment with all built images
+                  echo "Updating k8s manifests for qa with images: ${{ needs.collect-images.outputs.all_images }}"
                   ./trigger-image-update.sh \
-                    --app-name "${{ matrix.service.name }}" \
                     --environment qa \
                     --git-sha "${{ needs.build-services.outputs.git_sha }}" \
-                    --images "${{ secrets.ACR_PUBLIC_FULL_PATH }}/${{ matrix.service.name }},${{ secrets.ACR_PUBLIC_FULL_PATH }}/${{ matrix.service.name }}-migrations" \
+                    --images "${{ needs.collect-images.outputs.all_images }}" \
                     --token "${{ secrets.PUBLIC_PAT }}"
 
     # Manual deployment to production (requires approval)
     update-k8s-manifests-production:
         name: Update K8s Manifests (Production)
         runs-on: ubuntu-latest
-        needs: [detect-changes, build-services]
-        if: needs.detect-changes.outputs.has_changes == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
-        environment:
-            name: production
-        strategy:
-            matrix:
-                service: ${{ fromJson(needs.detect-changes.outputs.services) }}
+        needs: [detect-changes, build-services, collect-images]
+        if: needs.collect-images.outputs.all_images != '' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        environment: production
         steps:
             - name: Update K8s manifests for production environment
               run: |
@@ -266,10 +361,10 @@ jobs:
 
                   chmod +x trigger-image-update.sh
 
-                  # Trigger update for production environment
+                  # Trigger batch update for production environment with all built images
+                  echo "Updating k8s manifests for production with images: ${{ needs.collect-images.outputs.all_images }}"
                   ./trigger-image-update.sh \
-                    --app-name "${{ matrix.service.name }}" \
                     --environment production \
                     --git-sha "${{ needs.build-services.outputs.git_sha }}" \
-                    --images "${{ secrets.ACR_PUBLIC_FULL_PATH }}/${{ matrix.service.name }},${{ secrets.ACR_PUBLIC_FULL_PATH }}/${{ matrix.service.name }}-migrations" \
+                    --images "${{ needs.collect-images.outputs.all_images }}" \
                     --token "${{ secrets.PUBLIC_PAT }}"
