@@ -233,6 +233,7 @@ function buildFastifyWithUserService(
     termsAndConditionsService: {} as any,
     userMfaService: mockUserMfa,
     notificationService: mockNotificationService,
+    user2FaService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);
@@ -274,6 +275,7 @@ describe('user routes', () => {
       createGuestInvitations: vi.fn(),
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
+      extendInvitationExpiration: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -3456,6 +3458,83 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('POST /invitations/extend', () => {
+    it('extends invitation expiration successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      // ensure instance uses provided payload
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      (invitationService.extendInvitationExpiration as any).mockResolvedValueOnce(undefined);
+
+      const token = generateAuthToken(userPayload.userId);
+      const body = {
+        newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10), // date format
+        invitationIds: [new UUID().attributes.value, new UUID().attributes.value],
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: body,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.body);
+      expect(json).toEqual({ message: 'Invitation expiration extended successfully' });
+      expect(invitationService.extendInvitationExpiration).toHaveBeenCalledWith(
+        expect.any(Date),
+        expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
+        expect.objectContaining({ tenantId: userPayload.tenantId }),
+      );
+    });
+
+    it('validates date format for newExpiresAt', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: { newExpiresAt: 'invalid-date', invitationIds: [new UUID().attributes.value] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.extendInvitationExpiration).not.toHaveBeenCalled();
+    });
+
+    it('validates UUIDs in invitationIds', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: { newExpiresAt: new Date().toISOString().slice(0, 10), invitationIds: ['bad'] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.extendInvitationExpiration).not.toHaveBeenCalled();
+    });
+
+    it('propagates service errors', async () => {
+      (invitationService.extendInvitationExpiration as any).mockRejectedValueOnce(
+        new Error('Service failure'),
+      );
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: {
+          newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+          invitationIds: [new UUID().attributes.value],
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(500);
     });
   });
 });

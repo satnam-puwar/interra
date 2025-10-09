@@ -75,9 +75,10 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         'Maximum validity days of a password must be greater than minimum validity days',
       );
 
-    if (!payload.history.enabled) payload.history.count = 0;
-    if (!payload.maxAge.enabled) payload.maxAge.days = 0;
-    if (!payload.minAge.enabled) payload.minAge.days = 0;
+    // Set optional fields to null if their corresponding enabled flag is false
+    if (!payload.history.enabled) payload.history.count = null;
+    if (!payload.maxAge.enabled) payload.maxAge.days = null;
+    if (!payload.minAge.enabled) payload.minAge.days = null;
 
     // if maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
@@ -90,11 +91,11 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         requireNumber: payload.requireNumber,
         requireSpecialChar: payload.requireSpecialChar,
         enforceHistory: payload.history.enabled,
-        historyCount: payload.history.count ?? 0,
+        historyCount: payload.history.count ?? null,
         enableMaxAge: payload.maxAge.enabled,
-        maxAgeDays: payload.maxAge.days ?? 0,
+        maxAgeDays: payload.maxAge.days ?? null,
         enableMinAge: payload.minAge.enabled,
-        minAgeDays: payload.minAge.days ?? 0,
+        minAgeDays: payload.minAge.days ?? null,
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
         tenantId: tenantId.attributes.value,
       },
