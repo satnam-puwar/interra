@@ -275,6 +275,7 @@ describe('user routes', () => {
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
       extendGuestInvitationExpiry: vi.fn(),
+      deleteGuestInvitation: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
