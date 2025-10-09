@@ -4,7 +4,7 @@
 DO $$
 BEGIN
   -- Works on local Docker, self-hosted, RDS, etc.
-  EXECUTE 'CREATE EXTENSION IF NOT EXISTS uuid-ossp';
+  EXECUTE 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"';
   EXECUTE 'CREATE EXTENSION IF NOT EXISTS pgcrypto';
   EXECUTE 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements';
 
