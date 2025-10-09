@@ -15,6 +15,7 @@ import type {
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal } from '@intterra/authz';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -847,6 +848,43 @@ export class PgInvitationRepo implements IInvitationRepository {
         totalUsers,
       },
     };
+  }
+
+  async extendInvitationExpiration(
+    expiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void> {
+    // Fetch invitations to ensure they exist and belong to the tenant
+    const invitations = await this._client
+      .selectFrom('identity.invitations')
+      .where(
+        'id',
+        'in',
+        invitationIds.map(id => id.attributes.value),
+      )
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .execute();
+
+    if (invitations.length !== invitationIds.length) {
+      throw new Error('One or more invitations not found or do not belong to the tenant');
+    }
+
+    // Update expiration date for the invitations
+    await this._client
+      .updateTable('identity.invitations')
+      .set({
+        expiresAt,
+        updatedBy: principal.userId.attributes.value,
+      })
+      .where(
+        'id',
+        'in',
+        invitationIds.map(id => id.attributes.value),
+      )
+      .where('isDeleted', '=', false)
+      .execute();
   }
 
   async revokeInvitations(ids: UUID[], revokedBy: UUID): Promise<void> {

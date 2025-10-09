@@ -145,4 +145,9 @@ export interface IInvitationService {
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
   revokeInvitations(invitationIds: UUID[], principal: Principal): Promise<void>;
   deleteInvitations(invitationIds: UUID[], principal: Principal): Promise<void>;
+  extendInvitationExpiration(
+    newExpiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void>;
 }

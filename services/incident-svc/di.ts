@@ -2,6 +2,28 @@
 // Import necessary types and services
 
 import type { IncidentDatabase } from '@infrastructure/database/database';
+import {
+  PgCommandTeamRepo,
+  PgIncidentTypeRepo,
+  PgAgencyRepo,
+  PgCauseOfFireRepo,
+} from '@infrastructure/repositories';
+import {
+  CommandTeamService,
+  IncidentTypeService,
+  AgencyService,
+  CauseOfFireService,
+} from '@app/services';
+import type {
+  ICommandTeamRepository,
+  ICommandTeamService,
+  IIncidentTypeRepository,
+  IIncidentTypeService,
+  IAgencyRepository,
+  IAgencyService,
+  ICauseOfFireRepository,
+  ICauseOfFireService,
+} from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import {
@@ -21,6 +43,14 @@ import type { IAuthorizationManagementService, IAuthorizationService } from '@in
 export interface IncidentServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
+  commandTeamRepository: ICommandTeamRepository;
+  commandTeamService: ICommandTeamService;
+  incidentTypeRepository: IIncidentTypeRepository;
+  incidentTypeService: IIncidentTypeService;
+  agencyRepository: IAgencyRepository;
+  agencyService: IAgencyService;
+  causeOfFireRepository: ICauseOfFireRepository;
+  causeOfFireService: ICauseOfFireService;
 }
 
 // Create and configure the DI container
@@ -61,6 +91,12 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     throw error;
   }
 
+  // Create repositories
+  const commandTeamRepository = new PgCommandTeamRepo(db);
+  const incidentTypeRepository = new PgIncidentTypeRepo(db);
+  const agencyRepository = new PgAgencyRepo(db);
+  const causeOfFireRepository = new PgCauseOfFireRepo(db);
+
   // Create services
 
   const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
@@ -89,8 +125,22 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
+  // Initialize application services
+  const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
+  const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
+  const agencyService = new AgencyService(authorizationService, agencyRepository);
+  const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
+
   return {
     authorizationService,
     authorizationManagementService,
+    commandTeamRepository,
+    commandTeamService,
+    incidentTypeRepository,
+    incidentTypeService,
+    agencyRepository,
+    agencyService,
+    causeOfFireRepository,
+    causeOfFireService,
   };
 }

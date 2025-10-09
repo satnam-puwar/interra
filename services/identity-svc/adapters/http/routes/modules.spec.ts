@@ -152,6 +152,7 @@ function buildFastifyWithModuleService(
     entraUserService: mockEntraUserService,
     staffService: mockStaffService,
     userMfaService: mockUserMfa,
+    user2FaService: {} as any,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
     passwordPolicy: {} as any,
