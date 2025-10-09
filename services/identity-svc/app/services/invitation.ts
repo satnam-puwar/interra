@@ -132,6 +132,16 @@ export class InvitationService implements IInvitationService {
       );
     }
 
+    const linkExpiry = new Date(payload.linkExpiresAt);
+    if (isNaN(linkExpiry.getTime()) || linkExpiry <= new Date()) {
+      throw new BadValueError('Link expiry date must be a valid future date');
+    }
+
+    const accountExpiry = new Date(payload.accountExpiresAt);
+    if (isNaN(accountExpiry.getTime()) || accountExpiry <= new Date()) {
+      throw new BadValueError('Account expiry date must be a valid future date');
+    }
+
     const guestInvitations = [];
     const invitationUrls = [];
     const emailPromises = [];
