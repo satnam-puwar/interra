@@ -925,13 +925,11 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/extend',
     {
-      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Extend the expiration of a user invitation link',
         description:
           'Extend the expiration date of an existing user invitation link. This allows the invitation to remain valid for a longer period, enabling users to join the tenant using the updated link.',
-        headers: tenantHeaderSchema,
         body: Type.Object({
           newExpiresAt: Type.String({ format: 'date' }),
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
@@ -964,14 +962,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { newExpiresAt, invitationIds } = req.body;
       const { principal } = req;
-      const { resolvedTenantId } = req;
       const convertedInvitationIds = invitationIds.map(id => new UUID(id));
 
       // If all the invitation ids are valid and belong to the tenant, extend their expiration
       await invitationService.extendInvitationExpiration(
         new Date(newExpiresAt),
         convertedInvitationIds,
-        resolvedTenantId,
         principal,
       );
 

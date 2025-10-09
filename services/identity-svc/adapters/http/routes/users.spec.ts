@@ -3494,7 +3494,6 @@ describe('user routes', () => {
       expect(invitationService.extendInvitationExpiration).toHaveBeenCalledWith(
         expect.any(Date),
         expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
-        tenantId,
         expect.objectContaining({ tenantId: userPayload.tenantId }),
       );
     });

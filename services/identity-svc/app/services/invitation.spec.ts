@@ -1244,7 +1244,7 @@ describe('InvitationService', () => {
 
       await invitationService.revokeInvitations([id1, id2], tenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'revoke', {
+      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'invitation:revoke', {
         kind: 'invitation',
         tenant: tenantId.attributes.value,
         service: expect.any(String),
@@ -1312,7 +1312,7 @@ describe('InvitationService', () => {
       await invitationService.deleteInvitations([id1, id2], tenantId, principal);
 
       // authz check
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'delete', {
+      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'invitation:delete', {
         kind: 'invitation',
         tenant: tenantId.attributes.value,
         service: expect.any(String),

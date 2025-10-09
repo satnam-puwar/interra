@@ -148,7 +148,6 @@ export interface IInvitationService {
   extendInvitationExpiration(
     newExpiresAt: Date,
     invitationIds: UUID[],
-    tenantId: UUID,
     principal: Principal,
   ): Promise<void>;
 }
