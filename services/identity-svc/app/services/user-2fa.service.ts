@@ -19,7 +19,7 @@ export class User2FaService implements IUser2FaService {
       kind: 'user-2fa',
       id: principal.userId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}/2fa/activation-code/create`,
+      uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
     return await this.user2FaRepo.send2FaCode(body);
   }
@@ -29,7 +29,7 @@ export class User2FaService implements IUser2FaService {
       kind: 'user-2fa',
       id: principal.userId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}/2fa/create`,
+      uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
     return await this.user2FaRepo.activate2Fa(body);
   }
@@ -39,7 +39,7 @@ export class User2FaService implements IUser2FaService {
       kind: 'user-2fa',
       id: principal.userId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}/2fa/delete`,
+      uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
     return await this.user2FaRepo.deactivate2Fa(body);
   }
