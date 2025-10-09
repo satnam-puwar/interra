@@ -19,7 +19,7 @@ on:
         type: choice
         options:
           - dev
-          - staging
+          - qa
           - production
       app:
         description: "The application to deploy"
@@ -61,7 +61,6 @@ jobs:
 
           # Trigger update for production environment
           ./trigger-image-update.sh \
-            --app-name ${{ inputs.app }} \
             --environment ${{ inputs.environment }} \
             --git-sha ${{ inputs.tag }} \
             --images "$IMAGES" \

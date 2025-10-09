@@ -8,7 +8,7 @@ export async function setupDatabaseSnapshot() {
   // Create a shared network for the containers
   const network = await new Network().start();
 
-  const pgContainer = await new PostgreSqlContainer('postgres:15-alpine')
+  const pgContainer = await new PostgreSqlContainer('postgis/postgis:15-3.5-alpine')
     .withDatabase('incident')
     .withNetwork(network)
     .withNetworkAliases('postgres')
