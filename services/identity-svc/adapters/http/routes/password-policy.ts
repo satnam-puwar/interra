@@ -33,6 +33,7 @@ const createPasswordPolicyRequestDTO = Type.Object({
   }),
 
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
+  id: Type.Optional(Type.String({ format: 'uuid' })),
 });
 
 const passwordPolicyDetails = createEntitySchema(createPasswordPolicyRequestDTO);
@@ -41,7 +42,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
   const { passwordPolicy } = fastify.diContainer;
 
   // === Create Password Policy ===
-  fastify.post<{
+  fastify.put<{
     Body: CreatePasswordPolicyPayload;
     Params: { tenantId: string };
   }>(

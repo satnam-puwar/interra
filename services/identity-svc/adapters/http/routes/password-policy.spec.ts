@@ -130,14 +130,14 @@ describe('password policy routes', () => {
     await fastify.ready();
   });
 
-  describe('POST /tenants/:tenantId/password-policy', () => {
+  describe('PUT /tenants/:tenantId/password-policy', () => {
     it('creates password policy successfully', async () => {
       const payload = buildPayload();
       const mockEntity = buildMockPolicy(payload);
       (mockPasswordPolicyService.createPasswordPolicy as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/tenants/${tenantId.attributes.value}/password-policy/`,
         payload,
         headers: { 'content-type': 'application/json' },
@@ -164,7 +164,7 @@ describe('password policy routes', () => {
       );
 
       const res = await fastify.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/tenants/${tenantId.attributes.value}/password-policy/`,
         payload,
         headers: { 'content-type': 'application/json' },

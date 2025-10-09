@@ -4,6 +4,7 @@ import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreatePasswordPolicyPayload {
+  id: string;
   minLength: number;
   maxLength: number;
   requireUppercase: boolean;

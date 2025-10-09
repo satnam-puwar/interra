@@ -43,101 +43,81 @@ export class PgPasswordRepo implements IPasswordRepository {
     );
   }
 
-  async save(passwordPolicy: PasswordAttributes, userId: UUID, id?: UUID): Promise<PasswordPolicy> {
-    // If id is provided, update the existing policy
-    if (id) {
-      const policyDetails = await this.getByTenantId(new UUID(passwordPolicy.tenantId));
-      if (policyDetails && policyDetails.id?.attributes.value !== id.attributes.value) {
-        throw new BadValueError(`Tenant ID and Policy ID do not match.`);
-      }
-
-      const updatedPolicy = await this._client
-        .updateTable('identity.password_policies')
-        .set({
-          minLength: passwordPolicy.minLength,
-          maxLength: passwordPolicy.maxLength,
-          requireUppercase: passwordPolicy.requireUppercase,
-          requireLowercase: passwordPolicy.requireLowercase,
-          requireNumber: passwordPolicy.requireNumber,
-          requireSpecialChar: passwordPolicy.requireSpecialChar,
-          enforceHistory: passwordPolicy.enforceHistory,
-          historyCount: passwordPolicy.historyCount,
-          enableMaxAge: passwordPolicy.enableMaxAge,
-          maxAgeDays: passwordPolicy.maxAgeDays,
-          enableMinAge: passwordPolicy.enableMinAge,
-          minAgeDays: passwordPolicy.minAgeDays,
-          requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
-          updatedBy: userId.attributes.value,
-          updatedAt: sql`NOW()`,
-        })
-        .where('id', '=', id.attributes.value)
-        .returningAll()
-        .executeTakeFirst();
-
-      // If no rows were updated, throw an error
-      if (!updatedPolicy) {
-        throw new BadValueError(`Password policy could not be updated.`);
-      }
-      return PgPasswordRepo.mapToPasswordPolicy(updatedPolicy as PasswordPolicyRow);
-    } else {
-      // Insert new policy
-      try {
-        const policy = await this._client
-          .insertInto('identity.password_policies')
-          .values({
-            tenantId: passwordPolicy.tenantId,
-            minLength: passwordPolicy.minLength,
-            maxLength: passwordPolicy.maxLength,
-            requireUppercase: passwordPolicy.requireUppercase,
-            requireLowercase: passwordPolicy.requireLowercase,
-            requireNumber: passwordPolicy.requireNumber,
-            requireSpecialChar: passwordPolicy.requireSpecialChar,
-            enforceHistory: passwordPolicy.enforceHistory,
-            historyCount: passwordPolicy.historyCount,
-            enableMaxAge: passwordPolicy.enableMaxAge,
-            maxAgeDays: passwordPolicy.maxAgeDays,
-            enableMinAge: passwordPolicy.enableMinAge,
-            minAgeDays: passwordPolicy.minAgeDays,
-            requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
-            createdBy: userId.attributes.value,
-            updatedBy: userId.attributes.value,
-            createdAt: sql`NOW()`,
-            updatedAt: sql`NOW()`,
-          })
-          .returningAll()
-          .executeTakeFirst();
-
-        if (!policy) {
-          // handling the on conflict scenario where tenantId is unique
-          throw new BadValueError(
-            `Failed to create password policy for tenant ${passwordPolicy.tenantId}.`,
-          );
-        }
-        return PgPasswordRepo.mapToPasswordPolicy(policy as PasswordPolicyRow);
-      } catch (error: unknown) {
-        if (error instanceof Error && /duplicate/i.test(error.message)) {
-          throw new BadValueError(
-            `Password policy for tenant ${passwordPolicy.tenantId} already exists.`,
-          );
-        }
-        throw error;
-      }
+  async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
+    const policyDetails = await this.getByTenantId(new UUID(passwordPolicy.tenantId), userId);
+    if (policyDetails && policyDetails.id?.attributes.value !== id.attributes.value) {
+      throw new BadValueError(`Tenant ID and Policy ID do not match.`);
     }
+
+    const updatedPolicy = await this._client
+      .updateTable('identity.password_policies')
+      .set({
+        minLength: passwordPolicy.minLength,
+        maxLength: passwordPolicy.maxLength,
+        requireUppercase: passwordPolicy.requireUppercase,
+        requireLowercase: passwordPolicy.requireLowercase,
+        requireNumber: passwordPolicy.requireNumber,
+        requireSpecialChar: passwordPolicy.requireSpecialChar,
+        enforceHistory: passwordPolicy.enforceHistory,
+        historyCount: passwordPolicy.historyCount,
+        enableMaxAge: passwordPolicy.enableMaxAge,
+        maxAgeDays: passwordPolicy.maxAgeDays,
+        enableMinAge: passwordPolicy.enableMinAge,
+        minAgeDays: passwordPolicy.minAgeDays,
+        requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
+        updatedBy: userId.attributes.value,
+        updatedAt: sql`NOW()`,
+      })
+      .where('id', '=', id.attributes.value)
+      .returningAll()
+      .executeTakeFirst();
+
+    // If no rows were updated, throw an error
+    if (!updatedPolicy) {
+      throw new BadValueError(`Password policy could not be updated.`);
+    }
+    return PgPasswordRepo.mapToPasswordPolicy(updatedPolicy as PasswordPolicyRow);
   }
 
-  async getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null> {
+  async getByTenantId(tenantId: UUID, userId: UUID): Promise<PasswordPolicy | null> {
     // Get the password policy by tenant ID
-    const policy = await this._client
+    const existing = await this._client
       .selectFrom('identity.password_policies')
       .where('tenantId', '=', tenantId.attributes.value)
       .selectAll()
       .executeTakeFirst();
 
-    if (!policy) {
-      return null;
+    if (existing) {
+      return PgPasswordRepo.mapToPasswordPolicy(existing as PasswordPolicyRow);
     }
 
-    return PgPasswordRepo.mapToPasswordPolicy(policy as PasswordPolicyRow);
+    const inserted = await this._client
+      .insertInto('identity.password_policies')
+      .values({
+        tenantId: tenantId.attributes.value,
+        minLength: 8,
+        maxLength: 8,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
+        createdAt: sql`NOW()`,
+        updatedAt: sql`NOW()`,
+      })
+      .returningAll()
+      .executeTakeFirst();
+
+    if (!inserted) return null;
+    return PgPasswordRepo.mapToPasswordPolicy(inserted as PasswordPolicyRow);
   }
 }
 
@@ -153,11 +133,11 @@ type PasswordPolicyRow = {
   requireNumber: boolean;
   requireSpecialChar: boolean;
   enforceHistory: boolean;
-  historyCount: number;
+  historyCount: number | null;
   enableMaxAge: boolean;
-  maxAgeDays: number;
+  maxAgeDays: number | null;
   enableMinAge: boolean;
-  minAgeDays: number;
+  minAgeDays: number | null;
   requireChangeOnFirstLogin: boolean;
   createdAt: Date | string;
   updatedAt: Date | string;

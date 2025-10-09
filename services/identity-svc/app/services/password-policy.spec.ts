@@ -3,7 +3,6 @@ import { PasswordPolicyService } from './password-policy';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { CreatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { BadValueError } from '@intterra/errors';
 import type { Principal } from '@intterra/authz';
 
 // Helper to build a valid base payload which individual tests can override
@@ -49,7 +48,6 @@ describe('PasswordPolicyService', () => {
 
   describe('createPasswordPolicy', () => {
     it('creates a password policy (with explicit values) when none exists', async () => {
-      (repo.getByTenantId as any).mockResolvedValue(null);
       (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
       const payload = buildPayload();
 
@@ -60,7 +58,6 @@ describe('PasswordPolicyService', () => {
         'tenant:create',
         expect.objectContaining({ tenant: tenantId.attributes.value }),
       );
-      expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId);
       expect(repo.save).toHaveBeenCalled();
       // Check attributes passed to repo.save
       const [[savedAttrs]] = (repo.save as any).mock.calls;
@@ -76,7 +73,6 @@ describe('PasswordPolicyService', () => {
     });
 
     it('applies defaults when optional fields omitted and disabled features zero out related values', async () => {
-      (repo.getByTenantId as any).mockResolvedValue(null);
       (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
       const payload = buildPayload({
         maxLength: undefined as any, // will be set to minLength by service
@@ -89,23 +85,14 @@ describe('PasswordPolicyService', () => {
       const [[savedAttrs]] = (repo.save as any).mock.calls;
       expect(savedAttrs.maxLength).toBe(payload.minLength); // defaulted
       expect(savedAttrs.enforceHistory).toBe(false);
-      expect(savedAttrs.historyCount).toBe(0);
+      expect(savedAttrs.historyCount).toBe(null);
       expect(savedAttrs.enableMaxAge).toBe(false);
-      expect(savedAttrs.maxAgeDays).toBe(0);
+      expect(savedAttrs.maxAgeDays).toBe(null);
       expect(savedAttrs.enableMinAge).toBe(false);
-      expect(savedAttrs.minAgeDays).toBe(0);
-    });
-
-    it('throws if policy already exists for tenant', async () => {
-      (repo.getByTenantId as any).mockResolvedValue({ attributes: {} });
-      const payload = buildPayload();
-      await expect(
-        service.createPasswordPolicy(payload, principal, tenantId),
-      ).rejects.toBeInstanceOf(BadValueError);
+      expect(savedAttrs.minAgeDays).toBe(null);
     });
 
     it('throws if maxLength < minLength', async () => {
-      (repo.getByTenantId as any).mockResolvedValue(null);
       const payload = buildPayload({ minLength: 10, maxLength: 8 });
       await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /maximum length/i,
@@ -113,7 +100,6 @@ describe('PasswordPolicyService', () => {
     });
 
     it('throws if history is enabled but count missing or < 1', async () => {
-      (repo.getByTenantId as any).mockResolvedValue(null);
       const payload = buildPayload({ history: { enabled: true, count: 0 } });
       await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /history count should be greater than 1/i,
@@ -121,7 +107,6 @@ describe('PasswordPolicyService', () => {
     });
 
     it('throws if maxAge enabled but days < 1', async () => {
-      (repo.getByTenantId as any).mockResolvedValue(null);
       const payload = buildPayload({ maxAge: { enabled: true, days: 0 } });
       await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /maximum password age must be at least 1 day/i,
@@ -129,7 +114,6 @@ describe('PasswordPolicyService', () => {
     });
 
     it('throws if minAge enabled but days < 1', async () => {
-      (repo.getByTenantId as any).mockResolvedValue(null);
       const payload = buildPayload({ minAge: { enabled: true, days: 0 } });
       await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /minimum password age must be at least 1 day/i,
@@ -137,7 +121,6 @@ describe('PasswordPolicyService', () => {
     });
 
     it('throws if minAge.days >= maxAge.days when both provided', async () => {
-      (repo.getByTenantId as any).mockResolvedValue(null);
       const payload = buildPayload({
         maxAge: { enabled: true, days: 30 },
         minAge: { enabled: true, days: 30 },
@@ -158,6 +141,7 @@ describe('PasswordPolicyService', () => {
         'tenant:read',
         expect.objectContaining({ tenant: tenantId.attributes.value }),
       );
+      expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId, principal.userId);
     });
 
     it('returns policy when exists', async () => {
@@ -166,6 +150,7 @@ describe('PasswordPolicyService', () => {
       const result = await service.getPasswordPoliciesByTenantId(tenantId, principal);
       expect(result).toBe(fakePolicy);
       expect(authz.enforceOrThrow).toHaveBeenCalled();
+      expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId, principal.userId);
     });
   });
 });
