@@ -433,6 +433,95 @@ describe('user routes', () => {
     });
   });
 
+  describe('DELETE /invitations/guests/:id', () => {
+    it('deletes a guest invitation successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      invitationService.deleteGuestInvitation.mockResolvedValue(undefined);
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/invitations/guests/${id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({
+        message: `Guest invitation with ID ${id} deleted successfully`,
+      });
+
+      expect(invitationService.deleteGuestInvitation).toHaveBeenCalledTimes(1);
+      const [[callId, callPrincipal]] = invitationService.deleteGuestInvitation.mock.calls;
+      expect(callId).toEqual(
+        expect.objectContaining({ attributes: expect.objectContaining({ value: id }) }),
+      );
+      expect(callPrincipal).toEqual(
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('validates UUID param id', async () => {
+      const token = generateAuthToken(new UUID());
+
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/invitations/guests/not-a-uuid`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.deleteGuestInvitation).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when invitation not found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      invitationService.deleteGuestInvitation.mockRejectedValue(new NotFoundError('not found'));
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/invitations/guests/${id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('returns 500 on generic service error', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      invitationService.deleteGuestInvitation.mockRejectedValue(new Error('unexpected'));
+
+      const id = new UUID().attributes.value;
+      const token = generateAuthToken(userPayload.userId);
+
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/invitations/guests/${id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(500);
+    });
+  });
+
   describe('POST /', () => {
     it('creates a user', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       // const { userPayload, token } = createUserPayloadAndToken();
