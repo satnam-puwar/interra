@@ -593,7 +593,7 @@ describe('PgInvitationRepo', async () => {
         ])
         .execute();
 
-      await invitationRepo.revokeInvitations([id1, id2], revokedBy);
+      await invitationRepo.revokeInvitations([id1, id2], tenantId, revokedBy);
 
       const rows = await db
         .selectFrom('identity.invitations')
@@ -671,6 +671,7 @@ describe('PgInvitationRepo', async () => {
 
       await invitationRepo.revokeInvitations(
         [idActive, idRevoked, idDeleted, unknownId],
+        tenantId,
         revokedBy,
       );
 
@@ -723,7 +724,9 @@ describe('PgInvitationRepo', async () => {
         })
         .execute();
 
-      await expect(invitationRepo.revokeInvitations([], revokedBy)).resolves.not.toThrow();
+      await expect(
+        invitationRepo.revokeInvitations([], tenantId, revokedBy),
+      ).resolves.not.toThrow();
 
       const row = await db
         .selectFrom('identity.invitations')
@@ -2330,7 +2333,7 @@ describe('PgInvitationRepo', async () => {
       expect(beforeGroups.length).toBeGreaterThanOrEqual(1);
 
       // Perform deletion
-      await invitationRepo.deleteInvitations([new UUID(inv1.id), new UUID(inv2.id)]);
+      await invitationRepo.deleteInvitations([new UUID(inv1.id), new UUID(inv2.id)], tenantId);
 
       // Invitations are removed
       const afterInvs = await db
@@ -2371,7 +2374,7 @@ describe('PgInvitationRepo', async () => {
       const unknownId = new UUID().attributes.value;
 
       await expect(
-        invitationRepo.deleteInvitations([new UUID(inv.id), new UUID(unknownId)]),
+        invitationRepo.deleteInvitations([new UUID(inv.id), new UUID(unknownId)], tenantId),
       ).rejects.toThrow('One or more invitations not found');
 
       // Ensure the existing invitation and its associations still remain

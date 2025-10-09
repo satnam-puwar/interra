@@ -887,7 +887,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       .execute();
   }
 
-  async revokeInvitations(ids: UUID[], revokedBy: UUID): Promise<void> {
+  async revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void> {
     if (ids.length === 0) {
       return;
     }
@@ -904,13 +904,14 @@ export class PgInvitationRepo implements IInvitationRepository {
         'in',
         ids.map(id => id.attributes.value),
       )
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .where('revokedAt', 'is', null) // Only revoke if not already revoked
       .execute();
   }
 
   // Hard delete invitations. Also delete the associated roles and groups mappings
-  async deleteInvitations(invitationIds: UUID[]): Promise<void> {
+  async deleteInvitations(invitationIds: UUID[], tenantId: UUID): Promise<void> {
     // Fetch invitations to ensure they exist and belong to the tenant
     const invitations = await this._client
       .selectFrom('identity.invitations')
@@ -920,6 +921,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         invitationIds.map(id => id.attributes.value),
       )
       .where('isDeleted', '=', false)
+      .where('tenantId', '=', tenantId.attributes.value)
       .selectAll()
       .execute();
 

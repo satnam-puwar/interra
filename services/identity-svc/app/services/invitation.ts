@@ -310,33 +310,41 @@ export class InvitationService implements IInvitationService {
     await this.invitationRepo.extendInvitationExpiration(newExpiryDate, invitationIds, principal);
   }
 
-  async revokeInvitations(invitationIds: UUID[], principal: Principal): Promise<void> {
-    await this.authz.enforceOrThrow(principal, 'user:update', {
+  async revokeInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'revoke', {
       kind: 'invitation',
-      tenant: principal.tenantId.attributes.value,
+      tenant: tenantId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/revoke/`,
+      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
     });
     const invitations = await Promise.all(
       invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
     );
     validateIds(invitationIds, invitations, 'Invitations');
 
-    await this.invitationRepo.revokeInvitations(invitationIds, principal.userId);
+    await this.invitationRepo.revokeInvitations(invitationIds, tenantId, principal.userId);
   }
 
-  async deleteInvitations(invitationIds: UUID[], principal: Principal): Promise<void> {
-    await this.authz.enforceOrThrow(principal, 'user:delete', {
+  async deleteInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'delete', {
       kind: 'invitation',
-      tenant: principal.tenantId.attributes.value,
+      tenant: tenantId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/delete/`,
+      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
     });
     const invitations = await Promise.all(
       invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
     );
     validateIds(invitationIds, invitations, 'Invitations');
 
-    await this.invitationRepo.deleteInvitations(invitationIds);
+    await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
   }
 }

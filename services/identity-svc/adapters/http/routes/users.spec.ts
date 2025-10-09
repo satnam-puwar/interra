@@ -3474,6 +3474,7 @@ describe('user routes', () => {
 
       (invitationService.extendInvitationExpiration as any).mockResolvedValueOnce(undefined);
 
+      const { tenantId } = userPayload;
       const token = generateAuthToken(userPayload.userId);
       const body = {
         newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10), // date format
@@ -3493,6 +3494,7 @@ describe('user routes', () => {
       expect(invitationService.extendInvitationExpiration).toHaveBeenCalledWith(
         expect.any(Date),
         expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
+        tenantId,
         expect.objectContaining({ tenantId: userPayload.tenantId }),
       );
     });
@@ -3552,6 +3554,8 @@ describe('user routes', () => {
       invitationService.revokeInvitations.mockResolvedValue(undefined as any);
 
       const token = generateAuthToken(userPayload.userId);
+      const { tenantId } = userPayload;
+
       const res = await fastify.inject({
         method: 'POST',
         url: '/invitations/revoke',
@@ -3565,7 +3569,8 @@ describe('user routes', () => {
 
       // Assert service call with UUID objects and principal
       expect(invitationService.revokeInvitations).toHaveBeenCalledTimes(1);
-      const [[callIds, callPrincipal]] = invitationService.revokeInvitations.mock.calls;
+      const [[callIds, callTenantId, callPrincipal]] =
+        invitationService.revokeInvitations.mock.calls;
       expect(Array.isArray(callIds)).toBe(true);
       expect(callIds).toHaveLength(2);
       expect(callIds[0]).toEqual(
@@ -3574,6 +3579,7 @@ describe('user routes', () => {
       expect(callIds[1]).toEqual(
         expect.objectContaining({ attributes: expect.objectContaining({ value: id2 }) }),
       );
+      expect(callTenantId).toEqual(tenantId);
       expect(callPrincipal).toEqual(
         expect.objectContaining({
           authenticated: true,
@@ -3651,6 +3657,8 @@ describe('user routes', () => {
       invitationService.deleteInvitations.mockResolvedValue(undefined as any);
 
       const token = generateAuthToken(userPayload.userId);
+      const { tenantId } = userPayload;
+
       const res = await fastify.inject({
         method: 'DELETE',
         url: '/invitations',
@@ -3664,7 +3672,8 @@ describe('user routes', () => {
 
       // Assert service call with UUID objects and principal
       expect(invitationService.deleteInvitations).toHaveBeenCalledTimes(1);
-      const [[callIds, callPrincipal]] = invitationService.deleteInvitations.mock.calls;
+      const [[callIds, callTenantId, callPrincipal]] =
+        invitationService.deleteInvitations.mock.calls;
       expect(Array.isArray(callIds)).toBe(true);
       expect(callIds).toHaveLength(2);
       expect(callIds[0]).toEqual(
@@ -3673,6 +3682,7 @@ describe('user routes', () => {
       expect(callIds[1]).toEqual(
         expect.objectContaining({ attributes: expect.objectContaining({ value: id2 }) }),
       );
+      expect(callTenantId).toEqual(tenantId);
       expect(callPrincipal).toEqual(
         expect.objectContaining({
           authenticated: true,

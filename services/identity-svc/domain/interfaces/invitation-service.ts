@@ -143,11 +143,12 @@ export interface IInvitationService {
   createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
-  revokeInvitations(invitationIds: UUID[], principal: Principal): Promise<void>;
-  deleteInvitations(invitationIds: UUID[], principal: Principal): Promise<void>;
+  revokeInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
+  deleteInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
   extendInvitationExpiration(
     newExpiresAt: Date,
     invitationIds: UUID[],
+    tenantId: UUID,
     principal: Principal,
   ): Promise<void>;
 }

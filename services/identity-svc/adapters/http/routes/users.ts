@@ -12,6 +12,8 @@ import {
   describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
+  tenantResolutionMiddleware,
+  tenantHeaderSchema,
 } from '@intterra/http';
 import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
@@ -718,11 +720,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/guests',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Create guest user invitations',
         description:
           'Create invitation links for multiple guest users by providing their email addresses. Each invitation link allows the recipient to register as a guest user within the tenant.',
+        headers: tenantHeaderSchema,
         body: createGuestInvitationSchema,
         response: {
           201: guestInvitationResponseSchema,
@@ -735,15 +739,16 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const payload = req.body;
-      const userPayload = getAuthenticatedUser(req);
+      const { userId } = req.principal;
+      const { resolvedTenantId } = req;
 
       const guestInvitationPayload = {
-        tenantId: userPayload.tenantId.attributes.value,
+        tenantId: resolvedTenantId.attributes.value,
         emails: payload.emails,
         linkExpiresAt: payload.linkExpiresAt,
         accountExpiresAt: payload.accountExpiresAt,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
         ...(payload.purpose !== undefined &&
           payload.purpose !== null && { purpose: payload.purpose }),
         ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
@@ -920,11 +925,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/extend',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Extend the expiration of a user invitation link',
         description:
           'Extend the expiration date of an existing user invitation link. This allows the invitation to remain valid for a longer period, enabling users to join the tenant using the updated link.',
+        headers: tenantHeaderSchema,
         body: Type.Object({
           newExpiresAt: Type.String({ format: 'date' }),
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
@@ -957,12 +964,14 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { newExpiresAt, invitationIds } = req.body;
       const { principal } = req;
+      const { resolvedTenantId } = req;
       const convertedInvitationIds = invitationIds.map(id => new UUID(id));
 
       // If all the invitation ids are valid and belong to the tenant, extend their expiration
       await invitationService.extendInvitationExpiration(
         new Date(newExpiresAt),
         convertedInvitationIds,
+        resolvedTenantId,
         principal,
       );
 
@@ -1037,11 +1046,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/revoke',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Revoke user invitations by their IDs',
         description:
           'Revoke one or more user invitations using their unique IDs. Revoked invitations can no longer be used to join.',
+        headers: tenantHeaderSchema,
         body: Type.Object({
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
             minItems: 1,
@@ -1074,9 +1085,11 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { invitationIds } = req.body;
       const { principal } = req;
+      const { resolvedTenantId } = req;
 
       await invitationService.revokeInvitations(
         invitationIds.map(id => new UUID(id)),
+        resolvedTenantId,
         principal,
       );
 
@@ -1091,11 +1104,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Delete user invitations by their IDs',
         description:
           'Permanently delete one or more user invitations using their unique IDs. This action is irreversible.',
+        headers: tenantHeaderSchema,
         body: Type.Object({
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
             minItems: 1,
@@ -1128,9 +1143,11 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { invitationIds } = req.body;
       const { principal } = req;
+      const { resolvedTenantId } = req;
 
       await invitationService.deleteInvitations(
         invitationIds.map(id => new UUID(id)),
+        resolvedTenantId,
         principal,
       );
 

@@ -1223,10 +1223,13 @@ describe('InvitationService', () => {
   });
 
   describe('revokeInvitations', () => {
+    const userId = new UUID('123e4567-e89b-12d3-a456-426614174111');
+    const tenantId = new UUID('123e4567-e89b-12d3-a456-426614174222');
+
     const principal = {
       authenticated: true,
-      userId: new UUID('123e4567-e89b-12d3-a456-426614174111'),
-      tenantId: new UUID('123e4567-e89b-12d3-a456-426614174222'),
+      userId: userId,
+      tenantId: tenantId,
     } as any;
 
     it('revokes invitations after authz and id validation', async () => {
@@ -1239,19 +1242,20 @@ describe('InvitationService', () => {
         .mockResolvedValueOnce({ id: id2.attributes.value } as any);
       (mockInvitationRepo.revokeInvitations as any).mockResolvedValueOnce(undefined as any);
 
-      await invitationService.revokeInvitations([id1, id2], principal);
+      await invitationService.revokeInvitations([id1, id2], tenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'user:update', {
+      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'revoke', {
         kind: 'invitation',
-        tenant: principal.tenantId.attributes.value,
+        tenant: tenantId.attributes.value,
         service: expect.any(String),
-        uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/revoke/`,
+        uri: `tenant/${tenantId.attributes.value}/users/invitations`,
       });
       expect(mockInvitationRepo.getInvitationById).toHaveBeenCalledTimes(2);
       expect(mockInvitationRepo.getInvitationById).toHaveBeenNthCalledWith(1, id1);
       expect(mockInvitationRepo.getInvitationById).toHaveBeenNthCalledWith(2, id2);
       expect(mockInvitationRepo.revokeInvitations).toHaveBeenCalledWith(
         [id1, id2],
+        tenantId,
         principal.userId,
       );
     });
@@ -1265,9 +1269,9 @@ describe('InvitationService', () => {
         .mockResolvedValueOnce({ id: id1.attributes.value } as any)
         .mockResolvedValueOnce(null as any);
 
-      await expect(invitationService.revokeInvitations([id1, id2], principal)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        invitationService.revokeInvitations([id1, id2], tenantId, principal),
+      ).rejects.toThrow(NotFoundError);
 
       expect(mockInvitationRepo.revokeInvitations).not.toHaveBeenCalled();
     });
@@ -1276,7 +1280,7 @@ describe('InvitationService', () => {
       const id1 = new UUID('123e4567-e89b-12d3-a456-426614174333');
       authService.enforceOrThrow.mockRejectedValueOnce(new Error('forbidden'));
 
-      await expect(invitationService.revokeInvitations([id1], principal)).rejects.toThrow(
+      await expect(invitationService.revokeInvitations([id1], tenantId, principal)).rejects.toThrow(
         'forbidden',
       );
 
@@ -1286,10 +1290,13 @@ describe('InvitationService', () => {
   });
 
   describe('deleteInvitations', () => {
+    const userId = new UUID('123e4567-e89b-12d3-a456-426614174333');
+    const tenantId = new UUID('123e4567-e89b-12d3-a456-426614174444');
+
     const principal = {
       authenticated: true,
-      userId: new UUID('123e4567-e89b-12d3-a456-426614174333'),
-      tenantId: new UUID('123e4567-e89b-12d3-a456-426614174444'),
+      userId: userId,
+      tenantId: tenantId,
     } as any;
 
     it('deletes invitations after authz and id validation', async () => {
@@ -1302,14 +1309,14 @@ describe('InvitationService', () => {
         .mockResolvedValueOnce({ id: id2.attributes.value } as any);
       mockInvitationRepo.deleteInvitations.mockResolvedValue(undefined as any);
 
-      await invitationService.deleteInvitations([id1, id2], principal);
+      await invitationService.deleteInvitations([id1, id2], tenantId, principal);
 
       // authz check
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'user:delete', {
+      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'delete', {
         kind: 'invitation',
-        tenant: principal.tenantId.attributes.value,
+        tenant: tenantId.attributes.value,
         service: expect.any(String),
-        uri: `tenant/${principal.tenantId.attributes.value}/users/invitations/delete/`,
+        uri: `tenant/${tenantId.attributes.value}/users/invitations`,
       });
 
       // id validation
@@ -1318,7 +1325,7 @@ describe('InvitationService', () => {
       expect(mockInvitationRepo.getInvitationById).toHaveBeenCalledWith(id2);
 
       // deletion
-      expect(mockInvitationRepo.deleteInvitations).toHaveBeenCalledWith([id1, id2]);
+      expect(mockInvitationRepo.deleteInvitations).toHaveBeenCalledWith([id1, id2], tenantId);
     });
 
     it('throws NotFoundError when any invitation id does not exist', async () => {
@@ -1330,9 +1337,9 @@ describe('InvitationService', () => {
         .mockResolvedValueOnce({ id: id1.attributes.value } as any)
         .mockResolvedValueOnce(null as any);
 
-      await expect(invitationService.deleteInvitations([id1, id2], principal)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        invitationService.deleteInvitations([id1, id2], tenantId, principal),
+      ).rejects.toThrow(NotFoundError);
 
       expect(mockInvitationRepo.deleteInvitations).not.toHaveBeenCalled();
     });
@@ -1342,7 +1349,7 @@ describe('InvitationService', () => {
 
       authService.enforceOrThrow.mockRejectedValue(new Error('forbidden'));
 
-      await expect(invitationService.deleteInvitations([id1], principal)).rejects.toThrow(
+      await expect(invitationService.deleteInvitations([id1], tenantId, principal)).rejects.toThrow(
         'forbidden',
       );
 
