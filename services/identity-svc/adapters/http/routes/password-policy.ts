@@ -33,7 +33,7 @@ const createPasswordPolicyRequestDTO = Type.Object({
   }),
 
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
-  id: Type.Optional(Type.String({ format: 'uuid' })),
+  id: Type.String({ format: 'uuid' }),
 });
 
 const passwordPolicyDetails = createEntitySchema(createPasswordPolicyRequestDTO);
