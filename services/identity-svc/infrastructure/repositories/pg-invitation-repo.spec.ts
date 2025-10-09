@@ -1967,6 +1967,147 @@ describe('PgInvitationRepo', async () => {
     });
   });
 
+  describe('extendInvitationExpiration', () => {
+    it('updates expiresAt and updatedBy for multiple invitations', async () => {
+      const principalUserId = new UUID();
+      const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+      // Insert three invitations, we'll update first two
+      const invitationId1 = new UUID().attributes.value;
+      const invitationId2 = new UUID().attributes.value;
+      const invitationId3 = new UUID().attributes.value;
+
+      const originalExpiry1 = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const originalExpiry2 = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const originalExpiry3 = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      await db
+        .insertInto('identity.invitations')
+        .values([
+          {
+            id: invitationId1,
+            tenantId: tenantId.attributes.value,
+            purpose: 'One',
+            token: 'tok-1',
+            targetAudience: 'MY_AGENCY_USERS',
+            expiresAt: originalExpiry1,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            id: invitationId2,
+            tenantId: tenantId.attributes.value,
+            purpose: 'Two',
+            token: 'tok-2',
+            targetAudience: 'MY_AGENCY_USERS',
+            expiresAt: originalExpiry2,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            id: invitationId3,
+            tenantId: tenantId.attributes.value,
+            purpose: 'Three',
+            token: 'tok-3',
+            targetAudience: 'MY_AGENCY_USERS',
+            expiresAt: originalExpiry3,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+        ])
+        .execute();
+
+      await invitationRepo.extendInvitationExpiration(
+        newExpiry,
+        [new UUID(invitationId1), new UUID(invitationId2)],
+        { userId: principalUserId } as any,
+      );
+
+      const rows = await db
+        .selectFrom('identity.invitations')
+        .select(['id', 'expiresAt', 'updatedBy'])
+        .where('id', 'in', [invitationId1, invitationId2, invitationId3])
+        .execute();
+
+      const byId: Record<string, { expiresAt: Date; updatedBy: string } | undefined> = {} as any;
+      for (const r of rows) byId[r.id] = { expiresAt: r.expiresAt, updatedBy: r.updatedBy } as any;
+
+      expect(byId[invitationId1]!.expiresAt.getTime()).toBe(newExpiry.getTime());
+      expect(byId[invitationId2]!.expiresAt.getTime()).toBe(newExpiry.getTime());
+      expect(byId[invitationId3]!.expiresAt.getTime()).toBe(originalExpiry3.getTime());
+      expect(byId[invitationId1]!.updatedBy).toBe(principalUserId.attributes.value);
+      expect(byId[invitationId2]!.updatedBy).toBe(principalUserId.attributes.value);
+    });
+
+    it('throws when any invitation id does not exist and does not update others', async () => {
+      const principalUserId = new UUID();
+      const newExpiry = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+
+      const invitationId1 = new UUID().attributes.value;
+      const missingId = new UUID().attributes.value;
+      const originalExpiry1 = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id: invitationId1,
+          tenantId: tenantId.attributes.value,
+          purpose: 'One',
+          token: 'tok-a',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: originalExpiry1,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(
+        invitationRepo.extendInvitationExpiration(
+          newExpiry,
+          [new UUID(invitationId1), new UUID(missingId)],
+          { userId: principalUserId } as any,
+        ),
+      ).rejects.toThrow('One or more invitations not found or do not belong to the tenant');
+
+      const row = await db
+        .selectFrom('identity.invitations')
+        .select(['id', 'expiresAt', 'updatedBy'])
+        .where('id', '=', invitationId1)
+        .executeTakeFirst();
+
+      expect(row!.expiresAt.getTime()).toBe(originalExpiry1.getTime());
+      expect(row!.updatedBy).toBe(systemUserId.attributes.value);
+    });
+
+    it('throws when invitation is deleted (isDeleted=true)', async () => {
+      const principalUserId = new UUID();
+      const newExpiry = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+
+      const deletedInvitationId = new UUID().attributes.value;
+
+      await db
+        .insertInto('identity.invitations')
+        .values({
+          id: deletedInvitationId,
+          tenantId: tenantId.attributes.value,
+          purpose: 'Deleted',
+          token: 'tok-del',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          isDeleted: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(
+        invitationRepo.extendInvitationExpiration(newExpiry, [new UUID(deletedInvitationId)], {
+          userId: principalUserId,
+        } as any),
+      ).rejects.toThrow('One or more invitations not found or do not belong to the tenant');
+    });
+  });
+
   describe('extend guest invitation expiry', () => {
     async function seedGuestInvitation(
       overrides?: Partial<CreateGuestInvitationData>,

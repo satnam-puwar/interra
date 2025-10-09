@@ -2,6 +2,7 @@
 
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { InvitationTargetAudience } from './invitation-service';
+import type { Principal } from '@intterra/authz';
 
 export interface CreateInvitationData {
   tenantId: UUID;
@@ -189,4 +190,9 @@ export interface IInvitationRepository {
     tenantId: UUID,
   ): Promise<void>;
   deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void>;
+  extendInvitationExpiration(
+    expiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void>;
 }
