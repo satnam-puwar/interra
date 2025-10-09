@@ -2,6 +2,7 @@
 
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { InvitationTargetAudience, UserInvitationDetails } from './invitation-service';
+import type { Principal } from '@intterra/authz';
 
 export interface CreateInvitationData {
   tenantId: UUID;
@@ -176,6 +177,11 @@ export interface IInvitationRepository {
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
+  extendInvitationExpiration(
+    expiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void>;
   getInvitationWithUsages(id: UUID, tenantId: UUID): Promise<UserInvitationDetails | null>;
   revokeGuestInvitation(
     invitationIds: UUID[],

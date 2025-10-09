@@ -269,6 +269,34 @@ export class InvitationService implements IInvitationService {
     };
   }
 
+  // Extend expiration for multiple invitations for normal users
+  async extendInvitationExpiration(
+    newExpiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void> {
+    // Ensure expiration date is in the future
+    const newExpiryDate = new Date(newExpiresAt);
+    if (newExpiryDate.getTime() <= Date.now()) {
+      throw new BadValueError('New expiration date must be in the future');
+    }
+
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    // Ensure we’re only extending, never shortening, the expiration date
+    const hasShortening = invitations.some(
+      inv => (inv && inv.expiresAt.getTime() > newExpiryDate.getTime()) ?? false,
+    );
+    if (hasShortening) {
+      throw new BadValueError('New expiration date must not be earlier than current expiration');
+    }
+
+    await this.invitationRepo.extendInvitationExpiration(newExpiryDate, invitationIds, principal);
+  }
+
   async getInvitationById(id: UUID, principal: Principal): Promise<UserInvitationDetails | null> {
     await this.authz.enforceOrThrow(principal, 'invitation:users', {
       kind: 'invitation',
