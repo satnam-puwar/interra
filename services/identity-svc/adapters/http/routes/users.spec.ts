@@ -3474,7 +3474,6 @@ describe('user routes', () => {
 
       (invitationService.extendInvitationExpiration as any).mockResolvedValueOnce(undefined);
 
-      const { tenantId } = userPayload;
       const token = generateAuthToken(userPayload.userId);
       const body = {
         newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10), // date format
