@@ -131,6 +131,12 @@ importers:
       '@intterra/errors':
         specifier: workspace:*
         version: link:../errors
+      '@intterra/shared-domain':
+        specifier: workspace:*
+        version: link:../shared-domain
+      '@sinclair/typebox':
+        specifier: ^0.34.40
+        version: 0.34.41
       casbin:
         specifier: ^5.38.0
         version: 5.38.0

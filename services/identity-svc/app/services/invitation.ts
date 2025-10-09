@@ -15,10 +15,15 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  ConfigurationError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { Principal } from '@intterra/authz';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -258,5 +263,33 @@ export class InvitationService implements IInvitationService {
       },
       analytics: result.analytics,
     };
+  }
+
+  // Extend expiration for multiple invitations for normal users
+  async extendInvitationExpiration(
+    newExpiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void> {
+    // Ensure expiration date is in the future
+    const newExpiryDate = new Date(newExpiresAt);
+    if (newExpiryDate.getTime() <= Date.now()) {
+      throw new BadValueError('New expiration date must be in the future');
+    }
+
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    // Ensure we’re only extending, never shortening, the expiration date
+    const hasShortening = invitations.some(
+      inv => (inv && inv.expiresAt.getTime() > newExpiryDate.getTime()) ?? false,
+    );
+    if (hasShortening) {
+      throw new BadValueError('New expiration date must not be earlier than current expiration');
+    }
+
+    await this.invitationRepo.extendInvitationExpiration(newExpiryDate, invitationIds, principal);
   }
 }

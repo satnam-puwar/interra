@@ -13,15 +13,15 @@ export interface CreatePasswordPolicyPayload {
   requireSpecialChar: boolean;
   history: {
     enabled: boolean;
-    count?: number;
+    count?: number | null;
   };
   maxAge: {
     enabled: boolean;
-    days?: number;
+    days?: number | null;
   };
   minAge: {
     enabled: boolean;
-    days?: number;
+    days?: number | null;
   };
   requireChangeOnFirstLogin: boolean;
 }
