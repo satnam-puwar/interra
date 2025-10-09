@@ -49,8 +49,9 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
     '/',
     {
       schema: {
-        summary: 'Create a new password policy',
-        description: 'Creates a new password policy with the provided details.',
+        summary: 'Update password policy',
+        description:
+          'Updates an existing password policy. Note: A default policy is automatically created on first GET if none exists.',
         tags: ['Password Policy'],
         security: [{ bearerAuth: [] }],
         body: createPasswordPolicyRequestDTO,
