@@ -167,6 +167,107 @@ You can also use the "Serve Identity Service" or "Run Tests" launch profiles to 
 - **ESLint**: Linting and code quality.
 - **Vitest**: Test runner integration.
 
+---
+
+## 🔐 GitHub App Setup for Cross-Repository Access
+
+The workflows in this repository use a GitHub App for secure cross-repository access instead of personal access tokens (PATs). This approach is more secure, auditable, and doesn't depend on individual user accounts.
+
+### Why GitHub Apps?
+
+- **Security**: Fine-grained permissions and automatic token expiration
+- **Auditability**: Clear tracking of which repositories are accessed
+- **Reliability**: No dependence on individual user accounts or manual token rotation
+- **Scalability**: Single app can access multiple repositories with proper permissions
+
+### Setting Up the GitHub App
+
+#### 1. Create a GitHub App
+
+1. Go to your organization settings: `https://github.com/organizations/intterra-io/settings/apps`
+2. Click **"New GitHub App"**
+3. Fill in the required fields:
+   - **GitHub App name**: `horizon-platform-deployments` (or similar)
+   - **Description**: `Cross-repository deployment automation for Horizon Platform`
+   - **Homepage URL**: `https://github.com/intterra-io/horizon-platform`
+   - **Webhook**: Uncheck "Active" (not needed for this use case)
+
+#### 2. Configure Permissions
+
+Set the following **Repository permissions**:
+- **Contents**: `Read` (to download scripts from target repositories)
+- **Metadata**: `Read` (basic repository access)
+- **Pull requests**: `Write` (if the trigger scripts create PRs)
+
+#### 3. Repository Access
+
+Choose **"Selected repositories"** and add:
+- `intterra-io/horizon-k8s`
+- `intterra-io/public-k8s`
+
+#### 4. Install the App
+
+1. After creating the app, click **"Install App"** in the left sidebar
+2. Select your organization (`intterra-io`)
+3. Choose **"Selected repositories"** and select:
+   - `horizon-k8s`
+   - `public-k8s`
+4. Click **"Install"**
+
+#### 5. Generate and Store Secrets
+
+1. In your GitHub App settings, click **"Generate a private key"**
+2. Download the `.pem` file securely
+3. Note the **App ID** (visible in the app settings)
+
+#### 6. Configure Repository Variables and Secrets
+
+Add these to your `horizon-platform` repository:
+
+**Variables** (Go to: `https://github.com/intterra-io/horizon-platform/settings/variables/actions`)
+
+| Variable Name | Example Value | Description |
+|---------------|---------------|-------------|
+| `APP_ID` | `123456` | Your GitHub App ID (found in app settings) |
+| `AZURE_CLIENT_ID` | `12345678-1234-1234-1234-123456789012` | Azure Client ID for commercial cloud |
+| `AZURE_CLIENT_ID_PUBLIC` | `87654321-4321-4321-4321-210987654321` | Azure Client ID for public cloud |
+| `AZURE_TENANT_ID` | `11111111-2222-3333-4444-555555555555` | Azure Tenant ID for commercial cloud |
+| `AZURE_TENANT_ID_PUBLIC` | `66666666-7777-8888-9999-000000000000` | Azure Tenant ID for public cloud |
+| `AZURE_SUBSCRIPTION_ID` | `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` | Azure Subscription ID for commercial cloud |
+| `AZURE_SUBSCRIPTION_ID_PUBLIC` | `ffffffff-gggg-hhhh-iiii-jjjjjjjjjjjj` | Azure Subscription ID for public cloud |
+| `ACR_COMMERCIAL_SHORT_PATH` | `myregistry` | Commercial Azure Container Registry short name |
+| `ACR_COMMERCIAL_FULL_PATH` | `myregistry.azurecr.io` | Commercial Azure Container Registry full path |
+| `ACR_PUBLIC_SHORT_PATH` | `mypublicregistry` | Public Azure Container Registry short name |
+| `ACR_PUBLIC_FULL_PATH` | `mypublicregistry.azurecr.io` | Public Azure Container Registry full path |
+| `NODE_ENV_IDENTITY` | `production` | Node environment for the identity service |
+| `NODE_ENV_INCIDENT` | `production` | Node environment for the incident service |
+| `NODE_ENV_PUBLIC_USERS` | `production` | Node environment for public_users service |
+
+**Secrets** (Go to: `https://github.com/intterra-io/horizon-platform/settings/secrets/actions`)
+
+| Secret Name | Value | Description |
+|-------------|-------|-------------|
+| `APP_PRIVATE_KEY` | `-----BEGIN RSA PRIVATE KEY-----\n...` | Contents of the downloaded `.pem` file |
+| `AZURE_CLIENT_SECRET` | `your-commercial-secret` | Azure Client Secret for commercial cloud |
+| `AZURE_CLIENT_SECRET_PUBLIC` | `your-public-secret` | Azure Client Secret for public cloud |
+
+### Security Best Practices
+
+- **Private Key Storage**: Store the private key securely and never commit it to version control
+- **Minimal Permissions**: Only grant the minimum required permissions
+- **Regular Rotation**: Consider regenerating private keys periodically
+- **Access Review**: Regularly review which repositories the app has access to
+
+### Troubleshooting
+
+If you encounter authentication issues:
+
+1. **Verify App Installation**: Ensure the app is installed on the target repositories
+2. **Check Permissions**: Verify the app has the required permissions (Contents: Read minimum)
+3. **Validate Configuration**: Ensure `APP_ID` (variable) and `APP_PRIVATE_KEY` (secret) are correctly set
+4. **Repository Names**: Confirm repository names in workflow files match actual repository names
+5. **Azure Configuration**: Verify all Azure-related variables and secrets are properly configured for both commercial and public clouds
+
 ## 🔒 Pull Request Approval Workflow
 
 This repository enforces a **two-stage PR approval process** using a custom GitHub Actions workflow.
@@ -238,3 +339,69 @@ This workflow guarantees:
 - Merges are only possible once **both approvals are present**.  
 
 This ensures code quality and compliance with our **two-layer review policy** across partner and internal teams.
+
+---
+
+## 🚀 CI/CD Workflows
+
+This repository uses GitHub Actions for automated building, testing, and deployment. The workflows are designed for security, maintainability, and reusability.
+
+### Main Workflows
+
+#### `build-and-deploy-services.yml`
+- **Purpose**: Automatically builds and deploys services when changes are detected
+- **Triggers**: Push to `dev` or `main` branches, manual dispatch
+- **Features**:
+  - Intelligent change detection (only builds affected services)
+  - Parallel builds for better performance
+  - Separate handling for commercial and public cloud environments
+  - Automatic deployment to appropriate environments based on branch
+
+#### `deploy-application.yml` 
+- **Purpose**: Manual deployment of pre-built applications to specific environments
+- **Triggers**: Manual dispatch only
+- **Features**:
+  - Deploy to dev, staging, or production environments
+  - Support for both commercial and public cloud deployments
+  - Input validation and environment-specific configuration
+
+#### `approval-gate.yml`
+- **Purpose**: Enforces two-stage PR approval process
+- **Triggers**: PR events (opened, synchronize, review submitted)
+- **Features**: Automated reviewer assignment and approval tracking
+
+### Custom Actions
+
+The workflows use reusable custom actions to eliminate code duplication:
+
+#### `.github/actions/build-and-push-service/`
+- **Purpose**: Builds and pushes Docker images for services
+- **Features**:
+  - Handles both main service and migration images
+  - Azure Container Registry integration
+  - Configurable build arguments and environments
+  - Artifact management for downstream jobs
+
+#### `.github/actions/update-k8s-manifests/`
+- **Purpose**: Updates Kubernetes manifests in target repositories
+- **Features**:
+  - Cross-repository access using GitHub App authentication
+  - Downloads and executes deployment trigger scripts
+  - Supports both commercial and public K8s repositories
+
+### Service Configuration
+
+Services are configured using JSON objects in the workflow files. Each service can specify:
+- `name`: Service name for image tagging
+- `key`: Directory name under `/services/`
+- `dockerfile`: Path to main Dockerfile
+- `migrations_dockerfile`: Path to migrations Dockerfile
+- `node_env_var`: Environment variable name for NODE_ENV value
+
+### Environment Variables
+
+The workflows use repository variables for configuration and secrets for sensitive data:
+- **Variables**: Non-sensitive configuration (Azure IDs, registry paths, NODE_ENV values)
+- **Secrets**: Sensitive credentials (private keys, client secrets)
+
+This separation provides better transparency and security while making configuration management easier.

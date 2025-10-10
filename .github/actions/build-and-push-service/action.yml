@@ -1,0 +1,155 @@
+name: 'Build and Push Service Images'
+description: 'Build and push Docker images for a service to Azure Container Registry'
+inputs:
+  service-config:
+    description: 'JSON configuration for the service (name, dockerfile, migrations_dockerfile, node_env_var)'
+    required: true
+  service-key:
+    description: 'Service key for artifact naming (e.g., identity-svc, public-users)'
+    required: true
+  git-sha:
+    description: 'Git SHA to use as image tag'
+    required: true
+  azure-client-id:
+    description: 'Azure Client ID for authentication'
+    required: true
+  azure-client-secret:
+    description: 'Azure Client Secret for authentication'
+    required: true
+  azure-tenant-id:
+    description: 'Azure Tenant ID for authentication'
+    required: true
+  azure-subscription-id:
+    description: 'Azure Subscription ID for authentication'
+    required: true
+  acr-short-path:
+    description: 'Short path for Azure Container Registry login'
+    required: true
+  acr-full-path:
+    description: 'Full path for Azure Container Registry'
+    required: true
+  node-env-value:
+    description: 'Node environment value for Docker build'
+    required: true
+  cloud-type:
+    description: 'Cloud type for artifact naming (commercial/public)'
+    required: true
+outputs:
+  images:
+    description: 'Comma-separated list of built image names (without tags)'
+    value: ${{ steps.build-images.outputs.images }}
+  artifact-name:
+    description: 'Name of the uploaded artifact'
+    value: ${{ steps.upload-artifact.outputs.artifact-name }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Azure Login
+      uses: azure/login@v1
+      with:
+        creds: |
+          {
+            "clientId": "${{ inputs.azure-client-id }}",
+            "clientSecret": "${{ inputs.azure-client-secret }}",
+            "tenantId": "${{ inputs.azure-tenant-id }}",
+            "subscriptionId": "${{ inputs.azure-subscription-id }}"
+          }
+
+    - name: ACR Login
+      shell: bash
+      run: az acr login --name ${{ inputs.acr-short-path }}
+
+    - name: Parse service configuration
+      id: parse-config
+      shell: bash
+      run: |
+        # Parse the JSON service configuration
+        SERVICE_NAME=$(echo '${{ inputs.service-config }}' | jq -r '.name')
+        DOCKERFILE=$(echo '${{ inputs.service-config }}' | jq -r '.dockerfile')
+        MIGRATIONS_DOCKERFILE=$(echo '${{ inputs.service-config }}' | jq -r '.migrations_dockerfile')
+        
+        echo "service-name=$SERVICE_NAME" >> $GITHUB_OUTPUT
+        echo "dockerfile=$DOCKERFILE" >> $GITHUB_OUTPUT
+        echo "migrations-dockerfile=$MIGRATIONS_DOCKERFILE" >> $GITHUB_OUTPUT
+        
+        echo "Parsed service config:"
+        echo "  Name: $SERVICE_NAME"
+        echo "  Dockerfile: $DOCKERFILE"
+        echo "  Migrations Dockerfile: $MIGRATIONS_DOCKERFILE"
+
+    - name: Build & Push Docker Images
+      id: build-images
+      shell: bash
+      run: |
+        SERVICE_PATH="./services/${{ inputs.service-key }}"
+        BUILT_IMAGES=()
+        
+        echo "Building images for ${{ steps.parse-config.outputs.service-name }}"
+        echo "Service path: $SERVICE_PATH"
+        echo "Git SHA: ${{ inputs.git-sha }}"
+        echo "Node ENV: ${{ inputs.node-env-value }}"
+
+        # Build main service image
+        MAIN_IMAGE="${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}:${{ inputs.git-sha }}"
+        echo "Building main image: $MAIN_IMAGE"
+
+        if [[ -f "${SERVICE_PATH}/${{ steps.parse-config.outputs.dockerfile }}" ]]; then
+          docker build \
+            -f "${SERVICE_PATH}/${{ steps.parse-config.outputs.dockerfile }}" \
+            --build-arg NODE_ENV="${{ inputs.node-env-value }}" \
+            -t "$MAIN_IMAGE" \
+            .
+          docker push "$MAIN_IMAGE"
+          BUILT_IMAGES+=("$MAIN_IMAGE")
+          echo "✅ Built and pushed main image"
+        else
+          echo "⚠️ Main Dockerfile not found at ${SERVICE_PATH}/${{ steps.parse-config.outputs.dockerfile }} - skipping"
+        fi
+
+        # Build migrations image
+        MIGRATIONS_IMAGE="${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}-migrations:${{ inputs.git-sha }}"
+        echo "Building migrations image: $MIGRATIONS_IMAGE"
+
+        if [[ -f "${SERVICE_PATH}/${{ steps.parse-config.outputs.migrations-dockerfile }}" ]]; then
+          docker build \
+            -f "${SERVICE_PATH}/${{ steps.parse-config.outputs.migrations-dockerfile }}" \
+            -t "$MIGRATIONS_IMAGE" \
+            "$SERVICE_PATH/"
+          docker push "$MIGRATIONS_IMAGE"
+          BUILT_IMAGES+=("$MIGRATIONS_IMAGE")
+          echo "✅ Built and pushed migrations image"
+        else
+          echo "⚠️ Migrations Dockerfile not found at ${SERVICE_PATH}/${{ steps.parse-config.outputs.migrations-dockerfile }} - skipping"
+        fi
+
+        # Extract image names without tags for output
+        IMAGE_NAMES=()
+        for img in "${BUILT_IMAGES[@]}"; do
+          IMAGE_NAMES+=("${img%:*}")
+        done
+        
+        IFS=','
+        IMAGES_CSV="${IMAGE_NAMES[*]}"
+        echo "images=$IMAGES_CSV" >> $GITHUB_OUTPUT
+        
+        echo "Built ${{ inputs.cloud-type }} images: $IMAGES_CSV"
+        echo "Full image tags: ${BUILT_IMAGES[*]}"
+
+    - name: Save built images to file
+      shell: bash
+      run: |
+        mkdir -p /tmp
+        echo "${{ steps.build-images.outputs.images }}" > /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+
+    - name: Upload images artifact
+      id: upload-artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.cloud-type }}-images-${{ inputs.service-key }}
+        path: /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+        retention-days: 1
+
+    - name: Set artifact name output
+      shell: bash
+      run: |
+        echo "artifact-name=${{ inputs.cloud-type }}-images-${{ inputs.service-key }}" >> $GITHUB_OUTPUT
