@@ -12,6 +12,7 @@ import type {
   IPasswordPolicyService,
   ITermsAndConditionsService,
   INotificationService,
+  IUser2FaService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
@@ -69,6 +70,8 @@ import { PermissionService } from '@app/services/permission';
 import { NotificationService } from '@app/services/notifications';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
+import { User2FaService } from '@app/services/user-2fa.service';
+import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -90,6 +93,7 @@ export interface IdentityServiceDIContainer {
   invitationService: IInvitationService;
   notificationService: INotificationService;
   staffTenantRepo: PgStaffTenantRepo;
+  user2FaService: IUser2FaService;
 }
 
 // Create and configure the DI container
@@ -139,6 +143,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const invitationRepo = new PgInvitationRepo(db);
   const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
+  const user2FaRepo = new PgUser2FaRepo(db);
 
   // Create services
 
@@ -196,6 +201,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
+  const user2FaService = new User2FaService(authorizationService, user2FaRepo);
 
   // Get nodemailer configuration from environment
   const nodemailerService = process.env.NODEMAILER_SERVICE;
@@ -226,6 +232,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     roleRepo,
     groupRepo,
     invitationNotifier,
+    authorizationService,
   );
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -248,5 +255,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     invitationService,
     notificationService,
     staffTenantRepo,
+    user2FaService,
   };
 }

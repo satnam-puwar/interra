@@ -6,6 +6,8 @@
   "dependencies": {
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
+    "@intterra/shared-domain": "workspace:*",
+    "@sinclair/typebox": "^0.34.40",
     "casbin": "^5.38.0",
     "fastify-plugin": "^5.0.1",
     "jsonwebtoken": "^9.0.2",

@@ -235,6 +235,7 @@ function buildFastifyWithUserService(
     userMfaService: mockUserMfa,
     notificationService: mockNotificationService,
     staffTenantRepo: {} as any,
+    user2FaService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);
@@ -276,6 +277,9 @@ describe('user routes', () => {
       createGuestInvitations: vi.fn(),
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
+      extendInvitationExpiration: vi.fn(),
+      revokeInvitations: vi.fn(),
+      deleteInvitations: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -3458,6 +3462,288 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
+    });
+  });
+  describe('POST /invitations/extend', () => {
+    it('extends invitation expiration successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      // ensure instance uses provided payload
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      (invitationService.extendInvitationExpiration as any).mockResolvedValueOnce(undefined);
+
+      const token = generateAuthToken(userPayload.userId);
+      const body = {
+        newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10), // date format
+        invitationIds: [new UUID().attributes.value, new UUID().attributes.value],
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: body,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.body);
+      expect(json).toEqual({ message: 'Invitation expiration extended successfully' });
+      expect(invitationService.extendInvitationExpiration).toHaveBeenCalledWith(
+        expect.any(Date),
+        expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
+        expect.objectContaining({ tenantId: userPayload.tenantId }),
+      );
+    });
+
+    it('validates date format for newExpiresAt', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: { newExpiresAt: 'invalid-date', invitationIds: [new UUID().attributes.value] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.extendInvitationExpiration).not.toHaveBeenCalled();
+    });
+
+    it('validates UUIDs in invitationIds', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: { newExpiresAt: new Date().toISOString().slice(0, 10), invitationIds: ['bad'] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.extendInvitationExpiration).not.toHaveBeenCalled();
+    });
+
+    it('propagates service errors', async () => {
+      (invitationService.extendInvitationExpiration as any).mockRejectedValueOnce(
+        new Error('Service failure'),
+      );
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/extend',
+        payload: {
+          newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+          invitationIds: [new UUID().attributes.value],
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(500);
+    });
+  });
+
+  describe('POST /invitations/revoke', () => {
+    it('should revoke invitations successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const id1 = new UUID().attributes.value;
+      const id2 = new UUID().attributes.value;
+
+      // Success path
+      invitationService.revokeInvitations.mockResolvedValue(undefined as any);
+
+      const token = generateAuthToken(userPayload.userId);
+      const { tenantId } = userPayload;
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/revoke',
+        payload: { invitationIds: [id1, id2] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Invitations revoked successfully' });
+
+      // Assert service call with UUID objects and principal
+      expect(invitationService.revokeInvitations).toHaveBeenCalledTimes(1);
+      const [[callIds, callTenantId, callPrincipal]] =
+        invitationService.revokeInvitations.mock.calls;
+      expect(Array.isArray(callIds)).toBe(true);
+      expect(callIds).toHaveLength(2);
+      expect(callIds[0]).toEqual(
+        expect.objectContaining({ attributes: expect.objectContaining({ value: id1 }) }),
+      );
+      expect(callIds[1]).toEqual(
+        expect.objectContaining({ attributes: expect.objectContaining({ value: id2 }) }),
+      );
+      expect(callTenantId).toEqual(tenantId);
+      expect(callPrincipal).toEqual(
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('should validate UUID format for invitationIds', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/revoke',
+        payload: { invitationIds: ['invalid-uuid'] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.revokeInvitations).not.toHaveBeenCalled();
+    });
+
+    it('should require at least one invitation id', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/revoke',
+        payload: { invitationIds: [] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.revokeInvitations).not.toHaveBeenCalled();
+    });
+
+    it('should validate required field invitationIds', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/revoke',
+        payload: {},
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.revokeInvitations).not.toHaveBeenCalled();
+    });
+
+    it('should handle service errors', async () => {
+      invitationService.revokeInvitations.mockRejectedValue(new Error('Service error'));
+
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/revoke',
+        payload: { invitationIds: [new UUID().attributes.value] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(500);
+      expect(invitationService.revokeInvitations).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('DELETE /invitations', () => {
+    it('should delete invitations successfully', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      const id1 = new UUID().attributes.value;
+      const id2 = new UUID().attributes.value;
+
+      // Success path
+      invitationService.deleteInvitations.mockResolvedValue(undefined as any);
+
+      const token = generateAuthToken(userPayload.userId);
+      const { tenantId } = userPayload;
+
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations',
+        payload: { invitationIds: [id1, id2] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Invitations deleted successfully' });
+
+      // Assert service call with UUID objects and principal
+      expect(invitationService.deleteInvitations).toHaveBeenCalledTimes(1);
+      const [[callIds, callTenantId, callPrincipal]] =
+        invitationService.deleteInvitations.mock.calls;
+      expect(Array.isArray(callIds)).toBe(true);
+      expect(callIds).toHaveLength(2);
+      expect(callIds[0]).toEqual(
+        expect.objectContaining({ attributes: expect.objectContaining({ value: id1 }) }),
+      );
+      expect(callIds[1]).toEqual(
+        expect.objectContaining({ attributes: expect.objectContaining({ value: id2 }) }),
+      );
+      expect(callTenantId).toEqual(tenantId);
+      expect(callPrincipal).toEqual(
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('should validate UUID format for invitationIds', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations',
+        payload: { invitationIds: ['invalid-uuid'] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.deleteInvitations).not.toHaveBeenCalled();
+    });
+
+    it('should require at least one invitation id', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations',
+        payload: { invitationIds: [] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.deleteInvitations).not.toHaveBeenCalled();
+    });
+
+    it('should validate required field invitationIds', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations',
+        payload: {},
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(invitationService.deleteInvitations).not.toHaveBeenCalled();
+    });
+
+    it('should handle service errors', async () => {
+      invitationService.deleteInvitations.mockRejectedValue(new Error('Service error'));
+
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations',
+        payload: { invitationIds: [new UUID().attributes.value] },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(500);
+      expect(invitationService.deleteInvitations).toHaveBeenCalledTimes(1);
     });
   });
 });
