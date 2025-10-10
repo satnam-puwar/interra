@@ -15,10 +15,16 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { ConfigurationError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  ConfigurationError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -28,6 +34,7 @@ export class InvitationService implements IInvitationService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
+    private readonly authz: IAuthorizationService,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -40,6 +47,11 @@ export class InvitationService implements IInvitationService {
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     const tenantId = new UUID(payload.tenantId);
+    // validate expiresAt. It should be a future date.
+    const expiresAt = new Date(payload.expiresAt);
+    if (isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
+      throw new BadValueError('Expiring date must be a valid future date');
+    }
 
     // Validate roles if provided
     if (payload.roleIds && payload.roleIds.length > 0) {
@@ -118,6 +130,16 @@ export class InvitationService implements IInvitationService {
       throw new UniqueConstraintViolationError(
         `Active invitations already exist for: ${duplicateEmails.join(', ')}`,
       );
+    }
+
+    const linkExpiry = new Date(payload.linkExpiresAt);
+    if (isNaN(linkExpiry.getTime()) || linkExpiry <= new Date()) {
+      throw new BadValueError('Link expiry date must be a valid future date');
+    }
+
+    const accountExpiry = new Date(payload.accountExpiresAt);
+    if (isNaN(accountExpiry.getTime()) || accountExpiry <= new Date()) {
+      throw new BadValueError('Account expiry date must be a valid future date');
     }
 
     const guestInvitations = [];
@@ -258,5 +280,71 @@ export class InvitationService implements IInvitationService {
       },
       analytics: result.analytics,
     };
+  }
+
+  // Extend expiration for multiple invitations for normal users
+  async extendInvitationExpiration(
+    newExpiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void> {
+    // Ensure expiration date is in the future
+    const newExpiryDate = new Date(newExpiresAt);
+    if (newExpiryDate.getTime() <= Date.now()) {
+      throw new BadValueError('New expiration date must be in the future');
+    }
+
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    // Ensure we’re only extending, never shortening, the expiration date
+    const hasShortening = invitations.some(
+      inv => (inv && inv.expiresAt.getTime() > newExpiryDate.getTime()) ?? false,
+    );
+    if (hasShortening) {
+      throw new BadValueError('New expiration date must not be earlier than current expiration');
+    }
+
+    await this.invitationRepo.extendInvitationExpiration(newExpiryDate, invitationIds, principal);
+  }
+
+  async revokeInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'invitation:revoke', {
+      kind: 'invitation',
+      tenant: tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+    });
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.revokeInvitations(invitationIds, tenantId, principal.userId);
+  }
+
+  async deleteInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'invitation:delete', {
+      kind: 'invitation',
+      tenant: tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+    });
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
   }
 }

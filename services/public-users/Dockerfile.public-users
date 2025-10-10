@@ -32,4 +32,4 @@ WORKDIR /app/services/public-users
 EXPOSE 3000
 
 # TODO: Build the public-users service, copy it into a clean node container, and run the output dist there
-CMD ["pnpm", "run", "serve:public-users"]
+CMD ["pnpm", "run", "start:public-users"]
