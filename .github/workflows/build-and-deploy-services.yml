@@ -15,16 +15,14 @@ name: Build and Deploy Services
 # - NODE_ENV_IDENTITY: Node environment for identity service (e.g., production, development).
 # - NODE_ENV_INCIDENT: Node environment for incident service (e.g., production, development).
 # - NODE_ENV_PUBLIC_USERS: Node environment for public users service (e.g., production, development).
-# - AZURE_CLIENT_ID: Client ID for Azure authentication (commercial).
-# - AZURE_TENANT_ID: Tenant ID for Azure authentication (commercial).
-# - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication (commercial).
+# - AZURE_CLIENT_ID_COMMERCIAL: Client ID for Azure authentication (commercial).
+# - AZURE_TENANT_ID_COMMERCIAL: Tenant ID for Azure authentication (commercial).
+# - AZURE_SUBSCRIPTION_ID_COMMERCIAL: Subscription ID for Azure authentication (commercial).
 # - AZURE_CLIENT_ID_PUBLIC: Client ID for Azure authentication (public).
 # - AZURE_TENANT_ID_PUBLIC: Tenant ID for Azure authentication (public).
 # - AZURE_SUBSCRIPTION_ID_PUBLIC: Subscription ID for Azure authentication (public).
 #
 # Required Secrets:
-# - AZURE_CLIENT_SECRET: Client secret for Azure authentication (commercial).
-# - AZURE_CLIENT_SECRET_PUBLIC: Client secret for Azure authentication (public).
 # - APP_PRIVATE_KEY: GitHub App private key for authentication.
 
 on:
@@ -32,10 +30,20 @@ on:
         branches:
             - dev
             - main
+        tags:
+          - 'v*'
         paths:
             - ".github/workflows/build-and-deploy-services.yml"
             - "services/**"
             - "lib/**"
+    pull_request:
+        branches:
+          - dev
+          - main
+        paths:
+          - ".github/workflows/build-and-deploy-services.yml"
+          - "services/**"
+          - "lib/**"
 
     workflow_dispatch:
         inputs:
@@ -278,6 +286,9 @@ jobs:
         if: needs.detect-changes.outputs.has-commercial-changes == 'true'
         needs: detect-changes
         runs-on: ubuntu-latest
+        permissions: 
+          contents: read
+          id-token: write # required for OIDC authentication with Azure
         strategy:
             matrix:
                 service: ${{ fromJson(needs.detect-changes.outputs.commercial-services) }}
@@ -300,11 +311,9 @@ jobs:
               with:
                 service-config: ${{ toJson(matrix.service) }}
                 service-key: ${{ matrix.service.key }}
-                git-sha: ${{ steps.vars.outputs.git_sha }}
-                azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
-                azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
-                azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
-                azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+                azure-client-id: ${{ vars.AZURE_CLIENT_ID_COMMERCIAL }}
+                azure-tenant-id: ${{ vars.AZURE_TENANT_ID_COMMERCIAL }}
+                azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_COMMERCIAL }}
                 acr-short-path: ${{ vars.ACR_COMMERCIAL_SHORT_PATH }}
                 acr-full-path: ${{ vars.ACR_COMMERCIAL_FULL_PATH }}
                 node-env-value: ${{ vars[matrix.service.node_env_var] }}
@@ -315,6 +324,9 @@ jobs:
         if: needs.detect-changes.outputs.has-public-changes == 'true'
         needs: detect-changes
         runs-on: ubuntu-latest
+        permissions: 
+          contents: read
+          id-token: write # required for OIDC authentication with Azure
         strategy:
             matrix:
                 service: ${{ fromJson(needs.detect-changes.outputs.public-services) }}
@@ -337,9 +349,7 @@ jobs:
               with:
                 service-config: ${{ toJson(matrix.service) }}
                 service-key: ${{ matrix.service.key }}
-                git-sha: ${{ steps.vars.outputs.git_sha }}
                 azure-client-id: ${{ vars.AZURE_CLIENT_ID_PUBLIC }}
-                azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET_PUBLIC }}
                 azure-tenant-id: ${{ vars.AZURE_TENANT_ID_PUBLIC }}
                 azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_PUBLIC }}
                 acr-short-path: ${{ vars.ACR_PUBLIC_SHORT_PATH }}
@@ -423,7 +433,10 @@ jobs:
 
     deploy-commercial-services:
         name: Deploy Commercial Services
-        if: needs.collect-commercial-images.outputs.all_images != '' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        if: |
+          needs.collect-commercial-images.result == 'success' && 
+          needs.collect-commercial-images.outputs.all_images != '' && 
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
         needs: [detect-changes, build-commercial-services, collect-commercial-images]
         runs-on: ubuntu-latest
         steps:
@@ -469,7 +482,10 @@ jobs:
 
     deploy-public-services:
         name: Deploy Public Services
-        if: needs.collect-public-images.outputs.all_images != '' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        if: |
+          needs.collect-public-images.result == 'success' && 
+          needs.collect-public-images.outputs.all_images != '' && 
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
         needs: [detect-changes, build-public-services, collect-public-images]
         runs-on: ubuntu-latest
         steps:

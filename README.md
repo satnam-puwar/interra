@@ -195,6 +195,7 @@ The workflows in this repository use a GitHub App for secure cross-repository ac
 #### 2. Configure Permissions
 
 Set the following **Repository permissions**:
+
 - **Contents**: `Read` (to download scripts from target repositories)
 - **Metadata**: `Read` (basic repository access)
 - **Pull requests**: `Write` (if the trigger scripts create PRs)
@@ -202,6 +203,7 @@ Set the following **Repository permissions**:
 #### 3. Repository Access
 
 Choose **"Selected repositories"** and add:
+
 - `intterra-io/horizon-k8s`
 - `intterra-io/public-k8s`
 
@@ -226,30 +228,28 @@ Add these to your `horizon-platform` repository:
 
 **Variables** (Go to: `https://github.com/intterra-io/horizon-platform/settings/variables/actions`)
 
-| Variable Name | Example Value | Description |
-|---------------|---------------|-------------|
-| `APP_ID` | `123456` | Your GitHub App ID (found in app settings) |
-| `AZURE_CLIENT_ID` | `12345678-1234-1234-1234-123456789012` | Azure Client ID for commercial cloud |
-| `AZURE_CLIENT_ID_PUBLIC` | `87654321-4321-4321-4321-210987654321` | Azure Client ID for public cloud |
-| `AZURE_TENANT_ID` | `11111111-2222-3333-4444-555555555555` | Azure Tenant ID for commercial cloud |
-| `AZURE_TENANT_ID_PUBLIC` | `66666666-7777-8888-9999-000000000000` | Azure Tenant ID for public cloud |
-| `AZURE_SUBSCRIPTION_ID` | `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` | Azure Subscription ID for commercial cloud |
-| `AZURE_SUBSCRIPTION_ID_PUBLIC` | `ffffffff-gggg-hhhh-iiii-jjjjjjjjjjjj` | Azure Subscription ID for public cloud |
-| `ACR_COMMERCIAL_SHORT_PATH` | `myregistry` | Commercial Azure Container Registry short name |
-| `ACR_COMMERCIAL_FULL_PATH` | `myregistry.azurecr.io` | Commercial Azure Container Registry full path |
-| `ACR_PUBLIC_SHORT_PATH` | `mypublicregistry` | Public Azure Container Registry short name |
-| `ACR_PUBLIC_FULL_PATH` | `mypublicregistry.azurecr.io` | Public Azure Container Registry full path |
-| `NODE_ENV_IDENTITY` | `production` | Node environment for the identity service |
-| `NODE_ENV_INCIDENT` | `production` | Node environment for the incident service |
-| `NODE_ENV_PUBLIC_USERS` | `production` | Node environment for public_users service |
+| Variable Name                      | Example Value                          | Description                                    |
+| ---------------------------------- | -------------------------------------- | ---------------------------------------------- |
+| `APP_ID`                           | `123456`                               | Your GitHub App ID (found in app settings)     |
+| `AZURE_CLIENT_ID_COMMERCIAL`       | `12345678-1234-1234-1234-123456789012` | Azure Client ID for commercial cloud           |
+| `AZURE_CLIENT_ID_PUBLIC`           | `87654321-4321-4321-4321-210987654321` | Azure Client ID for public cloud               |
+| `AZURE_TENANT_ID_COMMERCIAL`       | `11111111-2222-3333-4444-555555555555` | Azure Tenant ID for commercial cloud           |
+| `AZURE_TENANT_ID_PUBLIC`           | `66666666-7777-8888-9999-000000000000` | Azure Tenant ID for public cloud               |
+| `AZURE_SUBSCRIPTION_ID_COMMERCIAL` | `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` | Azure Subscription ID for commercial cloud     |
+| `AZURE_SUBSCRIPTION_ID_PUBLIC`     | `ffffffff-gggg-hhhh-iiii-jjjjjjjjjjjj` | Azure Subscription ID for public cloud         |
+| `ACR_COMMERCIAL_SHORT_PATH`        | `myregistry`                           | Commercial Azure Container Registry short name |
+| `ACR_COMMERCIAL_FULL_PATH`         | `myregistry.azurecr.io`                | Commercial Azure Container Registry full path  |
+| `ACR_PUBLIC_SHORT_PATH`            | `mypublicregistry`                     | Public Azure Container Registry short name     |
+| `ACR_PUBLIC_FULL_PATH`             | `mypublicregistry.azurecr.io`          | Public Azure Container Registry full path      |
+| `NODE_ENV_IDENTITY`                | `production`                           | Node environment for the identity service      |
+| `NODE_ENV_INCIDENT`                | `production`                           | Node environment for the incident service      |
+| `NODE_ENV_PUBLIC_USERS`            | `production`                           | Node environment for public_users service      |
 
 **Secrets** (Go to: `https://github.com/intterra-io/horizon-platform/settings/secrets/actions`)
 
-| Secret Name | Value | Description |
-|-------------|-------|-------------|
+| Secret Name       | Value                                  | Description                            |
+| ----------------- | -------------------------------------- | -------------------------------------- |
 | `APP_PRIVATE_KEY` | `-----BEGIN RSA PRIVATE KEY-----\n...` | Contents of the downloaded `.pem` file |
-| `AZURE_CLIENT_SECRET` | `your-commercial-secret` | Azure Client Secret for commercial cloud |
-| `AZURE_CLIENT_SECRET_PUBLIC` | `your-public-secret` | Azure Client Secret for public cloud |
 
 ### Security Best Practices
 
@@ -274,52 +274,60 @@ This repository enforces a **two-stage PR approval process** using a custom GitH
 
 ### How it works
 
-1. **Developer opens a PR**  
-   - The PR is automatically assigned to a **Partner Tech Lead (PTL)**.  
-   - PTLs are responsible for the **first layer of review**.  
+1. **Developer opens a PR**
 
-2. **PTL Review**  
-   - Once a PTL **approves**, the workflow automatically:  
-     - Requests review from the **Internal Lead (IL)** team.  
-     - Reassigns the PR to an Internal Lead for ownership.  
+   - The PR is automatically assigned to a **Partner Tech Lead (PTL)**.
+   - PTLs are responsible for the **first layer of review**.
 
-3. **Internal Lead Review**  
-   - The Internal Lead provides the **final approval**.  
+2. **PTL Review**
+
+   - Once a PTL **approves**, the workflow automatically:
+     - Requests review from the **Internal Lead (IL)** team.
+     - Reassigns the PR to an Internal Lead for ownership.
+
+3. **Internal Lead Review**
+
+   - The Internal Lead provides the **final approval**.
    - Only when **both a PTL and an IL have approved**, the workflow marks the PR as passing the `approval-gate` check.
 
-4. **Merge requirements**  
-   - Branch protection rules require the `approval-gate` check to be **successful** before merging.  
-   - This ensures **no PR merges without review and approval from both sides**.  
+4. **Merge requirements**
+   - Branch protection rules require the `approval-gate` check to be **successful** before merging.
+   - This ensures **no PR merges without review and approval from both sides**.
 
 ---
 
 ### 🛠 Setup Details
 
 #### Teams
+
 - Two GitHub teams are used:
   - Partner Tech Leads (`PARTNER_TEAM_SLUG`)
-  - Internal Leads (`INTERNAL_TEAM_SLUG`)  
+  - Internal Leads (`INTERNAL_TEAM_SLUG`)
 
 #### Variables
+
 The workflow is parameterized with repository variables so it can be reused across projects.  
 Go to: **Settings → Secrets and variables → Variables → Add new variable**  
 Set the following:
 
-| Variable Name            | Example Value                 | Purpose |
-|---------------------------|------------------------------|---------|
-| `PARTNER_USERS_CSV`      | `lalittecharch`               | CSV list of members of the Partner Tech Lead team (no @ sign) |
-| `INTERNAL_USERS_CSV`     | `jspradlin-intterra,tomeldar` | CSV list of members of the Internal Lead team (no @ sign) |
-| `PARTNER_TEAM_SLUG`      | `capital-numbers-tl-backend`  | Slug of the Partner Tech Lead team |
-| `INTERNAL_TEAM_SLUG`     | `intterra-tech-leads`         | Slug of the Internal Lead team |
-| `PTL_ASSIGNEE_FALLBACK`  | `lalittecharch`               | Default PTL if no individual reviewer can be inferred |
-| `IL_ASSIGNEE_FALLBACK`   | `jspradlin-intterra`          | Default IL if no individual reviewer can be inferred |
+| Variable Name           | Example Value                 | Purpose                                                       |
+| ----------------------- | ----------------------------- | ------------------------------------------------------------- |
+| `PARTNER_USERS_CSV`     | `lalittecharch`               | CSV list of members of the Partner Tech Lead team (no @ sign) |
+| `INTERNAL_USERS_CSV`    | `jspradlin-intterra,tomeldar` | CSV list of members of the Internal Lead team (no @ sign)     |
+| `PARTNER_TEAM_SLUG`     | `capital-numbers-tl-backend`  | Slug of the Partner Tech Lead team                            |
+| `INTERNAL_TEAM_SLUG`    | `intterra-tech-leads`         | Slug of the Internal Lead team                                |
+| `PTL_ASSIGNEE_FALLBACK` | `lalittecharch`               | Default PTL if no individual reviewer can be inferred         |
+| `IL_ASSIGNEE_FALLBACK`  | `jspradlin-intterra`          | Default IL if no individual reviewer can be inferred          |
 
 #### Branch Protection
-- Require status check: `approval-gate`  
-- Optional: reduce “required reviewers” to 0 in GitHub’s native rule (since approvals are enforced by the workflow).  
+
+- Require status check: `approval-gate`
+- Optional: reduce “required reviewers” to 0 in GitHub’s native rule (since approvals are enforced by the workflow).
 
 #### CODEOWNERS
-Use CODEOWNERS to auto-request Partner Tech Leads on all PRs:  
+
+Use CODEOWNERS to auto-request Partner Tech Leads on all PRs:
+
 ```txt
 # .github/CODEOWNERS
 # Everything defaults to partner-techleads
@@ -334,9 +342,10 @@ services/commercial/press-releases  @intterra-io/intterra-tech-leads
 ### ✅ Summary
 
 This workflow guarantees:
-- Every PR is first reviewed by a **Partner Tech Lead**.  
-- Every PR then goes through a **final review by an Internal Lead**.  
-- Merges are only possible once **both approvals are present**.  
+
+- Every PR is first reviewed by a **Partner Tech Lead**.
+- Every PR then goes through a **final review by an Internal Lead**.
+- Merges are only possible once **both approvals are present**.
 
 This ensures code quality and compliance with our **two-layer review policy** across partner and internal teams.
 
@@ -349,6 +358,7 @@ This repository uses GitHub Actions for automated building, testing, and deploym
 ### Main Workflows
 
 #### `build-and-deploy-services.yml`
+
 - **Purpose**: Automatically builds and deploys services when changes are detected
 - **Triggers**: Push to `dev` or `main` branches, manual dispatch
 - **Features**:
@@ -357,7 +367,8 @@ This repository uses GitHub Actions for automated building, testing, and deploym
   - Separate handling for commercial and public cloud environments
   - Automatic deployment to appropriate environments based on branch
 
-#### `deploy-application.yml` 
+#### `deploy-application.yml`
+
 - **Purpose**: Manual deployment of pre-built applications to specific environments
 - **Triggers**: Manual dispatch only
 - **Features**:
@@ -366,6 +377,7 @@ This repository uses GitHub Actions for automated building, testing, and deploym
   - Input validation and environment-specific configuration
 
 #### `approval-gate.yml`
+
 - **Purpose**: Enforces two-stage PR approval process
 - **Triggers**: PR events (opened, synchronize, review submitted)
 - **Features**: Automated reviewer assignment and approval tracking
@@ -375,6 +387,7 @@ This repository uses GitHub Actions for automated building, testing, and deploym
 The workflows use reusable custom actions to eliminate code duplication:
 
 #### `.github/actions/build-and-push-service/`
+
 - **Purpose**: Builds and pushes Docker images for services
 - **Features**:
   - Handles both main service and migration images
@@ -383,6 +396,7 @@ The workflows use reusable custom actions to eliminate code duplication:
   - Artifact management for downstream jobs
 
 #### `.github/actions/update-k8s-manifests/`
+
 - **Purpose**: Updates Kubernetes manifests in target repositories
 - **Features**:
   - Cross-repository access using GitHub App authentication
@@ -392,6 +406,7 @@ The workflows use reusable custom actions to eliminate code duplication:
 ### Service Configuration
 
 Services are configured using JSON objects in the workflow files. Each service can specify:
+
 - `name`: Service name for image tagging
 - `key`: Directory name under `/services/`
 - `dockerfile`: Path to main Dockerfile
@@ -401,7 +416,183 @@ Services are configured using JSON objects in the workflow files. Each service c
 ### Environment Variables
 
 The workflows use repository variables for configuration and secrets for sensitive data:
+
 - **Variables**: Non-sensitive configuration (Azure IDs, registry paths, NODE_ENV values)
 - **Secrets**: Sensitive credentials (private keys, client secrets)
 
 This separation provides better transparency and security while making configuration management easier.
+
+---
+
+## 🐳 Automated Container Image Building
+
+### GitHub Actions Workflow
+
+The project uses GitHub Actions for automated multi-cloud CI/CD with the following features:
+
+- **Multi-cloud deployment**: Separate commercial and public cloud environments
+- **Smart service detection**: Only builds services with detected changes
+- **Intelligent tagging strategy**:
+  - `latest` for main branch deployments
+  - `{branch-name}` for feature branches (e.g., `dev`, `feature-xyz`)
+  - `pr-{number}` for pull requests (e.g., `pr-9`)
+  - `v{version}`, `{major}.{minor}`, `{major}` for semantic version tags
+  - `sha-{commit}` for commit traceability (e.g., `sha-bedea50`)
+- **Build optimization**: Docker layer caching via GitHub Actions cache
+- **Security**: Azure federated identity (no stored credentials)
+- **Dual image builds**: Main service and migration containers per service
+
+### Workflow Triggers
+
+```yaml
+on:
+  push:
+    branches: [dev, main]
+    tags: ['v*']
+    paths: ['.github/workflows/build-and-deploy-services.yml', 'services/**', 'lib/**']
+  pull_request:
+    branches: [dev, main]
+    paths: ['.github/workflows/build-and-deploy-services.yml', 'services/**', 'lib/**']
+  workflow_dispatch:
+    # Manual execution with cloud and service selection
+```
+
+### Multi-Cloud Architecture
+
+The workflow supports two distinct cloud environments:
+
+#### Commercial Cloud
+
+- **Registry**: `{ACR_COMMERCIAL_FULL_PATH}` (configured via variables)
+- **Services**:
+  - `identity-service` - User authentication and authorization
+  - `incident-service` - Incident management and tracking
+- **Deployment targets**: `horizon-k8s` repository
+- **Images built**:
+  - `{registry}/identity-service:{tag}`
+  - `{registry}/identity-service-migrations:{tag}`
+  - `{registry}/incident-service:{tag}`
+  - `{registry}/incident-service-migrations:{tag}`
+
+#### Public Cloud
+
+- **Registry**: `{ACR_PUBLIC_FULL_PATH}` (configured via variables)
+- **Services**:
+  - `public-users-service` - Public user management
+- **Deployment targets**: `public-k8s` repository
+- **Images built**:
+  - `{registry}/public-users-service:{tag}`
+  - `{registry}/public-users-service-migrations:{tag}`
+
+### Automated Deployment Strategy
+
+| Branch | Environment | Commercial Cloud    | Public Cloud        |
+| ------ | ----------- | ------------------- | ------------------- |
+| `dev`  | Development | Auto-deploy to dev  | Auto-deploy to dev  |
+| `main` | QA/Staging  | Auto-deploy to qa   | Auto-deploy to qa   |
+| `main` | Production  | Manual trigger only | Manual trigger only |
+
+### Change Detection Logic
+
+The workflow intelligently determines which services to build:
+
+1. **Global changes** (rebuild all services):
+
+   - Workflow file modifications
+   - Library changes (`lib/**`)
+   - Root configuration files (`package.json`, `tsconfig.json`, etc.)
+
+2. **Service-specific changes** (rebuild only affected services):
+
+   - Changes in `services/{service-name}/`
+
+3. **Manual override** (workflow_dispatch):
+   - Select specific cloud environment
+   - Choose individual services to build
+   - Force build all services regardless of changes
+
+### Creating Releases with Semantic Versioning
+
+To trigger production builds with semantic version tags:
+
+```bash
+# 1. Prepare your release (ensure you're on main branch)
+git checkout main
+git pull origin main
+
+# 2. Create and push a semantic version tag
+git tag -a v1.2.0 -m "Release v1.2.0 - Enhanced incident management"
+git push origin v1.2.0
+
+# 3. GitHub Actions automatically creates these container images:
+#    Commercial Cloud:
+#    - {registry}/identity-service:v1.2.0
+#    - {registry}/identity-service:1.2
+#    - {registry}/identity-service:1
+#    - {registry}/incident-service:v1.2.0
+#    - {registry}/incident-service:1.2
+#    - {registry}/incident-service:1
+#
+#    Public Cloud:
+#    - {registry}/public-users-service:v1.2.0
+#    - {registry}/public-users-service:1.2
+#    - {registry}/public-users-service:1
+```
+
+**Alternative: Create releases via GitHub UI**
+
+1. Go to repository → **Releases** → **Create a new release**
+2. Enter tag version: `v1.2.0`
+3. Fill in release title and description
+4. Click **Publish release**
+
+**Semantic Versioning Guidelines:**
+
+- **Major** (`v2.0.0`): Breaking changes, incompatible API changes
+- **Minor** (`v1.1.0`): New features, backward compatible functionality
+- **Patch** (`v1.0.1`): Bug fixes, backward compatible patches
+- **Pre-release** (`v1.0.0-beta.1`, `v1.0.0-rc.1`): Testing versions
+
+### Manual Deployment Options
+
+#### Build Specific Services
+
+```bash
+# Trigger via GitHub UI - Actions → Build and Deploy Services → Run workflow
+# Select:
+# - Cloud: commercial, public, or both
+# - Services: identity-svc,incident-svc (or leave blank for all)
+# - Environment: dev, qa, production, or none
+```
+
+#### Deploy Pre-Built Images
+
+Use the `deploy-application.yml` workflow for deploying existing images:
+
+```bash
+# GitHub UI - Actions → Trigger Application Deployment Pull Request → Run workflow
+# - Cloud: commercial or public
+# - Application: identity-service, incident-service, or public-users
+# - Environment: dev, qa, or production
+# - Tag: specific image tag to deploy
+```
+
+### Local Development
+
+```bash
+# Build a service locally (example: identity service)
+docker build -f services/identity-svc/Dockerfile.identity -t identity-service:local .
+
+# Build migrations image
+docker build -f services/identity-svc/Dockerfile.identity-migrations -t identity-service-migrations:local services/identity-svc/
+
+# Run with Docker Compose
+docker compose --profile identity up -d
+```
+
+### Monitoring Builds
+
+- **GitHub Actions**: Monitor workflow runs in the Actions tab
+- **Artifacts**: Build outputs are saved as artifacts for debugging
+- **Logs**: Comprehensive logging shows which services were built and why
+- **Deployment tracking**: Cross-repository deployment status via GitHub Apps

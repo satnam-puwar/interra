@@ -7,8 +7,8 @@ name: Trigger Application Deployment Pull Request
 # based on the selected cloud environment.
 #
 # Required Variables:
-# - ACR_NAME_IDENTITY: Azure Container Registry name for commercial services.
-# - ACR_NAME_PUBLIC: Azure Container Registry name for public services.
+# - ACR_COMMERCIAL_FULL_PATH: Azure Container Registry name for commercial services.
+# - ACR_PUBLIC_FULL_PATH: Azure Container Registry name for public services.
 # - APP_ID: GitHub App ID for cross-repository access.
 # 
 # Required Secrets:
@@ -72,7 +72,7 @@ jobs:
           case "$CLOUD" in
             "commercial")
               TARGET_REPO="horizon-k8s"
-              ACR_NAME="${{ vars.ACR_NAME_IDENTITY }}"
+              ACR_NAME="${{ vars.ACR_COMMERCIAL_FULL_PATH }}"
               case "$APP" in
                 "identity-service")
                   IS_VALID="true"
@@ -90,7 +90,7 @@ jobs:
               ;;
             "public")
               TARGET_REPO="public-k8s"
-              ACR_NAME="${{ vars.ACR_NAME_PUBLIC }}"
+              ACR_NAME="${{ vars.ACR_PUBLIC_FULL_PATH }}"
               case "$APP" in
                 "public-users")
                   IS_VALID="true"
