@@ -131,6 +131,8 @@ jobs:
                       PUBLIC_CHANGED=()
                       
                       for service in "${SPECIFIED_SERVICES[@]}"; do
+                        service=$(echo "$service" | xargs)  # Trim whitespace
+                        [[ -z "$service" ]] && continue  # Skip empty entries
                         if [[ -n "${COMMERCIAL_CONFIG[$service]:-}" ]]; then
                           COMMERCIAL_CHANGED+=("$service")
                           HAS_COMMERCIAL_CHANGES=true
