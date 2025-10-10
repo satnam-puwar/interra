@@ -40,7 +40,7 @@ outputs:
     value: ${{ steps.build-images.outputs.images }}
   artifact-name:
     description: 'Name of the uploaded artifact'
-    value: ${{ steps.upload-artifact.outputs.artifact-name }}
+    value: ${{ steps.set-artifact-name.outputs.artifact-name }}
 runs:
   using: 'composite'
   steps:
@@ -150,6 +150,7 @@ runs:
         retention-days: 1
 
     - name: Set artifact name output
+      id: set-artifact-name
       shell: bash
       run: |
         echo "artifact-name=${{ inputs.cloud-type }}-images-${{ inputs.service-key }}" >> $GITHUB_OUTPUT
