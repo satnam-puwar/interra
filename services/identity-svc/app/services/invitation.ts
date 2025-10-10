@@ -25,6 +25,10 @@ import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import type { CreateGuestUserDTO } from '@app/dtos';
+import type { IOauth2Repository, IUserRepository } from '@domain/interfaces';
+import type { Group, Role } from '@domain/entities';
+import { User } from '@domain/entities';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -35,6 +39,8 @@ export class InvitationService implements IInvitationService {
     private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
     private readonly authz: IAuthorizationService,
+    private readonly externalAuthRepository: IOauth2Repository,
+    private readonly userRepo: IUserRepository,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -359,6 +365,101 @@ export class InvitationService implements IInvitationService {
       );
     }
 
-    return linkDetails;
+    return {
+      token: linkDetails.token,
+      email: linkDetails.email,
+      agency: linkDetails.agency,
+    };
+  }
+
+  async acceptGuestInvitation(token: string, payload: CreateGuestUserDTO): Promise<void> {
+    const invitation = await this.invitationRepo.getGuestInvitationByToken(token);
+
+    if (invitation === null) {
+      throw new BadValueError(
+        'The invitation link you clicked is not valid or has been corrupted.',
+      );
+    }
+
+    if (invitation.email !== payload.email) {
+      throw new BadValueError('The email provided does not match the invitation email.');
+    }
+
+    const enrichedInvitation = await this.invitationRepo.getGuestInvitationById(
+      new UUID(invitation.id),
+    );
+
+    if (enrichedInvitation === null) {
+      throw new BadValueError(
+        'The invitation link you clicked is not valid or has been corrupted.',
+      );
+    }
+
+    const userByEmail = await this.userRepo.getByEmail(payload.email);
+    if (userByEmail) {
+      throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
+    }
+
+    const userByUserName = await this.userRepo.getByUsername(payload.username);
+    if (userByUserName) {
+      throw new UniqueConstraintViolationError(
+        `User with username ${payload.username} already exists`,
+      );
+    }
+
+    const roles: Role[] = [];
+    const rolePromises = enrichedInvitation.roles.map(async role =>
+      this.roleRepo.getRoleById(new UUID(enrichedInvitation.tenantId), new UUID(role.id)),
+    );
+    const roleResults = await Promise.all(rolePromises);
+    roleResults.forEach(role => {
+      if (role) {
+        roles.push(role.role);
+      }
+    });
+
+    const groups: Group[] = [];
+    const groupPromises = enrichedInvitation.groups.map(async group =>
+      this.groupRepo.getById(new UUID(group.id)),
+    );
+    const groupResults = await Promise.all(groupPromises);
+    groupResults.forEach(group => {
+      if (group) {
+        groups.push(group);
+      }
+    });
+
+    // Create external auth user
+    const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
+      email: payload.email,
+      password: payload.password,
+      firstName: payload.firstName,
+      lastName: payload.lastName,
+    });
+
+    const user = User.create(
+      {
+        authId: new UUID(externalauthUser.authId),
+        tenantId: new UUID(enrichedInvitation?.tenantId),
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        email: payload.email,
+        username: payload.username,
+        ...(payload.phoneNumber != null && {
+          phoneNumber: payload.phoneNumber,
+        }),
+        middleName: null,
+        isActive: true,
+      },
+      roles,
+      new UUID(enrichedInvitation.createdBy),
+      new UUID(enrichedInvitation.createdBy),
+    );
+
+    if (groups.length > 0) {
+      user.setGroups(groups);
+    }
+
+    await this.userRepo.save(user);
   }
 }

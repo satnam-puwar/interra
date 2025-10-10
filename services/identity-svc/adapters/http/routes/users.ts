@@ -24,6 +24,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserInvitationRepoQuery } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import type { CreateGuestUserDTO } from '@app/dtos';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -1151,7 +1152,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // Create a unauthenticated route to get the basic details of the guest invitation by token
+  // A public route to get the basic details of the guest invitation by token
   fastify.get<{
     Params: { token: string };
     Reply: { token: string; email: string; agency: string };
@@ -1188,6 +1189,57 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       return reply.status(200).send(invitation);
+    },
+  );
+
+  // Create a route to create a guest user account using a valid invitation token
+  fastify.post<{
+    Params: { token: string };
+    Body: CreateGuestUserDTO;
+    Reply: { message: string };
+  }>(
+    '/invitations/guests/:token/accept',
+    {
+      config: { auth: { allowAnonymous: true } },
+      schema: {
+        tags: ['Users'],
+        summary: 'Accept a guest invitation and create a guest user account',
+        description:
+          'Accept a guest invitation using its unique token and create a guest user account. This endpoint is unauthenticated and can be accessed without user credentials.',
+        params: Type.Object({
+          token: Type.String(),
+        }),
+        body: Type.Object({
+          firstName: Type.String({ minLength: 1 }),
+          lastName: Type.String({ minLength: 1 }),
+          password: Type.String({ minLength: 8 }),
+          confirmPassword: Type.String({ minLength: 8 }),
+          email: Type.String({ format: 'email', minLength: 1 }),
+          username: Type.String({ minLength: 1 }),
+          phoneNumber: Type.Optional(Type.String({ minLength: 1 })),
+          title: Type.Optional(Type.String({ minLength: 1 })),
+        }),
+        response: {
+          201: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { token } = req.params;
+      const payload = req.body;
+
+      if (payload.password !== payload.confirmPassword) {
+        throw new BadValueError('validation_error: password_mismatch');
+      }
+
+      await invitationService.acceptGuestInvitation(token, payload);
+
+      return reply.status(201).send({ message: 'Guest user account created successfully' });
     },
   );
 };
