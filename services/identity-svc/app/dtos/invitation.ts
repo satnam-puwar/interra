@@ -85,24 +85,24 @@ export function transformGuestInvitationToDTO(
   guestInvitation: GuestInvitationData,
 ): GuestInvitationDTO {
   return {
-    id: guestInvitation.id,
+    id: guestInvitation.id.attributes.value,
     createdAt: guestInvitation.createdAt.toISOString(),
     updatedAt: guestInvitation.updatedAt.toISOString(),
-    createdBy: guestInvitation.createdBy,
-    updatedBy: guestInvitation.updatedBy,
+    createdBy: guestInvitation.createdBy.attributes.value,
+    updatedBy: guestInvitation.updatedBy.attributes.value,
     attributes: {
-      tenantId: guestInvitation.tenantId,
+      tenantId: guestInvitation.tenantId.attributes.value,
       email: guestInvitation.email,
       token: guestInvitation.token,
       linkExpiresAt: guestInvitation.linkExpiresAt.toISOString(),
       accountExpiresAt: guestInvitation.accountExpiresAt.toISOString(),
       purpose: guestInvitation.purpose,
       acceptedAt: guestInvitation.acceptedAt?.toISOString() ?? null,
-      acceptedUserId: guestInvitation.acceptedUserId,
+      acceptedUserId: guestInvitation.acceptedUserId?.attributes.value ?? null,
       revokedAt: guestInvitation.revokedAt?.toISOString() ?? null,
-      revokedBy: guestInvitation.revokedBy,
-      roleIds: guestInvitation.roles.map(role => role.id),
-      groupIds: guestInvitation.groups.map(group => group.id),
+      revokedBy: guestInvitation.revokedBy?.attributes.value ?? null,
+      roleIds: guestInvitation.roles.map(role => role.id.attributes.value),
+      groupIds: guestInvitation.groups.map(group => group.id.attributes.value),
     },
   };
 }
@@ -244,7 +244,7 @@ export function transformGuestInvitationListToDTO(
       }
 
       return {
-        id: invitation.id,
+        id: invitation.id.attributes.value,
         attributes: {
           email: invitation.email,
           purpose: invitation.purpose,
@@ -252,16 +252,16 @@ export function transformGuestInvitationListToDTO(
           accountExpiresAt: invitation.accountExpiresAt.toISOString(),
           status,
           acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
-          acceptedUserId: invitation.acceptedUserId,
+          acceptedUserId: invitation.acceptedUserId?.attributes.value ?? null,
           revokedAt: invitation.revokedAt?.toISOString() ?? null,
-          revokedBy: invitation.revokedBy,
+          revokedBy: invitation.revokedBy?.attributes.value ?? null,
           roles: invitation.roles.map(role => ({
-            id: role.id,
+            id: role.id.attributes.value,
             name: role.name,
             description: role.description,
           })),
           groups: invitation.groups.map(group => ({
-            id: group.id,
+            id: group.id.attributes.value,
             name: group.name,
             description: group.description,
           })),
@@ -336,10 +336,10 @@ export function transformIntoInvitationDetailsDTO(
   invitation: UserInvitationDetails,
 ): InvitationDetailsDTO {
   return {
-    id: invitation.invitationDetails.id,
+    id: invitation.invitationDetails.id.attributes.value,
     createdAt: new Date(invitation.invitationDetails.createdAt).toISOString(),
     attributes: {
-      tenantId: invitation.invitationDetails.tenantId,
+      tenantId: invitation.invitationDetails.tenantId.attributes.value,
       purpose: invitation.invitationDetails.purpose,
       token: invitation.invitationDetails.token,
       targetAudience: invitation.invitationDetails.targetAudience,
@@ -384,29 +384,29 @@ export function transformGuestInvitationToDetailsDTO(
   guestInvitation: GuestInvitationData,
 ): GuestInvitationDetailsDTO {
   return {
-    id: guestInvitation.id,
+    id: guestInvitation.id.attributes.value,
     createdAt: guestInvitation.createdAt.toISOString(),
     updatedAt: guestInvitation.updatedAt.toISOString(),
-    createdBy: guestInvitation.createdBy,
-    updatedBy: guestInvitation.updatedBy,
+    createdBy: guestInvitation.createdBy.attributes.value,
+    updatedBy: guestInvitation.updatedBy.attributes.value,
     attributes: {
-      tenantId: guestInvitation.tenantId,
+      tenantId: guestInvitation.tenantId.attributes.value,
       email: guestInvitation.email,
       token: guestInvitation.token,
       linkExpiresAt: guestInvitation.linkExpiresAt.toISOString(),
       accountExpiresAt: guestInvitation.accountExpiresAt.toISOString(),
       purpose: guestInvitation.purpose,
       acceptedAt: guestInvitation.acceptedAt?.toISOString() ?? null,
-      acceptedUserId: guestInvitation.acceptedUserId,
+      acceptedUserId: guestInvitation.acceptedUserId?.attributes.value ?? null,
       revokedAt: guestInvitation.revokedAt?.toISOString() ?? null,
-      revokedBy: guestInvitation.revokedBy,
+      revokedBy: guestInvitation.revokedBy?.attributes.value ?? null,
       roles: guestInvitation.roles.map(role => ({
-        id: role.id,
+        id: role.id.attributes.value,
         name: role.name,
         description: role.description,
       })),
       groups: guestInvitation.groups.map(group => ({
-        id: group.id,
+        id: group.id.attributes.value,
         name: group.name,
         description: group.description,
       })),

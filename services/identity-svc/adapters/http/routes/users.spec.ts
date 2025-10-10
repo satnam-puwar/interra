@@ -2096,8 +2096,8 @@ describe('user routes', () => {
       const mockGuestInvitationResponse = {
         guestInvitations: [
           {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
+            id: new UUID(),
+            tenantId: userPayload.tenantId,
             email: 'guest1@example.com',
             token: 'guest-token-123',
             linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
@@ -2109,8 +2109,8 @@ describe('user routes', () => {
             revokedBy: null,
             createdAt: new Date('2025-09-12T10:00:00.000Z'),
             updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
+            createdBy: userPayload.userId,
+            updatedBy: userPayload.userId,
             isDeleted: false,
             roleIds: [],
             groupIds: [],
@@ -2118,8 +2118,8 @@ describe('user routes', () => {
             groups: [],
           },
           {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
+            id: new UUID(),
+            tenantId: userPayload.tenantId,
             email: 'guest2@example.com',
             token: 'guest-token-456',
             linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
@@ -2131,8 +2131,8 @@ describe('user routes', () => {
             revokedBy: null,
             createdAt: new Date('2025-09-12T10:00:00.000Z'),
             updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
+            createdBy: userPayload.userId,
+            updatedBy: userPayload.userId,
             isDeleted: false,
             roleIds: [],
             groupIds: [],
@@ -2241,8 +2241,8 @@ describe('user routes', () => {
       const mockGuestInvitationResponse = {
         guestInvitations: [
           {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
+            id: new UUID(),
+            tenantId: userPayload.tenantId,
             email: 'privileged.guest@example.com',
             token: 'privileged-guest-token-789',
             linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
@@ -2254,13 +2254,17 @@ describe('user routes', () => {
             revokedBy: null,
             createdAt: new Date('2025-09-12T10:00:00.000Z'),
             updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
+            createdBy: userPayload.userId,
+            updatedBy: userPayload.userId,
             isDeleted: false,
             roleIds: [new UUID(roleId1)],
             groupIds: [new UUID(groupId1)],
-            roles: [{ id: roleId1, name: 'Test Role', description: 'Test Role Description' }],
-            groups: [{ id: groupId1, name: 'Test Group', description: 'Test Group Description' }],
+            roles: [
+              { id: new UUID(roleId1), name: 'Test Role', description: 'Test Role Description' },
+            ],
+            groups: [
+              { id: new UUID(groupId1), name: 'Test Group', description: 'Test Group Description' },
+            ],
           },
         ],
         invitationUrls: [
@@ -2489,8 +2493,8 @@ describe('user routes', () => {
       const mockGuestInvitationResponse = {
         guestInvitations: [
           {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
+            id: new UUID(),
+            tenantId: userPayload.tenantId,
             email: 'guest@example.com',
             token: 'no-purpose-guest-token',
             linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
@@ -2502,8 +2506,8 @@ describe('user routes', () => {
             revokedBy: null,
             createdAt: new Date('2025-09-12T10:00:00.000Z'),
             updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
+            createdBy: userPayload.userId,
+            updatedBy: userPayload.userId,
             isDeleted: false,
             roleIds: [],
             groupIds: [],
@@ -2584,8 +2588,8 @@ describe('user routes', () => {
       ];
 
       const mockGuestInvitations = emails.map((email, index) => ({
-        id: new UUID().attributes.value,
-        tenantId: userPayload.tenantId.attributes.value,
+        id: new UUID(),
+        tenantId: userPayload.tenantId,
         email,
         token: `bulk-guest-token-${index + 1}`,
         linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
@@ -2597,8 +2601,8 @@ describe('user routes', () => {
         revokedBy: null,
         createdAt: new Date('2025-09-12T10:00:00.000Z'),
         updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
         isDeleted: false,
         roleIds: [],
         groupIds: [],
@@ -2661,8 +2665,8 @@ describe('user routes', () => {
       const mockGuestInvitations = {
         guestInvitations: [
           {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
+            id: new UUID(),
+            tenantId: userPayload.tenantId,
             email: 'guest1@example.com',
             token: 'guest-token-123',
             linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
@@ -2674,8 +2678,8 @@ describe('user routes', () => {
             revokedBy: null,
             createdAt: new Date('2025-09-12T10:00:00.000Z'),
             updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
+            createdBy: userPayload.userId,
+            updatedBy: userPayload.userId,
             isDeleted: false,
             roleIds: [],
             groupIds: [],
@@ -3022,8 +3026,8 @@ describe('user routes', () => {
 
       const serviceResult = {
         invitationDetails: {
-          id: id.attributes.value,
-          tenantId: userPayload.tenantId.attributes.value,
+          id: id,
+          tenantId: userPayload.tenantId,
           purpose: 'Team invite',
           token: 'tok-abc',
           targetAudience: 'MY_AGENCY_USERS',
@@ -3048,7 +3052,7 @@ describe('user routes', () => {
         url: `/invitations/${id.attributes.value}`,
         headers: { authorization: `Bearer ${token}` },
       });
-
+      console.log(await res.json());
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.body);
 
@@ -3060,13 +3064,13 @@ describe('user routes', () => {
       );
 
       // Top-level fields
-      expect(body.id).toBe(serviceResult.invitationDetails.id);
+      expect(body.id).toBe(serviceResult.invitationDetails.id.attributes.value);
       expect(typeof body.createdAt).toBe('string');
 
       // Attributes mapping
       expect(body.attributes).toEqual(
         expect.objectContaining({
-          tenantId: serviceResult.invitationDetails.tenantId,
+          tenantId: serviceResult.invitationDetails.tenantId.attributes.value,
           purpose: 'Team invite',
           token: 'tok-abc',
           targetAudience: 'MY_AGENCY_USERS',
@@ -3159,8 +3163,8 @@ describe('user routes', () => {
       const acctExp = new Date('2026-12-31T23:59:59.000Z');
 
       const serviceResult = {
-        id: id.attributes.value,
-        tenantId: userPayload.tenantId.attributes.value,
+        id: id,
+        tenantId: userPayload.tenantId,
         email: 'guest@example.com',
         token: 'guest-token-123',
         linkExpiresAt: linkExp,
@@ -3172,11 +3176,11 @@ describe('user routes', () => {
         revokedBy: null,
         createdAt: now,
         updatedAt: now,
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
+        createdBy: new UUID(),
+        updatedBy: new UUID(),
         isDeleted: false,
-        roles: [{ id: new UUID().attributes.value, name: 'Viewer', description: null }],
-        groups: [{ id: new UUID().attributes.value, name: 'Guests', description: 'Guest grp' }],
+        roles: [{ id: new UUID(), name: 'Viewer', description: null }],
+        groups: [{ id: new UUID(), name: 'Guests', description: 'Guest grp' }],
       };
 
       (invitationService.getGuestInvitationById as any).mockResolvedValueOnce(serviceResult);
@@ -3198,16 +3202,16 @@ describe('user routes', () => {
       );
 
       // Top-level fields
-      expect(body.id).toBe(serviceResult.id);
+      expect(body.id).toBe(serviceResult.id.attributes.value);
       expect(typeof body.createdAt).toBe('string');
       expect(typeof body.updatedAt).toBe('string');
-      expect(body.createdBy).toBe(serviceResult.createdBy);
-      expect(body.updatedBy).toBe(serviceResult.updatedBy);
+      expect(body.createdBy).toBe(serviceResult.createdBy.attributes.value);
+      expect(body.updatedBy).toBe(serviceResult.updatedBy.attributes.value);
 
       // Attributes mapping
       expect(body.attributes).toEqual(
         expect.objectContaining({
-          tenantId: serviceResult.tenantId,
+          tenantId: serviceResult.tenantId.attributes.value,
           email: 'guest@example.com',
           token: 'guest-token-123',
           purpose: 'Guest invite',
@@ -4025,8 +4029,8 @@ describe('user routes', () => {
       const now = new Date('2025-09-20T12:00:00.000Z');
 
       const revoked = ids.map(id => ({
-        id: id.attributes.value,
-        tenantId: userPayload.tenantId.attributes.value,
+        id: id,
+        tenantId: userPayload.tenantId,
         email: `guest-${id.attributes.value.slice(0, 6)}@example.com`,
         token: `tok-${id.attributes.value.slice(0, 8)}`,
         linkExpiresAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -4035,11 +4039,11 @@ describe('user routes', () => {
         acceptedAt: null,
         acceptedUserId: null,
         revokedAt: now,
-        revokedBy: userPayload.userId.attributes.value,
+        revokedBy: userPayload.userId,
         createdAt: new Date('2025-01-01T00:00:00.000Z'),
         updatedAt: now,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
         isDeleted: false,
         roles: [],
         groups: [],
@@ -4069,18 +4073,18 @@ describe('user routes', () => {
       // Basic DTO mapping checks
       expect(body[0]).toEqual(
         expect.objectContaining({
-          id: revoked[0].id,
+          id: revoked[0].id.attributes.value,
           createdAt: expect.any(String),
           updatedAt: expect.any(String),
-          createdBy: revoked[0].createdBy,
-          updatedBy: revoked[0].updatedBy,
+          createdBy: revoked[0].createdBy.attributes.value,
+          updatedBy: revoked[0].updatedBy.attributes.value,
           attributes: expect.objectContaining({
             email: revoked[0].email,
             token: revoked[0].token,
             linkExpiresAt: revoked[0].linkExpiresAt.toISOString(),
             accountExpiresAt: revoked[0].accountExpiresAt.toISOString(),
             revokedAt: now.toISOString(),
-            revokedBy: revoked[0].revokedBy,
+            revokedBy: revoked[0].revokedBy.attributes.value,
           }),
         }),
       );

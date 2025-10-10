@@ -827,7 +827,7 @@ describe('PgInvitationRepo', async () => {
 
       expect(result).toBeDefined();
       expect(result.id).toBeDefined();
-      expect(result.tenantId).toBe(tenantId.attributes.value);
+      expect(result.tenantId.attributes.value).toBe(tenantId.attributes.value);
       expect(result.email).toBe('minimal@example.com');
       expect(result.token).toBe('minimal-guest-token');
       expect(result.purpose).toBeNull();
@@ -839,8 +839,8 @@ describe('PgInvitationRepo', async () => {
       expect(result.revokedBy).toBeNull();
       expect(result.createdAt).toBeInstanceOf(Date);
       expect(result.updatedAt).toBeInstanceOf(Date);
-      expect(result.createdBy).toBe(systemUserId.attributes.value);
-      expect(result.updatedBy).toBe(systemUserId.attributes.value);
+      expect(result.createdBy.attributes.value).toBe(systemUserId.attributes.value);
+      expect(result.updatedBy.attributes.value).toBe(systemUserId.attributes.value);
       expect(result.isDeleted).toBe(false);
       expect(result.roles).toEqual([]);
       expect(result.groups).toEqual([]);
@@ -871,13 +871,15 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.createGuestInvitation(guestInvitationData);
 
       expect(result.roles).toHaveLength(2);
-      expect(result.roles.map(r => r.id)).toEqual(expect.arrayContaining([roleId1, roleId2]));
+      expect(result.roles.map(r => r.id.attributes.value)).toEqual(
+        expect.arrayContaining([roleId1, roleId2]),
+      );
       expect(result.groups).toEqual([]);
 
       // Verify roles were inserted in the junction table
       const roleAssociations = await db
         .selectFrom('identity.guest_invitation_roles')
-        .where('guestInvitationId', '=', result.id)
+        .where('guestInvitationId', '=', result.id.attributes.value)
         .selectAll()
         .execute();
 
@@ -899,13 +901,15 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.createGuestInvitation(guestInvitationData);
 
       expect(result.groups).toHaveLength(2);
-      expect(result.groups.map(g => g.id)).toEqual(expect.arrayContaining([groupId1, groupId2]));
+      expect(result.groups.map(g => g.id.attributes.value)).toEqual(
+        expect.arrayContaining([groupId1, groupId2]),
+      );
       expect(result.roles).toEqual([]);
 
       // Verify groups were inserted in the junction table
       const groupAssociations = await db
         .selectFrom('identity.guest_invitation_groups')
-        .where('guestInvitationId', '=', result.id)
+        .where('guestInvitationId', '=', result.id.attributes.value)
         .selectAll()
         .execute();
 
@@ -930,9 +934,13 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.createGuestInvitation(guestInvitationData);
 
       expect(result.roles).toHaveLength(2);
-      expect(result.roles.map(r => r.id)).toEqual(expect.arrayContaining([roleId1, roleId2]));
+      expect(result.roles.map(r => r.id.attributes.value)).toEqual(
+        expect.arrayContaining([roleId1, roleId2]),
+      );
       expect(result.groups).toHaveLength(2);
-      expect(result.groups.map(g => g.id)).toEqual(expect.arrayContaining([groupId1, groupId2]));
+      expect(result.groups.map(g => g.id.attributes.value)).toEqual(
+        expect.arrayContaining([groupId1, groupId2]),
+      );
     });
 
     it('should handle transaction rollback on error', async () => {
@@ -980,7 +988,7 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.getGuestInvitationByToken(token);
 
       expect(result).not.toBeNull();
-      expect(result!.id).toBe(guestInvitationId);
+      expect(result!.id.attributes.value).toBe(guestInvitationId);
       expect(result!.token).toBe(token);
       expect(result!.email).toBe('getbytoken@example.com');
       expect(result!.purpose).toBe('Test guest purpose');
@@ -1065,9 +1073,9 @@ describe('PgInvitationRepo', async () => {
 
       expect(result).not.toBeNull();
       expect(result!.roles).toHaveLength(1);
-      expect(result!.roles[0].id).toBe(roleId1);
+      expect(result!.roles[0].id.attributes.value).toBe(roleId1);
       expect(result!.groups).toHaveLength(1);
-      expect(result!.groups[0].id).toBe(groupId1);
+      expect(result!.groups[0].id.attributes.value).toBe(groupId1);
     });
   });
 
@@ -1094,7 +1102,7 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.getGuestInvitationById(guestInvitationId, tenantId);
 
       expect(result).not.toBeNull();
-      expect(result!.id).toBe(guestInvitationId.attributes.value);
+      expect(result!.id.attributes.value).toBe(guestInvitationId.attributes.value);
       expect(result!.email).toBe('getbyid@example.com');
       expect(result!.purpose).toBe('Test guest purpose by id');
     });
@@ -1153,7 +1161,7 @@ describe('PgInvitationRepo', async () => {
       });
 
       expect(result).not.toBeNull();
-      expect(result!.id).toBe(guestInvitationId.attributes.value);
+      expect(result!.id.attributes.value).toBe(guestInvitationId.attributes.value);
     });
   });
 
@@ -1175,8 +1183,12 @@ describe('PgInvitationRepo', async () => {
       // Verify enrichment worked correctly
       expect(result.roles).toHaveLength(2);
       expect(result.groups).toHaveLength(2);
-      expect(result.roles.map(r => r.id)).toEqual(expect.arrayContaining([roleId1, roleId2]));
-      expect(result.groups.map(g => g.id)).toEqual(expect.arrayContaining([groupId1, groupId2]));
+      expect(result.roles.map(r => r.id.attributes.value)).toEqual(
+        expect.arrayContaining([roleId1, roleId2]),
+      );
+      expect(result.groups.map(g => g.id.attributes.value)).toEqual(
+        expect.arrayContaining([groupId1, groupId2]),
+      );
     });
 
     it('should handle guest invitation with no associations', async () => {
@@ -1212,9 +1224,9 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.getActiveGuestInvitationsByEmail(tenantId, email);
 
       expect(result).toHaveLength(1);
-      expect(result[0].id).toBe(activeInvitation.id);
+      expect(result[0].id.attributes.value).toBe(activeInvitation.id.attributes.value);
       expect(result[0].email).toBe(email);
-      expect(result[0].tenantId).toBe(tenantId.attributes.value);
+      expect(result[0].tenantId.attributes.value).toBe(tenantId.attributes.value);
     });
 
     it('should return empty array when no active invitations exist for email', async () => {
@@ -1384,7 +1396,7 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.getActiveGuestInvitationsByEmail(tenantId, email);
 
       expect(result).toHaveLength(1);
-      expect(result[0].tenantId).toBe(tenantId.attributes.value);
+      expect(result[0].tenantId.attributes.value).toBe(tenantId.attributes.value);
     });
 
     it('should return multiple active invitations for the same email', async () => {
@@ -1433,9 +1445,13 @@ describe('PgInvitationRepo', async () => {
 
       expect(result).toHaveLength(1);
       expect(result[0].roles).toHaveLength(2);
-      expect(result[0].roles.map(r => r.id)).toEqual(expect.arrayContaining([roleId1, roleId2]));
+      expect(result[0].roles.map(r => r.id.attributes.value)).toEqual(
+        expect.arrayContaining([roleId1, roleId2]),
+      );
       expect(result[0].groups).toHaveLength(2);
-      expect(result[0].groups.map(g => g.id)).toEqual(expect.arrayContaining([groupId1, groupId2]));
+      expect(result[0].groups.map(g => g.id.attributes.value)).toEqual(
+        expect.arrayContaining([groupId1, groupId2]),
+      );
     });
   });
 
@@ -1694,7 +1710,7 @@ describe('PgInvitationRepo', async () => {
       expect(result.guestInvitations).toHaveLength(1);
       expect(result.guestInvitations[0].email).toBe('with-roles@example.com');
       expect(result.guestInvitations[0].roles).toHaveLength(1);
-      expect(result.guestInvitations[0].roles[0].id).toBe(roleId1);
+      expect(result.guestInvitations[0].roles[0].id.attributes.value).toBe(roleId1);
     });
 
     it('should filter by group IDs correctly', async () => {
@@ -1722,7 +1738,7 @@ describe('PgInvitationRepo', async () => {
       expect(result.guestInvitations).toHaveLength(1);
       expect(result.guestInvitations[0].email).toBe('with-groups@example.com');
       expect(result.guestInvitations[0].groups).toHaveLength(1);
-      expect(result.guestInvitations[0].groups[0].id).toBe(groupId1);
+      expect(result.guestInvitations[0].groups[0].id.attributes.value).toBe(groupId1);
     });
 
     it('should search by email and purpose', async () => {
@@ -1883,9 +1899,11 @@ describe('PgInvitationRepo', async () => {
       expect(result.guestInvitations).toHaveLength(4);
       expect(result.total).toBe(4);
       // All invitations should belong to the specified tenant
-      expect(result.guestInvitations.every(inv => inv.tenantId === tenantId.attributes.value)).toBe(
-        true,
-      );
+      expect(
+        result.guestInvitations.every(
+          inv => inv.tenantId.attributes.value === tenantId.attributes.value,
+        ),
+      ).toBe(true);
     });
 
     it('should not return deleted invitations', async () => {
@@ -1947,14 +1965,14 @@ describe('PgInvitationRepo', async () => {
       expect(enrichedInvitation!.groups).toHaveLength(2);
 
       // Check role details
-      expect(enrichedInvitation!.roles.map(r => r.id)).toEqual(
+      expect(enrichedInvitation!.roles.map(r => r.id.attributes.value)).toEqual(
         expect.arrayContaining([roleId1, roleId2]),
       );
       expect(enrichedInvitation!.roles[0].name).toBeDefined();
       expect(enrichedInvitation!.roles[0].description).toBeDefined();
 
       // Check group details
-      expect(enrichedInvitation!.groups.map(g => g.id)).toEqual(
+      expect(enrichedInvitation!.groups.map(g => g.id.attributes.value)).toEqual(
         expect.arrayContaining([groupId1, groupId2]),
       );
       expect(enrichedInvitation!.groups[0].name).toBeDefined();
@@ -2460,8 +2478,8 @@ describe('PgInvitationRepo', async () => {
       expect(result).not.toBeNull();
 
       // Invitation details
-      expect(result!.invitationDetails.id).toBe(created.id);
-      expect(result!.invitationDetails.tenantId).toBe(tenantId.attributes.value);
+      expect(result!.invitationDetails.id.attributes.value).toBe(created.id);
+      expect(result!.invitationDetails.tenantId.attributes.value).toBe(tenantId.attributes.value);
       expect(result!.invitationDetails.purpose).toBe('Analytics test');
       expect(result!.invitationDetails.token).toBe(token);
       expect(result!.invitationDetails.targetAudience).toBe('MY_AGENCY_USERS');
@@ -2600,7 +2618,7 @@ describe('PgInvitationRepo', async () => {
       await db
         .updateTable('identity.guest_invitations')
         .set({ revokedAt: new Date(), revokedBy: previousRevoker.attributes.value })
-        .where('id', '=', inviteC.id)
+        .where('id', '=', inviteC.id.attributes.value)
         .execute();
 
       // Create deleted invitation D
@@ -2614,7 +2632,7 @@ describe('PgInvitationRepo', async () => {
       await db
         .updateTable('identity.guest_invitations')
         .set({ isDeleted: true })
-        .where('id', '=', inviteD.id)
+        .where('id', '=', inviteD.id.attributes.value)
         .execute();
 
       const revokedBy = new UUID();
@@ -2622,10 +2640,10 @@ describe('PgInvitationRepo', async () => {
 
       const result = await invitationRepo.revokeGuestInvitation(
         [
-          new UUID(inviteA.id),
-          new UUID(inviteB.id),
-          new UUID(inviteC.id),
-          new UUID(inviteD.id),
+          new UUID(inviteA.id.attributes.value),
+          new UUID(inviteB.id.attributes.value),
+          new UUID(inviteC.id.attributes.value),
+          new UUID(inviteD.id.attributes.value),
           nonExistent,
         ],
         revokedBy,
@@ -2639,11 +2657,11 @@ describe('PgInvitationRepo', async () => {
       expect(returnedIds).not.toEqual(expect.arrayContaining([inviteC.id, inviteD.id]));
 
       // Validate fields for revoked invitations
-      const resA = result.find(r => r.id === inviteA.id)!;
-      const resB = result.find(r => r.id === inviteB.id)!;
+      const resA = result.find(r => r.id.attributes.value === inviteA.id.attributes.value)!;
+      const resB = result.find(r => r.id.attributes.value === inviteB.id.attributes.value)!;
       expect(resA.revokedAt).toBeInstanceOf(Date);
-      expect(resA.revokedBy).toBe(revokedBy.attributes.value);
-      expect(resA.updatedBy).toBe(revokedBy.attributes.value);
+      expect(resA.revokedBy?.attributes.value).toBe(revokedBy.attributes.value);
+      expect(resA.updatedBy.attributes.value).toBe(revokedBy.attributes.value);
       // Enrichment preserved
       expect(resA.roles).toHaveLength(1);
       expect(resA.groups).toHaveLength(1);
@@ -2654,7 +2672,7 @@ describe('PgInvitationRepo', async () => {
       const rows = await db
         .selectFrom('identity.guest_invitations')
         .select(['id', 'revokedAt', 'revokedBy'])
-        .where('id', 'in', [inviteA.id, inviteB.id])
+        .where('id', 'in', [inviteA.id.attributes.value, inviteB.id.attributes.value])
         .execute();
       expect(rows).toHaveLength(2);
       for (const row of rows) {
@@ -2666,7 +2684,7 @@ describe('PgInvitationRepo', async () => {
       const rowC = await db
         .selectFrom('identity.guest_invitations')
         .select(['revokedAt', 'revokedBy'])
-        .where('id', '=', inviteC.id)
+        .where('id', '=', inviteC.id.attributes.value)
         .executeTakeFirstOrThrow();
       expect(rowC.revokedAt).toBeInstanceOf(Date);
       expect(rowC.revokedBy).toBe(previousRevoker.attributes.value);
@@ -2676,7 +2694,10 @@ describe('PgInvitationRepo', async () => {
         .selectFrom('identity.guest_invitation_events')
         .selectAll()
         .where('eventType', '=', 'REVOKED')
-        .where('guestInvitationId', 'in', [inviteA.id, inviteB.id])
+        .where('guestInvitationId', 'in', [
+          inviteA.id.attributes.value,
+          inviteB.id.attributes.value,
+        ])
         .execute();
       expect(events).toHaveLength(2);
     });
@@ -2693,12 +2714,12 @@ describe('PgInvitationRepo', async () => {
       await db
         .updateTable('identity.guest_invitations')
         .set({ revokedAt: new Date(), revokedBy: systemUserId.attributes.value })
-        .where('id', '=', invite.id)
+        .where('id', '=', invite.id.attributes.value)
         .execute();
 
       const revokedBy = new UUID();
       const res = await invitationRepo.revokeGuestInvitation(
-        [new UUID(invite.id)],
+        [new UUID(invite.id.attributes.value)],
         revokedBy,
         tenantId,
       );
@@ -2709,7 +2730,7 @@ describe('PgInvitationRepo', async () => {
         .selectFrom('identity.guest_invitation_events')
         .selectAll()
         .where('eventType', '=', 'REVOKED')
-        .where('guestInvitationId', '=', invite.id)
+        .where('guestInvitationId', '=', invite.id.attributes.value)
         .execute();
       expect(events).toHaveLength(0);
     });

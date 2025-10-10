@@ -560,29 +560,30 @@ export class PgInvitationRepo implements IInvitationRepository {
       .execute();
 
     return {
-      id: guestInvitation.id,
-      tenantId: guestInvitation.tenantId,
+      id: new UUID(guestInvitation.id),
+      tenantId: new UUID(guestInvitation.tenantId),
       email: guestInvitation.email,
       token: guestInvitation.token,
       linkExpiresAt: guestInvitation.linkExpiresAt,
       accountExpiresAt: guestInvitation.accountExpiresAt,
       purpose: guestInvitation.purpose,
       acceptedAt: guestInvitation.acceptedAt,
-      acceptedUserId: guestInvitation.acceptedUserId,
+      acceptedUserId:
+        guestInvitation.acceptedUserId !== null ? new UUID(guestInvitation.acceptedUserId) : null,
       revokedAt: guestInvitation.revokedAt,
-      revokedBy: guestInvitation.revokedBy,
+      revokedBy: guestInvitation.revokedBy !== null ? new UUID(guestInvitation.revokedBy) : null,
       createdAt: guestInvitation.createdAt,
       updatedAt: guestInvitation.updatedAt,
-      createdBy: guestInvitation.createdBy,
-      updatedBy: guestInvitation.updatedBy,
+      createdBy: new UUID(guestInvitation.createdBy),
+      updatedBy: new UUID(guestInvitation.updatedBy),
       isDeleted: guestInvitation.isDeleted,
       roles: roles.map(r => ({
-        id: r.id,
+        id: new UUID(r.id),
         name: r.name,
         description: r.description,
       })),
       groups: groups.map(g => ({
-        id: g.id,
+        id: new UUID(g.id),
         name: g.name,
         description: g.description,
       })),
@@ -1031,8 +1032,8 @@ export class PgInvitationRepo implements IInvitationRepository {
 
     return {
       invitationDetails: {
-        id: enrichedInvitation.id,
-        tenantId: enrichedInvitation.tenantId,
+        id: new UUID(enrichedInvitation.id),
+        tenantId: new UUID(enrichedInvitation.tenantId),
         purpose: enrichedInvitation.purpose,
         token: enrichedInvitation.token,
         targetAudience: enrichedInvitation.targetAudience,

@@ -53,29 +53,29 @@ export interface CreateGuestInvitationPayload {
 }
 
 export interface GuestInvitation {
-  id: string;
-  tenantId: string;
+  id: UUID;
+  tenantId: UUID;
   email: string;
   token: string;
   linkExpiresAt: Date;
   accountExpiresAt: Date;
   purpose: string | null;
   acceptedAt: Date | null;
-  acceptedUserId: string | null;
+  acceptedUserId: UUID | null;
   revokedAt: Date | null;
-  revokedBy: string | null;
+  revokedBy: UUID | null;
   createdAt: Date;
   updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
+  createdBy: UUID;
+  updatedBy: UUID;
   isDeleted: boolean;
   roles: {
-    id: string;
+    id: UUID;
     name: string;
     description: string | null;
   }[];
   groups: {
-    id: string;
+    id: UUID;
     name: string;
     description: string | null;
   }[];
@@ -140,8 +140,8 @@ export interface UserInvitationServiceResponse {
 
 export interface UserInvitationDetails {
   invitationDetails: {
-    id: string;
-    tenantId: string;
+    id: UUID;
+    tenantId: UUID;
     purpose: string | null;
     token: string;
     targetAudience: InvitationTargetAudience;
