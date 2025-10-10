@@ -23,7 +23,8 @@ import {
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
-import type { Principal } from '@intterra/authz';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -33,6 +34,7 @@ export class InvitationService implements IInvitationService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
+    private readonly authz: IAuthorizationService,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -45,6 +47,11 @@ export class InvitationService implements IInvitationService {
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     const tenantId = new UUID(payload.tenantId);
+    // validate expiresAt. It should be a future date.
+    const expiresAt = new Date(payload.expiresAt);
+    if (isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
+      throw new BadValueError('Expiring date must be a valid future date');
+    }
 
     // Validate roles if provided
     if (payload.roleIds && payload.roleIds.length > 0) {
@@ -123,6 +130,16 @@ export class InvitationService implements IInvitationService {
       throw new UniqueConstraintViolationError(
         `Active invitations already exist for: ${duplicateEmails.join(', ')}`,
       );
+    }
+
+    const linkExpiry = new Date(payload.linkExpiresAt);
+    if (isNaN(linkExpiry.getTime()) || linkExpiry <= new Date()) {
+      throw new BadValueError('Link expiry date must be a valid future date');
+    }
+
+    const accountExpiry = new Date(payload.accountExpiresAt);
+    if (isNaN(accountExpiry.getTime()) || accountExpiry <= new Date()) {
+      throw new BadValueError('Account expiry date must be a valid future date');
     }
 
     const guestInvitations = [];
@@ -291,5 +308,43 @@ export class InvitationService implements IInvitationService {
     }
 
     await this.invitationRepo.extendInvitationExpiration(newExpiryDate, invitationIds, principal);
+  }
+
+  async revokeInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'invitation:revoke', {
+      kind: 'invitation',
+      tenant: tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+    });
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.revokeInvitations(invitationIds, tenantId, principal.userId);
+  }
+
+  async deleteInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'invitation:delete', {
+      kind: 'invitation',
+      tenant: tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+    });
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
   }
 }
