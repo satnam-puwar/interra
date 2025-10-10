@@ -451,7 +451,7 @@ export class InvitationService implements IInvitationService {
         middleName: null,
         isActive: true,
         emailVerified: false,
-        emailVerificationToken: new UUID().attributes.value.toString(),
+        emailVerificationToken: randomBytes(32).toString('hex'),
       },
       roles,
       new UUID(enrichedInvitation.createdBy),
@@ -464,17 +464,21 @@ export class InvitationService implements IInvitationService {
 
     await this.userRepo.save(user);
 
-    // Now we need to send a email verification mail to the user
-    await this.invitationNotifier.sendGuestUserEmailVerification({
-      email: user.attributes.email,
-      link: `${process.env.EMAIL_VERIFICATION_BASE_URL}/verify-guest-email?token=${user.attributes.emailVerificationToken}`,
-    });
-
     // Mark invitation as accepted
     await this.invitationRepo.markGuestInvitationAsAccepted(
       new UUID(enrichedInvitation.id),
       user.id,
       new Date(),
     );
+
+    // Now we need to send a email verification mail to the user
+    try {
+      await this.invitationNotifier.sendGuestUserEmailVerification({
+        email: user.attributes.email,
+        link: `${process.env.EMAIL_VERIFICATION_BASE_URL}/verify-guest-email?token=${user.attributes.emailVerificationToken}`,
+      });
+    } catch (error) {
+      console.error('Failed to send email verification:', error);
+    }
   }
 }

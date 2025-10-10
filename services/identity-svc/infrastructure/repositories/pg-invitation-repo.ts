@@ -268,7 +268,15 @@ export class PgInvitationRepo implements IInvitationRepository {
       .innerJoin('identity.tenants', 'identity.guest_invitations.tenantId', 'identity.tenants.id')
       .where('identity.guest_invitations.token', '=', token)
       .where('identity.guest_invitations.isDeleted', '=', false)
-      .selectAll()
+      .select([
+        'identity.guest_invitations.id',
+        'identity.guest_invitations.email',
+        'identity.guest_invitations.token',
+        'identity.tenants.name',
+        'identity.guest_invitations.acceptedAt',
+        'identity.guest_invitations.linkExpiresAt',
+        'identity.guest_invitations.revokedAt',
+      ])
       .executeTakeFirst();
 
     if (!guestInvitation) {
