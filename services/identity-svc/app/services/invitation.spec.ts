@@ -29,7 +29,7 @@ describe('InvitationService', () => {
   let mockGroupRepo: MockedObject<IGroupRepository>;
   let mockInvitationNotifier: MockedObject<InvitationNotifier>;
   let authService: MockedObject<IAuthorizationService>;
-  const baseUrl = 'https://invite.example.com';
+  const baseUrl = 'https://test.example.com';
 
   beforeEach(() => {
     // Store and set required environment variable
@@ -48,6 +48,9 @@ describe('InvitationService', () => {
       getGuestInvitations: vi.fn(),
       getUserInvitations: vi.fn(),
       extendInvitationExpiration: vi.fn(),
+      getInvitationWithUsages: vi.fn(),
+      revokeGuestInvitation: vi.fn(),
+      revokeInvitations: vi.fn(),
     } as MockedObject<IInvitationRepository>;
 
     mockRoleRepo = {
@@ -91,13 +94,6 @@ describe('InvitationService', () => {
       mockInvitationNotifier,
       authService,
     );
-
-    // Mock crypto.randomBytes
-    vi.mock('crypto', () => ({
-      randomBytes: vi.fn().mockReturnValue({
-        toString: vi.fn().mockReturnValue('mockedtoken123'),
-      }),
-    }));
   });
 
   afterEach(() => {
@@ -417,7 +413,7 @@ describe('InvitationService', () => {
       const invitation = { id: id.attributes.value, token: 't' } as any;
       mockInvitationRepo.getInvitationWithUsages.mockResolvedValue(invitation);
 
-      const result = await invitationService.getInvitationById(id, principal);
+      const result = await invitationService.getInvitationById(id, principal, principal.tenantId);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(
         principal,
@@ -436,7 +432,7 @@ describe('InvitationService', () => {
       const principal = { userId: new UUID(), tenantId: new UUID() } as any as Principal;
       mockInvitationRepo.getInvitationWithUsages.mockResolvedValue(null);
 
-      const result = await invitationService.getInvitationById(id, principal);
+      const result = await invitationService.getInvitationById(id, principal, principal.tenantId);
       expect(result).toBeNull();
     });
   });
@@ -448,7 +444,11 @@ describe('InvitationService', () => {
       const invitation = { id: id.attributes.value, token: 't' } as any;
       mockInvitationRepo.getGuestInvitationById.mockResolvedValue(invitation);
 
-      const result = await invitationService.getGuestInvitationById(id, principal);
+      const result = await invitationService.getGuestInvitationById(
+        id,
+        principal,
+        principal.tenantId,
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(
         principal,
@@ -467,7 +467,11 @@ describe('InvitationService', () => {
       const principal = { userId: new UUID(), tenantId: new UUID() } as any as Principal;
       mockInvitationRepo.getGuestInvitationById.mockResolvedValue(null);
 
-      const result = await invitationService.getGuestInvitationById(id, principal);
+      const result = await invitationService.getGuestInvitationById(
+        id,
+        principal,
+        principal.tenantId,
+      );
       expect(result).toBeNull();
     });
   });
@@ -479,7 +483,11 @@ describe('InvitationService', () => {
       const revoked = [{ id: ids[0].attributes.value }, { id: ids[1].attributes.value }];
       mockInvitationRepo.revokeGuestInvitation.mockResolvedValue(revoked as any);
 
-      const result = await invitationService.revokeGuestInvitation(ids, principal);
+      const result = await invitationService.revokeGuestInvitation(
+        ids,
+        principal,
+        principal.tenantId,
+      );
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(
         principal,
@@ -499,12 +507,12 @@ describe('InvitationService', () => {
       const ids = [new UUID()];
       mockInvitationRepo.revokeGuestInvitation.mockResolvedValue([] as any);
 
-      await expect(invitationService.revokeGuestInvitation(ids, principal)).rejects.toThrow(
-        BadValueError,
-      );
-      await expect(invitationService.revokeGuestInvitation(ids, principal)).rejects.toThrow(
-        'No invitations were revoked. Please check the provided IDs.',
-      );
+      await expect(
+        invitationService.revokeGuestInvitation(ids, principal, principal.tenantId),
+      ).rejects.toThrow(BadValueError);
+      await expect(
+        invitationService.revokeGuestInvitation(ids, principal, principal.tenantId),
+      ).rejects.toThrow('No invitations were revoked. Please check the provided IDs.');
     });
   });
 

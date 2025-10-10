@@ -1240,11 +1240,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/:id',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         summary: 'Get a user invitation by ID',
         description:
           'Retrieve a specific user invitation using its unique ID. This endpoint returns detailed information about the invitation, including its purpose, target audience, expiration date, and associated roles and groups.',
         tags: ['Users'],
+        headers: tenantHeaderSchema,
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -1272,7 +1274,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { id } = req.params;
       const { principal } = req;
-      const invitation = await invitationService.getInvitationById(new UUID(id), principal);
+      const { resolvedTenantId } = req;
+      const invitation = await invitationService.getInvitationById(
+        new UUID(id),
+        principal,
+        resolvedTenantId,
+      );
       if (invitation === null) {
         throw new NotFoundError('Invitation not found');
       }
@@ -1287,11 +1294,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/guests/:id',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         summary: 'Get a guest user invitation by ID',
         description:
           'Retrieve a specific guest user invitation using its unique ID. This endpoint returns detailed information about the guest invitation, including its status, expiration dates, and associated roles and groups.',
         tags: ['Users'],
+        headers: tenantHeaderSchema,
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -1319,7 +1328,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { id } = req.params;
       const { principal } = req;
-      const invitation = await invitationService.getGuestInvitationById(new UUID(id), principal);
+      const { resolvedTenantId } = req;
+      const invitation = await invitationService.getGuestInvitationById(
+        new UUID(id),
+        principal,
+        resolvedTenantId,
+      );
       if (invitation === null) {
         throw new NotFoundError('Guest Invitation not found');
       }
@@ -1334,11 +1348,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/guests/revoke',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Revoke multiple guest user invitations',
         description:
           'Revoke multiple guest user invitations by providing their IDs. Revoked invitations can no longer be used to register as guest users.',
+        headers: tenantHeaderSchema,
         body: Type.Object({
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
             minItems: 1,
@@ -1369,9 +1385,11 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { invitationIds } = req.body;
       const { principal } = req;
+      const { resolvedTenantId } = req;
       const result = await invitationService.revokeGuestInvitation(
         invitationIds.map((id: string) => new UUID(id)),
         principal,
+        resolvedTenantId,
       );
       const response = result.map(data => transformGuestInvitationToDetailsDTO(data));
       return reply.status(200).send(response);

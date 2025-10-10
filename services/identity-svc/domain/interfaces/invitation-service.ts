@@ -185,7 +185,19 @@ export interface IInvitationService {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
-  getInvitationById(id: UUID, principal: Principal): Promise<UserInvitationDetails | null>;
-  getGuestInvitationById(id: UUID, principal: Principal): Promise<GuestInvitation | null>;
-  revokeGuestInvitation(invitationIds: UUID[], principal: Principal): Promise<GuestInvitation[]>;
+  getInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<UserInvitationDetails | null>;
+  getGuestInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitation | null>;
+  revokeGuestInvitation(
+    invitationIds: UUID[],
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitation[]>;
 }

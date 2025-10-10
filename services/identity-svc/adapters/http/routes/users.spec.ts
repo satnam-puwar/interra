@@ -3052,10 +3052,11 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.body);
 
-      // Service should be called with UUID and principal
+      // Service should be called with (id: UUID, principal, tenantId: UUID)
       expect(invitationService.getInvitationById).toHaveBeenCalledWith(
         expect.any(UUID),
         expect.objectContaining({ authenticated: true, tenantId: userPayload.tenantId }),
+        userPayload.tenantId,
       );
 
       // Top-level fields
@@ -3189,10 +3190,11 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.body);
 
-      // Service should be called with UUID and principal
+      // Service should be called with (id: UUID, principal, tenantId: UUID)
       expect(invitationService.getGuestInvitationById).toHaveBeenCalledWith(
         expect.any(UUID),
         expect.objectContaining({ authenticated: true, tenantId: userPayload.tenantId }),
+        userPayload.tenantId,
       );
 
       // Top-level fields
@@ -4054,10 +4056,11 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      // Service is called with UUID[] and principal
+      // Service is called with (ids: UUID[], principal, tenantId: UUID)
       expect(invitationService.revokeGuestInvitation).toHaveBeenCalledWith(
         expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
         expect.objectContaining({ authenticated: true }),
+        userPayload.tenantId,
       );
 
       const body = JSON.parse(res.body);

@@ -350,14 +350,18 @@ export class InvitationService implements IInvitationService {
     await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
   }
 
-  async getInvitationById(id: UUID, principal: Principal): Promise<UserInvitationDetails | null> {
+  async getInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<UserInvitationDetails | null> {
     await this.authz.enforceOrThrow(principal, 'invitation:users', {
       kind: 'invitation',
-      tenant: principal.tenantId.attributes.value,
+      tenant: tenantId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/invitations/users`,
+      uri: `tenant/${tenantId.attributes.value}/invitations/users`,
     });
-    const invitation = await this.invitationRepo.getInvitationWithUsages(id, principal.tenantId);
+    const invitation = await this.invitationRepo.getInvitationWithUsages(id, tenantId);
     if (invitation === null) {
       return null;
     }
@@ -365,14 +369,18 @@ export class InvitationService implements IInvitationService {
     return invitation;
   }
 
-  async getGuestInvitationById(id: UUID, principal: Principal): Promise<GuestInvitation | null> {
+  async getGuestInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitation | null> {
     await this.authz.enforceOrThrow(principal, 'invitation:guests', {
       kind: 'invitation',
-      tenant: principal.tenantId.attributes.value,
+      tenant: tenantId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/invitations/guests`,
+      uri: `tenant/${tenantId.attributes.value}/invitations/guests`,
     });
-    const invitation = await this.invitationRepo.getGuestInvitationById(id, principal.tenantId);
+    const invitation = await this.invitationRepo.getGuestInvitationById(id, tenantId);
     if (!invitation) {
       return null;
     }
@@ -383,17 +391,18 @@ export class InvitationService implements IInvitationService {
   async revokeGuestInvitation(
     invitationIds: UUID[],
     principal: Principal,
+    tenantId: UUID,
   ): Promise<GuestInvitation[]> {
     await this.authz.enforceOrThrow(principal, 'invitation:revoke', {
       kind: 'invitation',
-      tenant: principal.tenantId.attributes.value,
+      tenant: tenantId.attributes.value,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/invitations/guests/revoke`,
+      uri: `tenant/${tenantId.attributes.value}/invitations/guests/revoke`,
     });
     const revokedInvitations = await this.invitationRepo.revokeGuestInvitation(
       invitationIds,
       principal.userId,
-      principal.tenantId,
+      tenantId,
     );
 
     if (revokedInvitations.length === 0) {
