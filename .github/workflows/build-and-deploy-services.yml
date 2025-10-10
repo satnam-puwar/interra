@@ -141,8 +141,26 @@ jobs:
                           echo "Warning: Unknown service $service"
                         fi
                       done
+                    elif [[ -z "${{ inputs.services }}" ]]; then
+                      echo "No services specified - building all services for $CLOUD"
+                      case "$CLOUD" in
+                        "commercial")
+                          COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+                          HAS_COMMERCIAL_CHANGES=true
+                          ;;
+                        "public")
+                          PUBLIC_CHANGED=("public-users")
+                          HAS_PUBLIC_CHANGES=true
+                          ;;
+                        "both")
+                          COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+                          PUBLIC_CHANGED=("public-users")
+                          HAS_COMMERCIAL_CHANGES=true
+                          HAS_PUBLIC_CHANGES=true
+                          ;;
+                      esac
                     else
-                      echo "No services specified for manual run"
+                      echo "Unexpected condition - no services will be built"
                       COMMERCIAL_CHANGED=()
                       PUBLIC_CHANGED=()
                     fi
