@@ -993,4 +993,46 @@ export class PgInvitationRepo implements IInvitationRepository {
         .execute();
     });
   }
+
+  async markGuestInvitationAsAccepted(
+    id: UUID,
+    userId: UUID,
+    acceptedAt: Date,
+  ): Promise<GuestInvitationData> {
+    return this._client.transaction().execute(async trx => {
+      const updated = await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          acceptedAt,
+          acceptedUserId: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+        })
+        .where('id', '=', id.attributes.value)
+        .where('isDeleted', '=', false)
+        .where('acceptedAt', 'is', null) // Only if not already accepted
+        .where('revokedAt', 'is', null) // Only if not revoked
+        .where('linkExpiresAt', '>', new Date()) // Only if not expired
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      if (updated.id) {
+        await trx
+          .insertInto('identity.guest_invitation_events')
+          .values({
+            guestInvitationId: updated.id,
+            eventType: 'ACCEPTED',
+            occurredAt: new Date(),
+            actorId: userId.attributes.value,
+            metadata: {
+              userId: userId.attributes.value,
+            },
+            createdBy: userId.attributes.value,
+            updatedBy: userId.attributes.value,
+          })
+          .execute();
+      }
+
+      return this.getGuestInvitationById(new UUID(updated.id), trx) as Promise<GuestInvitationData>;
+    });
+  }
 }

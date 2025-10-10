@@ -186,4 +186,9 @@ export interface IInvitationRepository {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
+  markGuestInvitationAsAccepted(
+    id: UUID,
+    userId: UUID,
+    acceptedAt: Date,
+  ): Promise<GuestInvitationData>;
 }
