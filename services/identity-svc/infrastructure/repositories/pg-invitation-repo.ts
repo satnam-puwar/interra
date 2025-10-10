@@ -16,6 +16,7 @@ import type {
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
+import { BadValueError } from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -258,11 +259,15 @@ export class PgInvitationRepo implements IInvitationRepository {
     });
   }
 
-  async getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null> {
+  async getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ token: string; email: string; agency: string } | null> {
+    // In this query join the tenants table and get the agency name
     const guestInvitation = await this._client
       .selectFrom('identity.guest_invitations')
-      .where('token', '=', token)
-      .where('isDeleted', '=', false)
+      .innerJoin('identity.tenants', 'identity.guest_invitations.tenantId', 'identity.tenants.id')
+      .where('identity.guest_invitations.token', '=', token)
+      .where('identity.guest_invitations.isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
 
@@ -270,7 +275,23 @@ export class PgInvitationRepo implements IInvitationRepository {
       return null;
     }
 
-    return this.enrichGuestInvitationData(guestInvitation);
+    if (guestInvitation.acceptedAt !== null) {
+      throw new BadValueError('This invitation link has already been used to create an account.');
+    }
+
+    if (guestInvitation.revokedAt !== null) {
+      throw new BadValueError('This invitation link has been revoked.');
+    }
+
+    if (guestInvitation.linkExpiresAt < new Date()) {
+      throw new BadValueError('This invitation link has expired and is no longer valid.');
+    }
+
+    return {
+      token: guestInvitation.token,
+      email: guestInvitation.email,
+      agency: guestInvitation.name,
+    };
   }
 
   async getGuestInvitationById(

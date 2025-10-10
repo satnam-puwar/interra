@@ -347,4 +347,18 @@ export class InvitationService implements IInvitationService {
 
     await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
   }
+
+  async getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ token: string; email: string; agency: string } | null> {
+    const linkDetails = await this.invitationRepo.getGuestInvitationByToken(token);
+
+    if (linkDetails === null) {
+      throw new BadValueError(
+        'The invitation link you clicked is not valid or has been corrupted.',
+      );
+    }
+
+    return linkDetails;
+  }
 }

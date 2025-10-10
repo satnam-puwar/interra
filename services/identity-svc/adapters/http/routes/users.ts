@@ -1150,6 +1150,46 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ message: 'Invitations deleted successfully' });
     },
   );
+
+  // Create a unauthenticated route to get the basic details of the guest invitation by token
+  fastify.get<{
+    Params: { token: string };
+    Reply: { token: string; email: string; agency: string };
+  }>(
+    '/invitations/guests/:token/details',
+    {
+      config: { auth: { allowAnonymous: true } },
+      schema: {
+        tags: ['Users'],
+        summary: 'Get guest invitation details by token',
+        description:
+          'Retrieve the details of a guest invitation using its unique token. This endpoint is unauthenticated and can be accessed without user credentials.',
+        params: Type.Object({
+          token: Type.String(),
+        }),
+        response: {
+          200: Type.Object({
+            agency: Type.String(),
+            email: Type.String({ format: 'email' }),
+            token: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { token } = req.params;
+
+      const invitation = await invitationService.getGuestInvitationByToken(token);
+
+      if (invitation === null) {
+        throw new NotFoundError('Guest invitation not found');
+      }
+
+      return reply.status(200).send(invitation);
+    },
+  );
 };
 
 export default userRoutes;

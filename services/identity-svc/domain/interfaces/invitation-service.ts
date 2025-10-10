@@ -150,4 +150,7 @@ export interface IInvitationService {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
+  getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ token: string; email: string; agency: string } | null>;
 }
