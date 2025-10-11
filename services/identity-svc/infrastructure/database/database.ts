@@ -10,6 +10,7 @@ import type { RolePermissionsTable } from './schemas/role-permissions-table';
 import type { UsersGroupsTable } from './schemas/users-groups-table';
 import type { GroupRolesTable } from './schemas/group-roles-table';
 import type { PasswordPoliciesTable } from './schemas/password-policies-table';
+import type { DefaultPasswordPolicyTable } from './schemas/default-password-policy-table';
 import type {
   TermsAndConditionsTable,
   TermsAndConditionsTranslationsTable,
@@ -43,6 +44,7 @@ export interface IdentityDatabase {
   'identity.users_groups': UsersGroupsTable;
   'identity.group_roles': GroupRolesTable;
   'identity.password_policies': PasswordPoliciesTable;
+  'identity.default_password_policy': DefaultPasswordPolicyTable;
   'identity.terms_and_conditions': TermsAndConditionsTable;
   'identity.terms_and_conditions_translations': TermsAndConditionsTranslationsTable;
   'identity.tenant_tnc_settings': TenantTncSettingsTable;

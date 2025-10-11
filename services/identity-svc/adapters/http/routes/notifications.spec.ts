@@ -57,6 +57,7 @@ describe('notification routes', () => {
       notificationService,
       termsAndConditionsService: stub,
       passwordPolicy: stub,
+      defaultPasswordPolicy: stub,
     };
   }
 

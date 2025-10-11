@@ -15,6 +15,7 @@ import type {
   IUser2FaService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
+import type { IDefaultPasswordPolicyService } from '@domain/interfaces/default-password-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -29,6 +30,7 @@ import {
   PgUserRepo,
   PgPasswordRepo,
 } from '@infrastructure/repositories';
+import { PgDefaultPasswordRepo } from '@infrastructure/repositories/pg-default-password-repo';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -41,6 +43,7 @@ import {
   PasswordPolicyService,
   UserMfaService,
 } from '@app/services';
+import { DefaultPasswordPolicyService } from '@app/services/default-password-policy';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';
@@ -88,6 +91,7 @@ export interface IdentityServiceDIContainer {
   userMfaService: IUserMfaService;
   staffService: IStaffService;
   passwordPolicy: IPasswordPolicyService;
+  defaultPasswordPolicy: IDefaultPasswordPolicyService;
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
@@ -136,6 +140,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
   const passwordPolicyRepo = new PgPasswordRepo(db);
+  const defaultPasswordPolicyRepo = new PgDefaultPasswordRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
@@ -189,6 +194,10 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
+  const defaultPasswordPolicyService = new DefaultPasswordPolicyService(
+    defaultPasswordPolicyRepo,
+    authorizationService,
+  );
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
   const user2FaService = new User2FaService(authorizationService, user2FaRepo);
@@ -241,6 +250,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     userMfaService,
     staffService,
     passwordPolicy: passwordPolicyService,
+    defaultPasswordPolicy: defaultPasswordPolicyService,
     termsAndConditionsService,
     invitationService,
     notificationService,

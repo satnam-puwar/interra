@@ -83,6 +83,7 @@ describe('user2Fa routes', () => {
       termsAndConditionsService: {} as any,
       invitationService: {} as any,
       passwordPolicy: {} as any,
+      defaultPasswordPolicy: {} as any,
       notificationService: {} as any,
       userMfaService: {} as any,
     };

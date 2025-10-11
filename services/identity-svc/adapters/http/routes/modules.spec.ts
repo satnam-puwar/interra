@@ -156,6 +156,7 @@ function buildFastifyWithModuleService(
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
     passwordPolicy: {} as any,
+    defaultPasswordPolicy: {} as any,
     invitationService: {} as any,
     notificationService: {} as any,
   };
