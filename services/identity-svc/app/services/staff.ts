@@ -1,11 +1,8 @@
-// application/services/user-service.ts
-
 import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { CreateStaffPayload, IStaffRepository } from '@domain/interfaces/staff-repo';
 import type { ITenantService } from '@domain/interfaces/tenant-service';
-// import type { IOauth2Repository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   NotFoundError,
@@ -98,9 +95,9 @@ export class StaffService {
         const res = await this.tenantService.searchTenantsWithModules({
           pagination: { page, limit },
         });
-        const { total: totalCount, tenants } = res.pagination.total
-          ? { total: res.pagination.total, tenants: res.tenants }
-          : { total: 0, tenants: res.tenants };
+
+        const totalCount = res.pagination.total ?? 0;
+        const { tenants } = res;
         total = totalCount;
         fetched += tenants.length;
         for (const t of tenants) {
