@@ -150,4 +150,5 @@ export interface IInvitationService {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
+  acceptInvitation(token: string, principal: Principal, resolvedTenantId: UUID): Promise<void>;
 }

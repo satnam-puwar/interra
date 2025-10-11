@@ -347,4 +347,46 @@ export class InvitationService implements IInvitationService {
 
     await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
   }
+
+  async acceptInvitation(
+    token: string,
+    principal: Principal,
+    resolvedTenantId: UUID,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'invitation:read', {
+      kind: 'invitation',
+      tenant: resolvedTenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${resolvedTenantId.attributes.value}/users/invitations`,
+    });
+    const invitation = await this.invitationRepo.getUserInvitationByToken(token);
+    if (!invitation) {
+      throw new BadValueError('The invitation token is invalid or has been corrupted.');
+    }
+    if (invitation.revokedAt) {
+      throw new BadValueError('This invitation has been revoked.');
+    }
+    if (invitation.expiresAt.getTime() <= Date.now()) {
+      throw new BadValueError('This invitation has expired.');
+    }
+
+    // Now we need to update the lastUsedAt column of invitation
+    await this.invitationRepo.updateLastUsed(new UUID(invitation.id));
+
+    // Now we need to create a record in invitation usage table
+    await this.invitationRepo.createInvitationUsageRecord(
+      new UUID(invitation.id),
+      principal.userId,
+    );
+
+    // Now we need to assign roles and groups to the user
+    if (invitation.roleIds !== null && invitation.roleIds.length > 0) {
+      const roleIds = invitation.roleIds.map(role => role);
+      await this.invitationRepo.assignRolesToUser(principal.userId, roleIds);
+    }
+    if (invitation.groupIds !== null && invitation.groupIds.length > 0) {
+      const groupIds = invitation.groupIds.map(group => group);
+      await this.invitationRepo.assignGroupsToUser(principal.userId, groupIds);
+    }
+  }
 }

@@ -184,4 +184,8 @@ export interface IInvitationRepository {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
+  getUserInvitationByToken(token: string): Promise<InvitationData | null>;
+  createInvitationUsageRecord(invitationId: UUID, userId: UUID): Promise<void>;
+  assignRolesToUser(userId: UUID, roleIds: UUID[]): Promise<void>;
+  assignGroupsToUser(userId: UUID, groupIds: UUID[]): Promise<void>;
 }

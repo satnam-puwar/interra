@@ -1150,6 +1150,58 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ message: 'Invitations deleted successfully' });
     },
   );
+
+  // An API to accept the user invitation by token by authenticated user
+  fastify.post<{
+    Body: { token: string };
+    Reply: { message: string };
+  }>(
+    '/invitations/accept',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        summary: 'Accept a user invitation using its token',
+        description:
+          'Accept a user invitation by providing its unique token. This action registers the authenticated user as a member of the tenant associated with the invitation.',
+        headers: tenantHeaderSchema,
+        body: Type.Object({
+          token: Type.String(),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'invitation:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { token } = req.body;
+      const { principal } = req;
+      const { resolvedTenantId } = req;
+
+      await invitationService.acceptInvitation(token, principal, resolvedTenantId);
+
+      return reply.status(200).send({ message: 'Invitation accepted successfully' });
+    },
+  );
 };
 
 export default userRoutes;
