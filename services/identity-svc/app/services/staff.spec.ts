@@ -288,7 +288,7 @@ describe('StaffService', () => {
           kind: 'user',
           id: principal.userId.attributes.value,
           service: 'identity',
-          uri: `staff/${baseUserId}/tenant`,
+          uri: `staff/${principal.userId.attributes.value}/tenant`,
         }),
       );
     });
