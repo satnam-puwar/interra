@@ -407,6 +407,12 @@ export class InvitationService implements IInvitationService {
       );
     }
 
+    //Verify if the env variable is set for email verification base url
+    const emailVerificationBaseUrl = process.env.EMAIL_VERIFICATION_BASE_URL;
+    if (emailVerificationBaseUrl === undefined || emailVerificationBaseUrl === null) {
+      throw new ConfigurationError('EMAIL_VERIFICATION_BASE_URL environment variable is required');
+    }
+
     const roles: Role[] = [];
     const rolePromises = enrichedInvitation.roles.map(async role =>
       this.roleRepo.getRoleById(new UUID(enrichedInvitation.tenantId), new UUID(role.id)),

@@ -74,8 +74,8 @@ export interface CreateGuestUserDTO {
   confirmPassword: string;
   email: string;
   username: string;
-  phoneNumber: string;
-  title: string;
+  phoneNumber?: string;
+  title?: string;
 }
 
 export function transformUserToDTO(user: User): UserDTO {
