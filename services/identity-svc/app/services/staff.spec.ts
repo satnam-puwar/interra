@@ -7,19 +7,27 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IStaffRepository, CreateStaffPayload } from '@domain/interfaces/staff-repo';
 import type { ITenantService } from '@domain/interfaces/tenant-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError, UnauthorizedError } from '@intterra/errors';
+import {
+  NotFoundError,
+  UniqueConstraintViolationError,
+  UnauthorizedError,
+  ConfigurationError,
+} from '@intterra/errors';
+import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 
 // Use hoisted mock to avoid initialization order issues
 const hoisted = vi.hoisted(() => ({
-  mockGetExternalauthConfig: vi.fn(() => ({
-    baseUrl: 'https://externalauth.local',
-    clientId: 'client-id',
-    clientSecret: 'client-secret',
-    redirectUri: 'https://app.local/callback',
-    apiKey: 'test-api-key',
-    magicLoginTemplateId: null,
-    passwordResetTemplateId: null,
-  })),
+  mockGetExternalauthConfig: vi.fn(
+    (): ExternalauthConfig => ({
+      baseUrl: 'https://externalauth.local',
+      clientId: 'client-id',
+      clientSecret: 'client-secret',
+      redirectUri: 'https://app.local/callback',
+      apiKey: 'test-api-key',
+      magicLoginTemplateId: 'tmpl-123',
+      passwordResetTemplateId: null,
+    }),
+  ),
 }));
 
 vi.mock('@infrastructure/oauth2/oauth2-config', () => ({
@@ -76,6 +84,19 @@ describe('StaffService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Mock global fetch to avoid network calls; default to success
+    const okResponse = {
+      ok: true,
+      text: async () => {
+        await Promise.resolve();
+        return '';
+      },
+    } as Response;
+    if (typeof globalThis.fetch === 'function') {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse);
+    } else {
+      (globalThis as any).fetch = vi.fn().mockResolvedValue(okResponse);
+    }
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     staffRepo = mockStaffRepo();
@@ -288,12 +309,29 @@ describe('StaffService', () => {
         clientSecret: 'x',
         redirectUri: 'x',
         apiKey: '   ', // invalid
-        magicLoginTemplateId: null,
+        magicLoginTemplateId: 'tmpl-123',
         passwordResetTemplateId: null,
-      });
+      } as ExternalauthConfig);
       // Re-create service so constructor reads the overridden config
       service = new StaffService(userRepo, roleRepo, staffRepo, tenantService);
       await expect(service.createStaff(basePayload)).rejects.toThrow(UnauthorizedError);
+    });
+
+    it('throws ConfigurationError if magicLoginTemplateId is missing', async () => {
+      userRepo.getByEmail.mockResolvedValue(null);
+      hoisted.mockGetExternalauthConfig.mockReturnValueOnce({
+        baseUrl: 'https://externalauth.local',
+        clientId: 'client-id',
+        clientSecret: 'client-secret',
+        redirectUri: 'https://app.local/callback',
+        apiKey: 'valid-key',
+        magicLoginTemplateId: '', // invalid
+        passwordResetTemplateId: null,
+      } as ExternalauthConfig);
+      service = new StaffService(userRepo, roleRepo, staffRepo, tenantService);
+      await expect(service.createStaff(basePayload)).rejects.toThrow(ConfigurationError);
+      // Ensure fetch was not called
+      expect(globalThis.fetch).not.toHaveBeenCalled();
     });
   });
 });

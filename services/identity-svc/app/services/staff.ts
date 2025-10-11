@@ -7,7 +7,11 @@ import type { CreateStaffPayload, IStaffRepository } from '@domain/interfaces/st
 import type { ITenantService } from '@domain/interfaces/tenant-service';
 // import type { IOauth2Repository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  NotFoundError,
+  UniqueConstraintViolationError,
+  ConfigurationError,
+} from '@intterra/errors';
 import type { Role } from '@domain/entities';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
@@ -122,6 +126,14 @@ export class StaffService {
     const { apiKey } = this.config;
     if (typeof apiKey !== 'string' || apiKey.trim() === '') {
       throw new UnauthorizedError('API key is not configured or is invalid');
+    }
+    // Validate magic login template id before making the request
+    if (
+      this.config.magicLoginTemplateId == null ||
+      (typeof this.config.magicLoginTemplateId === 'string' &&
+        this.config.magicLoginTemplateId.trim() === '')
+    ) {
+      throw new ConfigurationError('Magic login template ID is not configured');
     }
     headers.Authorization = apiKey;
     const emailRes = await fetch(
