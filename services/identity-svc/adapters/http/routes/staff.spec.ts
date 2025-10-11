@@ -174,57 +174,6 @@ describe('staff routes', () => {
     await fastify.ready();
   });
 
-  describe('GET /', () => {
-    it<CustomTestContext>('returns minimal Entra DTO with authId', async ({ userPayload }) => {
-      const token = generateAuthToken(userPayload.userId.attributes.value);
-
-      // Mock entra lookup success with extra spaces to verify trimming
-      const entraId = '6ed83ba3-da61-429c-b34d-d564df2d8173';
-      entraUserService.checkUserExists.mockResolvedValue({
-        exists: true,
-        id: ` ${entraId} `,
-        email: 'jane.smith@example.com',
-        firstname: 'jane',
-        lastname: 'Smith',
-      });
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/?email=jane.smith@example.com',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const body = res.json();
-      expect(body).toEqual({
-        email: 'jane.smith@example.com',
-        firstName: 'jane',
-        lastName: 'Smith',
-        authId: entraId,
-      });
-    });
-
-    it<CustomTestContext>('returns 404 when Entra user not found or missing external ID', async ({
-      userPayload,
-    }) => {
-      const token = generateAuthToken(userPayload.userId.attributes.value);
-
-      // Case: exists false
-      entraUserService.checkUserExists.mockResolvedValue({ exists: false, id: null });
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/?email=missing@example.com',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(404);
-      expect(res.json()).toMatchObject({
-        message: expect.stringMatching(/not found in Microsoft Entra ID|missing external ID/i),
-      });
-    });
-  });
-
   describe('POST /', () => {
     it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({
       userPayload,

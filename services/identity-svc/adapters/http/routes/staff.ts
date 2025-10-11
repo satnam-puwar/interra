@@ -16,17 +16,9 @@ export const createUserSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   // Accept an array of tenant IDs or the literal 'ALL'
-  tenantIds: Type.Union([Type.Array(Type.String({ format: 'uuid' })), Type.Literal('ALL')]),
-});
-
-export const updateUserSchema = Type.Object({
-  firstName: Type.Optional(Type.String()),
-  middleName: Type.Optional(Type.String()),
-  lastName: Type.Optional(Type.String()),
-  phoneNumber: Type.Optional(Type.String()),
-  isActive: Type.Optional(Type.Boolean()),
-  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  tenantIds: Type.Optional(
+    Type.Union([Type.Array(Type.String({ format: 'uuid' })), Type.Literal('ALL')]),
+  ),
 });
 
 const roleSchema = Type.Object({
@@ -204,7 +196,11 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         updatedBy: userPayload.userId.attributes.value,
         isActive: true,
         ...(Array.isArray(roleIds) ? { roleIds: roleIds.map(id => new UUID(id)) } : {}),
-        tenantIds: tenantIds === 'ALL' ? 'ALL' : tenantIds.map(id => new UUID(id)),
+        ...(tenantIds === 'ALL'
+          ? { tenantIds: 'ALL' as const }
+          : Array.isArray(tenantIds)
+            ? { tenantIds: tenantIds.map(id => new UUID(id)) }
+            : {}),
       });
 
       return reply.status(201).send(reconstructStaff(user));

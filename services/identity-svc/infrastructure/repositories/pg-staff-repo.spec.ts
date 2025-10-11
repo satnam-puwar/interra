@@ -17,7 +17,8 @@ describe('PgStaffRepo', async () => {
   let staffRepo: PgStaffRepo;
   const snapshot = await setupDatabaseSnapshot();
   const { pgContainer } = snapshot;
-  const systemId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+  let systemId: string;
+  let uniqueSuffix: string;
 
   afterAll(async () => {
     await pgContainer.stop();
@@ -29,6 +30,8 @@ describe('PgStaffRepo', async () => {
 
   beforeEach(async () => {
     await pgContainer.restoreSnapshot();
+    systemId = new UUID().attributes.value;
+    uniqueSuffix = systemId.slice(0, 8);
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
@@ -42,8 +45,8 @@ describe('PgStaffRepo', async () => {
       .insertInto('identity.tenants')
       .values({
         id: systemId,
-        name: 'System Tenant',
-        contactEmail: 'system@example.com',
+        name: `System Tenant ${uniqueSuffix}`,
+        contactEmail: `system+${uniqueSuffix}@example.com`,
         contactNumber: null,
         address: null,
         isActive: true,
@@ -61,8 +64,8 @@ describe('PgStaffRepo', async () => {
         authId: systemId,
         firstName: 'System',
         lastName: 'User',
-        email: 'system@example.com',
-        username: 'system',
+        email: `system+${uniqueSuffix}@example.com`,
+        username: `system_${uniqueSuffix}`,
         phoneNumber: '+1234567890',
         isActive: true,
         createdBy: systemId,
