@@ -487,7 +487,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -526,7 +526,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 2, limit: 10 },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -555,7 +555,7 @@ describe('user routes', () => {
         tenantId,
         pagination: { page: 1, limit: 20 },
         sort: { field: 'lastName', direction: 'desc' },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -579,7 +579,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, status: ['active', 'disabled'] },
+        filters: { tenantId: tenantId.attributes.value, status: ['active', 'disabled'] },
       });
     });
 
@@ -605,7 +605,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, roleIds: [roleId1, roleId2] },
+        filters: { tenantId: tenantId.attributes.value, roleIds: [roleId1, roleId2] },
       });
     });
 
@@ -631,7 +631,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, groupIds: [groupId1, groupId2] },
+        filters: { tenantId: tenantId.attributes.value, groupIds: [groupId1, groupId2] },
       });
     });
 
@@ -659,7 +659,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, search: 'john' },
+        filters: { tenantId: tenantId.attributes.value, search: 'john' },
       });
     });
 
@@ -691,7 +691,7 @@ describe('user routes', () => {
         pagination: { page: 2, limit: 5 },
         sort: { field: 'username', direction: 'asc' },
         filters: {
-          tenantId,
+          tenantId: tenantId.attributes.value,
           status: ['active'],
           roleIds: [roleId],
           groupIds: [groupId],
@@ -1048,7 +1048,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, notInGroup },
+        filters: { tenantId: tenantId.attributes.value, notInGroup },
       });
     });
   });
