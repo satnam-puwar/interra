@@ -152,7 +152,7 @@ export class StaffService implements IStaffService {
       kind: 'user',
       id: principal.userId.attributes.value,
       service: SERVICE_NAME,
-      uri: `staff/${userId}/tenant`,
+      uri: `staff/${principal.userId.attributes.value}/tenant`,
     });
 
     if (!Boolean(assignAll) && tenantIds.length === 0) {
