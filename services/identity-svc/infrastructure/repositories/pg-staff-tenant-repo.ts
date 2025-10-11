@@ -41,11 +41,12 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     userId: UUID,
     tenants: UUID[],
     defaultTenantId: string,
+    assignAll: boolean,
   ): Promise<string[]> {
     let tenantIdsArray: string[];
     tenantIdsArray = tenants.map(t => t.attributes.value);
     //For all tenants, fetch all except default
-    if (tenantIdsArray.length === 0) {
+    if (Boolean(assignAll) && tenantIdsArray.length === 0) {
       const rows = await this._client
         .selectFrom('identity.tenants')
         .select(['id'])

@@ -94,7 +94,7 @@ export interface CreateStaffPayload {
 export interface CreateTenantStaffPayload {
   userId: UUID;
   tenantIds: UUID[];
-  all: boolean;
+  selectAll: boolean;
 }
 
 export type UpdateStaffPayload = Partial<

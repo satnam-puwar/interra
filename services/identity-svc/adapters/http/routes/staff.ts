@@ -69,7 +69,7 @@ const userSchema = Type.Object({
 });
 
 export const assignTenantSchema = Type.Object({
-  all: Type.Boolean(),
+  selectAll: Type.Boolean(),
   tenantIds: Type.Array(Type.String({ format: 'uuid' })),
 });
 
@@ -147,7 +147,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       schema: {
         summary: 'Replace staff tenant assignments',
         description:
-          "Replaces the staff user's tenant assignments to exactly match the requested set. If all is true, the user is assigned to all tenants except their default tenant (tenantIds are ignored). If all is false or omitted, tenantIds must be a non-empty array and the final assignments will exactly match that set (the default tenant is always excluded). The operation is idempotent and uses a replace semantics (delete those not in the set, then upsert the rest).",
+          "Replaces the staff user's tenant assignments to exactly match the requested set. If selectAll is true, the user is assigned to all tenants except their default tenant. If selectAll is false or omitted, tenantIds must be a non-empty array and the final assignments will exactly match that set (the default tenant is always excluded). The operation is idempotent and uses a replace semantics (delete those not in the set, then upsert the rest).",
         tags: ['Staff'],
         security: [{ bearerAuth: [] }],
         params: assignTenantParamsSchema,
@@ -164,7 +164,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'user:update',
+              action: 'tenant-staff:update',
               resource: (req: FastifyRequest): Resource =>
                 describeResource(req, 'user', SERVICE_NAME),
             },
@@ -182,7 +182,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = {
         userId,
         tenantIds: body.tenantIds,
-        all: body.all,
+        selectAll: body.selectAll,
       };
       const result = await staffService.assignTenantsToStaff(
         payload as CreateTenantStaffPayload,

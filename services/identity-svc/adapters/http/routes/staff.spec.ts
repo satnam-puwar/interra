@@ -299,7 +299,7 @@ describe('staff routes', () => {
         method: 'PUT',
         url: `/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { all: false, tenantIds },
+        payload: { selectAll: false, tenantIds },
       });
       // debug output removed once stable
       expect(res.statusCode).toBe(200);
@@ -310,7 +310,7 @@ describe('staff routes', () => {
         {
           userId,
           tenantIds,
-          all: false,
+          selectAll: false,
         },
         expect.anything(),
       );
@@ -330,7 +330,7 @@ describe('staff routes', () => {
         method: 'PUT',
         url: `/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { all: false, tenantIds },
+        payload: { selectAll: false, tenantIds },
       });
 
       expect(res.statusCode).toBe(404);
@@ -346,7 +346,7 @@ describe('staff routes', () => {
         method: 'PUT',
         url: `/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { all: false, tenantIds: [] },
+        payload: { selectAll: false, tenantIds: [] },
       });
 
       expect(res.statusCode).toBe(400);
