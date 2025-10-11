@@ -1187,7 +1187,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             token: Type.String(),
           }),
           400: errorResponseSchemas[400],
-          404: errorResponseSchemas[404],
+          500: errorResponseSchemas[500],
         },
       },
     },
