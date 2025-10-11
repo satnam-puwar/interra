@@ -188,4 +188,8 @@ export interface IInvitationRepository {
   createInvitationUsageRecord(invitationId: UUID, userId: UUID): Promise<void>;
   assignRolesToUser(userId: UUID, roleIds: UUID[]): Promise<void>;
   assignGroupsToUser(userId: UUID, groupIds: UUID[]): Promise<void>;
+  getAllInvitationsForTenant(
+    tenantId: UUID,
+    type: 'user' | 'guest',
+  ): Promise<(InvitationData | GuestInvitationData)[]>;
 }

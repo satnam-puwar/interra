@@ -1049,4 +1049,29 @@ export class PgInvitationRepo implements IInvitationRepository {
       )
       .execute();
   }
+
+  async getAllInvitationsForTenant(
+    tenantId: UUID,
+    type: 'user' | 'guest',
+  ): Promise<(InvitationData | GuestInvitationData)[]> {
+    if (type === 'user') {
+      const invitations = await this._client
+        .selectFrom('identity.invitations')
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('isDeleted', '=', false)
+        .selectAll()
+        .execute();
+
+      return Promise.all(invitations.map(async inv => this.enrichInvitationData(inv)));
+    } else {
+      const guestInvitations = await this._client
+        .selectFrom('identity.guest_invitations')
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('isDeleted', '=', false)
+        .selectAll()
+        .execute();
+
+      return Promise.all(guestInvitations.map(async inv => this.enrichGuestInvitationData(inv)));
+    }
+  }
 }

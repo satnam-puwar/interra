@@ -151,4 +151,6 @@ export interface IInvitationService {
     principal: Principal,
   ): Promise<void>;
   acceptInvitation(token: string, principal: Principal, resolvedTenantId: UUID): Promise<void>;
+  exportInvitationsToExcel(tenantId: UUID, principal: Principal): Promise<Buffer>;
+  exportGuestInvitationsToExcel(resolvedTenantId: UUID, principal: Principal): Promise<Buffer>;
 }

@@ -9,7 +9,9 @@ import type {
   UserInvitationServiceResponse,
 } from '@domain/interfaces/invitation-service';
 import type {
+  GuestInvitationData,
   IInvitationRepository,
+  InvitationData,
   UserInvitationRepoQuery,
 } from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
@@ -25,6 +27,7 @@ import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import excelJs from 'exceljs';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -388,5 +391,209 @@ export class InvitationService implements IInvitationService {
       const groupIds = invitation.groupIds.map(group => group);
       await this.invitationRepo.assignGroupsToUser(principal.userId, groupIds);
     }
+  }
+
+  async exportInvitationsToExcel(tenantId: UUID, principal: Principal): Promise<Buffer> {
+    await this.authz.enforceOrThrow(principal, 'invitation:export', {
+      kind: 'invitation',
+      tenant: tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+    });
+    const invitationData = (await this.invitationRepo.getAllInvitationsForTenant(
+      tenantId,
+      'user',
+    )) as InvitationData[];
+    if (invitationData.length === 0) {
+      throw new BadValueError('No invitations found for the specified tenant.');
+    }
+
+    // Get all the roles and group for this tenant to decorate the export data. Also this will save us from making multiple calls to DB later.
+    const [roles, groups] = await Promise.all([
+      this.roleRepo.getRolesByTenant(tenantId),
+      this.groupRepo.getByTenantId(tenantId),
+    ]);
+
+    // Map role and group IDs to their names for easier lookup
+    const roleMap = new Map(roles.map(role => [role.id.attributes.value, role.attributes.name]));
+    const groupMap = new Map(
+      groups.map(group => [group.id.attributes.value, group.attributes.name]),
+    );
+
+    // Using exceljs to create an Excel file
+    const workbook = new excelJs.Workbook();
+    const worksheet = workbook.addWorksheet('Invitations');
+
+    // Define columns
+    worksheet.columns = [
+      { header: 'ID', key: 'id', width: 36 },
+      { header: 'Purpose', key: 'purpose', width: 20 },
+      { header: 'Token', key: 'token', width: 64 },
+      { header: 'Target Audience', key: 'targetAudience', width: 20 },
+      { header: 'Expires At', key: 'expiresAt', width: 20 },
+      { header: 'Revoked At', key: 'revokedAt', width: 20 },
+      { header: 'Last Used At', key: 'lastUsedAt', width: 20 },
+      { header: 'Created At', key: 'createdAt', width: 20 },
+      { header: 'Updated At', key: 'updatedAt', width: 20 },
+      { header: 'Roles', key: 'roles', width: 50 },
+      { header: 'Groups', key: 'groups', width: 50 },
+    ];
+
+    // Add rows
+    invitationData.forEach(invitation => {
+      worksheet.addRow({
+        id: invitation.id,
+        purpose: invitation.purpose,
+        token: invitation.token,
+        targetAudience: invitation.targetAudience,
+        expiresAt:
+          invitation.expiresAt.getDate() +
+          '/' +
+          (invitation.expiresAt.getMonth() + 1) +
+          '/' +
+          invitation.expiresAt.getFullYear(),
+        revokedAt: invitation.revokedAt
+          ? invitation.revokedAt.getDate() +
+            '/' +
+            (invitation.revokedAt.getMonth() + 1) +
+            '/' +
+            invitation.revokedAt.getFullYear()
+          : '',
+        lastUsedAt: invitation.lastUsedAt
+          ? invitation.lastUsedAt.getDate() +
+            '/' +
+            (invitation.lastUsedAt.getMonth() + 1) +
+            '/' +
+            invitation.lastUsedAt.getFullYear()
+          : '',
+        createdAt:
+          invitation.createdAt.getDate() +
+          '/' +
+          (invitation.createdAt.getMonth() + 1) +
+          '/' +
+          invitation.createdAt.getFullYear(),
+        updatedAt:
+          invitation.updatedAt.getDate() +
+          '/' +
+          (invitation.updatedAt.getMonth() + 1) +
+          '/' +
+          invitation.updatedAt.getFullYear(),
+        roles: invitation.roleIds.map(roleId => roleMap.get(roleId.attributes.value)).join(', '),
+        groups: invitation.groupIds
+          .map(groupId => groupMap.get(groupId.attributes.value))
+          .join(', '),
+      });
+    });
+
+    // Generate buffer
+    const result = await workbook.xlsx.writeBuffer();
+    return Buffer.isBuffer(result) ? result : Buffer.from(result as ArrayBuffer);
+  }
+
+  async exportGuestInvitationsToExcel(
+    resolvedTenantId: UUID,
+    principal: Principal,
+  ): Promise<Buffer> {
+    await this.authz.enforceOrThrow(principal, 'invitation:export', {
+      kind: 'invitation',
+      tenant: resolvedTenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${resolvedTenantId.attributes.value}/users/invitations`,
+    });
+    const invitationData = (await this.invitationRepo.getAllInvitationsForTenant(
+      resolvedTenantId,
+      'guest',
+    )) as GuestInvitationData[];
+    if (invitationData.length === 0) {
+      throw new BadValueError('No guest invitations found for the specified tenant.');
+    }
+
+    // Get all the roles and group for this tenant to decorate the export data. Also this will save us from making multiple calls to DB later.
+    const [roles, groups] = await Promise.all([
+      this.roleRepo.getRolesByTenant(resolvedTenantId),
+      this.groupRepo.getByTenantId(resolvedTenantId),
+    ]);
+
+    // Map role and group IDs to their names for easier lookup
+    const roleMap = new Map(roles.map(role => [role.id.attributes.value, role.attributes.name]));
+    const groupMap = new Map(
+      groups.map(group => [group.id.attributes.value, group.attributes.name]),
+    );
+
+    // Using exceljs to create an Excel file
+    const workbook = new excelJs.Workbook();
+    const worksheet = workbook.addWorksheet('Guest Invitations');
+
+    // Define columns
+    worksheet.columns = [
+      { header: 'ID', key: 'id', width: 36 },
+      { header: 'Email', key: 'email', width: 30 },
+      { header: 'Purpose', key: 'purpose', width: 20 },
+      { header: 'Token', key: 'token', width: 64 },
+      { header: 'Link Expires At', key: 'linkExpiresAt', width: 20 },
+      { header: 'Account Expires At', key: 'accountExpiresAt', width: 20 },
+      { header: 'Accepted At', key: 'acceptedAt', width: 20 },
+      { header: 'Accepted User ID', key: 'acceptedUserId', width: 36 },
+      { header: 'Revoked At', key: 'revokedAt', width: 20 },
+      { header: 'Created At', key: 'createdAt', width: 20 },
+      { header: 'Updated At', key: 'updatedAt', width: 20 },
+      { header: 'Roles', key: 'roles', width: 50 },
+      { header: 'Groups', key: 'groups', width: 50 },
+    ];
+
+    // Add rows
+    invitationData.forEach(invitation => {
+      worksheet.addRow({
+        id: invitation.id,
+        email: invitation.email,
+        purpose: invitation.purpose,
+        token: invitation.token,
+        linkExpiresAt:
+          invitation.linkExpiresAt.getDate() +
+          '/' +
+          (invitation.linkExpiresAt.getMonth() + 1) +
+          '/' +
+          invitation.linkExpiresAt.getFullYear(),
+        accountExpiresAt:
+          invitation.accountExpiresAt.getDate() +
+          '/' +
+          (invitation.accountExpiresAt.getMonth() + 1) +
+          '/' +
+          invitation.accountExpiresAt.getFullYear(),
+        acceptedAt: invitation.acceptedAt
+          ? invitation.acceptedAt.getDate() +
+            '/' +
+            (invitation.acceptedAt.getMonth() + 1) +
+            '/' +
+            invitation.acceptedAt.getFullYear()
+          : '',
+        acceptedUserId: invitation.acceptedUserId ?? '',
+        revokedAt: invitation.revokedAt
+          ? invitation.revokedAt.getDate() +
+            '/' +
+            (invitation.revokedAt.getMonth() + 1) +
+            '/' +
+            invitation.revokedAt.getFullYear()
+          : '',
+        createdAt:
+          invitation.createdAt.getDate() +
+          '/' +
+          (invitation.createdAt.getMonth() + 1) +
+          '/' +
+          invitation.createdAt.getFullYear(),
+        updatedAt:
+          invitation.updatedAt.getDate() +
+          '/' +
+          (invitation.updatedAt.getMonth() + 1) +
+          '/' +
+          invitation.updatedAt.getFullYear(),
+        roles: invitation.roles.map(role => roleMap.get(role.id)).join(', '),
+        groups: invitation.groups.map(group => groupMap.get(group.id)).join(', '),
+      });
+    });
+
+    // Generate buffer
+    const result = await workbook.xlsx.writeBuffer();
+    return Buffer.isBuffer(result) ? result : Buffer.from(result as ArrayBuffer);
   }
 }

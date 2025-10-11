@@ -1202,6 +1202,109 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ message: 'Invitation accepted successfully' });
     },
   );
+
+  // An API to export the invitation data into excel format. From payload it will be nothing but in response the excel file should be downloaded
+  fastify.get<{
+    Querystring: {};
+    Reply: Buffer;
+  }>(
+    '/invitations/export',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        summary: 'Export user invitations to an Excel file',
+        description:
+          "Export all user invitations associated with the authenticated user's tenant into an Excel file. The exported file contains detailed information about each invitation.",
+        headers: tenantHeaderSchema,
+        querystring: Type.Object({}),
+        response: {
+          // 200: Type.FILE,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'invitation:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { principal } = req;
+      const { resolvedTenantId } = req;
+
+      const buffer = await invitationService.exportInvitationsToExcel(resolvedTenantId, principal);
+
+      const fileName = `user_invitations_${new Date().toISOString()}.xlsx`;
+
+      reply
+        .header('Content-Disposition', `attachment; filename="${fileName}"`)
+        .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        .send(buffer);
+    },
+  );
+
+  // An API to export the guest invitation data into excel format. From payload it will be nothing but in response the excel file should be downloaded
+  fastify.get<{
+    Querystring: {};
+    Reply: Buffer;
+  }>(
+    '/invitations/guests/export',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        summary: 'Export guest user invitations to an Excel file',
+        description:
+          "Export all guest user invitations associated with the authenticated user's tenant into an Excel file. The exported file contains detailed information about each invitation.",
+        headers: tenantHeaderSchema,
+        querystring: Type.Object({}),
+        response: {
+          // 200: Type.FILE,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'invitation:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { principal } = req;
+      const { resolvedTenantId } = req;
+
+      const buffer = await invitationService.exportGuestInvitationsToExcel(
+        resolvedTenantId,
+        principal,
+      );
+
+      const fileName = `guest_user_invitations_${new Date().toISOString()}.xlsx`;
+
+      reply
+        .header('Content-Disposition', `attachment; filename="${fileName}"`)
+        .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        .send(buffer);
+    },
+  );
 };
 
 export default userRoutes;
