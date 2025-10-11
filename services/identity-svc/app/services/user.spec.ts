@@ -278,6 +278,7 @@ describe('UserService', () => {
       const mockAuthResponse = { authId: new UUID().attributes.value, email: validPayload.email };
 
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(mockRole);
       groupRepo.getById.mockResolvedValue(mockGroup);
@@ -287,12 +288,13 @@ describe('UserService', () => {
 
       expect(result).toBe(mockUser);
       expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(validPayload.username);
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).toHaveBeenCalledOnce();
     });
 
-    it('should throw UniqueConstraintViolationError when user already exists', async () => {
+    it('should throw UniqueConstraintViolationError when user already exists with same email', async () => {
       const existingUser = createMockUser({ email: validPayload.email });
 
       userRepo.getByEmail.mockResolvedValue(existingUser);
@@ -309,16 +311,37 @@ describe('UserService', () => {
       expect(userRepo.save).not.toHaveBeenCalled();
     });
 
+    it('should throw UniqueConstraintViolationError when user already exists with same username', async () => {
+      const existingUser = createMockUser({ username: validPayload.username });
+
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(existingUser);
+
+      await expect(service.createUser(validPayload)).rejects.toThrow(
+        UniqueConstraintViolationError,
+      );
+      await expect(service.createUser(validPayload)).rejects.toThrow(
+        `User with username ${validPayload.username} already exists`,
+      );
+
+      expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(validPayload.username);
+      expect(externalAuthRepo.createAuthExternalUser).not.toHaveBeenCalled();
+      expect(userRepo.save).not.toHaveBeenCalled();
+    });
+
     it('should throw NotFoundError when role not found', async () => {
       const mockAuthResponse = { authId: new UUID().attributes.value, email: validPayload.email };
 
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(null);
 
       await expect(service.createUser(validPayload)).rejects.toThrow(NotFoundError);
 
       expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(validPayload.username);
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
     });
@@ -328,6 +351,7 @@ describe('UserService', () => {
       const mockAuthResponse = { authId: new UUID().attributes.value, email: validPayload.email };
 
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(mockRole);
       groupRepo.getById.mockResolvedValue(null);
@@ -335,6 +359,7 @@ describe('UserService', () => {
       await expect(service.createUser(validPayload)).rejects.toThrow(NotFoundError);
 
       expect(userRepo.getByEmail).toHaveBeenCalledWith(validPayload.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(validPayload.username);
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
       expect(userRepo.save).not.toHaveBeenCalled();
     });
@@ -358,6 +383,7 @@ describe('UserService', () => {
       };
 
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValueOnce(mockRole1).mockResolvedValueOnce(mockRole2);
       groupRepo.getById.mockResolvedValueOnce(mockGroup1).mockResolvedValueOnce(mockGroup2);
@@ -367,6 +393,7 @@ describe('UserService', () => {
 
       expect(result).toBe(mockUser);
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultiple.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(payloadWithMultiple.username);
       expect(roleRepo.getById).toHaveBeenCalledTimes(2);
       expect(groupRepo.getById).toHaveBeenCalledTimes(2);
     });
@@ -384,6 +411,7 @@ describe('UserService', () => {
       };
 
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       userRepo.save.mockResolvedValue(mockUser);
 
@@ -391,6 +419,7 @@ describe('UserService', () => {
 
       expect(result).toBe(mockUser);
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithEmpty.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(payloadWithEmpty.username);
       expect(roleRepo.getById).not.toHaveBeenCalled();
       expect(groupRepo.getById).not.toHaveBeenCalled();
     });
@@ -407,6 +436,7 @@ describe('UserService', () => {
       };
 
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
 
@@ -414,6 +444,7 @@ describe('UserService', () => {
         `Roles not found: ${payloadWithMultipleRoles.roleIds.join(', ')}`,
       );
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleRoles.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(payloadWithMultipleRoles.username);
     });
 
     it('should include missing group IDs in error message', async () => {
@@ -429,6 +460,7 @@ describe('UserService', () => {
       };
 
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
+      userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(mockRole);
       groupRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
@@ -437,6 +469,7 @@ describe('UserService', () => {
         `Groups not found: ${payloadWithMultipleGroups.groupIds.join(', ')}`,
       );
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleGroups.email);
+      expect(userRepo.getByUsername).toHaveBeenCalledWith(payloadWithMultipleGroups.username);
     });
   });
 
