@@ -100,6 +100,9 @@ function reconstructStaff(user: User): {
     lastName: user.attributes.lastName,
     email: user.attributes.email,
     username: user.attributes.username,
+    ...(user.attributes.phoneNumber !== undefined && {
+      phoneNumber: user.attributes.phoneNumber,
+    }),
     isActive: user.attributes.isActive ?? false,
     tenantId: user.attributes.tenantId.attributes.value,
   } as {
@@ -113,10 +116,6 @@ function reconstructStaff(user: User): {
     isActive: boolean;
     tenantId: string;
   };
-
-  if (user.attributes.phoneNumber != null) {
-    attributes.phoneNumber = user.attributes.phoneNumber;
-  }
 
   return {
     id: user.id.attributes.value,

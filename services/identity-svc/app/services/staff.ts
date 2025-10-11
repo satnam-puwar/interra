@@ -53,12 +53,6 @@ export class StaffService {
       }
     }
 
-    // const externalAuthUser = await this.externalAuthRepository.createAuthExternalStaff({
-    //   email: payload.email,
-    //   password: payload.password,
-    //   firstName: payload.firstName,
-    //   lastName: payload.lastName,
-    // });
     const user = User.create(
       {
         authId: new UUID(payload.authId),
@@ -67,8 +61,7 @@ export class StaffService {
         middleName: payload.middleName ?? null,
         lastName: payload.lastName,
         email: payload.email,
-        // Username is derived from email
-        username: payload.email,
+        username: '',
         isActive: payload.isActive,
       },
       roles,
@@ -107,11 +100,7 @@ export class StaffService {
         total = totalCount;
         fetched += tenants.length;
         for (const t of tenants) {
-          try {
-            addTenant(new UUID(t.id));
-          } catch {
-            // ignore invalid ids
-          }
+          addTenant(new UUID(t.id));
         }
         if (tenants.length < limit) break;
         page += 1;
@@ -124,42 +113,36 @@ export class StaffService {
           tenantId,
           isActive: true,
           createdBy: new UUID(payload.createdBy),
-          updatedBy: new UUID(payload.createdBy),
+          updatedBy: new UUID(payload.updatedBy),
         }),
       ),
     );
 
-    // Step 3: Send magic login email using template
-    // const { apiKey } = this.config;
-    // if (!apiKey) {
-    //   throw new Error('Externalauth API key is not configured');
-    // }
-    // Build headers safely; validate apiKey to avoid undefined Authorization
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const { apiKey } = this.config;
     if (typeof apiKey !== 'string' || apiKey.trim() === '') {
       throw new UnauthorizedError('API key is not configured or is invalid');
     }
     headers.Authorization = apiKey;
-    // const emailRes = await fetch(
-    //   `${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`,
-    //   {
-    //     method: 'POST',
-    //     headers,
-    //     body: JSON.stringify({
-    //       userIds: [payload.authId], // or recipientEmails: [payload.email] if no user yet
-    //       requestData: {
-    //         firstName: payload.firstName,
-    //         lastName: payload.lastName,
-    //       },
-    //     }),
-    //   },
-    // );
+    const emailRes = await fetch(
+      `${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          userIds: [payload.authId], // or recipientEmails: [payload.email] if no user yet
+          requestData: {
+            firstName: payload.firstName,
+            lastName: payload.lastName,
+          },
+        }),
+      },
+    );
 
-    // if (!emailRes.ok) {
-    //   const errText = await emailRes.text();
-    //   throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
-    // }
+    if (!emailRes.ok) {
+      const errText = await emailRes.text();
+      throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
+    }
 
     return savedUser;
   }
