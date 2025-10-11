@@ -28,6 +28,7 @@ import {
   PgUserRepo,
   PgPasswordRepo,
 } from '@infrastructure/repositories';
+import { PgStaffRepo } from '@infrastructure/repositories/pg-staff-repo';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -136,6 +137,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
+  const staffRepo = new PgStaffRepo(db);
 
   // Create services
 
@@ -181,7 +183,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleService = new RoleService(roleRepo, permissionService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
-  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const staffService = new StaffService(userRepo, roleRepo, staffRepo, tenantService);
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);

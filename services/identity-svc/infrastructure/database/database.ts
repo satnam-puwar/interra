@@ -24,6 +24,7 @@ import type { NotificationCategory } from './schemas/notification-category';
 import type { UserResolvedNotificationPrefs } from './schemas/user-resolved-notification-prefs';
 import type { UserNotificationGlobalPrefs } from './schemas/user-notification-global-prefs';
 import type { NotificationPrefAudits } from './schemas/notification-pref-audits';
+import type { StaffTenantsTable } from './schemas/staff-tenants-table';
 import type { UserNotificationCategoryPrefs } from './schemas/user-notification-category-prefs';
 import type { GuestInvitationsTable } from './schemas/guest-invitations-table';
 import type { GuestInvitationEventsTable } from './schemas/guest-invitation-events-table';
@@ -60,4 +61,5 @@ export interface IdentityDatabase {
   'identity.guest_invitation_events': GuestInvitationEventsTable;
   'identity.guest_invitation_roles': GuestInvitationRolesTable;
   'identity.guest_invitation_groups': GuestInvitationGroupsTable;
+  'identity.staff_tenants': StaffTenantsTable;
 }

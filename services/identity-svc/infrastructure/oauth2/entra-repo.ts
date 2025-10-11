@@ -11,7 +11,13 @@ export class EntraRepository {
   /**
    * Check if a user exists in Microsoft Entra ID by email
    */
-  async checkUserByEmail(email: string): Promise<{ exists: boolean; email?: string; id?: string }> {
+  async checkUserByEmail(email: string): Promise<{
+    exists: boolean;
+    email?: string;
+    id?: string;
+    firstname?: string;
+    lastname?: string;
+  }> {
     try {
       const url = `${this.config.baseUrl}/api/user?email=${encodeURIComponent(email)}`;
 
@@ -38,6 +44,8 @@ export class EntraRepository {
       return {
         exists: true,
         email: data.user.email,
+        firstname: data.user.firstName,
+        lastname: data.user.lastName,
         id: data.user.id,
       };
     } catch (err: unknown) {
