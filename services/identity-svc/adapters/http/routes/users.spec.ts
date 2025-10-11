@@ -311,7 +311,7 @@ describe('user routes', () => {
       expect(invitationService.getGuestInvitationByToken).toHaveBeenCalledWith(token);
     });
 
-    it('should return 404 when guest invitation token is not found', async () => {
+    it('should return 400 when guest invitation token is not found', async () => {
       const token = 'missing-token-xyz';
       invitationService.getGuestInvitationByToken.mockResolvedValueOnce(null);
 
@@ -320,9 +320,12 @@ describe('user routes', () => {
         url: `/invitations/guests/${token}/details`,
       });
 
-      expect(res.statusCode).toBe(404);
+      expect(res.statusCode).toBe(400);
       const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message', 'Guest invitation not found');
+      expect(error).toHaveProperty(
+        'message',
+        'The invitation link you clicked is not valid or has been corrupted.',
+      );
     });
   });
 

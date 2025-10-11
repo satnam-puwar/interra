@@ -360,9 +360,7 @@ export class InvitationService implements IInvitationService {
     const linkDetails = await this.invitationRepo.getGuestInvitationByToken(token);
 
     if (linkDetails === null) {
-      throw new BadValueError(
-        'The invitation link you clicked is not valid or has been corrupted.',
-      );
+      return null;
     }
 
     return {
@@ -385,9 +383,7 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('The email provided does not match the invitation email.');
     }
 
-    const enrichedInvitation = await this.invitationRepo.getGuestInvitationById(
-      new UUID(invitation.id),
-    );
+    const enrichedInvitation = await this.invitationRepo.getGuestInvitationById(invitation.id);
 
     if (enrichedInvitation === null) {
       throw new BadValueError(

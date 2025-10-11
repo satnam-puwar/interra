@@ -200,9 +200,7 @@ describe('InvitationService', () => {
       const token = 'missing-token';
       (mockInvitationRepo.getGuestInvitationByToken as any).mockResolvedValueOnce(null);
 
-      await expect(invitationService.getGuestInvitationByToken(token)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(invitationService.getGuestInvitationByToken(token)).resolves.toBe(null);
     });
   });
 

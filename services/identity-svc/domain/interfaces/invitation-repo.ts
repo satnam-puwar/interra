@@ -174,7 +174,7 @@ export interface IInvitationRepository {
   createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
   getGuestInvitationByToken(
     token: string,
-  ): Promise<{ id: string; token: string; email: string; agency: string } | null>;
+  ): Promise<{ id: UUID; token: string; email: string; agency: string } | null>;
   getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;

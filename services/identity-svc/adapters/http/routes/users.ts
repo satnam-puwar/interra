@@ -1197,7 +1197,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const invitation = await invitationService.getGuestInvitationByToken(token);
 
       if (invitation === null) {
-        throw new NotFoundError('Guest invitation not found');
+        throw new BadValueError(
+          'The invitation link you clicked is not valid or has been corrupted.',
+        );
       }
 
       return reply.status(200).send(invitation);

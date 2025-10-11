@@ -261,7 +261,7 @@ export class PgInvitationRepo implements IInvitationRepository {
 
   async getGuestInvitationByToken(
     token: string,
-  ): Promise<{ id: string; token: string; email: string; agency: string } | null> {
+  ): Promise<{ id: UUID; token: string; email: string; agency: string } | null> {
     // In this query join the tenants table and get the agency name
     const guestInvitation = await this._client
       .selectFrom('identity.guest_invitations')
@@ -299,7 +299,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       token: guestInvitation.token,
       email: guestInvitation.email,
       agency: guestInvitation.name,
-      id: guestInvitation.id,
+      id: new UUID(guestInvitation.id),
     };
   }
 
