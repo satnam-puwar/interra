@@ -3,7 +3,7 @@ import { describe, it, beforeEach, expect, vi } from 'vitest';
 import staffRoutes from './staff';
 import type { FastifyInstance } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 
 // Partial mock to override getAuthenticatedUser only
 vi.mock('@intterra/http', async () => {
@@ -32,6 +32,7 @@ import type { IdentityServiceDIContainer } from 'di';
 
 const jwtSecret = 'test-secret';
 const value = new UUID();
+process.env.JWT_SECRET = jwtSecret;
 
 // --- Extend Vitest Context ---
 interface CustomTestContext extends TestContext {
@@ -153,6 +154,13 @@ function buildFastifyWithUserService(
     getter: () => diContainer,
   });
   fastify.decorateRequest('userPayload', { getter: () => userPayload });
+  fastify.decorateRequest('principal', {
+    getter: () => ({
+      authenticated: true,
+      userId: userPayload.userId,
+      tenantId: userPayload.tenantId,
+    }),
+  });
   fastify.register(staffRoutes);
   return fastify;
 }
@@ -259,7 +267,7 @@ describe('staff routes', () => {
     });
   });
 
-  describe('POST /:userId/tenant', () => {
+  describe('PUT /:userId/tenant', () => {
     it<CustomTestContext>('assigns tenants to staff (success)', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
       const userId = new UUID().attributes.value;
@@ -283,21 +291,24 @@ describe('staff routes', () => {
       );
 
       const res = await fastify.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { tenantIds },
+        payload: { all: false, tenantIds },
       });
       // debug output removed once stable
       expect(res.statusCode).toBe(200);
       const body = res.json();
       expect(Array.isArray(body)).toBe(true);
       expect(body).toHaveLength(tenantIds.length);
-      expect(staffService.assignTenantsToStaff).toHaveBeenCalledWith({
-        userId,
-        tenantIds,
-        actorId: userPayload.userId.attributes.value,
-      });
+      expect(staffService.assignTenantsToStaff).toHaveBeenCalledWith(
+        {
+          userId,
+          tenantIds,
+          all: false,
+        },
+        expect.anything(),
+      );
       // Basic shape checks
       expect(body[0]).toHaveProperty('id');
       expect(body[0]).toHaveProperty('attributes');
@@ -311,10 +322,10 @@ describe('staff routes', () => {
       staffService.assignTenantsToStaff.mockRejectedValue(new NotFoundError('User not found'));
 
       const res = await fastify.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { tenantIds },
+        payload: { all: false, tenantIds },
       });
 
       expect(res.statusCode).toBe(404);
@@ -324,19 +335,20 @@ describe('staff routes', () => {
     it<CustomTestContext>('validates body - empty tenantIds array', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
       const userId = new UUID().attributes.value;
+      staffService.assignTenantsToStaff.mockRejectedValue(new BadValueError('Tenant not selected'));
 
       const res = await fastify.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { tenantIds: [] },
+        payload: { all: false, tenantIds: [] },
       });
 
       expect(res.statusCode).toBe(400);
       const body = res.json();
       expect(body).toHaveProperty('message');
       // generic validation error OK; schema library may not list specific field
-      expect(body.message).toMatch(/validation/i);
+      expect(body.message).toMatch(/tenant/i);
     });
   });
 });

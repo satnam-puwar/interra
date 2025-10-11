@@ -190,6 +190,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(
+    authorizationService,
     userRepo,
     roleRepo,
     groupRepo,

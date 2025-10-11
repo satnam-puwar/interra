@@ -1,9 +1,17 @@
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
+import {
+  getAuthenticatedUser,
+  errorResponseSchemas,
+  createEntitySchema,
+  describeResource,
+} from '@intterra/http';
 import { transformUserToDTO, transformTenantStaffToDTO } from '@app/dtos';
 import { NotFoundError } from '@intterra/errors';
+import type { Resource } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
+import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
 
 //=== SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -61,7 +69,8 @@ const userSchema = Type.Object({
 });
 
 export const assignTenantSchema = Type.Object({
-  tenantIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1 }),
+  all: Type.Boolean(),
+  tenantIds: Type.Array(Type.String({ format: 'uuid' })),
 });
 
 export const assignTenantParamsSchema = Type.Object({
@@ -128,7 +137,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   );
 
   // assign tenants to staff
-  fastify.post<{
+  fastify.put<{
     Params: Static<typeof assignTenantParamsSchema>;
     Body: Static<typeof assignTenantSchema>;
     Reply: Static<typeof staffTenantSchema>[];
@@ -136,24 +145,49 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:userId/tenant',
     {
       schema: {
+        summary: 'Replace staff tenant assignments',
+        description:
+          "Replaces the staff user's tenant assignments to exactly match the requested set. If all is true, the user is assigned to all tenants except their default tenant (tenantIds are ignored). If all is false or omitted, tenantIds must be a non-empty array and the final assignments will exactly match that set (the default tenant is always excluded). The operation is idempotent and uses a replace semantics (delete those not in the set, then upsert the rest).",
+        tags: ['Staff'],
+        security: [{ bearerAuth: [] }],
         params: assignTenantParamsSchema,
         body: assignTenantSchema,
         response: {
           200: Type.Array(staffTenantSchema),
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:update',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'user', SERVICE_NAME),
+            },
+          ],
         },
       },
     },
     async (req, reply) => {
-      const { userId } = req.params;
-      const { tenantIds } = req.body;
-      const actor = getAuthenticatedUser(req);
-      const result = await staffService.assignTenantsToStaff({
+      const {
+        principal,
+        params: { userId },
+        body,
+      } = req;
+
+      const payload = {
         userId,
-        tenantIds,
-        actorId: actor.userId.attributes.value,
-      });
+        tenantIds: body.tenantIds,
+        all: body.all,
+      };
+      const result = await staffService.assignTenantsToStaff(
+        payload as CreateTenantStaffPayload,
+        principal,
+      );
       return reply.status(200).send(result.map(transformTenantStaffToDTO));
     },
   );
