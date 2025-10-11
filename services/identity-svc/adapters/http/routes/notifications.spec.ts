@@ -51,6 +51,7 @@ describe('notification routes', () => {
       authorizationManagementService: stub,
       moduleService: stub,
       userMfaService: stub,
+      user2FaService: stub,
       staffService: stub,
       invitationService: stub,
       notificationService,

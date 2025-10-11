@@ -163,6 +163,9 @@ function buildFastifyWithTermsService(
     createGuestInvitations: vi.fn(),
     getGuestInvitations: vi.fn(),
     getUserInvitations: vi.fn(),
+    revokeInvitations: vi.fn(),
+    deleteInvitations: vi.fn(),
+    extendInvitationExpiration: vi.fn(),
   };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
@@ -195,6 +198,7 @@ function buildFastifyWithTermsService(
     invitationService: mockInvitationService,
     passwordPolicy: {} as any,
     notificationService: mockNotificationService,
+    user2FaService: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);
