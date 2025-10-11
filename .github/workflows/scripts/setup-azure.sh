@@ -94,6 +94,16 @@ validate_prerequisites() {
         exit 1
     fi
     
+    # Check if jq is installed
+    if ! command -v jq &> /dev/null; then
+        print_error "jq is not installed. This script requires jq for JSON parsing."
+        print_error "Install jq using your package manager:"
+        print_error "  - Ubuntu/Debian: apt-get install jq"
+        print_error "  - macOS: brew install jq"
+        print_error "  - RHEL/CentOS: yum install jq"
+        exit 1
+    fi
+    
     # Check if logged into Azure
     if [[ "$DRY_RUN" == "false" ]]; then
         if ! az account show &> /dev/null; then

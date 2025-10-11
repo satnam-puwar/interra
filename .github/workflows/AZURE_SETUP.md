@@ -40,16 +40,21 @@ az ad app federated-credential create \
     "audiences": ["api://AzureADTokenExchange"]
   }'
 
-# Create federated identity credential for all branches (optional)
+# Create federated identity credential for dev branch
 az ad app federated-credential create \
   --id <CLIENT_ID> \
   --parameters '{
-    "name": "github-branches",
+    "name": "github-dev",
     "issuer": "https://token.actions.githubusercontent.com",
-    "subject": "repo:intterra-io/<REPO_NAME>:ref:refs/heads/*",
-    "description": "GitHub Actions all branches",
+    "subject": "repo:intterra-io/<REPO_NAME>:ref:refs/heads/dev",
+    "description": "GitHub Actions dev branch",
     "audiences": ["api://AzureADTokenExchange"]
   }'
+
+# Note: Wildcards are not supported in subjects. Create separate credentials for each branch:
+# For additional branches, repeat the above command with different names and subjects:
+# - "subject": "repo:intterra-io/<REPO_NAME>:ref:refs/heads/staging"  
+# - "subject": "repo:intterra-io/<REPO_NAME>:ref:refs/heads/feature-xyz"
 
 # Create federated identity credential for pull requests (optional)
 az ad app federated-credential create \
