@@ -19,7 +19,6 @@ describe('PgCountyRepo', () => {
     ({ pgContainer } = snapshot);
   }, 60000);
 
-  const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   const testStateId1 = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
   const testStateId2 = 'f47ac10b-58cc-4372-a567-0e02b2c3d481';
 
@@ -63,17 +62,14 @@ describe('PgCountyRepo', () => {
 
   function createMockCounty(overrides?: Partial<CountyAttributes>): County {
     const stateId = overrides?.stateId ?? new UUID(testStateId1);
-    return County.create(
-      {
-        stateId: stateId,
-        fipsCounty: '001',
-        fipsCode: '01001',
-        name: 'Test County',
-        ...overrides,
-      },
-      new UUID(systemUserId),
-      new UUID(systemUserId),
-    );
+    return new County({
+      id: overrides?.id ?? new UUID(),
+      stateId: stateId,
+      fipsCounty: '001',
+      fipsCode: '01001',
+      name: 'Test County',
+      ...overrides,
+    });
   }
 
   describe('getAll', () => {
@@ -246,10 +242,6 @@ describe('PgCountyRepo', () => {
 
       expect(returnedCounty).toBeInstanceOf(County);
       expect(returnedCounty.id).toBeInstanceOf(UUID);
-      expect(returnedCounty.createdAt).toBeInstanceOf(Date);
-      expect(returnedCounty.updatedAt).toBeInstanceOf(Date);
-      expect(returnedCounty.createdBy).toBeInstanceOf(UUID);
-      expect(returnedCounty.updatedBy).toBeInstanceOf(UUID);
 
       expect(returnedCounty.attributes.name).toBe('Structure Test County');
       expect(returnedCounty.attributes.fipsCounty).toBe('001');
@@ -467,8 +459,6 @@ describe('PgCountyRepo', () => {
       expect(foundCounty.attributes.name).toBe('Reconstruction Test');
       expect(foundCounty.attributes.fipsCounty).toBe('001');
       expect(foundCounty.attributes.fipsCode).toBe('01001');
-      expect(foundCounty.createdAt).toBeInstanceOf(Date);
-      expect(foundCounty.updatedAt).toBeInstanceOf(Date);
     });
 
     it('should reconstruct counties with correct stateId references', async () => {

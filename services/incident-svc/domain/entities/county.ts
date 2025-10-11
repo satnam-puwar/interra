@@ -1,56 +1,38 @@
-import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import { BadValueError } from '@intterra/errors';
 
 export interface CountyAttributes {
+  id: UUID;
   stateId: UUID;
   fipsCounty: string;
   fipsCode: string;
   name: string;
 }
 
-export class County extends Entity<CountyAttributes> {
-  static create(
-    attributes: {
-      stateId: UUID;
-      fipsCounty: string;
-      fipsCode: string;
-      name: string;
-    },
-    createdBy: UUID,
-    updatedBy: UUID,
-  ): County {
-    if (attributes.name.trim().length === 0) {
-      throw new BadValueError('County name cannot be empty');
-    }
+/**
+ * County represents a lookup/reference entity for US counties.
+ * This is a read-only entity loaded from the database.
+ * It does not extend Entity as it doesn't have audit fields (createdBy, updatedBy, etc.)
+ */
+export class County {
+  constructor(public readonly attributes: CountyAttributes) {}
 
-    if (attributes.fipsCounty.trim().length === 0) {
-      throw new BadValueError('FIPS county code cannot be empty');
-    }
-
-    if (attributes.fipsCode.trim().length === 0) {
-      throw new BadValueError('FIPS code cannot be empty');
-    }
-
-    return new County(
-      {
-        stateId: attributes.stateId,
-        fipsCounty: attributes.fipsCounty.trim(),
-        fipsCode: attributes.fipsCode.trim(),
-        name: attributes.name.trim(),
-      },
-      {
-        createdBy,
-        updatedBy,
-      },
-    );
+  get id(): UUID {
+    return this.attributes.id;
   }
 
-  updateName(newName: string, actorId: UUID): void {
-    if (newName.trim().length === 0) {
-      throw new BadValueError('County name cannot be empty');
-    }
-    this.attributes.name = newName.trim();
-    this.touch(actorId);
+  get stateId(): UUID {
+    return this.attributes.stateId;
+  }
+
+  get fipsCounty(): string {
+    return this.attributes.fipsCounty;
+  }
+
+  get fipsCode(): string {
+    return this.attributes.fipsCode;
+  }
+
+  get name(): string {
+    return this.attributes.name;
   }
 }

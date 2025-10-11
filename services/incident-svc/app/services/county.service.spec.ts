@@ -7,35 +7,20 @@ import type { ICountyRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 
-function createMockCounty(
-  overrides: Partial<CountyAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
-): County {
-  const {
-    id: overrideId,
-    createdBy: overrideCreatedBy,
-    updatedBy: overrideUpdatedBy,
-    ...attributeOverrides
-  } = overrides;
-  const countyId = overrideId ?? new UUID();
-  const createdBy = overrideCreatedBy ?? new UUID();
-  const updatedBy = overrideUpdatedBy ?? new UUID();
-  const stateId = attributeOverrides.stateId ?? new UUID();
+function createMockCounty(overrides: Partial<CountyAttributes> = {}): County {
+  const countyId = overrides.id ?? new UUID();
+  const stateId = overrides.stateId ?? new UUID();
 
   const attributes: CountyAttributes = {
+    id: countyId,
     stateId,
     fipsCounty: '001',
     fipsCode: '01001',
     name: 'Test County',
-    ...attributeOverrides,
+    ...overrides,
   };
 
-  return new County(attributes, {
-    id: countyId,
-    createdAt: new Date('2024-01-01T00:00:00.000Z'),
-    updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-    createdBy: createdBy,
-    updatedBy: updatedBy,
-  });
+  return new County(attributes);
 }
 
 function mockCountyRepo(): MockedObject<ICountyRepository> {

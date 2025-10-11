@@ -5,21 +5,13 @@ import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 function reconstructCounty(countyData: Selectable<IncidentDatabase['lookup.counties']>): County {
-  return new County(
-    {
-      stateId: new UUID(countyData.stateId),
-      fipsCounty: countyData.fipsCounty,
-      fipsCode: countyData.fipsCode,
-      name: countyData.name,
-    },
-    {
-      id: new UUID(countyData.id),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      createdBy: new UUID(countyData.id),
-      updatedBy: new UUID(countyData.id),
-    },
-  );
+  return new County({
+    id: new UUID(countyData.id),
+    stateId: new UUID(countyData.stateId),
+    fipsCounty: countyData.fipsCounty,
+    fipsCode: countyData.fipsCode,
+    name: countyData.name,
+  });
 }
 
 export class PgCountyRepo implements ICountyRepository {
