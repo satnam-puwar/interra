@@ -7,5 +7,6 @@ export interface IStaffTenantRepository {
     userId: UUID,
     tenantIdsToKeep: UUID[],
     defaultTenantId: string,
+    assignAll: boolean,
   ): Promise<string[]>;
 }

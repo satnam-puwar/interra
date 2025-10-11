@@ -119,10 +119,10 @@ export class StaffService implements IStaffService {
     payload: CreateTenantStaffPayload,
     principal: Principal,
   ): Promise<StaffTenant[]> {
-    const { userId, tenantIds = [], all: assignAll } = payload;
-    await this.authz.enforceOrThrow(principal, 'user:update', {
+    const { userId, tenantIds = [], selectAll: assignAll } = payload;
+    await this.authz.enforceOrThrow(principal, 'tenant-staff:update', {
       kind: 'user',
-      id: userId,
+      id: principal.userId.attributes.value,
       service: SERVICE_NAME,
       uri: `staff/${userId}/tenant`,
     });
@@ -153,6 +153,7 @@ export class StaffService implements IStaffService {
       new UUID(userId),
       desiredTenantIds.map(id => new UUID(id)),
       defaultTenantId,
+      Boolean(assignAll),
     );
     // Build and upsert StaffTenant entities for final keep set
     const staffTenants = tenantsDetails.map(tenantId =>

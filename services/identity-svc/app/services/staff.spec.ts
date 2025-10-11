@@ -283,10 +283,10 @@ describe('StaffService', () => {
 
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
-        'user:update',
+        'tenant-staff:update',
         expect.objectContaining({
           kind: 'user',
-          id: baseUserId,
+          id: principal.userId.attributes.value,
           service: 'identity',
           uri: `staff/${baseUserId}/tenant`,
         }),
@@ -360,6 +360,7 @@ describe('StaffService', () => {
         expect.any(UUID),
         expect.arrayContaining([expect.any(UUID)]),
         defaultTenant.attributes.value,
+        false,
       );
     });
 
@@ -464,7 +465,7 @@ describe('StaffService', () => {
       staffTenantRepo.save.mockImplementation((st: StaffTenant) => st as any);
 
       const result = await service.assignTenantsToStaff(
-        { userId: existingUser.id.attributes.value, tenantIds: [], all: true } as any,
+        { userId: existingUser.id.attributes.value, tenantIds: [], selectAll: true } as any,
         principal,
       );
 

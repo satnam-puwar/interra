@@ -143,7 +143,12 @@ describe('PgStaffTenantRepo.getAllTenantsAndUpdateStaffTenantTable', () => {
     const keep1 = new UUID().attributes.value;
     const keep2 = new UUID().attributes.value;
     mockDb._sel.setRows([{ id: keep1 }, { id: keep2 }]);
-    const result = await repo.getAllTenantsAndUpdateStaffTenantTable(userId, [], defaultTenantId);
+    const result = await repo.getAllTenantsAndUpdateStaffTenantTable(
+      userId,
+      [],
+      defaultTenantId,
+      true,
+    );
 
     expect(mockDb.deleteFrom).toHaveBeenCalledWith('identity.staff_tenants');
     expect(mockDb._del.delWhere).toHaveBeenCalledTimes(3);
@@ -158,7 +163,12 @@ describe('PgStaffTenantRepo.getAllTenantsAndUpdateStaffTenantTable', () => {
     const keep1 = new UUID();
     const keep2 = new UUID();
 
-    await repo.getAllTenantsAndUpdateStaffTenantTable(userId, [keep1, keep2], defaultTenantId);
+    await repo.getAllTenantsAndUpdateStaffTenantTable(
+      userId,
+      [keep1, keep2],
+      defaultTenantId,
+      false,
+    );
 
     expect(mockDb.deleteFrom).toHaveBeenCalledWith('identity.staff_tenants');
     expect(mockDb._del.delWhere).toHaveBeenCalledTimes(3);
