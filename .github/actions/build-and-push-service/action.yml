@@ -68,20 +68,6 @@ runs:
         TENANT_ID: ${{ inputs.azure-tenant-id }}
         SUBSCRIPTION_ID: ${{ inputs.azure-subscription-id }}
 
-    - name: Login to Azure using OIDC
-      uses: azure/login@v2
-      with:
-        client-id: ${{ inputs.azure-client-id }}
-        tenant-id: ${{ inputs.azure-tenant-id }}
-        subscription-id: ${{ inputs.azure-subscription-id }}
-
-    - name: Log in to Azure Container Registry
-      shell: bash
-      run: az acr login --name ${{ inputs.acr-short-path }}
-
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
-
     - name: Parse service configuration
       id: parse-config
       shell: bash
@@ -99,6 +85,20 @@ runs:
         echo "  Name: $SERVICE_NAME"
         echo "  Dockerfile: $DOCKERFILE"
         echo "  Migrations Dockerfile: $MIGRATIONS_DOCKERFILE"
+
+    - name: Login to Azure using OIDC
+      uses: azure/login@v2
+      with:
+        client-id: ${{ inputs.azure-client-id }}
+        tenant-id: ${{ inputs.azure-tenant-id }}
+        subscription-id: ${{ inputs.azure-subscription-id }}
+
+    - name: Log in to Azure Container Registry
+      shell: bash
+      run: az acr login --name ${{ inputs.acr-short-path }}
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
 
     - name: Extract metadata for main image
       id: meta-main

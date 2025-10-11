@@ -230,17 +230,17 @@ Add these to your `horizon-platform` repository:
 
 | Variable Name                      | Example Value                          | Description                                    |
 | ---------------------------------- | -------------------------------------- | ---------------------------------------------- |
-| `APP_ID`                           | `123456`                               | Your GitHub App ID (found in app settings)     |
-| `AZURE_CLIENT_ID_COMMERCIAL`       | `12345678-1234-1234-1234-123456789012` | Azure Client ID for commercial cloud           |
-| `AZURE_CLIENT_ID_PUBLIC`           | `87654321-4321-4321-4321-210987654321` | Azure Client ID for public cloud               |
-| `AZURE_TENANT_ID_COMMERCIAL`       | `11111111-2222-3333-4444-555555555555` | Azure Tenant ID for commercial cloud           |
-| `AZURE_TENANT_ID_PUBLIC`           | `66666666-7777-8888-9999-000000000000` | Azure Tenant ID for public cloud               |
-| `AZURE_SUBSCRIPTION_ID_COMMERCIAL` | `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` | Azure Subscription ID for commercial cloud     |
-| `AZURE_SUBSCRIPTION_ID_PUBLIC`     | `ffffffff-gggg-hhhh-iiii-jjjjjjjjjjjj` | Azure Subscription ID for public cloud         |
-| `ACR_COMMERCIAL_SHORT_PATH`        | `myregistry`                           | Commercial Azure Container Registry short name |
-| `ACR_COMMERCIAL_FULL_PATH`         | `myregistry.azurecr.io`                | Commercial Azure Container Registry full path  |
-| `ACR_PUBLIC_SHORT_PATH`            | `mypublicregistry`                     | Public Azure Container Registry short name     |
-| `ACR_PUBLIC_FULL_PATH`             | `mypublicregistry.azurecr.io`          | Public Azure Container Registry full path      |
+| `APP_ID`                           | `2102162`                              | Your GitHub App ID (found in app settings)     |
+| `AZURE_CLIENT_ID_COMMERCIAL`       | `ae2f7faf-f175-4199-b6b8-19c5009d5167` | Azure Client ID for commercial cloud           |
+| `AZURE_CLIENT_ID_PUBLIC`           | `007a4f9f-98ac-4fda-bfab-9232a1870841` | Azure Client ID for public cloud               |
+| `AZURE_TENANT_ID_COMMERCIAL`       | `dd58f16c-b85a-4d66-99e1-f86905453853` | Azure Tenant ID for commercial cloud           |
+| `AZURE_TENANT_ID_PUBLIC`           | `dd58f16c-b85a-4d66-99e1-f86905453853` | Azure Tenant ID for public cloud               |
+| `AZURE_SUBSCRIPTION_ID_COMMERCIAL` | `aab00dd1-a61d-4ecc-9010-e1b43ef16c9f` | Azure Subscription ID for commercial cloud     |
+| `AZURE_SUBSCRIPTION_ID_PUBLIC`     | `b055ea98-fdc4-4ec8-a599-67b1b6f88fe2` | Azure Subscription ID for public cloud         |
+| `ACR_COMMERCIAL_SHORT_PATH`        | `identitySvcDev`                       | Commercial Azure Container Registry short name |
+| `ACR_COMMERCIAL_FULL_PATH`         | `identitysvcdev.azurecr.io`            | Commercial Azure Container Registry full path  |
+| `ACR_PUBLIC_SHORT_PATH`            | `publicfeacrdev01`                     | Public Azure Container Registry short name     |
+| `ACR_PUBLIC_FULL_PATH`             | `publicfeacrdev01.azurecr.io`          | Public Azure Container Registry full path      |
 | `NODE_ENV_IDENTITY`                | `production`                           | Node environment for the identity service      |
 | `NODE_ENV_INCIDENT`                | `production`                           | Node environment for the incident service      |
 | `NODE_ENV_PUBLIC_USERS`            | `production`                           | Node environment for public_users service      |

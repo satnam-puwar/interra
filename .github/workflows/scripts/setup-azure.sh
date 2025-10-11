@@ -39,6 +39,8 @@ SUBSCRIPTION_ID=""
 RESOURCE_GROUP=""
 REGISTRY_NAME=""
 SERVICE_PRINCIPAL_NAME=""
+CLIENT_ID=""
+TENANT_ID=""
 
 # Colors for output
 RED='\033[0;31m'
@@ -215,6 +217,17 @@ setup_service_principal() {
     if [[ -n "$existing_sp" && "$existing_sp" != "null" ]]; then
         print_warning "Service principal '$SERVICE_PRINCIPAL_NAME' already exists with Client ID: $existing_sp"
         CLIENT_ID="$existing_sp"
+        
+        # Get tenant ID for existing service principal
+        if [[ "$DRY_RUN" == "false" ]]; then
+            TENANT_ID=$(az account show --query tenantId -o tsv 2>/dev/null || echo "")
+            if [[ -z "$TENANT_ID" ]]; then
+                print_error "Failed to get tenant ID for existing service principal"
+                exit 1
+            fi
+        else
+            TENANT_ID="<TENANT_ID_PLACEHOLDER>"
+        fi
         
         # Ensure it has the correct role assignment
         execute_cmd "az role assignment create --assignee '$CLIENT_ID' --role 'AcrPush' --scope '$scope' 2>/dev/null || true" \

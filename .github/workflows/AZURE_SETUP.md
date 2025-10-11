@@ -112,17 +112,61 @@ The created workflow includes:
 
 3. **Build fails**: Check that the Dockerfile is valid and all dependencies are available.
 
-### Debugging Commands
+### Validating OIDC Setup
+
+#### Test via GitHub Actions (Recommended)
+
+Create a test workflow to validate federated authentication:
+
+```yaml
+# .github/workflows/test-azure-auth.yml
+name: Test Azure OIDC Authentication
+on: workflow_dispatch
+
+jobs:
+  test-azure-auth:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Azure Login using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_PUBLIC }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID_PUBLIC }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_PUBLIC }}
+      
+      - name: Verify Azure access
+        run: |
+          echo "Testing Azure CLI access..."
+          az account show
+          
+      - name: Test ACR access
+        run: |
+          echo "Testing ACR access..."
+          az acr login --name ${{ vars.ACR_PUBLIC_SHORT_PATH }}
+          echo "✅ Successfully authenticated to ACR"
+```
+
+Run this workflow manually to verify your OIDC configuration works correctly.
+
+#### Local Testing (Alternative)
+
+For local validation without using secrets:
 
 ```bash
-# Test Azure login locally
-az login --service-principal -u <CLIENT_ID> -p <CLIENT_SECRET> --tenant <TENANT_ID>
+# Interactive device login (no secrets required)
+az login --use-device-code
 
-# Test ACR access
+# Test ACR access locally
 az acr login --name publicfeacrdev01
 
-# List federated credentials
+# List federated credentials to verify setup
 az ad app federated-credential list --id <CLIENT_ID>
+
+# Logout when done
+az logout
 ```
 
 ## Security Considerations
@@ -197,7 +241,7 @@ chmod +x .github/workflows/scripts/setup-azure.sh
   --resource-group "dev-app" \
   --registry "identitySvcDev" \
   --sp-name "gh-actions-horizon-commercial" \
-  --branches "main,dev,staging"
+  --branches "main,dev"
 
 # Public cloud environment  
 ./.github/workflows/scripts/setup-azure.sh \
