@@ -5,6 +5,8 @@ export type * from './cause-of-fire-repo.interface';
 export type * from './cause-of-fire-service.interface';
 export type * from './command-team-repo.interface';
 export type * from './command-team-service.interface';
+export type * from './incident-status-repo.interface';
+export type * from './incident-status-service.interface';
 export type * from './incident-type-repo.interface';
 export type * from './incident-type-service.interface';
 /* v8 ignore end */
