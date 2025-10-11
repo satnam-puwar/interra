@@ -11,13 +11,15 @@ import type {
 } from '@domain/interfaces/staff-service';
 import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError, BadValueError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import { StaffTenant } from '@domain/entities/staff-tenant';
 import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
-
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 export class StaffService implements IStaffService {
   constructor(
+    private readonly authz: IAuthorizationService,
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
@@ -141,43 +143,57 @@ export class StaffService implements IStaffService {
     }
   }
 
-  async assignTenantsToStaff(payload: CreateTenantStaffPayload): Promise<StaffTenant[]> {
-    if (payload.tenantIds.length === 0) return [];
-
-    // Ensure user exists
-    const user = await this.userRepo.getById(new UUID(payload.userId));
-    if (!user) {
-      throw new NotFoundError(`User not found: ${payload.userId}`);
-    }
-    const uniqueTenantIds = [...new Set(payload.tenantIds)];
-
-    // Pre-validate all tenants in parallel
-    const tenantResults = await Promise.all(
-      uniqueTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
-    );
-
-    const missing: string[] = [];
-    tenantResults.forEach((tenant, idx) => {
-      if (!tenant) missing.push(uniqueTenantIds[idx]);
+  async assignTenantsToStaff(
+    payload: CreateTenantStaffPayload,
+    principal: Principal,
+  ): Promise<StaffTenant[]> {
+    const { userId, tenantIds = [], all: assignAll } = payload;
+    await this.authz.enforceOrThrow(principal, 'user:update', {
+      kind: 'user',
+      id: userId,
+      service: SERVICE_NAME,
+      uri: `staff/${userId}/tenant`,
     });
 
-    if (missing.length > 0) {
-      throw new NotFoundError(`Tenants not found: ${missing.join(', ')}`);
+    if (!Boolean(assignAll) && tenantIds.length === 0) {
+      throw new BadValueError('Tenant not selected');
+    }
+    // Ensure user exists
+    const user = await this.userRepo.getById(new UUID(userId));
+    if (!user) throw new NotFoundError('User not found');
+
+    const defaultTenantId = user.attributes.tenantId.attributes.value;
+    let desiredTenantIds: string[];
+    if (Boolean(assignAll)) {
+      desiredTenantIds = [];
+    } else {
+      desiredTenantIds = [...new Set(tenantIds)].filter(id => id !== defaultTenantId);
+      const tenants = await Promise.all(
+        desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
+      );
+      const tenantsNotFound = desiredTenantIds.filter((_, i) => !tenants[i]);
+      if (tenantsNotFound.length > 0) {
+        throw new NotFoundError('Tenants not found');
+      }
     }
 
-    // Build StaffTenant entities
-    const staffTenants = uniqueTenantIds.map(tenantId =>
+    const tenantsDetails = await this.staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable(
+      new UUID(userId),
+      desiredTenantIds.map(id => new UUID(id)),
+      defaultTenantId,
+    );
+    // Build and upsert StaffTenant entities for final keep set
+    const staffTenants = tenantsDetails.map(tenantId =>
       StaffTenant.create(
         {
-          userId: new UUID(payload.userId),
+          userId: new UUID(userId),
           tenantId: new UUID(tenantId),
           isActive: true,
         },
-        new UUID(payload.actorId),
-        new UUID(payload.actorId),
+        principal.userId,
+        principal.userId,
       ),
     );
-
     return Promise.all(staffTenants.map(async st => this.staffTenantRepo.save(st)));
   }
 }

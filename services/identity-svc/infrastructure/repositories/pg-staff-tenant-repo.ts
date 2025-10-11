@@ -37,6 +37,35 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     return PgStaffTenantRepo.mapToStaffTenant(inserted as StaffTenantRow);
   }
 
+  async getAllTenantsAndUpdateStaffTenantTable(
+    userId: UUID,
+    tenants: UUID[],
+    defaultTenantId: string,
+  ): Promise<string[]> {
+    let tenantIdsArray: string[];
+    tenantIdsArray = tenants.map(t => t.attributes.value);
+    //For all tenants, fetch all except default
+    if (tenantIdsArray.length === 0) {
+      const rows = await this._client
+        .selectFrom('identity.tenants')
+        .select(['id'])
+        .where('id', '!=', defaultTenantId)
+        .orderBy('identity.tenants.createdAt', 'asc')
+        .execute();
+      tenantIdsArray = rows.map(r => r.id);
+    }
+    // Delete rows not in keep set
+    const query = this._client
+      .deleteFrom('identity.staff_tenants')
+      .where('userId', '=', userId.attributes.value)
+      .where('tenantId', '!=', defaultTenantId);
+    if (tenantIdsArray.length > 0) {
+      query.where('tenantId', 'not in', tenantIdsArray);
+    }
+    await query.execute();
+    return tenantIdsArray;
+  }
+
   private static mapToStaffTenant(row: StaffTenantRow): StaffTenant {
     return new StaffTenant(
       {

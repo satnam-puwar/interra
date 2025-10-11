@@ -1,5 +1,7 @@
 import type { User } from '@domain/entities/user';
 import type { StaffTenant } from '@domain/entities';
+import type { Principal } from '@intterra/authz';
+import type { UUID } from 'crypto';
 
 export type StaffStatus = 'active' | 'suspended' | 'disabled';
 export type SortStaffDirection = 'asc' | 'desc';
@@ -90,9 +92,9 @@ export interface CreateStaffPayload {
   groupIds?: string[];
 }
 export interface CreateTenantStaffPayload {
-  userId: string;
-  tenantIds: string[];
-  actorId: string;
+  userId: UUID;
+  tenantIds: UUID[];
+  all: boolean;
 }
 
 export type UpdateStaffPayload = Partial<
@@ -101,5 +103,8 @@ export type UpdateStaffPayload = Partial<
 
 export interface IStaffService {
   createStaff(payload: CreateStaffPayload): Promise<User>;
-  assignTenantsToStaff(payload: CreateTenantStaffPayload): Promise<StaffTenant[]>;
+  assignTenantsToStaff(
+    payload: CreateTenantStaffPayload,
+    principal: Principal,
+  ): Promise<StaffTenant[]>;
 }
