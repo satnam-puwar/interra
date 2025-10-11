@@ -12,6 +12,8 @@ import {
   describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
+  tenantResolutionMiddleware,
+  tenantHeaderSchema,
 } from '@intterra/http';
 import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
@@ -718,11 +720,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/guests',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Create guest user invitations',
         description:
           'Create invitation links for multiple guest users by providing their email addresses. Each invitation link allows the recipient to register as a guest user within the tenant.',
+        headers: tenantHeaderSchema,
         body: createGuestInvitationSchema,
         response: {
           201: guestInvitationResponseSchema,
@@ -735,15 +739,16 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const payload = req.body;
-      const userPayload = getAuthenticatedUser(req);
+      const { userId } = req.principal;
+      const { resolvedTenantId } = req;
 
       const guestInvitationPayload = {
-        tenantId: userPayload.tenantId.attributes.value,
+        tenantId: resolvedTenantId.attributes.value,
         emails: payload.emails,
         linkExpiresAt: payload.linkExpiresAt,
         accountExpiresAt: payload.accountExpiresAt,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
         ...(payload.purpose !== undefined &&
           payload.purpose !== null && { purpose: payload.purpose }),
         ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
@@ -1027,6 +1032,122 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({
         message: 'Password updated successfully.',
       });
+    },
+  );
+
+  // Revoke invitation links by their ids
+  fastify.post<{
+    Body: { invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations/revoke',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        summary: 'Revoke user invitations by their IDs',
+        description:
+          'Revoke one or more user invitations using their unique IDs. Revoked invitations can no longer be used to join.',
+        headers: tenantHeaderSchema,
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:update',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds } = req.body;
+      const { principal } = req;
+      const { resolvedTenantId } = req;
+
+      await invitationService.revokeInvitations(
+        invitationIds.map(id => new UUID(id)),
+        resolvedTenantId,
+        principal,
+      );
+
+      return reply.status(200).send({ message: 'Invitations revoked successfully' });
+    },
+  );
+
+  // Hard delete invitation links by their ids
+  fastify.delete<{
+    Body: { invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        summary: 'Delete user invitations by their IDs',
+        description:
+          'Permanently delete one or more user invitations using their unique IDs. This action is irreversible.',
+        headers: tenantHeaderSchema,
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds } = req.body;
+      const { principal } = req;
+      const { resolvedTenantId } = req;
+
+      await invitationService.deleteInvitations(
+        invitationIds.map(id => new UUID(id)),
+        resolvedTenantId,
+        principal,
+      );
+
+      return reply.status(200).send({ message: 'Invitations deleted successfully' });
     },
   );
 };
