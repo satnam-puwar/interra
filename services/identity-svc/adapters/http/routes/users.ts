@@ -409,6 +409,18 @@ const userInvitationApiResponseSchema = Type.Object({
   }),
 });
 
+// Guest user signup schema
+const guestUserSignupSchema = Type.Object({
+  firstName: Type.String({ minLength: 1 }),
+  lastName: Type.String({ minLength: 1 }),
+  password: Type.String({ minLength: 8 }),
+  confirmPassword: Type.String({ minLength: 8 }),
+  email: Type.String({ format: 'email', minLength: 1 }),
+  username: Type.String({ minLength: 1 }),
+  phoneNumber: Type.Optional(Type.String({ minLength: 1 })),
+  title: Type.Optional(Type.String({ minLength: 1 })),
+});
+
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { userService, invitationService, externalAuthRepo } = fastify.diContainer;
@@ -1209,16 +1221,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         params: Type.Object({
           token: Type.String(),
         }),
-        body: Type.Object({
-          firstName: Type.String({ minLength: 1 }),
-          lastName: Type.String({ minLength: 1 }),
-          password: Type.String({ minLength: 8 }),
-          confirmPassword: Type.String({ minLength: 8 }),
-          email: Type.String({ format: 'email', minLength: 1 }),
-          username: Type.String({ minLength: 1 }),
-          phoneNumber: Type.Optional(Type.String({ minLength: 1 })),
-          title: Type.Optional(Type.String({ minLength: 1 })),
-        }),
+        body: guestUserSignupSchema,
         response: {
           201: Type.Object({
             message: Type.String(),
@@ -1234,7 +1237,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = req.body;
 
       if (payload.password !== payload.confirmPassword) {
-        throw new BadValueError('validation_error: password_mismatch');
+        throw new BadValueError('Password mismatch');
       }
 
       await invitationService.acceptGuestInvitation(token, payload);

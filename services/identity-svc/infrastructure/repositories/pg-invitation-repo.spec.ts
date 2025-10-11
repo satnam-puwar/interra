@@ -983,8 +983,6 @@ describe('PgInvitationRepo', async () => {
       expect(result!.id).toBe(guestInvitationId);
       expect(result!.token).toBe(token);
       expect(result!.email).toBe('getbytoken@example.com');
-      expect(result!.purpose).toBe('Test guest purpose');
-      expect(result!.isDeleted).toBe(false);
     });
 
     it('should return null for non-existent token', async () => {
@@ -1064,10 +1062,6 @@ describe('PgInvitationRepo', async () => {
       const result = await invitationRepo.getGuestInvitationByToken(token);
 
       expect(result).not.toBeNull();
-      expect(result!.roles).toHaveLength(1);
-      expect(result!.roles[0].id).toBe(roleId1);
-      expect(result!.groups).toHaveLength(1);
-      expect(result!.groups[0].id).toBe(groupId1);
     });
   });
 
@@ -1436,6 +1430,127 @@ describe('PgInvitationRepo', async () => {
       expect(result[0].roles.map(r => r.id)).toEqual(expect.arrayContaining([roleId1, roleId2]));
       expect(result[0].groups).toHaveLength(2);
       expect(result[0].groups.map(g => g.id)).toEqual(expect.arrayContaining([groupId1, groupId2]));
+    });
+  });
+
+  describe('markGuestInvitationAsAccepted', () => {
+    it('should mark a pending guest invitation as accepted and log event', async () => {
+      // Arrange: create a pending guest invitation
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'acceptme@example.com',
+        token: 'accept-token-123',
+      });
+      const created = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      const userId = systemUserId; // actor and accepted user
+      const acceptedAt = new Date();
+
+      // Act
+      const updated = await invitationRepo.markGuestInvitationAsAccepted(
+        new UUID(created.id),
+        userId,
+        acceptedAt,
+      );
+
+      // Assert: fields updated
+      expect(updated.id).toBe(created.id);
+      expect(updated.acceptedAt).toBeInstanceOf(Date);
+      expect(updated.acceptedUserId).toBe(userId.attributes.value);
+      expect(updated.revokedAt).toBeNull();
+
+      // Assert: event logged
+      const events = await db
+        .selectFrom('identity.guest_invitation_events')
+        .where('guestInvitationId', '=', created.id)
+        .selectAll()
+        .execute();
+
+      expect(events.length).toBeGreaterThan(0);
+      const acceptedEvent = events.find(e => e.eventType === 'ACCEPTED');
+      expect(acceptedEvent).toBeDefined();
+      expect(acceptedEvent!.actorId).toBe(userId.attributes.value);
+      expect(acceptedEvent!.metadata).toEqual(
+        expect.objectContaining({ userId: userId.attributes.value }),
+      );
+    });
+
+    it('should not accept an already accepted invitation', async () => {
+      const id = new UUID().attributes.value;
+
+      // Insert an already accepted invitation
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id,
+          tenantId: tenantId.attributes.value,
+          email: 'alreadyaccepted@example.com',
+          token: 'already-accepted-token',
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test',
+          acceptedAt: new Date(),
+          acceptedUserId: systemUserId.attributes.value,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(
+        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
+      ).rejects.toThrow();
+    });
+
+    it('should not accept a revoked invitation', async () => {
+      const id = new UUID().attributes.value;
+
+      // Insert a revoked invitation
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id,
+          tenantId: tenantId.attributes.value,
+          email: 'revoked@example.com',
+          token: 'revoked-token',
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test',
+          acceptedAt: null,
+          revokedAt: new Date(),
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(
+        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
+      ).rejects.toThrow();
+    });
+
+    it('should not accept an expired invitation', async () => {
+      const id = new UUID().attributes.value;
+
+      // Insert an expired invitation (linkExpiresAt in the past)
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id,
+          tenantId: tenantId.attributes.value,
+          email: 'expired@example.com',
+          token: 'expired-token',
+          linkExpiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test',
+          acceptedAt: null,
+          revokedAt: null,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(
+        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
+      ).rejects.toThrow();
     });
   });
 

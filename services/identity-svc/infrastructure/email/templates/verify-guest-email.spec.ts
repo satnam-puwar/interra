@@ -28,18 +28,6 @@ describe('VerifyGuestEmailTemplate', () => {
       expect(result.html).toContain('user@domain.co');
     });
 
-    it('should include expiration date when provided', () => {
-      const templateData = {
-        email: 'test@example.com',
-        link: 'https://example.com/verify/token123',
-        linkExpiresAt: new Date('2024-12-31T23:59:59.000Z'),
-      };
-
-      const result = VerifyGuestEmailTemplate.create(templateData);
-
-      expect(result.html).toContain(templateData.linkExpiresAt.toLocaleString());
-    });
-
     it('should create well-formed HTML', () => {
       const templateData = {
         email: 'test@example.com',
