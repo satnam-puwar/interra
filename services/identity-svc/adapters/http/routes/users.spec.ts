@@ -1105,7 +1105,7 @@ describe('user routes', () => {
     });
   });
 
-  describe('PUT /:id/profile', () => {
+  describe('PUT /:id', () => {
     it('updates user profile successfully', async ({
       userPayload,
     }: {

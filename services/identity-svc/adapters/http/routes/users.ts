@@ -485,7 +485,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       });
 
       const processedQuery = queryBuilder
-        .addRequiredField('tenantId', resolvedTenantId)
+        .addRequiredField('tenantId', resolvedTenantId.attributes.value)
         .build(queryParams);
 
       const query: UserListQuery = {
