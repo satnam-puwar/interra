@@ -142,7 +142,7 @@ export class StaffService {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          userIds: [payload.authId], // or recipientEmails: [payload.email] if no user yet
+          userIds: [payload.authId],
           requestData: {
             firstName: payload.firstName,
             lastName: payload.lastName,
