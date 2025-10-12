@@ -68,6 +68,28 @@ describe('Event Validators', () => {
         expect(result.errors).toHaveLength(0);
       });
 
+      it('should preserve falsy but valid values in normalization', () => {
+        const event = {
+          ...validBaseEvent,
+          description: '', // Empty string should be preserved
+          status: '', // Empty string should be preserved
+          incidentId: '', // Empty string should be preserved
+          incidentCreationTimestamp: 0, // Zero should be preserved
+          endedAt: '', // Empty string should be preserved
+          metadata: {} // Empty object should be preserved
+        };
+        const result = validateIncidentEvent(event);
+
+        expect(result.isValid).toBe(true);
+        expect(result.data?.description).toBe('');
+        expect(result.data?.status).toBe('');
+        expect(result.data?.incidentId).toBe('');
+        expect(result.data?.incidentCreationTimestamp).toBe(0);
+        expect(result.data?.endedAt).toBe('');
+        expect(result.data?.metadata).toEqual({});
+        expect(result.errors).toHaveLength(0);
+      });
+
       it('should handle edge case coordinates', () => {
         const edgeCases = [
           { location: { lat: 90, lng: 180 } },    // Max values

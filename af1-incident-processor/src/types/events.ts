@@ -22,7 +22,7 @@ export interface LocationEvent {
 }
 
 export interface LoiUpdateEvent {
-  eventType: 'loi-update';
+  eventType?: 'upsert' | 'reindex';
   tenantId: string;
   loiId: string;
   userId: string;

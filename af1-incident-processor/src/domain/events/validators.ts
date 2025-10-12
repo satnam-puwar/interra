@@ -90,12 +90,12 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
       name: event.name,
       radiusMeters: event.radiusMeters,
       location: event.location, // IncidentEvent requires nested location format
-      ...(event.incidentId && { incidentId: event.incidentId }),
-      ...(event.description && { description: event.description }),
-      ...(event.status && { status: event.status }),
-      ...(event.incidentCreationTimestamp && { incidentCreationTimestamp: event.incidentCreationTimestamp }),
-      ...(event.endedAt && { endedAt: event.endedAt }),
-      ...(event.metadata && { metadata: event.metadata })
+      ...(event.incidentId !== undefined && { incidentId: event.incidentId }),
+      ...(event.description !== undefined && { description: event.description }),
+      ...(event.status !== undefined && { status: event.status }),
+      ...(event.incidentCreationTimestamp !== undefined && { incidentCreationTimestamp: event.incidentCreationTimestamp }),
+      ...(event.endedAt !== undefined && { endedAt: event.endedAt }),
+      ...(event.metadata !== undefined && { metadata: event.metadata })
     };
 
     return { isValid: true, data: normalizedEvent, errors: [] };
