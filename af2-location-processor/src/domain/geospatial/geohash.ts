@@ -12,25 +12,68 @@ export function regionsForRadius(
   radiusMeters: number,
   precision: number = 5,
 ): string[] {
+  // Validate inputs and fail early for invalid values
+  if (!Number.isFinite(centerLat) || centerLat < -90 || centerLat > 90) {
+    throw new Error(`Invalid centerLat: ${centerLat}. Must be finite and in range [-90, 90]`);
+  }
+  
+  if (!Number.isFinite(centerLon) || centerLon < -180 || centerLon > 180) {
+    throw new Error(`Invalid centerLon: ${centerLon}. Must be finite and in range [-180, 180]`);
+  }
+  
+  if (!Number.isFinite(radiusMeters) || radiusMeters < 0) {
+    throw new Error(`Invalid radiusMeters: ${radiusMeters}. Must be finite and >= 0`);
+  }
+  
+  if (!Number.isFinite(precision) || precision < 1 || precision > 20) {
+    throw new Error(`Invalid precision: ${precision}. Must be finite and in range [1, 20]`);
+  }
+
   const regions = new Set<string>();
 
   // Calculate approximate degrees for the radius
   const latDegrees = radiusMeters / 111320; // 1 degree latitude ≈ 111,320 meters
-  const lonDegrees = radiusMeters / (111320 * Math.cos((centerLat * Math.PI) / 180));
+  
+  // Safe guard for longitude calculation near poles
+  const cosCenterLat = Math.cos((centerLat * Math.PI) / 180);
+  const clampedCos = Math.max(Math.abs(cosCenterLat), 1e-8); // Clamp to avoid division by zero
+  
+  let lonDegrees = radiusMeters / (111320 * clampedCos);
+  
+  // Check if result is finite
+  if (!Number.isFinite(lonDegrees)) {
+    throw new Error(`Failed to calculate lonDegrees: result is not finite`);
+  }
+  
+  // If the clamped result would imply covering the full longitude range, set to 180
+  if (lonDegrees >= 180) {
+    lonDegrees = 180;
+  }
 
   // Create a grid of points around the center
   const steps = 8; // Number of steps in each direction
   const latStep = (latDegrees * 2) / steps;
   const lonStep = (lonDegrees * 2) / steps;
+  
+  // Validate intermediate calculations
+  if (!Number.isFinite(latStep) || !Number.isFinite(lonStep)) {
+    throw new Error(`Failed to calculate grid steps: latStep=${latStep}, lonStep=${lonStep}`);
+  }
 
   for (let i = -steps; i <= steps; i++) {
     for (let j = -steps; j <= steps; j++) {
-      const lat = centerLat + i * latStep;
-      const lon = centerLon + j * lonStep;
+      let lat = centerLat + i * latStep;
+      let lon = centerLon + j * lonStep;
+
+      // Clamp latitude to valid range [-90, 90]
+      lat = Math.max(-90, Math.min(90, lat));
+      
+      // Normalize longitude to handle International Date Line
+      const normalizedLon = normalizeLongitude(lon);
 
       // Check if this point is within the radius
-      if (isWithinRadius(centerLat, centerLon, lat, lon, radiusMeters)) {
-        const regionId = calculateRegionId(lat, lon, precision);
+      if (isWithinRadius(centerLat, centerLon, lat, normalizedLon, radiusMeters)) {
+        const regionId = calculateRegionId(lat, normalizedLon, precision);
         regions.add(regionId);
       }
     }
@@ -47,6 +90,19 @@ export function regionsForRadius(
  * @returns Geohash string
  */
 export function calculateRegionId(lat: number, lon: number, precision: number = 5): string {
+  // Validate inputs
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    throw new Error(`Invalid lat: ${lat}. Must be finite and in range [-90, 90]`);
+  }
+  
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+    throw new Error(`Invalid lon: ${lon}. Must be finite and in range [-180, 180]`);
+  }
+  
+  if (!Number.isFinite(precision) || precision < 1 || precision > 20) {
+    throw new Error(`Invalid precision: ${precision}. Must be finite and in range [1, 20]`);
+  }
+
   const base32 = '0123456789bcdefghjkmnpqrstuvwxyz';
   let geohash = '';
   let bit = 0;
@@ -89,6 +145,27 @@ export function calculateRegionId(lat: number, lon: number, precision: number = 
   }
 
   return geohash;
+}
+
+/**
+ * Normalize longitude to handle International Date Line wrapping
+ * @param lon Longitude value
+ * @returns Normalized longitude in range [-180, 180]
+ */
+function normalizeLongitude(lon: number): number {
+  if (!Number.isFinite(lon)) {
+    throw new Error(`Invalid longitude: ${lon}. Must be finite`);
+  }
+  
+  // Normalize to [-180, 180] range
+  while (lon > 180) {
+    lon -= 360;
+  }
+  while (lon < -180) {
+    lon += 360;
+  }
+  
+  return lon;
 }
 
 /**

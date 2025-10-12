@@ -1,6 +1,6 @@
-# Standalone Azure Functions - Proximity Notifications
+# AF2 Location Processor - Standalone Azure Functions
 
-A complete standalone Azure Functions implementation for proximity-based notifications without NestJS/Fastify dependencies.
+A focused standalone Azure Functions implementation for location processing and proximity-based notifications without NestJS/Fastify dependencies. This is the AF2 (Location Processor) component of the proximity notification system.
 
 ## 🚀 Quick Start
 
@@ -54,23 +54,19 @@ npm run test:watch
 ## 📁 Project Structure
 
 ```
-azure-functions/
+af2-location-processor/
 ├── README.md                          # This file
+├── COMPLETENESS_CHECK.md              # Implementation completeness verification
 ├── package.json                       # Dependencies and scripts
 ├── tsconfig.json                      # TypeScript configuration
 ├── host.json                          # Azure Functions configuration
 ├── local.settings.json.template       # Environment variables template
-├── .funcignore                        # Deployment exclusions
 ├── vitest.config.ts                   # Test configuration
 ├── src/
 │   ├── index.ts                       # Function registration
 │   ├── functions/                     # Azure Function handlers
-│   │   ├── http-ingestion.ts         # HTTP endpoints (incidents, locations, health)
-│   │   ├── incident-processor.ts     # Event Hub: Process incident events (create/update/reindex)
-│   │   ├── location-processor.ts     # Event Hub: Process location updates
-│   │   ├── loi-processor.ts          # Event Hub: LOI to RGI indexer
-│   │   ├── dispatcher.ts             # Timer: Process notification jobs
-│   │   └── dlq-handler.ts            # Service Bus: Handle failed messages
+│   │   ├── http-ingestion.ts         # HTTP endpoints (locations, health)
+│   │   └── location-processor.ts     # Event Hub: Process location updates
 │   ├── services/                      # Service layer (no decorators)
 │   │   ├── database.service.ts       # PostgreSQL with Kysely
 │   │   ├── redis.service.ts          # Redis client
@@ -98,30 +94,31 @@ azure-functions/
 ├── scripts/                           # Management scripts
 │   ├── db-manage.sh                  # Database management
 │   └── test-runner.sh                # Test execution
-└── tests/                             # Test files
-    ├── proximity-integration-tests.js     # Integration tests
-    ├── test-static-loi-entry-check.js     # Static LOI tests
-    ├── test-significant-movement-check.js # Movement tests
-    └── test-event-ingestion-user-state.js # Event ingestion tests
+├── tests/                             # Test files
+│   ├── proximity-integration-tests.ts     # Integration tests
+│   ├── test-static-loi-entry-check.ts     # Static LOI tests
+│   ├── test-significant-movement-check.ts # Movement tests
+│   └── test-event-ingestion-user-state.ts # Event ingestion tests
+└── dist/                              # Compiled JavaScript output
 ```
 
 ## 🏗️ Architecture
 
-### Event Type Discrimination
+### AF2 Location Processor Focus
 
-The Azure Functions use event type discrimination to handle different operations within the same function:
+This implementation focuses specifically on the AF2 (Location Processor) component, which handles:
 
-#### Incident Events (`incident-processor`)
-- **`eventType: 'create'`** (default): Process new incident, find proximity matches, create notification jobs
-- **`eventType: 'update'`**: Update existing incident, find proximity matches, create notification jobs  
-- **`eventType: 'reindex'`**: Rebuild reverse geofence index (RGI) for existing incident
+#### Location Events (`location-processor`)
+- **Process user location updates**: Update Redis GEO with new location
+- **Update user state**: Maintain user location history and state
+- **Perform catch-up**: Handle missed location updates
+- **Check for LOI entry**: Detect when users enter locations of interest
+- **Create notification jobs**: Generate proximity-based notifications
 
-#### LOI Events (`loi-processor`)
-- **`eventType: 'upsert'`** (default): Create/update LOI, compute RGI entries for active incidents
-- **`eventType: 'reindex'`**: Rebuild RGI entries for existing LOI
-
-#### Backward Compatibility
-Events without `eventType` field default to normal processing (`'create'`/`'upsert'`), ensuring existing event producers continue to work.
+#### HTTP Ingestion (`http-ingestion`)
+- **Location endpoints**: Accept location updates via HTTP
+- **Health checks**: Provide service health status
+- **Event validation**: Ensure data integrity before processing
 
 ## 🔧 Configuration
 
@@ -195,34 +192,21 @@ CREATE TABLE proximity.reverse_geofence_index (
 ### HTTP Ingestion (`http-ingestion`)
 
 **Endpoints:**
-- `POST /api/incidents` - Submit incident events
 - `POST /api/locations` - Submit location updates  
 - `GET /health` - Health check
 
 **Example Request:**
 ```bash
-curl -X POST http://localhost:7071/api/incidents \
+curl -X POST http://localhost:7071/api/locations \
   -H "Content-Type: application/json" \
   -d '{
-    "tenantId": "tenant-123",
-    "name": "Fire Incident",
+    "userId": "user-123",
     "lat": 40.7128,
     "lon": -74.0060,
-    "radiusMeters": 1000
+    "timestamp": "2024-01-15T10:30:00Z",
+    "accuracy": 10
   }'
 ```
-
-### Incident Processor (`incident-processor`)
-
-**Trigger:** Event Hub (`incidents-eh`)
-**Purpose:** Process incident events and create notification jobs
-
-**Process:**
-1. Validate and upsert incident
-2. Find static proximity matches (LOIs)
-3. Find dynamic proximity matches (Redis GEO)
-4. Merge and deduplicate matches
-5. Create notification jobs
 
 ### Location Processor (`location-processor`)
 
@@ -235,28 +219,6 @@ curl -X POST http://localhost:7071/api/incidents \
 3. Perform catch-up if needed
 4. Check for LOI entry
 5. Create notification jobs
-
-### Dispatcher (`dispatcher`)
-
-**Trigger:** Timer (every 5 seconds)
-**Purpose:** Process notification jobs
-
-**Process:**
-1. Fetch pending jobs for shard
-2. Check if already delivered
-3. Send notification
-4. Create history record
-5. Update job status
-
-### DLQ Handler (`dlq-handler`)
-
-**Trigger:** Service Bus Queue (`notification-dlq`)
-**Purpose:** Handle failed messages
-
-**Process:**
-1. Parse failed message
-2. Log for investigation
-3. Implement retry logic (future)
 
 ## 🏗️ Architecture
 
@@ -285,6 +247,8 @@ function getServices() {
 - **No framework overhead**
 - **Direct service instantiation**
 - **Simpler debugging**
+- **Focused scope**: AF2 location processing only
+- **UUID v11 compatibility**: Updated to latest UUID library
 
 ## 🧪 Testing
 
@@ -362,15 +326,17 @@ If migrating from a NestJS implementation:
 4. **Implement manual validation**
 5. **Update error handling**
 6. **Remove module files**
+7. **Update UUID usage**: Migrated to UUID v11 with proper type definitions
 
-See the [Migration Guide](../services/proximity-notification-svc/docs/STANDALONE_AZURE_FUNCTIONS_GUIDE.md#migration-path) for detailed steps.
+This AF2 implementation demonstrates the migration pattern for location processing components.
 
 ## 📚 Documentation
 
-- [Complete Implementation Guide](../services/proximity-notification-svc/docs/STANDALONE_AZURE_FUNCTIONS_GUIDE.md)
+- [Completeness Check](./COMPLETENESS_CHECK.md) - Implementation verification
 - [Azure Functions Documentation](https://docs.microsoft.com/en-us/azure/azure-functions/)
 - [Kysely Documentation](https://kysely.dev/)
 - [Redis Documentation](https://redis.io/docs/)
+- [UUID v11 Migration Guide](https://github.com/uuidjs/uuid/blob/main/CHANGELOG.md#1100-2024-01-15)
 
 ## 🤝 Contributing
 
