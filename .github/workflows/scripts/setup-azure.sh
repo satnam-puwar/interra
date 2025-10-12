@@ -230,8 +230,26 @@ setup_service_principal() {
         fi
         
         # Ensure it has the correct role assignment
-        execute_cmd "az role assignment create --assignee '$CLIENT_ID' --role 'AcrPush' --scope '$scope' 2>/dev/null || true" \
-                   "Ensuring AcrPush role assignment"
+        if [[ "$DRY_RUN" == "false" ]]; then
+            print_info "Checking AcrPush role assignment..."
+            # Check if role assignment already exists
+            local existing_role
+            existing_role=$(az role assignment list --assignee "$CLIENT_ID" --scope "$scope" --role "AcrPush" --query "[0].roleDefinitionName" -o tsv 2>/dev/null || echo "")
+            
+            if [[ "$existing_role" == "AcrPush" ]]; then
+                print_info "AcrPush role assignment already exists"
+            else
+                print_info "Creating AcrPush role assignment..."
+                if ! az role assignment create --assignee "$CLIENT_ID" --role "AcrPush" --scope "$scope"; then
+                    print_error "Failed to create role assignment. Check permissions and scope."
+                    exit 1
+                fi
+                print_success "AcrPush role assignment created"
+            fi
+        else
+            execute_cmd "az role assignment create --assignee '$CLIENT_ID' --role 'AcrPush' --scope '$scope'" \
+                       "Ensuring AcrPush role assignment"
+        fi
     else
         # Create new service principal
         print_info "Creating new service principal..."
@@ -275,13 +293,37 @@ setup_federated_credentials() {
         local cred_name="github-${branch}"
         local subject="repo:${repo_path}:ref:refs/heads/${branch}"
         
-        execute_cmd "az ad app federated-credential create --id '$CLIENT_ID' --parameters '{
-            \"name\": \"$cred_name\",
-            \"issuer\": \"https://token.actions.githubusercontent.com\",
-            \"subject\": \"$subject\",
-            \"description\": \"GitHub Actions $branch branch\",
-            \"audiences\": [\"api://AzureADTokenExchange\"]
-        }' 2>/dev/null || true" "Creating federated credential for branch: $branch"
+        if [[ "$DRY_RUN" == "false" ]]; then
+            print_info "Creating federated credential for branch: $branch"
+            
+            # Check if credential already exists
+            local existing_cred
+            existing_cred=$(az ad app federated-credential list --id "$CLIENT_ID" --query "[?name=='$cred_name'].name | [0]" -o tsv 2>/dev/null || echo "")
+            
+            if [[ "$existing_cred" == "$cred_name" ]]; then
+                print_info "Federated credential '$cred_name' already exists"
+            else
+                if ! az ad app federated-credential create --id "$CLIENT_ID" --parameters "{
+                    \"name\": \"$cred_name\",
+                    \"issuer\": \"https://token.actions.githubusercontent.com\",
+                    \"subject\": \"$subject\",
+                    \"description\": \"GitHub Actions $branch branch\",
+                    \"audiences\": [\"api://AzureADTokenExchange\"]
+                }"; then
+                    print_error "Failed to create federated credential for branch '$branch'. Check permissions and configuration."
+                    exit 1
+                fi
+                print_success "Created federated credential for branch: $branch"
+            fi
+        else
+            execute_cmd "az ad app federated-credential create --id '$CLIENT_ID' --parameters '{
+                \"name\": \"$cred_name\",
+                \"issuer\": \"https://token.actions.githubusercontent.com\",
+                \"subject\": \"$subject\",
+                \"description\": \"GitHub Actions $branch branch\",
+                \"audiences\": [\"api://AzureADTokenExchange\"]
+            }'" "Creating federated credential for branch: $branch"
+        fi
     done
     
     # Create federated credential for pull requests if enabled

@@ -44,8 +44,8 @@ on:
           - incident-service
           # Public cloud applications  
           - public-users
-      tag:
-        description: "The tag to deploy"
+      image_tag:
+        description: "The tag to deploy for the selected application"
         required: true
         type: string
 
@@ -149,7 +149,7 @@ jobs:
           github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
           target-repository: ${{ needs.validate-inputs.outputs.target-repository }}
           environment: ${{ inputs.environment }}
-          git-sha: ${{ inputs.tag }}
+          image-tag: ${{ inputs.image_tag }}
           images: ${{ steps.prepare-images.outputs.images }}
 
       - name: Deployment Summary
@@ -158,6 +158,6 @@ jobs:
           echo "  Cloud: ${{ inputs.cloud }}"
           echo "  Application: ${{ inputs.app }}"
           echo "  Environment: ${{ inputs.environment }}"
-          echo "  Tag: ${{ inputs.tag }}"
           echo "  Target Repository: ${{ needs.validate-inputs.outputs.target-repository }}"
           echo "  Images: ${{ steps.prepare-images.outputs.images }}"
+          echo "  Image Tag: ${{ inputs.image_tag }}"

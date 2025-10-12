@@ -213,7 +213,7 @@ chmod +x .github/workflows/scripts/setup-azure.sh
   --subscription-id "87654321-4321-4321-4321-210987654321" \
   --resource-group "public-rg" \
   --registry "publicacr" \
-  --branches "main,dev,staging" \
+  --branches "main,dev" \
   --enable-pr
 ```
 
@@ -241,7 +241,8 @@ chmod +x .github/workflows/scripts/setup-azure.sh
   --resource-group "dev-app" \
   --registry "identitySvcDev" \
   --sp-name "gh-actions-horizon-commercial" \
-  --branches "main,dev"
+  --branches "main,dev" \
+  --enable-pr
 
 # Public cloud environment  
 ./.github/workflows/scripts/setup-azure.sh \
@@ -249,7 +250,8 @@ chmod +x .github/workflows/scripts/setup-azure.sh
   --resource-group "dev-public" \
   --registry "publicfeacrdev01" \
   --sp-name "gh-actions-horizon-public" \
-  --branches "main,dev"
+  --branches "main,dev" \
+  --enable-pr
 ```
 
 ### Testing the Setup

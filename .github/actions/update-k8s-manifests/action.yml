@@ -13,8 +13,8 @@ inputs:
   environment:
     description: 'Environment to deploy to (dev, qa, production)'
     required: true
-  git-sha:
-    description: 'Git SHA/tag to deploy'
+  image-tag:
+    description: 'Image tag to deploy'
     required: true
   images:
     description: 'Comma-separated list of container images to deploy'
@@ -69,13 +69,13 @@ runs:
       run: |
         echo "Updating K8s manifests for ${{ inputs.environment }} environment"
         echo "Repository: ${{ inputs.target-repository }}"
-        echo "Git SHA: ${{ inputs.git-sha }}"
+        echo "Image Tag: ${{ inputs.image-tag }}"
         echo "Images: ${{ inputs.images }}"
         
         # Execute the trigger script
         ./trigger-image-update.sh \
           --environment "${{ inputs.environment }}" \
-          --git-sha "${{ inputs.git-sha }}" \
+          --image-tag "${{ inputs.image-tag }}" \
           --images "${{ inputs.images }}" \
           --token "${{ steps.app-token.outputs.token }}" 2>&1 | tee script_output.txt
         
