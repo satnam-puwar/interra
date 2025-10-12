@@ -14,7 +14,12 @@ import type { TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  ConfigurationError,
+  NotFoundError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
 
@@ -110,14 +115,20 @@ export class TenantService implements ITenantService {
       lastName: payload.initialAdmin.lastName,
     });
 
-    // TODO: Arup Replace this once we have a way to assign default admin roles without hard coding -> important
-    const adminRoles = await this.roleRepository.getRolesByNames(
-      ['User Admin', 'Role Admin', 'Tenant Admin'],
+    // Get the assigned modules and their roles. Then assign those roles to the user
+    const assignedModules = await this.tenantRepository.getTenantModules(savedTenant.id);
+    if (assignedModules === undefined || assignedModules.length === 0) {
+      throw new BadValueError('No modules assigned to tenant');
+    }
+
+    // Fetch the roles associated with the assigned modules
+    const adminRoles = await this.roleRepository.getRolesByModules(
+      assignedModules.map(module => module.id),
       savedTenant.id,
     );
 
     if (adminRoles === undefined || adminRoles.length === 0) {
-      throw new Error('Required admin roles not found for tenant');
+      throw new ConfigurationError('No roles found for the assigned modules');
     }
     // TODO: add administrative roles to the user
     const adminUser = User.create(
