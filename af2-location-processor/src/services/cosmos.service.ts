@@ -1,6 +1,33 @@
 import { CosmosClient } from '@azure/cosmos';
 import type { NotificationJob, NotificationHistory } from '../types/jobs.js';
 
+/**
+ * Safely parses a string to a positive finite integer with validation and fallback.
+ * @param value - The string value to parse
+ * @param defaultValue - The default value to return if parsing fails
+ * @param paramName - The parameter name for error logging
+ * @returns A positive finite integer or the default value
+ */
+function parseSafePositiveInt(value: string | undefined, defaultValue: number, paramName: string): number {
+  if (!value) {
+    return defaultValue;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return defaultValue;
+  }
+
+  const parsed = parseInt(trimmed, 10);
+  
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    console.warn(`Invalid ${paramName} value: "${value}". Using default: ${defaultValue}`);
+    return defaultValue;
+  }
+
+  return parsed;
+}
+
 export class CosmosService {
   private _client: CosmosClient;
   private _database: any;
@@ -12,10 +39,10 @@ export class CosmosService {
       endpoint: process.env.COSMOS_ENDPOINT!,
       key: process.env.COSMOS_KEY!,
       connectionPolicy: {
-        requestTimeout: parseInt(process.env.COSMOS_REQUEST_TIMEOUT_MS || '10000'),
+        requestTimeout: parseSafePositiveInt(process.env.COSMOS_REQUEST_TIMEOUT_MS, 10000, 'COSMOS_REQUEST_TIMEOUT_MS'),
         retryOptions: {
           maxRetryAttemptCount: 3,
-          maxWaitTimeInSeconds: parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC || '30'),
+          maxWaitTimeInSeconds: parseSafePositiveInt(process.env.COSMOS_MAX_WAIT_TIME_SEC, 30, 'COSMOS_MAX_WAIT_TIME_SEC'),
         },
       },
     });

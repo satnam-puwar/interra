@@ -5,6 +5,28 @@ import { RedisService } from '../services/redis.service.js';
 import { CosmosService } from '../services/cosmos.service.js';
 import { validateIncidentEvent, validateLocationEvent } from '../domain/events/validators.js';
 
+function handleHttpError(error: unknown, context: InvocationContext, operation: string): HttpResponseInit {
+  context.error(`Error processing ${operation}`, error);
+  
+  if (error instanceof SyntaxError) {
+    return { 
+      status: 400, 
+      jsonBody: { 
+        success: false,
+        error: 'Malformed JSON' 
+      } 
+    };
+  }
+  
+  return { 
+    status: 500, 
+    jsonBody: { 
+      success: false,
+      error: 'Internal server error' 
+    } 
+  };
+}
+
 // Singleton pattern for services
 let services: { db: DatabaseService; eventHub: EventHubService; redis: RedisService; cosmos: CosmosService };
 
@@ -50,26 +72,7 @@ app.http('incidents', {
         } 
       };
     } catch (error) {
-      context.error('Error processing incident', error);
-      
-      // Check if this is a JSON parse error
-      if (error instanceof SyntaxError || (error as Error)?.name === 'SyntaxError') {
-        return { 
-          status: 400, 
-          jsonBody: { 
-            success: false,
-            error: 'Malformed JSON' 
-          } 
-        };
-      }
-      
-      return { 
-        status: 500, 
-        jsonBody: { 
-          success: false,
-          error: 'Internal server error' 
-        } 
-      };
+      return handleHttpError(error, context, 'incident');
     }
   }
 });
@@ -104,26 +107,7 @@ app.http('locations', {
         } 
       };
     } catch (error) {
-      context.error('Error processing location', error);
-      
-      // Check if this is a JSON parse error
-      if (error instanceof SyntaxError || (error as Error)?.name === 'SyntaxError') {
-        return { 
-          status: 400, 
-          jsonBody: { 
-            success: false,
-            error: 'Malformed JSON' 
-          } 
-        };
-      }
-      
-      return { 
-        status: 500, 
-        jsonBody: { 
-          success: false,
-          error: 'Internal server error' 
-        } 
-      };
+      return handleHttpError(error, context, 'location');
     }
   }
 });

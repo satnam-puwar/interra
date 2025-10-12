@@ -51,10 +51,11 @@ if [[ -z "$DOCKER_CMD" ]]; then
 fi
 
 # Verify Docker command is executable
-if [[ ! -x "$DOCKER_CMD" ]]; then
-    log_error "Docker command is not executable: $DOCKER_CMD"
+if ! command -v "$DOCKER_CMD" >/dev/null 2>&1; then
+    log_error "Docker command not found or not executable: $DOCKER_CMD"
     exit 1
 fi
+DOCKER_CMD="$(command -v "$DOCKER_CMD")"
 
 # Check if PostgreSQL is available
 check_postgres() {
