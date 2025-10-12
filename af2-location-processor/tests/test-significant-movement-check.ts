@@ -369,7 +369,7 @@ async function testAF2PGFlow(pgClient) {
 
   try {
     const userId = TEST_CONFIG.TEST_USERS.MOVEMENT_TEST_USER;
-    const currentLocation = TEST_CONFIG.LOCATIONS.BROOKLYN; // User moved to Brooklyn
+    const currentLocation = TEST_CONFIG.LOCATIONS.MANHATTAN; // User moved to Manhattan (within incident radius)
 
     // Simulate the AF2 → PG → AF2 flow
     // Step 1: Query RGI for active incidents (AF2 → PG)

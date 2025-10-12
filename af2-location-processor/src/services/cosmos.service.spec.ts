@@ -57,6 +57,7 @@ describe('CosmosService', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('parseSafePositiveInt', () => {

@@ -9,7 +9,9 @@
  *    - AF2 → PG: Queries reverse_geofence_index
  *    - PG → AF2: Returns active incidents for that LOI
  *
- * Usage: node test-static-loi-entry-check.js
+ * Usage: 
+ *   TypeScript: npx tsx test-static-loi-entry-check.ts
+ *   Compiled JS: node dist/test-static-loi-entry-check.js (after compilation)
  */
 
 import { Client } from 'pg';
@@ -60,11 +62,20 @@ const testScenarios = [
   },
 ];
 
+interface LOIEntry {
+  loi_id: string;
+  loi_name: string;
+  lat: number;
+  lon: number;
+  radius_meters: number;
+  enabled: boolean;
+  notification_methods: string[];
+}
+
 /**
  * Step 1: AF2 → PG: Check if user entered a static LOI
- * This simulates AF2 checking if a user has entered any of their LOIs
  */
-async function checkUserLOIEntry(userId) {
+async function checkUserLOIEntry(userId: string): Promise<LOIEntry[]> {
   console.log(`\n🔍 Step 1: AF2 → PG: Checking if user ${userId} entered any LOI...`);
 
   const query = `
@@ -137,18 +148,40 @@ async function queryActiveIncidentsForLOI(loiId, loiName) {
     console.log(`     Distance: ${incident.distance_meters}m`);
     console.log(`     Location: (${incident.incident_lat}, ${incident.incident_lon})`);
     console.log(`     Radius: ${incident.incident_radius}m`);
-    console.log(`     Created: ${incident.incident_creation_timestamp}`);
-    console.log(`     Description: ${incident.description}`);
   });
 
   return result.rows;
 }
 
-/**
- * Complete Static LOI Entry Check Test
- * This simulates the complete AF2 → PG → AF2 sequence
- */
-async function testStaticLOIEntryCheck(scenario) {
+interface ActiveIncident {
+  incident_id: string;
+  distance_meters: number;
+  incident_name: string;
+  description: string;
+  status: string;
+  incident_lat: number;
+  incident_lon: number;
+  incident_radius: number;
+  incident_creation_timestamp: string;
+  ended_at: string | null;
+}
+
+interface TestScenario {
+  name: string;
+  userId: string;
+  loiId: string;
+  loiName: string;
+  description: string;
+}
+
+interface TestResult {
+  success: boolean;
+  incidents?: ActiveIncident[];
+  message?: string;
+  reason?: string;
+}
+
+async function testStaticLOIEntryCheck(scenario: TestScenario): Promise<TestResult> {
   console.log(`\n🧪 Testing: ${scenario.name}`);
   console.log(`📝 ${scenario.description}`);
   console.log('='.repeat(80));

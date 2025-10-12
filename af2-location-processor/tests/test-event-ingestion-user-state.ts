@@ -679,7 +679,10 @@ async function testIntegrationFlowValidation() {
     };
 
     // Step 1: Event Hub receives event
-    const eventReceived = locationEvent.userId && locationEvent.latitude && locationEvent.longitude;
+    const eventReceived =
+      typeof locationEvent.userId === 'string' &&
+      Number.isFinite(locationEvent.latitude) &&
+      Number.isFinite(locationEvent.longitude);
 
     // Step 2: AF2 processes event
     const regionId = calculateRegionId(locationEvent.latitude, locationEvent.longitude);
@@ -703,7 +706,6 @@ async function testIntegrationFlowValidation() {
     } else {
       logTest('Complete EH → AF2 → RD flow', 'FAIL', 'Flow validation failed');
     }
-
     // Test case 2: User state retrieval flow
     const retrievalOperations = [
       `HGET ${userStateKey} last_lat`,
