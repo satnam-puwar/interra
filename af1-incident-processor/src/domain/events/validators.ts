@@ -20,20 +20,25 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
     errors.push('tenantId is required and must be a string');
   }
 
-  if (typeof event.lat !== 'number' || event.lat < -90 || event.lat > 90) {
-    errors.push('Valid latitude (-90 to 90) is required');
+  if (!event.name || typeof event.name !== 'string') {
+    errors.push('name is required and must be a string');
   }
 
-  if (typeof event.lon !== 'number' || event.lon < -180 || event.lon > 180) {
-    errors.push('Valid longitude (-180 to 180) is required');
+  // Validate location - IncidentEvent uses nested location.lat/lng structure
+  if (!event.location || typeof event.location !== 'object' || Array.isArray(event.location)) {
+    errors.push('location is required and must be an object');
+  } else {
+    if (typeof event.location.lat !== 'number' || event.location.lat < -90 || event.location.lat > 90) {
+      errors.push('location.lat is required and must be a number between -90 and 90');
+    }
+
+    if (typeof event.location.lng !== 'number' || event.location.lng < -180 || event.location.lng > 180) {
+      errors.push('location.lng is required and must be a number between -180 and 180');
+    }
   }
 
   if (typeof event.radiusMeters !== 'number' || event.radiusMeters <= 0) {
     errors.push('radiusMeters must be a positive number');
-  }
-
-  if (!event.name || typeof event.name !== 'string') {
-    errors.push('name is required and must be a string');
   }
 
   // Optional fields validation
@@ -77,9 +82,26 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
     event.eventType = 'create';
   }
 
-  return errors.length === 0
-    ? { isValid: true, data: event as IncidentEvent, errors: [] }
-    : { isValid: false, errors };
+  // Normalize the data to match IncidentEvent interface format
+  if (errors.length === 0) {
+    const normalizedEvent: IncidentEvent = {
+      eventType: event.eventType,
+      tenantId: event.tenantId,
+      name: event.name,
+      radiusMeters: event.radiusMeters,
+      location: event.location, // IncidentEvent requires nested location format
+      ...(event.incidentId && { incidentId: event.incidentId }),
+      ...(event.description && { description: event.description }),
+      ...(event.status && { status: event.status }),
+      ...(event.incidentCreationTimestamp && { incidentCreationTimestamp: event.incidentCreationTimestamp }),
+      ...(event.endedAt && { endedAt: event.endedAt }),
+      ...(event.metadata && { metadata: event.metadata })
+    };
+
+    return { isValid: true, data: normalizedEvent, errors: [] };
+  }
+
+  return { isValid: false, errors };
 }
 
 export function validateLocationEvent(data: unknown): ValidationResult<LocationEvent> {
@@ -138,6 +160,10 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
   const event = data as any;
 
   // Required fields validation
+  if (!event.tenantId || typeof event.tenantId !== 'string') {
+    errors.push('tenantId is required and must be a string');
+  }
+
   if (!event.loiId || typeof event.loiId !== 'string') {
     errors.push('loiId is required and must be a string');
   }
@@ -146,12 +172,20 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
     errors.push('userId is required and must be a string');
   }
 
-  if (typeof event.lat !== 'number' || event.lat < -90 || event.lat > 90) {
-    errors.push('Valid latitude (-90 to 90) is required');
+  if (!event.name || typeof event.name !== 'string') {
+    errors.push('name is required and must be a string');
   }
 
-  if (typeof event.lon !== 'number' || event.lon < -180 || event.lon > 180) {
-    errors.push('Valid longitude (-180 to 180) is required');
+  if (!event.location || typeof event.location !== 'object' || Array.isArray(event.location)) {
+    errors.push('location is required and must be an object');
+  } else {
+    if (typeof event.location.lat !== 'number' || event.location.lat < -90 || event.location.lat > 90) {
+      errors.push('location.lat is required and must be a number between -90 and 90');
+    }
+
+    if (typeof event.location.lng !== 'number' || event.location.lng < -180 || event.location.lng > 180) {
+      errors.push('location.lng is required and must be a number between -180 and 180');
+    }
   }
 
   if (typeof event.radiusMeters !== 'number' || event.radiusMeters <= 0) {
@@ -168,6 +202,20 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
     typeof event.incidentCreationTimestamp !== 'number'
   ) {
     errors.push('incidentCreationTimestamp must be a number if provided');
+  }
+
+  if (
+    event.description !== undefined &&
+    typeof event.description !== 'string'
+  ) {
+    errors.push('description must be a string if provided');
+  }
+
+  if (
+    event.metadata !== undefined &&
+    (typeof event.metadata !== 'object' || Array.isArray(event.metadata))
+  ) {
+    errors.push('metadata must be an object if provided');
   }
 
   // Optional eventType validation

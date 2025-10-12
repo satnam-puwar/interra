@@ -23,7 +23,7 @@ export class DatabaseService {
   }
 
   async healthCheck(): Promise<void> {
-    await this._db.selectFrom('core.incidents').select('id').limit(1).execute();
+    await this._db.selectNoFrom(eb => eb.lit(1).as('health')).execute();
   }
 
   async close(): Promise<void> {

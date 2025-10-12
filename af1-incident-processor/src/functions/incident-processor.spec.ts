@@ -319,4 +319,69 @@ describe('Incident Processor Function', () => {
       expect(lastCall![0]).toBe('incident-processor');
     });
   });
+
+  describe('Integration Tests (Real Validator)', () => {
+    // This test uses a separate beforeEach that doesn't reset mocks
+    // since we're using the real validator implementation
+    
+    it('should validate incident event structure compatibility', async () => {
+      // Temporarily unmock the validator module to use the real implementation
+      vi.doUnmock('../domain/events/validators.js');
+      
+      // Import the real validator after unmocking
+      const { validateIncidentEvent } = await import('../domain/events/validators.js');
+
+      // Test data that uses flat structure (should now be invalid)
+      const invalidEventFlat = {
+        eventType: 'create',
+        tenantId: 'test-tenant',
+        name: 'Test Incident',
+        lat: 45.5,
+        lon: -122.6,
+        radiusMeters: 1000,
+        description: 'Test description',
+        status: 'active'
+      };
+
+      // Test data that matches the IncidentEvent interface (nested location)
+      const validEventNested = {
+        eventType: 'create',
+        tenantId: 'test-tenant',
+        name: 'Test Incident',
+        location: { lat: 45.5, lng: -122.6 },
+        radiusMeters: 1000,
+        description: 'Test description',
+        status: 'active'
+      };
+
+      // Act
+      const resultFlat = validateIncidentEvent(invalidEventFlat);
+      const resultNested = validateIncidentEvent(validEventNested);
+
+      // Assert - Only nested structure should be valid now
+      expect(resultFlat.isValid).toBe(false);
+      expect(resultFlat.errors).toContain('location is required and must be an object');
+      expect(resultNested.isValid).toBe(true);
+
+      // Nested structure should return normalized data with location object
+      expect(resultNested.data?.location).toEqual({ lat: 45.5, lng: -122.6 });
+
+      // Log the results for verification
+      console.log('✅ Flat structure correctly rejected');
+      console.log('✅ Nested structure validation successful');
+      console.log('✅ Enforces IncidentEvent interface structure');
+      
+      // Verify structural compatibility is enforced
+      expect(resultNested.data).toMatchObject({
+        eventType: 'create',
+        tenantId: 'test-tenant',
+        name: 'Test Incident',
+        location: { lat: 45.5, lng: -122.6 },
+        radiusMeters: 1000
+      });
+      
+      // Re-mock for subsequent tests
+      vi.doMock('../domain/events/validators.js');
+    });
+  });
 });
