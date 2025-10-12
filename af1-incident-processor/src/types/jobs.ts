@@ -1,0 +1,23 @@
+export interface NotificationJob {
+  id: string;
+  userId: string;
+  incidentId: string;
+  shardId: number;
+  status: 'PENDING' | 'PROCESSING' | 'DONE' | 'FAILED';
+  createdAt: string;
+  updatedAt: string;
+  errorMessage?: string;
+  retryCount?: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface NotificationHistory {
+  id: string;
+  userId: string;
+  incidentId: string;
+  deliveredAt: string;
+  provider: string;
+  status: 'SUCCESS' | 'FAILED';
+  errorMessage?: string;
+  metadata?: Record<string, unknown>;
+}
