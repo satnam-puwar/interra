@@ -110,11 +110,11 @@ jobs:
                   HAS_COMMERCIAL_CHANGES=false
                   HAS_PUBLIC_CHANGES=false
 
-                  CLOUD="${{ inputs.cloud || 'auto' }}"
+                  CLOUD="${{ github.event_name == 'workflow_dispatch' && inputs.cloud || 'auto' }}"
                   echo "Cloud selection: $CLOUD"
 
                   if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-                    if [[ "${{ inputs.force_build_all }}" == "true" ]]; then
+                    if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.force_build_all }}" == "true" ]]; then
                       echo "Force building all services for $CLOUD"
                       case "$CLOUD" in
                         "commercial")
@@ -132,9 +132,9 @@ jobs:
                           HAS_PUBLIC_CHANGES=true
                           ;;
                       esac
-                    elif [[ -n "${{ inputs.services }}" ]]; then
-                      echo "Building specified services: ${{ inputs.services }}"
-                      IFS=',' read -ra SPECIFIED_SERVICES <<< "${{ inputs.services }}"
+                    elif [[ -n "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}" ]]; then
+                      echo "Building specified services: ${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}"
+                      IFS=',' read -ra SPECIFIED_SERVICES <<< "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}"
                       COMMERCIAL_CHANGED=()
                       PUBLIC_CHANGED=()
                       
@@ -151,7 +151,7 @@ jobs:
                           echo "Warning: Unknown service $service"
                         fi
                       done
-                    elif [[ -z "${{ inputs.services }}" ]]; then
+                    elif [[ -z "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}" ]]; then
                       echo "No services specified - building all services for $CLOUD"
                       case "$CLOUD" in
                         "commercial")

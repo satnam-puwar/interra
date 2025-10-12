@@ -72,9 +72,21 @@ az ad app federated-credential create \
 
 In your GitHub repository, go to Settings > Secrets and variables > Actions, and add these **Repository variables**:
 
-- `AZURE_CLIENT_ID`: The `clientId` from step 1
-- `AZURE_TENANT_ID`: The `tenantId` from step 1  
-- `AZURE_SUBSCRIPTION_ID`: The `subscriptionId` from step 1
+For **public services** (required for public environment deployments):
+- `AZURE_CLIENT_ID_PUBLIC`: The `clientId` from step 1
+- `AZURE_TENANT_ID_PUBLIC`: The `tenantId` from step 1  
+- `AZURE_SUBSCRIPTION_ID_PUBLIC`: The `subscriptionId` from step 1
+- `ACR_PUBLIC_SHORT_PATH`: Registry name only (e.g., `publicfeacrdev01`)
+- `ACR_PUBLIC_FULL_PATH`: Full registry login server (e.g., `publicfeacrdev01.azurecr.io`)
+
+For **commercial services** (required for commercial environment deployments):
+- `AZURE_CLIENT_ID_COMMERCIAL`: The `clientId` from step 1
+- `AZURE_TENANT_ID_COMMERCIAL`: The `tenantId` from step 1  
+- `AZURE_SUBSCRIPTION_ID_COMMERCIAL`: The `subscriptionId` from step 1
+- `ACR_COMMERCIAL_SHORT_PATH`: Registry name only (e.g., `commercialacr`)
+- `ACR_COMMERCIAL_FULL_PATH`: Full registry login server (e.g., `commercialacr.azurecr.io`)
+
+> **Note**: You need to run the setup script separately for each environment (public/commercial) with the appropriate Azure subscription and resource group. Each environment requires its own service principal and federated identity configuration.
 
 ### 4. Verify ACR Permissions
 
@@ -133,9 +145,14 @@ jobs:
       - name: Azure Login using OIDC
         uses: azure/login@v2
         with:
+          # For public environment - use _PUBLIC suffix
           client-id: ${{ vars.AZURE_CLIENT_ID_PUBLIC }}
           tenant-id: ${{ vars.AZURE_TENANT_ID_PUBLIC }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_PUBLIC }}
+          # For commercial environment - use _COMMERCIAL suffix instead
+          # client-id: ${{ vars.AZURE_CLIENT_ID_COMMERCIAL }}
+          # tenant-id: ${{ vars.AZURE_TENANT_ID_COMMERCIAL }}
+          # subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_COMMERCIAL }}
       
       - name: Verify Azure access
         run: |
@@ -145,7 +162,10 @@ jobs:
       - name: Test ACR access
         run: |
           echo "Testing ACR access..."
+          # For public environment
           az acr login --name ${{ vars.ACR_PUBLIC_SHORT_PATH }}
+          # For commercial environment - use this instead:
+          # az acr login --name ${{ vars.ACR_COMMERCIAL_SHORT_PATH }}
           echo "✅ Successfully authenticated to ACR"
 ```
 

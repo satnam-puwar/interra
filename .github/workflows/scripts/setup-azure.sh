@@ -329,14 +329,39 @@ setup_federated_credentials() {
     # Create federated credential for pull requests if enabled
     if [[ "$ENABLE_PR" == "true" ]]; then
         local pr_subject="repo:${repo_path}:pull_request"
+        local cred_name="github-pr"
         
-        execute_cmd "az ad app federated-credential create --id '$CLIENT_ID' --parameters '{
-            \"name\": \"github-pr\",
-            \"issuer\": \"https://token.actions.githubusercontent.com\",
-            \"subject\": \"$pr_subject\",
-            \"description\": \"GitHub Actions pull requests\",
-            \"audiences\": [\"api://AzureADTokenExchange\"]
-        }' 2>/dev/null || true" "Creating federated credential for pull requests"
+        if [[ "$DRY_RUN" == "false" ]]; then
+            print_info "Creating federated credential for pull requests"
+            
+            # Check if credential already exists
+            local existing_cred
+            existing_cred=$(az ad app federated-credential list --id "$CLIENT_ID" --query "[?name=='$cred_name'].name | [0]" -o tsv 2>/dev/null || echo "")
+            
+            if [[ "$existing_cred" == "$cred_name" ]]; then
+                print_info "Federated credential '$cred_name' already exists"
+            else
+                if ! az ad app federated-credential create --id "$CLIENT_ID" --parameters "{
+                    \"name\": \"$cred_name\",
+                    \"issuer\": \"https://token.actions.githubusercontent.com\",
+                    \"subject\": \"$pr_subject\",
+                    \"description\": \"GitHub Actions pull requests\",
+                    \"audiences\": [\"api://AzureADTokenExchange\"]
+                }"; then
+                    print_error "Failed to create federated credential for pull requests. Check permissions and configuration."
+                    exit 1
+                fi
+                print_success "Created federated credential for pull requests"
+            fi
+        else
+            execute_cmd "az ad app federated-credential create --id '$CLIENT_ID' --parameters '{
+                \"name\": \"$cred_name\",
+                \"issuer\": \"https://token.actions.githubusercontent.com\",
+                \"subject\": \"$pr_subject\",
+                \"description\": \"GitHub Actions pull requests\",
+                \"audiences\": [\"api://AzureADTokenExchange\"]
+            }'" "Creating federated credential for pull requests"
+        fi
     fi
 }
 
@@ -344,14 +369,27 @@ setup_federated_credentials() {
 generate_github_config() {
     print_info "Generating GitHub repository configuration..."
     
+    # Detect environment based on service principal name or registry name
+    local env_suffix=""
+    if [[ "$SERVICE_PRINCIPAL_NAME" == *"public"* ]] || [[ "$REGISTRY_NAME" == *"public"* ]]; then
+        env_suffix="_PUBLIC"
+    elif [[ "$SERVICE_PRINCIPAL_NAME" == *"commercial"* ]] || [[ "$REGISTRY_NAME" == *"commercial"* ]]; then
+        env_suffix="_COMMERCIAL"
+    else
+        print_warning "Could not detect environment (public/commercial) from service principal or registry name."
+        print_warning "You may need to add the appropriate suffix (_PUBLIC or _COMMERCIAL) to the variable names."
+    fi
+    
     echo
     print_success "=== GitHub Repository Variables ==="
     echo "Add these variables to your GitHub repository:"
     echo "Repository: https://github.com/${ORGANIZATION}/${REPO_NAME}/settings/variables/actions"
     echo
-    echo "AZURE_CLIENT_ID: $CLIENT_ID"
-    echo "AZURE_TENANT_ID: $TENANT_ID"
-    echo "AZURE_SUBSCRIPTION_ID: $SUBSCRIPTION_ID"
+    echo "AZURE_CLIENT_ID${env_suffix}: $CLIENT_ID"
+    echo "AZURE_TENANT_ID${env_suffix}: $TENANT_ID"
+    echo "AZURE_SUBSCRIPTION_ID${env_suffix}: $SUBSCRIPTION_ID"
+    echo "ACR${env_suffix}_SHORT_PATH: $REGISTRY_NAME"
+    echo "ACR${env_suffix}_FULL_PATH: ${REGISTRY_NAME}.azurecr.io"
     echo
     
     print_success "=== Configuration Summary ==="
