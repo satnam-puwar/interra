@@ -9,7 +9,6 @@ import type {
   IAuthorizationService,
   Principal,
 } from '@intterra/authz/src/authorization-service.types';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 
 export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyService {
@@ -21,26 +20,29 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     this.authz = authz;
   }
 
-  async getDefaultPasswordPolicy(principal?: Principal): Promise<DefaultPasswordPolicy> {
-    // If principal is provided, enforce authorization (for tenant-based access)
-    if (principal) {
-      await this.authz.enforceOrThrow(principal, 'tenant:read', {
-        kind: 'tenant',
-        tenant: principal.tenantId.attributes.value,
-        service: SERVICE_NAME,
-        uri: `tenant/${principal.tenantId.attributes.value}/default-password-policy`,
-      });
-    }
+  async getDefaultPasswordPolicy(principal: Principal): Promise<DefaultPasswordPolicy> {
+    await this.authz.enforceOrThrow(principal, 'tenant:read', {
+      kind: 'tenant',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/default-password-policy`,
+    });
 
     return this._defaultPasswordPolicyRepo.get();
   }
 
   async updateDefaultPasswordPolicy(
     payload: UpdateDefaultPasswordPolicyPayload,
+    principal: Principal,
   ): Promise<DefaultPasswordPolicy> {
-    // No authentication required for PUT as per requirements
+    // Enforce authorization (authentication is mandatory)
+    await this.authz.enforceOrThrow(principal, 'tenant:write', {
+      kind: 'tenant',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/default-password-policy`,
+    });
 
-    // Validate the payload using the same logic as existing password policy service
     DefaultPasswordPolicyService.validatePasswordPolicyPayload(payload);
 
     // Set optional fields to null if their corresponding enabled flag is false
@@ -51,9 +53,7 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     // If maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
 
-    // Use system user ID for update operations without authentication
-    const systemUserId = new UUID('12345678-1234-4123-a123-123456789012');
-
+    // Use the authenticated user's ID for update operations
     const result = await this._defaultPasswordPolicyRepo.update(
       {
         minLength: payload.minLength,
@@ -70,7 +70,7 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
         minAgeDays: payload.minAge.days ?? null,
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
       },
-      systemUserId,
+      principal.userId,
     );
 
     return result;

@@ -50,34 +50,33 @@ describe('DefaultPasswordPolicyService', () => {
   });
 
   describe('getDefaultPasswordPolicy', () => {
-    it('should return default password policy without authentication', async () => {
-      const result = await service.getDefaultPasswordPolicy();
+    it('should return default password policy with authorization', async () => {
+      const mockPrincipal = {
+        userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        tenantId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      } as any;
+
+      const result = await service.getDefaultPasswordPolicy(mockPrincipal);
 
       expect(result).toEqual(mockDefaultPolicy);
       expect(mockRepo.get).toHaveBeenCalledOnce();
-      expect(mockAuthz.enforceOrThrow).not.toHaveBeenCalled();
-    });
-
-    it('should enforce authorization when principal is provided', async () => {
-      const mockPrincipal = {
-        userId: new UUID('user-id'),
-        tenantId: new UUID('tenant-id'),
-      } as any;
-
-      await service.getDefaultPasswordPolicy(mockPrincipal);
-
       expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
         mockPrincipal,
         'tenant:read',
         expect.objectContaining({
           kind: 'tenant',
-          tenant: 'tenant-id',
+          tenant: '550e8400-e29b-41d4-a716-446655440001',
         }),
       );
     });
   });
 
   describe('updateDefaultPasswordPolicy', () => {
+    const mockPrincipal = {
+      userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+      tenantId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+    } as any;
+
     it('should update default password policy successfully', async () => {
       const payload = {
         minLength: 10,
@@ -92,9 +91,17 @@ describe('DefaultPasswordPolicyService', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      const result = await service.updateDefaultPasswordPolicy(payload);
+      const result = await service.updateDefaultPasswordPolicy(payload, mockPrincipal);
 
       expect(result).toEqual(mockDefaultPolicy);
+      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
+        mockPrincipal,
+        'tenant:write',
+        expect.objectContaining({
+          kind: 'tenant',
+          tenant: '550e8400-e29b-41d4-a716-446655440001',
+        }),
+      );
       expect(mockRepo.update).toHaveBeenCalledWith(
         expect.objectContaining({
           minLength: 10,
@@ -102,7 +109,7 @@ describe('DefaultPasswordPolicyService', () => {
           enforceHistory: false,
           historyCount: null,
         }),
-        expect.any(UUID),
+        mockPrincipal.userId,
       );
     });
 
@@ -120,7 +127,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(service.updateDefaultPasswordPolicy(payload)).rejects.toThrow(BadValueError);
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        BadValueError,
+      );
     });
 
     it('should validate history count when history is enabled', async () => {
@@ -137,7 +146,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(service.updateDefaultPasswordPolicy(payload)).rejects.toThrow(BadValueError);
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        BadValueError,
+      );
     });
   });
 });

@@ -24,8 +24,9 @@ export interface UpdateDefaultPasswordPolicyPayload {
 }
 
 export interface IDefaultPasswordPolicyService {
-  getDefaultPasswordPolicy(principal?: Principal): Promise<DefaultPasswordPolicy>;
+  getDefaultPasswordPolicy(principal: Principal): Promise<DefaultPasswordPolicy>;
   updateDefaultPasswordPolicy(
     payload: UpdateDefaultPasswordPolicyPayload,
+    principal: Principal,
   ): Promise<DefaultPasswordPolicy>;
 }

@@ -82,19 +82,34 @@ const defaultPasswordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInst
     {
       schema: {
         summary: 'Update the default password policy',
-        description: 'Updates the system-wide default password policy. No authentication required.',
+        description: 'Updates the system-wide default password policy.',
         tags: ['Default Password Policy'],
+        security: [{ bearerAuth: [] }],
         body: updateDefaultPasswordPolicyRequestDTO,
         response: {
           200: defaultPasswordPolicyDetails,
           400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
-      // No authentication required for PUT as per requirements
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'tenant:write',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'defaultPasswordPolicy', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async (request, reply) => {
+      const { principal } = request;
       const payload = request.body;
-      const result = await defaultPasswordPolicy.updateDefaultPasswordPolicy(payload);
+      const result = await defaultPasswordPolicy.updateDefaultPasswordPolicy(payload, principal);
       return reply.code(200).send(transformDefaultPasswordPolicyToDTO(result));
     },
   );

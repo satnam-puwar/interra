@@ -100,14 +100,9 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {
-    // Skip auth for docs routes and PUT requests to default password policy
+    // Skip auth for docs routes only
     ignoreRoute: (request: FastifyRequest) => {
-      return (
-        request.url.startsWith('/docs') ||
-        (request.method === 'PUT' &&
-          (request.url === '/tenants/default-password-policy' ||
-            request.url === '/tenants/default-password-policy/'))
-      );
+      return request.url.startsWith('/docs');
     },
   });
 
