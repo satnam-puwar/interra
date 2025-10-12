@@ -40,6 +40,9 @@ describe('PgCountyRepo', () => {
     });
     countyRepo = new PgCountyRepo(db);
 
+    // Clear existing counties from seed data (counties are global lookup data)
+    await db.deleteFrom('lookup.counties').execute();
+
     // Insert test states that counties will reference
     await db
       .insertInto('lookup.states')
