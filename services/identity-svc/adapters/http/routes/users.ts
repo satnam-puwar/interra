@@ -1150,6 +1150,51 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({ message: 'Invitations deleted successfully' });
     },
   );
+
+  // Create a public route to verify guest user email address using the token sent to their email address
+  fastify.get<{
+    Querystring: { token: string };
+    Reply: { valid: boolean; message: string };
+  }>(
+    '/invitations/guests/verify',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Verify guest user email address using the token',
+        description:
+          'Verify the validity of a guest user invitation token. This endpoint checks if the token is valid, not expired, and corresponds to an existing invitation.',
+        querystring: Type.Object({
+          token: Type.String(),
+        }),
+        response: {
+          200: Type.Object({
+            valid: Type.Boolean(),
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          404: errorResponseSchemas[404],
+        },
+      },
+      // No authentication required for this route
+      config: {
+        auth: { allowAnonymous: true },
+      },
+    },
+    async (req, reply) => {
+      const { token } = req.query;
+
+      const isValid = await invitationService.verifyGuestInvitationToken(token);
+
+      if (isValid) {
+        return reply.status(200).send({ valid: true, message: 'The invitation token is valid.' });
+      } else {
+        return reply.status(200).send({
+          valid: false,
+          message: 'The invitation token is invalid or has been corrupted.',
+        });
+      }
+    },
+  );
 };
 
 export default userRoutes;

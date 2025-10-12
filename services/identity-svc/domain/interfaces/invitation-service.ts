@@ -150,4 +150,5 @@ export interface IInvitationService {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
+  verifyGuestInvitationToken(token: string): Promise<boolean>;
 }

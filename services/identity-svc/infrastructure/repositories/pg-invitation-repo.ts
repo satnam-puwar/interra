@@ -971,4 +971,29 @@ export class PgInvitationRepo implements IInvitationRepository {
         .execute();
     });
   }
+
+  async verifyEmailToken(token: string): Promise<boolean> {
+    // Check the users table for the email token
+    const invitation = await this._client
+      .selectFrom('identity.users')
+      .where('emailVerificationToken', '=', token)
+      .selectAll()
+      .execute();
+
+    if (invitation.length > 0) {
+      // remove the token after verification and mark the email as verified
+      await this._client
+        .updateTable('identity.users')
+        .set({
+          emailVerificationToken: null,
+          isEmailVerified: true,
+          updatedAt: new Date(),
+        })
+        .where('emailVerificationToken', '=', token)
+        .execute();
+      return true;
+    }
+
+    return false;
+  }
 }

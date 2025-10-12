@@ -184,4 +184,5 @@ export interface IInvitationRepository {
     invitationIds: UUID[],
     principal: Principal,
   ): Promise<void>;
+  verifyEmailToken(token: string): Promise<boolean>;
 }

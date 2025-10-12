@@ -347,4 +347,13 @@ export class InvitationService implements IInvitationService {
 
     await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
   }
+
+  async verifyGuestInvitationToken(token: string): Promise<boolean> {
+    const invitation = await this.invitationRepo.verifyEmailToken(token);
+    if (!invitation) {
+      return false;
+    }
+
+    return true;
+  }
 }
