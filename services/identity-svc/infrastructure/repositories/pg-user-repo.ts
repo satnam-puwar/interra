@@ -626,6 +626,7 @@ export class PgUserRepo implements IUserRepository {
             ),
           ),
       )
+      .onConflict(oc => oc.columns(['userId', 'categoryId']).doNothing())
       .execute();
   }
 }
