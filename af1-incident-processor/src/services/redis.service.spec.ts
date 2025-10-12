@@ -124,14 +124,29 @@ describe('RedisService', () => {
     it('should ping successfully', async () => {
       // Arrange
       mockClient.ping.mockResolvedValue('PONG');
+      mockClient.isOpen = true;
 
       // Act & Assert
       await expect(service.healthCheck()).resolves.toBeUndefined();
+      expect(mockClient.ping).toHaveBeenCalled();
+      expect(mockClient.connect).not.toHaveBeenCalled(); // Should not connect when already open
+    });
+
+    it('should connect and ping when client is closed', async () => {
+      // Arrange
+      mockClient.isOpen = false;
+      mockClient.connect.mockResolvedValue(undefined);
+      mockClient.ping.mockResolvedValue('PONG');
+
+      // Act & Assert
+      await expect(service.healthCheck()).resolves.toBeUndefined();
+      expect(mockClient.connect).toHaveBeenCalled(); // Should connect when closed
       expect(mockClient.ping).toHaveBeenCalled();
     });
 
     it('should throw error when ping fails', async () => {
       // Arrange
+      mockClient.isOpen = true;
       mockClient.ping.mockRejectedValue(new Error('Ping failed'));
 
       // Act & Assert
@@ -140,6 +155,7 @@ describe('RedisService', () => {
 
     it('should handle timeout errors', async () => {
       // Arrange
+      mockClient.isOpen = true;
       mockClient.ping.mockRejectedValue(new Error('Timeout'));
 
       // Act & Assert

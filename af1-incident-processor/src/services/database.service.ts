@@ -5,8 +5,13 @@ export class DatabaseService {
   private _db: Kysely<any>;
 
   constructor() {
+    const connectionString = process.env.PG_CONNECTION_STRING;
+    if (!connectionString || connectionString.trim() === '') {
+      throw new Error('PG_CONNECTION_STRING environment variable is required but not set or empty');
+    }
+
     const pool = new Pool({
-      connectionString: process.env.PG_CONNECTION_STRING,
+      connectionString,
       max: 5,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000
@@ -18,7 +23,7 @@ export class DatabaseService {
   }
 
   async healthCheck(): Promise<void> {
-    await this._db.selectFrom('proximity.incidents').select('incident_id').limit(1).execute();
+    await this._db.selectFrom('core.incidents').select('id').limit(1).execute();
   }
 
   async close(): Promise<void> {

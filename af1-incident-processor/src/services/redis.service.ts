@@ -27,6 +27,9 @@ export class RedisService {
   }
 
   async healthCheck(): Promise<void> {
+    if (!this._client.isOpen) {
+      await this._client.connect();
+    }
     await this._client.ping();
   }
 
