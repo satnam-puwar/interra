@@ -188,7 +188,7 @@ describe('password policy routes', () => {
         headers: { 'content-type': 'application/json' },
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(200);
       const body: PasswordPolicyDTO = JSON.parse(res.body);
       expect(body).toMatchObject({
         id: mockEntity.id.attributes.value,
