@@ -12,16 +12,16 @@ export class DatabaseService {
 
     const writePool = new Pool({
       connectionString: process.env.PG_CONNECTION_STRING,
-      max: 20,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000
+      max: parseInt(process.env.PG_MAX_CONNECTIONS_WRITE || '20'),
+      idleTimeoutMillis: parseInt(process.env.PG_IDLE_TIMEOUT_MS || '30000'),
+      connectionTimeoutMillis: parseInt(process.env.PG_CONNECTION_TIMEOUT_MS || '10000')
     });
 
     const readPool = new Pool({
       connectionString: process.env.PG_RO_CONNECTION_STRING ?? process.env.PG_CONNECTION_STRING,
-      max: 10,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000
+      max: parseInt(process.env.PG_MAX_CONNECTIONS_READ || '10'),
+      idleTimeoutMillis: parseInt(process.env.PG_IDLE_TIMEOUT_MS || '30000'),
+      connectionTimeoutMillis: parseInt(process.env.PG_CONNECTION_TIMEOUT_MS || '10000')
     });
 
     this._db = new Kysely({

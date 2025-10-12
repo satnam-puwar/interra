@@ -31,7 +31,7 @@ function getServices(): {
 app.eventHub('location-processor', {
   eventHubName: process.env.EH_LOCATIONS ?? 'locations-eh',
   connection: 'EH_CONN',
-  consumerGroup: 'af2-cg',
+  consumerGroup: process.env.EH_CONSUMER_GROUP || 'af2-cg',
   cardinality: 'many',
   handler: async (messages: unknown, context: InvocationContext) => {
     const { redisService, cosmosService, databaseService } = getServices();
@@ -71,7 +71,7 @@ async function processLocationUpdate(
 
   try {
     // 1. Update Redis GEO with new location
-    const regionId = calculateRegionId(location.lat, location.lon, 5);
+    const regionId = calculateRegionId(location.lat, location.lon, parseInt(process.env.GEOHASH_PRECISION || '5'));
     const geoKey = `user_locations:${regionId}`;
 
     await redisService.geoAdd(geoKey, location.lon, location.lat, location.userId);
@@ -116,7 +116,7 @@ async function shouldPerformCatchUp(
 
   // Check distance threshold (default 2km)
   const distance = calculateDistance(location.lat, location.lon, lastCatchupLat, lastCatchupLon);
-  const distanceThreshold = (location.proximityKm || 2) * 1000; // Convert to meters
+  const distanceThreshold = (location.proximityKm || parseInt(process.env.DEFAULT_PROXIMITY_KM || '2')) * 1000; // Convert to meters
 
   if (distance > distanceThreshold) {
     // Check time threshold (default 5 minutes)
@@ -148,7 +148,7 @@ async function performCatchUp(
   try {
     // Query for active incidents near the user
     const point = `POINT(${location.lon} ${location.lat})`;
-    const proximityRadius = (location.proximityKm || 2) * 1000; // Convert to meters
+    const proximityRadius = (location.proximityKm || parseInt(process.env.DEFAULT_PROXIMITY_KM || '2')) * 1000; // Convert to meters
 
     const incidents = await databaseService.readDb
       .selectFrom('proximity.incidents as i')

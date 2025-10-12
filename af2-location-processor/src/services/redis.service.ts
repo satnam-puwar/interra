@@ -7,7 +7,7 @@ export class RedisService {
     this._client = createClient({
       url: process.env.REDIS_URL ?? 'redis://localhost:6379',
       socket: {
-        reconnectStrategy: (retries) => Math.min(retries * 50, 500)
+        reconnectStrategy: (retries) => Math.min(retries * parseInt(process.env.REDIS_RECONNECT_MULTIPLIER || '50'), parseInt(process.env.REDIS_RECONNECT_MAX_DELAY_MS || '500'))
       }
     });
 

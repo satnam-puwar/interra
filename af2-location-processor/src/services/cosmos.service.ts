@@ -12,10 +12,10 @@ export class CosmosService {
       endpoint: process.env.COSMOS_ENDPOINT!,
       key: process.env.COSMOS_KEY!,
       connectionPolicy: {
-        requestTimeout: 10000,
+        requestTimeout: parseInt(process.env.COSMOS_REQUEST_TIMEOUT_MS || '10000'),
         retryOptions: {
           maxRetryAttemptCount: 3,
-          maxWaitTimeInSeconds: 30,
+          maxWaitTimeInSeconds: parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC || '30'),
         },
       },
     });
