@@ -126,6 +126,9 @@ jobs:
     if: needs.validate-inputs.outputs.is-valid == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Prepare image list
         id: prepare-images
         run: |
