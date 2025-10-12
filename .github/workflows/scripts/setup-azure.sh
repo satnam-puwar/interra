@@ -72,23 +72,19 @@ print_help() {
 
 # Normalize branch name for use in Azure federated credential names
 # Azure credential names must match ^[A-Za-z0-9-._]{1,120}$
+# This preserves branch case while removing disallowed characters.
 normalize_credential_name() {
     local branch_name="$1"
-    
-    # Trim whitespace and convert to lowercase
-    local normalized=$(echo "$branch_name" | xargs | tr '[:upper:]' '[:lower:]')
-    
+    # Trim whitespace only (preserve case)
+    local normalized=$(echo "$branch_name" | xargs)
     # Replace disallowed characters with hyphens
     # Allowed: A-Za-z0-9-._
     # Replace any sequence of disallowed chars with single hyphen
     normalized=$(echo "$normalized" | sed 's/[^a-zA-Z0-9._-]/-/g' | sed 's/-\+/-/g')
-    
     # Remove leading/trailing hyphens
     normalized=$(echo "$normalized" | sed 's/^-\+//' | sed 's/-\+$//')
-    
     # Truncate to 120 chars (leaving room for "github-" prefix)
     normalized=$(echo "$normalized" | cut -c1-112)
-    
     echo "$normalized"
 }
 
