@@ -70,6 +70,28 @@ print_help() {
     sed -n '3,30p' "$0" | sed 's/^# //g' | sed 's/^#//g'
 }
 
+# Normalize branch name for use in Azure federated credential names
+# Azure credential names must match ^[A-Za-z0-9-._]{1,120}$
+normalize_credential_name() {
+    local branch_name="$1"
+    
+    # Trim whitespace and convert to lowercase
+    local normalized=$(echo "$branch_name" | xargs | tr '[:upper:]' '[:lower:]')
+    
+    # Replace disallowed characters with hyphens
+    # Allowed: A-Za-z0-9-._
+    # Replace any sequence of disallowed chars with single hyphen
+    normalized=$(echo "$normalized" | sed 's/[^a-zA-Z0-9._-]/-/g' | sed 's/-\+/-/g')
+    
+    # Remove leading/trailing hyphens
+    normalized=$(echo "$normalized" | sed 's/^-\+//' | sed 's/-\+$//')
+    
+    # Truncate to 120 chars (leaving room for "github-" prefix)
+    normalized=$(echo "$normalized" | cut -c1-112)
+    
+    echo "$normalized"
+}
+
 # Execute command with dry-run support
 execute_cmd() {
     local cmd="$1"
@@ -290,11 +312,18 @@ setup_federated_credentials() {
     
     # Create federated credential for each branch
     for branch in "${BRANCH_ARRAY[@]}"; do
-        local cred_name="github-${branch}"
+        # Trim whitespace from branch name
+        branch=$(echo "$branch" | xargs)
+        
+        # Normalize branch name for Azure credential name (Azure has strict naming rules)
+        local normalized_branch=$(normalize_credential_name "$branch")
+        local cred_name="github-${normalized_branch}"
+        
+        # Use original branch name in subject (GitHub Actions expects exact branch name)
         local subject="repo:${repo_path}:ref:refs/heads/${branch}"
         
         if [[ "$DRY_RUN" == "false" ]]; then
-            print_info "Creating federated credential for branch: $branch"
+            print_info "Creating federated credential for branch: $branch (credential name: $cred_name)"
             
             # Check if credential already exists
             local existing_cred
