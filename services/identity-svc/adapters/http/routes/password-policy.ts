@@ -87,7 +87,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
         new UUID(tenantId),
       );
 
-      return reply.code(201).send(transformPasswordPolicyToDTO(result));
+      return reply.code(200).send(transformPasswordPolicyToDTO(result));
     },
   );
 
