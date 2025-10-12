@@ -53,25 +53,13 @@ export class PgUserRepo implements IUserRepository {
   // Unified save method (handles both insert and update)
   async save(user: User): Promise<User> {
     // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
-    const upserted = await this._client
-      .insertInto('identity.users')
-      .values({
-        id: user.id.attributes.value,
-        authId: user.attributes.authId.attributes.value,
-        tenantId: user.attributes.tenantId.attributes.value,
-        firstName: user.attributes.firstName,
-        middleName: user.attributes.middleName,
-        lastName: user.attributes.lastName,
-        email: user.attributes.email,
-        username: user.attributes.username,
-        phoneNumber: user.attributes.phoneNumber,
-        isActive: user.attributes.isActive,
-        isDeleted: user.isDeleted,
-        createdBy: user.createdBy.attributes.value,
-        updatedBy: user.updatedBy.attributes.value,
-      })
-      .onConflict(oc =>
-        oc.columns(['id']).doUpdateSet({
+    try {
+      const upserted = await this._client
+        .insertInto('identity.users')
+        .values({
+          id: user.id.attributes.value,
+          authId: user.attributes.authId.attributes.value,
+          tenantId: user.attributes.tenantId.attributes.value,
           firstName: user.attributes.firstName,
           middleName: user.attributes.middleName,
           lastName: user.attributes.lastName,
@@ -80,19 +68,38 @@ export class PgUserRepo implements IUserRepository {
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
           isDeleted: user.isDeleted,
-          // preserve original createdBy, only update updatedBy/updatedAt on conflict
+          createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
-          updatedAt: new Date(),
-        }),
-      )
-      .returningAll()
-      .executeTakeFirstOrThrow();
+        })
+        .onConflict(oc =>
+          oc.columns(['id']).doUpdateSet({
+            firstName: user.attributes.firstName,
+            middleName: user.attributes.middleName,
+            lastName: user.attributes.lastName,
+            email: user.attributes.email,
+            username: user.attributes.username,
+            phoneNumber: user.attributes.phoneNumber,
+            isActive: user.attributes.isActive,
+            isDeleted: user.isDeleted,
+            // preserve original createdBy, only update updatedBy/updatedAt on conflict
+            updatedBy: user.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          }),
+        )
+        .returningAll()
+        .executeTakeFirstOrThrow();
 
-    // Persist related many-to-many relations
-    await this.saveUserRoles(user);
-    await this.saveUserGroups(user);
+      // Persist related many-to-many relations
+      if (Object.keys(user).length > 0) {
+        await this.saveUserRoles(user);
+        await this.saveUserGroups(user);
+        await this.defaultNotificationPreferences(user);
+      }
 
-    return this.reconstructUserData(upserted);
+      return this.reconstructUserData(upserted);
+    } catch (error) {
+      throw new Error(`Failed to save user: ${(error as Error).message}`);
+    }
   }
 
   private async saveUserRoles(user: User): Promise<void> {
@@ -562,6 +569,63 @@ export class PgUserRepo implements IUserRepository {
       .select(['identity.groups.id', 'identity.groups.name', 'identity.groups.description'])
       .where('identity.users_groups.userId', '=', userId)
       .where('identity.users_groups.isActive', '=', true)
+      .execute();
+  }
+
+  private async defaultNotificationPreferences(user: User): Promise<void> {
+    const userId = user.id.attributes.value;
+    // Insert global prefs with defaults if missing
+    await this._client
+      .insertInto('identity.user_notification_global_prefs')
+      .values({
+        userId,
+        emailEnabled: true,
+        smsEnabled: false,
+        inAppEnabled: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflict(oc => oc.columns(['userId']).doNothing())
+      .execute();
+
+    // Insert per-category prefs for all active categories user lacks
+    const now = new Date();
+    await this._client
+      .insertInto('identity.user_notification_category_prefs')
+      .columns([
+        'userId',
+        'categoryId',
+        'emailOverride',
+        'smsOverride',
+        'inAppOverride',
+        'createdAt',
+        'updatedAt',
+      ])
+      .expression(eb =>
+        eb
+          .selectFrom('identity.notification_categories as c')
+          .select([
+            sql`${userId}`.as('userId'),
+            'c.id as categoryId',
+            sql`false`.as('emailOverride'),
+            sql`false`.as('smsOverride'),
+            sql`false`.as('inAppOverride'),
+            sql`${now}`.as('createdAt'),
+            sql`${now}`.as('updatedAt'),
+          ])
+          .where('c.isActive', '=', true)
+          .where(eb2 =>
+            eb2.not(
+              eb2.exists(
+                eb2
+                  .selectFrom('identity.user_notification_category_prefs as p')
+                  .select('p.categoryId')
+                  .whereRef('p.categoryId', '=', 'c.id')
+                  .where('p.userId', '=', userId),
+              ),
+            ),
+          ),
+      )
       .execute();
   }
 }
