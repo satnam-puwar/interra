@@ -44,11 +44,10 @@ export class PgPasswordRepo implements IPasswordRepository {
   }
 
   async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
-    const policyDetails = await this.getByTenantId(new UUID(passwordPolicy.tenantId), userId);
+    const policyDetails = await this.getByTenantId(new UUID(passwordPolicy.tenantId));
     if (policyDetails && policyDetails.id?.attributes.value !== id.attributes.value) {
       throw new BadValueError(`Tenant ID and Policy ID do not match.`);
     }
-
     const updatedPolicy = await this._client
       .updateTable('identity.password_policies')
       .set({
@@ -79,45 +78,18 @@ export class PgPasswordRepo implements IPasswordRepository {
     return PgPasswordRepo.mapToPasswordPolicy(updatedPolicy as PasswordPolicyRow);
   }
 
-  async getByTenantId(tenantId: UUID, userId: UUID): Promise<PasswordPolicy | null> {
+  async getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null> {
     // Get the password policy by tenant ID
-    const existing = await this._client
+    const policy = await this._client
       .selectFrom('identity.password_policies')
       .where('tenantId', '=', tenantId.attributes.value)
       .selectAll()
       .executeTakeFirst();
 
-    if (existing) {
-      return PgPasswordRepo.mapToPasswordPolicy(existing as PasswordPolicyRow);
+    if (!policy) {
+      return null;
     }
-
-    const inserted = await this._client
-      .insertInto('identity.password_policies')
-      .values({
-        tenantId: tenantId.attributes.value,
-        minLength: 8,
-        maxLength: 8,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-        createdBy: userId.attributes.value,
-        updatedBy: userId.attributes.value,
-        createdAt: sql`NOW()`,
-        updatedAt: sql`NOW()`,
-      })
-      .returningAll()
-      .executeTakeFirst();
-
-    if (!inserted) return null;
-    return PgPasswordRepo.mapToPasswordPolicy(inserted as PasswordPolicyRow);
+    return PgPasswordRepo.mapToPasswordPolicy(policy as PasswordPolicyRow);
   }
 }
 
