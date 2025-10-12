@@ -59,7 +59,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
           tenantId: Type.String({ format: 'uuid' }),
         }),
         response: {
-          201: passwordPolicyDetails,
+          200: passwordPolicyDetails,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
