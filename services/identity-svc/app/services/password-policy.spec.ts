@@ -10,6 +10,7 @@ function buildPayload(
   overrides: Partial<CreatePasswordPolicyPayload> = {},
 ): CreatePasswordPolicyPayload {
   return {
+    id: new UUID().attributes.value,
     minLength: 8,
     maxLength: 12,
     requireUppercase: true,
@@ -56,7 +57,11 @@ describe('PasswordPolicyService', () => {
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
         'tenant:create',
-        expect.objectContaining({ tenant: tenantId }),
+        expect.objectContaining({
+          kind: 'tenant',
+          tenant: principal.tenantId.attributes.value,
+          uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
+        }),
       );
       expect(repo.save).toHaveBeenCalled();
       // Check attributes passed to repo.save
@@ -139,9 +144,13 @@ describe('PasswordPolicyService', () => {
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
         'tenant:read',
-        expect.objectContaining({ tenant: tenantId }),
+        expect.objectContaining({
+          kind: 'tenant',
+          tenant: principal.tenantId.attributes.value,
+          uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
+        }),
       );
-      expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId, principal.userId);
+      expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId);
     });
 
     it('returns policy when exists', async () => {
@@ -150,7 +159,7 @@ describe('PasswordPolicyService', () => {
       const result = await service.getPasswordPoliciesByTenantId(tenantId, principal);
       expect(result).toBe(fakePolicy);
       expect(authz.enforceOrThrow).toHaveBeenCalled();
-      expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId, principal.userId);
+      expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId);
     });
   });
 });

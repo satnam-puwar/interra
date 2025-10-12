@@ -3,5 +3,5 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface IPasswordRepository {
   save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy>;
-  getByTenantId(tenantId: UUID, userId: UUID): Promise<PasswordPolicy | null>;
+  getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null>;
 }

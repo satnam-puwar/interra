@@ -29,7 +29,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       kind: 'tenant',
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId.attributes.value}/tenant`,
+      uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
     });
 
     if (payload.maxLength && payload.maxLength < payload.minLength)
@@ -109,10 +109,10 @@ export class PasswordPolicyService implements IPasswordPolicyService {
   ): Promise<PasswordPolicy | null> {
     await this.authz.enforceOrThrow(principal, 'tenant:read', {
       kind: 'tenant',
-      tenant: tenantId,
+      tenant: principal.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId.attributes.value}/tenant`,
+      uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
     });
-    return this._passwordPolicyRepo.getByTenantId(tenantId, principal.userId);
+    return this._passwordPolicyRepo.getByTenantId(tenantId);
   }
 }
