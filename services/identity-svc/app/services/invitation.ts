@@ -355,7 +355,7 @@ export class InvitationService implements IInvitationService {
     principal: Principal,
     tenantId: UUID,
   ): Promise<UserInvitationDetails | null> {
-    await this.authz.enforceOrThrow(principal, 'invitation:users', {
+    await this.authz.enforceOrThrow(principal, 'invitation:read', {
       kind: 'invitation',
       tenant: tenantId.attributes.value,
       service: SERVICE_NAME,
@@ -374,7 +374,7 @@ export class InvitationService implements IInvitationService {
     principal: Principal,
     tenantId: UUID,
   ): Promise<GuestInvitation | null> {
-    await this.authz.enforceOrThrow(principal, 'invitation:guests', {
+    await this.authz.enforceOrThrow(principal, 'invitation:read', {
       kind: 'invitation',
       tenant: tenantId.attributes.value,
       service: SERVICE_NAME,

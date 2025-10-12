@@ -417,7 +417,7 @@ describe('InvitationService', () => {
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(
         principal,
-        'invitation:users',
+        'invitation:read',
         expect.objectContaining({ uri: expect.stringContaining('/invitations/users') }),
       );
       expect(mockInvitationRepo.getInvitationWithUsages).toHaveBeenCalledWith(
@@ -452,7 +452,7 @@ describe('InvitationService', () => {
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(
         principal,
-        'invitation:guests',
+        'invitation:read',
         expect.objectContaining({ uri: expect.stringContaining('/invitations/guests') }),
       );
       expect(mockInvitationRepo.getGuestInvitationById).toHaveBeenCalledWith(

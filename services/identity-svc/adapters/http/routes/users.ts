@@ -1373,7 +1373,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'user:delete',
+              action: 'user:revokeInvitation',
               resource: (req: FastifyRequest): Resource => {
                 return describeResource(req, 'user', SERVICE_NAME);
               },
