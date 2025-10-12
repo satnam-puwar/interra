@@ -230,7 +230,7 @@ function buildFastifyWithUserService(
     moduleService: mockModuleService,
     staffService: mockStaffService,
     passwordPolicy: {} as any,
-      defaultPasswordPolicy: {} as any,
+    defaultPasswordPolicy: {} as any,
     termsAndConditionsService: {} as any,
     userMfaService: mockUserMfa,
     notificationService: mockNotificationService,
