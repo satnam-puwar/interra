@@ -38,6 +38,5 @@ app.eventHub('location-processor', {
     const events = Array.isArray(messages) ? messages : [messages];
 
     context.log(`Processing ${events.length} location events`);
-
-  }
+  },
 });
