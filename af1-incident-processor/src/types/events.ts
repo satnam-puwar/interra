@@ -8,6 +8,7 @@ export interface IncidentEvent {
   radiusMeters: number;
   status?: string;
   incidentCreationTimestamp?: number;
+  endedAt?: string;
   metadata?: Record<string, unknown>;
 }
 

@@ -6,8 +6,7 @@ describe('Event Validators', () => {
     const validBaseEvent = {
       tenantId: 'tenant-123',
       name: 'Test Incident',
-      lat: 40.7128,
-      lon: -74.006,
+      location: { lat: 40.7128, lng: -74.006 },
       radiusMeters: 1000
     };
 
@@ -71,10 +70,10 @@ describe('Event Validators', () => {
 
       it('should handle edge case coordinates', () => {
         const edgeCases = [
-          { lat: 90, lon: 180 },    // Max values
-          { lat: -90, lon: -180 },  // Min values
-          { lat: 0, lon: 0 },       // Zero values
-          { lat: 45.123456, lon: -123.654321 } // Decimal precision
+          { location: { lat: 90, lng: 180 } },    // Max values
+          { location: { lat: -90, lng: -180 } },  // Min values
+          { location: { lat: 0, lng: 0 } },       // Zero values
+          { location: { lat: 45.123456, lng: -123.654321 } } // Decimal precision
         ];
 
         edgeCases.forEach(coords => {
@@ -129,22 +128,31 @@ describe('Event Validators', () => {
       });
 
       it('should reject invalid coordinates', () => {
-        const invalidCoords = [
-          { lat: 91, lon: 0 },     // lat > 90
-          { lat: -91, lon: 0 },    // lat < -90
-          { lat: 0, lon: 181 },    // lon > 180
-          { lat: 0, lon: -181 },   // lon < -180
-          { lat: 'invalid', lon: 0 }, // non-number lat
-          { lat: 0, lon: 'invalid' }, // non-number lon
-          { lat: null, lon: 0 },   // null lat
-          { lat: 0, lon: undefined } // undefined lon
+        const invalidLocationCases = [
+          { location: { lat: 91, lng: 0 } },     // lat > 90
+          { location: { lat: -91, lng: 0 } },    // lat < -90
+          { location: { lat: 0, lng: 181 } },    // lng > 180
+          { location: { lat: 0, lng: -181 } },   // lng < -180
+          { location: { lat: 'invalid', lng: 0 } }, // non-number lat
+          { location: { lat: 0, lng: 'invalid' } }, // non-number lng
+          { location: { lat: null, lng: 0 } },   // null lat
+          { location: { lat: 0, lng: undefined } }, // undefined lng
+          { location: 'invalid' },               // location not an object
+          { location: [40.7128, -74.006] }       // location as array
         ];
 
-        invalidCoords.forEach(coords => {
+        invalidLocationCases.forEach(coords => {
           const event = { ...validBaseEvent, ...coords };
           const result = validateIncidentEvent(event);
           expect(result.isValid).toBe(false);
         });
+
+        // Test missing location separately
+        const eventWithoutLocation = { ...validBaseEvent };
+        delete (eventWithoutLocation as any).location;
+        const resultWithoutLocation = validateIncidentEvent(eventWithoutLocation);
+        expect(resultWithoutLocation.isValid).toBe(false);
+        expect(resultWithoutLocation.errors).toContain('location is required and must be an object');
       });
 
       it('should reject invalid radiusMeters', () => {
@@ -265,10 +273,11 @@ describe('Event Validators', () => {
 
   describe('validateLoiUpdateEvent', () => {
     const validBaseEvent = {
+      tenantId: 'tenant-123',
       loiId: 'loi-123',
       userId: 'user-456',
-      lat: 40.7128,
-      lon: -74.006,
+      name: 'Test LOI',
+      location: { lat: 40.7128, lng: -74.006 },
       radiusMeters: 1000,
       enabled: true
     };
@@ -307,6 +316,15 @@ describe('Event Validators', () => {
     });
 
     describe('invalid events', () => {
+      it('should reject missing tenantId', () => {
+        const event = { ...validBaseEvent };
+        delete (event as any).tenantId;
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('tenantId is required and must be a string');
+      });
+
       it('should reject missing loiId', () => {
         const event = { ...validBaseEvent };
         delete (event as any).loiId;
@@ -325,6 +343,15 @@ describe('Event Validators', () => {
         expect(result.errors).toContain('userId is required and must be a string');
       });
 
+      it('should reject missing name', () => {
+        const event = { ...validBaseEvent };
+        delete (event as any).name;
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('name is required and must be a string');
+      });
+
       it('should reject invalid enabled field', () => {
         const event = { ...validBaseEvent, enabled: 'true' };
         const result = validateLoiUpdateEvent(event);
@@ -339,6 +366,63 @@ describe('Event Validators', () => {
 
         expect(result.isValid).toBe(false);
         expect(result.errors).toContain('eventType must be one of: upsert, reindex');
+      });
+
+      it('should reject missing location', () => {
+        const event = { ...validBaseEvent };
+        delete (event as any).location;
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('location is required and must be an object');
+      });
+
+      it('should reject invalid location (not an object)', () => {
+        const event = { ...validBaseEvent, location: 'invalid' };
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('location is required and must be an object');
+      });
+
+      it('should reject location as array', () => {
+        const event = { ...validBaseEvent, location: [40.7128, -74.006] };
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('location is required and must be an object');
+      });
+
+      it('should reject invalid location.lat', () => {
+        const event = { ...validBaseEvent, location: { lat: 'invalid', lng: -74.006 } };
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('location.lat is required and must be a number between -90 and 90');
+      });
+
+      it('should reject location.lat out of bounds', () => {
+        const event = { ...validBaseEvent, location: { lat: 91, lng: -74.006 } };
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('location.lat is required and must be a number between -90 and 90');
+      });
+
+      it('should reject invalid location.lng', () => {
+        const event = { ...validBaseEvent, location: { lat: 40.7128, lng: 'invalid' } };
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('location.lng is required and must be a number between -180 and 180');
+      });
+
+      it('should reject location.lng out of bounds', () => {
+        const event = { ...validBaseEvent, location: { lat: 40.7128, lng: 181 } };
+        const result = validateLoiUpdateEvent(event);
+
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('location.lng is required and must be a number between -180 and 180');
       });
     });
   });

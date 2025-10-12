@@ -10,6 +10,7 @@ const createMockPool = () => ({
 
 const createMockKysely = () => ({
   selectFrom: vi.fn().mockReturnThis(),
+  selectNoFrom: vi.fn().mockReturnThis(),
   select: vi.fn().mockReturnThis(),
   limit: vi.fn().mockReturnThis(),
   execute: vi.fn(),
@@ -109,9 +110,7 @@ describe('DatabaseService', () => {
 
       // Act & Assert
       await expect(service.healthCheck()).resolves.toBeUndefined();
-      expect(mockKysely.selectFrom).toHaveBeenCalledWith('core.incidents');
-      expect(mockKysely.select).toHaveBeenCalledWith('id');
-      expect(mockKysely.limit).toHaveBeenCalledWith(1);
+      expect(mockKysely.selectNoFrom).toHaveBeenCalledWith(expect.any(Function));
       expect(mockKysely.execute).toHaveBeenCalled();
     });
 
