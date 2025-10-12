@@ -1,0 +1,163 @@
+name: Trigger Application Deployment Pull Request
+
+# Documentation Comment:
+#
+# This unified workflow handles deployments for both commercial and public cloud environments.
+# It dynamically determines the target repository, container registry, and available applications
+# based on the selected cloud environment.
+#
+# Required Variables:
+# - ACR_COMMERCIAL_FULL_PATH: Azure Container Registry name for commercial services.
+# - ACR_PUBLIC_FULL_PATH: Azure Container Registry name for public services.
+# - APP_ID: GitHub App ID for cross-repository access.
+# 
+# Required Secrets:
+# - APP_PRIVATE_KEY: GitHub App private key for authentication.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cloud:
+        description: "Cloud environment"
+        required: true
+        default: "commercial"
+        type: choice
+        options:
+          - commercial
+          - public
+      environment:
+        description: "The environment to deploy"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+      app:
+        description: "Application to deploy. Commercial: identity-service, incident-service | Public: public-users"
+        required: true
+        type: choice
+        options:
+          # Commercial cloud applications
+          - identity-service
+          - incident-service
+          # Public cloud applications  
+          - public-users
+      image_tag:
+        description: "The tag to deploy for the selected application"
+        required: true
+        type: string
+
+jobs:
+  validate-inputs:
+    name: Validate Input Configuration
+    runs-on: ubuntu-latest
+    outputs:
+      target-repository: ${{ steps.config.outputs.target-repository }}
+      acr-name: ${{ steps.config.outputs.acr-name }}
+      image-base: ${{ steps.config.outputs.image-base }}
+      is-valid: ${{ steps.config.outputs.is-valid }}
+    steps:
+      - name: Determine configuration
+        id: config
+        run: |
+          CLOUD="${{ inputs.cloud }}"
+          APP="${{ inputs.app }}"
+          
+          echo "Cloud: $CLOUD"
+          echo "App: $APP"
+          
+          # Define valid combinations and image name mappings
+          case "$CLOUD" in
+            "commercial")
+              TARGET_REPO="horizon-k8s"
+              ACR_NAME="${{ vars.ACR_COMMERCIAL_FULL_PATH }}"
+              case "$APP" in
+                "identity-service")
+                  IS_VALID="true"
+                  IMAGE_BASE="identity-service"
+                  ;;
+                "incident-service")
+                  IS_VALID="true"
+                  IMAGE_BASE="incident-service"
+                  ;;
+                *)
+                  IS_VALID="false"
+                  echo "❌ Invalid app '$APP' for commercial cloud. Valid options: identity-service, incident-service"
+                  ;;
+              esac
+              ;;
+            "public")
+              TARGET_REPO="public-k8s"
+              ACR_NAME="${{ vars.ACR_PUBLIC_FULL_PATH }}"
+              case "$APP" in
+                "public-users")
+                  IS_VALID="true"
+                  IMAGE_BASE="public-users-service"
+                  ;;
+                *)
+                  IS_VALID="false"
+                  echo "❌ Invalid app '$APP' for public cloud. Valid options: public-users"
+                  ;;
+              esac
+              ;;
+            *)
+              IS_VALID="false"
+              echo "❌ Invalid cloud selection: $CLOUD"
+              ;;
+          esac
+          
+          if [[ "$IS_VALID" == "true" ]]; then
+            echo "✅ Configuration valid"
+            echo "  Target Repository: $TARGET_REPO"
+            echo "  Container Registry: $ACR_NAME"
+            echo "  Image Base: $IMAGE_BASE"
+          fi
+          
+          echo "target-repository=$TARGET_REPO" >> $GITHUB_OUTPUT
+          echo "acr-name=$ACR_NAME" >> $GITHUB_OUTPUT
+          echo "image-base=$IMAGE_BASE" >> $GITHUB_OUTPUT
+          echo "is-valid=$IS_VALID" >> $GITHUB_OUTPUT
+
+  create-pr:
+    name: Deploy ${{ inputs.app }} to ${{ inputs.cloud }} ${{ inputs.environment }}
+    needs: validate-inputs
+    if: needs.validate-inputs.outputs.is-valid == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare image list
+        id: prepare-images
+        run: |
+          # Build image names using the determined ACR name and image base
+          ACR_NAME="${{ needs.validate-inputs.outputs.acr-name }}"
+          IMAGE_BASE="${{ needs.validate-inputs.outputs.image-base }}"
+          
+          # All apps follow the pattern: main-image + migrations-image
+          IMAGES="${ACR_NAME}/${IMAGE_BASE},${ACR_NAME}/${IMAGE_BASE}-migrations"
+          
+          echo "images=${IMAGES}" >> $GITHUB_OUTPUT
+          echo "Prepared images for ${{ inputs.cloud }} cloud:"
+          echo "  App: ${{ inputs.app }}"
+          echo "  Image Base: ${IMAGE_BASE}"
+          echo "  Images: ${IMAGES}"
+
+      - name: Update K8s manifests
+        uses: ./.github/actions/update-k8s-manifests
+        with:
+          github-app-id: ${{ vars.APP_ID }}
+          github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          target-repository: ${{ needs.validate-inputs.outputs.target-repository }}
+          environment: ${{ inputs.environment }}
+          image-tag: ${{ inputs.image_tag }}
+          images: ${{ steps.prepare-images.outputs.images }}
+
+      - name: Deployment Summary
+        run: |
+          echo "🚀 Deployment Summary:"
+          echo "  Cloud: ${{ inputs.cloud }}"
+          echo "  Application: ${{ inputs.app }}"
+          echo "  Environment: ${{ inputs.environment }}"
+          echo "  Target Repository: ${{ needs.validate-inputs.outputs.target-repository }}"
+          echo "  Images: ${{ steps.prepare-images.outputs.images }}"
+          echo "  Image Tag: ${{ inputs.image_tag }}"
