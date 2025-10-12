@@ -9,7 +9,6 @@ set -e
 PG_CONNECTION_STRING="${PG_CONNECTION_STRING:-postgresql://local-admin:local-dev@localhost:5433/proximity}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-DOCKER_CMD="/Applications/Docker.app/Contents/Resources/bin/docker"
 
 # Colors for output
 RED='\033[0;31m'
@@ -34,6 +33,28 @@ log_warning() {
 log_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
+
+# Docker command configuration - configurable via DOCKER_CMD environment variable
+if [[ -n "$DOCKER_CMD" ]]; then
+    # Use provided DOCKER_CMD if set
+    DOCKER_CMD="$DOCKER_CMD"
+else
+    # Fall back to resolving docker from PATH
+    DOCKER_CMD="$(command -v docker)"
+fi
+
+# Validate Docker command is available
+if [[ -z "$DOCKER_CMD" ]]; then
+    log_error "Docker command not found. Please install Docker or set DOCKER_CMD environment variable."
+    log_info "Example: export DOCKER_CMD=/path/to/docker"
+    exit 1
+fi
+
+# Verify Docker command is executable
+if [[ ! -x "$DOCKER_CMD" ]]; then
+    log_error "Docker command is not executable: $DOCKER_CMD"
+    exit 1
+fi
 
 # Check if PostgreSQL is available
 check_postgres() {
@@ -228,6 +249,8 @@ help() {
     echo "Environment Variables:"
     echo "  PG_CONNECTION_STRING    PostgreSQL connection string"
     echo "                          Default: postgresql://local-admin:local-dev@localhost:5433/proximity"
+    echo "  DOCKER_CMD              Docker command path (optional)"
+    echo "                          Default: resolved from PATH using 'command -v docker'"
     echo
     echo "Examples:"
     echo "  $0 migrate              # Run migrations"

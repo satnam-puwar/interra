@@ -49,39 +49,42 @@ export function regionsForRadius(
 export function calculateRegionId(lat: number, lon: number, precision: number = 5): string {
   const base32 = '0123456789bcdefghjkmnpqrstuvwxyz';
   let geohash = '';
-  let bits = 0;
+  let bit = 0;
+  let ch = 0;
   let even = true;
-  let latMin = -90,
-    latMax = 90;
-  let lonMin = -180,
-    lonMax = 180;
+  let latMin = -90;
+  let latMax = 90;
+  let lonMin = -180;
+  let lonMax = 180;
 
   while (geohash.length < precision) {
     if (even) {
       const lonMid = (lonMin + lonMax) / 2;
       if (lon >= lonMid) {
-        bits = bits * 2 + 1;
+        ch = (ch << 1) | 1;
         lonMin = lonMid;
       } else {
-        bits = bits * 2;
+        ch = ch << 1;
         lonMax = lonMid;
       }
     } else {
       const latMid = (latMin + latMax) / 2;
       if (lat >= latMid) {
-        bits = bits * 2 + 1;
+        ch = (ch << 1) | 1;
         latMin = latMid;
       } else {
-        bits = bits * 2;
+        ch = ch << 1;
         latMax = latMid;
       }
     }
 
     even = !even;
+    bit += 1;
 
-    if (++bits === 5) {
-      geohash += base32[bits];
-      bits = 0;
+    if (bit === 5) {
+      geohash += base32[ch];
+      bit = 0;
+      ch = 0;
     }
   }
 

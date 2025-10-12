@@ -95,29 +95,32 @@ export class RGIIndexService {
       .where(sql<SqlBool>`ST_DWithin(i.location, ST_GeogFromText(${loiPoint}), ${radiusMeters})`)
       .execute();
 
-    // Upsert RGI entries for each incident
-    for (const incident of incidents) {
-      if (incident.distance <= radiusMeters) {
-        await this.databaseService.db
-          .insertInto('proximity.reverse_geofence_index')
-          .values({
-            incidentId: incident.incidentId,
-            loiId: loiId,
-            userId: userId,
-            incidentCreationTimestamp: incident.incidentCreationTimestamp,
-            distanceMeters: Math.round(incident.distance),
-            createdAt: new Date(),
-          })
-          .onConflict(oc =>
-            oc.columns(['incidentId', 'loiId', 'userId', 'incidentCreationTimestamp']).doUpdateSet({
-              distanceMeters: (eb: ExpressionBuilder<any, any>) =>
-                eb.ref('excluded.distanceMeters'),
+    // Wrap the rebuild in a transaction to ensure atomicity
+    await this.databaseService.db.transaction().execute(async (trx) => {
+      // Delete existing RGI entries for this LOI/user combination to clear stale data
+      await trx
+        .deleteFrom('proximity.reverse_geofence_index')
+        .where('loiId', '=', loiId)
+        .where('userId', '=', userId)
+        .execute();
+
+      // Insert newly computed RGI entries
+      for (const incident of incidents) {
+        if (incident.distance <= radiusMeters) {
+          await trx
+            .insertInto('proximity.reverse_geofence_index')
+            .values({
+              incidentId: incident.incidentId,
+              loiId: loiId,
+              userId: userId,
+              incidentCreationTimestamp: incident.incidentCreationTimestamp,
+              distanceMeters: Math.round(incident.distance),
               createdAt: new Date(),
-            }),
-          )
-          .execute();
+            })
+            .execute();
+        }
       }
-    }
+    });
   }
 }
 

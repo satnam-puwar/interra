@@ -118,6 +118,16 @@ function calculateGeohash(lat, lon, precision = 5) {
 }
 
 function calculateRegionId(lat, lon) {
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    lat < -90 ||
+    lat > 90 ||
+    lon < -180 ||
+    lon > 180
+  ) {
+    throw new Error(`Invalid coordinates: lat=${lat}, lon=${lon}`);
+  }
   return calculateGeohash(lat, lon, TEST_CONFIG.REGION_PRECISION);
 }
 

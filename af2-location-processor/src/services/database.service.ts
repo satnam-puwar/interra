@@ -6,6 +6,10 @@ export class DatabaseService {
   private _readDb: Kysely<any>;
 
   constructor() {
+    if (!process.env.PG_CONNECTION_STRING) {
+      throw new Error('PG_CONNECTION_STRING environment variable is required');
+    }
+
     const writePool = new Pool({
       connectionString: process.env.PG_CONNECTION_STRING,
       max: 20,
@@ -37,8 +41,22 @@ export class DatabaseService {
     return this._readDb;
   }
 
-  async healthCheck(): Promise<void> {
-    await this._db.selectFrom('proximity.incidents').select('incidentId').limit(1).execute();
+  /**
+   * Performs a health check on the database connection.
+   * Uses a lightweight schema-agnostic query to verify connectivity.
+   * 
+   * @returns Promise<boolean> - true if database is healthy, false otherwise
+   * @throws Never throws - all errors are caught and logged
+   */
+  async healthCheck(): Promise<boolean> {
+    try {
+      // Use lightweight schema-agnostic query to verify database connectivity
+      await this._db.selectFrom('pg_database').select('datname').limit(1).execute();
+      return true;
+    } catch (error) {
+      console.error('Database health check failed:', error);
+      return false;
+    }
   }
 
   async close(): Promise<void> {

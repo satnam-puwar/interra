@@ -1,3 +1,5 @@
+import { IncidentStatus } from './database';
+
 export interface IncidentEvent {
   incidentId?: string;
   tenantId: string;
@@ -6,7 +8,7 @@ export interface IncidentEvent {
   lat: number;
   lon: number;
   radiusMeters: number;
-  status?: string;
+  status?: IncidentStatus;
   incidentCreationTimestamp?: string;
   endedAt?: string;
   metadata?: Record<string, unknown>;

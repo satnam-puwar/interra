@@ -51,6 +51,18 @@ app.http('incidents', {
       };
     } catch (error) {
       context.error('Error processing incident', error);
+      
+      // Check if this is a JSON parse error
+      if (error instanceof SyntaxError || (error as Error)?.name === 'SyntaxError') {
+        return { 
+          status: 400, 
+          jsonBody: { 
+            success: false,
+            error: 'Malformed JSON' 
+          } 
+        };
+      }
+      
       return { 
         status: 500, 
         jsonBody: { 
@@ -93,6 +105,18 @@ app.http('locations', {
       };
     } catch (error) {
       context.error('Error processing location', error);
+      
+      // Check if this is a JSON parse error
+      if (error instanceof SyntaxError || (error as Error)?.name === 'SyntaxError') {
+        return { 
+          status: 400, 
+          jsonBody: { 
+            success: false,
+            error: 'Malformed JSON' 
+          } 
+        };
+      }
+      
       return { 
         status: 500, 
         jsonBody: { 

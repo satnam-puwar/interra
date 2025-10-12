@@ -1,3 +1,5 @@
+export type IncidentStatus = 'active' | 'inactive' | 'resolved';
+
 export interface Incident {
   incidentId: string;
   tenantId: string;
@@ -5,7 +7,7 @@ export interface Incident {
   description?: string;
   location: string; // PostGIS POINT
   radiusMeters: number;
-  status: string;
+  status: IncidentStatus;
   incidentCreationTimestamp: Date;
   endedAt?: Date;
   metadata?: Record<string, unknown>;

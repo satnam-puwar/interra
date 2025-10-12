@@ -19,19 +19,33 @@ export class EventHubService {
 
   async publishIncident(incident: IncidentEvent): Promise<void> {
     const batch = await this._incidentsProducer.createBatch();
-    batch.tryAdd({ 
+    const added = batch.tryAdd({ 
       body: incident, 
       contentType: 'application/json' 
     });
+    
+    if (!added) {
+      throw new Error('Failed to add incident event to batch - event may be too large for the batch');
+    }
+    
     await this._incidentsProducer.sendBatch(batch);
   }
 
   async publishLocation(location: LocationEvent): Promise<void> {
     const batch = await this._locationsProducer.createBatch();
-    batch.tryAdd({ 
+    const added = batch.tryAdd({ 
       body: location, 
       contentType: 'application/json' 
     });
+    
+    if (!added) {
+      throw new Error('Failed to add location event to batch - event may be too large for the batch');
+    }
+    
+    if (batch.count === 0) {
+      throw new Error('Cannot send empty batch - no events were added');
+    }
+    
     await this._locationsProducer.sendBatch(batch);
   }
 

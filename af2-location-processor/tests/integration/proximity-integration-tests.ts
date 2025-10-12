@@ -409,6 +409,7 @@ async function runIntegrationTests() {
   console.log('='.repeat(80));
 
   const testSuite = new TestSuite();
+  let exitCode = 0;
 
   try {
     await testSuite.connect();
@@ -464,14 +465,14 @@ async function runIntegrationTests() {
 
   } catch (error) {
     console.error('❌ Test suite failed:', error);
-    process.exit(1);
+    exitCode = 1;
   } finally {
     await testSuite.disconnect();
   }
 
   // Print summary and exit
   const success = testSuite.printSummary();
-  process.exit(success ? 0 : 1);
+  process.exit(exitCode || (success ? 0 : 1));
 }
 
 // Run tests if this file is executed directly

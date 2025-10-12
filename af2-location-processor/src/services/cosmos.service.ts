@@ -106,7 +106,7 @@ export class CosmosService {
   async jobExists(userId: string, incidentId: string): Promise<boolean> {
     const query = {
       query:
-        'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN ("PENDING", "PROCESSING")',
+        'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN (\'PENDING\', \'PROCESSING\')',
       parameters: [
         { name: '@userId', value: userId },
         { name: '@incidentId', value: incidentId },

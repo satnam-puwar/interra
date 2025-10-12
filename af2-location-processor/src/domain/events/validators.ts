@@ -1,4 +1,5 @@
 import type { IncidentEvent, LocationEvent, LoiUpdateEvent } from '../../types/events.js';
+import type { IncidentStatus } from '../../types/database.js';
 
 export interface ValidationResult<T> {
   isValid: boolean;
@@ -43,6 +44,11 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
 
   if (event.status !== undefined && typeof event.status !== 'string') {
     errors.push('status must be a string if provided');
+  }
+
+  // Validate status against allowed values
+  if (event.status !== undefined && !['active', 'inactive', 'resolved'].includes(event.status)) {
+    errors.push('status must be one of: active, inactive, resolved');
   }
 
   if (event.incidentId !== undefined && typeof event.incidentId !== 'string') {

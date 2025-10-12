@@ -1,4 +1,4 @@
-import { createClient } from 'redis';
+import { createClient, GeoReplyWith } from 'redis';
 
 export class RedisService {
   private _client: ReturnType<typeof createClient>;
@@ -43,7 +43,12 @@ export class RedisService {
   }
 
   async geoSearchWithDistance(key: string, lon: number, lat: number, radius: number, unit: string): Promise<Array<{ member: string; distance: number }>> {
-    const results = await this._client.geoSearchWith(key, { longitude: lon, latitude: lat }, { radius, unit: unit as 'm' | 'km' | 'mi' | 'ft' }, ['DISTANCE'] as any);
+    const results = await this._client.geoSearchWith(
+      key,
+      { longitude: lon, latitude: lat },
+      { radius, unit: unit as 'm' | 'km' | 'mi' | 'ft' },
+      [GeoReplyWith.DISTANCE]
+    );
     return results.filter((result): result is { member: string; distance: number } => result.distance !== undefined)
       .map(result => ({ member: result.member, distance: result.distance! }));
   }

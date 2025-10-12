@@ -223,6 +223,7 @@ async function checkLoiEntry(
         sql<number>`ST_Distance(loi.location, ST_GeogFromText(${point}))`.as('distance')
       ])
       .where('loi.enabled', '=', true)
+      .where('loi.userId', '=', location.userId)
       .where(sql<SqlBool>`ST_DWithin(loi.location, ST_GeogFromText(${point}), loi.radiusMeters)`)
       .execute();
 

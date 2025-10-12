@@ -5,6 +5,9 @@
 -- Ensure PostGIS extension is available
 CREATE EXTENSION IF NOT EXISTS postgis;
 
+-- Ensure pgcrypto extension is available for gen_random_uuid()
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- Create schema for proximity notification system
 CREATE SCHEMA IF NOT EXISTS proximity;
 

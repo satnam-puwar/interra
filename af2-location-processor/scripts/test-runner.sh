@@ -77,6 +77,17 @@ run_integration_tests() {
 
     cd "$PROJECT_ROOT"
 
+    if [[ ! -f "package.json" ]]; then
+        log_error "package.json not found. Are you in the project root?"
+        exit 1
+    fi
+
+    # Install dependencies if node_modules doesn't exist
+    if [[ ! -d "node_modules" ]]; then
+        log_info "Installing dependencies..."
+        npm install
+    fi
+
     # Check if database is available
     if ! "$SCRIPT_DIR/db-manage.sh" test; then
         log_error "Database is not available. Please ensure PostgreSQL is running and configured."
@@ -93,6 +104,17 @@ run_static_loi_tests() {
     log_info "Running static LOI entry check tests..."
 
     cd "$PROJECT_ROOT"
+
+    if [[ ! -f "package.json" ]]; then
+        log_error "package.json not found. Are you in the project root?"
+        exit 1
+    fi
+
+    # Install dependencies if node_modules doesn't exist
+    if [[ ! -d "node_modules" ]]; then
+        log_info "Installing dependencies..."
+        npm install
+    fi
 
     # Check if database is available
     if ! "$SCRIPT_DIR/db-manage.sh" test; then
@@ -111,6 +133,17 @@ run_movement_tests() {
 
     cd "$PROJECT_ROOT"
 
+    if [[ ! -f "package.json" ]]; then
+        log_error "package.json not found. Are you in the project root?"
+        exit 1
+    fi
+
+    # Install dependencies if node_modules doesn't exist
+    if [[ ! -d "node_modules" ]]; then
+        log_info "Installing dependencies..."
+        npm install
+    fi
+
     # Check if database is available
     if ! "$SCRIPT_DIR/db-manage.sh" test; then
         log_error "Database is not available. Please ensure PostgreSQL is running and configured."
@@ -127,6 +160,17 @@ run_event_tests() {
     log_info "Running event ingestion tests..."
 
     cd "$PROJECT_ROOT"
+
+    if [[ ! -f "package.json" ]]; then
+        log_error "package.json not found. Are you in the project root?"
+        exit 1
+    fi
+
+    # Install dependencies if node_modules doesn't exist
+    if [[ ! -d "node_modules" ]]; then
+        log_info "Installing dependencies..."
+        npm install
+    fi
 
     # Check if database is available
     if ! "$SCRIPT_DIR/db-manage.sh" test; then
