@@ -7,8 +7,8 @@
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",
-    "start": "/Users/lovishmahajan/.nvm/versions/node/v8/lib/node_modules/azure-functions-core-tools/bin/func start",
-    "start:dev": "npm run build && /Users/lovishmahajan/.nvm/versions/node/v8/lib/node_modules/azure-functions-core-tools/bin/func start",
+    "start": "func start",
+    "start:dev": "npm run build && func start",
     "test": "vitest --run",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
