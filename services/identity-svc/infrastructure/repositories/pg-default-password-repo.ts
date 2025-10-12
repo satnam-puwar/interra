@@ -108,11 +108,11 @@ type DefaultPasswordPolicyRow = {
   requireNumber: boolean;
   requireSpecialChar: boolean;
   enforceHistory: boolean;
-  historyCount: number;
+  historyCount: number | null;
   enableMaxAge: boolean;
-  maxAgeDays: number;
+  maxAgeDays: number | null;
   enableMinAge: boolean;
-  minAgeDays: number;
+  minAgeDays: number | null;
   requireChangeOnFirstLogin: boolean;
   createdAt: Date | string;
   updatedAt: Date | string;

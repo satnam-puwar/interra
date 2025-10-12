@@ -45,11 +45,6 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
 
     DefaultPasswordPolicyService.validatePasswordPolicyPayload(payload);
 
-    // Set optional fields to null if their corresponding enabled flag is false
-    if (!payload.history.enabled) payload.history.count = null;
-    if (!payload.maxAge.enabled) payload.maxAge.days = null;
-    if (!payload.minAge.enabled) payload.minAge.days = null;
-
     // If maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
 

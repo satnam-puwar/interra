@@ -65,7 +65,7 @@ CREATE TRIGGER trigger_default_password_policy_updated_at
     EXECUTE FUNCTION "identity".trigger_default_password_policy_updated_at();
 
 -- Insert the initial default password policy record
--- Using system user ID: 00000000-0000-0000-0000-000000000001
+-- Using system user ID: 12345678-1234-4123-a123-123456789012
 INSERT INTO "identity"."default_password_policy" (
     min_length,
     max_length,
