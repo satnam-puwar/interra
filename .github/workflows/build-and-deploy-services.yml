@@ -86,10 +86,18 @@ jobs:
             public-services: ${{ steps.changes.outputs.public-services }}
             has-commercial-changes: ${{ steps.changes.outputs.has-commercial-changes }}
             has-public-changes: ${{ steps.changes.outputs.has-public-changes }}
+            git_sha: ${{ steps.vars.outputs.git_sha }}
         steps:
             - uses: actions/checkout@v4
               with:
                   fetch-depth: 0
+
+            - name: Get Git SHA
+              id: vars
+              run: |
+                GIT_SHA=$(git rev-parse --short HEAD)
+                echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
+                echo "Git SHA: $GIT_SHA"
 
             - name: Detect changed services
               id: changes
@@ -293,18 +301,8 @@ jobs:
             matrix:
                 service: ${{ fromJson(needs.detect-changes.outputs.commercial-services) }}
             fail-fast: false
-        outputs:
-            image_tag: "sha-${{ steps.vars.outputs.git_sha }}"
         steps:
             - uses: actions/checkout@v4
-
-            - name: Set variables
-              id: vars
-              run: |
-                  GIT_SHA=$(git rev-parse --short HEAD)
-                  echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
-                  echo "Git SHA: $GIT_SHA"
-                  echo "Building commercial service: ${{ matrix.service.name }}"
 
             - name: Build and push service
               uses: ./.github/actions/build-and-push-service
@@ -331,18 +329,8 @@ jobs:
             matrix:
                 service: ${{ fromJson(needs.detect-changes.outputs.public-services) }}
             fail-fast: false
-        outputs:
-            image_tag: "sha-${{ steps.vars.outputs.git_sha }}"
         steps:
             - uses: actions/checkout@v4
-
-            - name: Set variables
-              id: vars
-              run: |
-                  GIT_SHA=$(git rev-parse --short HEAD)
-                  echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
-                  echo "Git SHA: $GIT_SHA"
-                  echo "Building public service: ${{ matrix.service.name }}"
 
             - name: Build and push service
               uses: ./.github/actions/build-and-push-service
@@ -452,7 +440,7 @@ jobs:
                 github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
                 target-repository: horizon-k8s
                 environment: dev
-                image-tag: ${{ needs.build-commercial-services.outputs.image_tag }}
+                image-tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
                 images: ${{ needs.collect-commercial-images.outputs.all_images }}
 
             - name: Deploy to qa environment
@@ -464,7 +452,7 @@ jobs:
                 github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
                 target-repository: horizon-k8s
                 environment: qa
-                image-tag: ${{ needs.build-commercial-services.outputs.image_tag }}
+                image-tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
                 images: ${{ needs.collect-commercial-images.outputs.all_images }}
 
     deploy-commercial-services-production:
@@ -483,7 +471,7 @@ jobs:
                 github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
                 target-repository: horizon-k8s
                 environment: production
-                image-tag: ${{ needs.build-commercial-services.outputs.image_tag }}
+                image-tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
                 images: ${{ needs.collect-commercial-images.outputs.all_images }}
 
     deploy-public-services:
@@ -507,7 +495,7 @@ jobs:
                 github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
                 target-repository: public-k8s
                 environment: dev
-                image-tag: ${{ needs.build-public-services.outputs.image_tag }}
+                image-tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
                 images: ${{ needs.collect-public-images.outputs.all_images }}
 
             - name: Deploy to qa environment
@@ -519,7 +507,7 @@ jobs:
                 github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
                 target-repository: public-k8s
                 environment: qa
-                image-tag: ${{ needs.build-public-services.outputs.image_tag }}
+                image-tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
                 images: ${{ needs.collect-public-images.outputs.all_images }}
 
     deploy-public-services-production:
@@ -538,5 +526,5 @@ jobs:
                 github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
                 target-repository: public-k8s
                 environment: production
-                image-tag: ${{ needs.build-public-services.outputs.image_tag }}
+                image-tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
                 images: ${{ needs.collect-public-images.outputs.all_images }}
