@@ -1,6 +1,6 @@
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
-import type { Incident, LocationOfInterest, ReverseGeofenceIndex } from '../types/database.js';
+import type { Incident, LocationOfInterest, ReverseGeofenceIndex } from '../types/database';
 
 export interface Database {
   incidents: Incident;
