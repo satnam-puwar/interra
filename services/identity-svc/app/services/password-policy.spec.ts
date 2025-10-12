@@ -89,11 +89,11 @@ describe('PasswordPolicyService', () => {
       const [[savedAttrs]] = (repo.save as any).mock.calls;
       expect(savedAttrs.maxLength).toBe(payload.minLength); // defaulted
       expect(savedAttrs.enforceHistory).toBe(false);
-      expect(savedAttrs.historyCount).toBe(0);
+      expect(savedAttrs.historyCount).toBe(null);
       expect(savedAttrs.enableMaxAge).toBe(false);
-      expect(savedAttrs.maxAgeDays).toBe(0);
+      expect(savedAttrs.maxAgeDays).toBe(null);
       expect(savedAttrs.enableMinAge).toBe(false);
-      expect(savedAttrs.minAgeDays).toBe(0);
+      expect(savedAttrs.minAgeDays).toBe(null);
     });
 
     it('throws if policy already exists for tenant', async () => {

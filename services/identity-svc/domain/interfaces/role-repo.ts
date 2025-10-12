@@ -24,5 +24,6 @@ export interface IRoleRepository {
    * - role is active.
    */
   getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null>;
+  getRolesByModules(moduleIds: UUID[], tenantId: UUID): Promise<Role[]>;
   getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse>;
 }

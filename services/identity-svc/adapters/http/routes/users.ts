@@ -12,6 +12,8 @@ import {
   describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
+  tenantResolutionMiddleware,
+  tenantHeaderSchema,
 } from '@intterra/http';
 import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
@@ -718,11 +720,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/invitations/guests',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         summary: 'Create guest user invitations',
         description:
           'Create invitation links for multiple guest users by providing their email addresses. Each invitation link allows the recipient to register as a guest user within the tenant.',
+        headers: tenantHeaderSchema,
         body: createGuestInvitationSchema,
         response: {
           201: guestInvitationResponseSchema,
@@ -735,15 +739,16 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const payload = req.body;
-      const userPayload = getAuthenticatedUser(req);
+      const { userId } = req.principal;
+      const { resolvedTenantId } = req;
 
       const guestInvitationPayload = {
-        tenantId: userPayload.tenantId.attributes.value,
+        tenantId: resolvedTenantId.attributes.value,
         emails: payload.emails,
         linkExpiresAt: payload.linkExpiresAt,
         accountExpiresAt: payload.accountExpiresAt,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
         ...(payload.purpose !== undefined &&
           payload.purpose !== null && { purpose: payload.purpose }),
         ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
@@ -913,6 +918,64 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
+  // extend invitation link expiration
+  fastify.post<{
+    Body: { newExpiresAt: string; invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations/extend',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Extend the expiration of a user invitation link',
+        description:
+          'Extend the expiration date of an existing user invitation link. This allows the invitation to remain valid for a longer period, enabling users to join the tenant using the updated link.',
+        body: Type.Object({
+          newExpiresAt: Type.String({ format: 'date' }),
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            uniqueItems: true,
+            maxItems: 100,
+          }),
+        }),
+        response: {
+          200: Type.Object({ message: Type.String() }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:update',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { newExpiresAt, invitationIds } = req.body;
+      const { principal } = req;
+      const convertedInvitationIds = invitationIds.map(id => new UUID(id));
+
+      // If all the invitation ids are valid and belong to the tenant, extend their expiration
+      await invitationService.extendInvitationExpiration(
+        new Date(newExpiresAt),
+        convertedInvitationIds,
+        principal,
+      );
+
+      // Returning success so that FE can refetch the list to get updated data along with applied filters if any
+      return reply.status(200).send({ message: 'Invitation expiration extended successfully' });
+    },
+  );
+
   // change user password
   fastify.post(
     '/me/change-password',
@@ -969,6 +1032,122 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.status(200).send({
         message: 'Password updated successfully.',
       });
+    },
+  );
+
+  // Revoke invitation links by their ids
+  fastify.post<{
+    Body: { invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations/revoke',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        summary: 'Revoke user invitations by their IDs',
+        description:
+          'Revoke one or more user invitations using their unique IDs. Revoked invitations can no longer be used to join.',
+        headers: tenantHeaderSchema,
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:update',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds } = req.body;
+      const { principal } = req;
+      const { resolvedTenantId } = req;
+
+      await invitationService.revokeInvitations(
+        invitationIds.map(id => new UUID(id)),
+        resolvedTenantId,
+        principal,
+      );
+
+      return reply.status(200).send({ message: 'Invitations revoked successfully' });
+    },
+  );
+
+  // Hard delete invitation links by their ids
+  fastify.delete<{
+    Body: { invitationIds: string[] };
+    Reply: { message: string };
+  }>(
+    '/invitations',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        summary: 'Delete user invitations by their IDs',
+        description:
+          'Permanently delete one or more user invitations using their unique IDs. This action is irreversible.',
+        headers: tenantHeaderSchema,
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds } = req.body;
+      const { principal } = req;
+      const { resolvedTenantId } = req;
+
+      await invitationService.deleteInvitations(
+        invitationIds.map(id => new UUID(id)),
+        resolvedTenantId,
+        principal,
+      );
+
+      return reply.status(200).send({ message: 'Invitations deleted successfully' });
     },
   );
 };
