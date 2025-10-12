@@ -76,6 +76,30 @@ describe('DatabaseService', () => {
       expect(mockPostgresDialect).toHaveBeenCalled();
       expect(mockKyselyConstructor).toHaveBeenCalled();
     });
+
+    it('should throw error when PG_CONNECTION_STRING is missing', () => {
+      // Arrange
+      delete process.env.PG_CONNECTION_STRING;
+
+      // Act & Assert
+      expect(() => new DatabaseService()).toThrow('PG_CONNECTION_STRING environment variable is required but not set or empty');
+    });
+
+    it('should throw error when PG_CONNECTION_STRING is empty', () => {
+      // Arrange
+      process.env.PG_CONNECTION_STRING = '';
+
+      // Act & Assert
+      expect(() => new DatabaseService()).toThrow('PG_CONNECTION_STRING environment variable is required but not set or empty');
+    });
+
+    it('should throw error when PG_CONNECTION_STRING is only whitespace', () => {
+      // Arrange
+      process.env.PG_CONNECTION_STRING = '   ';
+
+      // Act & Assert
+      expect(() => new DatabaseService()).toThrow('PG_CONNECTION_STRING environment variable is required but not set or empty');
+    });
   });
 
   describe('healthCheck', () => {
@@ -85,8 +109,8 @@ describe('DatabaseService', () => {
 
       // Act & Assert
       await expect(service.healthCheck()).resolves.toBeUndefined();
-      expect(mockKysely.selectFrom).toHaveBeenCalledWith('proximity.incidents');
-      expect(mockKysely.select).toHaveBeenCalledWith('incident_id');
+      expect(mockKysely.selectFrom).toHaveBeenCalledWith('core.incidents');
+      expect(mockKysely.select).toHaveBeenCalledWith('id');
       expect(mockKysely.limit).toHaveBeenCalledWith(1);
       expect(mockKysely.execute).toHaveBeenCalled();
     });

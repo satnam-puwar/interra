@@ -56,7 +56,7 @@ describe('Event Validators', () => {
           description: 'Test description',
           status: 'active',
           incidentId: 'incident-123',
-          incidentCreationTimestamp: '2024-01-01T00:00:00Z',
+          incidentCreationTimestamp: 1704067200000, // 2024-01-01T00:00:00Z as Unix epoch ms
           endedAt: '2024-01-02T00:00:00Z',
           metadata: { severity: 'high', category: 'fire' }
         };
@@ -171,7 +171,7 @@ describe('Event Validators', () => {
           { description: 123 },
           { status: true },
           { incidentId: {} },
-          { incidentCreationTimestamp: 123 },
+          { incidentCreationTimestamp: 'invalid-string' }, // Now expects number, not string
           { endedAt: null },
           { metadata: 'invalid' },
           { metadata: [] }
@@ -296,12 +296,12 @@ describe('Event Validators', () => {
       it('should validate event with optional fields', () => {
         const event = {
           ...validBaseEvent,
-          incidentCreationTimestamp: '2024-01-01T00:00:00Z'
+          incidentCreationTimestamp: 1704067200000 // 2024-01-01T00:00:00Z as Unix epoch ms
         };
         const result = validateLoiUpdateEvent(event);
 
         expect(result.isValid).toBe(true);
-        expect(result.data?.incidentCreationTimestamp).toBe('2024-01-01T00:00:00Z');
+        expect(result.data?.incidentCreationTimestamp).toBe(1704067200000);
         expect(result.errors).toHaveLength(0);
       });
     });

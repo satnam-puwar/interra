@@ -51,9 +51,9 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
 
   if (
     event.incidentCreationTimestamp !== undefined &&
-    typeof event.incidentCreationTimestamp !== 'string'
+    typeof event.incidentCreationTimestamp !== 'number'
   ) {
-    errors.push('incidentCreationTimestamp must be a string if provided');
+    errors.push('incidentCreationTimestamp must be a number if provided');
   }
 
   if (event.endedAt !== undefined && typeof event.endedAt !== 'string') {
@@ -165,9 +165,9 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
   // Optional fields validation
   if (
     event.incidentCreationTimestamp !== undefined &&
-    typeof event.incidentCreationTimestamp !== 'string'
+    typeof event.incidentCreationTimestamp !== 'number'
   ) {
-    errors.push('incidentCreationTimestamp must be a string if provided');
+    errors.push('incidentCreationTimestamp must be a number if provided');
   }
 
   // Optional eventType validation

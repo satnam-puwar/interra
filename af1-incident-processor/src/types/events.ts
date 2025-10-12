@@ -1,16 +1,14 @@
 export interface IncidentEvent {
-  incidentId?: string;
+  eventType?: 'create' | 'update' | 'reindex';
   tenantId: string;
+  incidentId?: string;
   name: string;
   description?: string;
-  lat: number;
-  lon: number;
+  location: { lat: number; lng: number };
   radiusMeters: number;
   status?: string;
-  incidentCreationTimestamp?: string;
-  endedAt?: string;
+  incidentCreationTimestamp?: number;
   metadata?: Record<string, unknown>;
-  eventType?: 'create' | 'update' | 'reindex';
 }
 
 export interface LocationEvent {
@@ -23,12 +21,15 @@ export interface LocationEvent {
 }
 
 export interface LoiUpdateEvent {
+  eventType: 'loi-update';
+  tenantId: string;
   loiId: string;
   userId: string;
-  lat: number;
-  lon: number;
+  name: string;
+  description?: string;
+  location: { lat: number; lng: number };
   radiusMeters: number;
   enabled: boolean;
-  incidentCreationTimestamp?: string;
-  eventType?: 'upsert' | 'reindex';
+  incidentCreationTimestamp?: number;
+  metadata?: Record<string, unknown>;
 }

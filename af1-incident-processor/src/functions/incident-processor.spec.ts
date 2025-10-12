@@ -53,8 +53,7 @@ describe('Incident Processor Function', () => {
         incidentId: 'test-incident-123',
         tenantId: 'test-tenant',
         name: 'Test Incident',
-        lat: 45.5,
-        lon: -122.6,
+        location: { lat: 45.5, lng: -122.6 },
         radiusMeters: 1000,
         description: 'Test incident description',
         status: 'open'
@@ -85,8 +84,7 @@ describe('Incident Processor Function', () => {
           incidentId: 'incident-1',
           tenantId: 'test-tenant',
           name: 'Test Incident 1',
-          lat: 45.5,
-          lon: -122.6,
+          location: { lat: 45.5, lng: -122.6 },
           radiusMeters: 1000
         },
         {
@@ -94,8 +92,7 @@ describe('Incident Processor Function', () => {
           incidentId: 'incident-2',
           tenantId: 'test-tenant',
           name: 'Test Incident 2',
-          lat: 45.6,
-          lon: -122.7,
+          location: { lat: 45.6, lng: -122.7 },
           radiusMeters: 1500
         }
       ];
@@ -150,8 +147,7 @@ describe('Incident Processor Function', () => {
         incidentId: 'test-incident',
         tenantId: 'test-tenant',
         name: 'Test Incident',
-        lat: 45.5,
-        lon: -122.6,
+        location: { lat: 45.5, lng: -122.6 },
         radiusMeters: 1000
       };
 
@@ -178,8 +174,7 @@ describe('Incident Processor Function', () => {
           incidentId: 'valid-incident',
           tenantId: 'test-tenant',
           name: 'Valid Incident',
-          lat: 45.5,
-          lon: -122.6,
+          location: { lat: 45.5, lng: -122.6 },
           radiusMeters: 1000
         }
       ];
@@ -206,8 +201,7 @@ describe('Incident Processor Function', () => {
         incidentId: 'test-incident',
         tenantId: 'test-tenant',
         name: 'Test Incident',
-        lat: 45.5,
-        lon: -122.6,
+        location: { lat: 45.5, lng: -122.6 },
         radiusMeters: 1000
       };
 
@@ -233,8 +227,7 @@ describe('Incident Processor Function', () => {
         eventType: 'create' as const,
         tenantId: 'test-tenant',
         name: 'New Incident',
-        lat: 45.5,
-        lon: -122.6,
+        location: { lat: 45.5, lng: -122.6 },
         radiusMeters: 1000
       };
 
@@ -260,8 +253,7 @@ describe('Incident Processor Function', () => {
         incidentId: 'test-123',
         tenantId: 'test-tenant',
         name: 'Updated Incident',
-        lat: 45.5,
-        lon: -122.6,
+        location: { lat: 45.5, lng: -122.6 },
         radiusMeters: 1000,
         status: 'resolved'
       };
@@ -289,8 +281,7 @@ describe('Incident Processor Function', () => {
         incidentId: 'test-reindex-123',
         tenantId: 'test-tenant',
         name: 'Reindex Incident',
-        lat: 45.5,
-        lon: -122.6,
+        location: { lat: 45.5, lng: -122.6 },
         radiusMeters: 1000
       };
 
