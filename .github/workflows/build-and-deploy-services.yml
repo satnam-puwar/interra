@@ -440,6 +440,9 @@ jobs:
         needs: [detect-changes, build-commercial-services, collect-commercial-images]
         runs-on: ubuntu-latest
         steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
             - name: Deploy to dev environment
               if: |
                 (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
@@ -470,6 +473,9 @@ jobs:
         needs: [detect-changes, build-commercial-services, collect-commercial-images]
         runs-on: ubuntu-latest
         steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
             - name: Deploy to production environment
               uses: ./.github/actions/update-k8s-manifests
               with:
@@ -489,6 +495,9 @@ jobs:
         needs: [detect-changes, build-public-services, collect-public-images]
         runs-on: ubuntu-latest
         steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
             - name: Deploy to dev environment
               if: |
                 (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
@@ -519,6 +528,9 @@ jobs:
         needs: [detect-changes, build-public-services, collect-public-images]
         runs-on: ubuntu-latest
         steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
             - name: Deploy to production environment
               uses: ./.github/actions/update-k8s-manifests
               with:
