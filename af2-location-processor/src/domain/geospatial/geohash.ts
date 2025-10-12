@@ -157,15 +157,9 @@ function normalizeLongitude(lon: number): number {
     throw new Error(`Invalid longitude: ${lon}. Must be finite`);
   }
   
-  // Normalize to [-180, 180] range
-  while (lon > 180) {
-    lon -= 360;
-  }
-  while (lon < -180) {
-    lon += 360;
-  }
-  
-  return lon;
+  // Normalize to [-180, 180] range using modulo-based wrap
+  // This handles IDL crossing correctly
+  return ((lon + 180) % 360 + 360) % 360 - 180;
 }
 
 /**

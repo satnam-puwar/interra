@@ -278,8 +278,7 @@ describe('Jobs Utils', () => {
     });
 
     it('should handle precision 0 gracefully', () => {
-      const regionId = calculateRegionId(40.7128, -74.006, 0);
-      expect(regionId).toBe('');
+      expect(() => calculateRegionId(40.7128, -74.006, 0)).toThrow('Invalid precision: 0. Must be finite and in range [1, 20]');
     });
 
     it('should handle very high precision', () => {

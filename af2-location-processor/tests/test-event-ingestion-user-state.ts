@@ -27,6 +27,7 @@
 import { Client } from 'pg';
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import { calculateRegionId } from '../src/domain/geospatial/geohash.js';
 
 const execAsync = promisify(exec);
 
@@ -75,61 +76,7 @@ function logTest(testName, status, details = '') {
   testResults.details.push({ testName, status, details });
 }
 
-// Geohash calculation (simplified version for testing)
-function calculateGeohash(lat, lon, precision = 5) {
-  const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
-  let bits = 0;
-  let bit = 0;
-  let ch = 0;
-  let geohash = '';
-
-  let latMin = -90,
-    latMax = 90;
-  let lonMin = -180,
-    lonMax = 180;
-
-  while (geohash.length < precision) {
-    if (bit % 2 === 0) {
-      const lonMid = (lonMin + lonMax) / 2;
-      if (lon >= lonMid) {
-        ch |= 1 << (4 - (bit % 5));
-        lonMin = lonMid;
-      } else {
-        lonMax = lonMid;
-      }
-    } else {
-      const latMid = (latMin + latMax) / 2;
-      if (lat >= latMid) {
-        ch |= 1 << (4 - (bit % 5));
-        latMin = latMid;
-      } else {
-        latMax = latMid;
-      }
-    }
-
-    bit++;
-    if (bit % 5 === 0) {
-      geohash += BASE32[ch];
-      ch = 0;
-    }
-  }
-
-  return geohash;
-}
-
-function calculateRegionId(lat, lon) {
-  if (
-    !Number.isFinite(lat) ||
-    !Number.isFinite(lon) ||
-    lat < -90 ||
-    lat > 90 ||
-    lon < -180 ||
-    lon > 180
-  ) {
-    throw new Error(`Invalid coordinates: lat=${lat}, lon=${lon}`);
-  }
-  return calculateGeohash(lat, lon, TEST_CONFIG.REGION_PRECISION);
-}
+// Using canonical calculateRegionId from geohash module
 
 function calculateDistance(lat1, lon1, lat2, lon2) {
   const R = 6371000; // Earth's radius in meters
@@ -278,10 +225,12 @@ async function testRedisRegionBasedSharding() {
     const manhattanRegion1 = calculateRegionId(
       TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
       TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
+      TEST_CONFIG.REGION_PRECISION
     );
     const manhattanRegion2 = calculateRegionId(
       TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
       TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
+      TEST_CONFIG.REGION_PRECISION
     );
 
     if (manhattanRegion1 === manhattanRegion2) {
@@ -294,10 +243,12 @@ async function testRedisRegionBasedSharding() {
     const manhattanRegion = calculateRegionId(
       TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
       TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
+      TEST_CONFIG.REGION_PRECISION
     );
     const sfRegion = calculateRegionId(
       TEST_CONFIG.LOCATIONS.SAN_FRANCISCO.lat,
       TEST_CONFIG.LOCATIONS.SAN_FRANCISCO.lon,
+      TEST_CONFIG.REGION_PRECISION
     );
 
     if (manhattanRegion !== sfRegion) {
@@ -316,12 +267,14 @@ async function testRedisRegionBasedSharding() {
 
     // Test case 3: Same region for nearby locations
     const manhattanRegionNearby = calculateRegionId(
-      TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
-      TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
-    );
+        TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
+        TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
+        TEST_CONFIG.REGION_PRECISION
+      );
     const nearbyManhattanRegion = calculateRegionId(
       TEST_CONFIG.LOCATIONS.NEARBY_MANHATTAN.lat,
       TEST_CONFIG.LOCATIONS.NEARBY_MANHATTAN.lon,
+      TEST_CONFIG.REGION_PRECISION
     );
 
     if (manhattanRegionNearby === nearbyManhattanRegion) {
@@ -332,9 +285,10 @@ async function testRedisRegionBasedSharding() {
 
     // Test case 4: Region ID format validation
     const regionId = calculateRegionId(
-      TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
-      TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
-    );
+        TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
+        TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
+        TEST_CONFIG.REGION_PRECISION
+      );
 
     if (
       regionId.length === TEST_CONFIG.REGION_PRECISION &&
@@ -449,12 +403,14 @@ async function testGeohashRegionCalculationAccuracy() {
   try {
     // Test case 1: Region size validation
     const manhattanRegion = calculateRegionId(
-      TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
-      TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
-    );
+        TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
+        TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
+        TEST_CONFIG.REGION_PRECISION
+      );
     const brooklynRegion = calculateRegionId(
       TEST_CONFIG.LOCATIONS.BROOKLYN.lat,
       TEST_CONFIG.LOCATIONS.BROOKLYN.lon,
+      TEST_CONFIG.REGION_PRECISION
     );
 
     const distance = calculateDistance(
@@ -483,12 +439,12 @@ async function testGeohashRegionCalculationAccuracy() {
     }
 
     // Test case 2: Precision validation
-    const precision5Region = calculateGeohash(
+    const precision5Region = calculateRegionId(
       TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
       TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
       5,
     );
-    const precision6Region = calculateGeohash(
+    const precision6Region = calculateRegionId(
       TEST_CONFIG.LOCATIONS.MANHATTAN.lat,
       TEST_CONFIG.LOCATIONS.MANHATTAN.lon,
       6,
@@ -541,7 +497,7 @@ async function testErrorHandlingAndEdgeCases() {
 
     const handlesInvalidCoords = invalidCoordinates.every(coord => {
       try {
-        calculateRegionId(coord.lat, coord.lon);
+        calculateRegionId(coord.lat, coord.lon, TEST_CONFIG.REGION_PRECISION);
         return false; // Should not reach here
       } catch (error) {
         return true; // Should handle invalid coordinates
@@ -578,7 +534,7 @@ async function testErrorHandlingAndEdgeCases() {
     const nullLocation = { lat: null, lon: undefined };
 
     try {
-      calculateRegionId(nullLocation.lat, nullLocation.lon);
+      calculateRegionId(nullLocation.lat as any, nullLocation.lon as any, TEST_CONFIG.REGION_PRECISION);
       logTest('Null/undefined values handling', 'FAIL', 'Should throw error for null values');
     } catch (error) {
       logTest('Null/undefined values handling', 'PASS', 'Properly handles null/undefined values');
@@ -601,6 +557,7 @@ async function testPerformanceAndScalability() {
       calculateRegionId(
         TEST_CONFIG.LOCATIONS.MANHATTAN.lat + (Math.random() - 0.5) * 0.1,
         TEST_CONFIG.LOCATIONS.MANHATTAN.lon + (Math.random() - 0.5) * 0.1,
+        TEST_CONFIG.REGION_PRECISION
       );
     }
 
@@ -627,7 +584,7 @@ async function testPerformanceAndScalability() {
     for (let i = 0; i < 10000; i++) {
       const lat = TEST_CONFIG.LOCATIONS.MANHATTAN.lat + (Math.random() - 0.5) * 0.01;
       const lon = TEST_CONFIG.LOCATIONS.MANHATTAN.lon + (Math.random() - 0.5) * 0.01;
-      regions.add(calculateRegionId(lat, lon));
+      regions.add(calculateRegionId(lat, lon, TEST_CONFIG.REGION_PRECISION));
     }
 
     if (regions.size < 10000) {
@@ -648,7 +605,7 @@ async function testPerformanceAndScalability() {
     for (let i = 0; i < concurrentUsers; i++) {
       const lat = TEST_CONFIG.LOCATIONS.MANHATTAN.lat + (Math.random() - 0.5) * 0.1;
       const lon = TEST_CONFIG.LOCATIONS.MANHATTAN.lon + (Math.random() - 0.5) * 0.1;
-      concurrentRegions.add(calculateRegionId(lat, lon));
+      concurrentRegions.add(calculateRegionId(lat, lon, TEST_CONFIG.REGION_PRECISION));
     }
 
     if (concurrentRegions.size > 0 && concurrentRegions.size <= concurrentUsers) {
@@ -685,7 +642,7 @@ async function testIntegrationFlowValidation() {
       Number.isFinite(locationEvent.longitude);
 
     // Step 2: AF2 processes event
-    const regionId = calculateRegionId(locationEvent.latitude, locationEvent.longitude);
+    const regionId = calculateRegionId(locationEvent.latitude, locationEvent.longitude, TEST_CONFIG.REGION_PRECISION);
     const shardedKey = `user_locations:${regionId}`;
 
     // Step 3: Redis operations

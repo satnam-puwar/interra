@@ -353,7 +353,7 @@ SELECT
     loi.radius_meters as loi_radius,
     loi.enabled,
     loi.notification_methods,
-    COUNT(rgi.incident_id) as active_incidents_count,
+    COUNT(DISTINCT i.incident_id) as active_incidents_count,
     ARRAY_AGG(DISTINCT i.name) as incident_names,
     ARRAY_AGG(DISTINCT i.incident_id) as incident_ids
 FROM proximity.locations_of_interest loi
