@@ -146,7 +146,7 @@ describe('PgPasswordRepo', () => {
       });
 
       const attrs = buildAttrs();
-      const updated = await repo.save(attrs, systemUserId, policyId);
+      const updated = await repo.update(attrs, systemUserId, policyId);
       expect(updated).toBeInstanceOf(PasswordPolicy);
       expect(updated.attributes.tenantId).toBe(tenantId.attributes.value);
       expect(updated.attributes.minLength).toBe(10);
@@ -162,10 +162,10 @@ describe('PgPasswordRepo', () => {
     });
   });
 
-  describe('save (update)', () => {
+  describe('update', () => {
     it('updates existing policy when id provided', async () => {
       const initialId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
-      const updated = await repo.save(
+      const updated = await repo.update(
         buildAttrs({ minLength: 12, maxLength: 16, enforceHistory: false, historyCount: null }),
         systemUserId,
         initialId,
@@ -182,9 +182,9 @@ describe('PgPasswordRepo', () => {
     it('throws when tenantId/id mismatch (different existing policy)', async () => {
       const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const otherId = new UUID();
-      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
-        /do not match/i,
-      );
+      await expect(
+        repo.update(buildAttrs({ minLength: 11 }), systemUserId, otherId),
+      ).rejects.toThrow(/do not match/i);
       // keep original unchanged
       const row = await db
         .selectFrom('identity.password_policies')
@@ -203,7 +203,7 @@ describe('PgPasswordRepo', () => {
 
     it('returns policy when found', async () => {
       const initialId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
-      await repo.save(buildAttrs({ minLength: 9 }), systemUserId, initialId);
+      await repo.update(buildAttrs({ minLength: 9 }), systemUserId, initialId);
       const policy = await repo.getByTenantId(tenantId);
       expect(policy).toBeInstanceOf(PasswordPolicy);
       expect(policy?.attributes.minLength).toBe(9);

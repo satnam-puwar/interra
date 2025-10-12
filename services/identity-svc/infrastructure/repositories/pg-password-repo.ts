@@ -43,7 +43,11 @@ export class PgPasswordRepo implements IPasswordRepository {
     );
   }
 
-  async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
+  async update(
+    passwordPolicy: PasswordAttributes,
+    userId: UUID,
+    id: UUID,
+  ): Promise<PasswordPolicy> {
     const policyDetails = await this.getByTenantId(new UUID(passwordPolicy.tenantId));
     if (policyDetails && policyDetails.id?.attributes.value !== id.attributes.value) {
       throw new BadValueError(`Tenant ID and Policy ID do not match.`);

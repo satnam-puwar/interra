@@ -1,6 +1,6 @@
 import type { PasswordPolicyDTO } from '@app/dtos/passwordPolicy';
 import type {
-  CreatePasswordPolicyPayload,
+  UpdatePasswordPolicyPayload,
   IPasswordPolicyService,
 } from '@domain/interfaces/password-service';
 import type { IAuthorizationService } from '@intterra/authz';
@@ -77,8 +77,8 @@ describe('password policy routes', () => {
   };
 
   function buildPayload(
-    overrides: Partial<CreatePasswordPolicyPayload> = {},
-  ): CreatePasswordPolicyPayload {
+    overrides: Partial<UpdatePasswordPolicyPayload> = {},
+  ): UpdatePasswordPolicyPayload {
     return {
       id: '550e8400-e29b-41d4-a716-446655440022',
       minLength: 8,
@@ -92,10 +92,10 @@ describe('password policy routes', () => {
       minAge: { enabled: true, days: 30 },
       requireChangeOnFirstLogin: false,
       ...overrides,
-    } as CreatePasswordPolicyPayload;
+    } as UpdatePasswordPolicyPayload;
   }
 
-  function buildMockPolicy(attrs: CreatePasswordPolicyPayload): any {
+  function buildMockPolicy(attrs: UpdatePasswordPolicyPayload): any {
     return {
       id: new UUID('550e8400-e29b-41d4-a716-446655440099'),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
@@ -127,7 +127,7 @@ describe('password policy routes', () => {
     };
 
     mockPasswordPolicyService = {
-      createPasswordPolicy: vi.fn(),
+      updatePasswordPolicy: vi.fn(),
       getPasswordPoliciesByTenantId: vi.fn(),
     } as any;
 
@@ -179,7 +179,7 @@ describe('password policy routes', () => {
     it('creates password policy successfully', async () => {
       const payload = buildPayload();
       const mockEntity = buildMockPolicy(payload);
-      (mockPasswordPolicyService.createPasswordPolicy as any).mockResolvedValue(mockEntity);
+      (mockPasswordPolicyService.updatePasswordPolicy as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
         method: 'PUT',
@@ -198,13 +198,13 @@ describe('password policy routes', () => {
           requireUppercase: true,
         },
       });
-      expect(mockPasswordPolicyService.createPasswordPolicy).toHaveBeenCalled();
+      expect(mockPasswordPolicyService.updatePasswordPolicy).toHaveBeenCalled();
     });
 
     it('returns 400 on validation error (BadValueError)', async () => {
       // Schema-valid but logically invalid for service (maxLength < minLength)
       const payload = buildPayload({ minLength: 12, maxLength: 10 });
-      (mockPasswordPolicyService.createPasswordPolicy as any).mockRejectedValue(
+      (mockPasswordPolicyService.updatePasswordPolicy as any).mockRejectedValue(
         new BadValueError('Maximum length must be greater than or equal to minimum length'),
       );
 
