@@ -1711,6 +1711,35 @@ describe('PgInvitationRepo', async () => {
         invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
       ).rejects.toThrow();
     });
+
+    it('should not accept a deleted invitation', async () => {
+      const id = new UUID().attributes.value;
+
+      // Insert a deleted invitation
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id,
+          tenantId: tenantId.attributes.value,
+          email: 'deleted@example.com',
+          token: 'deleted-token',
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Test',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          isDeleted: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(
+        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
+      ).rejects.toThrow();
+    });
   });
 
   describe('getGuestInvitations', () => {

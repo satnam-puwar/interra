@@ -424,6 +424,7 @@ export class InvitationService implements IInvitationService {
 
     let isExternalUserCreated = false;
     let externalAuthUserId: string | undefined;
+    let createdUser: User | undefined;
     try {
       // Create external auth user
       const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
@@ -435,7 +436,7 @@ export class InvitationService implements IInvitationService {
       isExternalUserCreated = true;
       externalAuthUserId = externalauthUser.authId;
 
-      const user = User.create(
+      createdUser = User.create(
         {
           authId: new UUID(externalAuthUserId),
           tenantId: new UUID(enrichedInvitation?.tenantId),
@@ -457,23 +458,23 @@ export class InvitationService implements IInvitationService {
       );
 
       if (groups.length > 0) {
-        user.setGroups(groups);
+        createdUser.setGroups(groups);
       }
 
-      await this.userRepo.save(user);
+      await this.userRepo.save(createdUser);
 
       // Mark invitation as accepted
       await this.invitationRepo.markGuestInvitationAsAccepted(
         new UUID(enrichedInvitation.id),
-        user.id,
+        createdUser.id,
         new Date(),
       );
 
       try {
-        // Now we need to send a email verification mail to the user
+        // Now we need to send an email verification mail to the user
         await this.invitationNotifier.sendGuestUserEmailVerification({
-          email: user.attributes.email,
-          link: `${process.env.AGENCY_URL}/verify-guest-email?token=${user.attributes.emailVerificationToken}`,
+          email: createdUser.attributes.email,
+          link: `${process.env.AGENCY_URL}/verify-guest-email?token=${createdUser.attributes.emailVerificationToken}`,
         });
       } catch (error) {
         console.error('Failed to send email verification:', error);
@@ -485,8 +486,12 @@ export class InvitationService implements IInvitationService {
         externalAuthUserId !== null &&
         externalAuthUserId !== ''
       ) {
-        // Delete the user from fusion auth as well
+        // Delete the user from FusionAuth as well
         await this.externalAuthRepository.deleteAuthExternalUser(new UUID(externalAuthUserId));
+      }
+      if (createdUser) {
+        // Roll back the internal user record on failure
+        await this.userRepo.delete(createdUser.id);
       }
       throw new Error(
         `Failed to accept invitation: ${error instanceof Error ? error.message : 'Unknown error'}`,
