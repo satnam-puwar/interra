@@ -31,6 +31,15 @@ export function regionsForRadius(
 
   const regions = new Set<string>();
 
+  // Always include the center region
+  const centerRegionId = calculateRegionId(centerLat, centerLon, precision);
+  regions.add(centerRegionId);
+
+  // If radius is 0, just return the center region
+  if (radiusMeters === 0) {
+    return Array.from(regions);
+  }
+
   // Calculate approximate degrees for the radius
   const latDegrees = radiusMeters / 111320; // 1 degree latitude ≈ 111,320 meters
   

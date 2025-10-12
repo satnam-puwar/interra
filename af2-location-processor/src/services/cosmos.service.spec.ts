@@ -2,27 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CosmosService } from '../../src/services/cosmos.service.js';
 import type { NotificationJob, NotificationHistory } from '../../src/types/jobs.js';
 
-// Mock the CosmosClient
-vi.mock('@azure/cosmos', () => ({
-  CosmosClient: vi.fn().mockImplementation(() => ({
-    database: vi.fn().mockReturnValue({
-      container: vi.fn().mockReturnValue({
-        items: {
-          create: vi.fn(),
-          query: vi.fn().mockReturnValue({
-            fetchNext: vi.fn()
-          }),
-          item: vi.fn().mockReturnValue({
-            read: vi.fn(),
-            replace: vi.fn()
-          })
-        }
-      }),
-      read: vi.fn()
-    })
-  }))
-}));
-
 describe('CosmosService', () => {
   let cosmosService: CosmosService;
   let mockJobsContainer: any;
@@ -43,16 +22,6 @@ describe('CosmosService', () => {
     mockDatabase = (cosmosService as any)._database;
     mockJobsContainer = (cosmosService as any)._jobsContainer;
     mockHistoryContainer = (cosmosService as any)._historyContainer;
-    
-    // Set up the item method on containers with proper mock implementation
-    mockJobsContainer.items.item = vi.fn().mockReturnValue({
-      read: vi.fn(),
-      replace: vi.fn()
-    });
-    mockHistoryContainer.items.item = vi.fn().mockReturnValue({
-      read: vi.fn(),
-      replace: vi.fn()
-    });
   });
 
   afterEach(() => {
@@ -137,11 +106,11 @@ describe('CosmosService', () => {
         updatedAt: '2023-01-01T00:00:00Z',
       };
 
-      mockJobsContainer.items.create.mockResolvedValue({});
+      const createSpy = vi.spyOn(mockJobsContainer.items, 'create').mockResolvedValue({});
 
       await cosmosService.createJob(job);
 
-      expect(mockJobsContainer.items.create).toHaveBeenCalledWith(job);
+      expect(createSpy).toHaveBeenCalledWith(job);
     });
 
     it('should throw error when job creation fails', async () => {
@@ -156,7 +125,7 @@ describe('CosmosService', () => {
       };
 
       const error = new Error('Creation failed');
-      mockJobsContainer.items.create.mockRejectedValue(error);
+      const createSpy = vi.spyOn(mockJobsContainer.items, 'create').mockRejectedValue(error);
 
       await expect(cosmosService.createJob(job)).rejects.toThrow('Creation failed');
     });
@@ -174,12 +143,12 @@ describe('CosmosService', () => {
         updatedAt: '2023-01-01T00:00:00Z',
       };
 
-      mockJobsContainer.items.create.mockResolvedValue({});
+      const createSpy = vi.spyOn(mockJobsContainer.items, 'create').mockResolvedValue({});
 
       const result = await cosmosService.createJobIdempotent(job);
 
       expect(result).toEqual(job);
-      expect(mockJobsContainer.items.create).toHaveBeenCalledWith(job);
+      expect(createSpy).toHaveBeenCalledWith(job);
     });
 
     it('should return existing job when job already exists (409 error)', async () => {
@@ -196,13 +165,13 @@ describe('CosmosService', () => {
       const existingJob = { ...job, status: 'PROCESSING' as const };
       const conflictError = { code: 409 };
       
-      mockJobsContainer.items.create.mockRejectedValue(conflictError);
+      const createSpy = vi.spyOn(mockJobsContainer.items, 'create').mockRejectedValue(conflictError);
       vi.spyOn(cosmosService, 'getJobById').mockResolvedValue(existingJob);
 
       const result = await cosmosService.createJobIdempotent(job);
 
       expect(result).toEqual(existingJob);
-      expect(mockJobsContainer.items.create).toHaveBeenCalledWith(job);
+      expect(createSpy).toHaveBeenCalledWith(job);
     });
 
     it('should throw error for non-409 errors', async () => {
@@ -217,7 +186,7 @@ describe('CosmosService', () => {
       };
 
       const error = new Error('Other error');
-      mockJobsContainer.items.create.mockRejectedValue(error);
+      const createSpy = vi.spyOn(mockJobsContainer.items, 'create').mockRejectedValue(error);
 
       await expect(cosmosService.createJobIdempotent(job)).rejects.toThrow('Other error');
     });
@@ -294,14 +263,14 @@ describe('CosmosService', () => {
         }
       ];
 
-      mockJobsContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockJobsContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: jobs })
       });
 
       const result = await cosmosService.getJobsByShard(1, 'PENDING', 10);
 
       expect(result).toEqual(jobs);
-      expect(mockJobsContainer.items.query).toHaveBeenCalledWith({
+      expect(querySpy).toHaveBeenCalledWith({
         query: 'SELECT * FROM c WHERE c.shardId = @shardId AND c.status = @status ORDER BY c.createdAt',
         parameters: [
           { name: '@shardId', value: 1 },
@@ -321,7 +290,7 @@ describe('CosmosService', () => {
         updatedAt: '2023-01-01T00:00:00Z',
       }));
 
-      mockJobsContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockJobsContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: jobs })
       });
 
@@ -388,11 +357,11 @@ describe('CosmosService', () => {
         status: 'SUCCESS',
       };
 
-      mockHistoryContainer.items.create.mockResolvedValue({});
+      const createSpy = vi.spyOn(mockHistoryContainer.items, 'create').mockResolvedValue({});
 
       await cosmosService.createHistory(history);
 
-      expect(mockHistoryContainer.items.create).toHaveBeenCalledWith(history);
+      expect(createSpy).toHaveBeenCalledWith(history);
     });
   });
 
@@ -407,7 +376,7 @@ describe('CosmosService', () => {
         status: 'SUCCESS',
       };
 
-      mockHistoryContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockHistoryContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [history] })
       });
 
@@ -417,7 +386,7 @@ describe('CosmosService', () => {
     });
 
     it('should return null when history not found', async () => {
-      mockHistoryContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockHistoryContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [] })
       });
 
@@ -438,7 +407,7 @@ describe('CosmosService', () => {
         status: 'SUCCESS',
       };
 
-      mockHistoryContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockHistoryContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [history] })
       });
 
@@ -448,7 +417,7 @@ describe('CosmosService', () => {
     });
 
     it('should return false when history does not exist', async () => {
-      mockHistoryContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockHistoryContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [] })
       });
 
@@ -470,7 +439,7 @@ describe('CosmosService', () => {
         updatedAt: '2023-01-01T00:00:00Z',
       };
 
-      mockJobsContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockJobsContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [job] })
       });
 
@@ -480,7 +449,7 @@ describe('CosmosService', () => {
     });
 
     it('should return false when job does not exist', async () => {
-      mockJobsContainer.items.query.mockReturnValue({
+      const querySpy = vi.spyOn(mockJobsContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [] })
       });
 
@@ -492,10 +461,10 @@ describe('CosmosService', () => {
 
   describe('shouldEnqueue', () => {
     it('should return true when neither history nor job exists', async () => {
-      mockHistoryContainer.items.query.mockReturnValue({
+      const historyQuerySpy = vi.spyOn(mockHistoryContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [] })
       });
-      mockJobsContainer.items.query.mockReturnValue({
+      const jobQuerySpy = vi.spyOn(mockJobsContainer.items, 'query').mockReturnValue({
         fetchNext: vi.fn().mockResolvedValue({ resources: [] })
       });
 
@@ -546,16 +515,16 @@ describe('CosmosService', () => {
 
   describe('healthCheck', () => {
     it('should perform health check successfully', async () => {
-      mockDatabase.read.mockResolvedValue({});
+      const readSpy = vi.spyOn(mockDatabase, 'read').mockResolvedValue({});
 
       await cosmosService.healthCheck();
 
-      expect(mockDatabase.read).toHaveBeenCalled();
+      expect(readSpy).toHaveBeenCalled();
     });
 
     it('should throw error when health check fails', async () => {
       const error = new Error('Health check failed');
-      mockDatabase.read.mockRejectedValue(error);
+      const readSpy = vi.spyOn(mockDatabase, 'read').mockRejectedValue(error);
 
       await expect(cosmosService.healthCheck()).rejects.toThrow('Health check failed');
     });
