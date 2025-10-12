@@ -107,10 +107,10 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
 
     // Validate minimum age is not greater than or equal to maximum age
     if (
-      payload.maxAge.days !== undefined &&
-      payload.maxAge.days !== null &&
-      payload.minAge.days !== undefined &&
-      payload.minAge.days !== null &&
+      payload.maxAge.enabled &&
+      payload.minAge.enabled &&
+      payload.maxAge.days != null &&
+      payload.minAge.days != null &&
       payload.minAge.days >= payload.maxAge.days
     ) {
       throw new BadValueError(
