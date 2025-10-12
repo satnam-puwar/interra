@@ -805,25 +805,23 @@ describe('PgRoleRepo', async () => {
 
     it('should return distinct roles when there are duplicate tenant_module entries', async () => {
       // Create duplicate tenant_module entry only if it does not exist
-      const existingTenantModule = await db
+      await db
         .selectFrom('identity.tenant_modules')
         .select(['tenantId', 'moduleId'])
         .where('tenantId', '=', tenantId.attributes.value)
         .where('moduleId', '=', moduleId.attributes.value)
         .executeTakeFirst();
 
-      if (!existingTenantModule) {
-        await db
-          .insertInto('identity.tenant_modules')
-          .values({
-            tenantId: tenantId.attributes.value,
-            moduleId: moduleId.attributes.value,
-            isActive: true,
-            createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value,
-          })
-          .execute();
-      }
+      await db
+        .insertInto('identity.tenant_modules')
+        .values({
+          tenantId: tenantId.attributes.value,
+          moduleId: moduleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
 
       const result = await roleRepo.getRolesPaginated({
         tenantId: tenantId,
