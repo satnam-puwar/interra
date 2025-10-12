@@ -1043,4 +1043,22 @@ export class PgInvitationRepo implements IInvitationRepository {
       return this.getGuestInvitationById(new UUID(updated.id), trx) as Promise<GuestInvitationData>;
     });
   }
+
+  async verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null> {
+    const guestInvitation = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('token', '=', token)
+      .where('identity.guest_invitations.linkExpiresAt', '>', new Date())
+      .where('identity.guest_invitations.acceptedAt', 'is', null)
+      .where('identity.guest_invitations.revokedAt', 'is', null)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!guestInvitation) {
+      return null;
+    }
+
+    return this.enrichGuestInvitationData(guestInvitation);
+  }
 }

@@ -371,24 +371,15 @@ export class InvitationService implements IInvitationService {
   }
 
   async acceptGuestInvitation(token: string, payload: CreateGuestUserDTO): Promise<void> {
-    const invitation = await this.invitationRepo.getGuestInvitationByToken(token);
-
-    if (invitation === null) {
-      throw new BadValueError(
-        'The invitation link you clicked is not valid or has been corrupted.',
-      );
-    }
-
-    if (invitation.email !== payload.email) {
-      throw new BadValueError('The email provided does not match the invitation email.');
-    }
-
-    const enrichedInvitation = await this.invitationRepo.getGuestInvitationById(invitation.id);
-
+    const enrichedInvitation = await this.invitationRepo.verifyGuestTokenAndGetDetails(token);
     if (enrichedInvitation === null) {
       throw new BadValueError(
         'The invitation link you clicked is not valid or has been corrupted.',
       );
+    }
+
+    if (enrichedInvitation.email !== payload.email) {
+      throw new BadValueError('The email provided does not match the invitation email.');
     }
 
     const userByEmail = await this.userRepo.getByEmail(payload.email);
@@ -403,10 +394,10 @@ export class InvitationService implements IInvitationService {
       );
     }
 
-    //Verify if the env variable is set for email verification base url
-    const emailVerificationBaseUrl = process.env.EMAIL_VERIFICATION_BASE_URL;
+    //Verify if the env variable is set for email verification base url AGENCY_URL
+    const emailVerificationBaseUrl = process.env.AGENCY_URL;
     if (emailVerificationBaseUrl === undefined || emailVerificationBaseUrl === null) {
-      throw new ConfigurationError('EMAIL_VERIFICATION_BASE_URL environment variable is required');
+      throw new ConfigurationError('AGENCY URL environment variable is required');
     }
 
     const roles: Role[] = [];
@@ -431,56 +422,75 @@ export class InvitationService implements IInvitationService {
       }
     });
 
-    // Create external auth user
-    const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
-      email: payload.email,
-      password: payload.password,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-    });
-
-    const user = User.create(
-      {
-        authId: new UUID(externalauthUser.authId),
-        tenantId: new UUID(enrichedInvitation?.tenantId),
+    let isExternalUserCreated = false;
+    let externalAuthUserId: string | undefined;
+    try {
+      // Create external auth user
+      const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
+        email: payload.email,
+        password: payload.password,
         firstName: payload.firstName,
         lastName: payload.lastName,
-        email: payload.email,
-        username: payload.username,
-        ...(payload.phoneNumber != null && {
-          phoneNumber: payload.phoneNumber,
-        }),
-        middleName: null,
-        isActive: true,
-        emailVerified: false,
-        emailVerificationToken: randomBytes(32).toString('hex'),
-      },
-      roles,
-      new UUID(enrichedInvitation.createdBy),
-      new UUID(enrichedInvitation.createdBy),
-    );
-
-    if (groups.length > 0) {
-      user.setGroups(groups);
-    }
-
-    await this.userRepo.save(user);
-
-    // Mark invitation as accepted
-    await this.invitationRepo.markGuestInvitationAsAccepted(
-      new UUID(enrichedInvitation.id),
-      user.id,
-      new Date(),
-    );
-
-    // Now we need to send a email verification mail to the user
-    try {
-      await this.invitationNotifier.sendGuestUserEmailVerification({
-        email: user.attributes.email,
-        link: `${process.env.EMAIL_VERIFICATION_BASE_URL}/verify-guest-email?token=${user.attributes.emailVerificationToken}`,
       });
+      isExternalUserCreated = true;
+      externalAuthUserId = externalauthUser.authId;
+
+      const user = User.create(
+        {
+          authId: new UUID(externalAuthUserId),
+          tenantId: new UUID(enrichedInvitation?.tenantId),
+          firstName: payload.firstName,
+          lastName: payload.lastName,
+          email: payload.email,
+          username: payload.username,
+          ...(payload.phoneNumber != null && {
+            phoneNumber: payload.phoneNumber,
+          }),
+          middleName: null,
+          isActive: true,
+          emailVerified: false,
+          emailVerificationToken: randomBytes(32).toString('hex'),
+        },
+        roles,
+        new UUID(enrichedInvitation.createdBy),
+        new UUID(enrichedInvitation.createdBy),
+      );
+
+      if (groups.length > 0) {
+        user.setGroups(groups);
+      }
+
+      await this.userRepo.save(user);
+
+      // Mark invitation as accepted
+      await this.invitationRepo.markGuestInvitationAsAccepted(
+        new UUID(enrichedInvitation.id),
+        user.id,
+        new Date(),
+      );
+
+      try {
+        // Now we need to send a email verification mail to the user
+        await this.invitationNotifier.sendGuestUserEmailVerification({
+          email: user.attributes.email,
+          link: `${process.env.AGENCY_URL}/verify-guest-email?token=${user.attributes.emailVerificationToken}`,
+        });
+      } catch (error) {
+        console.error('Failed to send email verification:', error);
+      }
     } catch (error) {
-      console.error('Failed to send email verification:', error);
+      if (
+        isExternalUserCreated &&
+        externalAuthUserId !== undefined &&
+        externalAuthUserId !== null &&
+        externalAuthUserId !== ''
+      ) {
+        // Delete the user from fusion auth as well
+        await this.externalAuthRepository.deleteAuthExternalUser(new UUID(externalAuthUserId));
+      }
+      throw new Error(
+        `Failed to accept invitation: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
     }
   }
 }

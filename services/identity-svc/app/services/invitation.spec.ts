@@ -90,6 +90,7 @@ describe('InvitationService', () => {
       updateLastUsed: vi.fn(),
       getGuestInvitationByToken: vi.fn(),
       getGuestInvitationById: vi.fn(),
+      verifyGuestTokenAndGetDetails: vi.fn(),
       markGuestInvitationAsAccepted: vi.fn(),
       getActiveGuestInvitationsByEmail: vi.fn(),
       getGuestInvitations: vi.fn(),
@@ -222,19 +223,14 @@ describe('InvitationService', () => {
     } as any;
 
     it('creates user, marks invitation accepted, and sends verification email', async () => {
-      vi.stubEnv('EMAIL_VERIFICATION_BASE_URL', 'https://verify.example.com');
+      vi.stubEnv('AGENCY_URL', 'https://verify.example.com');
 
-      (mockInvitationRepo.getGuestInvitationByToken as any).mockResolvedValueOnce({
-        id: invitationId,
-        email: payload.email,
-        token,
-        agency: 'Acme Fire',
-      });
-
-      (mockInvitationRepo.getGuestInvitationById as any).mockResolvedValueOnce({
+      (mockInvitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValueOnce({
         id: invitationId,
         tenantId,
         createdBy,
+        email: payload.email,
+        token,
         roles: [],
         groups: [],
       });
@@ -271,7 +267,7 @@ describe('InvitationService', () => {
     });
 
     it('throws when token is invalid/not found', async () => {
-      (mockInvitationRepo.getGuestInvitationByToken as any).mockResolvedValueOnce(null);
+      (mockInvitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValueOnce(null);
 
       await expect(invitationService.acceptGuestInvitation(token, payload)).rejects.toThrow(
         BadValueError,
@@ -282,11 +278,14 @@ describe('InvitationService', () => {
     });
 
     it('throws when email does not match the invitation email', async () => {
-      (mockInvitationRepo.getGuestInvitationByToken as any).mockResolvedValueOnce({
+      (mockInvitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValueOnce({
         id: invitationId,
+        tenantId,
+        createdBy,
         email: 'different@example.com',
         token,
-        agency: 'Acme Fire',
+        roles: [],
+        groups: [],
       });
 
       await expect(invitationService.acceptGuestInvitation(token, payload)).rejects.toThrow(
@@ -297,31 +296,13 @@ describe('InvitationService', () => {
       expect(mockUserRepo.save).not.toHaveBeenCalled();
     });
 
-    it('throws when enriched invitation is not found', async () => {
-      (mockInvitationRepo.getGuestInvitationByToken as any).mockResolvedValueOnce({
-        id: invitationId,
-        email: payload.email,
-        token,
-        agency: 'Acme Fire',
-      });
-      (mockInvitationRepo.getGuestInvitationById as any).mockResolvedValueOnce(null);
-
-      await expect(invitationService.acceptGuestInvitation(token, payload)).rejects.toThrow(
-        BadValueError,
-      );
-    });
-
     it('throws UniqueConstraintViolationError when email already exists', async () => {
-      (mockInvitationRepo.getGuestInvitationByToken as any).mockResolvedValueOnce({
-        id: invitationId,
-        email: payload.email,
-        token,
-        agency: 'Acme Fire',
-      });
-      (mockInvitationRepo.getGuestInvitationById as any).mockResolvedValueOnce({
+      (mockInvitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValueOnce({
         id: invitationId,
         tenantId,
         createdBy,
+        email: payload.email,
+        token,
         roles: [],
         groups: [],
       });
@@ -333,16 +314,12 @@ describe('InvitationService', () => {
     });
 
     it('throws UniqueConstraintViolationError when username already exists', async () => {
-      (mockInvitationRepo.getGuestInvitationByToken as any).mockResolvedValueOnce({
-        id: invitationId,
-        email: payload.email,
-        token,
-        agency: 'Acme Fire',
-      });
-      (mockInvitationRepo.getGuestInvitationById as any).mockResolvedValueOnce({
+      (mockInvitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValueOnce({
         id: invitationId,
         tenantId,
         createdBy,
+        email: payload.email,
+        token,
         roles: [],
         groups: [],
       });

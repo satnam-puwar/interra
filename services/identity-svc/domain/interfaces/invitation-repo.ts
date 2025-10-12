@@ -191,4 +191,5 @@ export interface IInvitationRepository {
     userId: UUID,
     acceptedAt: Date,
   ): Promise<GuestInvitationData>;
+  verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null>;
 }
