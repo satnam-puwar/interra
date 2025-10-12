@@ -1,5 +1,5 @@
 import { transformPasswordPolicyToDTO } from '@app/dtos/passwordPolicy';
-import type { CreatePasswordPolicyPayload } from '@domain/interfaces/password-service';
+import type { UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import type { Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
@@ -8,7 +8,7 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 
-const createPasswordPolicyRequestDTO = Type.Object({
+const updatePasswordPolicyRequestDTO = Type.Object({
   minLength: Type.Number({ minimum: 8 }),
   maxLength: Type.Number({ minimum: 8, maximum: 256 }),
 
@@ -36,14 +36,14 @@ const createPasswordPolicyRequestDTO = Type.Object({
   id: Type.String({ format: 'uuid' }),
 });
 
-const passwordPolicyDetails = createEntitySchema(createPasswordPolicyRequestDTO);
+const passwordPolicyDetails = createEntitySchema(updatePasswordPolicyRequestDTO);
 
 const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { passwordPolicy } = fastify.diContainer;
 
-  // === Create Password Policy ===
+  // === Update Password Policy ===
   fastify.put<{
-    Body: CreatePasswordPolicyPayload;
+    Body: UpdatePasswordPolicyPayload;
     Params: { tenantId: string };
   }>(
     '/',
@@ -54,7 +54,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
           'Updates an existing password policy. Note: A default policy is automatically created on first GET if none exists.',
         tags: ['Password Policy'],
         security: [{ bearerAuth: [] }],
-        body: createPasswordPolicyRequestDTO,
+        body: updatePasswordPolicyRequestDTO,
         params: Type.Object({
           tenantId: Type.String({ format: 'uuid' }),
         }),
@@ -69,7 +69,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
         auth: {
           requires: [
             {
-              action: 'tenant:create',
+              action: 'password-policy:update',
               resource: (req: FastifyRequest): Resource =>
                 describeResource(req, 'passwordPolicy', SERVICE_NAME),
             },
@@ -81,7 +81,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
       const { principal } = request;
       const { tenantId } = request.params;
       const payload = request.body;
-      const result = await passwordPolicy.createPasswordPolicy(
+      const result = await passwordPolicy.updatePasswordPolicy(
         payload,
         principal,
         new UUID(tenantId),

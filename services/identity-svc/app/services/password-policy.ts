@@ -1,5 +1,5 @@
 import type {
-  CreatePasswordPolicyPayload,
+  UpdatePasswordPolicyPayload,
   IPasswordPolicyService,
 } from '@domain/interfaces/password-service';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
@@ -20,12 +20,12 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     this.authz = authz;
   }
 
-  async createPasswordPolicy(
-    payload: CreatePasswordPolicyPayload,
+  async updatePasswordPolicy(
+    payload: UpdatePasswordPolicyPayload,
     principal: Principal,
     tenantId: UUID,
   ): Promise<PasswordPolicy> {
-    await this.authz.enforceOrThrow(principal, 'tenant:create', {
+    await this.authz.enforceOrThrow(principal, 'password-policy:update', {
       kind: 'tenant',
       tenant: tenantId,
       service: SERVICE_NAME,
@@ -80,7 +80,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
 
     // if maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
-    const result = await this._passwordPolicyRepo.save(
+    const result = await this._passwordPolicyRepo.update(
       {
         minLength: payload.minLength,
         maxLength: payload.maxLength,

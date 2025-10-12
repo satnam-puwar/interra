@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PasswordPolicyService } from './password-policy';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
-import type { CreatePasswordPolicyPayload } from '@domain/interfaces/password-service';
+import type { UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
 
 // Helper to build a valid base payload which individual tests can override
 function buildPayload(
-  overrides: Partial<CreatePasswordPolicyPayload> = {},
-): CreatePasswordPolicyPayload {
+  overrides: Partial<UpdatePasswordPolicyPayload> = {},
+): UpdatePasswordPolicyPayload {
   return {
     id: new UUID().attributes.value,
     minLength: 8,
@@ -22,7 +22,7 @@ function buildPayload(
     minAge: { enabled: true, days: 30 },
     requireChangeOnFirstLogin: false,
     ...overrides,
-  } as CreatePasswordPolicyPayload; // cast since nested partials
+  } as UpdatePasswordPolicyPayload; // cast since nested partials
 }
 
 describe('PasswordPolicyService', () => {
@@ -34,7 +34,7 @@ describe('PasswordPolicyService', () => {
 
   beforeEach(() => {
     repo = {
-      save: vi.fn(),
+      update: vi.fn(),
       getByTenantId: vi.fn(),
     } as unknown as IPasswordRepository;
     authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
@@ -47,25 +47,25 @@ describe('PasswordPolicyService', () => {
     tenantId = new UUID();
   });
 
-  describe('createPasswordPolicy', () => {
+  describe('updatePasswordPolicy', () => {
     it('creates a password policy (with explicit values) when none exists', async () => {
-      (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+      (repo.update as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
       const payload = buildPayload();
 
-      const result = await service.createPasswordPolicy(payload, principal, tenantId);
+      const result = await service.updatePasswordPolicy(payload, principal, tenantId);
 
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
-        'tenant:create',
+        'password-policy:update',
         expect.objectContaining({
           kind: 'tenant',
           tenant: principal.tenantId.attributes.value,
           uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
         }),
       );
-      expect(repo.save).toHaveBeenCalled();
-      // Check attributes passed to repo.save
-      const [[savedAttrs]] = (repo.save as any).mock.calls;
+      expect(repo.update).toHaveBeenCalled();
+      // Check attributes passed to repo.update
+      const [[savedAttrs]] = (repo.update as any).mock.calls;
       expect(savedAttrs.minLength).toBe(payload.minLength);
       expect(savedAttrs.maxLength).toBe(payload.maxLength);
       expect(savedAttrs.enforceHistory).toBe(true);
@@ -78,7 +78,7 @@ describe('PasswordPolicyService', () => {
     });
 
     it('applies defaults when optional fields omitted and disabled features zero out related values', async () => {
-      (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+      (repo.update as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
       const payload = buildPayload({
         maxLength: undefined as any, // will be set to minLength by service
         history: { enabled: false, count: 10 }, // count should be forced to 0
@@ -86,8 +86,8 @@ describe('PasswordPolicyService', () => {
         minAge: { enabled: false, days: 15 }, // days -> 0
       });
 
-      await service.createPasswordPolicy(payload, principal, tenantId);
-      const [[savedAttrs]] = (repo.save as any).mock.calls;
+      await service.updatePasswordPolicy(payload, principal, tenantId);
+      const [[savedAttrs]] = (repo.update as any).mock.calls;
       expect(savedAttrs.maxLength).toBe(payload.minLength); // defaulted
       expect(savedAttrs.enforceHistory).toBe(false);
       expect(savedAttrs.historyCount).toBe(null);
@@ -99,28 +99,28 @@ describe('PasswordPolicyService', () => {
 
     it('throws if maxLength < minLength', async () => {
       const payload = buildPayload({ minLength: 10, maxLength: 8 });
-      await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
+      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /maximum length/i,
       );
     });
 
     it('throws if history is enabled but count missing or < 1', async () => {
       const payload = buildPayload({ history: { enabled: true, count: 0 } });
-      await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
+      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /history count should be greater than 1/i,
       );
     });
 
     it('throws if maxAge enabled but days < 1', async () => {
       const payload = buildPayload({ maxAge: { enabled: true, days: 0 } });
-      await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
+      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /maximum password age must be at least 1 day/i,
       );
     });
 
     it('throws if minAge enabled but days < 1', async () => {
       const payload = buildPayload({ minAge: { enabled: true, days: 0 } });
-      await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
+      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /minimum password age must be at least 1 day/i,
       );
     });
@@ -130,7 +130,7 @@ describe('PasswordPolicyService', () => {
         maxAge: { enabled: true, days: 30 },
         minAge: { enabled: true, days: 30 },
       });
-      await expect(service.createPasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
+      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
         /maximum validity days/i,
       );
     });
