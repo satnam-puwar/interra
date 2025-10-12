@@ -99,10 +99,10 @@ azure-functions/
 │   ├── db-manage.sh                  # Database management
 │   └── test-runner.sh                # Test execution
 └── tests/                             # Test files
-    ├── unit/
-    │   └── validators.test.ts        # Unit tests
-    └── integration/
-        └── proximity-integration-tests.js  # Integration tests
+    ├── proximity-integration-tests.js     # Integration tests
+    ├── test-static-loi-entry-check.js     # Static LOI tests
+    ├── test-significant-movement-check.js # Movement tests
+    └── test-event-ingestion-user-state.js # Event ingestion tests
 ```
 
 ## 🏗️ Architecture
@@ -305,7 +305,7 @@ npm test -- functions
 
 ```bash
 # Test with real dependencies
-npm test -- integration
+npm run test:integration
 ```
 
 ## 📊 Monitoring

@@ -52,11 +52,11 @@ This document confirms that the standalone Azure Functions implementation includ
 
 | Test Suite | Original Service | Standalone Implementation | Status |
 |------------|------------------|---------------------------|---------|
-| Unit Tests | ✅ `adapters/azure-functions/*/index.spec.ts` | ✅ `tests/unit/validators.test.ts` | ✅ Complete |
-| Integration Tests | ✅ `tests/integration/proximity-integration-tests.js` | ✅ `tests/integration/proximity-integration-tests.js` | ✅ Complete |
-| Static LOI Tests | ✅ `tests/integration/test-static-loi-entry-check.js` | ✅ Referenced in integration tests | ✅ Complete |
-| Movement Tests | ✅ `tests/integration/test-significant-movement-check.js` | ✅ Referenced in integration tests | ✅ Complete |
-| Event Ingestion Tests | ✅ `tests/integration/test-event-ingestion-user-state.js` | ✅ Referenced in integration tests | ✅ Complete |
+| Unit Tests | ✅ `adapters/azure-functions/*/index.spec.ts` | ✅ `src/**/*.spec.ts` | ✅ Complete |
+| Integration Tests | ✅ `tests/proximity-integration-tests.js` | ✅ `tests/proximity-integration-tests.js` | ✅ Complete |
+| Static LOI Tests | ✅ `tests/test-static-loi-entry-check.js` | ✅ Referenced in integration tests | ✅ Complete |
+| Movement Tests | ✅ `tests/test-significant-movement-check.js` | ✅ Referenced in integration tests | ✅ Complete |
+| Event Ingestion Tests | ✅ `tests/test-event-ingestion-user-state.js` | ✅ Referenced in integration tests | ✅ Complete |
 
 ### Scripts (All Management Scripts Included)
 

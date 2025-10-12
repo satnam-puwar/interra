@@ -95,7 +95,7 @@ run_integration_tests() {
     fi
 
     # Run integration tests
-    node tests/integration/proximity-integration-tests.js
+    node tests/proximity-integration-tests.js
     log_success "Integration tests completed"
 }
 
@@ -123,7 +123,7 @@ run_static_loi_tests() {
     fi
 
     # Run static LOI tests
-    node tests/integration/test-static-loi-entry-check.js
+    node tests/test-static-loi-entry-check.js
     log_success "Static LOI tests completed"
 }
 
@@ -151,7 +151,7 @@ run_movement_tests() {
     fi
 
     # Run movement tests
-    node tests/integration/test-significant-movement-check.js
+    node tests/test-significant-movement-check.js
     log_success "Movement tests completed"
 }
 
@@ -179,7 +179,7 @@ run_event_tests() {
     fi
 
     # Run event ingestion tests
-    node tests/integration/test-event-ingestion-user-state.js
+    node tests/test-event-ingestion-user-state.js
     log_success "Event ingestion tests completed"
 }
 
@@ -271,11 +271,10 @@ show_status() {
     # Check if test files exist
     log_info "Test Files:"
     local test_files=(
-        "tests/unit/validators.test.ts"
-        "tests/integration/proximity-integration-tests.js"
-        "tests/integration/test-static-loi-entry-check.js"
-        "tests/integration/test-significant-movement-check.js"
-        "tests/integration/test-event-ingestion-user-state.js"
+        "tests/proximity-integration-tests.js"
+        "tests/test-static-loi-entry-check.js"
+        "tests/test-significant-movement-check.js"
+        "tests/test-event-ingestion-user-state.js"
     )
 
     for file in "${test_files[@]}"; do
