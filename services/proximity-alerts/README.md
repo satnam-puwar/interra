@@ -69,6 +69,29 @@ docker compose --profile migrations up --build proximity-alerts-migrate
 docker compose --profile proximity-alerts up --build proximity-alerts-af2
 ```
 
+### Send a test Event Hub message
+
+With the AF2 container running (above), you can publish a test location event to trigger the function:
+
+```bash
+# Set your Event Hubs connection string
+export EH_CONN="<event hubs connection string>"
+# Optional: override defaults
+export EH_LOCATIONS="locations-eh"
+export TEST_USER_ID="11111111-1111-1111-1111-111111111111"
+export TEST_LAT=37.7749
+export TEST_LON=-122.4194
+
+# Send a location event
+pnpm tsx services/proximity-alerts/scripts/send-location-event.ts
+```
+
+You should see structured logs in the AF2 container similar to:
+
+```
+{"level":30,"service":"proximity-alerts-af2","count":1,"partitionId":"0","msg":"Received location events"}
+```
+
 ## CI/CD Deployment (Example)
 
 1. Build and push the AF2 image (using `services/proximity-alerts/Dockerfile.af2`)
