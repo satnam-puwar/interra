@@ -54,7 +54,7 @@ export class InvitationService implements IInvitationService {
     }
 
     // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
+    if (payload.roleIds.length > 0) {
       const roles = await Promise.all(
         payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
       );
@@ -62,7 +62,7 @@ export class InvitationService implements IInvitationService {
     }
 
     // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
+    if (payload.groupIds.length > 0) {
       const groups = await Promise.all(
         payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
       );
@@ -100,7 +100,7 @@ export class InvitationService implements IInvitationService {
     const tenantId = new UUID(payload.tenantId);
 
     // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
+    if (payload.roleIds.length > 0) {
       const roles = await Promise.all(
         payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
       );
@@ -108,7 +108,7 @@ export class InvitationService implements IInvitationService {
     }
 
     // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
+    if (payload.groupIds.length > 0) {
       const groups = await Promise.all(
         payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
       );

@@ -235,7 +235,7 @@ describe('InvitationService', () => {
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
-    it('should create invitation link without role and group validation when not provided', async () => {
+    it('should create invitation link without role and group validation when empty arrays provided', async () => {
       const payloadWithoutRolesAndGroups: CreateInvitationLinkPayload = {
         tenantId: mockPayload.tenantId,
         purpose: 'Test invitation',
@@ -243,6 +243,8 @@ describe('InvitationService', () => {
         expiresAt: mockPayload.expiresAt,
         createdBy: mockPayload.createdBy,
         updatedBy: mockPayload.updatedBy,
+        roleIds: [],
+        groupIds: [],
       };
       const mockInvitationData = createMockInvitationData();
 
@@ -257,6 +259,31 @@ describe('InvitationService', () => {
       expect(mockGroupRepo.getById).not.toHaveBeenCalled();
       expect(mockInvitationRepo.createInvitation).toHaveBeenCalled();
       expect(result.invitationData).toEqual(mockInvitationData);
+    });
+
+    it('should throw BadValueError when expiresAt is an invalid date', async () => {
+      const invalidDatePayload: CreateInvitationLinkPayload = {
+        ...mockPayload,
+        expiresAt: 'invalid-date' as any,
+      } as any;
+
+      await expect(invitationService.createInvitationLink(invalidDatePayload)).rejects.toThrow(
+        BadValueError,
+      );
+      expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadValueError when expiresAt is not in the future', async () => {
+      const pastDate = new Date(Date.now() - 60_000).toISOString();
+      const pastPayload: CreateInvitationLinkPayload = {
+        ...mockPayload,
+        expiresAt: pastDate,
+      } as any;
+
+      await expect(invitationService.createInvitationLink(pastPayload)).rejects.toThrow(
+        BadValueError,
+      );
+      expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
     it('should validate multiple role IDs and throw error if any missing', async () => {
@@ -291,6 +318,8 @@ describe('InvitationService', () => {
         expiresAt: mockPayload.expiresAt,
         createdBy: mockPayload.createdBy,
         updatedBy: mockPayload.updatedBy,
+        roleIds: [],
+        groupIds: [],
       };
       const mockInvitationData = createMockInvitationData();
 
@@ -301,6 +330,20 @@ describe('InvitationService', () => {
       const result = await invitationService.createInvitationLink(payloadWithoutRolesAndGroups);
 
       expect(result.invitationUrl).toContain('https://test.example.com/invite/');
+    });
+
+    it('should throw BadValueError when expiresAt is invalid or not in the future', async () => {
+      const invalid: CreateInvitationLinkPayload = {
+        ...mockPayload,
+        expiresAt: 'nope' as any,
+      } as any;
+      await expect(invitationService.createInvitationLink(invalid)).rejects.toThrow(BadValueError);
+
+      const past: CreateInvitationLinkPayload = {
+        ...mockPayload,
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      } as any;
+      await expect(invitationService.createInvitationLink(past)).rejects.toThrow(BadValueError);
     });
 
     it('should create invitation with correct repository parameters', async () => {
@@ -424,7 +467,7 @@ describe('InvitationService', () => {
       expect(mockInvitationNotifier.sendGuestInvitation).not.toHaveBeenCalled();
     });
 
-    it('should create guest invitations without role and group validation when not provided', async () => {
+    it('should create guest invitations without role and group validation when empty arrays provided', async () => {
       const payloadWithoutRolesAndGroups: CreateGuestInvitationPayload = {
         tenantId: mockPayload.tenantId,
         emails: ['test@example.com'],
@@ -433,6 +476,8 @@ describe('InvitationService', () => {
         purpose: 'Guest invitation',
         createdBy: mockPayload.createdBy,
         updatedBy: mockPayload.updatedBy,
+        roleIds: [],
+        groupIds: [],
       };
       const mockGuestInvitation = createMockGuestInvitation();
 
