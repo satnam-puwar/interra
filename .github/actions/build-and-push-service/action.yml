@@ -28,6 +28,9 @@ inputs:
   cloud-type:
     description: "Cloud type for artifact naming (commercial/public)"
     required: true
+  git-sha:
+    description: "Git SHA to use for image tagging"
+    required: true
 outputs:
   images:
     description: "Comma-separated list of built image names (without tags)"
@@ -47,6 +50,9 @@ outputs:
   artifact-name:
     description: "Name of the uploaded artifact"
     value: ${{ steps.set-artifact-name.outputs.artifact-name }}
+  git-sha:
+    description: "Git SHA used for image tagging"
+    value: ${{ inputs.git-sha }}
 runs:
   using: "composite"
   steps:
@@ -108,11 +114,18 @@ runs:
         tags: |
           type=ref,event=branch
           type=ref,event=pr
+          type=ref,event=tag
           type=semver,pattern={{version}}
           type=semver,pattern={{major}}.{{minor}}
           type=semver,pattern={{major}}
-          type=sha,prefix=sha-
+          type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
+        labels: |
+            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
+            org.opencontainers.image.revision=${{ inputs.git-sha }}
+            org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
+            org.opencontainers.image.licenses=Proprietary
 
     - name: Extract metadata for migrations image
       id: meta-migrations
@@ -122,11 +135,18 @@ runs:
         tags: |
           type=ref,event=branch
           type=ref,event=pr
+          type=ref,event=tag
           type=semver,pattern={{version}}
           type=semver,pattern={{major}}.{{minor}}
           type=semver,pattern={{major}}
-          type=sha,prefix=sha-
+          type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
+        labels: |
+            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
+            org.opencontainers.image.revision=${{ inputs.git-sha }}
+            org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
+            org.opencontainers.image.licenses=Proprietary
 
     - name: Check if main Dockerfile exists
       id: check-main
