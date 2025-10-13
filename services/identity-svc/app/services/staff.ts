@@ -133,8 +133,6 @@ export class StaffService {
     );
     const savedUser = await this.userRepo.save(user);
 
-    // Immediately store tenant assignments in staff_tenants
-    // Support both primary tenantId and optional payload.tenantIds array
     const uniqueTenantIds: UUID[] = [];
     const seen = new Set<string>();
     const addTenant = (id: UUID): void => {
@@ -144,7 +142,6 @@ export class StaffService {
         uniqueTenantIds.push(id);
       }
     };
-    // Include additional tenantIds if provided as an array
     if (Array.isArray(payload.tenantIds)) {
       for (const id of payload.tenantIds) addTenant(id);
     } else if (payload.tenantIds === 'ALL') {
