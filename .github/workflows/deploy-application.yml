@@ -57,6 +57,7 @@ jobs:
       target-repository: ${{ steps.config.outputs.target-repository }}
       acr-name: ${{ steps.config.outputs.acr-name }}
       image-base: ${{ steps.config.outputs.image-base }}
+      generate-migrations: ${{ steps.config.outputs.generate-migrations }}
       is-valid: ${{ steps.config.outputs.is-valid }}
     steps:
       - name: Determine configuration
@@ -64,6 +65,7 @@ jobs:
         run: |
           CLOUD="${{ inputs.cloud }}"
           APP="${{ inputs.app }}"
+          GENERATE_MIGRATIONS="false"
 
           echo "Cloud: $CLOUD"
           echo "App: $APP"
@@ -77,10 +79,12 @@ jobs:
                 "identity-service")
                   IS_VALID="true"
                   IMAGE_BASE="identity-service"
+                  GENERATE_MIGRATIONS="true"
                   ;;
                 "incident-service")
                   IS_VALID="true"
                   IMAGE_BASE="incident-service"
+                  GENERATE_MIGRATIONS="true"
                   ;;
                 *)
                   IS_VALID="false"
@@ -95,6 +99,7 @@ jobs:
                 "public-users")
                   IS_VALID="true"
                   IMAGE_BASE="public-users-service"
+                  GENERATE_MIGRATIONS="true"
                   ;;
                 *)
                   IS_VALID="false"
@@ -113,11 +118,13 @@ jobs:
             echo "  Target Repository: $TARGET_REPO"
             echo "  Container Registry: $ACR_NAME"
             echo "  Image Base: $IMAGE_BASE"
+            echo "  Generate Migrations: $GENERATE_MIGRATIONS"
           fi
 
           echo "target-repository=$TARGET_REPO" >> $GITHUB_OUTPUT
           echo "acr-name=$ACR_NAME" >> $GITHUB_OUTPUT
           echo "image-base=$IMAGE_BASE" >> $GITHUB_OUTPUT
+          echo "generate-migrations=$GENERATE_MIGRATIONS" >> $GITHUB_OUTPUT
           echo "is-valid=$IS_VALID" >> $GITHUB_OUTPUT
 
   prepare:
@@ -137,9 +144,13 @@ jobs:
           # Build image names using the determined ACR name and image base
           ACR_NAME="${{ needs.validate-inputs.outputs.acr-name }}"
           IMAGE_BASE="${{ needs.validate-inputs.outputs.image-base }}"
-
-          # All apps follow the pattern: main-image + migrations-image
-          IMAGES="${ACR_NAME}/${IMAGE_BASE},${ACR_NAME}/${IMAGE_BASE}-migrations"
+          IMAGES="${ACR_NAME}/${IMAGE_BASE}"
+          
+          # Only include the migrations image if needed
+          GENERATE_MIGRATIONS="${{ needs.validate-inputs.outputs.generate-migrations }}"
+          if [[ "$GENERATE_MIGRATIONS" == "true" ]]; then
+            IMAGES="${IMAGES},${ACR_NAME}/${IMAGE_BASE}-migrations"
+          fi
 
           echo "images=${IMAGES}" >> $GITHUB_OUTPUT
           echo "Prepared images for ${{ inputs.cloud }} cloud:"
