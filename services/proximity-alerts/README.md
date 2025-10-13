@@ -69,28 +69,40 @@ docker compose --profile migrations up --build proximity-alerts-migrate
 docker compose --profile proximity-alerts up --build proximity-alerts-af2
 ```
 
-### Send a test Event Hub message
+### Run locally with Azure Functions Core Tools
 
-With the AF2 container running (above), you can publish a test location event to trigger the function:
+Prerequisites (macOS):
+
+- Node.js 18 or 20 (Functions v4 does not support Node 24)
+- Azure Functions Core Tools v4
+
+Steps:
 
 ```bash
-# Set your Event Hubs connection string
-export EH_CONN="<event hubs connection string>"
-# Optional: override defaults
-export EH_LOCATIONS="locations-eh"
-export TEST_USER_ID="11111111-1111-1111-1111-111111111111"
-export TEST_LAT=37.7749
-export TEST_LON=-122.4194
+# 1) Ensure Node 18 or 20 is active
+nvm install 20
+nvm use 20
+node -v  # should be v20.x
 
-# Send a location event
-pnpm tsx services/proximity-alerts/scripts/send-location-event.ts
+# 2) Install Core Tools (Homebrew)
+brew tap azure/functions
+brew install azure-functions-core-tools@4
+
+# 3) Create local settings
+cd services/proximity-alerts/azure-functions/af2-location-processor
+[ ! -f local.settings.json ] && cp local.settings.sample.json local.settings.json
+
+# Optionally disable the Event Hub trigger locally until EH settings are valid
+# Add to local.settings.json -> Values: "AzureWebJobs.locationProcessor.Disabled": "true"
+
+# 4) Start the host (use --port if 7071 is busy)
+func start --port 7072
 ```
 
-You should see structured logs in the AF2 container similar to:
-
-```
-{"level":30,"service":"proximity-alerts-af2","count":1,"partitionId":"0","msg":"Received location events"}
-```
+Notes:
+- To enable the Event Hub trigger, set valid `EH_CONN`, `EH_LOCATIONS`, and `EH_CONSUMER_GROUP` in `local.settings.json` and remove the disable flag.
+- If the listener fails with DNS errors, verify your Event Hubs namespace is reachable from your network/VPN.
+- If you see an incompatibility message for Node 24, switch to Node 18/20.
 
 ## CI/CD Deployment (Example)
 
@@ -137,3 +149,5 @@ docker push $IMAGE
 
 - If the function cannot resolve compiled modules, ensure the `af2-dist` folder was generated and copied to `/_compiled` at build time
 - Verify environment variables (Event Hub connection/name/consumer group) are set in the container/app settings
+- If the Functions host logs mention `Functions.locationProcessor` and the listener fails with DNS errors, the Event Hubs namespace in `EH_CONN` is not reachable or invalid.
+- If you see `Incompatible Node.js version (v24.x)`, select Node 18/20 before running Functions v4.
