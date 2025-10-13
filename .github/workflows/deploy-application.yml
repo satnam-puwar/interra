@@ -10,7 +10,7 @@ name: Trigger Application Deployment Pull Request
 # - ACR_COMMERCIAL_FULL_PATH: Azure Container Registry name for commercial services.
 # - ACR_PUBLIC_FULL_PATH: Azure Container Registry name for public services.
 # - APP_ID: GitHub App ID for cross-repository access.
-# 
+#
 # Required Secrets:
 # - APP_PRIVATE_KEY: GitHub App private key for authentication.
 
@@ -42,7 +42,7 @@ on:
           # Commercial cloud applications
           - identity-service
           - incident-service
-          # Public cloud applications  
+          # Public cloud applications
           - public-users
       image_tag:
         description: "The tag to deploy for the selected application"
@@ -64,10 +64,10 @@ jobs:
         run: |
           CLOUD="${{ inputs.cloud }}"
           APP="${{ inputs.app }}"
-          
+
           echo "Cloud: $CLOUD"
           echo "App: $APP"
-          
+
           # Define valid combinations and image name mappings
           case "$CLOUD" in
             "commercial")
@@ -107,24 +107,26 @@ jobs:
               echo "❌ Invalid cloud selection: $CLOUD"
               ;;
           esac
-          
+
           if [[ "$IS_VALID" == "true" ]]; then
             echo "✅ Configuration valid"
             echo "  Target Repository: $TARGET_REPO"
             echo "  Container Registry: $ACR_NAME"
             echo "  Image Base: $IMAGE_BASE"
           fi
-          
+
           echo "target-repository=$TARGET_REPO" >> $GITHUB_OUTPUT
           echo "acr-name=$ACR_NAME" >> $GITHUB_OUTPUT
           echo "image-base=$IMAGE_BASE" >> $GITHUB_OUTPUT
           echo "is-valid=$IS_VALID" >> $GITHUB_OUTPUT
 
-  create-pr:
-    name: Deploy ${{ inputs.app }} to ${{ inputs.cloud }} ${{ inputs.environment }}
+  prepare:
+    name: Compute images for ${{ inputs.app }} to ${{ inputs.cloud }} ${{ inputs.environment }}
     needs: validate-inputs
     if: needs.validate-inputs.outputs.is-valid == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.prepare-images.outputs.images }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -135,32 +137,68 @@ jobs:
           # Build image names using the determined ACR name and image base
           ACR_NAME="${{ needs.validate-inputs.outputs.acr-name }}"
           IMAGE_BASE="${{ needs.validate-inputs.outputs.image-base }}"
-          
+
           # All apps follow the pattern: main-image + migrations-image
           IMAGES="${ACR_NAME}/${IMAGE_BASE},${ACR_NAME}/${IMAGE_BASE}-migrations"
-          
+
           echo "images=${IMAGES}" >> $GITHUB_OUTPUT
           echo "Prepared images for ${{ inputs.cloud }} cloud:"
           echo "  App: ${{ inputs.app }}"
           echo "  Image Base: ${IMAGE_BASE}"
           echo "  Images: ${IMAGES}"
 
-      - name: Update K8s manifests
-        uses: ./.github/actions/update-k8s-manifests
-        with:
-          github-app-id: ${{ vars.APP_ID }}
-          github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          target-repository: ${{ needs.validate-inputs.outputs.target-repository }}
-          environment: ${{ inputs.environment }}
-          image-tag: ${{ inputs.image_tag }}
-          images: ${{ steps.prepare-images.outputs.images }}
+  update-commercial-manifests:
+    name: Update Commercial Manifests Dev
+    if: |
+      inputs.cloud == 'commercial' && 
+      needs.validate-inputs.outputs.is-valid == 'true'
+    needs:
+      - validate-inputs
+      - prepare
+    uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: ${{ inputs.environment }}
+      image_tag: "sha-${{ inputs.image_tag }}"
+      container_images: ${{ needs.prepare.outputs.images  }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
 
-      - name: Deployment Summary
+  update-public-manifests:
+    name: Update Public Manifests Dev
+    if: |
+      inputs.cloud == 'public' && 
+      needs.validate-inputs.outputs.is-valid == 'true'
+    needs:
+      - validate-inputs
+      - prepare
+    uses: intterra-io/public-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: ${{ inputs.environment }}
+      image_tag: "sha-${{ inputs.image_tag }}"
+      container_images: ${{ needs.prepare.outputs.images  }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+
+  summary:
+    name: Summary
+    needs:
+      - validate-inputs
+      - prepare
+      - update-commercial-manifests
+      - update-public-manifests
+    if: needs.validate-inputs.outputs.is-valid == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summary of Deployment Preparation
         run: |
           echo "🚀 Deployment Summary:"
           echo "  Cloud: ${{ inputs.cloud }}"
           echo "  Application: ${{ inputs.app }}"
           echo "  Environment: ${{ inputs.environment }}"
           echo "  Target Repository: ${{ needs.validate-inputs.outputs.target-repository }}"
-          echo "  Images: ${{ steps.prepare-images.outputs.images }}"
+          echo "  Images: ${{ needs.prepare.outputs.images }}"
           echo "  Image Tag: ${{ inputs.image_tag }}"

@@ -9,7 +9,7 @@ name: Build and Deploy Services
 # Required Variables:
 # - ACR_COMMERCIAL_SHORT_PATH: Short path for the commercial Azure Container Registry (ACR).
 # - ACR_COMMERCIAL_FULL_PATH: Full name for the commercial Azure Container Registry (ACR).
-# - ACR_PUBLIC_SHORT_PATH: Short path for the public Azure Container Registry (ACR).  
+# - ACR_PUBLIC_SHORT_PATH: Short path for the public Azure Container Registry (ACR).
 # - ACR_PUBLIC_FULL_PATH: Full name for the public Azure Container Registry (ACR).
 # - APP_ID: GitHub App ID for cross-repository access.
 # - NODE_ENV_IDENTITY: Node environment for identity service (e.g., production, development).
@@ -26,517 +26,523 @@ name: Build and Deploy Services
 # - APP_PRIVATE_KEY: GitHub App private key for authentication.
 
 on:
-    push:
-        branches:
-            - dev
-            - main
-        tags:
-          - 'v*'
-        paths:
-            - ".github/workflows/build-and-deploy-services.yml"
-            - "services/**"
-            - "lib/**"
-    pull_request:
-        branches:
-          - dev
-          - main
-        paths:
-          - ".github/workflows/build-and-deploy-services.yml"
-          - "services/**"
-          - "lib/**"
+  push:
+    branches:
+      - dev
+      - main
+    tags:
+      - "v*"
+    paths:
+      - ".github/workflows/build-and-deploy-services.yml"
+      - ".github/actions/build-and-push-service/**"
+      - "services/**"
+      - "lib/**"
+  pull_request:
+    branches:
+      - dev
+      - main
+    paths:
+      - ".github/workflows/build-and-deploy-services.yml"
+      - ".github/actions/build-and-push-service/**"
+      - "services/**"
+      - "lib/**"
 
-    workflow_dispatch:
-        inputs:
-            cloud:
-                description: "Cloud environment to build for"
-                required: true
-                default: "commercial"
-                type: choice
-                options:
-                    - commercial
-                    - public
-                    - both
-            services:
-                description: "Comma-separated list of services to build. Commercial: identity-svc,incident-svc | Public: public-users | Leave empty to build all for selected cloud"
-                required: false
-                type: string
-            force_build_all:
-                description: "Force build all services for selected cloud regardless of changes"
-                required: false
-                type: boolean
-                default: false
-            deploy_environment:
-                description: "Environment to deploy to (dev, qa, production, or none)"
-                required: false
-                type: choice
-                options:
-                    - "auto"
-                    - "dev"
-                    - "qa" 
-                    - "production"
-                    - "none"
-                default: "auto"
+  workflow_dispatch:
+    inputs:
+      cloud:
+        description: "Cloud environment to build for"
+        required: true
+        default: "commercial"
+        type: choice
+        options:
+          - commercial
+          - public
+          - both
+      services:
+        description: "Comma-separated list of services to build. Commercial: identity-svc,incident-svc | Public: public-users | Leave empty to build all for selected cloud"
+        required: false
+        type: string
+      force_build_all:
+        description: "Force build all services for selected cloud regardless of changes"
+        required: false
+        type: boolean
+        default: false
+      deploy_environment:
+        description: "Environment to deploy to (dev, qa, production, or none)"
+        required: false
+        type: choice
+        options:
+          - "auto"
+          - "dev"
+          - "qa"
+          - "production"
+          - "none"
+        default: "auto"
 
 jobs:
-    detect-changes:
-        name: Detect Changed Services
-        runs-on: ubuntu-latest
-        outputs:
-            commercial-services: ${{ steps.changes.outputs.commercial-services }}
-            public-services: ${{ steps.changes.outputs.public-services }}
-            has-commercial-changes: ${{ steps.changes.outputs.has-commercial-changes }}
-            has-public-changes: ${{ steps.changes.outputs.has-public-changes }}
-        steps:
-            - uses: actions/checkout@v4
-              with:
-                  fetch-depth: 0
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      commercial-services: ${{ steps.changes.outputs.commercial-services }}
+      public-services: ${{ steps.changes.outputs.public-services }}
+      has-commercial-changes: ${{ steps.changes.outputs.has-commercial-changes }}
+      has-public-changes: ${{ steps.changes.outputs.has-public-changes }}
+      git_sha: ${{ steps.vars.outputs.git_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-            - name: Detect changed services
-              id: changes
-              run: |
-                  # Service configuration mappings
-                  declare -A COMMERCIAL_CONFIG=(
-                    ["identity-svc"]='{"name":"identity-service","dockerfile":"Dockerfile.identity","migrations_dockerfile":"Dockerfile.identity-migrations","node_env_var":"NODE_ENV_IDENTITY"}'
-                    ["incident-svc"]='{"name":"incident-service","dockerfile":"Dockerfile.incident","migrations_dockerfile":"Dockerfile.incident-migrations","node_env_var":"NODE_ENV_INCIDENT"}'
-                  )
-                  
-                  declare -A PUBLIC_CONFIG=(
-                    ["public-users"]='{"name":"public-users-service","dockerfile":"Dockerfile.public-users","migrations_dockerfile":"Dockerfile.public-users-migrations","node_env_var":"NODE_ENV_PUBLIC_USERS"}'
-                  )
+      - name: Get Git SHA
+        id: vars
+        run: |
+          GIT_SHA=$(git rev-parse --short HEAD)
+          echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
+          echo "Git SHA: $GIT_SHA"
 
-                  # Initialize outputs
-                  COMMERCIAL_SERVICES="[]"
-                  PUBLIC_SERVICES="[]"
-                  HAS_COMMERCIAL_CHANGES=false
-                  HAS_PUBLIC_CHANGES=false
+      - name: Detect changed services
+        id: changes
+        run: |
+          # Service configuration mappings
+          declare -A COMMERCIAL_CONFIG=(
+            ["identity-svc"]='{"name":"identity-service","dockerfile":"Dockerfile.identity","migrations_dockerfile":"Dockerfile.identity-migrations","node_env_var":"NODE_ENV_IDENTITY"}'
+            ["incident-svc"]='{"name":"incident-service","dockerfile":"Dockerfile.incident","migrations_dockerfile":"Dockerfile.incident-migrations","node_env_var":"NODE_ENV_INCIDENT"}'
+          )
 
-                  CLOUD="${{ github.event_name == 'workflow_dispatch' && inputs.cloud || 'auto' }}"
-                  echo "Cloud selection: $CLOUD"
+          declare -A PUBLIC_CONFIG=(
+            ["public-users"]='{"name":"public-users-service","dockerfile":"Dockerfile.public-users","migrations_dockerfile":"Dockerfile.public-users-migrations","node_env_var":"NODE_ENV_PUBLIC_USERS"}'
+          )
 
-                  if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-                    if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.force_build_all }}" == "true" ]]; then
-                      echo "Force building all services for $CLOUD"
-                      case "$CLOUD" in
-                        "commercial")
-                          COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
-                          HAS_COMMERCIAL_CHANGES=true
-                          ;;
-                        "public")
-                          PUBLIC_CHANGED=("public-users")
-                          HAS_PUBLIC_CHANGES=true
-                          ;;
-                        "both")
-                          COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
-                          PUBLIC_CHANGED=("public-users")
-                          HAS_COMMERCIAL_CHANGES=true
-                          HAS_PUBLIC_CHANGES=true
-                          ;;
-                      esac
-                    elif [[ -n "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}" ]]; then
-                      echo "Building specified services: ${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}"
-                      IFS=',' read -ra SPECIFIED_SERVICES <<< "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}"
-                      COMMERCIAL_CHANGED=()
-                      PUBLIC_CHANGED=()
-                      
-                      for service in "${SPECIFIED_SERVICES[@]}"; do
-                        service=$(echo "$service" | xargs)  # Trim whitespace
-                        [[ -z "$service" ]] && continue  # Skip empty entries
-                        if [[ -n "${COMMERCIAL_CONFIG[$service]:-}" ]]; then
-                          COMMERCIAL_CHANGED+=("$service")
-                          HAS_COMMERCIAL_CHANGES=true
-                        elif [[ -n "${PUBLIC_CONFIG[$service]:-}" ]]; then
-                          PUBLIC_CHANGED+=("$service")
-                          HAS_PUBLIC_CHANGES=true
-                        else
-                          echo "Warning: Unknown service $service"
-                        fi
-                      done
-                    elif [[ -z "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}" ]]; then
-                      echo "No services specified - building all services for $CLOUD"
-                      case "$CLOUD" in
-                        "commercial")
-                          COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
-                          HAS_COMMERCIAL_CHANGES=true
-                          ;;
-                        "public")
-                          PUBLIC_CHANGED=("public-users")
-                          HAS_PUBLIC_CHANGES=true
-                          ;;
-                        "both")
-                          COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
-                          PUBLIC_CHANGED=("public-users")
-                          HAS_COMMERCIAL_CHANGES=true
-                          HAS_PUBLIC_CHANGES=true
-                          ;;
-                      esac
-                    else
-                      echo "Unexpected condition - no services will be built"
-                      COMMERCIAL_CHANGED=()
-                      PUBLIC_CHANGED=()
-                    fi
-                  else
-                    # Auto-detect changes for push events
-                    echo "Detecting changed services..."
-                    
-                    BASE_SHA="${{ github.event.before }}"
-                    HEAD_SHA="${{ github.sha }}"
-                    
-                    if [[ -z "$BASE_SHA" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then  
-                      echo "No valid BASE_SHA (branch creation or first push) - building all services"
-                      COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
-                      PUBLIC_CHANGED=("public-users")
-                      HAS_COMMERCIAL_CHANGES=true
-                      HAS_PUBLIC_CHANGES=true
-                    else
-                      DIFF_RANGE="$BASE_SHA $HEAD_SHA"
+          # Initialize outputs
+          COMMERCIAL_SERVICES="[]"
+          PUBLIC_SERVICES="[]"
+          HAS_COMMERCIAL_CHANGES=false
+          HAS_PUBLIC_CHANGES=false
 
-                      # Global change patterns that affect all services
-                      GLOBAL_PATTERNS=(
-                        "^.github/workflows/build-and-deploy-services.yml$"
-                        "^.dockerignore$" "^package.json$" "^pnpm-lock.yaml$"
-                        "^pnpm-workspace.yaml$" "^tsconfig.base.json$" "^tsconfig.json$"
-                        "^vitest.config.ts$" "^esbuild.config.ts$" "^eslint.config.ts$"
-                      )
+          CLOUD="${{ github.event_name == 'workflow_dispatch' && inputs.cloud || 'auto' }}"
+          echo "Cloud selection: $CLOUD"
 
-                      GLOBAL_CHANGED=false
-                      for pattern in "${GLOBAL_PATTERNS[@]}"; do
-                        if git diff --name-only $DIFF_RANGE | grep -q "$pattern"; then
-                          echo "Global file matching pattern '$pattern' changed - will build all services"
-                          GLOBAL_CHANGED=true
-                          break
-                        fi
-                      done
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.force_build_all }}" == "true" ]]; then
+              echo "Force building all services for $CLOUD"
+              case "$CLOUD" in
+                "commercial")
+                  COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+                  HAS_COMMERCIAL_CHANGES=true
+                  ;;
+                "public")
+                  PUBLIC_CHANGED=("public-users")
+                  HAS_PUBLIC_CHANGES=true
+                  ;;
+                "both")
+                  COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+                  PUBLIC_CHANGED=("public-users")
+                  HAS_COMMERCIAL_CHANGES=true
+                  HAS_PUBLIC_CHANGES=true
+                  ;;
+              esac
+            elif [[ -n "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}" ]]; then
+              echo "Building specified services: ${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}"
+              IFS=',' read -ra SPECIFIED_SERVICES <<< "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}"
+              COMMERCIAL_CHANGED=()
+              PUBLIC_CHANGED=()
+              
+              for service in "${SPECIFIED_SERVICES[@]}"; do
+                service=$(echo "$service" | xargs)  # Trim whitespace
+                [[ -z "$service" ]] && continue  # Skip empty entries
+                if [[ -n "${COMMERCIAL_CONFIG[$service]:-}" ]]; then
+                  COMMERCIAL_CHANGED+=("$service")
+                  HAS_COMMERCIAL_CHANGES=true
+                elif [[ -n "${PUBLIC_CONFIG[$service]:-}" ]]; then
+                  PUBLIC_CHANGED+=("$service")
+                  HAS_PUBLIC_CHANGES=true
+                else
+                  echo "Warning: Unknown service $service"
+                fi
+              done
+            elif [[ -z "${{ github.event_name == 'workflow_dispatch' && inputs.services || '' }}" ]]; then
+              echo "No services specified - building all services for $CLOUD"
+              case "$CLOUD" in
+                "commercial")
+                  COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+                  HAS_COMMERCIAL_CHANGES=true
+                  ;;
+                "public")
+                  PUBLIC_CHANGED=("public-users")
+                  HAS_PUBLIC_CHANGES=true
+                  ;;
+                "both")
+                  COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+                  PUBLIC_CHANGED=("public-users")
+                  HAS_COMMERCIAL_CHANGES=true
+                  HAS_PUBLIC_CHANGES=true
+                  ;;
+              esac
+            else
+              echo "Unexpected condition - no services will be built"
+              COMMERCIAL_CHANGED=()
+              PUBLIC_CHANGED=()
+            fi
+          else
+            # Auto-detect changes for push and pull_request events
+            echo "Detecting changed services..."
+            
+            # Select appropriate SHAs based on event type
+            if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+              BASE_SHA="${{ github.event.pull_request.base.sha }}"
+              HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+              echo "Pull request event - using PR base and head SHAs"
+              echo "BASE_SHA: $BASE_SHA"
+              echo "HEAD_SHA: $HEAD_SHA"
+            else
+              # For push events
+              BASE_SHA="${{ github.event.before }}"
+              HEAD_SHA="${{ steps.vars.outputs.git_sha }}"
+              echo "Push event - using github.event.before and current HEAD"
+              echo "BASE_SHA: $BASE_SHA"
+              echo "HEAD_SHA: $HEAD_SHA"
+            fi
+            
+            # Check for invalid BASE_SHA (empty, null, or all zeros)
+            if [[ -z "$BASE_SHA" || "$BASE_SHA" == "null" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then  
+              echo "No valid BASE_SHA (branch creation, first push, or missing base) - building all services"
+              echo "BASE_SHA value: '$BASE_SHA'"
+              COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+              PUBLIC_CHANGED=("public-users")
+              HAS_COMMERCIAL_CHANGES=true
+              HAS_PUBLIC_CHANGES=true
+            else
+              echo "Using SHA range: $BASE_SHA..$HEAD_SHA"
+              DIFF_RANGE="$BASE_SHA..$HEAD_SHA"
 
-                      if [[ "$GLOBAL_CHANGED" == "true" ]] || git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
-                        echo "Global changes detected - building all services"
-                        COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
-                        PUBLIC_CHANGED=("public-users")
-                        HAS_COMMERCIAL_CHANGES=true
-                        HAS_PUBLIC_CHANGES=true
-                      else
-                        # Check for service-specific changes
-                        COMMERCIAL_CHANGED=()
-                        PUBLIC_CHANGED=()
-                        
-                        # Check commercial services
-                        for service in "${!COMMERCIAL_CONFIG[@]}"; do
-                          if git diff --name-only $DIFF_RANGE | grep -q "^services/${service}/"; then
-                            echo "Changes detected in commercial service: services/${service}/"
-                            COMMERCIAL_CHANGED+=("$service")
-                            HAS_COMMERCIAL_CHANGES=true
-                          fi
-                        done
-                        
-                        # Check public services  
-                        for service in "${!PUBLIC_CONFIG[@]}"; do
-                          if git diff --name-only $DIFF_RANGE | grep -q "^services/${service}/"; then
-                            echo "Changes detected in public service: services/${service}/"
-                            PUBLIC_CHANGED+=("$service")
-                            HAS_PUBLIC_CHANGES=true
-                          fi
-                        done
-                      fi
-                    fi
+              # Global change patterns that affect all services
+              GLOBAL_PATTERNS=(
+                "^.github/workflows/build-and-deploy-services.yml$"
+                "^.dockerignore$" "^package.json$" "^pnpm-lock.yaml$"
+                "^pnpm-workspace.yaml$" "^tsconfig.base.json$" "^tsconfig.json$"
+                "^vitest.config.ts$" "^esbuild.config.ts$" "^eslint.config.ts$"
+              )
+
+              GLOBAL_CHANGED=false
+              for pattern in "${GLOBAL_PATTERNS[@]}"; do
+                if git diff --name-only $DIFF_RANGE | grep -q "$pattern"; then
+                  echo "Global file matching pattern '$pattern' changed - will build all services"
+                  GLOBAL_CHANGED=true
+                  break
+                fi
+              done
+
+              if [[ "$GLOBAL_CHANGED" == "true" ]] || git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
+                echo "Global changes detected - building all services"
+                COMMERCIAL_CHANGED=("identity-svc" "incident-svc")
+                PUBLIC_CHANGED=("public-users")
+                HAS_COMMERCIAL_CHANGES=true
+                HAS_PUBLIC_CHANGES=true
+              else
+                # Check for service-specific changes
+                COMMERCIAL_CHANGED=()
+                PUBLIC_CHANGED=()
+                
+                # Check commercial services
+                for service in "${!COMMERCIAL_CONFIG[@]}"; do
+                  if git diff --name-only $DIFF_RANGE | grep -q "^services/${service}/"; then
+                    echo "Changes detected in commercial service: services/${service}/"
+                    COMMERCIAL_CHANGED+=("$service")
+                    HAS_COMMERCIAL_CHANGES=true
                   fi
-
-                  # Build JSON arrays for matrix
-                  function build_service_matrix() {
-                    local -n services_array=$1
-                    local -n config_map=$2
-                    local service_list=""
-                    
-                    for service in "${services_array[@]}"; do
-                      if [[ -n "${config_map[$service]:-}" ]]; then
-                        service_item=$(echo "${config_map[$service]}" | jq -c ". + {\"key\": \"$service\"}")
-                        if [[ -z "$service_list" ]]; then
-                          service_list="$service_item"
-                        else
-                          service_list="$service_list,$service_item"
-                        fi
-                      fi
-                    done
-                    
-                    if [[ -n "$service_list" ]]; then
-                      echo "[$service_list]"
-                    else
-                      echo "[]"
-                    fi
-                  }
-
-                  if [[ ${#COMMERCIAL_CHANGED[@]} -gt 0 ]]; then
-                    COMMERCIAL_SERVICES=$(build_service_matrix COMMERCIAL_CHANGED COMMERCIAL_CONFIG)
+                done
+                
+                # Check public services  
+                for service in "${!PUBLIC_CONFIG[@]}"; do
+                  if git diff --name-only $DIFF_RANGE | grep -q "^services/${service}/"; then
+                    echo "Changes detected in public service: services/${service}/"
+                    PUBLIC_CHANGED+=("$service")
+                    HAS_PUBLIC_CHANGES=true
                   fi
-                  
-                  if [[ ${#PUBLIC_CHANGED[@]} -gt 0 ]]; then
-                    PUBLIC_SERVICES=$(build_service_matrix PUBLIC_CHANGED PUBLIC_CONFIG)
-                  fi
+                done
+              fi
+            fi
+          fi
 
-                  echo "commercial-services=$COMMERCIAL_SERVICES" >> $GITHUB_OUTPUT
-                  echo "public-services=$PUBLIC_SERVICES" >> $GITHUB_OUTPUT
-                  echo "has-commercial-changes=$HAS_COMMERCIAL_CHANGES" >> $GITHUB_OUTPUT
-                  echo "has-public-changes=$HAS_PUBLIC_CHANGES" >> $GITHUB_OUTPUT
+          # Build JSON arrays for matrix
+          function build_service_matrix() {
+            local -n services_array=$1
+            local -n config_map=$2
+            local service_list=""
+            
+            for service in "${services_array[@]}"; do
+              if [[ -n "${config_map[$service]:-}" ]]; then
+                service_item=$(echo "${config_map[$service]}" | jq -c ". + {\"key\": \"$service\"}")
+                if [[ -z "$service_list" ]]; then
+                  service_list="$service_item"
+                else
+                  service_list="$service_list,$service_item"
+                fi
+              fi
+            done
+            
+            if [[ -n "$service_list" ]]; then
+              echo "[$service_list]"
+            else
+              echo "[]"
+            fi
+          }
 
-                  echo "Commercial services to build: $COMMERCIAL_SERVICES"
-                  echo "Public services to build: $PUBLIC_SERVICES"
-                  echo "Has commercial changes: $HAS_COMMERCIAL_CHANGES"
-                  echo "Has public changes: $HAS_PUBLIC_CHANGES"
+          if [[ ${#COMMERCIAL_CHANGED[@]} -gt 0 ]]; then
+            COMMERCIAL_SERVICES=$(build_service_matrix COMMERCIAL_CHANGED COMMERCIAL_CONFIG)
+          fi
 
-    build-commercial-services:
-        name: Build & Push Commercial Services
-        if: needs.detect-changes.outputs.has-commercial-changes == 'true'
-        needs: detect-changes
-        runs-on: ubuntu-latest
-        permissions: 
-          contents: read
-          id-token: write # required for OIDC authentication with Azure
-        strategy:
-            matrix:
-                service: ${{ fromJson(needs.detect-changes.outputs.commercial-services) }}
-            fail-fast: false
-        outputs:
-            image_tag: "sha-${{ steps.vars.outputs.git_sha }}"
-        steps:
-            - uses: actions/checkout@v4
+          if [[ ${#PUBLIC_CHANGED[@]} -gt 0 ]]; then
+            PUBLIC_SERVICES=$(build_service_matrix PUBLIC_CHANGED PUBLIC_CONFIG)
+          fi
 
-            - name: Set variables
-              id: vars
-              run: |
-                  GIT_SHA=$(git rev-parse --short HEAD)
-                  echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
-                  echo "Git SHA: $GIT_SHA"
-                  echo "Building commercial service: ${{ matrix.service.name }}"
+          echo "commercial-services=$COMMERCIAL_SERVICES" >> $GITHUB_OUTPUT
+          echo "public-services=$PUBLIC_SERVICES" >> $GITHUB_OUTPUT
+          echo "has-commercial-changes=$HAS_COMMERCIAL_CHANGES" >> $GITHUB_OUTPUT
+          echo "has-public-changes=$HAS_PUBLIC_CHANGES" >> $GITHUB_OUTPUT
 
-            - name: Build and push service
-              uses: ./.github/actions/build-and-push-service
-              with:
-                service-config: ${{ toJson(matrix.service) }}
-                service-key: ${{ matrix.service.key }}
-                azure-client-id: ${{ vars.AZURE_CLIENT_ID_COMMERCIAL }}
-                azure-tenant-id: ${{ vars.AZURE_TENANT_ID_COMMERCIAL }}
-                azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_COMMERCIAL }}
-                acr-short-path: ${{ vars.ACR_COMMERCIAL_SHORT_PATH }}
-                acr-full-path: ${{ vars.ACR_COMMERCIAL_FULL_PATH }}
-                node-env-value: ${{ vars[matrix.service.node_env_var] }}
-                cloud-type: commercial
+          echo "Commercial services to build: $COMMERCIAL_SERVICES"
+          echo "Public services to build: $PUBLIC_SERVICES"
+          echo "Has commercial changes: $HAS_COMMERCIAL_CHANGES"
+          echo "Has public changes: $HAS_PUBLIC_CHANGES"
 
-    build-public-services:
-        name: Build & Push Public Services
-        if: needs.detect-changes.outputs.has-public-changes == 'true'
-        needs: detect-changes
-        runs-on: ubuntu-latest
-        permissions: 
-          contents: read
-          id-token: write # required for OIDC authentication with Azure
-        strategy:
-            matrix:
-                service: ${{ fromJson(needs.detect-changes.outputs.public-services) }}
-            fail-fast: false
-        outputs:
-            image_tag: "sha-${{ steps.vars.outputs.git_sha }}"
-        steps:
-            - uses: actions/checkout@v4
+  build-commercial-services:
+    name: Build & Push Commercial Services
+    if: needs.detect-changes.outputs.has-commercial-changes == 'true'
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required for OIDC authentication with Azure
+    strategy:
+      matrix:
+        service: ${{ fromJson(needs.detect-changes.outputs.commercial-services) }}
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v4
 
-            - name: Set variables
-              id: vars
-              run: |
-                  GIT_SHA=$(git rev-parse --short HEAD)
-                  echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
-                  echo "Git SHA: $GIT_SHA"
-                  echo "Building public service: ${{ matrix.service.name }}"
+      - name: Build and push service
+        uses: ./.github/actions/build-and-push-service
+        with:
+          service-config: ${{ toJson(matrix.service) }}
+          service-key: ${{ matrix.service.key }}
+          azure-client-id: ${{ vars.AZURE_CLIENT_ID_COMMERCIAL }}
+          azure-tenant-id: ${{ vars.AZURE_TENANT_ID_COMMERCIAL }}
+          azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_COMMERCIAL }}
+          acr-short-path: ${{ vars.ACR_COMMERCIAL_SHORT_PATH }}
+          acr-full-path: ${{ vars.ACR_COMMERCIAL_FULL_PATH }}
+          node-env-value: ${{ vars[matrix.service.node_env_var] }}
+          cloud-type: commercial
 
-            - name: Build and push service
-              uses: ./.github/actions/build-and-push-service
-              with:
-                service-config: ${{ toJson(matrix.service) }}
-                service-key: ${{ matrix.service.key }}
-                azure-client-id: ${{ vars.AZURE_CLIENT_ID_PUBLIC }}
-                azure-tenant-id: ${{ vars.AZURE_TENANT_ID_PUBLIC }}
-                azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_PUBLIC }}
-                acr-short-path: ${{ vars.ACR_PUBLIC_SHORT_PATH }}
-                acr-full-path: ${{ vars.ACR_PUBLIC_FULL_PATH }}
-                node-env-value: ${{ vars[matrix.service.node_env_var] }}
-                cloud-type: public
+  build-public-services:
+    name: Build & Push Public Services
+    if: needs.detect-changes.outputs.has-public-changes == 'true'
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required for OIDC authentication with Azure
+    strategy:
+      matrix:
+        service: ${{ fromJson(needs.detect-changes.outputs.public-services) }}
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v4
 
-    collect-commercial-images:
-        name: Collect Commercial Images
-        if: needs.detect-changes.outputs.has-commercial-changes == 'true'
-        needs: [detect-changes, build-commercial-services]
-        runs-on: ubuntu-latest
-        outputs:
-            all_images: ${{ steps.aggregate.outputs.all_images }}
-        steps:
-            - name: Download commercial image artifacts
-              uses: actions/download-artifact@v4
-              with:
-                  pattern: commercial-images-*
-                  path: /tmp/artifacts
-                  merge-multiple: true
+      - name: Build and push service
+        uses: ./.github/actions/build-and-push-service
+        with:
+          service-config: ${{ toJson(matrix.service) }}
+          service-key: ${{ matrix.service.key }}
+          azure-client-id: ${{ vars.AZURE_CLIENT_ID_PUBLIC }}
+          azure-tenant-id: ${{ vars.AZURE_TENANT_ID_PUBLIC }}
+          azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_PUBLIC }}
+          acr-short-path: ${{ vars.ACR_PUBLIC_SHORT_PATH }}
+          acr-full-path: ${{ vars.ACR_PUBLIC_FULL_PATH }}
+          node-env-value: ${{ vars[matrix.service.node_env_var] }}
+          cloud-type: public
 
-            - name: Aggregate commercial images
-              id: aggregate
-              run: |
-                  ALL_IMAGES=()
-                  
-                  for file in /tmp/artifacts/commercial-images-*.txt; do
-                    if [[ -f "$file" ]]; then
-                      while IFS= read -r line; do
-                        if [[ -n "$line" ]]; then
-                          IFS=',' read -ra IMAGES <<< "$line"
-                          ALL_IMAGES+=("${IMAGES[@]}")
-                        fi
-                      done < "$file"
-                    fi
-                  done
-                  
-                  IFS=','
-                  ALL_IMAGES_CSV="${ALL_IMAGES[*]}"
-                  
-                  echo "all_images=${ALL_IMAGES_CSV}" >> $GITHUB_OUTPUT
-                  echo "Commercial images: ${ALL_IMAGES_CSV}"
+  collect-commercial-images:
+    name: Collect Commercial Images
+    if: needs.detect-changes.outputs.has-commercial-changes == 'true'
+    needs: [detect-changes, build-commercial-services]
+    runs-on: ubuntu-latest
+    outputs:
+      all_images: ${{ steps.aggregate.outputs.all_images }}
+    steps:
+      - name: Download commercial image artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: commercial-images-*
+          path: /tmp/artifacts
+          merge-multiple: true
 
-    collect-public-images:
-        name: Collect Public Images
-        if: needs.detect-changes.outputs.has-public-changes == 'true'
-        needs: [detect-changes, build-public-services]
-        runs-on: ubuntu-latest
-        outputs:
-            all_images: ${{ steps.aggregate.outputs.all_images }}
-        steps:
-            - name: Download public image artifacts
-              uses: actions/download-artifact@v4
-              with:
-                  pattern: public-images-*
-                  path: /tmp/artifacts
-                  merge-multiple: true
+      - name: Aggregate commercial images
+        id: aggregate
+        run: |
+          ALL_IMAGES=()
 
-            - name: Aggregate public images
-              id: aggregate
-              run: |
-                  ALL_IMAGES=()
-                  
-                  for file in /tmp/artifacts/public-images-*.txt; do
-                    if [[ -f "$file" ]]; then
-                      while IFS= read -r line; do
-                        if [[ -n "$line" ]]; then
-                          IFS=',' read -ra IMAGES <<< "$line"
-                          ALL_IMAGES+=("${IMAGES[@]}")
-                        fi
-                      done < "$file"
-                    fi
-                  done
-                  
-                  IFS=','
-                  ALL_IMAGES_CSV="${ALL_IMAGES[*]}"
-                  
-                  echo "all_images=${ALL_IMAGES_CSV}" >> $GITHUB_OUTPUT
-                  echo "Public images: ${ALL_IMAGES_CSV}"
+          for file in /tmp/artifacts/commercial-images-*.txt; do
+            if [[ -f "$file" ]]; then
+              while IFS= read -r line; do
+                if [[ -n "$line" ]]; then
+                  IFS=',' read -ra IMAGES <<< "$line"
+                  ALL_IMAGES+=("${IMAGES[@]}")
+                fi
+              done < "$file"
+            fi
+          done
 
-    deploy-commercial-services:
-        name: Deploy Commercial Services
-        if: |
-          needs.collect-commercial-images.result == 'success' && 
-          needs.collect-commercial-images.outputs.all_images != '' && 
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
-        needs: [detect-changes, build-commercial-services, collect-commercial-images]
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v4
+          IFS=','
+          ALL_IMAGES_CSV="${ALL_IMAGES[*]}"
 
-            - name: Deploy to dev environment
-              if: |
-                (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
-              uses: ./.github/actions/update-k8s-manifests
-              with:
-                github-app-id: ${{ vars.APP_ID }}
-                github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-                target-repository: horizon-k8s
-                environment: dev
-                image-tag: ${{ needs.build-commercial-services.outputs.image_tag }}
-                images: ${{ needs.collect-commercial-images.outputs.all_images }}
+          echo "all_images=${ALL_IMAGES_CSV}" >> $GITHUB_OUTPUT
+          echo "Commercial images: ${ALL_IMAGES_CSV}"
 
-            - name: Deploy to qa environment
-              if: |
-                (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'qa'))))
-              uses: ./.github/actions/update-k8s-manifests
-              with:
-                github-app-id: ${{ vars.APP_ID }}
-                github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-                target-repository: horizon-k8s
-                environment: qa
-                image-tag: ${{ needs.build-commercial-services.outputs.image_tag }}
-                images: ${{ needs.collect-commercial-images.outputs.all_images }}
+  collect-public-images:
+    name: Collect Public Images
+    if: needs.detect-changes.outputs.has-public-changes == 'true'
+    needs: [detect-changes, build-public-services]
+    runs-on: ubuntu-latest
+    outputs:
+      all_images: ${{ steps.aggregate.outputs.all_images }}
+    steps:
+      - name: Download public image artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: public-images-*
+          path: /tmp/artifacts
+          merge-multiple: true
 
-    deploy-commercial-services-production:
-        name: Deploy Commercial Services (Production)
-        if: needs.collect-commercial-images.outputs.all_images != '' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_environment == 'production'
-        needs: [detect-changes, build-commercial-services, collect-commercial-images]
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v4
+      - name: Aggregate public images
+        id: aggregate
+        run: |
+          ALL_IMAGES=()
 
-            - name: Deploy to production environment
-              uses: ./.github/actions/update-k8s-manifests
-              with:
-                github-app-id: ${{ vars.APP_ID }}
-                github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-                target-repository: horizon-k8s
-                environment: production
-                image-tag: ${{ needs.build-commercial-services.outputs.image_tag }}
-                images: ${{ needs.collect-commercial-images.outputs.all_images }}
+          for file in /tmp/artifacts/public-images-*.txt; do
+            if [[ -f "$file" ]]; then
+              while IFS= read -r line; do
+                if [[ -n "$line" ]]; then
+                  IFS=',' read -ra IMAGES <<< "$line"
+                  ALL_IMAGES+=("${IMAGES[@]}")
+                fi
+              done < "$file"
+            fi
+          done
 
-    deploy-public-services:
-        name: Deploy Public Services
-        if: |
-          needs.collect-public-images.result == 'success' && 
-          needs.collect-public-images.outputs.all_images != '' && 
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
-        needs: [detect-changes, build-public-services, collect-public-images]
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v4
+          IFS=','
+          ALL_IMAGES_CSV="${ALL_IMAGES[*]}"
 
-            - name: Deploy to dev environment
-              if: |
-                (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
-              uses: ./.github/actions/update-k8s-manifests
-              with:
-                github-app-id: ${{ vars.APP_ID }}
-                github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-                target-repository: public-k8s
-                environment: dev
-                image-tag: ${{ needs.build-public-services.outputs.image_tag }}
-                images: ${{ needs.collect-public-images.outputs.all_images }}
+          echo "all_images=${ALL_IMAGES_CSV}" >> $GITHUB_OUTPUT
+          echo "Public images: ${ALL_IMAGES_CSV}"
 
-            - name: Deploy to qa environment
-              if: |
-                (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'qa'))))
-              uses: ./.github/actions/update-k8s-manifests
-              with:
-                github-app-id: ${{ vars.APP_ID }}
-                github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-                target-repository: public-k8s
-                environment: qa
-                image-tag: ${{ needs.build-public-services.outputs.image_tag }}
-                images: ${{ needs.collect-public-images.outputs.all_images }}
+  # generate k8s manifest update PRs for dev/qa environments on pushes to dev/main
+  update-commercial-manifests-dev:
+    name: Update Commercial Manifests Dev
+    needs:
+      [detect-changes, build-commercial-services, collect-commercial-images]
+    if: |
+      needs.collect-commercial-images.result == 'success' && 
+      needs.collect-commercial-images.outputs.all_images != '' && 
+      (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
+    uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: dev
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-commercial-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
 
-    deploy-public-services-production:
-        name: Deploy Public Services (Production)
-        if: needs.collect-public-images.outputs.all_images != '' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_environment == 'production'
-        needs: [detect-changes, build-public-services, collect-public-images]
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v4
+  update-commercial-manifests-qa:
+    name: Update Commercial Manifests QA
+    needs:
+      [detect-changes, build-commercial-services, collect-commercial-images]
+    if: |
+      needs.collect-commercial-images.result == 'success' && 
+      needs.collect-commercial-images.outputs.all_images != '' && 
+      (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'qa'))))
+    uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: qa
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-commercial-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
 
-            - name: Deploy to production environment
-              uses: ./.github/actions/update-k8s-manifests
-              with:
-                github-app-id: ${{ vars.APP_ID }}
-                github-app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-                target-repository: public-k8s
-                environment: production
-                image-tag: ${{ needs.build-public-services.outputs.image_tag }}
-                images: ${{ needs.collect-public-images.outputs.all_images }}
+  update-commercial-manifests-production:
+    name: Update Commercial Manifests Production
+    needs:
+      [detect-changes, build-commercial-services, collect-commercial-images]
+    if: |
+      needs.collect-commercial-images.result == 'success' &&   
+      needs.collect-commercial-images.outputs.all_images != '' && 
+      github.ref == 'refs/heads/main' && 
+      github.event_name == 'workflow_dispatch' && 
+      github.event.inputs.deploy_environment == 'production'
+    uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: production
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-commercial-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+
+  update-public-manifests-dev:
+    name: Update Public Manifests Dev
+    needs: [detect-changes, build-public-services, collect-public-images]
+    if: |
+      needs.collect-public-images.result == 'success' && 
+      needs.collect-public-images.outputs.all_images != '' && 
+      (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
+    uses: intterra-io/public-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: dev
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-public-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+
+  update-public-manifests-qa:
+    name: Update Public Manifests QA
+    needs: [detect-changes, build-public-services, collect-public-images]
+    if: |
+      needs.collect-public-images.result == 'success' && 
+      needs.collect-public-images.outputs.all_images != '' && 
+      (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'qa'))))
+    uses: intterra-io/public-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: qa
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-public-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+
+  update-public-manifests-production:
+    name: Update Public Manifests Production
+    needs: [detect-changes, build-public-services, collect-public-images]
+    if: |
+      needs.collect-public-images.result == 'success' &&   
+      needs.collect-public-images.outputs.all_images != '' && 
+      github.ref == 'refs/heads/main' && 
+      github.event_name == 'workflow_dispatch' && 
+      github.event.inputs.deploy_environment == 'production'
+    uses: intterra-io/public-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: production
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-public-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
