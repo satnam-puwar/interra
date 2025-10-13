@@ -48,6 +48,22 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     // Normalize without mutating input. Default maxLength if missing to avoid exact-length enforcement.
     const maxLength = payload.maxLength ?? 128;
 
+    // Normalize optional fields to avoid linter issues with nullish coalescing in ternaries
+    let historyCount: number | null = null;
+    if (payload.history.enabled) {
+      historyCount = payload.history.count ?? null;
+    }
+
+    let maxAgeDays: number | null = null;
+    if (payload.maxAge.enabled) {
+      maxAgeDays = payload.maxAge.days ?? null;
+    }
+
+    let minAgeDays: number | null = null;
+    if (payload.minAge.enabled) {
+      minAgeDays = payload.minAge.days ?? null;
+    }
+
     // Use the authenticated user's ID for update operations
     const result = await this._defaultPasswordPolicyRepo.update(
       {
@@ -58,11 +74,11 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
         requireNumber: payload.requireNumber,
         requireSpecialChar: payload.requireSpecialChar,
         enforceHistory: payload.history.enabled,
-        historyCount: payload.history.enabled ? (payload.history.count ?? null) : null,
+        historyCount,
         enableMaxAge: payload.maxAge.enabled,
-        maxAgeDays: payload.maxAge.enabled ? (payload.maxAge.days ?? null) : null,
+        maxAgeDays,
         enableMinAge: payload.minAge.enabled,
-        minAgeDays: payload.minAge.enabled ? (payload.minAge.days ?? null) : null,
+        minAgeDays,
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
       },
       principal.userId,

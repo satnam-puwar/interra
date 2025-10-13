@@ -2,6 +2,7 @@ import { transformDefaultPasswordPolicyToDTO } from '@app/dtos/defaultPasswordPo
 import type { UpdateDefaultPasswordPolicyPayload } from '@domain/interfaces/default-password-service';
 import type { Resource } from '@intterra/authz';
 import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
+import { BadValueError } from '@intterra/errors';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
@@ -57,6 +58,53 @@ const defaultPasswordPolicyAttributesDTO = Type.Object({
 });
 
 const defaultPasswordPolicyDetails = createEntitySchema(defaultPasswordPolicyAttributesDTO);
+
+// Pre-update validation function for payload consistency
+function validateUpdatePayload(payload: UpdateDefaultPasswordPolicyPayload): void {
+  // Validate maxLength >= minLength cross-field constraint
+  if (payload.maxLength && payload.maxLength < payload.minLength) {
+    throw new BadValueError('maxLength must be greater than or equal to minLength');
+  }
+
+  // Validate history settings
+  if (
+    payload.history.enabled &&
+    (payload.history.count === undefined || payload.history.count === null)
+  ) {
+    throw new BadValueError(
+      'Password history count is required when history enforcement is enabled',
+    );
+  }
+
+  // Validate maximum age settings
+  if (
+    payload.maxAge.enabled &&
+    (payload.maxAge.days === undefined || payload.maxAge.days === null)
+  ) {
+    throw new BadValueError('Maximum password age days is required when maximum age is enabled');
+  }
+
+  // Validate minimum age settings
+  if (
+    payload.minAge.enabled &&
+    (payload.minAge.days === undefined || payload.minAge.days === null)
+  ) {
+    throw new BadValueError('Minimum password age days is required when minimum age is enabled');
+  }
+
+  // Validate minimum age is not greater than maximum age when both are enabled
+  if (
+    payload.maxAge.enabled &&
+    payload.minAge.enabled &&
+    payload.maxAge.days !== undefined &&
+    payload.maxAge.days !== null &&
+    payload.minAge.days !== undefined &&
+    payload.minAge.days !== null &&
+    payload.minAge.days > payload.maxAge.days
+  ) {
+    throw new BadValueError('Minimum password age cannot be greater than maximum password age');
+  }
+}
 
 const defaultPasswordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { defaultPasswordPolicy } = fastify.diContainer;
@@ -132,6 +180,10 @@ const defaultPasswordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInst
     async (request, reply) => {
       const { principal } = request;
       const payload = request.body;
+
+      // Pre-update validation to ensure payload consistency
+      validateUpdatePayload(payload);
+
       const result = await defaultPasswordPolicy.updateDefaultPasswordPolicy(payload, principal);
       return reply.code(200).send(transformDefaultPasswordPolicyToDTO(result));
     },
