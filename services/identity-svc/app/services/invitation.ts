@@ -363,14 +363,23 @@ export class InvitationService implements IInvitationService {
       uri: `tenant/${resolvedTenantId.attributes.value}/users/invitations`,
     });
     const invitation = await this.invitationRepo.getUserInvitationByToken(token);
-    if (!invitation) {
+    if (invitation === null) {
       throw new BadValueError('The invitation token is invalid or has been corrupted.');
     }
-    if (invitation.revokedAt) {
+    if (invitation.revokedAt !== null) {
       throw new BadValueError('This invitation has been revoked.');
     }
     if (invitation.expiresAt.getTime() <= Date.now()) {
       throw new BadValueError('This invitation has expired.');
+    }
+
+    if (
+      (invitation.targetAudience === 'MY_AGENCY_USERS' &&
+        invitation.tenantId !== resolvedTenantId.attributes.value) ||
+      (invitation.targetAudience === 'EXTERNAL_INTERRA_USERS' &&
+        invitation.tenantId === resolvedTenantId.attributes.value)
+    ) {
+      throw new BadValueError('This invitation is not valid for your agency.');
     }
 
     // Now we need to update the lastUsedAt column of invitation
