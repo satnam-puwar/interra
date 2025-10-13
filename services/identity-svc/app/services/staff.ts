@@ -65,7 +65,7 @@ export class StaffService {
         middleName: payload.middleName ?? null,
         lastName: payload.lastName,
         email: payload.email,
-        username: '',
+        username: payload.email.split('@')[0], // Derive username from email prefix
         isActive: payload.isActive,
       },
       roles,
