@@ -235,7 +235,7 @@ describe('InvitationService', () => {
       expect(mockInvitationRepo.createInvitation).not.toHaveBeenCalled();
     });
 
-    it('should create invitation link without role and group validation when empty arrays provided', async () => {
+    it('should not create invitation link without role and group validation when empty arrays provided', async () => {
       const payloadWithoutRolesAndGroups: CreateInvitationLinkPayload = {
         tenantId: mockPayload.tenantId,
         purpose: 'Test invitation',
@@ -252,13 +252,10 @@ describe('InvitationService', () => {
       mockGroupRepo.getById.mockResolvedValueOnce({ id: 'group1' } as any);
       mockInvitationRepo.createInvitation.mockResolvedValueOnce(mockInvitationData);
 
-      const result = await invitationService.createInvitationLink(payloadWithoutRolesAndGroups);
-
-      // No role or group calls should be made when they're not provided
-      expect(mockRoleRepo.getRoleById).not.toHaveBeenCalled();
-      expect(mockGroupRepo.getById).not.toHaveBeenCalled();
-      expect(mockInvitationRepo.createInvitation).toHaveBeenCalled();
-      expect(result.invitationData).toEqual(mockInvitationData);
+      // here put test case of expecting a bad value error for missing roles and groups
+      await expect(
+        invitationService.createInvitationLink(payloadWithoutRolesAndGroups),
+      ).rejects.toThrow(BadValueError);
     });
 
     it('should throw BadValueError when expiresAt is an invalid date', async () => {
@@ -318,8 +315,8 @@ describe('InvitationService', () => {
         expiresAt: mockPayload.expiresAt,
         createdBy: mockPayload.createdBy,
         updatedBy: mockPayload.updatedBy,
-        roleIds: [],
-        groupIds: [],
+        roleIds: [new UUID()],
+        groupIds: [new UUID()],
       };
       const mockInvitationData = createMockInvitationData();
 
@@ -476,8 +473,8 @@ describe('InvitationService', () => {
         purpose: 'Guest invitation',
         createdBy: mockPayload.createdBy,
         updatedBy: mockPayload.updatedBy,
-        roleIds: [],
-        groupIds: [],
+        roleIds: [mockPayload.roleIds[0]],
+        groupIds: [mockPayload.groupIds[0]],
       };
       const mockGuestInvitation = createMockGuestInvitation();
 
@@ -489,9 +486,7 @@ describe('InvitationService', () => {
 
       const result = await invitationService.createGuestInvitations(payloadWithoutRolesAndGroups);
 
-      // No role or group calls should be made when they're not provided
-      expect(mockRoleRepo.getRoleById).not.toHaveBeenCalled();
-      expect(mockGroupRepo.getById).not.toHaveBeenCalled();
+      expect(mockGroupRepo.getById).toHaveBeenCalled();
       expect(mockInvitationRepo.createGuestInvitation).toHaveBeenCalled();
       expect(mockInvitationNotifier.sendGuestInvitation).toHaveBeenCalled();
       expect(result.guestInvitations).toHaveLength(1);
