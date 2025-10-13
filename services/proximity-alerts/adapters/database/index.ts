@@ -1,4 +1,4 @@
-import { type Kysely, type Selectable } from 'kysely';
+import { type Kysely, type Selectable, sql } from 'kysely';
 import type {
   IIncidentRepository,
   ILocationOfInterestRepository,
@@ -19,19 +19,27 @@ export class PgIncidentRepository implements IIncidentRepository {
   async create(
     incident: Omit<Incident, 'incidentId' | 'createdAt' | 'updatedAt'>,
   ): Promise<Incident> {
+    const values: any = {
+      tenantId: incident.tenantId,
+      name: incident.name,
+      description: incident.description,
+      radiusMeters: incident.radiusMeters,
+      status: incident.status,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp,
+      endedAt: incident.endedAt,
+      metadata: incident.metadata,
+    };
+    
+    // Handle location field specially for geography column
+    if (incident.location != null) {
+      values.location = sql`ST_GeogFromText(${incident.location})`;
+    } else {
+      values.location = null;
+    }
+    
     const [created] = await this._client
       .insertInto('proximity.incidents')
-      .values({
-        tenantId: incident.tenantId,
-        name: incident.name,
-        description: incident.description,
-        location: incident.location,
-        radiusMeters: incident.radiusMeters,
-        status: incident.status,
-        incidentCreationTimestamp: incident.incidentCreationTimestamp,
-        endedAt: incident.endedAt,
-        metadata: incident.metadata,
-      })
+      .values(values)
       .returningAll()
       .execute();
 
@@ -73,12 +81,19 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   async update(incidentId: string, updates: Partial<Incident>): Promise<Incident | null> {
+    const updateData: any = {
+      ...updates,
+      updatedAt: new Date(),
+    };
+    
+    // Handle location field specially for geography column
+    if ('location' in updates) {
+      updateData.location = updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
+    }
+    
     const [updated] = await this._client
       .updateTable('proximity.incidents')
-      .set({
-        ...updates,
-        updatedAt: new Date(),
-      })
+      .set(updateData)
       .where('incidentId', '=', incidentId)
       .returningAll()
       .execute();
@@ -125,17 +140,24 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async create(
     loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>,
   ): Promise<LocationOfInterest> {
+    const values: any = {
+      userId: loi.userId,
+      name: loi.name,
+      description: loi.description,
+      radiusMeters: loi.radiusMeters,
+      enabled: loi.enabled,
+    };
+    
+    // Handle location field specially for geography column
+    if (loi.location != null) {
+      values.location = sql`ST_GeogFromText(${loi.location})`;
+    } else {
+      values.location = null;
+    }
+    
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
-      .values({
-        userId: loi.userId,
-        name: loi.name,
-        description: loi.description,
-        location: loi.location,
-        radiusMeters: loi.radiusMeters,
-        enabled: loi.enabled,
-        incidentCreationTimestamp: loi.incidentCreationTimestamp,
-      })
+      .values(values)
       .returningAll()
       .execute();
 
@@ -179,12 +201,19 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     loiId: string,
     updates: Partial<LocationOfInterest>,
   ): Promise<LocationOfInterest | null> {
+    const updateData: any = {
+      ...updates,
+      updatedAt: new Date(),
+    };
+    
+    // Handle location field specially for geography column
+    if ('location' in updates) {
+      updateData.location = updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
+    }
+    
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
-      .set({
-        ...updates,
-        updatedAt: new Date(),
-      })
+      .set(updateData)
       .where('loiId', '=', loiId)
       .returningAll()
       .execute();

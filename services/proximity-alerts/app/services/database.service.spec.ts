@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { DatabaseService } from './database.service.ts';
 
 vi.mock('pg', () => ({
@@ -40,22 +40,34 @@ vi.mock('kysely', async orig => {
 });
 
 describe('DatabaseService', () => {
+  let kyselyModule: any;
+
+  beforeEach(async () => {
+    kyselyModule = await import('kysely');
+    // Ensure shouldFail starts as false for each test
+    kyselyModule.Kysely.shouldFail = false;
+  });
+
+  afterEach(() => {
+    // Always reset shouldFail to false after each test, even if test fails
+    kyselyModule.Kysely.shouldFail = false;
+  });
+
   it('healthCheck returns true on success', async () => {
     const svc = new DatabaseService('postgres://local');
     await expect(svc.healthCheck()).resolves.toBe(true);
   });
 
   it('healthCheck returns false on error', async () => {
-    const mod = await import('kysely');
-    (mod as any).Kysely.shouldFail = true;
+    // Set shouldFail to true for this specific test
+    kyselyModule.Kysely.shouldFail = true;
     const svc = new DatabaseService('postgres://local');
     await expect(svc.healthCheck()).resolves.toBe(false);
-    (mod as any).Kysely.shouldFail = false;
+    // Cleanup is handled by afterEach hook
   });
 
   it('close destroys both connections', async () => {
-    const mod = await import('kysely');
-    const destroySpy = vi.spyOn((mod as any).Kysely.prototype, 'destroy');
+    const destroySpy = vi.spyOn(kyselyModule.Kysely.prototype, 'destroy');
     const svc = new DatabaseService('postgres://local');
     await svc.close();
     expect(destroySpy).toHaveBeenCalledTimes(2);

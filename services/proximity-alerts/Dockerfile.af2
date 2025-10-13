@@ -37,3 +37,6 @@ EXPOSE 80
 
 # Start the Azure Functions host
 CMD ["/azure-functions-host/Microsoft.Azure.WebJobs.Script.WebHost"]
+
+# Default to Node worker runtime in case not provided via environment
+ENV FUNCTIONS_WORKER_RUNTIME=node

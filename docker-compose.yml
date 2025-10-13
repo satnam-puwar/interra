@@ -8,6 +8,7 @@ networks:
     name: horizon
 
 services:
+
   dev-pg-1:
     container_name: horizon-platform-dev-pg-1
     image: postgis/postgis:15-3.5-alpine
@@ -270,8 +271,6 @@ services:
     networks:
       - horizon
     depends_on:
-      dev-azurite:
-        condition: service_started
       dev-pg-1:
         condition: service_healthy
       proximity-alerts-migrate:
