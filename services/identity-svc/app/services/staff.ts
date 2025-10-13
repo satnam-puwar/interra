@@ -56,7 +56,6 @@ export class StaffService {
         `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
       );
     }
-    console.log('Entra lookup result:', entraLookup);
 
     const authId = entraLookup.id;
     // Ensure names are present in Entra profile (no fallback to payload names)
@@ -105,17 +104,6 @@ export class StaffService {
     const normalizedMiddleName =
       typeof middlename === 'string' && middlename.trim() === '' ? null : (middlename ?? null);
 
-    const insertObject = {
-      authId: new UUID(authId),
-      tenantId: payload.tenantId,
-      firstName: firstname,
-      middleName: normalizedMiddleName,
-      lastName: lastname,
-      email: payload.email,
-      username: payload.email,
-      isActive: true,
-    };
-    console.log('Creating user with data:', insertObject);
     const user = User.create(
       {
         authId: new UUID(authId),
