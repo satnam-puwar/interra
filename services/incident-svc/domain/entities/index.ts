@@ -4,3 +4,4 @@ export * from './command-team';
 export * from './incident-status';
 export * from './county';
 export * from './incident-type';
+export * from './incident';
