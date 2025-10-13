@@ -13,9 +13,7 @@ const logger = pino({
 module.exports = async function (context, events) {
   try {
     const partitionId =
-      context &&
-      context.bindingData &&
-      context.bindingData.partitionContext
+      context && context.bindingData && context.bindingData.partitionContext
         ? context.bindingData.partitionContext.partitionId
         : undefined;
     logger.info(
