@@ -42,6 +42,7 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
     delete: vi.fn(),
     enableModuleForTenant: vi.fn(),
     getTenantModules: vi.fn(),
+    getAllTenants: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn(),
   };
