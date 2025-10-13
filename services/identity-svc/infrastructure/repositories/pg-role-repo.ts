@@ -185,7 +185,8 @@ export class PgRoleRepo implements IRoleRepository {
     const pageInput = Number(query.page);
     const page = Number.isFinite(pageInput) && pageInput > 0 ? Math.floor(pageInput) : 1;
     const limitInput = Number(query.limit);
-    const limit = Number.isFinite(limitInput) && limitInput > 0 ? Math.floor(limitInput) : 10;
+    const limit =
+      Number.isFinite(limitInput) && limitInput > 0 ? Math.min(Math.floor(limitInput), 100) : 10;
 
     const offset = (page - 1) * limit;
 
