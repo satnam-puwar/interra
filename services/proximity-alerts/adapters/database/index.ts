@@ -19,24 +19,25 @@ export class PgIncidentRepository implements IIncidentRepository {
   async create(
     incident: Omit<Incident, 'incidentId' | 'createdAt' | 'updatedAt'>,
   ): Promise<Incident> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const values: any = {
       tenantId: incident.tenantId,
       name: incident.name,
-      description: incident.description,
+      description: incident.description ?? null,
       radiusMeters: incident.radiusMeters,
       status: incident.status,
-      incidentCreationTimestamp: incident.incidentCreationTimestamp,
-      endedAt: incident.endedAt,
-      metadata: incident.metadata,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp ?? new Date(),
+      endedAt: incident.endedAt ?? null,
+      metadata: incident.metadata ?? null,
     };
-    
+
     // Handle location field specially for geography column
     if (incident.location != null) {
       values.location = sql`ST_GeogFromText(${incident.location})`;
     } else {
       values.location = null;
     }
-    
+
     const [created] = await this._client
       .insertInto('proximity.incidents')
       .values(values)
@@ -81,16 +82,28 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   async update(incidentId: string, updates: Partial<Incident>): Promise<Incident | null> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updateData: any = {
-      ...updates,
       updatedAt: new Date(),
     };
-    
+
+    // Only include fields that are actually being updated
+    if (updates.tenantId !== undefined) updateData.tenantId = updates.tenantId;
+    if (updates.name !== undefined) updateData.name = updates.name;
+    if (updates.description !== undefined) updateData.description = updates.description ?? null;
+    if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
+    if (updates.status !== undefined) updateData.status = updates.status;
+    if (updates.incidentCreationTimestamp !== undefined)
+      updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp;
+    if (updates.endedAt !== undefined) updateData.endedAt = updates.endedAt ?? null;
+    if (updates.metadata !== undefined) updateData.metadata = updates.metadata ?? null;
+
     // Handle location field specially for geography column
     if ('location' in updates) {
-      updateData.location = updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
+      updateData.location =
+        updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
     }
-    
+
     const [updated] = await this._client
       .updateTable('proximity.incidents')
       .set(updateData)
@@ -140,21 +153,22 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async create(
     loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>,
   ): Promise<LocationOfInterest> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const values: any = {
       userId: loi.userId,
       name: loi.name,
-      description: loi.description,
+      description: loi.description ?? null,
       radiusMeters: loi.radiusMeters,
       enabled: loi.enabled,
     };
-    
+
     // Handle location field specially for geography column
     if (loi.location != null) {
       values.location = sql`ST_GeogFromText(${loi.location})`;
     } else {
       values.location = null;
     }
-    
+
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
       .values(values)
@@ -201,16 +215,26 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     loiId: string,
     updates: Partial<LocationOfInterest>,
   ): Promise<LocationOfInterest | null> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updateData: any = {
-      ...updates,
       updatedAt: new Date(),
     };
-    
+
+    // Only include fields that are actually being updated
+    if (updates.userId !== undefined) updateData.userId = updates.userId;
+    if (updates.name !== undefined) updateData.name = updates.name;
+    if (updates.description !== undefined) updateData.description = updates.description ?? null;
+    if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
+    if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
+    if (updates.incidentCreationTimestamp !== undefined)
+      updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
+
     // Handle location field specially for geography column
     if ('location' in updates) {
-      updateData.location = updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
+      updateData.location =
+        updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
     }
-    
+
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
       .set(updateData)
