@@ -212,8 +212,10 @@ Choose **"Selected repositories"** and add:
 1. After creating the app, click **"Install App"** in the left sidebar
 2. Select your organization (`intterra-io`)
 3. Choose **"Selected repositories"** and select:
-   - `horizon-k8s`
-   - `public-k8s`
+   - `intterra-io/horizon-k8s`
+   - `intterra-io/public-k8s`
+   - `intterra-io/horizon-platform`
+   - `intterra-io/horizon-web-apps`
 4. Click **"Install"**
 
 #### 5. Generate and Store Secrets

@@ -53,7 +53,7 @@ az ad app federated-credential create \
 
 # Note: Wildcards are not supported in subjects. Create separate credentials for each branch:
 # For additional branches, repeat the above command with different names and subjects:
-# - "subject": "repo:intterra-io/<REPO_NAME>:ref:refs/heads/staging"  
+# - "subject": "repo:intterra-io/<REPO_NAME>:ref:refs/heads/staging"
 # - "subject": "repo:intterra-io/<REPO_NAME>:ref:refs/heads/feature-xyz"
 
 # Create federated identity credential for pull requests (optional)
@@ -73,15 +73,17 @@ az ad app federated-credential create \
 In your GitHub repository, go to Settings > Secrets and variables > Actions, and add these **Repository variables**:
 
 For **public services** (required for public environment deployments):
+
 - `AZURE_CLIENT_ID_PUBLIC`: The `clientId` from step 1
-- `AZURE_TENANT_ID_PUBLIC`: The `tenantId` from step 1  
+- `AZURE_TENANT_ID_PUBLIC`: The `tenantId` from step 1
 - `AZURE_SUBSCRIPTION_ID_PUBLIC`: The `subscriptionId` from step 1
 - `ACR_PUBLIC_SHORT_PATH`: Registry name only (e.g., `publicfeacrdev01`)
 - `ACR_PUBLIC_FULL_PATH`: Full registry login server (e.g., `publicfeacrdev01.azurecr.io`)
 
 For **commercial services** (required for commercial environment deployments):
+
 - `AZURE_CLIENT_ID_COMMERCIAL`: The `clientId` from step 1
-- `AZURE_TENANT_ID_COMMERCIAL`: The `tenantId` from step 1  
+- `AZURE_TENANT_ID_COMMERCIAL`: The `tenantId` from step 1
 - `AZURE_SUBSCRIPTION_ID_COMMERCIAL`: The `subscriptionId` from step 1
 - `ACR_COMMERCIAL_SHORT_PATH`: Registry name only (e.g., `commercialacr`)
 - `ACR_COMMERCIAL_FULL_PATH`: Full registry login server (e.g., `commercialacr.azurecr.io`)
@@ -106,7 +108,7 @@ The created workflow includes:
 
 - **Triggers**: Runs on push to main/develop branches, tags, and pull requests
 - **Multi-platform builds**: Builds for both AMD64 and ARM64 architectures
-- **Smart tagging**: 
+- **Smart tagging**:
   - `latest` for main branch
   - Branch names for feature branches
   - Semantic versioning for tags
@@ -153,12 +155,12 @@ jobs:
           # client-id: ${{ vars.AZURE_CLIENT_ID_COMMERCIAL }}
           # tenant-id: ${{ vars.AZURE_TENANT_ID_COMMERCIAL }}
           # subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_COMMERCIAL }}
-      
+
       - name: Verify Azure access
         run: |
           echo "Testing Azure CLI access..."
           az account show
-          
+
       - name: Test ACR access
         run: |
           echo "Testing ACR access..."
@@ -239,18 +241,18 @@ chmod +x .github/workflows/scripts/setup-azure.sh
 
 ### Script Options
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--subscription-id` | Azure subscription ID (required) | - |
-| `--resource-group` | Azure resource group name (required) | - |
-| `--registry` | Azure Container Registry name (required) | - |
-| `--repo` | GitHub repository name | `horizon-platform` |
-| `--org` | GitHub organization | `intterra-io` |
-| `--sp-name` | Service principal name | `gh-actions-REPO_NAME` |
-| `--branches` | Comma-separated list of allowed branches | `main,dev` |
-| `--enable-pr` | Enable pull request access | `false` |
-| `--dry-run` | Preview commands without executing | `false` |
-| `--help` | Show help message | - |
+| Option              | Description                              | Default                |
+| ------------------- | ---------------------------------------- | ---------------------- |
+| `--subscription-id` | Azure subscription ID (required)         | -                      |
+| `--resource-group`  | Azure resource group name (required)     | -                      |
+| `--registry`        | Azure Container Registry name (required) | -                      |
+| `--repo`            | GitHub repository name                   | `horizon-platform`     |
+| `--org`             | GitHub organization                      | `intterra-io`          |
+| `--sp-name`         | Service principal name                   | `gh-actions-REPO_NAME` |
+| `--branches`        | Comma-separated list of allowed branches | `main,dev`             |
+| `--enable-pr`       | Enable pull request access               | `false`                |
+| `--dry-run`         | Preview commands without executing       | `false`                |
+| `--help`            | Show help message                        | -                      |
 
 ### Example: Multi-Environment Setup
 
@@ -264,7 +266,7 @@ chmod +x .github/workflows/scripts/setup-azure.sh
   --branches "main,dev" \
   --enable-pr
 
-# Public cloud environment  
+# Public cloud environment
 ./.github/workflows/scripts/setup-azure.sh \
   --subscription-id "b055ea98-fdc4-4ec8-a599-67b1b6f88fe2" \
   --resource-group "dev-public" \
@@ -296,6 +298,7 @@ The script will:
 4. **Display GitHub repository variables** to add to your repository
 
 Example output:
+
 ```
 === GitHub Repository Variables ===
 Add these variables to your GitHub repository:
@@ -324,16 +327,19 @@ After running the script, add the displayed variables to your GitHub repository:
 ### Troubleshooting Script Issues
 
 **Permission denied:**
+
 ```bash
 # Ensure you have the required Azure permissions
 az role assignment list --assignee $(az account show --query user.name -o tsv) --all
 ```
 
 **Service principal already exists:**
+
 - The script handles existing service principals gracefully
 - It will update permissions and federated credentials as needed
 
 **Federated credential conflicts:**
+
 - The script uses `|| true` to ignore conflicts from existing credentials
 - Delete existing credentials if you need to recreate them:
   ```bash
