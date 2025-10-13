@@ -35,7 +35,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .returningAll()
       .execute();
 
-    return this.mapToIncident(created);
+    return PgIncidentRepository.mapToIncident(created);
   }
 
   async getById(incidentId: string): Promise<Incident | null> {
@@ -69,7 +69,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return incidents.map(this.mapToIncident);
+    return incidents.map(PgIncidentRepository.mapToIncident);
   }
 
   async update(incidentId: string, updates: Partial<Incident>): Promise<Incident | null> {
@@ -139,7 +139,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .returningAll()
       .execute();
 
-    return this.mapToLocationOfInterest(created);
+    return PgLocationOfInterestRepository.mapToLocationOfInterest(created);
   }
 
   async getById(loiId: string): Promise<LocationOfInterest | null> {
@@ -172,7 +172,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return lois.map(this.mapToLocationOfInterest);
+    return lois.map(PgLocationOfInterestRepository.mapToLocationOfInterest);
   }
 
   async update(
@@ -241,7 +241,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .returningAll()
       .execute();
 
-    return this.mapToReverseGeofenceIndex(created);
+    return PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex(created);
   }
 
   async getByUserId(userId: string): Promise<ReverseGeofenceIndex[]> {

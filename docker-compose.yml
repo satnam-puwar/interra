@@ -278,12 +278,6 @@ services:
       dockerfile: services/proximity-alerts/Dockerfile.af2
     profiles: ['proximity-alerts']
     environment:
-      # Azure Functions host binds to 0.0.0.0:80 in this image
-      # Use Azurite for local storage (required by Functions + Event Hub checkpoints)
-      - AzureWebJobsStorage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://horizon-platform-dev-azurite:10000/devstoreaccount1;QueueEndpoint=http://horizon-platform-dev-azurite:10001/devstoreaccount1
-      - FUNCTIONS_WORKER_RUNTIME=node
-      - NODE_ENV=development
-      - LOG_LEVEL=info
       - EH_CONN=${EH_CONN}
       - EH_LOCATIONS=${EH_LOCATIONS:-locations-eh}
       - EH_CONSUMER_GROUP=${EH_CONSUMER_GROUP:-$$Default}
