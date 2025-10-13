@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocationProcessorService } from './location-processor.service.js';
+import { LocationProcessorService } from './location-processor.service.ts';
 
 vi.mock('@azure/event-hubs', () => ({
   EventHubConsumerClient: class {

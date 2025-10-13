@@ -1,6 +1,6 @@
 import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
 import { Pool } from 'pg';
-import type { ProximityDatabase } from './infrastructure/database/database.js';
+import type { ProximityDatabase } from './infrastructure/database/database.ts';
 import { 
   DatabaseService, 
   RedisService, 
@@ -16,7 +16,7 @@ import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
   PgReverseGeofenceIndexRepository
-} from './adapters/database/index.js';
+} from './adapters/database/index.ts';
 
 export interface ProximityAlertsDIContainer {
   // Database

@@ -6,10 +6,11 @@ AF1 is intentionally skipped per project scope.
 
 ## Structure
 
-- `af2-location-processor/`
+- `azure-functions/af2-location-processor/`
   - Azure Functions app (Node.js) with Event Hub trigger
   - `functions/locationProcessor/` — AF2 handler (`index.js`) and binding (`function.json`)
   - `host.json`, `package.json`
+  - co-located tests, e.g. `functions/locationProcessor/index.spec.ts`
 - `app/` — infrastructure services (Redis, Cosmos, DB, Event Hub), proximity services
 - `domain/` — validation and domain rules (geospatial/jobs removed; PostGIS used instead)
 - `infrastructure/database/` — Flyway migrations and seed SQL
@@ -39,7 +40,7 @@ The AF2 image is built from the monorepo using pnpm:
 
 1. Install workspace dependencies via pnpm at repo root
 2. Transpile only required TS modules from `services/proximity-alerts` into CommonJS using `tsconfig.af2.json` → `af2-dist`
-3. Copy the Azure Function app (`af2-location-processor/`) to `/home/site/wwwroot`
+3. Copy the Azure Function app (`azure-functions/af2-location-processor/`) to `/home/site/wwwroot`
 4. Copy the compiled CommonJS outputs to `/home/site/wwwroot/_compiled`
 5. Start the Azure Functions host
 
@@ -94,7 +95,7 @@ docker push $IMAGE
 
 ## Handler Details
 
-- `af2-location-processor/functions/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
+- `azure-functions/af2-location-processor/functions/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
 - `index.js` uses pino for structured logging and can import compiled modules from `/_compiled`
   - Example: `require('../../_compiled/domain/events/validators.js')`
 

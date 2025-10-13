@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IncidentPerimeterService, ReverseGeofenceService, RGIIndexService, IncidentRGIReindexService } from './proximity.service.js';
+import { IncidentPerimeterService, ReverseGeofenceService, RGIIndexService, IncidentRGIReindexService } from './proximity.service.ts';
 
 function makeDb() {
   return {

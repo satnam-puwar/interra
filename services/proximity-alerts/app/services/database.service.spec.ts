@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DatabaseService } from './database.service.js';
+import { DatabaseService } from './database.service.ts';
 
 vi.mock('pg', () => ({
   Pool: vi.fn().mockImplementation(() => ({

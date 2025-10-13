@@ -3,7 +3,7 @@ import {
   validateIncidentEvent,
   validateLocationEvent,
   validateLoiUpdateEvent,
-} from './validators.js';
+} from './validators.ts';
 
 describe('Event Validators', () => {
   describe('validateIncidentEvent', () => {

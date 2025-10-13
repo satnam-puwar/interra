@@ -25,8 +25,8 @@ RUN pnpm tsc -p tsconfig.af2.json
 # Functions host expects files in /home/site/wwwroot
 WORKDIR /home/site/wwwroot
 
-# Copy only the AF2 function app into Functions root
-COPY ./services/proximity-alerts/af2-location-processor/ .
+# Copy only the AF2 function app into Functions root (new path)
+COPY ./services/proximity-alerts/azure-functions/af2-location-processor/ .
 
 # Copy the compiled CommonJS modules into a _compiled directory next to the function
 COPY /workspace/services/proximity-alerts/af2-dist ./_compiled

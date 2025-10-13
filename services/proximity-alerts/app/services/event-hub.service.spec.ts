@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventHubService } from './event-hub.service.js';
+import { EventHubService } from './event-hub.service.ts';
 
 vi.mock('@azure/event-hubs', () => {
   const defaultCreateBatch = vi.fn(async () => ({
