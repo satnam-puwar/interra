@@ -42,7 +42,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/send-code',
     {
       schema: {
-        name: 'Send 2FA Activation Code',
+        summary: 'Send 2FA Activation Code',
         description: 'Send 2FA activation code to user email ID',
         tags: ['user-2fa'],
         security: [{ bearerAuth: [] }],
@@ -84,7 +84,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/activate',
     {
       schema: {
-        name: 'Activate 2FA',
+        summary: 'Activate 2FA',
         description: 'Activate 2FA for a user',
         tags: ['user-2fa'],
         security: [{ bearerAuth: [] }],
@@ -124,7 +124,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/deactivate',
     {
       schema: {
-        name: 'Deactivate 2FA',
+        summary: 'Deactivate 2FA',
         description: 'Deactivate 2FA for a user',
         tags: ['user-2fa'],
         security: [{ bearerAuth: [] }],

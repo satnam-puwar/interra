@@ -27,6 +27,8 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:userId/mfa',
     {
       schema: {
+        summary: 'Create user MFA',
+        description: 'Add an MFA method (phone, email, or OTP) for the specified user.',
         tags: ['user-mfa'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({ userId: Type.String({ format: 'uuid' }) }),
@@ -72,6 +74,8 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:userId/mfa',
     {
       schema: {
+        summary: 'List user MFAs',
+        description: 'Get all MFA methods configured for the specified user.',
         tags: ['user-mfa'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({ userId: Type.String({ format: 'uuid' }) }),

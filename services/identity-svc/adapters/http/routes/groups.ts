@@ -119,6 +119,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Delete group',
+        description: 'Delete a group by its ID.',
         tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
@@ -162,6 +164,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'List groups',
+        description: 'List all groups within the current tenant.',
         tags: ['Group'],
         security: [{ bearerAuth: [] }],
         response: {
@@ -198,6 +202,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Get group by ID',
+        description: 'Retrieve details of a group by its ID.',
         tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({
@@ -254,6 +260,8 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Update group',
+        description: 'Update group properties such as name, description, and roles.',
         tags: ['Group'],
         security: [{ bearerAuth: [] }],
         params: Type.Object({

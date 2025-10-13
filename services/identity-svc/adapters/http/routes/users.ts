@@ -420,7 +420,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'Create user',
+        description: 'Create a new user within the current tenant.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         body: createUserSchema,
         response: {
           201: userSchema,
@@ -453,7 +456,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'List users',
+        description: 'List users for the current tenant with pagination, sorting, and filters.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         querystring: userListQuerySchema,
         response: {
           200: userListResponseSchema,
@@ -517,7 +523,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Get user by ID',
+        description: 'Retrieve a single user by ID.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -547,7 +556,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Update user',
+        description: 'Update user details, roles, and groups.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -582,7 +594,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/deactivate',
     {
       schema: {
+        summary: 'Deactivate user',
+        description: 'Set user status to inactive.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -613,7 +628,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/activate',
     {
       schema: {
+        summary: 'Activate user',
+        description: 'Set user status to active.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -644,7 +662,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Delete user',
+        description: 'Delete a user by ID.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -677,6 +698,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Create user invitations',
         description:
           'Create an invitation link that can be shared with users to join the tenant. The invitation link can be configured with specific roles and groups, and it expires after a set duration.',
+        security: [{ bearerAuth: [] }],
         body: createInvitationSchema,
         response: {
           201: invitationResponseSchema,
@@ -726,6 +748,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Create guest user invitations',
         description:
           'Create invitation links for multiple guest users by providing their email addresses. Each invitation link allows the recipient to register as a guest user within the tenant.',
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         body: createGuestInvitationSchema,
         response: {
@@ -775,6 +798,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Get the list of guest user invitations for the tenant',
         description:
           "Retrieve a paginated list of guest user invitations associated with the authenticated user's tenant. Supports filtering, sorting, and searching.",
+        security: [{ bearerAuth: [] }],
         querystring: guestInvitationApiQuerySchema,
         response: {
           200: guestInvitationApiResponseSchema,
@@ -855,6 +879,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Get the list of user invitations for the tenant(Intterra users)',
         description:
           'Retrieve a list of user invitations accross all the tenants. The response includes details about each invitation, such as its purpose, target audience, expiration date, and associated roles and groups.',
+        security: [{ bearerAuth: [] }],
         querystring: userInvitationApiQuerySchema,
         response: {
           200: userInvitationApiResponseSchema,
@@ -981,7 +1006,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/me/change-password',
     {
       schema: {
+        summary: 'Change my password',
+        description: 'Change password for the authenticated user.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         body: changePasswordBodySchema,
         response: {
           200: Type.Object({
@@ -1048,6 +1076,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Revoke user invitations by their IDs',
         description:
           'Revoke one or more user invitations using their unique IDs. Revoked invitations can no longer be used to join.',
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         body: Type.Object({
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
@@ -1106,6 +1135,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Delete user invitations by their IDs',
         description:
           'Permanently delete one or more user invitations using their unique IDs. This action is irreversible.',
+        security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
         body: Type.Object({
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {

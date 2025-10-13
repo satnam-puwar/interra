@@ -85,8 +85,10 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
     '/settings/notifications',
     {
       schema: {
+        summary: 'Get notification settings',
         description: 'Get notification settings for authenticated user',
         tags: ['Notifications'],
+        security: [{ bearerAuth: [] }],
         response: { 200: Type.Array(notificationSettingSchema) },
       },
     },
@@ -110,8 +112,10 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
     '/settings/notifications',
     {
       schema: {
+        summary: 'Update notification setting',
         description: 'Update a notification setting (enable/disable)',
         tags: ['Notifications'],
+        security: [{ bearerAuth: [] }],
         body: updateNotificationSettingBodySchema,
         response: {
           200: Type.Object({
@@ -154,8 +158,10 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
     '/settings/notifications/push/register',
     {
       schema: {
+        summary: 'Register push device',
         description: 'Register a device for push notifications',
         tags: ['Notifications'],
+        security: [{ bearerAuth: [] }],
         body: registerPushDeviceBodySchema,
         response: {
           201: Type.Object({
@@ -200,8 +206,10 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
     '/settings/notifications/push/:deviceId',
     {
       schema: {
+        summary: 'Unregister push device',
         description: 'Unregister a device from push notifications',
         tags: ['Notifications'],
+        security: [{ bearerAuth: [] }],
         params: unregisterPushDeviceParamsSchema,
         response: { 200: Type.Object({ success: Type.Boolean() }) },
       },
@@ -227,8 +235,10 @@ const notificationSettingsRoutes: FastifyPluginCallback = (
     '/settings/notifications/push/:deviceId',
     {
       schema: {
+        summary: 'Set push device status',
         description: 'Enable or disable a push notification device',
         tags: ['Notifications'],
+        security: [{ bearerAuth: [] }],
         params: updatePushDeviceParamsSchema,
         body: updatePushDeviceBodySchema,
         response: {

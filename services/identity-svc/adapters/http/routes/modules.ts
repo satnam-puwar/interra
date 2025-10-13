@@ -19,6 +19,10 @@ const moduleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'List modules',
+        description: 'List all available modules.',
+        tags: ['Modules'],
+        security: [{ bearerAuth: [] }],
         response: {
           200: Type.Array(moduleSchema),
           400: errorResponseSchemas[400],
