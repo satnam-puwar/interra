@@ -142,6 +142,14 @@ function buildFastifyWithUserService(
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
   });
+  // Provide a minimal principal so tenantResolutionMiddleware can resolve tenant without auth plugins
+  fastify.decorateRequest('principal', {
+    getter: () => ({
+      authenticated: true,
+      userId: userPayload.userId,
+      tenantId: userPayload.tenantId,
+    }),
+  } as any);
   fastify.register(staffRoutes);
   return fastify;
 }
