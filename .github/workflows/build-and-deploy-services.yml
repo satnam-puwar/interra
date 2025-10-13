@@ -34,7 +34,7 @@ on:
       - "v*"
     paths:
       - ".github/workflows/build-and-deploy-services.yml"
-      - ".github/actions/build-and-push-service/**"
+      - ".github/actions/build-and-push-service/action.yml"
       - "services/**"
       - "lib/**"
   pull_request:
@@ -43,7 +43,7 @@ on:
       - main
     paths:
       - ".github/workflows/build-and-deploy-services.yml"
-      - ".github/actions/build-and-push-service/**"
+      - ".github/actions/build-and-push-service/action.yml"
       - "services/**"
       - "lib/**"
 
@@ -334,6 +334,7 @@ jobs:
           acr-full-path: ${{ vars.ACR_COMMERCIAL_FULL_PATH }}
           node-env-value: ${{ vars[matrix.service.node_env_var] }}
           cloud-type: commercial
+          git-sha: ${{ needs.detect-changes.outputs.git_sha }}
 
   build-public-services:
     name: Build & Push Public Services
@@ -362,6 +363,7 @@ jobs:
           acr-full-path: ${{ vars.ACR_PUBLIC_FULL_PATH }}
           node-env-value: ${{ vars[matrix.service.node_env_var] }}
           cloud-type: public
+          git-sha: ${{ needs.detect-changes.outputs.git_sha }}
 
   collect-commercial-images:
     name: Collect Commercial Images
