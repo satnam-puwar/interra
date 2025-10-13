@@ -17,8 +17,10 @@ export class EntraRepository {
     id?: string;
     firstname?: string;
     lastname?: string;
+    middlename?: string;
   }> {
     try {
+      console.log('Checking user in Entra:', email);
       const url = `${this.config.baseUrl}/api/user?email=${encodeURIComponent(email)}`;
 
       const response = await fetch(url, {
@@ -46,6 +48,7 @@ export class EntraRepository {
         email: data.user.email,
         firstname: data.user.firstName,
         lastname: data.user.lastName,
+        middlename: data.user.middleName ?? '',
         id: data.user.id,
       };
     } catch (err: unknown) {

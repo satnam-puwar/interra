@@ -188,7 +188,14 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleService = new RoleService(roleRepo, permissionService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
-  const staffService = new StaffService(userRepo, roleRepo, staffRepo, tenantService);
+  const staffService = new StaffService(
+    userRepo,
+    roleRepo,
+    staffRepo,
+    tenantService,
+    entraUserService,
+    authorizationService,
+  );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);

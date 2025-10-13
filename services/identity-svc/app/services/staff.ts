@@ -3,6 +3,7 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { CreateStaffPayload, IStaffRepository } from '@domain/interfaces/staff-repo';
 import type { ITenantService } from '@domain/interfaces/tenant-service';
+import type { IEntraService } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   NotFoundError,
@@ -13,6 +14,8 @@ import type { Role } from '@domain/entities';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import { UnauthorizedError } from '@intterra/errors';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class StaffService {
   private readonly config: ExternalauthConfig;
@@ -22,15 +25,48 @@ export class StaffService {
     private readonly roleRepo: IRoleRepository,
     private readonly staffRepo: IStaffRepository,
     private readonly tenantService: ITenantService,
+    private readonly entraUserService: IEntraService,
+    private readonly authz: IAuthorizationService,
   ) {
     this.config = getExternalauthConfig();
   }
 
-  async createStaff(payload: CreateStaffPayload): Promise<User> {
+  async createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User> {
+    await this.authz.enforceOrThrow(principal, 'create-staff:create', {
+      kind: 'create-staff',
+      tenant: principal.tenantId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}`,
+    });
     // Check if user already exists by email
     const existingUser = await this.userRepo.getByEmail(payload.email);
     if (existingUser) {
       throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
+    }
+
+    // #region Check Email exist in Entra
+    const entraLookup = await this.entraUserService.checkUserExists(payload.email);
+    if (
+      entraLookup.exists === false ||
+      entraLookup.id === null ||
+      entraLookup.id === undefined ||
+      entraLookup.id.trim() === ''
+    ) {
+      throw new NotFoundError(
+        `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
+      );
+    }
+    console.log('Entra lookup result:', entraLookup);
+
+    const authId = entraLookup.id;
+    // Ensure names are present in Entra profile (no fallback to payload names)
+    const missingName =
+      entraLookup.firstname == null ||
+      entraLookup.firstname.trim() === '' ||
+      entraLookup.lastname == null ||
+      entraLookup.lastname.trim() === '';
+    if (missingName) {
+      throw new NotFoundError('User missing first or last name in Microsoft Entra ID');
     }
 
     // Fetch roles if roleIds are provided
@@ -53,24 +89,47 @@ export class StaffService {
         throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
       }
     }
-    if (!payload.firstName || !payload.lastName) {
-      throw new Error('First name and last name are required');
+
+    // Re-validate and narrow values without non-null assertions
+    const { firstname, lastname, middlename } = entraLookup;
+    if (
+      firstname == null ||
+      firstname.trim() === '' ||
+      lastname == null ||
+      lastname.trim() === ''
+    ) {
+      throw new NotFoundError('User missing first or last name in Microsoft Entra ID');
     }
 
+    // Normalize optional middle name: empty string -> null
+    const normalizedMiddleName =
+      typeof middlename === 'string' && middlename.trim() === '' ? null : (middlename ?? null);
+
+    const insertObject = {
+      authId: new UUID(authId),
+      tenantId: payload.tenantId,
+      firstName: firstname,
+      middleName: normalizedMiddleName,
+      lastName: lastname,
+      email: payload.email,
+      username: payload.email,
+      isActive: true,
+    };
+    console.log('Creating user with data:', insertObject);
     const user = User.create(
       {
-        authId: new UUID(payload.authId),
+        authId: new UUID(authId),
         tenantId: payload.tenantId,
-        firstName: payload.firstName,
-        middleName: payload.middleName ?? null,
-        lastName: payload.lastName,
+        firstName: firstname,
+        middleName: normalizedMiddleName,
+        lastName: lastname,
         email: payload.email,
-        username: payload.email.split('@')[0], // Derive username from email prefix
-        isActive: payload.isActive,
+        username: payload.email,
+        isActive: true,
       },
       roles,
-      new UUID(payload.createdBy),
-      new UUID(payload.updatedBy),
+      payload.createdBy,
+      payload.updatedBy,
     );
     const savedUser = await this.userRepo.save(user);
 
@@ -117,8 +176,8 @@ export class StaffService {
           userId: savedUser.id,
           tenantId,
           isActive: true,
-          createdBy: new UUID(payload.createdBy),
-          updatedBy: new UUID(payload.updatedBy),
+          createdBy: payload.createdBy,
+          updatedBy: payload.updatedBy,
         }),
       ),
     );
@@ -142,10 +201,10 @@ export class StaffService {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          userIds: [payload.authId],
+          userIds: [authId],
           requestData: {
-            firstName: payload.firstName,
-            lastName: payload.lastName,
+            firstName: entraLookup.firstname,
+            lastName: entraLookup.lastname,
           },
         }),
       });

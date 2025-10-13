@@ -6,6 +6,8 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IStaffRepository, CreateStaffPayload } from '@domain/interfaces/staff-repo';
 import type { ITenantService } from '@domain/interfaces/tenant-service';
+import type { IEntraService } from '@domain/interfaces';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   NotFoundError,
@@ -82,6 +84,9 @@ describe('StaffService', () => {
   let staffRepo: MockedObject<IStaffRepository>;
   let tenantService: MockedObject<ITenantService>;
   let service: StaffService;
+  let entraUserService: MockedObject<IEntraService>;
+  let authz: MockedObject<IAuthorizationService>;
+  let principal: Principal;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -102,20 +107,42 @@ describe('StaffService', () => {
     roleRepo = mockRoleRepo();
     staffRepo = mockStaffRepo();
     tenantService = mockTenantService();
+    // Mock Entra service with a successful lookup by default
+    entraUserService = {
+      checkUserExists: vi.fn().mockResolvedValue({
+        exists: true,
+        id: new UUID().attributes.value,
+        firstname: 'John',
+        middlename: null,
+        lastname: 'Doe',
+      }),
+    } as unknown as MockedObject<IEntraService>;
+    // Mock authz and principal
+    authz = {
+      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+    } as unknown as MockedObject<IAuthorizationService>;
+    principal = {
+      authenticated: true,
+      userId: new UUID(),
+      tenantId: new UUID(),
+    } as Principal;
     // Default config mock already set via vi.mock above
-    service = new StaffService(userRepo, roleRepo, staffRepo, tenantService);
+    service = new StaffService(
+      userRepo,
+      roleRepo,
+      staffRepo,
+      tenantService,
+      entraUserService,
+      authz,
+    );
   });
 
   describe('createStaff', () => {
     const basePayload: CreateStaffPayload = {
-      firstName: 'John',
-      lastName: 'Doe',
       email: 'john@example.com',
-      password: 'Password123',
       tenantId: new UUID(),
-      createdBy: new UUID().attributes.value,
-      updatedBy: new UUID().attributes.value,
-      isActive: true,
+      createdBy: new UUID(),
+      updatedBy: new UUID(),
       roleIds: [],
       tenantIds: [],
     };
@@ -126,20 +153,20 @@ describe('StaffService', () => {
         {
           authId: new UUID(),
           tenantId: basePayload.tenantId,
-          firstName: basePayload.firstName,
+          firstName: 'John',
           middleName: null,
-          lastName: basePayload.lastName,
+          lastName: 'Doe',
           email: basePayload.email,
           username: basePayload.email,
           isActive: true,
         },
         [],
-        new UUID(basePayload.createdBy),
-        new UUID(basePayload.updatedBy),
+        basePayload.createdBy,
+        basePayload.updatedBy,
       );
       userRepo.save.mockResolvedValue(mockUser);
 
-      const result = await service.createStaff(basePayload);
+      const result = await service.createStaff(basePayload, principal);
 
       expect(result).toBe(mockUser);
       expect(userRepo.getByEmail).toHaveBeenCalledWith(basePayload.email);
@@ -151,7 +178,7 @@ describe('StaffService', () => {
       const existingUser = {} as User;
       userRepo.getByEmail.mockResolvedValue(existingUser);
 
-      await expect(service.createStaff(basePayload)).rejects.toThrow(
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(
         UniqueConstraintViolationError,
       );
     });
@@ -173,20 +200,20 @@ describe('StaffService', () => {
         {
           authId: new UUID(),
           tenantId: basePayload.tenantId,
-          firstName: basePayload.firstName,
+          firstName: 'John',
           middleName: null,
-          lastName: basePayload.lastName,
+          lastName: 'Doe',
           email: basePayload.email,
           username: basePayload.email,
           isActive: true,
         },
         [mockRole],
-        new UUID(basePayload.createdBy),
-        new UUID(basePayload.updatedBy),
+        basePayload.createdBy,
+        basePayload.updatedBy,
       );
       userRepo.save.mockResolvedValue(mockUser);
 
-      await service.createStaff(payloadWithRole);
+      await service.createStaff(payloadWithRole, principal);
 
       expect(roleRepo.getById).toHaveBeenCalledWith(roleId);
       expect(userRepo.save).toHaveBeenCalled();
@@ -199,7 +226,7 @@ describe('StaffService', () => {
 
       const payloadWithRole: CreateStaffPayload = { ...basePayload, roleIds: [new UUID()] };
 
-      await expect(service.createStaff(payloadWithRole)).rejects.toThrow(NotFoundError);
+      await expect(service.createStaff(payloadWithRole, principal)).rejects.toThrow(NotFoundError);
     });
 
     it('saves staff tenant assignments when tenantIds provided (deduplicated)', async () => {
@@ -216,20 +243,20 @@ describe('StaffService', () => {
         {
           authId: new UUID(),
           tenantId: basePayload.tenantId,
-          firstName: basePayload.firstName,
+          firstName: 'John',
           middleName: null,
-          lastName: basePayload.lastName,
+          lastName: 'Doe',
           email: basePayload.email,
           username: basePayload.email,
           isActive: true,
         },
         [],
-        new UUID(basePayload.createdBy),
-        new UUID(basePayload.updatedBy),
+        basePayload.createdBy,
+        basePayload.updatedBy,
       );
       userRepo.save.mockResolvedValue(savedUser);
 
-      await service.createStaff(payload);
+      await service.createStaff(payload, principal);
 
       // Should be called for unique tenants only
       expect(staffRepo.saveStaffTenant).toHaveBeenCalledTimes(2);
@@ -277,21 +304,21 @@ describe('StaffService', () => {
         {
           authId: new UUID(),
           tenantId: basePayload.tenantId,
-          firstName: basePayload.firstName,
+          firstName: 'John',
           middleName: null,
-          lastName: basePayload.lastName,
+          lastName: 'Doe',
           email: basePayload.email,
           username: basePayload.email,
           isActive: true,
         },
         [],
-        new UUID(basePayload.createdBy),
-        new UUID(basePayload.updatedBy),
+        basePayload.createdBy,
+        basePayload.updatedBy,
       );
       userRepo.save.mockResolvedValue(savedUser);
 
       const payload: CreateStaffPayload = { ...basePayload, tenantIds: 'ALL' };
-      await service.createStaff(payload);
+      await service.createStaff(payload, principal);
 
       expect(tenantService.searchTenantsWithModules).toHaveBeenCalled();
       expect(staffRepo.saveStaffTenant).toHaveBeenCalledTimes(2);
@@ -314,8 +341,15 @@ describe('StaffService', () => {
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
       // Re-create service so constructor reads the overridden config
-      service = new StaffService(userRepo, roleRepo, staffRepo, tenantService);
-      await expect(service.createStaff(basePayload)).rejects.toThrow(UnauthorizedError);
+      service = new StaffService(
+        userRepo,
+        roleRepo,
+        staffRepo,
+        tenantService,
+        entraUserService,
+        authz,
+      );
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(UnauthorizedError);
     });
 
     it('throws ConfigurationError if magicLoginTemplateId is missing', async () => {
@@ -329,8 +363,15 @@ describe('StaffService', () => {
         magicLoginTemplateId: '', // invalid
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
-      service = new StaffService(userRepo, roleRepo, staffRepo, tenantService);
-      await expect(service.createStaff(basePayload)).rejects.toThrow(ConfigurationError);
+      service = new StaffService(
+        userRepo,
+        roleRepo,
+        staffRepo,
+        tenantService,
+        entraUserService,
+        authz,
+      );
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(ConfigurationError);
       // Ensure fetch was not called
       expect(globalThis.fetch).not.toHaveBeenCalled();
     });

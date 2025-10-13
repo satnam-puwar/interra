@@ -4,6 +4,7 @@ export interface EntraCheckUserResponse {
   exists: boolean;
   email?: string;
   id?: string;
+  middlename?: string;
 }
 
 export interface IEntraRepository {

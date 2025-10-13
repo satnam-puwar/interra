@@ -72,6 +72,9 @@ describe('EntraRepository (Success Cases Only)', () => {
       exists: true,
       id: 'user-123',
       email: 'found@example.com',
+      firstname: undefined,
+      lastname: undefined,
+      middlename: '',
     });
   });
 });

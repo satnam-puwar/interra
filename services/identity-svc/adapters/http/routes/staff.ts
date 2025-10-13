@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import {
@@ -6,10 +6,13 @@ import {
   errorResponseSchemas,
   createEntitySchema,
   tenantResolutionMiddleware,
+  tenantHeaderSchema,
+  describeResource,
 } from '@intterra/http';
-import type { User } from '@domain/entities';
-import { NotFoundError } from '@intterra/errors';
+import { transformStaffToDTO } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal, Resource } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 //=== SCHEMAS ===
 export const createStaffSchema = Type.Object({
@@ -70,72 +73,12 @@ const baseStaffTenantSchema = createEntitySchema(staffTenantAttributes);
 export const staffTenantSchema = Type.Object({
   ...baseStaffTenantSchema.properties,
 });
-// Small helper to trim strings and return undefined if empty
-
-function reconstructStaff(user: User): {
-  id: string;
-  createdAt: string;
-  updatedAt: string;
-  createdBy: string;
-  updatedBy: string;
-  attributes: {
-    authId: string;
-    firstName: string;
-    middleName: string | null;
-    lastName: string;
-    email: string;
-    username: string;
-    phoneNumber?: string;
-    isActive: boolean;
-    tenantId: string;
-  };
-  roles: Array<{ id: string; name: string; description: string | null }>;
-  tenants: Array<{ id: string; name: string; email: string | null }>;
-} {
-  const attributes = {
-    authId: user.attributes.authId.attributes.value,
-    firstName: user.attributes.firstName,
-    middleName: user.attributes.middleName ?? null,
-    lastName: user.attributes.lastName,
-    email: user.attributes.email,
-    username: user.attributes.username,
-    ...(user.attributes.phoneNumber !== undefined && {
-      phoneNumber: user.attributes.phoneNumber,
-    }),
-    isActive: user.attributes.isActive ?? false,
-    tenantId: user.attributes.tenantId.attributes.value,
-  } as {
-    authId: string;
-    firstName: string;
-    middleName: string | null;
-    lastName: string;
-    email: string;
-    username: string;
-    phoneNumber?: string;
-    isActive: boolean;
-    tenantId: string;
-  };
-
-  return {
-    id: user.id.attributes.value,
-    createdAt: user.createdAt.toISOString(),
-    updatedAt: user.updatedAt.toISOString(),
-    createdBy: user.createdBy.attributes.value,
-    updatedBy: user.updatedBy.attributes.value,
-    attributes,
-    roles: user.roles.map(role => ({
-      id: role.id.attributes.value,
-      name: role.attributes.name,
-      description: role.attributes.description ?? null,
-    })),
-    // Tenants are not loaded here; return empty list for now.
-    tenants: [] as Array<{ id: string; name: string; email: string | null }>,
-  };
-}
+// Small helper removed; using centralized DTO transformer instead
 
 //*****************************Routes start from here************ */
 const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { entraUserService, staffService } = fastify.diContainer;
+  // const { entraUserService, staffService } = fastify.diContainer;
+  const { staffService } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -146,6 +89,9 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        description: 'Add a new staff user',
+        tags: ['add-staff-user'],
+        headers: tenantHeaderSchema,
         body: createStaffSchema,
         response: {
           201: userSchema,
@@ -154,56 +100,42 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           409: errorResponseSchemas[409],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'login-policy:update',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'create-staff:create', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
       const payload = req.body;
-      const { resolvedTenantId } = req;
+
       const userPayload = getAuthenticatedUser(req);
-      // #region Check Email exist in Entra
-      const entraLookup = await entraUserService.checkUserExists(payload.email);
-      if (
-        entraLookup.exists === false ||
-        entraLookup.id === null ||
-        entraLookup.id === undefined ||
-        entraLookup.id.trim() === ''
-      ) {
-        throw new NotFoundError(
-          `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
-        );
-      }
-
-      // Ensure required password is present for downstream service; generate a strong temp one if missing
-      const { roleIds, tenantIds } = payload;
-      const authId = entraLookup.id;
-      // Ensure names are present in Entra profile (no fallback to payload names)
-      const missingName =
-        entraLookup.firstname == null ||
-        entraLookup.firstname.trim() === '' ||
-        entraLookup.lastname == null ||
-        entraLookup.lastname.trim() === '';
-      if (missingName) {
-        throw new NotFoundError('User missing first or last name in Microsoft Entra ID');
-      }
-      const firstName = entraLookup.firstname!;
-      const lastName = entraLookup.lastname!;
-      const user = await staffService.createStaff({
-        firstName,
-        lastName,
-        email: payload.email,
-        authId,
-        tenantId: resolvedTenantId,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
-        isActive: true,
-        ...(Array.isArray(roleIds) ? { roleIds: roleIds.map(id => new UUID(id)) } : {}),
-        ...(tenantIds === 'ALL'
-          ? { tenantIds: 'ALL' as const }
-          : Array.isArray(tenantIds)
-            ? { tenantIds: tenantIds.map(id => new UUID(id)) }
+      const { principal, resolvedTenantId } = req;
+      const user = await staffService.createStaff(
+        {
+          tenantId: resolvedTenantId,
+          email: payload.email,
+          createdBy: new UUID(userPayload.userId.attributes.value),
+          updatedBy: new UUID(userPayload.userId.attributes.value),
+          ...(payload.roleIds !== undefined
+            ? { roleIds: payload.roleIds.map(id => new UUID(id)) }
             : {}),
-      });
+          ...(payload.tenantIds === 'ALL'
+            ? { tenantIds: 'ALL' as const }
+            : payload.tenantIds !== undefined
+              ? { tenantIds: payload.tenantIds.map(id => new UUID(id)) }
+              : {}),
+        },
+        principal as Principal,
+      );
 
-      return reply.status(201).send(reconstructStaff(user));
+      return reply.status(201).send(transformStaffToDTO(user));
     },
   );
 };

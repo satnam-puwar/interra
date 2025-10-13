@@ -19,6 +19,7 @@ import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import type { AppTokenPayload } from '@intterra/http';
 import type { IdentityServiceDIContainer } from 'di';
+import { NotFoundError } from '@intterra/errors';
 
 const jwtSecret = 'test-secret';
 const value = new UUID();
@@ -53,6 +54,7 @@ function generateAuthToken(userId: string): string {
 
 function buildFastifyWithUserService(
   userService: MockedObject<IUserService>,
+  staffService: MockedObject<IStaffService>,
   entraUserService: { checkUserExists: ReturnType<typeof vi.fn> },
   userPayload: AppTokenPayload,
 ): FastifyInstance {
@@ -107,9 +109,7 @@ function buildFastifyWithUserService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
-  const mockStaffService: MockedObject<IStaffService> = {
-    createStaff: vi.fn(),
-  };
+  // Use the provided staffService mock so tests can control behavior
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
     getMfaByUserId: vi.fn(),
@@ -124,7 +124,7 @@ function buildFastifyWithUserService(
     entraAuthRepo: mockEntraAuthRepo,
     roleService: mockRoleService,
     moduleService: moduleService,
-    staffService: mockStaffService,
+    staffService,
     userMfaService: mockUserMfaService,
     user2FaService: {} as any,
     authorizationService: {} as any,
@@ -176,32 +176,32 @@ describe('staff routes', () => {
     };
     staffService = {
       createStaff: vi.fn(),
-    };
+    } as unknown as MockedObject<IStaffService>;
     context.userPayload = createMockUserPayload();
-    fastify = buildFastifyWithUserService(userService, entraUserService, context.userPayload);
+    fastify = buildFastifyWithUserService(
+      userService,
+      staffService,
+      entraUserService,
+      context.userPayload,
+    );
 
     await fastify.ready();
   });
 
   describe('POST /', () => {
-    it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({
+    it<CustomTestContext>('returns 404 when staffService reports Entra email missing', async ({
       userPayload,
     }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
-
-      // Mock entraUserService to return no match
-      entraUserService.checkUserExists.mockResolvedValue({ exists: false, id: null });
+      // Mock service to throw NotFoundError as it would when Entra check fails
+      staffService.createStaff.mockRejectedValue(
+        new NotFoundError(
+          'User with email jane.smith@example.com not found in Microsoft Entra ID or missing external ID',
+        ),
+      );
 
       const payload = {
-        firstName: 'Jane',
-        lastName: 'Smith',
         email: 'jane.smith@example.com',
-        username: 'janesmith',
-        phoneNumber: '+1987654321',
-        password: 'password123',
-        tenantId: new UUID().attributes.value,
-        roleIds: [new UUID().attributes.value],
-        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -216,34 +216,29 @@ describe('staff routes', () => {
         message: expect.stringContaining('not found in Microsoft Entra ID'),
       });
 
-      // Ensure staffService.createStaff is never called
-      expect(staffService.createStaff).not.toHaveBeenCalled();
+      // Ensure staffService.createStaff was called
+      expect(staffService.createStaff).toHaveBeenCalledTimes(1);
     });
-    it<CustomTestContext>('returns 404 if email not found in Entra', async ({ userPayload }) => {
-      userService.getUserByEmail.mockResolvedValue(null);
-      entraUserService.checkUserExists.mockResolvedValue({ exists: false });
-
+    it<CustomTestContext>('returns 404 if staffService rejects for missing Entra email', async ({
+      userPayload,
+    }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
-      const payload = {
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'notfound@example.com',
-        username: 'johndoe',
-        phoneNumber: '+1234567890',
-        password: 'password123',
-        tenantId: new UUID().attributes.value,
-      };
+
+      staffService.createStaff.mockRejectedValue(
+        new NotFoundError('User with email notfound@example.com not found in Microsoft Entra ID'),
+      );
 
       const res = await fastify.inject({
         method: 'POST',
         url: '/',
-        payload,
+        payload: { email: 'notfound@example.com' },
         headers: { authorization: `Bearer ${token}` },
       });
 
       expect(res.statusCode).toBe(404);
       const error = JSON.parse(res.body);
       expect(error.message).toMatch(/not found in Microsoft Entra ID/i);
+      expect(staffService.createStaff).toHaveBeenCalledTimes(1);
     });
   });
 });
