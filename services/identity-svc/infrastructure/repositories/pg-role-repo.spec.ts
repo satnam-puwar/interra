@@ -74,20 +74,6 @@ describe('PgRoleRepo', async () => {
       })
       .onConflict(oc => oc.doNothing())
       .execute();
-
-    // Skip the legacy insert below
-    if (false) {
-      await db
-        .insertInto('identity.tenant_modules')
-        .values({
-          tenantId: tenantId.attributes.value,
-          moduleId: moduleId.attributes.value,
-          isActive: true,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .execute();
-    }
   });
 
   describe('getById', () => {
