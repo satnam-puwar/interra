@@ -1,2 +1,2 @@
-export * from './events.ts';
-export * from './jobs.ts';
+export type * from './events.ts';
+export type * from './jobs.ts';

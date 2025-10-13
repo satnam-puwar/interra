@@ -9,14 +9,14 @@ export interface ValidationResult<T> {
 export function validateIncidentEvent(data: unknown): ValidationResult<IncidentEvent> {
   const errors: string[] = [];
 
-  if (!data || typeof data !== 'object') {
+  if (data == null || typeof data !== 'object') {
     return { isValid: false, errors: ['Invalid data format'] };
   }
 
-  const event = data as any;
+  const event = data as Partial<Record<string, unknown>>;
 
   // Required fields validation
-  if (!event.tenantId || typeof event.tenantId !== 'string') {
+  if (event.tenantId == null || typeof event.tenantId !== 'string') {
     errors.push('tenantId is required and must be a string');
   }
 
@@ -32,7 +32,7 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
     errors.push('radiusMeters must be a positive number');
   }
 
-  if (!event.name || typeof event.name !== 'string') {
+  if (event.name == null || typeof event.name !== 'string') {
     errors.push('name is required and must be a string');
   }
 
@@ -46,7 +46,10 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
   }
 
   // Validate status against allowed values
-  if (event.status !== undefined && !['active', 'inactive', 'resolved'].includes(event.status)) {
+  if (
+    event.status !== undefined &&
+    (typeof event.status !== 'string' || !['active', 'inactive', 'resolved'].includes(event.status))
+  ) {
     errors.push('status must be one of: active, inactive, resolved');
   }
 
@@ -78,8 +81,8 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
   }
 
   // Set default eventType for backward compatibility
-  if (!event.eventType) {
-    event.eventType = 'create';
+  if (event.eventType == null) {
+    (event as Record<string, unknown>).eventType = 'create';
   }
 
   return errors.length === 0
@@ -90,14 +93,14 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
 export function validateLocationEvent(data: unknown): ValidationResult<LocationEvent> {
   const errors: string[] = [];
 
-  if (!data || typeof data !== 'object') {
+  if (data == null || typeof data !== 'object') {
     return { isValid: false, errors: ['Invalid data format'] };
   }
 
-  const event = data as any;
+  const event = data as Partial<Record<string, unknown>>;
 
   // Required fields validation
-  if (!event.userId || typeof event.userId !== 'string') {
+  if (event.userId == null || typeof event.userId !== 'string') {
     errors.push('userId is required and must be a string');
   }
 
@@ -136,18 +139,18 @@ export function validateLocationEvent(data: unknown): ValidationResult<LocationE
 export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdateEvent> {
   const errors: string[] = [];
 
-  if (!data || typeof data !== 'object') {
+  if (data == null || typeof data !== 'object') {
     return { isValid: false, errors: ['Invalid data format'] };
   }
 
-  const event = data as any;
+  const event = data as Partial<Record<string, unknown>>;
 
   // Required fields validation
-  if (!event.loiId || typeof event.loiId !== 'string') {
+  if (event.loiId == null || typeof event.loiId !== 'string') {
     errors.push('loiId is required and must be a string');
   }
 
-  if (!event.userId || typeof event.userId !== 'string') {
+  if (event.userId == null || typeof event.userId !== 'string') {
     errors.push('userId is required and must be a string');
   }
 
@@ -176,13 +179,16 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
   }
 
   // Optional eventType validation
-  if (event.eventType !== undefined && !['upsert', 'reindex'].includes(event.eventType)) {
+  if (
+    event.eventType !== undefined &&
+    (typeof event.eventType !== 'string' || !['upsert', 'reindex'].includes(event.eventType))
+  ) {
     errors.push('eventType must be one of: upsert, reindex');
   }
 
   // Set default eventType for backward compatibility
-  if (!event.eventType) {
-    event.eventType = 'upsert';
+  if (event.eventType == null) {
+    (event as Record<string, unknown>).eventType = 'upsert';
   }
 
   return errors.length === 0

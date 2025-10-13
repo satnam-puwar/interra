@@ -1,11 +1,11 @@
 import { type Kysely, type Selectable } from 'kysely';
-import type { 
-  IIncidentRepository, 
-  ILocationOfInterestRepository, 
+import type {
+  IIncidentRepository,
+  ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
   Incident,
   LocationOfInterest,
-  ReverseGeofenceIndex
+  ReverseGeofenceIndex,
 } from '../../domain/interfaces/index.js';
 import type { ProximityDatabase } from '../../infrastructure/database/database.js';
 
@@ -16,7 +16,9 @@ export class PgIncidentRepository implements IIncidentRepository {
     this._client = client;
   }
 
-  async create(incident: Omit<Incident, 'incidentId' | 'createdAt' | 'updatedAt'>): Promise<Incident> {
+  async create(
+    incident: Omit<Incident, 'incidentId' | 'createdAt' | 'updatedAt'>,
+  ): Promise<Incident> {
     const [created] = await this._client
       .insertInto('proximity.incidents')
       .values({
@@ -43,7 +45,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .selectAll()
       .executeTakeFirst();
 
-    return incident ? this.mapToIncident(incident) : null;
+    return incident != null ? PgIncidentRepository.mapToIncident(incident) : null;
   }
 
   async getByTenantId(tenantId: string): Promise<Incident[]> {
@@ -54,7 +56,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return incidents.map(this.mapToIncident);
+    return incidents.map(PgIncidentRepository.mapToIncident);
   }
 
   async getActiveByTenantId(tenantId: string): Promise<Incident[]> {
@@ -62,7 +64,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .selectFrom('proximity.incidents')
       .where('tenantId', '=', tenantId)
       .where('status', '=', 'active')
-      .where((eb) => eb('endedAt', 'is', null).or('endedAt', '>', new Date()))
+      .where(eb => eb('endedAt', 'is', null).or('endedAt', '>', new Date()))
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
@@ -81,7 +83,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .returningAll()
       .execute();
 
-    return updated ? this.mapToIncident(updated) : null;
+    return updated != null ? PgIncidentRepository.mapToIncident(updated) : null;
   }
 
   async delete(incidentId: string): Promise<boolean> {
@@ -93,7 +95,9 @@ export class PgIncidentRepository implements IIncidentRepository {
     return result.length > 0;
   }
 
-  private mapToIncident(data: Selectable<ProximityDatabase['proximity.incidents']>): Incident {
+  private static mapToIncident(
+    data: Selectable<ProximityDatabase['proximity.incidents']>,
+  ): Incident {
     return {
       incidentId: data.incidentId,
       tenantId: data.tenantId,
@@ -118,7 +122,9 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     this._client = client;
   }
 
-  async create(loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>): Promise<LocationOfInterest> {
+  async create(
+    loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>,
+  ): Promise<LocationOfInterest> {
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
       .values({
@@ -143,7 +149,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .selectAll()
       .executeTakeFirst();
 
-    return loi ? this.mapToLocationOfInterest(loi) : null;
+    return loi != null ? PgLocationOfInterestRepository.mapToLocationOfInterest(loi) : null;
   }
 
   async getByUserId(userId: string): Promise<LocationOfInterest[]> {
@@ -154,7 +160,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return lois.map(this.mapToLocationOfInterest);
+    return lois.map(PgLocationOfInterestRepository.mapToLocationOfInterest);
   }
 
   async getEnabledByUserId(userId: string): Promise<LocationOfInterest[]> {
@@ -169,7 +175,10 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     return lois.map(this.mapToLocationOfInterest);
   }
 
-  async update(loiId: string, updates: Partial<LocationOfInterest>): Promise<LocationOfInterest | null> {
+  async update(
+    loiId: string,
+    updates: Partial<LocationOfInterest>,
+  ): Promise<LocationOfInterest | null> {
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
       .set({
@@ -180,7 +189,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .returningAll()
       .execute();
 
-    return updated ? this.mapToLocationOfInterest(updated) : null;
+    return updated != null ? PgLocationOfInterestRepository.mapToLocationOfInterest(updated) : null;
   }
 
   async delete(loiId: string): Promise<boolean> {
@@ -192,7 +201,9 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     return result.length > 0;
   }
 
-  private mapToLocationOfInterest(data: Selectable<ProximityDatabase['proximity.locations_of_interest']>): LocationOfInterest {
+  private static mapToLocationOfInterest(
+    data: Selectable<ProximityDatabase['proximity.locations_of_interest']>,
+  ): LocationOfInterest {
     return {
       loiId: data.loiId,
       userId: data.userId,
@@ -215,7 +226,9 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     this._client = client;
   }
 
-  async create(rgi: Omit<ReverseGeofenceIndex, 'createdAt' | 'updatedAt'>): Promise<ReverseGeofenceIndex> {
+  async create(
+    rgi: Omit<ReverseGeofenceIndex, 'createdAt' | 'updatedAt'>,
+  ): Promise<ReverseGeofenceIndex> {
     const [created] = await this._client
       .insertInto('proximity.reverse_geofence_index')
       .values({
@@ -239,7 +252,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return rgiEntries.map(this.mapToReverseGeofenceIndex);
+    return rgiEntries.map(PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex);
   }
 
   async getByIncidentId(incidentId: string): Promise<ReverseGeofenceIndex[]> {
@@ -250,7 +263,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return rgiEntries.map(this.mapToReverseGeofenceIndex);
+    return rgiEntries.map(PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex);
   }
 
   async getByLoiId(loiId: string): Promise<ReverseGeofenceIndex[]> {
@@ -261,7 +274,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return rgiEntries.map(this.mapToReverseGeofenceIndex);
+    return rgiEntries.map(PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex);
   }
 
   async deleteByIncidentId(incidentId: string): Promise<number> {
@@ -291,7 +304,9 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     return result.length;
   }
 
-  private mapToReverseGeofenceIndex(data: Selectable<ProximityDatabase['proximity.reverse_geofence_index']>): ReverseGeofenceIndex {
+  private static mapToReverseGeofenceIndex(
+    data: Selectable<ProximityDatabase['proximity.reverse_geofence_index']>,
+  ): ReverseGeofenceIndex {
     return {
       incidentId: data.incidentId,
       loiId: data.loiId,

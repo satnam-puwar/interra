@@ -2,17 +2,17 @@ import { CosmosClient } from '@azure/cosmos';
 import type { NotificationJob, NotificationHistory } from '../../types/jobs.js';
 
 export class CosmosService {
-  private _client: CosmosClient;
-  private _database: any;
-  private _jobsContainer: any;
-  private _historyContainer: any;
+  private readonly _client: CosmosClient;
+  private readonly _database: ReturnType<CosmosClient['database']>;
+  private readonly _jobsContainer: ReturnType<ReturnType<CosmosClient['database']>['container']>;
+  private readonly _historyContainer: ReturnType<ReturnType<CosmosClient['database']>['container']>;
 
   constructor(
     endpoint: string,
     key: string,
     databaseName: string = 'prox',
     requestTimeoutMs: number = 10000,
-    maxWaitTimeSec: number = 30
+    maxWaitTimeSec: number = 30,
   ) {
     this._client = new CosmosClient({
       endpoint,
@@ -39,8 +39,9 @@ export class CosmosService {
     try {
       await this._jobsContainer.items.create(job);
       return job;
-    } catch (error: any) {
-      if (error.code === 409) {
+    } catch (error: unknown) {
+      const err = error as { code?: number };
+      if (err.code === 409) {
         // Job already exists, return existing job
         const existingJob = await this.getJobById(job.id);
         return existingJob;
@@ -53,8 +54,9 @@ export class CosmosService {
     try {
       const { resource } = await this._jobsContainer.item(id).read();
       return resource;
-    } catch (error: any) {
-      if (error.code === 404) {
+    } catch (error: unknown) {
+      const err = error as { code?: number };
+      if (err.code === 404) {
         return null;
       }
       throw error;
@@ -80,7 +82,7 @@ export class CosmosService {
     job.resource.status = status;
     job.resource.updatedAt = new Date().toISOString();
 
-    if (errorMessage) {
+    if (errorMessage != null && errorMessage !== '') {
       job.resource.errorMessage = errorMessage;
     }
 
@@ -112,7 +114,7 @@ export class CosmosService {
   async jobExists(userId: string, incidentId: string): Promise<boolean> {
     const query = {
       query:
-        'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN (\'PENDING\', \'PROCESSING\')',
+        "SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN ('PENDING', 'PROCESSING')",
       parameters: [
         { name: '@userId', value: userId },
         { name: '@incidentId', value: incidentId },

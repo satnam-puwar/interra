@@ -1,21 +1,21 @@
 import { createClient, GeoReplyWith, type RedisClientType } from 'redis';
 
 export class RedisService {
-  private _client: RedisClientType;
+  private readonly _client: RedisClientType;
 
   constructor(
     url: string = 'redis://localhost:6379',
     reconnectMultiplier: number = 50,
-    reconnectMaxDelayMs: number = 500
+    reconnectMaxDelayMs: number = 500,
   ) {
     this._client = createClient({
       url,
       socket: {
-        reconnectStrategy: (retries) => Math.min(retries * reconnectMultiplier, reconnectMaxDelayMs)
-      }
+        reconnectStrategy: retries => Math.min(retries * reconnectMultiplier, reconnectMaxDelayMs),
+      },
     });
 
-    this._client.on('error', (err) => {
+    this._client.on('error', err => {
       console.error('Redis Client Error', err);
     });
 
@@ -42,18 +42,37 @@ export class RedisService {
     return await this._client.geoAdd(key, { longitude: lon, latitude: lat, member });
   }
 
-  async geoSearch(key: string, lon: number, lat: number, radius: number, unit: string): Promise<string[]> {
-    return await this._client.geoSearch(key, { longitude: lon, latitude: lat }, { radius, unit: unit as 'm' | 'km' | 'mi' | 'ft' });
+  async geoSearch(
+    key: string,
+    lon: number,
+    lat: number,
+    radius: number,
+    unit: string,
+  ): Promise<string[]> {
+    return await this._client.geoSearch(
+      key,
+      { longitude: lon, latitude: lat },
+      { radius, unit: unit as 'm' | 'km' | 'mi' | 'ft' },
+    );
   }
 
-  async geoSearchWithDistance(key: string, lon: number, lat: number, radius: number, unit: string): Promise<Array<{ member: string; distance: number }>> {
+  async geoSearchWithDistance(
+    key: string,
+    lon: number,
+    lat: number,
+    radius: number,
+    unit: string,
+  ): Promise<Array<{ member: string; distance: number }>> {
     const results = await this._client.geoSearchWith(
       key,
       { longitude: lon, latitude: lat },
       { radius, unit: unit as 'm' | 'km' | 'mi' | 'ft' },
-      [GeoReplyWith.DISTANCE]
+      [GeoReplyWith.DISTANCE],
     );
-    return results.filter((result): result is { member: string; distance: number } => result.distance !== undefined)
+    return results
+      .filter(
+        (result): result is { member: string; distance: number } => result.distance !== undefined,
+      )
       .map(result => ({ member: result.member, distance: result.distance! }));
   }
 
@@ -78,7 +97,7 @@ export class RedisService {
     pipeline.incr(key);
     pipeline.expire(key, ttlSeconds);
     const results = await pipeline.exec();
-    return results?.[0] as number ?? 0;
+    return (results?.[0] as number) ?? 0;
   }
 
   async close(): Promise<void> {

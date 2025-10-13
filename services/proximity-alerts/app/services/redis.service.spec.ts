@@ -3,30 +3,38 @@ import { RedisService } from './redis.service.ts';
 
 const mockClient = {
   isOpen: false,
-  connect: vi.fn(async function(this: any) { this.isOpen = true; }),
-  quit: vi.fn(async function(this: any) { this.isOpen = false; }),
+  connect: vi.fn(async function (this: any) {
+    this.isOpen = true;
+    return Promise.resolve();
+  }),
+  quit: vi.fn(async function (this: any) {
+    this.isOpen = false;
+    return Promise.resolve();
+  }),
   on: vi.fn(),
-  ping: vi.fn(async () => 'PONG'),
-  geoAdd: vi.fn(async () => 1),
-  geoSearch: vi.fn(async () => ['a', 'b']),
-  geoSearchWith: vi.fn(async () => ([{ member: 'a', distance: 1 }, { member: 'b' }])),
-  hSet: vi.fn(async () => 1),
-  hGet: vi.fn(async () => 'v'),
-  hGetAll: vi.fn(async () => ({ a: '1' })),
-  hDel: vi.fn(async () => 1),
+  ping: vi.fn(async () => Promise.resolve('PONG')),
+  geoAdd: vi.fn(async () => Promise.resolve(1)),
+  geoSearch: vi.fn(async () => Promise.resolve(['a', 'b'])),
+  geoSearchWith: vi.fn(async () =>
+    Promise.resolve([{ member: 'a', distance: 1 }, { member: 'b' }]),
+  ),
+  hSet: vi.fn(async () => Promise.resolve(1)),
+  hGet: vi.fn(async () => Promise.resolve('v')),
+  hGetAll: vi.fn(async () => Promise.resolve({ a: '1' })),
+  hDel: vi.fn(async () => Promise.resolve(1)),
   multi: vi.fn(() => {
     const ops: any[] = [];
     return {
       incr: vi.fn(() => ops.push(1)),
       expire: vi.fn(() => ops.push(1)),
-      exec: vi.fn(async () => [1, 1])
+      exec: vi.fn(async () => Promise.resolve([1, 1])),
     };
   }),
 };
 
 vi.mock('redis', () => ({
   createClient: vi.fn(() => mockClient),
-  GeoReplyWith: { DISTANCE: 'DISTANCE' }
+  GeoReplyWith: { DISTANCE: 'DISTANCE' },
 }));
 
 describe('RedisService', () => {
@@ -53,17 +61,19 @@ describe('RedisService', () => {
   it('geoAdd and geoSearch variants', async () => {
     await expect(svc.geoAdd('k', 1, 2, 'm')).resolves.toBe(1);
     await expect(svc.geoSearch('k', 1, 2, 10, 'm')).resolves.toEqual(['a', 'b']);
-    await expect(svc.geoSearchWithDistance('k', 1, 2, 10, 'm')).resolves.toEqual([
-      { member: 'a', distance: 1 },
-      { member: 'b', distance: NaN }, // filtered out by service
-    ].filter(x => !Number.isNaN(x.distance)));
+    await expect(svc.geoSearchWithDistance('k', 1, 2, 10, 'm')).resolves.toEqual(
+      [
+        { member: 'a', distance: 1 },
+        { member: 'b', distance: NaN }, // filtered out by service
+      ].filter(x => !Number.isNaN(x.distance)),
+    );
   });
 
   it('hash ops', async () => {
-    await expect(svc.hSet('k','f','v')).resolves.toBe(1);
-    await expect(svc.hGet('k','f')).resolves.toBe('v');
+    await expect(svc.hSet('k', 'f', 'v')).resolves.toBe(1);
+    await expect(svc.hGet('k', 'f')).resolves.toBe('v');
     await expect(svc.hGetAll('k')).resolves.toEqual({ a: '1' });
-    await expect(svc.hDel('k','f')).resolves.toBe(1);
+    await expect(svc.hDel('k', 'f')).resolves.toBe(1);
   });
 
   it('incrementWithTtl uses pipeline', async () => {
@@ -76,5 +86,3 @@ describe('RedisService', () => {
     expect(mockClient.quit).toHaveBeenCalled();
   });
 });
-
-

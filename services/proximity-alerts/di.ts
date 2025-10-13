@@ -1,38 +1,38 @@
 import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
 import { Pool } from 'pg';
 import type { ProximityDatabase } from './infrastructure/database/database.ts';
-import { 
-  DatabaseService, 
-  RedisService, 
-  CosmosService, 
+import {
+  DatabaseService,
+  RedisService,
+  CosmosService,
   EventHubService,
   IncidentPerimeterService,
   ReverseGeofenceService,
   RGIIndexService,
   IncidentRGIReindexService,
-  LocationProcessorService
+  LocationProcessorService,
 } from './app/services';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
-  PgReverseGeofenceIndexRepository
+  PgReverseGeofenceIndexRepository,
 } from './adapters/database/index.ts';
 
 export interface ProximityAlertsDIContainer {
   // Database
   db: Kysely<ProximityDatabase>;
-  
+
   // Infrastructure Services
   databaseService: DatabaseService;
   redisService: RedisService;
   cosmosService: CosmosService;
   eventHubService: EventHubService;
-  
+
   // Repository Services
   incidentRepository: PgIncidentRepository;
   locationOfInterestRepository: PgLocationOfInterestRepository;
   reverseGeofenceIndexRepository: PgReverseGeofenceIndexRepository;
-  
+
   // Business Logic Services
   incidentPerimeterService: IncidentPerimeterService;
   reverseGeofenceService: ReverseGeofenceService;
@@ -57,11 +57,16 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   const incidentsEventHubName = process.env.EH_INCIDENTS ?? 'incidents-eh';
   const locationsEventHubName = process.env.EH_LOCATIONS ?? 'locations-eh';
 
-  if (!cosmosEndpoint || !cosmosKey) {
+  if (
+    cosmosEndpoint == null ||
+    cosmosEndpoint.trim() === '' ||
+    cosmosKey == null ||
+    cosmosKey.trim() === ''
+  ) {
     throw new Error('COSMOS_ENDPOINT and COSMOS_KEY environment variables must be set');
   }
 
-  if (!eventHubConnectionString) {
+  if (eventHubConnectionString == null || eventHubConnectionString.trim() === '') {
     throw new Error('EH_CONN environment variable must be set');
   }
 
@@ -70,9 +75,9 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     dialect: new PostgresDialect({
       pool: new Pool({
         connectionString,
-        max: parseInt(process.env.PG_MAX_CONNECTIONS_WRITE || '20'),
-        idleTimeoutMillis: parseInt(process.env.PG_IDLE_TIMEOUT_MS || '30000'),
-        connectionTimeoutMillis: parseInt(process.env.PG_CONNECTION_TIMEOUT_MS || '10000')
+        max: parseInt(process.env.PG_MAX_CONNECTIONS_WRITE ?? '20'),
+        idleTimeoutMillis: parseInt(process.env.PG_IDLE_TIMEOUT_MS ?? '30000'),
+        connectionTimeoutMillis: parseInt(process.env.PG_CONNECTION_TIMEOUT_MS ?? '10000'),
       }),
     }),
     plugins: [
@@ -93,30 +98,30 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   const databaseService = new DatabaseService(
     connectionString,
     process.env.PG_RO_CONNECTION_STRING,
-    parseInt(process.env.PG_MAX_CONNECTIONS_WRITE || '20'),
-    parseInt(process.env.PG_MAX_CONNECTIONS_READ || '10'),
-    parseInt(process.env.PG_IDLE_TIMEOUT_MS || '30000'),
-    parseInt(process.env.PG_CONNECTION_TIMEOUT_MS || '10000')
+    parseInt(process.env.PG_MAX_CONNECTIONS_WRITE ?? '20'),
+    parseInt(process.env.PG_MAX_CONNECTIONS_READ ?? '10'),
+    parseInt(process.env.PG_IDLE_TIMEOUT_MS ?? '30000'),
+    parseInt(process.env.PG_CONNECTION_TIMEOUT_MS ?? '10000'),
   );
 
   const redisService = new RedisService(
     redisUrl,
-    parseInt(process.env.REDIS_RECONNECT_MULTIPLIER || '50'),
-    parseInt(process.env.REDIS_RECONNECT_MAX_DELAY_MS || '500')
+    parseInt(process.env.REDIS_RECONNECT_MULTIPLIER ?? '50'),
+    parseInt(process.env.REDIS_RECONNECT_MAX_DELAY_MS ?? '500'),
   );
 
   const cosmosService = new CosmosService(
     cosmosEndpoint,
     cosmosKey,
     cosmosDb,
-    parseInt(process.env.COSMOS_REQUEST_TIMEOUT_MS || '10000'),
-    parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC || '30')
+    parseInt(process.env.COSMOS_REQUEST_TIMEOUT_MS ?? '10000'),
+    parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC ?? '30'),
   );
 
   const eventHubService = new EventHubService(
     eventHubConnectionString,
     incidentsEventHubName,
-    locationsEventHubName
+    locationsEventHubName,
   );
 
   // Create repositories
@@ -131,22 +136,35 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   const incidentRGIReindexService = new IncidentRGIReindexService(db);
 
   // Create location processor service
+  interface AppContainer {
+    cradle: {
+      redisService: RedisService;
+      cosmosService: CosmosService;
+      databaseService: DatabaseService;
+      incidentPerimeterService: IncidentPerimeterService;
+      reverseGeofenceService: ReverseGeofenceService;
+      rgiIndexService: RGIIndexService;
+    };
+  }
+
   const locationProcessorService = new LocationProcessorService(
     {
       connectionString: eventHubConnectionString,
       eventHubName: locationsEventHubName,
-      consumerGroup: process.env.EH_CONSUMER_GROUP || 'af2-cg',
-      maxBatchSize: parseInt(process.env.EH_MAX_BATCH_SIZE || '10'),
-      maxWaitTimeInSeconds: parseInt(process.env.EH_MAX_WAIT_TIME_SEC || '5'),
+      consumerGroup: process.env.EH_CONSUMER_GROUP ?? 'af2-cg',
+      maxBatchSize: parseInt(process.env.EH_MAX_BATCH_SIZE ?? '10'),
+      maxWaitTimeInSeconds: parseInt(process.env.EH_MAX_WAIT_TIME_SEC ?? '5'),
     },
-    { cradle: {
-      redisService,
-      cosmosService,
-      databaseService,
-      incidentPerimeterService,
-      reverseGeofenceService,
-      rgiIndexService,
-    } } as any
+    {
+      cradle: {
+        redisService,
+        cosmosService,
+        databaseService,
+        incidentPerimeterService,
+        reverseGeofenceService,
+        rgiIndexService,
+      },
+    } as AppContainer,
   );
 
   return {

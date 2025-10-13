@@ -12,18 +12,18 @@ export interface LocationProcessorConfig {
 }
 
 export class LocationProcessorService {
-  private consumerClient: EventHubConsumerClient;
+  private readonly consumerClient: EventHubConsumerClient;
   private isProcessing = false;
   private subscription: Subscription | undefined;
 
   constructor(
-    private config: LocationProcessorConfig,
-    private container: ProximityAlertsDIContainer
+    private readonly config: LocationProcessorConfig,
+    private readonly container: ProximityAlertsDIContainer,
   ) {
     this.consumerClient = new EventHubConsumerClient(
       this.config.consumerGroup,
       this.config.connectionString,
-      this.config.eventHubName
+      this.config.eventHubName,
     );
   }
 
@@ -34,11 +34,16 @@ export class LocationProcessorService {
 
     this.isProcessing = true;
 
+    // no-op await to satisfy lint rule for async method with side effects only
+    await Promise.resolve();
+
     this.subscription = this.consumerClient.subscribe({
       processEvents: async (events, context) => {
         await this.processLocationEvents(events, context);
       },
       processError: async (err, context) => {
+        // no-op await to satisfy lint rule in async handler
+        await Promise.resolve();
         console.error(`Error processing events in partition ${context.partitionId}:`, err);
       },
     });
@@ -56,23 +61,27 @@ export class LocationProcessorService {
     console.log('Location processor stopped');
   }
 
-  private async processLocationEvents(events: any[], context: any): Promise<void> {
+  private async processLocationEvents(
+    events: Array<{ body?: unknown }>,
+    context: { partitionId: string },
+  ): Promise<void> {
     if (events.length === 0) {
       return;
     }
 
-    console.log(`Processing ${events.length} location events from partition ${context.partitionId}`);
+    console.log(
+      `Processing ${events.length} location events from partition ${context.partitionId}`,
+    );
 
     const validEvents: LocationEvent[] = [];
 
     // Validate events
     for (const event of events) {
       try {
-        const locationEvent = event.body as LocationEvent;
-        const validation = validateLocationEvent(locationEvent);
+        const validation = validateLocationEvent(event.body as unknown);
 
         if (validation.isValid) {
-          validEvents.push(validation.data!);
+          validEvents.push(validation.data as LocationEvent);
         } else {
           console.warn('Invalid location event:', validation.errors);
         }
@@ -100,12 +109,12 @@ export class LocationProcessorService {
   }
 
   private async processLocationEvent(locationEvent: LocationEvent): Promise<void> {
-    const { 
-      redisService, 
-      cosmosService, 
+    const {
+      redisService,
+      cosmosService,
       incidentPerimeterService,
       reverseGeofenceService,
-      rgiIndexService
+      rgiIndexService,
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
@@ -114,7 +123,7 @@ export class LocationProcessorService {
     const incidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
       lat,
       lon,
-      proximityKm * 1000 // Convert km to meters
+      proximityKm * 1000, // Convert km to meters
     );
 
     if (incidents.length === 0) {
@@ -131,29 +140,28 @@ export class LocationProcessorService {
         const shouldEnqueue = await cosmosService.shouldEnqueue(userId, incidentId);
 
         if (!shouldEnqueue) {
-          console.log(`Skipping notification for user ${userId} and incident ${incidentId} - already processed`);
+          console.log(
+            `Skipping notification for user ${userId} and incident ${incidentId} - already processed`,
+          );
           continue;
         }
 
         // Update Redis with user location for future proximity calculations
-        await redisService.geoAdd(
-          `user:locations`,
-          lon,
-          lat,
-          userId
-        );
+        await redisService.geoAdd(`user:locations`, lon, lat, userId);
 
         // Store user location with TTL
         const locationKey = `user:location:${userId}`;
         await redisService.hSet(locationKey, 'lat', lat.toString());
         await redisService.hSet(locationKey, 'lon', lon.toString());
-        await redisService.hSet(locationKey, 'timestamp', (locationEvent.timestamp || Date.now()).toString());
+        const timestampMs = locationEvent.timestamp ?? Date.now();
+        await redisService.hSet(locationKey, 'timestamp', timestampMs.toString());
 
         // Set TTL for location data (24 hours)
         await redisService.client.expire(locationKey, 86400);
 
-        console.log(`Processed location for user ${userId} and incident ${incidentId} (distance ${distanceMeters}m)`);
-
+        console.log(
+          `Processed location for user ${userId} and incident ${incidentId} (distance ${distanceMeters}m)`,
+        );
       } catch (error) {
         console.error(`Error processing incident ${incidentId} for user ${userId}:`, error);
       }
@@ -164,17 +172,13 @@ export class LocationProcessorService {
       const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userId);
 
       if (activeIncidents.length > 0) {
-        console.log(`User ${userId} has ${activeIncidents.length} active incidents in their locations of interest`);
+        console.log(
+          `User ${userId} has ${activeIncidents.length} active incidents in their locations of interest`,
+        );
 
         // Update RGI for each LOI that might be affected
         for (const { loiId } of activeIncidents) {
-          await rgiIndexService.computeIncidentsForLoi(
-            loiId,
-            userId,
-            lat,
-            lon,
-            proximityKm * 1000
-          );
+          await rgiIndexService.computeIncidentsForLoi(loiId, userId, lat, lon, proximityKm * 1000);
         }
       }
     } catch (error) {
@@ -187,7 +191,9 @@ export class LocationProcessorService {
       // Check if the consumer client is still connected
       await this.consumerClient.getEventHubProperties();
     } catch (error) {
-      throw new Error(`Event Hub consumer health check failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(
+        `Event Hub consumer health check failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
     }
   }
 }

@@ -179,7 +179,7 @@ describe('Event Validators', () => {
 
     it('should accept valid status values', () => {
       const statuses = ['active', 'inactive', 'resolved'];
-      
+
       statuses.forEach(status => {
         const event = {
           tenantId: 'tenant-123',
@@ -288,7 +288,7 @@ describe('Event Validators', () => {
 
     it('should accept valid eventType values', () => {
       const eventTypes = ['create', 'update', 'reindex'];
-      
+
       eventTypes.forEach(eventType => {
         const event = {
           tenantId: 'tenant-123',
@@ -711,7 +711,7 @@ describe('Event Validators', () => {
 
     it('should accept valid eventType values', () => {
       const eventTypes = ['upsert', 'reindex'];
-      
+
       eventTypes.forEach(eventType => {
         const event = {
           loiId: 'loi-123',

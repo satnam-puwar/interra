@@ -1,9 +1,9 @@
-import { sql, SqlBool } from 'kysely';
-import type { Kysely } from 'kysely';
+import { sql } from 'kysely';
+import type { Kysely, SqlBool } from 'kysely';
 import type { ProximityDatabase } from '../../infrastructure/database/database.js';
 
 export class IncidentPerimeterService {
-  constructor(private db: Kysely<ProximityDatabase>) {}
+  constructor(private readonly db: Kysely<ProximityDatabase>) {}
 
   async findIncidentsWithinPerimeter(
     lat: number,
@@ -14,7 +14,7 @@ export class IncidentPerimeterService {
 
     const incidents = await this.db
       .selectFrom('proximity.incidents as i')
-      .select(eb => [
+      .select(_eb => [
         'i.incidentId',
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${point}))`.as('distance'),
       ])
@@ -30,7 +30,7 @@ export class IncidentPerimeterService {
 }
 
 export class ReverseGeofenceService {
-  constructor(private db: Kysely<ProximityDatabase>) {}
+  constructor(private readonly db: Kysely<ProximityDatabase>) {}
 
   async findActiveIncidentsForUser(userId: string): Promise<
     Array<{
@@ -73,7 +73,7 @@ export class ReverseGeofenceService {
 }
 
 export class RGIIndexService {
-  constructor(private db: Kysely<ProximityDatabase>) {}
+  constructor(private readonly db: Kysely<ProximityDatabase>) {}
 
   async computeIncidentsForLoi(
     loiId: string,
@@ -87,7 +87,7 @@ export class RGIIndexService {
     // Find all active incidents within the LOI radius
     const incidents = await this.db
       .selectFrom('proximity.incidents as i')
-      .select(eb => [
+      .select(_eb => [
         'i.incidentId',
         'i.incidentCreationTimestamp',
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${loiPoint}))`.as('distance'),
@@ -97,7 +97,7 @@ export class RGIIndexService {
       .execute();
 
     // Wrap the rebuild in a transaction to ensure atomicity
-    await this.db.transaction().execute(async (trx) => {
+    await this.db.transaction().execute(async trx => {
       // Delete existing RGI entries for this LOI/user combination to clear stale data
       await trx
         .deleteFrom('proximity.reverse_geofence_index')
@@ -126,7 +126,7 @@ export class RGIIndexService {
 }
 
 export class IncidentRGIReindexService {
-  constructor(private db: Kysely<ProximityDatabase>) {}
+  constructor(private readonly db: Kysely<ProximityDatabase>) {}
 
   async rebuildRGIForIncident(incidentId: string): Promise<void> {
     // Get incident details
@@ -151,7 +151,7 @@ export class IncidentRGIReindexService {
 
     const lois = await this.db
       .selectFrom('proximity.locations_of_interest as loi')
-      .select(eb => [
+      .select(_eb => [
         'loi.loiId',
         'loi.userId',
         'loi.radiusMeters',

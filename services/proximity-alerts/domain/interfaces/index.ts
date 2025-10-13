@@ -45,7 +45,9 @@ export interface IIncidentRepository {
 }
 
 export interface ILocationOfInterestRepository {
-  create(loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>): Promise<LocationOfInterest>;
+  create(
+    loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>,
+  ): Promise<LocationOfInterest>;
   getById(loiId: string): Promise<LocationOfInterest | null>;
   getByUserId(userId: string): Promise<LocationOfInterest[]>;
   getEnabledByUserId(userId: string): Promise<LocationOfInterest[]>;

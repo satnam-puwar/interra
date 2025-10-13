@@ -9,13 +9,31 @@ vi.mock('pg', () => ({
   })),
 }));
 
-vi.mock('kysely', async (orig) => {
+vi.mock('kysely', async orig => {
   const actual = await (orig as any)();
   class KyselyMock {
     static shouldFail = false;
-    constructor(_: any) {}
-    selectNoFrom = () => ({ executeTakeFirst: vi.fn(async () => { if ((KyselyMock as any).shouldFail) throw new Error('fail'); return { ok: 1 }; }) });
-    async destroy() {}
+    constructor(param: unknown) {
+      // mark param used to satisfy lint
+      void param;
+    }
+
+    selectNoFrom(): { executeTakeFirst: () => Promise<{ ok: number }> } {
+      void this;
+      return {
+        executeTakeFirst: vi.fn(async (): Promise<{ ok: number }> => {
+          await Promise.resolve();
+          if ((KyselyMock as unknown as { shouldFail: boolean }).shouldFail)
+            throw new Error('fail');
+          return { ok: 1 };
+        }),
+      };
+    }
+
+    async destroy(): Promise<void> {
+      void this;
+      await Promise.resolve();
+    }
   }
   class PostgresDialect {}
   return { ...actual, Kysely: KyselyMock, PostgresDialect };
@@ -43,5 +61,3 @@ describe('DatabaseService', () => {
     expect(destroySpy).toHaveBeenCalledTimes(2);
   });
 });
-
-
