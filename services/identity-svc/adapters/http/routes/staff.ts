@@ -7,10 +7,10 @@ import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 //=== SCHEMAS ===
-export const createUserSchema = Type.Object({
-  firstName: Type.String(),
-  middleName: Type.Optional(Type.String()),
-  lastName: Type.String(),
+export const createStaffSchema = Type.Object({
+  // firstName: Type.Optional(Type.String()),
+  // middleName: Type.Optional(Type.String()),
+  // lastName: Type.Optional(Type.String()),
   email: Type.String({ format: 'email' }),
   password: Type.Optional(Type.String({ minLength: 8 })), // optional: enforce tenant password policy
   tenantId: Type.String({ format: 'uuid' }),
@@ -140,13 +140,13 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   // create user route
   fastify.post<{
-    Body: Static<typeof createUserSchema>;
+    Body: Static<typeof createStaffSchema>;
     Reply: Static<typeof userSchema>;
   }>(
     '/',
     {
       schema: {
-        body: createUserSchema,
+        body: createStaffSchema,
         response: {
           201: userSchema,
           400: errorResponseSchemas[400],

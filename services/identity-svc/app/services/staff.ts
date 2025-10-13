@@ -53,6 +53,9 @@ export class StaffService {
         throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
       }
     }
+    if (!payload.firstName || !payload.lastName) {
+      throw new Error('First name and last name are required');
+    }
 
     const user = User.create(
       {
@@ -107,6 +110,7 @@ export class StaffService {
         page += 1;
       }
     }
+
     await Promise.all(
       uniqueTenantIds.map(async tenantId =>
         this.staffRepo.saveStaffTenant({
@@ -133,9 +137,8 @@ export class StaffService {
       throw new ConfigurationError('Magic login template ID is not configured');
     }
     headers.Authorization = apiKey;
-    const emailRes = await fetch(
-      `${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`,
-      {
+    try {
+      await fetch(`${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -145,12 +148,10 @@ export class StaffService {
             lastName: payload.lastName,
           },
         }),
-      },
-    );
-
-    if (!emailRes.ok) {
-      const errText = await emailRes.text();
-      throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
+      });
+    } catch (error) {
+      // Handle errors
+      console.error('Error sending email:', error);
     }
 
     return savedUser;

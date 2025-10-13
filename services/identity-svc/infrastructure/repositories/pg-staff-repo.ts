@@ -18,17 +18,20 @@ export class PgStaffRepo implements IStaffRepository {
     updatedBy: UUID;
   }): Promise<void> {
     const now = new Date();
-    await this._client
-      .insertInto('identity.staff_tenants')
-      .values({
-        userId: payload.userId.attributes.value,
-        tenantId: payload.tenantId.attributes.value,
-        isActive: payload.isActive,
-        createdBy: payload.createdBy.attributes.value,
-        updatedBy: payload.updatedBy.attributes.value,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .execute();
+
+    return this._client.transaction().execute(async trx => {
+      await trx
+        .insertInto('identity.staff_tenants')
+        .values({
+          userId: payload.userId.attributes.value,
+          tenantId: payload.tenantId.attributes.value,
+          isActive: payload.isActive,
+          createdBy: payload.createdBy.attributes.value,
+          updatedBy: payload.updatedBy.attributes.value,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+    });
   }
 }
