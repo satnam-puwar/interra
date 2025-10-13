@@ -62,26 +62,16 @@ describe('PgRoleRepo', async () => {
       })
       .execute();
 
-    // Only insert if this tenant_module does not already exist
-    const existing = await db
-      .selectFrom('identity.tenant_modules')
-      .select(['tenantId', 'moduleId'])
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('moduleId', '=', moduleId.attributes.value)
-      .executeTakeFirst();
-
-    if (!existing) {
-      await db
-        .insertInto('identity.tenant_modules')
-        .values({
-          tenantId: tenantId.attributes.value,
-          moduleId: moduleId.attributes.value,
-          isActive: true,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .execute();
-    }
+    await db
+      .insertInto('identity.tenant_modules')
+      .values({
+        tenantId: tenantId.attributes.value,
+        moduleId: moduleId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value,
+      })
+      .execute();
   });
 
   describe('getById', () => {
