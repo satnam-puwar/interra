@@ -162,3 +162,68 @@ jobs:
 
       - name: Run lint
         run: pnpm lint
+
+  # Required status check job - always runs and fails if any required job failed
+  # This job should be marked as required in branch protection rules instead of individual jobs
+  ci-status:
+    runs-on: ubuntu-latest
+    needs: [setup, detect-changes, test, lint]
+    if: always()
+    steps:
+      - name: Check CI Status
+        run: |
+          echo "Checking status of all CI jobs..."
+          echo ""
+          
+          # Check setup job (always required)
+          if [ "${{ needs.setup.result }}" != "success" ]; then
+            echo "❌ Setup job failed or was cancelled"
+            exit 1
+          else
+            echo "✅ Setup job passed"
+          fi
+          
+          # Check lint job (always required)
+          if [ "${{ needs.lint.result }}" != "success" ]; then
+            echo "❌ Lint job failed or was cancelled" 
+            exit 1
+          else
+            echo "✅ Lint job passed"
+          fi
+          
+          # Check detect-changes job (only runs on PRs)
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            if [ "${{ needs.detect-changes.result }}" != "success" ]; then
+              echo "❌ Change detection failed or was cancelled"
+              exit 1
+            else
+              echo "✅ Change detection passed"
+            fi
+          else
+            echo "⏭️  Change detection skipped (not a PR)"
+          fi
+          
+          # Check test job (conditional based on changes)
+          if [ "${{ needs.test.result }}" == "failure" ]; then
+            echo "❌ Test job failed"
+            exit 1
+          elif [ "${{ needs.test.result }}" == "cancelled" ]; then
+            echo "❌ Test job was cancelled"
+            exit 1
+          elif [ "${{ needs.test.result }}" == "success" ]; then
+            echo "✅ Test job passed"
+          elif [ "${{ needs.test.result }}" == "skipped" ]; then
+            # For PRs, test job should only be skipped if no relevant changes detected
+            if [ "${{ github.event_name }}" == "pull_request" ]; then
+              echo "⏭️  Test job skipped (no relevant changes detected)"
+            else
+              echo "❌ Test job was unexpectedly skipped on push event"
+              exit 1
+            fi
+          else
+            echo "❌ Test job has unexpected status: ${{ needs.test.result }}"
+            exit 1
+          fi
+          
+          echo ""
+          echo "🎉 All CI checks passed!"
