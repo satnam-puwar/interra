@@ -121,7 +121,7 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
             org.opencontainers.image.revision=${{ inputs.git-sha }}
             org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
@@ -142,7 +142,7 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
             org.opencontainers.image.revision=${{ inputs.git-sha }}
             org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
