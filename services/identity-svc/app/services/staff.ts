@@ -128,8 +128,8 @@ export class StaffService {
         isActive: true,
       },
       roles,
-      payload.createdBy,
-      payload.updatedBy,
+      new UUID(payload.createdBy.attributes.value),
+      new UUID(payload.updatedBy.attributes.value),
     );
     const savedUser = await this.userRepo.save(user);
 
