@@ -500,7 +500,7 @@ jobs:
     if: |
       needs.collect-public-images.result == 'success' && 
       needs.collect-public-images.outputs.all_images != '' && 
-      (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
+      (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_environment == 'auto' || github.event.inputs.deploy_environment == 'dev'))))
     uses: intterra-io/public-k8s/.github/workflows/update-image-tags.yml@dev
     with:
       environment: dev
