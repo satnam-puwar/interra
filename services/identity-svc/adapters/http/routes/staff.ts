@@ -90,7 +90,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       preHandler: [tenantResolutionMiddleware],
       schema: {
         description: 'Add a new staff user',
-        tags: ['add-staff-user'],
+        tags: ['add-staff'],
         headers: tenantHeaderSchema,
         body: createStaffSchema,
         response: {
@@ -104,7 +104,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'login-policy:update',
+              action: 'create-staff:create',
               resource: (req: FastifyRequest): Resource =>
                 describeResource(req, 'create-staff:create', SERVICE_NAME),
             },
