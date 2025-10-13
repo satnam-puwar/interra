@@ -2,10 +2,6 @@ import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
 import type { ProximityAlertsDIContainer } from '../../di.js';
 import type { LocationEvent } from '../../types/events.js';
 import { validateLocationEvent } from '../../domain/events/validators.js';
-import { calculateRegionId } from '../../domain/geospatial/geohash.js';
-import { generateJobId, calculateShardId } from '../../domain/jobs/utils.js';
-import { calculateDistance } from '../../domain/geospatial/distance.js';
-import type { NotificationJob } from '../../types/jobs.js';
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -107,7 +103,6 @@ export class LocationProcessorService {
     const { 
       redisService, 
       cosmosService, 
-      databaseService,
       incidentPerimeterService,
       reverseGeofenceService,
       rgiIndexService
@@ -115,10 +110,7 @@ export class LocationProcessorService {
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
 
-    // Calculate region ID for geospatial indexing
-    const regionId = calculateRegionId(lat, lon, parseInt(process.env.GEOHASH_PRECISION || '5'));
-
-    // Find incidents within proximity
+    // Find incidents within proximity (distance computed via PostGIS in repository/service)
     const incidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
       lat,
       lon,
@@ -143,35 +135,9 @@ export class LocationProcessorService {
           continue;
         }
 
-        // Generate job ID and shard ID
-        const jobId = generateJobId();
-        const shardId = calculateShardId(userId, parseInt(process.env.JOB_SHARDS || '16'));
-
-        // Create notification job
-        const notificationJob: NotificationJob = {
-          id: jobId,
-          userId,
-          incidentId,
-          shardId,
-          status: 'PENDING',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          metadata: {
-            distanceMeters,
-            regionId,
-            proximityKm,
-            lat,
-            lon,
-            timestamp: locationEvent.timestamp || Date.now(),
-          },
-        };
-
-        // Store job in Cosmos DB
-        await cosmosService.createJobIdempotent(notificationJob);
-
         // Update Redis with user location for future proximity calculations
         await redisService.geoAdd(
-          `user:locations:${regionId}`,
+          `user:locations`,
           lon,
           lat,
           userId
@@ -186,7 +152,7 @@ export class LocationProcessorService {
         // Set TTL for location data (24 hours)
         await redisService.client.expire(locationKey, 86400);
 
-        console.log(`Created notification job ${jobId} for user ${userId} and incident ${incidentId}`);
+        console.log(`Processed location for user ${userId} and incident ${incidentId} (distance ${distanceMeters}m)`);
 
       } catch (error) {
         console.error(`Error processing incident ${incidentId} for user ${userId}:`, error);

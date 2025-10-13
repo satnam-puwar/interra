@@ -18,9 +18,6 @@ COPY . .
 # Install dependencies for the whole workspace
 RUN pnpm install --frozen-lockfile=false
 
-# Build proximity-alerts service (so its code is compiled/bundled if needed)
-RUN pnpm run build:proximity-alerts
-
 # Transpile only the modules AF2 needs into CommonJS under services/proximity-alerts/af2-dist
 WORKDIR /workspace/services/proximity-alerts
 RUN pnpm tsc -p tsconfig.af2.json
