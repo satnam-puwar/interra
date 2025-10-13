@@ -3,7 +3,7 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
   test: {
-    include: ['services/**/*.spec.ts', 'lib/**/*.spec.ts', 'af2-location-processor/tests/**/*.test.ts', 'af2-location-processor/src/**/*.spec.ts'],
+    include: ['services/**/*.spec.ts', 'lib/**/*.spec.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     environment: 'node',
     globals: true,

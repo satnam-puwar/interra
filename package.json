@@ -15,12 +15,15 @@
     "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json --inspect=0.0.0.0:9230 services/public-users/main.ts",
     "serve:identity-svc": "tsx watch --tsconfig ./services/identity-svc/tsconfig.json --inspect=0.0.0.0:9229 services/identity-svc/main.ts",
     "serve:incident-svc": "tsx watch --tsconfig ./services/incident-svc/tsconfig.json --inspect=0.0.0.0:9228 services/incident-svc/main.ts",
+    "serve:proximity-alerts": "tsx watch --tsconfig ./services/proximity-alerts/tsconfig.json --inspect=0.0.0.0:9227 services/proximity-alerts/main.ts",
     "start:public-users": "tsx --tsconfig ./services/public-users/tsconfig.json services/public-users/main.ts",
     "start:identity-svc": "tsx --tsconfig ./services/identity-svc/tsconfig.json services/identity-svc/main.ts",
     "start:incident-svc": "tsx --tsconfig ./services/incident-svc/tsconfig.json services/incident-svc/main.ts",
+    "start:proximity-alerts": "tsx --tsconfig ./services/proximity-alerts/tsconfig.json services/proximity-alerts/main.ts",
     "build:public-users": "tsx esbuild.config.ts --service=public-users",
     "build:identity-svc": "tsx esbuild.config.ts --service=identity-svc",
     "build:incident-svc": "tsx esbuild.config.ts --service=incident-svc",
+    "build:proximity-alerts": "tsx esbuild.config.ts --service=proximity-alerts",
     "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts"
   },
   "keywords": [],
@@ -71,6 +74,7 @@
     "kysely": "^0.28.5",
     "pg": "^8.16.3",
     "uuid": "^11.1.0",
-    "handlebars": "^4.7.7"
+    "handlebars": "^4.7.7",
+    "awilix": "^10.0.1"
   }
 }

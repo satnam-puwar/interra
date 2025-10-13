@@ -1,0 +1,70 @@
+import { Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import type { ProximityDatabase } from '../../infrastructure/database/database.js';
+
+export class DatabaseService {
+  private _db: Kysely<ProximityDatabase>;
+  private _readDb: Kysely<ProximityDatabase>;
+
+  constructor(
+    connectionString: string,
+    readConnectionString?: string,
+    maxConnectionsWrite: number = 20,
+    maxConnectionsRead: number = 10,
+    idleTimeoutMs: number = 30000,
+    connectionTimeoutMs: number = 10000
+  ) {
+    const writePool = new Pool({
+      connectionString,
+      max: maxConnectionsWrite,
+      idleTimeoutMillis: idleTimeoutMs,
+      connectionTimeoutMillis: connectionTimeoutMs
+    });
+
+    const readPool = new Pool({
+      connectionString: readConnectionString ?? connectionString,
+      max: maxConnectionsRead,
+      idleTimeoutMillis: idleTimeoutMs,
+      connectionTimeoutMillis: connectionTimeoutMs
+    });
+
+    this._db = new Kysely({
+      dialect: new PostgresDialect({ pool: writePool })
+    });
+
+    this._readDb = new Kysely({
+      dialect: new PostgresDialect({ pool: readPool })
+    });
+  }
+
+  get db(): Kysely<ProximityDatabase> {
+    return this._db;
+  }
+
+  get readDb(): Kysely<ProximityDatabase> {
+    return this._readDb;
+  }
+
+  /**
+   * Performs a health check on the database connection.
+   * Uses a lightweight schema-agnostic query to verify connectivity.
+   * 
+   * @returns Promise<boolean> - true if database is healthy, false otherwise
+   * @throws Never throws - all errors are caught and logged
+   */
+  async healthCheck(): Promise<boolean> {
+    try {
+      // Lightweight schema-agnostic query to verify connectivity
+      await this._db.selectNoFrom((eb) => eb.val(1).as('ok')).executeTakeFirst();
+      return true;
+    } catch (error) {
+      console.error('Database health check failed:', error);
+      return false;
+    }
+  }
+
+  async close(): Promise<void> {
+    await this._db.destroy();
+    await this._readDb.destroy();
+  }
+}

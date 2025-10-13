@@ -1,0 +1,15 @@
+{
+  "name": "@intterra/proximity-alerts-af2-location-processor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azure Function (AF2) for proximity alerts location processing",
+  "main": "index.js",
+  "license": "ISC",
+  "scripts": {
+    "start": "func start --language javascript --javascript"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.0.0",
+    "pino": "^9.5.0"
+  }
+}

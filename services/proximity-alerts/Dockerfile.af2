@@ -1,0 +1,44 @@
+# Azure Functions Node.js image
+FROM mcr.microsoft.com/azure-functions/node:4-node22 AS base
+
+# Enable pnpm via corepack
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Work at repo root during install/build
+WORKDIR /workspace
+
+# Copy workspace files
+COPY ./pnpm-workspace.yaml ./pnpm-workspace.yaml
+COPY ./package.json ./package.json
+COPY ./pnpm-lock.yaml ./pnpm-lock.yaml
+
+# Copy entire monorepo (services + lib + configs)
+COPY . .
+
+# Install dependencies for the whole workspace
+RUN pnpm install --frozen-lockfile=false
+
+# Build proximity-alerts service (so its code is compiled/bundled if needed)
+RUN pnpm run build:proximity-alerts
+
+# Transpile only the modules AF2 needs into CommonJS under services/proximity-alerts/af2-dist
+WORKDIR /workspace/services/proximity-alerts
+RUN pnpm tsc -p tsconfig.af2.json
+
+# Functions host expects files in /home/site/wwwroot
+WORKDIR /home/site/wwwroot
+
+# Copy only the AF2 function app into Functions root
+COPY ./services/proximity-alerts/af2-location-processor/ .
+
+# Copy the compiled CommonJS modules into a _compiled directory next to the function
+COPY /workspace/services/proximity-alerts/af2-dist ./_compiled
+
+# Ensure node modules present for AF2 folder (shared deps already installed at root; this will create a local lockfile if needed)
+RUN pnpm install --prod --frozen-lockfile=false
+
+# Expose default Azure Functions port
+EXPOSE 80
+
+# Start the Azure Functions host
+CMD ["/azure-functions-host/Microsoft.Azure.WebJobs.Script.WebHost"]
