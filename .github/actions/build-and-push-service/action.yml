@@ -121,10 +121,10 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
-            org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ version }}
             org.opencontainers.image.revision=${{ inputs.git-sha }}
-            org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
+            org.opencontainers.image.created=${{ date }}
             org.opencontainers.image.licenses=Proprietary
 
     - name: Extract metadata for migrations image
@@ -142,10 +142,10 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
-            org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ version }}
             org.opencontainers.image.revision=${{ inputs.git-sha }}
-            org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
+            org.opencontainers.image.created=${{ date }}
             org.opencontainers.image.licenses=Proprietary
 
     - name: Check if main Dockerfile exists
