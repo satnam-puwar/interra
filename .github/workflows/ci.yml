@@ -140,14 +140,6 @@ jobs:
         env:
           CI: true
 
-      - name: Upload coverage for ${{ matrix.test-suite }}
-        if: steps.should-run.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-${{ matrix.test-suite }}
-          path: coverage/
-          retention-days: 7
-
   lint:
     runs-on: ubuntu-latest
     env:
