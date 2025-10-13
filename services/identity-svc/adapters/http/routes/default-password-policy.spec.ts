@@ -565,19 +565,16 @@ describe('default password policy routes', () => {
       expect(res.statusCode).toBe(400);
       const body = JSON.parse(res.body);
       expect(body.message).toContain(
-        'Minimum password age cannot be greater than maximum password age',
+        'Minimum password age cannot be greater than or equal to maximum password age',
       );
     });
 
-    it('allows minAge to equal maxAge (boundary case)', async () => {
+    it('rejects when minAge equals maxAge (not allowed)', async () => {
       const payload = buildUpdatePayload({
         minAge: { enabled: true, days: 30 },
-        maxAge: { enabled: true, days: 30 }, // Equal values should be allowed
+        maxAge: { enabled: true, days: 30 }, // Equal values should be rejected
       });
-      const mockEntity = buildMockDefaultPasswordPolicy(payload);
-      (mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy as any).mockResolvedValue(
-        mockEntity,
-      );
+      // No need to mock service since route validation catches this first
 
       const res = await fastify.inject({
         method: 'PUT',
@@ -589,7 +586,12 @@ describe('default password policy routes', () => {
         },
       });
 
-      expect(res.statusCode).toBe(200);
+      expect(res.statusCode).toBe(400);
+      const body = JSON.parse(res.body);
+      expect(body).toHaveProperty('message');
+      expect(body.message).toContain(
+        'Minimum password age cannot be greater than or equal to maximum password age',
+      );
     });
   });
 });

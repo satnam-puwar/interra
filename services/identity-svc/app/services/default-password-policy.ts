@@ -94,7 +94,7 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     }
     // Validate maximum length is not less than minimum length
     if (payload.maxLength != null && payload.maxLength < payload.minLength) {
-      throw new BadValueError('Password maximum length should be more than minimum length');
+      throw new BadValueError('maxLength must be greater than or equal to minLength');
     }
 
     // Validate history settings

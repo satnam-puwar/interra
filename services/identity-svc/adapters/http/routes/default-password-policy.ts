@@ -92,7 +92,7 @@ function validateUpdatePayload(payload: UpdateDefaultPasswordPolicyPayload): voi
     throw new BadValueError('Minimum password age days is required when minimum age is enabled');
   }
 
-  // Validate minimum age is not greater than maximum age when both are enabled
+  // Validate minimum age is not greater than or equal to maximum age when both are enabled
   if (
     payload.maxAge.enabled &&
     payload.minAge.enabled &&
@@ -100,9 +100,11 @@ function validateUpdatePayload(payload: UpdateDefaultPasswordPolicyPayload): voi
     payload.maxAge.days !== null &&
     payload.minAge.days !== undefined &&
     payload.minAge.days !== null &&
-    payload.minAge.days > payload.maxAge.days
+    payload.minAge.days >= payload.maxAge.days
   ) {
-    throw new BadValueError('Minimum password age cannot be greater than maximum password age');
+    throw new BadValueError(
+      'Minimum password age cannot be greater than or equal to maximum password age',
+    );
   }
 }
 
