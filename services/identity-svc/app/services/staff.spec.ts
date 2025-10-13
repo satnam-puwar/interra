@@ -5,7 +5,7 @@ import { User, Role } from '@domain/entities';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IStaffRepository, CreateStaffPayload } from '@domain/interfaces/staff-repo';
-import type { ITenantService } from '@domain/interfaces/tenant-service';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IEntraService } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -65,24 +65,25 @@ function mockStaffRepo(): MockedObject<IStaffRepository> {
   } as unknown as MockedObject<IStaffRepository>;
 }
 
-function mockTenantService(): MockedObject<ITenantService> {
+function mockTenantRepo(): MockedObject<ITenantRepository> {
   return {
-    createTenant: vi.fn(),
-    getTenantById: vi.fn(),
-    updateTenant: vi.fn(),
-    setTenantStatus: vi.fn(),
-    setTenantPublicStatus: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
+    save: vi.fn(),
+    getById: vi.fn(),
+    getAllTenants: vi.fn(),
+    getByName: vi.fn(),
+    enableModuleForTenant: vi.fn(),
     getTenantModules: vi.fn(),
+    setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn(),
-  } as unknown as MockedObject<ITenantService>;
+    delete: vi.fn(),
+  } as unknown as MockedObject<ITenantRepository>;
 }
 
 describe('StaffService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
   let staffRepo: MockedObject<IStaffRepository>;
-  let tenantService: MockedObject<ITenantService>;
+  let tenantRepo: MockedObject<ITenantRepository>;
   let service: StaffService;
   let entraUserService: MockedObject<IEntraService>;
   let authz: MockedObject<IAuthorizationService>;
@@ -106,7 +107,7 @@ describe('StaffService', () => {
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     staffRepo = mockStaffRepo();
-    tenantService = mockTenantService();
+    tenantRepo = mockTenantRepo();
     // Mock Entra service with a successful lookup by default
     entraUserService = {
       checkUserExists: vi.fn().mockResolvedValue({
@@ -127,14 +128,7 @@ describe('StaffService', () => {
       tenantId: new UUID(),
     } as Principal;
     // Default config mock already set via vi.mock above
-    service = new StaffService(
-      userRepo,
-      roleRepo,
-      staffRepo,
-      tenantService,
-      entraUserService,
-      authz,
-    );
+    service = new StaffService(userRepo, roleRepo, staffRepo, tenantRepo, entraUserService, authz);
   });
 
   describe('createStaff', () => {
@@ -270,35 +264,7 @@ describe('StaffService', () => {
 
       const t1 = new UUID();
       const t2 = new UUID();
-      tenantService.searchTenantsWithModules.mockResolvedValue({
-        tenants: [
-          {
-            id: t1.attributes.value,
-            name: 'T1',
-            description: null,
-            contactEmail: 'a@b.com',
-            isActive: true,
-            isPublic: false,
-            status: 'active',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            modules: [],
-          },
-          {
-            id: t2.attributes.value,
-            name: 'T2',
-            description: null,
-            contactEmail: 'c@d.com',
-            isActive: true,
-            isPublic: false,
-            status: 'active',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            modules: [],
-          },
-        ],
-        pagination: { total: 2, page: 1, limit: 500 },
-      });
+      tenantRepo.getAllTenants.mockResolvedValue([{ id: t1 } as any, { id: t2 } as any]);
 
       const savedUser = User.create(
         {
@@ -320,7 +286,7 @@ describe('StaffService', () => {
       const payload: CreateStaffPayload = { ...basePayload, tenantIds: 'ALL' };
       await service.createStaff(payload, principal);
 
-      expect(tenantService.searchTenantsWithModules).toHaveBeenCalled();
+      expect(tenantRepo.getAllTenants).toHaveBeenCalled();
       expect(staffRepo.saveStaffTenant).toHaveBeenCalledTimes(2);
       const calledTenantIds = (staffRepo.saveStaffTenant as any).mock.calls
         .map((c: any[]) => c[0].tenantId.attributes.value)
@@ -345,7 +311,7 @@ describe('StaffService', () => {
         userRepo,
         roleRepo,
         staffRepo,
-        tenantService,
+        tenantRepo,
         entraUserService,
         authz,
       );
@@ -367,7 +333,7 @@ describe('StaffService', () => {
         userRepo,
         roleRepo,
         staffRepo,
-        tenantService,
+        tenantRepo,
         entraUserService,
         authz,
       );

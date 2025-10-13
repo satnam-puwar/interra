@@ -124,6 +124,12 @@ export class PgTenantRepo implements ITenantRepository {
     return tenant ? reconstructTenant(tenant) : null;
   }
 
+  async getAllTenants(): Promise<Tenant[]> {
+    const tenants = await this._client.selectFrom('identity.tenants').selectAll().execute();
+
+    return tenants.map(tenant => reconstructTenant(tenant));
+  }
+
   async enableModuleForTenant(input: {
     tenantId: UUID;
     moduleId: UUID;

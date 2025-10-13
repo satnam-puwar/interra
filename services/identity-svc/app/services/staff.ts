@@ -2,8 +2,8 @@ import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { CreateStaffPayload, IStaffRepository } from '@domain/interfaces/staff-repo';
-import type { ITenantService } from '@domain/interfaces/tenant-service';
-import type { IEntraService } from '@domain/interfaces';
+// import type { ITenantService } from '@domain/interfaces/tenant-service';
+import type { IEntraService, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   NotFoundError,
@@ -24,7 +24,8 @@ export class StaffService {
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly staffRepo: IStaffRepository,
-    private readonly tenantService: ITenantService,
+    private readonly tenantRepo: ITenantRepository,
+    // private readonly tenantService: ITenantService,
     private readonly entraUserService: IEntraService,
     private readonly authz: IAuthorizationService,
   ) {
@@ -134,25 +135,8 @@ export class StaffService {
       for (const id of payload.tenantIds) addTenant(id);
     } else if (payload.tenantIds === 'ALL') {
       // Fetch all tenants and include them
-      let page = 1;
-      const limit = 500;
-      let fetched = 0;
-      let total = Number.POSITIVE_INFINITY;
-      while (fetched < total) {
-        const res = await this.tenantService.searchTenantsWithModules({
-          pagination: { page, limit },
-        });
-
-        const totalCount = res.pagination.total ?? 0;
-        const { tenants } = res;
-        total = totalCount;
-        fetched += tenants.length;
-        for (const t of tenants) {
-          addTenant(new UUID(t.id));
-        }
-        if (tenants.length < limit) break;
-        page += 1;
-      }
+      const tenantsList = await this.tenantRepo.getAllTenants();
+      for (const t of tenantsList) addTenant(new UUID(t.id.attributes.value));
     }
 
     await Promise.all(
