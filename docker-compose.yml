@@ -8,18 +8,6 @@ networks:
     name: horizon
 
 services:
-  dev-azurite:
-    container_name: horizon-platform-dev-azurite
-    image: mcr.microsoft.com/azure-storage/azurite
-    profiles: ['proximity-alerts']
-    restart: unless-stopped
-    command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0
-    ports:
-      - 10000:10000
-      - 10001:10001
-    networks:
-      - horizon
-
   dev-pg-1:
     container_name: horizon-platform-dev-pg-1
     image: postgis/postgis:15-3.5-alpine
@@ -267,8 +255,6 @@ services:
         condition: service_healthy
       dev-pg-1-create-databases:
         condition: service_completed_successfully
-
-  # proximity-alerts-api service removed; only AF2 function and migrations are used for proximity-alerts
 
   proximity-alerts-af2:
     container_name: horizon-platform-proximity-alerts-af2
