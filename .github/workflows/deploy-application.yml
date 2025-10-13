@@ -190,7 +190,12 @@ jobs:
       - prepare
       - update-commercial-manifests
       - update-public-manifests
-    if: needs.validate-inputs.outputs.is-valid == 'true'
+    if: |
+      always() && 
+      needs.validate-inputs.outputs.is-valid == 'true' &&
+      (needs.update-commercial-manifests.result == 'success' || needs.update-commercial-manifests.result == 'skipped') &&
+      (needs.update-public-manifests.result == 'success' || needs.update-public-manifests.result == 'skipped') &&
+      (needs.update-commercial-manifests.result == 'success' || needs.update-public-manifests.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Summary of Deployment Preparation
