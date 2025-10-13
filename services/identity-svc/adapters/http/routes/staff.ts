@@ -15,7 +15,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 export const createStaffSchema = Type.Object({
   email: Type.String({ format: 'email' }),
   password: Type.Optional(Type.String({ minLength: 8 })), // optional: enforce tenant password policy
-  tenantId: Type.String({ format: 'uuid' }),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   tenantIds: Type.Optional(
     Type.Union([Type.Array(Type.String({ format: 'uuid' })), Type.Literal('ALL')]),
