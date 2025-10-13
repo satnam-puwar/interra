@@ -56,15 +56,7 @@ export class StaffService {
     if (!payload.firstName || !payload.lastName) {
       throw new Error('First name and last name are required');
     }
-    // Derive a collision-resistant username from email prefix
-    const baseUsername = payload.email
-      .split('@')[0]
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]/g, '');
-    // Keep short; add random suffix to reduce collision risk
-    const rand = Math.random().toString(36).slice(2, 8);
-    const username = `${baseUsername}`.slice(0, 24); // leave room for suffix
-    const candidateUsername = `${username}-${rand}`;
+
     const user = User.create(
       {
         authId: new UUID(payload.authId),
@@ -73,7 +65,7 @@ export class StaffService {
         middleName: payload.middleName ?? null,
         lastName: payload.lastName,
         email: payload.email,
-        username: candidateUsername, // Derive username from email prefix
+        username: payload.email.split('@')[0], // Derive username from email prefix
         isActive: payload.isActive,
       },
       roles,

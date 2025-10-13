@@ -1,5 +1,3 @@
-// domain/interfaces/user-service.ts
-
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type StaffStatus = 'active' | 'suspended' | 'disabled';
