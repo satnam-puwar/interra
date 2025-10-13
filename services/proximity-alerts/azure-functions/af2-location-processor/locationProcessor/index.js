@@ -12,7 +12,12 @@ const logger = pino({
  */
 module.exports = async function (context, events) {
   try {
-    const partitionId = context?.bindingData?.partitionContext?.partitionId;
+    const partitionId =
+      context &&
+      context.bindingData &&
+      context.bindingData.partitionContext
+        ? context.bindingData.partitionContext.partitionId
+        : undefined;
     logger.info(
       { count: Array.isArray(events) ? events.length : 0, partitionId },
       'Received location events',

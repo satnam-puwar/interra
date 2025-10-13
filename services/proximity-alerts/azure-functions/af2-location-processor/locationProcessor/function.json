@@ -10,5 +10,5 @@
       "cardinality": "many"
     }
   ],
-  "scriptFile": "index.js"
+  "scriptFile": "./index.js"
 }

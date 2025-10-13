@@ -8,9 +8,9 @@ AF1 is intentionally skipped per project scope.
 
 - `azure-functions/af2-location-processor/`
   - Azure Functions app (Node.js) with Event Hub trigger
-  - `functions/locationProcessor/` — AF2 handler (`index.js`) and binding (`function.json`)
+  - `locationProcessor/` — AF2 handler (`index.js`) and binding (`function.json`)
   - `host.json`, `package.json`
-  - co-located tests, e.g. `functions/locationProcessor/index.spec.ts`
+  - co-located tests, e.g. `locationProcessor/index.spec.ts`
 - `app/` — infrastructure services (Redis, Cosmos, DB, Event Hub), proximity services
 - `domain/` — validation and domain rules (geospatial/jobs removed; PostGIS used instead)
 - `infrastructure/database/` — Flyway migrations and seed SQL
@@ -118,7 +118,7 @@ docker push $IMAGE
 
 ## Handler Details
 
-- `azure-functions/af2-location-processor/functions/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
+- `azure-functions/af2-location-processor/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
 - `index.js` uses pino for structured logging and can import compiled modules from `/_compiled`
   - Example: `require('../../_compiled/domain/events/validators.js')`
 
@@ -131,7 +131,7 @@ docker push $IMAGE
 ## Testing
 
 - Tests are co-located in the respective domains (existing domain tests remain)
-- For `af2-location-processor`, consider adding unit tests near `functions/locationProcessor/index.js`
+- For `af2-location-processor`, consider adding unit tests near `locationProcessor/index.js`
 
 ## Troubleshooting
 

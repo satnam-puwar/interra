@@ -25,10 +25,9 @@ WORKDIR /home/site/wwwroot
 RUN cp /workspace/services/proximity-alerts/azure-functions/af2-location-processor/host.json ./host.json && \
     cp /workspace/services/proximity-alerts/azure-functions/af2-location-processor/package.json ./package.json
 
-# Copy functions directly to wwwroot (flatten the structure)
-# Azure Functions expects: /home/site/wwwroot/functionName/
-# NOT: /home/site/wwwroot/functions/functionName/
-RUN cp -r /workspace/services/proximity-alerts/azure-functions/af2-location-processor/functions/* .
+# Copy the function directories directly to wwwroot
+# Azure Functions expects: /home/site/wwwroot/<functionName>/
+RUN cp -r /workspace/services/proximity-alerts/azure-functions/af2-location-processor/locationProcessor ./locationProcessor
 
 # Ensure node modules present for AF2 folder (shared deps already installed at root; this will create a local lockfile if needed)
 RUN pnpm install --prod --frozen-lockfile=false
