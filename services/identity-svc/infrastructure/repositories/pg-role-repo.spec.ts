@@ -62,15 +62,21 @@ describe('PgRoleRepo', async () => {
       })
       .execute();
 
-    // Only insert if this tenant_module does not already exist
-    const existing = await db
-      .selectFrom('identity.tenant_modules')
-      .select(['tenantId', 'moduleId'])
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('moduleId', '=', moduleId.attributes.value)
-      .executeTakeFirst();
+    // Prefer ON CONFLICT DO NOTHING over a pre-check to simplify setup
+    await db
+      .insertInto('identity.tenant_modules')
+      .values({
+        tenantId: tenantId.attributes.value,
+        moduleId: moduleId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value,
+      })
+      .onConflict(oc => oc.doNothing())
+      .execute();
 
-    if (!existing) {
+    // Skip the legacy insert below
+    if (false) {
       await db
         .insertInto('identity.tenant_modules')
         .values({
