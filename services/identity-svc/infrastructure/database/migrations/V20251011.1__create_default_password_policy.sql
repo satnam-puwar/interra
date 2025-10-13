@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS "identity"."default_password_policy" (
     -- Character Length Restrictions
     min_length INT NOT NULL DEFAULT 8,
     max_length INT,
+    CONSTRAINT chk_default_min_length CHECK (min_length >= 1),
     CONSTRAINT chk_default_password_length CHECK (max_length IS NULL OR max_length >= min_length),
 
     -- Character Type Restrictions
@@ -86,7 +87,7 @@ INSERT INTO "identity"."default_password_policy" (
     updated_at
 ) VALUES (
     8,                                                    -- min_length
-    8,                                                    -- max_length
+    128,                                                  -- max_length
     true,                                                 -- require_uppercase
     true,                                                 -- require_lowercase
     true,                                                 -- require_number

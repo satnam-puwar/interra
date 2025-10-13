@@ -45,24 +45,24 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
 
     DefaultPasswordPolicyService.validatePasswordPolicyPayload(payload);
 
-    // If maxLength is not provided, set it to minLength
-    payload.maxLength = payload.maxLength ?? payload.minLength;
+    // Normalize without mutating input. Default maxLength if missing to avoid exact-length enforcement.
+    const maxLength = payload.maxLength ?? 128;
 
     // Use the authenticated user's ID for update operations
     const result = await this._defaultPasswordPolicyRepo.update(
       {
         minLength: payload.minLength,
-        maxLength: payload.maxLength,
+        maxLength,
         requireUppercase: payload.requireUppercase,
         requireLowercase: payload.requireLowercase,
         requireNumber: payload.requireNumber,
         requireSpecialChar: payload.requireSpecialChar,
         enforceHistory: payload.history.enabled,
-        historyCount: payload.history.count ?? null,
+        historyCount: payload.history.enabled ? (payload.history.count ?? null) : null,
         enableMaxAge: payload.maxAge.enabled,
-        maxAgeDays: payload.maxAge.days ?? null,
+        maxAgeDays: payload.maxAge.enabled ? (payload.maxAge.days ?? null) : null,
         enableMinAge: payload.minAge.enabled,
-        minAgeDays: payload.minAge.days ?? null,
+        minAgeDays: payload.minAge.enabled ? (payload.minAge.days ?? null) : null,
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
       },
       principal.userId,
@@ -72,8 +72,12 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
   }
 
   private static validatePasswordPolicyPayload(payload: UpdateDefaultPasswordPolicyPayload): void {
+    // Enforce minimum length
+    if (payload.minLength < 1) {
+      throw new BadValueError('Minimum password length must be at least 1');
+    }
     // Validate maximum length is not less than minimum length
-    if (payload.maxLength && payload.maxLength < payload.minLength) {
+    if (payload.maxLength != null && payload.maxLength < payload.minLength) {
       throw new BadValueError('Password maximum length should be more than minimum length');
     }
 
@@ -85,8 +89,11 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
         payload.history.count < 1)
     ) {
       throw new BadValueError(
-        'Password history count should be greater than 1 if history enforcement is enabled',
+        'Password history count should be at least 1 when history enforcement is enabled',
       );
+    }
+    if (payload.history.enabled && (payload.history.count ?? 0) > 24) {
+      throw new BadValueError('Password history count cannot exceed 24 when enabled');
     }
 
     // Validate maximum age settings
@@ -96,6 +103,9 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     ) {
       throw new BadValueError('Maximum password age must be at least 1 day when enabled');
     }
+    if (payload.maxAge.enabled && (payload.maxAge.days ?? 0) > 365) {
+      throw new BadValueError('Maximum password age cannot exceed 365 days when enabled');
+    }
 
     // Validate minimum age settings
     if (
@@ -104,8 +114,11 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     ) {
       throw new BadValueError('Minimum password age must be at least 1 day when enabled');
     }
+    if (payload.minAge.enabled && (payload.minAge.days ?? 0) > 90) {
+      throw new BadValueError('Minimum password age cannot exceed 90 days when enabled');
+    }
 
-    // Validate minimum age is not greater than or equal to maximum age
+    // Validate minimum age is not >= maximum age (when both enabled)
     if (
       payload.maxAge.enabled &&
       payload.minAge.enabled &&

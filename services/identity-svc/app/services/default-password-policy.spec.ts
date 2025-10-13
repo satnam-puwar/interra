@@ -150,5 +150,204 @@ describe('DefaultPasswordPolicyService', () => {
         BadValueError,
       );
     });
+
+    it('should propagate authorization errors', async () => {
+      mockAuthz.enforceOrThrow = vi.fn().mockRejectedValue(new Error('Unauthorized'));
+
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: false },
+        minAge: { enabled: false },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Unauthorized',
+      );
+    });
+
+    it('should validate maxAge days when maxAge is enabled', async () => {
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: true, days: null },
+        minAge: { enabled: false },
+        requireChangeOnFirstLogin: false,
+      };
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        BadValueError,
+      );
+    });
+
+    it('should validate minAge days when minAge is enabled', async () => {
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: false },
+        minAge: { enabled: true, days: null },
+        requireChangeOnFirstLogin: false,
+      };
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        BadValueError,
+      );
+    });
+
+    it('should handle repository errors', async () => {
+      mockRepo.update = vi.fn().mockRejectedValue(new Error('Database error'));
+
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: false },
+        minAge: { enabled: false },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Database error',
+      );
+    });
+
+    it('should validate minimum length is at least 1', async () => {
+      const payload = {
+        minLength: 0,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: false },
+        minAge: { enabled: false },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Minimum password length must be at least 1',
+      );
+    });
+
+    it('should validate history count upper bound when history is enabled', async () => {
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: true, count: 25 },
+        maxAge: { enabled: false },
+        minAge: { enabled: false },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Password history count cannot exceed 24 when enabled',
+      );
+    });
+
+    it('should validate maxAge upper bound when maxAge is enabled', async () => {
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: true, days: 400 },
+        minAge: { enabled: false },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Maximum password age cannot exceed 365 days when enabled',
+      );
+    });
+
+    it('should validate minAge upper bound when minAge is enabled', async () => {
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: false },
+        minAge: { enabled: true, days: 100 },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Minimum password age cannot exceed 90 days when enabled',
+      );
+    });
+
+    it('should validate minAge is less than maxAge when both are enabled', async () => {
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false },
+        maxAge: { enabled: true, days: 30 },
+        minAge: { enabled: true, days: 30 },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Maximum validity days of a password must be greater than minimum validity days',
+      );
+    });
+  });
+
+  describe('getDefaultPasswordPolicy authorization errors', () => {
+    it('should propagate authorization errors on get', async () => {
+      const mockPrincipal = {
+        userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        tenantId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      } as any;
+
+      mockAuthz.enforceOrThrow = vi.fn().mockRejectedValue(new Error('Unauthorized'));
+
+      await expect(service.getDefaultPasswordPolicy(mockPrincipal)).rejects.toThrow('Unauthorized');
+    });
+
+    it('should handle repository errors on get', async () => {
+      const mockPrincipal = {
+        userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        tenantId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      } as any;
+
+      mockRepo.get = vi.fn().mockRejectedValue(new Error('Database error'));
+
+      await expect(service.getDefaultPasswordPolicy(mockPrincipal)).rejects.toThrow(
+        'Database error',
+      );
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely';
+import type { Kysely } from 'kysely';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
 import {
   DefaultPasswordPolicy,
@@ -81,7 +81,6 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
         minAgeDays: defaultPasswordPolicy.minAgeDays ?? null,
         requireChangeOnFirstLogin: defaultPasswordPolicy.requireChangeOnFirstLogin,
         updatedBy: userId.attributes.value,
-        updatedAt: sql`NOW()`,
       })
       .where('id', '=', existingPolicy.id.attributes.value)
       .returningAll()

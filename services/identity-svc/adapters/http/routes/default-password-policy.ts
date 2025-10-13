@@ -33,7 +33,30 @@ const updateDefaultPasswordPolicyRequestDTO = Type.Object({
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
 });
 
-const defaultPasswordPolicyDetails = createEntitySchema(updateDefaultPasswordPolicyRequestDTO);
+// Response attributes schema (nullable where transformer can emit null)
+const defaultPasswordPolicyAttributesDTO = Type.Object({
+  minLength: Type.Number({ minimum: 8 }),
+  maxLength: Type.Number({ minimum: 8, maximum: 256 }),
+  requireUppercase: Type.Boolean(),
+  requireLowercase: Type.Boolean(),
+  requireNumber: Type.Boolean(),
+  requireSpecialChar: Type.Boolean(),
+  history: Type.Object({
+    enabled: Type.Boolean(),
+    count: Type.Union([Type.Number({ minimum: 1, maximum: 24 }), Type.Null()]),
+  }),
+  maxAge: Type.Object({
+    enabled: Type.Boolean(),
+    days: Type.Union([Type.Number({ minimum: 1, maximum: 365 }), Type.Null()]),
+  }),
+  minAge: Type.Object({
+    enabled: Type.Boolean(),
+    days: Type.Union([Type.Number({ minimum: 1, maximum: 90 }), Type.Null()]),
+  }),
+  requireChangeOnFirstLogin: Type.Boolean(),
+});
+
+const defaultPasswordPolicyDetails = createEntitySchema(defaultPasswordPolicyAttributesDTO);
 
 const defaultPasswordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { defaultPasswordPolicy } = fastify.diContainer;

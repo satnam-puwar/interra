@@ -15,18 +15,9 @@ import { buildFastifyTestServer } from '../tests/server-factory';
 import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy';
 import defaultPasswordPolicyRoutes from './default-password-policy';
 
-vi.mock('@intterra/http', async () => {
-  const actual = await vi.importActual('@intterra/http');
-  return {
-    ...actual,
-    getAuthenticatedUser: vi.fn(),
-  };
-});
-
 describe('default password policy routes', () => {
   let fastify: FastifyInstance;
   let mockDefaultPasswordPolicyService: IDefaultPasswordPolicyService & Record<string, any>;
-  let mockGetAuthenticatedUser: any;
 
   const userId = new UUID('550e8400-e29b-41d4-a716-446655440010');
   const tenantId = new UUID('67498291-cd19-4d59-a9a9-826c46781299');
@@ -119,10 +110,6 @@ describe('default password policy routes', () => {
       termsAndConditionsService: {} as any,
       notificationService: {} as any,
     };
-
-    const { getAuthenticatedUser } = await import('@intterra/http');
-    mockGetAuthenticatedUser = getAuthenticatedUser as any;
-    mockGetAuthenticatedUser.mockReturnValue(mockUserPayload);
 
     fastify = buildFastifyTestServer();
     fastify.decorate('diContainer', mockDiContainer);
@@ -297,8 +284,11 @@ describe('default password policy routes', () => {
       expect(res.statusCode).toBe(200);
       const body: DefaultPasswordPolicyDTO = JSON.parse(res.body);
       expect(body.attributes.history.enabled).toBe(false);
+      expect(body.attributes.history.count).toBeNull(); // Pin DTO null for disabled features
       expect(body.attributes.maxAge.enabled).toBe(false);
+      expect(body.attributes.maxAge.days).toBeNull(); // Pin DTO null for disabled features
       expect(body.attributes.minAge.enabled).toBe(false);
+      expect(body.attributes.minAge.days).toBeNull(); // Pin DTO null for disabled features
       expect(body.attributes.requireChangeOnFirstLogin).toBe(false);
     });
 
