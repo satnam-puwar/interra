@@ -545,6 +545,132 @@ describe('PgRoleRepo', async () => {
       expect(foundRole).toBeNull();
     });
   });
+  describe('getRolesByModules', () => {
+    it('returns only active roles for modules linked to the tenant', async () => {
+      // Create another module linked to the same tenant
+      const moduleBId = new UUID();
+      await db
+        .insertInto('identity.modules')
+        .values({
+          id: moduleBId.attributes.value,
+          name: 'Module B',
+          description: 'Second module',
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+      await db
+        .insertInto('identity.tenant_modules')
+        .values({
+          tenantId: tenantId.attributes.value,
+          moduleId: moduleBId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Unlinked module (no tenant_modules row)
+      const moduleCId = new UUID();
+      await db
+        .insertInto('identity.modules')
+        .values({
+          id: moduleCId.attributes.value,
+          name: 'Module C',
+          description: 'Unlinked module',
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Seed roles across modules
+      const rolesToInsert = [
+        { name: 'A1', module: moduleId, isActive: true },
+        { name: 'A2_inactive', module: moduleId, isActive: false },
+        { name: 'B1', module: moduleBId, isActive: true },
+        { name: 'C1', module: moduleCId, isActive: true }, // should not appear (unlinked module)
+      ];
+      for (const r of rolesToInsert) {
+        await db
+          .insertInto('identity.roles')
+          .values({
+            id: new UUID().attributes.value,
+            name: r.name,
+            description: `${r.name} description`,
+            moduleId: r.module.attributes.value,
+            isActive: r.isActive,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })
+          .execute();
+      }
+
+      const result = await roleRepo.getRolesByModules([moduleId, moduleBId], tenantId);
+      const names = result.map(r => r.attributes.name);
+      expect(names).toEqual(expect.arrayContaining(['A1', 'B1']));
+      expect(names).not.toContain('A2_inactive');
+      expect(names).not.toContain('C1');
+      // Only two active, linked roles
+      expect(result).toHaveLength(2);
+    });
+
+    it('returns empty when tenant_module is inactive', async () => {
+      // Insert an active role under the default linked module
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: new UUID().attributes.value,
+          name: 'DeactivatedLinkRole',
+          description: 'Should not be returned when link inactive',
+          moduleId: moduleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Deactivate tenant_modules link for this module
+      await db
+        .updateTable('identity.tenant_modules')
+        .set({ isActive: false })
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('moduleId', '=', moduleId.attributes.value)
+        .execute();
+
+      const result = await roleRepo.getRolesByModules([moduleId], tenantId);
+      expect(result).toHaveLength(0);
+    });
+
+    it('returns empty array when moduleIds is empty', async () => {
+      const result = await roleRepo.getRolesByModules([], tenantId);
+      expect(result).toEqual([]);
+    });
+
+    it('ignores module IDs without roles or linkage and returns available ones', async () => {
+      const hasRoleModuleId = moduleId; // already linked in beforeEach
+      const missingModuleId = new UUID(); // not created, no link
+
+      // Seed single role under linked module
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: new UUID().attributes.value,
+          name: 'OnlyHere',
+          description: 'Present only in linked module',
+          moduleId: hasRoleModuleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await roleRepo.getRolesByModules([hasRoleModuleId, missingModuleId], tenantId);
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.name).toBe('OnlyHere');
+    });
+  });
 
   describe('getRolesPaginated', () => {
     beforeEach(async () => {

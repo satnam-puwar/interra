@@ -25,4 +25,5 @@ export interface IRoleRepository {
    */
   getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null>;
   getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse>;
+  getRolesByModules(moduleIds: UUID[], tenantId: UUID): Promise<Role[]>;
 }

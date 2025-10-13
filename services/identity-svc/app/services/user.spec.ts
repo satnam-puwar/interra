@@ -140,6 +140,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getRolesByNames: vi.fn(),
     getRoleById: vi.fn(),
     getRolesPaginated: vi.fn(),
+    getRolesByModules: vi.fn(),
   };
 }
 
