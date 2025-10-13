@@ -1,7 +1,12 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema } from '@intterra/http';
+import {
+  getAuthenticatedUser,
+  errorResponseSchemas,
+  createEntitySchema,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import type { User } from '@domain/entities';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -141,6 +146,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         body: createStaffSchema,
         response: {
@@ -153,6 +159,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const payload = req.body;
+      const { resolvedTenantId } = req;
       const userPayload = getAuthenticatedUser(req);
       // #region Check Email exist in Entra
       const entraLookup = await entraUserService.checkUserExists(payload.email);
@@ -168,7 +175,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       // Ensure required password is present for downstream service; generate a strong temp one if missing
-      const { tenantId, roleIds, tenantIds } = payload;
+      const { roleIds, tenantIds } = payload;
       const authId = entraLookup.id;
       // Ensure names are present in Entra profile (no fallback to payload names)
       const missingName =
@@ -186,7 +193,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         lastName,
         email: payload.email,
         authId,
-        tenantId: new UUID(tenantId),
+        tenantId: resolvedTenantId,
         createdBy: userPayload.userId.attributes.value,
         updatedBy: userPayload.userId.attributes.value,
         isActive: true,
