@@ -5,6 +5,7 @@ import type { IncidentDatabase } from '@infrastructure/database/database';
 import {
   PgCommandTeamRepo,
   PgIncidentTypeRepo,
+  PgIncidentStatusRepo,
   PgAgencyRepo,
   PgCauseOfFireRepo,
   PgCountyRepo,
@@ -12,6 +13,7 @@ import {
 import {
   CommandTeamService,
   IncidentTypeService,
+  IncidentStatusService,
   AgencyService,
   CauseOfFireService,
   CountyService,
@@ -21,6 +23,8 @@ import type {
   ICommandTeamService,
   IIncidentTypeRepository,
   IIncidentTypeService,
+  IIncidentStatusRepository,
+  IIncidentStatusService,
   IAgencyRepository,
   IAgencyService,
   ICauseOfFireRepository,
@@ -51,6 +55,8 @@ export interface IncidentServiceDIContainer {
   commandTeamService: ICommandTeamService;
   incidentTypeRepository: IIncidentTypeRepository;
   incidentTypeService: IIncidentTypeService;
+  incidentStatusRepository: IIncidentStatusRepository;
+  incidentStatusService: IIncidentStatusService;
   agencyRepository: IAgencyRepository;
   agencyService: IAgencyService;
   causeOfFireRepository: ICauseOfFireRepository;
@@ -100,6 +106,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Create repositories
   const commandTeamRepository = new PgCommandTeamRepo(db);
   const incidentTypeRepository = new PgIncidentTypeRepo(db);
+  const incidentStatusRepository = new PgIncidentStatusRepo(db);
   const agencyRepository = new PgAgencyRepo(db);
   const causeOfFireRepository = new PgCauseOfFireRepo(db);
   const countyRepository = new PgCountyRepo(db);
@@ -135,6 +142,10 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Initialize application services
   const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
   const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
+  const incidentStatusService = new IncidentStatusService(
+    authorizationService,
+    incidentStatusRepository,
+  );
   const agencyService = new AgencyService(authorizationService, agencyRepository);
   const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
   const countyService = new CountyService(authorizationService, countyRepository);
@@ -146,6 +157,8 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     commandTeamService,
     incidentTypeRepository,
     incidentTypeService,
+    incidentStatusRepository,
+    incidentStatusService,
     agencyRepository,
     agencyService,
     causeOfFireRepository,
