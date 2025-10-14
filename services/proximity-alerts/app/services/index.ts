@@ -5,3 +5,5 @@ export * from './event-hub.service';
 export * from './proximity.service';
 export * from './location-processor.service';
 export * from './perimeter-state.service';
+export * from './loi-update-processor.service';
+export * from './notification-queue.service';

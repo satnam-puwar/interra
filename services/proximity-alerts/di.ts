@@ -12,6 +12,8 @@ import {
   IncidentRGIReindexService,
   LocationProcessorService,
   PerimeterStateService,
+  LoiUpdateProcessorService,
+  NotificationQueueService,
 } from './app/services';
 import {
   PgIncidentRepository,
@@ -43,6 +45,8 @@ export interface ProximityAlertsDIContainer {
   incidentRGIReindexService: IncidentRGIReindexService;
   perimeterStateService: PerimeterStateService;
   locationProcessorService: LocationProcessorService;
+  loiUpdateProcessorService: LoiUpdateProcessorService;
+  notificationQueueService: NotificationQueueService;
 }
 
 // Create and configure the DI container
@@ -164,6 +168,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       catchupMinDistanceMeters: parseInt(process.env.CATCHUP_MIN_DISTANCE_METERS ?? '200'),
       catchupMinIntervalMs: parseInt(process.env.CATCHUP_MIN_INTERVAL_MS ?? '300000'),
       userLocationsGeohashPrecision: parseInt(process.env.USER_LOCATIONS_GEOHASH_PRECISION ?? '5'),
+      enableLoiEventsInLocationStream: (process.env.ENABLE_LOI_EVENTS_IN_LOCATION_STREAM ?? 'false') === 'true',
     },
     {
       redisService,
@@ -176,6 +181,28 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       incidentRepository,
     } as ProximityAlertsDIContainer,
   );
+
+  // Create LOI update processor service
+  const loiUpdateProcessorService = new LoiUpdateProcessorService({
+    db,
+    databaseService,
+    redisService,
+    cosmosService,
+    eventHubService,
+    incidentRepository,
+    locationOfInterestRepository,
+    reverseGeofenceIndexRepository,
+    userPerimeterStateRepository,
+    incidentPerimeterService,
+    reverseGeofenceService,
+    rgiIndexService,
+    incidentRGIReindexService,
+    perimeterStateService,
+    locationProcessorService,
+  } as ProximityAlertsDIContainer);
+
+  // Create notification queue service
+  const notificationQueueService = new NotificationQueueService(cosmosService);
 
   return {
     db,
@@ -193,5 +220,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     incidentRGIReindexService,
     perimeterStateService,
     locationProcessorService,
+    loiUpdateProcessorService,
+    notificationQueueService,
   };
 }

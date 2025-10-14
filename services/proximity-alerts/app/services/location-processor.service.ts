@@ -1,7 +1,7 @@
 import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
 import type { ProximityAlertsDIContainer } from '../../di.js';
-import type { LocationEvent } from '../../types/events.js';
-import { validateLocationEvent } from '../../domain/events/validators.js';
+import type { LocationEvent, LoiUpdateEvent } from '../../types/events.js';
+import { validateLocationEvent, validateLoiUpdateEvent } from '../../domain/events/validators.js';
 import { encodeGeohash } from '../utils/geohash.js';
 
 export interface LocationProcessorConfig {
@@ -13,6 +13,7 @@ export interface LocationProcessorConfig {
   catchupMinDistanceMeters: number;
   catchupMinIntervalMs: number;
   userLocationsGeohashPrecision: number;
+  enableLoiEventsInLocationStream?: boolean;
 }
 
 export class LocationProcessorService {
@@ -77,30 +78,40 @@ export class LocationProcessorService {
       `Processing ${events.length} location events from partition ${context.partitionId}`,
     );
 
-    const validEvents: LocationEvent[] = [];
+    const validLocationEvents: LocationEvent[] = [];
+    const validLoiEvents: LoiUpdateEvent[] = [];
 
-    // Validate events
+    // Validate and route events
     for (const event of events) {
+      const payload = event.body as unknown;
       try {
-        const validation = validateLocationEvent(event.body as unknown);
-
-        if (validation.isValid) {
-          validEvents.push(validation.data as LocationEvent);
-        } else {
-          console.warn('Invalid location event:', validation.errors);
+        const loc = validateLocationEvent(payload);
+        if (loc.isValid) {
+          validLocationEvents.push(loc.data as LocationEvent);
+          continue;
         }
+
+        if (this.config.enableLoiEventsInLocationStream === true) {
+          const loi = validateLoiUpdateEvent(payload);
+          if (loi.isValid) {
+            validLoiEvents.push(loi.data as LoiUpdateEvent);
+            continue;
+          }
+        }
+
+        console.warn('Invalid event payload for both LocationEvent and (optional) LoiUpdateEvent');
       } catch (error) {
-        console.error('Error validating location event:', error);
+        console.error('Error validating incoming event:', error);
       }
     }
 
-    if (validEvents.length === 0) {
-      console.log('No valid location events to process');
+    if (validLocationEvents.length === 0 && validLoiEvents.length === 0) {
+      console.log('No valid events to process');
       return;
     }
 
-    // Process each valid event
-    for (const locationEvent of validEvents) {
+    // Process each valid location event
+    for (const locationEvent of validLocationEvents) {
       try {
         await this.processLocationEvent(locationEvent);
       } catch (error) {
@@ -109,7 +120,19 @@ export class LocationProcessorService {
       }
     }
 
-    console.log(`Successfully processed ${validEvents.length} location events`);
+    // Process each valid LOI update (optional path)
+    if (this.config.enableLoiEventsInLocationStream === true && validLoiEvents.length > 0) {
+      const { loiUpdateProcessorService } = this.container;
+      for (const loiEvent of validLoiEvents) {
+        try {
+          await loiUpdateProcessorService.processLoiUpdate(loiEvent);
+        } catch (error) {
+          console.error('Error processing LOI update event:', error);
+        }
+      }
+    }
+
+    console.log(`Successfully processed ${validLocationEvents.length} location events and ${validLoiEvents.length} LOI events`);
   }
 
   private async processLocationEvent(locationEvent: LocationEvent): Promise<void> {
@@ -121,6 +144,7 @@ export class LocationProcessorService {
       rgiIndexService,
       perimeterStateService,
       incidentRepository,
+      notificationQueueService,
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
@@ -230,49 +254,27 @@ export class LocationProcessorService {
       incidentsWithRadius
     );
 
-    // Process notifications for each transition
-    for (const transition of transitions) {
-      try {
-        if (transition.shouldNotify && transition.notificationType) {
-          // Check if we should enqueue a notification job
-          const shouldEnqueue = await cosmosService.shouldEnqueue(userId, transition.incidentId);
-
-          if (!shouldEnqueue) {
-            console.log(
-              `Skipping notification for user ${userId} and incident ${transition.incidentId} - already processed`,
-            );
-            continue;
-          }
-
-          // Enqueue notification
-          await cosmosService.enqueueNotification(userId, transition.incidentId, transition.notificationType);
-          
-          console.log(
-            `Enqueued ${transition.notificationType} notification for user ${userId} and incident ${transition.incidentId} (distance ${transition.distanceMeters}m)`,
-          );
-        }
-
-        // Update Redis with user location in sharded region GeoSet
-        const regionId = encodeGeohash(lat, lon, this.config.userLocationsGeohashPrecision);
-        await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userId);
-
-        // Store user location with TTL
-        const locationKey = `user:location:${userId}`;
-        await redisService.hSet(locationKey, 'lat', lat.toString());
-        await redisService.hSet(locationKey, 'lon', lon.toString());
-        const timestampMs = locationEvent.timestamp ?? Date.now();
-        await redisService.hSet(locationKey, 'timestamp', timestampMs.toString());
-
-        // Set TTL for location data (24 hours)
-        await redisService.client.expire(locationKey, 86400);
-
-        console.log(
-          `Processed location for user ${userId} and incident ${transition.incidentId} (${transition.transitionType}, distance ${transition.distanceMeters}m)`,
-        );
-      } catch (error) {
-        console.error(`Error processing incident ${transition.incidentId} for user ${userId}:`, error);
-      }
+    // Deduplicate and enqueue notifications in a batch
+    const queueItems = transitions
+      .filter(t => t.shouldNotify && t.notificationType)
+      .map(t => ({ userId, incidentId: t.incidentId, notificationType: t.notificationType! }));
+    if (queueItems.length > 0) {
+      await notificationQueueService.enqueueTransitions(queueItems);
     }
+
+    // Update Redis with user location in sharded region GeoSet
+    const regionId = encodeGeohash(lat, lon, this.config.userLocationsGeohashPrecision);
+    await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userId);
+
+    // Store user location with TTL
+    const locationKey = `user:location:${userId}`;
+    await redisService.hSet(locationKey, 'lat', lat.toString());
+    await redisService.hSet(locationKey, 'lon', lon.toString());
+    const timestampMs = locationEvent.timestamp ?? Date.now();
+    await redisService.hSet(locationKey, 'timestamp', timestampMs.toString());
+
+    // Set TTL for location data (24 hours)
+    await redisService.client.expire(locationKey, 86400);
 
     // Update reverse geofence index for user's locations of interest
     try {

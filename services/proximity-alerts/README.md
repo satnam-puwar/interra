@@ -14,6 +14,24 @@ AF1 is intentionally skipped per project scope.
 - **State Persistence**: Maintains user perimeter state in both PostgreSQL (source of truth) and Redis (fast access)
 - **Configurable Reminders**: Customizable reminder intervals (default: 30 minutes)
 
+### Dynamic Catch-Up Guardrail
+- Prevents excessive PostGIS queries by only running a targeted catch-up when either:
+  - The user moved a significant distance since the last catch-up
+  - Or sufficient time has elapsed since the last catch-up
+- Runs an `ST_DWithin` query scoped to incidents created after the last catch-up timestamp
+
+### Geohash-Sharded User Location Storage
+- Writes user locations to sharded Redis GeoSets by geohash prefix: `user_locations:{geohashPrefix}`
+- Replaces the previous global `user:locations` GeoSet for better scalability
+
+### RGI Lookup on LOI Update
+- On LOI upsert/enable, fetches precomputed incident candidates from `reverse_geofence_index`
+- Hydrates and evaluates transitions to enqueue any missed notifications
+
+### Centralized Notification Dedup + Queueing
+- A dedicated queue service batches transitions, validates against `notification_history` and in-flight jobs, and enqueues to `notification_jobs`
+- Reduces duplicate work and consolidates queueing logic
+
 ### Core Functionality
 - Real-time location event processing via Azure Event Hubs
 - PostGIS-powered geospatial distance calculations
@@ -58,6 +76,19 @@ Add these to your environment (see `services/proximity-alerts/env.template` for 
 ### Perimeter Check Configuration
 - `PERIMETER_REMINDER_INTERVAL_MS` — Reminder interval in milliseconds (default: 1800000 = 30 minutes)
 - `USER_RADIUS_PREFERENCE_TABLE` — Optional table name for user-specific radius overrides
+
+### Catch-Up and Sharding Configuration
+- `CATCHUP_MIN_DISTANCE_METERS` — Movement threshold in meters to trigger catch-up (default: 200)
+- `CATCHUP_MIN_INTERVAL_MS` — Time threshold in ms to trigger catch-up (default: 300000)
+- `USER_LOCATIONS_GEOHASH_PRECISION` — Geohash precision for sharded user location GeoSets (default: 5)
+
+### Mixed Event Routing (optional)
+- `ENABLE_LOI_EVENTS_IN_LOCATION_STREAM` — If `true`, the location processor will also accept `LoiUpdateEvent` messages on the same Event Hub stream and route them to the LOI update processor (default: `false`).
+
+### Catch-Up and Sharding Configuration
+- `CATCHUP_MIN_DISTANCE_METERS` — Movement threshold in meters to trigger catch-up (default: 200)
+- `CATCHUP_MIN_INTERVAL_MS` — Time threshold in ms to trigger catch-up (default: 300000)
+- `USER_LOCATIONS_GEOHASH_PRECISION` — Geohash precision for sharded user location GeoSets (default: 5)
 
 ## Database Schema
 
@@ -326,6 +357,155 @@ Processed location for user USER_ID and incident INCIDENT_ID (entry, distance Xm
 ```
 
 #### 2. Test Reminder Logic
+#### 3. Test Catch-Up Guardrail
+
+```bash
+# Seed an incident near (A), store catch-up baseline by sending event at A
+# After baseline, send another event at (B) >200m away or wait >5min and send at A
+# Expect targeted recent-incidents query and deduped enqueue
+```
+
+#### 4. Test Geohash Sharded Writes
+
+```bash
+# Send two events within same geohash prefix -> data appears under same key
+# Send a far event crossing geohash prefix -> appears under a different key
+# Keys: user_locations:{geohashPrefix}
+```
+
+#### 5. Test LOI Update RGI Lookup
+
+```ts
+// Ensure RGI is populated for the LOI
+await container.loiUpdateProcessorService.processLoiUpdate({
+  loiId: '<loi-uuid>', userId: '<user-uuid>', lat: 37.7899, lon: -122.4001,
+  radiusMeters: 500, enabled: true
+});
+// Expect transitions evaluated and notifications enqueued (deduped)
+```
+
+#### 6. Test Centralized Dedup + Queueing
+
+```bash
+# Send duplicate events causing same transition soon after
+# Check Cosmos: only one job exists for the (userId, incidentId) pair in PENDING/PROCESSING
+```
+
+## Sample Test Data (Copy-Paste)
+
+Use the following end-to-end sample to exercise all features quickly.
+
+### 1) Environment
+
+Set in `services/proximity-alerts/azure-functions/af2-location-processor/local.settings.json` → Values:
+
+```json
+{
+  "CATCHUP_MIN_DISTANCE_METERS": "200",
+  "CATCHUP_MIN_INTERVAL_MS": "300000",
+  "USER_LOCATIONS_GEOHASH_PRECISION": "5",
+  "ENABLE_LOI_EVENTS_IN_LOCATION_STREAM": "true"
+}
+```
+
+### 2) Seed Incident and LOI (PostgreSQL)
+
+Connect to Postgres:
+
+```bash
+docker exec -it horizon-platform-dev-pg-1 psql -U local-admin -d proximity
+```
+
+Run SQL (SF Financial District coordinates):
+
+```sql
+-- Replace USER_UUID and LOI_UUID if desired
+-- 2km radius incident
+INSERT INTO proximity.incidents (
+  incident_id, tenant_id, name, description, location, radius_meters, status, incident_creation_timestamp, created_at, updated_at
+) VALUES (
+  gen_random_uuid(), 't-1', 'Test Incident A', 'Sample incident near SF',
+  ST_GeogFromText('POINT(-122.40010 37.78990)'), 2000, 'active', NOW() - INTERVAL '3 minutes', NOW(), NOW()
+) RETURNING incident_id;
+
+-- User LOI (1km)
+INSERT INTO proximity.locations_of_interest (
+  loi_id, user_id, name, description, location, radius_meters, enabled, incident_creation_timestamp, created_at, updated_at
+) VALUES (
+  gen_random_uuid(), '00000000-0000-4000-8000-000000000001', 'User LOI A', 'Near SF',
+  ST_GeogFromText('POINT(-122.40010 37.78990)'), 1000, true, NOW() - INTERVAL '10 minutes', NOW(), NOW()
+) RETURNING loi_id;
+```
+
+Note the returned `incident_id` and `loi_id` and the `user_id` you used.
+
+### 3) Start the Function Host
+
+```bash
+cd services/proximity-alerts/azure-functions/af2-location-processor
+func start --port 7072
+```
+
+### 4) Catch-Up Guardrail and Sharded Writes (Event Hub)
+
+Send two location events (replace placeholders):
+
+```bash
+az eventhubs event send \
+  --resource-group <rg> \
+  --namespace-name <eh-namespace> \
+  --eventhub-name <locations-eh> \
+  --body '{
+    "userId": "00000000-0000-4000-8000-000000000001",
+    "lat": 37.78990,
+    "lon": -122.40010,
+    "proximityKm": 2,
+    "timestamp": 1697000000000
+  }'
+
+az eventhubs event send \
+  --resource-group <rg> \
+  --namespace-name <eh-namespace> \
+  --eventhub-name <locations-eh> \
+  --body '{
+    "userId": "00000000-0000-4000-8000-000000000001",
+    "lat": 37.79280,
+    "lon": -122.40750,
+    "proximityKm": 2,
+    "timestamp": 1697000060000
+  }'
+```
+
+Verify:
+- Redis: `HGETALL user:catchup:00000000-0000-4000-8000-000000000001`
+- Sharded geoset key: `KEYS user_locations:*` and `GEOPOS user_locations:<geohash> 00000000-0000-4000-8000-000000000001`
+- Logs show catch-up, transitions, and dedupbed enqueue.
+
+### 5) LOI Update RGI Lookup (Same Stream)
+
+With `ENABLE_LOI_EVENTS_IN_LOCATION_STREAM=true`, send an LOI update on the same hub:
+
+```bash
+az eventhubs event send \
+  --resource-group <rg> \
+  --namespace-name <eh-namespace> \
+  --eventhub-name <locations-eh> \
+  --body '{
+    "loiId": "<loi_id_from_step_2>",
+    "userId": "00000000-0000-4000-8000-000000000001",
+    "lat": 37.78990,
+    "lon": -122.40010,
+    "radiusMeters": 1000,
+    "enabled": true,
+    "eventType": "upsert"
+  }'
+```
+
+The processor will route this to `LoiUpdateProcessorService.processLoiUpdate`, use `reverse_geofence_index` candidates, evaluate transitions, and enqueue notifications through the centralized queue.
+
+### 6) Dedup/Queue Verification (Cosmos)
+
+Check `notification_jobs` in Cosmos (emulator or cloud) and confirm single PENDING/PROCESSING job per `(userId, incidentId)` for the recent transitions.
 
 ```javascript
 // User is already inside perimeter
@@ -640,6 +820,32 @@ docker push $IMAGE
    - No notification on exit (per requirements)
 6. **State Update**: Updates user perimeter state in both PostgreSQL and Redis
 7. **Notification Enqueue**: Queues notification job in Cosmos DB if needed
+
+8. **Centralized Dedup + Queueing**: Transitions with `shouldNotify` are batched and passed through a final dedup check against `notification_history` and in-flight `notification_jobs` before enqueueing.
+
+### Optional: Mixed Event Routing
+
+- When `ENABLE_LOI_EVENTS_IN_LOCATION_STREAM=true`, the Event Hub-triggered processor validates each message as `LocationEvent` first; if that fails, it tries `LoiUpdateEvent`. Valid LOI updates are routed to `LoiUpdateProcessorService.processLoiUpdate` without needing a separate Function.
+
+### Catch-Up Guardrail
+
+- Maintains `user:catchup:{userId}` in Redis with `lat`, `lon`, and `timestamp`.
+- On each location event, if either significant movement or elapsed time exceeds configured thresholds, runs a targeted PostGIS `ST_DWithin` query for recent incidents since last catch-up and processes transitions/notifications.
+
+### Redis Sharded User Locations (Geohash)
+
+- User locations are written to sharded GeoSets by geohash prefix: `user_locations:{geohashPrefix}`.
+- Precision is controlled by `USER_LOCATIONS_GEOHASH_PRECISION` (default 5). The legacy global `user:locations` GeoSet is no longer written.
+
+### RGI Lookup on LOI Update
+
+- On LOI enable/upsert, use `reverse_geofence_index` to fetch precomputed incident candidates for `(loiId, userId)`, hydrate incidents, evaluate transitions, and enqueue notifications if eligible.
+- Entry point: `LoiUpdateProcessorService.processLoiUpdate(event)`.
+
+### Centralized Dedup + Queueing
+
+- Entry point used by processors: `NotificationQueueService.enqueueTransitions([...])`
+- Performs final deduplication via `CosmosService.shouldEnqueue` and writes to `notification_jobs`
 
 ### State Management
 
