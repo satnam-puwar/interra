@@ -123,6 +123,59 @@ user:perimeter:{userId}:{incidentId} -> hash {
 
 TTL: 7 days (longer than typical incident duration)
 
+### Cosmos DB Containers
+
+#### `notification_jobs` Container
+**Partition Key:** `/shardId` (for efficient shard-based worker queries)
+
+Stores notification jobs to be processed by notification workers:
+
+```json
+{
+  "id": "userId-incidentId-timestamp",
+  "userId": "11111111-1111-1111-1111-111111111111",
+  "incidentId": "abc-123-...",
+  "status": "PENDING",
+  "shardId": 7,
+  "createdAt": "2025-10-14T19:26:02.409Z",
+  "updatedAt": "2025-10-14T19:26:02.409Z",
+  "metadata": {
+    "notificationType": "ENTRY"
+  }
+}
+```
+
+**Job Status Flow:** `PENDING` → `PROCESSING` → `DONE`/`FAILED`
+
+**Notification Types:**
+- `ENTRY` - User entered incident perimeter
+- `EXIT` - User exited incident perimeter (tracked but not notified)
+- `REMINDER_INSIDE` - Periodic reminder while inside perimeter
+
+#### `notification_history` Container
+**Partition Key:** `/userId` (for per-user history queries)
+
+Records all delivered notifications for deduplication:
+
+```json
+{
+  "id": "history-uuid",
+  "userId": "11111111-1111-1111-1111-111111111111",
+  "incidentId": "abc-123-...",
+  "deliveredAt": "2025-10-14T19:26:05.000Z",
+  "status": "SUCCESS",
+  "provider": "email",
+  "metadata": {}
+}
+```
+
+**Deduplication Logic:**
+Before creating a notification job, the system checks:
+1. Does a history record exist for this `(userId, incidentId)`?
+2. Is there a `PENDING` or `PROCESSING` job for this `(userId, incidentId)`?
+
+Jobs are only created if both checks return `false`, preventing duplicate notifications.
+
 ## Notification Types
 
 The service supports three types of perimeter notifications:
@@ -191,6 +244,67 @@ Flags:
 Script location: `scripts/test-proximity-af2.sh`
 
 The script performs the manual steps below (infrastructure, migrations, seeding, DI build, harness execution) and prints follow‑up verification commands.
+
+### End-to-End Event Hub Trigger Test with Cosmos DB
+
+For comprehensive testing including **real notification job creation in Cosmos DB**, use the Event Hub trigger test script:
+
+```bash
+pnpm test:proximity:eh-trigger \
+  --eh-conn "Endpoint=sb://your-namespace.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=..." \
+  --seed-incident \
+  --use-cosmos \
+  --verify-cosmos-jobs \
+  --require-consume
+```
+
+**Key Flags:**
+- `--use-cosmos` - Enable real Cosmos DB interaction (uses existing Azure Cosmos from `local.settings.json`)
+- `--verify-cosmos-jobs` - Query and display notification jobs created in Cosmos DB
+- `--seed-incident` - Insert synthetic incident at test coordinates for guaranteed perimeter match
+- `--require-consume` - Fail if no perimeter state rows are created
+- `--host-wait N` - Wait up to N seconds for Functions host startup (default: 45)
+- `--consume-wait N` - Wait N seconds after publishing event (default: 12)
+
+**What Gets Tested:**
+1. ✅ Event Hub trigger receives and processes events
+2. ✅ Perimeter calculations with PostGIS
+3. ✅ State persistence in PostgreSQL (`user_perimeter_state`)
+4. ✅ State caching in Redis
+5. ✅ **Notification job creation in Cosmos DB** (`notification_jobs` container)
+6. ✅ Deduplication logic (prevents duplicate jobs)
+
+**Example Output:**
+```
+[verify] Cosmos DB notification jobs and history
+[info] Querying Cosmos DB: cosno-pub-dev-cus-01.documents.azure.com / database: cosnodb-pub
+
+=== Notification Jobs for User: 11111111-1111-1111-1111-111111111111 ===
+Found 1 job(s):
+
+1. ID: 11111111-1111-1111-1111-111111111111-abc-123-1729021139744
+   Incident: abc-123-...
+   Status: PENDING
+   Shard: 7
+   Created: 2025-10-14T19:26:02.409Z
+   Type: ENTRY
+```
+
+📚 **See detailed documentation**: `services/proximity-alerts/azure-functions/af2-location-processor/README-COSMOS-TESTING.md`
+
+**Manual Cosmos Query Tool:**
+```bash
+cd services/proximity-alerts/azure-functions/af2-location-processor
+
+# Query jobs for specific user
+pnpm tsx scripts/query-cosmos-jobs.ts --user="<uuid>"
+
+# List all recent jobs
+pnpm tsx scripts/query-cosmos-jobs.ts --list-all
+
+# List notification history
+pnpm tsx scripts/query-cosmos-jobs.ts --list-history
+```
 
 #### Sample Coordinates & Seed Data Notes
 There are two sets of coordinates referenced in this project:
