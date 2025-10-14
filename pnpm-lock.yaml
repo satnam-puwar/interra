@@ -103,6 +103,8 @@ importers:
         specifier: ^3.2.4
         version: 3.2.4(@types/node@24.3.1)(jiti@2.5.1)(tsx@4.20.5)(yaml@2.8.0)
 
+  lib: {}
+
   lib/authz:
     dependencies:
       '@casbin/redis-watcher':
