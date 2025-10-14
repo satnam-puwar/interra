@@ -11,7 +11,10 @@ vi.mock('kysely', async orig => {
   const actual = await (orig as any)();
   class KyselyMock {
     static shouldFail = false;
-    constructor(param: unknown) { void param; }
+    constructor(param: unknown) {
+      void param;
+    }
+
     selectNoFrom(): { executeTakeFirst: () => Promise<{ ok: number }> } {
       void this;
       return {
@@ -23,7 +26,11 @@ vi.mock('kysely', async orig => {
         }),
       };
     }
-    async destroy(): Promise<void> { void this; await Promise.resolve(); }
+
+    async destroy(): Promise<void> {
+      void this;
+      await Promise.resolve();
+    }
   }
   class PostgresDialect {}
   return { ...actual, Kysely: KyselyMock, PostgresDialect };
@@ -59,5 +66,3 @@ describe('DatabaseService', () => {
     expect(destroySpy).toHaveBeenCalledTimes(2);
   });
 });
-
-

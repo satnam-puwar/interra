@@ -62,5 +62,3 @@
 //   console.error('Error sending events:', err);
 //   process.exit(1);
 // });
-
-

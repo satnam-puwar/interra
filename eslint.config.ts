@@ -13,6 +13,9 @@ export default [
       '.vscode',
       'pnpm*',
       './dist',
+      // Ignore compiled Azure Functions JS bundles
+      'services/**/_compiled/**',
+      'services/**/azure-functions/**',
       './pnpm-store',
     ],
   },
@@ -172,6 +175,10 @@ export default [
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
+      // Relax stricter rules in tests for ergonomics and mocking
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/explicit-function-return-type': 'off',
+      '@typescript-eslint/class-methods-use-this': 'off',
     },
   },
   eslintPluginPrettierRecommended['default'],

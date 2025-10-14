@@ -35,10 +35,7 @@ export interface LoiUpdateEvent {
   eventType?: 'upsert' | 'reindex';
 }
 
-export type PerimeterNotificationType = 
-  | 'entry' 
-  | 'reminder_inside' 
-  | 'exit';
+export type PerimeterNotificationType = 'entry' | 'reminder_inside' | 'exit';
 
 export interface PerimeterTransition {
   userId: string;

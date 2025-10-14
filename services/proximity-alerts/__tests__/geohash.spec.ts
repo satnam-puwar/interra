@@ -30,5 +30,3 @@ describe('encodeGeohash', () => {
     expect(a).toBe(b);
   });
 });
-
-

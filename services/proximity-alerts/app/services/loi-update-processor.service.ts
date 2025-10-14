@@ -49,12 +49,14 @@ export class LoiUpdateProcessorService {
     );
 
     const queueItems = transitions
-      .filter(t => t.shouldNotify && t.notificationType)
-      .map(t => ({ userId: loiEvent.userId, incidentId: t.incidentId, notificationType: t.notificationType! }));
+      .filter(t => t.shouldNotify && Boolean(t.notificationType))
+      .map(t => ({
+        userId: loiEvent.userId,
+        incidentId: t.incidentId,
+        notificationType: t.notificationType!,
+      }));
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
     }
   }
 }
-
-

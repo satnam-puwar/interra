@@ -18,7 +18,7 @@ module.exports = async function (context, events) {
       context && context.bindingData && context.bindingData.partitionContext
         ? context.bindingData.partitionContext.partitionId
         : undefined;
-    
+
     logger.info(
       { count: Array.isArray(events) ? events.length : 0, partitionId },
       'Received location events',
@@ -45,13 +45,10 @@ module.exports = async function (context, events) {
     // Use the LocationProcessorService to process events
     await locationProcessorService.processLocationEvents(
       events.map(e => ({ body: e })),
-      { partitionId: partitionId ?? 'unknown' }
+      { partitionId: partitionId ?? 'unknown' },
     );
 
-    logger.info(
-      { count: events.length, partitionId },
-      'Successfully processed location events'
-    );
+    logger.info({ count: events.length, partitionId }, 'Successfully processed location events');
   } catch (err) {
     logger.error({ err }, 'AF2 handler error');
     throw err;

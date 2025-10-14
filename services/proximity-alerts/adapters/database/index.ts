@@ -392,7 +392,12 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
   }
 
   async upsertState(state: Partial<UserPerimeterState>): Promise<UserPerimeterState> {
-    if (!state.userId || !state.incidentId) {
+    if (
+      state.userId == null ||
+      state.userId === '' ||
+      state.incidentId == null ||
+      state.incidentId === ''
+    ) {
       throw new Error('userId and incidentId are required for upsertState');
     }
 
@@ -410,14 +415,16 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     const [upserted] = await this._client
       .insertInto('proximity.user_perimeter_state')
       .values(upsertData)
-      .onConflict((oc) => oc.columns(['userId', 'incidentId']).doUpdateSet({
-        isInside: upsertData.isInside,
-        distanceMeters: upsertData.distanceMeters,
-        enteredAt: upsertData.enteredAt,
-        lastNotifiedAt: upsertData.lastNotifiedAt,
-        notificationCount: upsertData.notificationCount,
-        updatedAt: upsertData.updatedAt,
-      }))
+      .onConflict(oc =>
+        oc.columns(['userId', 'incidentId']).doUpdateSet({
+          isInside: upsertData.isInside,
+          distanceMeters: upsertData.distanceMeters,
+          enteredAt: upsertData.enteredAt,
+          lastNotifiedAt: upsertData.lastNotifiedAt,
+          notificationCount: upsertData.notificationCount,
+          updatedAt: upsertData.updatedAt,
+        }),
+      )
       .returningAll()
       .execute();
 

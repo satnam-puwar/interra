@@ -135,9 +135,9 @@ export class CosmosService {
   }
 
   async enqueueNotification(
-    userId: string, 
-    incidentId: string, 
-    notificationType: string
+    userId: string,
+    incidentId: string,
+    notificationType: string,
   ): Promise<void> {
     const job: NotificationJob = {
       id: `${userId}-${incidentId}-${Date.now()}`,

@@ -8,7 +8,13 @@ import {
 describe('Event Validators', () => {
   describe('validateIncidentEvent', () => {
     it('should validate correct incident event', () => {
-      const event = { tenantId: 'tenant-123', name: 'Fire Incident', lat: 40.7128, lon: -74.006, radiusMeters: 1000 };
+      const event = {
+        tenantId: 'tenant-123',
+        name: 'Fire Incident',
+        lat: 40.7128,
+        lon: -74.006,
+        radiusMeters: 1000,
+      };
       const result = validateIncidentEvent(event);
       expect(result.isValid).toBe(true);
       expect(result.data).toEqual(event);
@@ -28,12 +34,17 @@ describe('Event Validators', () => {
 
   describe('validateLoiUpdateEvent', () => {
     it('should validate correct LOI update event', () => {
-      const event = { loiId: 'loi-123', userId: 'user-123', lat: 40.7128, lon: -74.006, radiusMeters: 500, enabled: true };
+      const event = {
+        loiId: 'loi-123',
+        userId: 'user-123',
+        lat: 40.7128,
+        lon: -74.006,
+        radiusMeters: 500,
+        enabled: true,
+      };
       const result = validateLoiUpdateEvent(event);
       expect(result.isValid).toBe(true);
       expect(result.data).toEqual(event);
     });
   });
 });
-
-

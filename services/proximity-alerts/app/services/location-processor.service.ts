@@ -132,7 +132,9 @@ export class LocationProcessorService {
       }
     }
 
-    console.log(`Successfully processed ${validLocationEvents.length} location events and ${validLoiEvents.length} LOI events`);
+    console.log(
+      `Successfully processed ${validLocationEvents.length} location events and ${validLoiEvents.length} LOI events`,
+    );
   }
 
   private async processLocationEvent(locationEvent: LocationEvent): Promise<void> {
@@ -157,7 +159,12 @@ export class LocationProcessorService {
       const minDistance = this.config.catchupMinDistanceMeters;
       const minIntervalMs = this.config.catchupMinIntervalMs;
 
-      const hasLast = last != null && Object.keys(last).length > 0 && last.lat != null && last.lon != null && last.timestamp != null;
+      const hasLast =
+        last != null &&
+        Object.keys(last).length > 0 &&
+        last.lat != null &&
+        last.lon != null &&
+        last.timestamp != null;
 
       const distanceMoved = hasLast
         ? computeHaversineDistanceMeters(parseFloat(last.lat), parseFloat(last.lon), lat, lon)
@@ -208,7 +215,10 @@ export class LocationProcessorService {
                 );
               }
             } catch (err) {
-              console.error(`Error processing catch-up incident ${transition.incidentId} for user ${userId}:`, err);
+              console.error(
+                `Error processing catch-up incident ${transition.incidentId} for user ${userId}:`,
+                err,
+              );
             }
           }
         }
@@ -235,7 +245,9 @@ export class LocationProcessorService {
       return;
     }
 
-    console.log(`Found ${nearbyIncidents.length} incidents within ${proximityKm}km of user ${userId}`);
+    console.log(
+      `Found ${nearbyIncidents.length} incidents within ${proximityKm}km of user ${userId}`,
+    );
 
     // Get actual incident details (including radius_meters)
     const incidentsWithRadius = await Promise.all(
@@ -245,18 +257,18 @@ export class LocationProcessorService {
           throw new Error(`Incident not found: ${incidentId}`);
         }
         return { incident, distanceMeters };
-      })
+      }),
     );
 
     // Check perimeter transitions
     const transitions = await perimeterStateService.checkPerimeterTransition(
       userId,
-      incidentsWithRadius
+      incidentsWithRadius,
     );
 
     // Deduplicate and enqueue notifications in a batch
     const queueItems = transitions
-      .filter(t => t.shouldNotify && t.notificationType)
+      .filter(t => t.shouldNotify && Boolean(t.notificationType))
       .map(t => ({ userId, incidentId: t.incidentId, notificationType: t.notificationType! }));
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
@@ -313,14 +325,13 @@ function computeHaversineDistanceMeters(
   lat2: number,
   lon2: number,
 ): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const toRad = (deg: number): number => (deg * Math.PI) / 180;
   const R = 6371000; // meters
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 }

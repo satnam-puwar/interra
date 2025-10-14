@@ -168,7 +168,8 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       catchupMinDistanceMeters: parseInt(process.env.CATCHUP_MIN_DISTANCE_METERS ?? '200'),
       catchupMinIntervalMs: parseInt(process.env.CATCHUP_MIN_INTERVAL_MS ?? '300000'),
       userLocationsGeohashPrecision: parseInt(process.env.USER_LOCATIONS_GEOHASH_PRECISION ?? '5'),
-      enableLoiEventsInLocationStream: (process.env.ENABLE_LOI_EVENTS_IN_LOCATION_STREAM ?? 'false') === 'true',
+      enableLoiEventsInLocationStream:
+        (process.env.ENABLE_LOI_EVENTS_IN_LOCATION_STREAM ?? 'false') === 'true',
     },
     {
       redisService,

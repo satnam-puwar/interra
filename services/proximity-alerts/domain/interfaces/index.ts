@@ -65,4 +65,4 @@ export interface IReverseGeofenceIndexRepository {
   deleteByUserId(userId: string): Promise<number>;
 }
 
-export * from './user-perimeter-state.interface.js';
+export type * from './user-perimeter-state.interface.js';

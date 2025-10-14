@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PerimeterStateService } from './perimeter-state.service.js';
-import type { 
+import type {
   IUserPerimeterStateRepository,
   Incident,
-  UserPerimeterState 
+  UserPerimeterState,
 } from '../../domain/interfaces/index.js';
 import type { RedisService } from './redis.service.js';
 
@@ -26,10 +26,7 @@ describe('PerimeterStateService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new PerimeterStateService(
-      mockRedisService,
-      mockUserPerimeterStateRepository
-    );
+    service = new PerimeterStateService(mockRedisService, mockUserPerimeterStateRepository);
   });
 
   describe('checkPerimeterTransition', () => {
@@ -37,7 +34,7 @@ describe('PerimeterStateService', () => {
       const userId = 'user-123';
       const incidentId = 'incident-456';
       const distanceMeters = 500; // Inside perimeter (radius is 1000m)
-      
+
       const incident: Incident = {
         incidentId,
         tenantId: 'tenant-123',
@@ -69,10 +66,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        userId,
-        incidentsWithRadius
-      );
+      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -89,7 +83,7 @@ describe('PerimeterStateService', () => {
       const userId = 'user-123';
       const incidentId = 'incident-456';
       const distanceMeters = 1500; // Outside perimeter (radius is 1000m)
-      
+
       const incident: Incident = {
         incidentId,
         tenantId: 'tenant-123',
@@ -121,10 +115,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        userId,
-        incidentsWithRadius
-      );
+      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -141,7 +132,7 @@ describe('PerimeterStateService', () => {
       const userId = 'user-123';
       const incidentId = 'incident-456';
       const distanceMeters = 500; // Inside perimeter
-      
+
       const incident: Incident = {
         incidentId,
         tenantId: 'tenant-123',
@@ -174,10 +165,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        userId,
-        incidentsWithRadius
-      );
+      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -194,7 +182,7 @@ describe('PerimeterStateService', () => {
       const userId = 'user-123';
       const incidentId = 'incident-456';
       const distanceMeters = 500; // Inside perimeter
-      
+
       const incident: Incident = {
         incidentId,
         tenantId: 'tenant-123',
@@ -227,10 +215,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        userId,
-        incidentsWithRadius
-      );
+      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -245,7 +230,7 @@ describe('PerimeterStateService', () => {
 
     it('should handle multiple incidents independently', async () => {
       const userId = 'user-123';
-      
+
       const incident1: Incident = {
         incidentId: 'incident-1',
         tenantId: 'tenant-123',
@@ -278,19 +263,19 @@ describe('PerimeterStateService', () => {
       // Mock no previous state for both incidents
       vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(null);
-      vi.mocked(mockUserPerimeterStateRepository.upsertState).mockImplementation(async (state) => ({
-        ...state,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      } as UserPerimeterState));
-
-      const transitions = await service.checkPerimeterTransition(
-        userId,
-        incidentsWithRadius
+      vi.mocked(mockUserPerimeterStateRepository.upsertState).mockImplementation(
+        async state =>
+          ({
+            ...state,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }) as UserPerimeterState,
       );
 
+      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
+
       expect(transitions).toHaveLength(2);
-      
+
       // Both should be entry transitions
       expect(transitions[0]).toMatchObject({
         userId,
@@ -316,7 +301,7 @@ describe('PerimeterStateService', () => {
     it('should return true if reminder interval has elapsed', async () => {
       const userId = 'user-123';
       const incidentId = 'incident-456';
-      
+
       const lastNotifiedAt = new Date(Date.now() - 35 * 60 * 1000); // 35 minutes ago
       const state: UserPerimeterState = {
         userId,
@@ -340,7 +325,7 @@ describe('PerimeterStateService', () => {
     it('should return false if reminder interval has not elapsed', async () => {
       const userId = 'user-123';
       const incidentId = 'incident-456';
-      
+
       const lastNotifiedAt = new Date(Date.now() - 10 * 60 * 1000); // 10 minutes ago
       const state: UserPerimeterState = {
         userId,
@@ -364,7 +349,7 @@ describe('PerimeterStateService', () => {
     it('should return false if user is not inside', async () => {
       const userId = 'user-123';
       const incidentId = 'incident-456';
-      
+
       const state: UserPerimeterState = {
         userId,
         incidentId,

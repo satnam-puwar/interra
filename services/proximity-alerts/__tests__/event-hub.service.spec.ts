@@ -9,11 +9,27 @@ vi.mock('@azure/event-hubs', () => {
   }));
 
   class EventHubProducerClient {
-    constructor(public connectionString: string, public name: string) {}
-    async createBatch() { return await defaultCreateBatch(); }
-    async sendBatch(): Promise<void> { await Promise.resolve(); }
-    async getEventHubProperties(): Promise<{ name: string }> { await Promise.resolve(); return { name: this.name }; }
-    async close(): Promise<void> { await Promise.resolve(); }
+    constructor(
+      public connectionString: string,
+      public name: string,
+    ) {}
+
+    async createBatch(): Promise<unknown> {
+      return await defaultCreateBatch();
+    }
+
+    async sendBatch(): Promise<void> {
+      await Promise.resolve();
+    }
+
+    async getEventHubProperties(): Promise<{ name: string }> {
+      await Promise.resolve();
+      return { name: this.name };
+    }
+
+    async close(): Promise<void> {
+      await Promise.resolve();
+    }
   }
 
   return { EventHubProducerClient };
@@ -84,5 +100,3 @@ describe('EventHubService', () => {
     expect(closeSpy).toHaveBeenCalledTimes(2);
   });
 });
-
-

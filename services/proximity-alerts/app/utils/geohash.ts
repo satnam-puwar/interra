@@ -1,8 +1,10 @@
 const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
 
 export function encodeGeohash(lat: number, lon: number, precision: number = 5): string {
-  let minLat = -90, maxLat = 90;
-  let minLon = -180, maxLon = 180;
+  let minLat = -90,
+    maxLat = 90;
+  let minLon = -180,
+    maxLon = 180;
   let hash = '';
   let isLon = true;
   let bits = 0;
@@ -41,5 +43,3 @@ export function encodeGeohash(lat: number, lon: number, precision: number = 5): 
 
   return hash;
 }
-
-

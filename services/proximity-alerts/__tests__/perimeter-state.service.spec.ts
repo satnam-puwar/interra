@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PerimeterStateService } from '../app/services/perimeter-state.service.js';
-import type { 
+import type {
   IUserPerimeterStateRepository,
   Incident,
-  UserPerimeterState 
+  UserPerimeterState,
 } from '../domain/interfaces/index.js';
 import type { RedisService } from '../app/services/redis.service.js';
 
@@ -236,16 +236,33 @@ describe('PerimeterStateService', () => {
 
       vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(null);
-      vi.mocked(mockUserPerimeterStateRepository.upsertState).mockImplementation(async (state) => ({
-        ...state,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      } as UserPerimeterState));
+      vi.mocked(mockUserPerimeterStateRepository.upsertState).mockImplementation(
+        async state =>
+          ({
+            ...state,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }) as UserPerimeterState,
+      );
 
       const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
       expect(transitions).toHaveLength(2);
-      expect(transitions[0]).toMatchObject({ userId, incidentId: 'incident-1', transitionType: 'entry', shouldNotify: true, notificationType: 'entry', distanceMeters: 500 });
-      expect(transitions[1]).toMatchObject({ userId, incidentId: 'incident-2', transitionType: 'entry', shouldNotify: true, notificationType: 'entry', distanceMeters: 1500 });
+      expect(transitions[0]).toMatchObject({
+        userId,
+        incidentId: 'incident-1',
+        transitionType: 'entry',
+        shouldNotify: true,
+        notificationType: 'entry',
+        distanceMeters: 500,
+      });
+      expect(transitions[1]).toMatchObject({
+        userId,
+        incidentId: 'incident-2',
+        transitionType: 'entry',
+        shouldNotify: true,
+        notificationType: 'entry',
+        distanceMeters: 1500,
+      });
     });
   });
 
@@ -313,5 +330,3 @@ describe('PerimeterStateService', () => {
     });
   });
 });
-
-
