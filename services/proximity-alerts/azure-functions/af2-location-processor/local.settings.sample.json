@@ -1,12 +1,22 @@
 {
   "IsEncrypted": false,
   "Values": {
-    "FUNCTIONS_WORKER_RUNTIME": "node",
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
-    "NODE_ENV": "development",
-    "LOG_LEVEL": "debug",
-    "EH_CONN": "Endpoint=sb://<your-namespace>.servicebus.windows.net/;SharedAccessKeyName=<keyName>;SharedAccessKey=<key>",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    
+    "PG_CONNECTION_STRING": "postgresql://local-admin:local-dev@localhost:5433/proximity",
+    "REDIS_URL": "redis://localhost:6379",
+    
+    "COSMOS_ENDPOINT": "https://localhost:8081",
+    "COSMOS_KEY": "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==",
+    "COSMOS_DB": "prox",
+    
+    "EH_CONN": "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test",
     "EH_LOCATIONS": "locations-eh",
-    "EH_CONSUMER_GROUP": "af2-cg"
+    "EH_CONSUMER_GROUP": "af2-cg",
+    
+    "PERIMETER_REMINDER_INTERVAL_MS": "1800000",
+    
+    "AzureWebJobs.locationProcessor.Disabled": "true"
   }
 }

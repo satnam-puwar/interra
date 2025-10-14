@@ -114,6 +114,15 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     parseInt(process.env.REDIS_RECONNECT_MAX_DELAY_MS ?? '500'),
   );
 
+  // Connect to Redis
+  try {
+    await redisService.connect();
+    console.log('✅ Redis connection successful');
+  } catch (error) {
+    console.error('❌ Redis connection failed:', error);
+    throw error;
+  }
+
   const cosmosService = new CosmosService(
     cosmosEndpoint,
     cosmosKey,

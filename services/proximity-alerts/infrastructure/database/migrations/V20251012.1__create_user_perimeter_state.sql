@@ -22,9 +22,8 @@ CREATE INDEX IF NOT EXISTS idx_ups_is_inside ON proximity.user_perimeter_state(i
 CREATE INDEX IF NOT EXISTS idx_ups_last_notified ON proximity.user_perimeter_state(last_notified_at);
 
 -- Add foreign key constraints
-ALTER TABLE proximity.user_perimeter_state 
-ADD CONSTRAINT fk_ups_user_id 
-FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+-- Note: auth.users reference removed as auth schema is not available in this database
+-- User validation should be handled at the application level
 
 ALTER TABLE proximity.user_perimeter_state 
 ADD CONSTRAINT fk_ups_incident_id 

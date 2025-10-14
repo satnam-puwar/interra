@@ -137,6 +137,409 @@ docker compose --profile migrations up --build proximity-alerts-migrate
 docker compose --profile proximity-alerts up --build proximity-alerts-af2
 ```
 
+## Testing Locally
+
+### Prerequisites
+
+1. **Docker & Docker Compose** - For running PostgreSQL, Redis, and Cosmos DB emulator
+2. **Node.js 18 or 20** - For running Azure Functions Core Tools
+3. **Azure Functions Core Tools v4** - For local function execution
+4. **PostgreSQL client** (optional) - For database inspection
+
+### Step 1: Start Infrastructure Services
+
+#### Option A: Use the Setup Script (Recommended)
+
+```bash
+# From repo root
+cd /Users/lovishmahajan/projects/horizon-platform
+
+# Run the automated setup script
+./scripts/start-proximity-alerts-testing.sh
+```
+
+#### Option B: Manual Setup
+
+```bash
+# From repo root
+cd /Users/lovishmahajan/projects/horizon-platform
+
+# Start PostgreSQL and create databases
+docker compose --profile migrations up -d dev-pg-1 dev-pg-1-create-databases
+
+# Start Redis
+docker compose --profile proximity-alerts up -d dev-redis-1
+
+# Start Cosmos DB Emulator (or use Azure Cosmos DB)
+# For local development, you can use the Cosmos DB emulator or mock service
+```
+
+### Step 2: Run Database Migrations
+
+```bash
+# Run proximity-alerts migrations to create the schema and user_perimeter_state table
+docker compose --profile migrations up --build proximity-alerts-migrate
+
+# Verify tables were created
+docker exec -it dev-pg-1 psql -U local-admin -d proximity -c "\dt proximity.*"
+```
+
+You should see tables including:
+- `proximity.incidents`
+- `proximity.locations_of_interest`
+- `proximity.reverse_geofence_index`
+- `proximity.user_perimeter_state` ✨ (new)
+
+### Step 3: Seed Test Data
+
+```bash
+# Run seed data to create sample incidents and locations for testing
+docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -d proximity < services/proximity-alerts/infrastructure/database/seed/01_proximity_sample_data.sql
+```
+
+This will create:
+- **3 sample incidents** with different radius settings (500m, 800m, 1000m)
+- **2 sample locations of interest** for additional testing
+- All incidents are marked as `active` and ready for perimeter testing
+
+### Step 4: Configure Local Settings
+
+```bash
+cd services/proximity-alerts/azure-functions/af2-location-processor
+
+# Copy sample settings (already configured for local testing)
+cp local.settings.sample.json local.settings.json
+
+# The sample file is already configured for local Docker services
+# No additional editing required unless you want to customize settings
+```
+
+The `local.settings.sample.json` file is already configured with:
+
+- **PostgreSQL**: `localhost:5433` (Docker container)
+- **Redis**: `localhost:6379` (Docker container)  
+- **Cosmos DB**: Local emulator settings
+- **Event Hub**: Disabled for testing without infrastructure
+- **Reminder Interval**: 30 minutes (1800000ms)
+
+**Note:** The Event Hub trigger is disabled (`AzureWebJobs.locationProcessor.Disabled: "true"`) so you can test without Event Hub infrastructure.
+
+### Step 5: Build and Start Azure Function
+
+```bash
+# Ensure Node 18 or 20 is active
+nvm use 20
+
+# Start the Azure Functions host
+func start --port 7072
+```
+
+### Step 6: Local Testing Helper (Optional)
+
+For quick local validation without the Functions host, you can build the DI bundle and run a small script that exercises the location processor.
+
+1) Build the compiled DI bundle used by the AF2 handler:
+
+```bash
+npx esbuild services/proximity-alerts/di.ts \
+  --bundle --platform=node --format=cjs \
+  --outfile=services/proximity-alerts/azure-functions/af2-location-processor/_compiled/di.js \
+  --tsconfig=services/proximity-alerts/tsconfig.json
+```
+
+2) Load `local.settings.json` env and run your local node script (replace `your-script.js`):
+
+```bash
+node -e "const fs=require('fs');const p='services/proximity-alerts/azure-functions/af2-location-processor/local.settings.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));for(const [k,v] of Object.entries(j.Values||{}))process.env[k]=v;require('./services/proximity-alerts/azure-functions/af2-location-processor/locationProcessor/index.js');"
+```
+
+### Step 7: Verify Results
+
+#### Check PostgreSQL State
+
+```bash
+# Connect to database
+docker exec -it dev-pg-1 psql -U local-admin -d proximity
+
+# Query user perimeter states
+SELECT 
+  user_id, 
+  incident_id, 
+  is_inside, 
+  distance_meters, 
+  entered_at, 
+  last_notified_at,
+  notification_count
+FROM proximity.user_perimeter_state
+ORDER BY updated_at DESC;
+
+# Check incidents
+SELECT incident_id, name, radius_meters, status 
+FROM proximity.incidents 
+WHERE status = 'active';
+```
+
+#### Check Redis Cache
+
+```bash
+# Connect to Redis
+docker exec -it horizon-platform-dev-redis-1 redis-cli
+
+# Check perimeter state keys
+KEYS user:perimeter:*
+
+# Get specific state
+HGETALL user:perimeter:750e8400-e29b-41d4-a716-446655440001:YOUR-INCIDENT-ID
+
+# Check user locations
+HGETALL user:location:750e8400-e29b-41d4-a716-446655440001
+```
+
+#### Check Cosmos DB Notification Jobs
+
+If using Cosmos DB emulator:
+
+```bash
+# Query notification jobs
+# Use Azure Cosmos DB Explorer or API calls
+```
+
+### Step 8: Monitor Logs
+
+Watch the Azure Functions logs for perimeter transition messages:
+
+```
+Found X incidents within Xkm of user USER_ID
+Enqueued entry notification for user USER_ID and incident INCIDENT_ID (distance Xm)
+Enqueued reminder_inside notification for user USER_ID and incident INCIDENT_ID (distance Xm)
+Processed location for user USER_ID and incident INCIDENT_ID (entry, distance Xm)
+```
+
+### Common Test Scenarios
+
+#### 1. Test Entry Detection
+
+```javascript
+// Create an incident at specific coordinates
+// Send location updates moving closer to the incident
+// Verify entry notification is triggered when distance < radius_meters
+```
+
+#### 2. Test Reminder Logic
+
+```javascript
+// User is already inside perimeter
+// Update last_notified_at to 31 minutes ago in database
+// Send new location update (still inside)
+// Verify reminder notification is sent
+```
+
+#### 3. Test Multiple Incidents
+
+```javascript
+// Create multiple incidents at different locations
+// Send location update near both incidents
+// Verify state is tracked independently for each incident
+```
+
+#### 4. Test Exit Detection
+
+```javascript
+// User starts inside perimeter
+// Send location update far from incident
+// Verify exit is detected and state updated (no notification sent)
+```
+
+### Troubleshooting Local Testing
+
+**Function won't start:**
+- Check Node.js version (must be 18 or 20)
+- Verify Azure Functions Core Tools is installed: `func --version`
+- Check `local.settings.json` syntax
+
+**Database connection errors:**
+- Verify PostgreSQL is running: `docker ps | grep dev-pg-1`
+- Check connection string in `local.settings.json`
+- Ensure migrations ran successfully
+
+**Redis connection errors:**
+- Verify Redis is running: `docker ps | grep horizon-platform-dev-redis-1`
+- Check Redis URL in `local.settings.json`
+- Test connection: `docker exec -it horizon-platform-dev-redis-1 redis-cli PING`
+
+**No perimeter transitions detected:**
+- Verify incident data exists: `SELECT * FROM proximity.incidents`
+- Check that incident `radius_meters` is set correctly
+- Ensure location coordinates are within proximity of incident
+- Review AF2 function logs for errors
+
+**State not persisting:**
+- Check PostgreSQL table exists: `\dt proximity.user_perimeter_state`
+- Verify Redis is accessible
+- Check function logs for upsert errors
+
+## Testing with Event Hub (When Infrastructure is Ready)
+
+Once your infrastructure team completes the Event Hub setup, you can test the full end-to-end flow:
+
+### Step 1: Enable Event Hub Trigger
+
+Update `local.settings.json`:
+
+```json
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    
+    "PG_CONNECTION_STRING": "postgresql://local-admin:local-dev@localhost:5433/proximity",
+    "REDIS_URL": "redis://localhost:6379",
+    
+    "COSMOS_ENDPOINT": "https://your-cosmos-account.documents.azure.com:443/",
+    "COSMOS_KEY": "your-cosmos-key",
+    "COSMOS_DB": "prox",
+    
+    "EH_CONN": "Endpoint=sb://your-eh-namespace.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=your-key",
+    "EH_LOCATIONS": "locations-eh",
+    "EH_CONSUMER_GROUP": "af2-cg",
+    
+    "PERIMETER_REMINDER_INTERVAL_MS": "1800000"
+    
+    // Remove this line to enable Event Hub trigger:
+    // "AzureWebJobs.locationProcessor.Disabled": "true"
+  }
+}
+```
+
+### Step 2: Send Location Events to Event Hub
+
+#### Option A: Use Azure Event Hubs Explorer
+
+1. Install [Azure Event Hubs Explorer](https://github.com/paolosalvatori/ServiceBusExplorer)
+2. Connect to your Event Hub namespace
+3. Send location events to the `locations-eh` Event Hub:
+
+```json
+{
+  "userId": "750e8400-e29b-41d4-a716-446655440001",
+  "lat": 40.7589,
+  "lon": -73.9851,
+  "proximityKm": 2,
+  "timestamp": 1697000000000
+}
+```
+
+#### Option B: Use Azure CLI
+
+```bash
+# Install Azure CLI if not already installed
+az login
+
+# Send a location event
+az eventhubs event send \
+  --resource-group your-rg \
+  --namespace-name your-eh-namespace \
+  --eventhub-name locations-eh \
+  --body '{
+    "userId": "750e8400-e29b-41d4-a716-446655440001",
+    "lat": 40.7589,
+    "lon": -73.9851,
+    "proximityKm": 2,
+    "timestamp": 1697000000000
+  }'
+```
+
+#### Option C: Use Event Hub Client SDK
+
+Use your preferred tooling or a separate utility repo/script to publish events to the `locations-eh` hub. This repo no longer includes a local sender script.
+
+### Step 3: Monitor Event Processing
+
+Watch the Azure Functions logs to see events being processed:
+
+```bash
+# In the terminal where func start is running
+# You should see logs like:
+
+[2024-01-15T10:30:00.000Z] Executing 'Functions.locationProcessor' (Reason='EventHub trigger fired', Id=abc123)
+[2024-01-15T10:30:00.100Z] Received location events: count=1, partitionId=0
+[2024-01-15T10:30:00.200Z] Found 1 incidents within 2km of user 750e8400-e29b-41d4-a716-446655440001
+[2024-01-15T10:30:00.300Z] Enqueued entry notification for user 750e8400-e29b-41d4-a716-446655440001 and incident incident-123 (distance 500m)
+[2024-01-15T10:30:00.400Z] Successfully processed location events: count=1, partitionId=0
+[2024-01-15T10:30:00.500Z] Executed 'Functions.locationProcessor' (Succeeded, Id=abc123, Duration=500ms)
+```
+
+### Step 4: Verify End-to-End Results
+
+1. **Check PostgreSQL**: User perimeter state should be updated
+2. **Check Redis**: Cache should contain the latest state
+3. **Check Cosmos DB**: Notification jobs should be queued
+4. **Check Application Insights** (if configured): Custom metrics and logs
+
+### Event Hub Testing Scenarios
+
+#### Scenario 1: High-Volume Testing
+
+Send multiple events rapidly to test batch processing:
+
+```javascript
+// Send 100 location events in quick succession
+const events = Array.from({ length: 100 }, (_, i) => ({
+  body: {
+    userId: `user-${i % 10}`, // 10 different users
+    lat: 40.7589 + (Math.random() - 0.5) * 0.01,
+    lon: -73.9851 + (Math.random() - 0.5) * 0.01,
+    proximityKm: 2,
+    timestamp: Date.now() + i
+  }
+}));
+```
+
+#### Scenario 2: Partition Testing
+
+Test different partitions by sending events with different partition keys:
+
+```javascript
+const events = [
+  { body: { userId: 'user-1', ... }, partitionKey: 'partition-1' },
+  { body: { userId: 'user-2', ... }, partitionKey: 'partition-2' },
+  // ...
+];
+```
+
+#### Scenario 3: Error Handling
+
+Send malformed events to test error handling:
+
+```javascript
+const malformedEvents = [
+  { body: { userId: 'user-1' } }, // Missing lat/lon
+  { body: { lat: 40.7589, lon: -73.9851 } }, // Missing userId
+  { body: { userId: 'user-1', lat: 'invalid', lon: -73.9851 } }, // Invalid lat
+];
+```
+
+### Troubleshooting Event Hub Testing
+
+**Events not being received:**
+- Verify Event Hub connection string and name
+- Check consumer group exists: `af2-cg`
+- Ensure Event Hub has proper permissions
+- Check Azure Functions logs for connection errors
+
+**Events received but not processed:**
+- Verify PostgreSQL and Redis connections
+- Check incident data exists in database
+- Review function logs for processing errors
+- Ensure migrations ran successfully
+
+**Performance issues:**
+- Monitor Event Hub metrics in Azure Portal
+- Check function execution duration
+- Verify batch size settings (`EH_MAX_BATCH_SIZE`)
+- Monitor database connection pool usage
+
 ### Run locally with Azure Functions Core Tools
 
 Prerequisites (macOS):

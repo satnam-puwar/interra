@@ -56,7 +56,7 @@ services:
   dev-redis-1:
     container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
-    profiles: ['db', 'identity', 'users']
+    profiles: ['db', 'identity', 'users', 'proximity-alerts']
     restart: unless-stopped
     ports:
       - 6379:6379
@@ -232,4 +232,48 @@ services:
       dev-pg-1:
         condition: service_healthy
       incident-svc-migrate:
+        condition: service_completed_successfully
+
+  proximity-alerts-migrate:
+    container_name: horizon-platform-proximity-alerts-migrate
+    build:
+      context: ${HOST_PROJECT_PATH:-.}/services/proximity-alerts
+      dockerfile: Dockerfile.proximity-alerts-migrations
+    profiles: ['proximity-alerts', 'migrations']
+    environment:
+      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/proximity
+      - FLYWAY_USER=local-admin
+      - FLYWAY_PASSWORD=local-dev
+      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
+      - FLYWAY_SCHEMAS=proximity
+    volumes:
+      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
+      - ${HOST_PROJECT_PATH:-.}/services/proximity-alerts/infrastructure/database/migrations:/flyway/sql
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      dev-pg-1-create-databases:
+        condition: service_completed_successfully
+
+  proximity-alerts-af2:
+    container_name: horizon-platform-proximity-alerts-af2
+    platform: linux/amd64
+    build:
+      context: ${HOST_PROJECT_PATH:-.}
+      dockerfile: services/proximity-alerts/Dockerfile.af2
+    profiles: ['proximity-alerts']
+    environment:
+      - EH_CONN=${EH_CONN}
+      - EH_LOCATIONS=${EH_LOCATIONS:-locations-eh}
+      - EH_CONSUMER_GROUP=${EH_CONSUMER_GROUP:-$$Default}
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      dev-redis-1:
+        condition: service_started
+      proximity-alerts-migrate:
         condition: service_completed_successfully
