@@ -18,11 +18,22 @@
 #   ./scripts/test-proximity-af2-eventhub.sh \
 #       --eh-conn "Endpoint=sb://..." \
 #       [--eh-hub locations-eh] [--user <uuid>] [--lat 40.7589] [--lon -73.9851] \
-#       [--proximityKm 2] [--no-install] [--keep-host] [--skip-migrations]
+#       [--proximityKm 2] [--no-install] [--keep-host] [--skip-migrations] \
+#       [--seed-incident] [--require-consume] [--use-cosmos] [--verify-cosmos-jobs]
+#
+# Flags:
+#   --use-cosmos          Start Cosmos DB Emulator and enable real notification job creation
+#   --verify-cosmos-jobs  Query Cosmos DB for notification jobs/history (implies --use-cosmos)
+#   --seed-incident       Insert synthetic incident near test coordinates for guaranteed match
+#   --require-consume     Fail test if no perimeter state rows created
+#   --debug-host          Print full function host log at end
+#   --host-wait N         Wait up to N seconds for host startup (default: 45)
+#   --consume-wait N      Wait N seconds after publishing event (default: 12)
 #
 # Notes:
 #  - By default removes the disable flag (AzureWebJobs.locationProcessor.Disabled) so the trigger runs.
-#  - Adds SKIP_COSMOS_VERIFY=true to speed local startup unless you override with real Cosmos settings.
+#  - By default adds SKIP_COSMOS_VERIFY=true to speed local startup (skips notification job creation).
+#  - Use --use-cosmos to test real notification job creation with Cosmos DB Emulator.
 #  - Stops the Functions host after verification unless --keep-host is provided.
 set -euo pipefail
 
@@ -44,6 +55,8 @@ SEED_INCIDENT=false
 DEBUG_HOST=false
 HOST_WAIT_SECONDS=45
 CONSUME_WAIT_SECONDS=12
+USE_COSMOS=false
+VERIFY_COSMOS_JOBS=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -65,6 +78,8 @@ while [[ $# -gt 0 ]]; do
   --debug-host) DEBUG_HOST=true; shift ;;
   --host-wait) HOST_WAIT_SECONDS="$2"; shift 2 ;;
   --consume-wait) CONSUME_WAIT_SECONDS="$2"; shift 2 ;;
+  --use-cosmos) USE_COSMOS=true; shift ;;
+  --verify-cosmos-jobs) VERIFY_COSMOS_JOBS=true; USE_COSMOS=true; shift ;;
     *) echo "[error] Unknown argument: $1" >&2; exit 1 ;;
   esac
 done
@@ -94,6 +109,10 @@ fi
 echo "[step] Starting Postgres + Redis containers"
 docker compose --profile migrations --profile proximity-alerts up -d dev-pg-1 dev-pg-1-create-databases dev-redis-1
 
+if [[ "$USE_COSMOS" == true ]]; then
+  echo "[info] Cosmos DB enabled - will use connection from local.settings.json"
+fi
+
 echo "[wait] Waiting for Postgres readiness"
 for i in {1..30}; do
   if docker exec horizon-platform-dev-pg-1 pg_isready -q -U local-admin -d postgres; then
@@ -120,8 +139,47 @@ if [[ ! -f "$SETTINGS_FILE" ]]; then
   echo "[info] Created local.settings.json from sample"
 fi
 
-echo "[step] Updating local.settings.json (enable trigger, set EH vars, skip cosmos verify)"
-node - "$SETTINGS_FILE" "$EH_CONN_ENV" "$EH_HUB" <<'EOF'
+if [[ "$USE_COSMOS" == true ]]; then
+  echo "[step] Updating local.settings.json (enable trigger, set EH vars, ENABLE Cosmos DB)"
+  # Use existing Azure Cosmos DB connection from local.settings.json
+  node - "$SETTINGS_FILE" "$EH_CONN_ENV" "$EH_HUB" <<'EOF'
+const fs = require('fs');
+const [,, file, ehConn, hub] = process.argv;
+const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+json.Values ||= {};
+json.Values.EH_CONN = ehConn;
+json.Values.EH_LOCATIONS = hub;
+json.Values.EH_CONSUMER_GROUP = json.Values.EH_CONSUMER_GROUP || 'af2-cg';
+json.Values['AzureWebJobs.locationProcessor.Disabled'] && delete json.Values['AzureWebJobs.locationProcessor.Disabled'];
+
+// Enable Cosmos - use existing Azure connection
+delete json.Values.SKIP_COSMOS_VERIFY;
+
+// Parse connection string to extract endpoint/key if available
+if (json.Values.COSMOS_CONNECTION_STRING && !json.Values.COSMOS_CONNECTION_STRING.includes('dummy')) {
+  console.log('[info] Using Azure Cosmos DB from COSMOS_CONNECTION_STRING');
+  const connStr = json.Values.COSMOS_CONNECTION_STRING;
+  const parts = connStr.split(';').reduce((acc, part) => {
+    const [k, ...vParts] = part.split('=');
+    if (k && vParts.length > 0) acc[k.trim()] = vParts.join('=').trim();
+    return acc;
+  }, {});
+  if (parts.AccountEndpoint) json.Values.COSMOS_ENDPOINT = parts.AccountEndpoint;
+  if (parts.AccountKey) json.Values.COSMOS_KEY = parts.AccountKey;
+  json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'cosnodb-pub';
+  json.Values.COSMOS_AUTO_PROVISION = json.Values.COSMOS_AUTO_PROVISION || 'false';
+} else {
+  console.log('[warn] No valid COSMOS_CONNECTION_STRING found in local.settings.json');
+  console.log('[warn] Cosmos DB interaction will fail. Add valid Azure Cosmos connection to local.settings.json');
+}
+
+// Ensure AzureWebJobsStorage is set (required for Event Hub triggers)
+json.Values.AzureWebJobsStorage = json.Values.AzureWebJobsStorage || 'UseDevelopmentStorage=true';
+fs.writeFileSync(file, JSON.stringify(json, null, 2));
+EOF
+else
+  echo "[step] Updating local.settings.json (enable trigger, set EH vars, skip cosmos verify)"
+  node - "$SETTINGS_FILE" "$EH_CONN_ENV" "$EH_HUB" <<'EOF'
 const fs = require('fs');
 const [,, file, ehConn, hub] = process.argv;
 const json = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -139,6 +197,7 @@ json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'dummy-db';
 json.Values.AzureWebJobsStorage = json.Values.AzureWebJobsStorage || 'UseDevelopmentStorage=true';
 fs.writeFileSync(file, JSON.stringify(json, null, 2));
 EOF
+fi
 
 echo "[step] Building DI bundle"
 pnpm run build:af2-di
@@ -227,6 +286,42 @@ docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -d proximity -c "SE
 
 echo "[verify] Function invocation log lines (locationProcessor)"
 grep -i "locationProcessor" "$FUNC_LOG" | tail -n 15 || true
+
+if [[ "$VERIFY_COSMOS_JOBS" == true ]]; then
+  echo "[verify] Cosmos DB notification jobs and history"
+  
+  # Read Cosmos config from local.settings.json
+  COSMOS_CONFIG=$(node -e "
+    const fs = require('fs');
+    const json = JSON.parse(fs.readFileSync('$SETTINGS_FILE', 'utf8'));
+    console.log(JSON.stringify({
+      connectionString: json.Values.COSMOS_CONNECTION_STRING || '',
+      endpoint: json.Values.COSMOS_ENDPOINT || '',
+      key: json.Values.COSMOS_KEY || '',
+      db: json.Values.COSMOS_DB || 'prox'
+    }));
+  ")
+  
+  export COSMOS_CONNECTION_STRING=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).connectionString)")
+  export COSMOS_ENDPOINT=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).endpoint)")
+  export COSMOS_KEY=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).key)")
+  export COSMOS_DB=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).db)")
+  
+  echo "[info] Querying Cosmos DB: $(echo $COSMOS_ENDPOINT | sed 's/https:\/\///' | cut -d':' -f1) / database: $COSMOS_DB"
+  
+  # Query jobs for test user
+  pnpm tsx "$AF2_DIR/scripts/query-cosmos-jobs.ts" --user="$USER_ID" || echo "[warn] Cosmos query failed"
+  
+  # List all jobs
+  echo ""
+  echo "[verify] All notification jobs in Cosmos DB"
+  pnpm tsx "$AF2_DIR/scripts/query-cosmos-jobs.ts" --list-all || true
+  
+  # List history
+  echo ""
+  echo "[verify] All notification history in Cosmos DB"
+  pnpm tsx "$AF2_DIR/scripts/query-cosmos-jobs.ts" --list-history || true
+fi
 
 if [[ "$REQUIRE_CONSUME" == true ]]; then
   echo "[assert] Checking that at least one perimeter state row exists for user $USER_ID"
