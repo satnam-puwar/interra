@@ -159,12 +159,23 @@ jobs:
             **/*.ts
           separator: " "
       
-      - name: Check if ESLint config changed (PR only)
+      - name: Check if project files changed (PR only)
         if: github.event_name == 'pull_request'
-        id: eslint-config
+        id: changed-project-files
         uses: tj-actions/changed-files@v45
         with:
-          files: eslint.config.ts
+          files: |
+            eslint.config.*
+            **/eslint.config.*
+            .eslintrc
+            .eslintrc.*
+            **/.eslintrc
+            **/.eslintrc.*
+            tsconfig*.json
+            **/tsconfig*.json
+            package.json
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
 
       - name: Check if should skip
         id: should-skip
@@ -174,7 +185,7 @@ jobs:
           
           # Only skip if it's a PR with no lintable files changed and eslint config unchanged
           if [ "${{ github.event_name }}" == "pull_request" ] && \
-             [ "${{ steps.eslint-config.outputs.any_changed }}" != "true" ] && \
+             [ "${{ steps.changed-project-files.outputs.any_changed }}" != "true" ] && \
              [ "${{ steps.changed-files.outputs.any_changed }}" != "true" ]; then
             echo "skip=true" >> $GITHUB_OUTPUT
             echo "⏭️  No lintable files changed - skipping lint"
@@ -203,11 +214,11 @@ jobs:
         run: pnpm lint
 
       - name: Run lint (full - eslint config changed)
-        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'true'
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.changed-project-files.outputs.any_changed == 'true'
         run: pnpm lint
 
       - name: Run lint (changed files only)
-        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'true'
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.changed-project-files.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'true'
         run: |
           echo "Linting changed files:"
           echo "${{ steps.changed-files.outputs.all_changed_files }}"
