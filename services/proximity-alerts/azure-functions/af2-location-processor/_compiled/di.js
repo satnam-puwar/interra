@@ -71226,7 +71226,7 @@ async function createProximityAlertsContainer() {
     cosmosEndpoint = cosmosEndpoint || map.AccountEndpoint || map.Endpoint;
     cosmosKey = cosmosKey || map.AccountKey || map.Key;
   }
-  const cosmosDb = process.env.COSMOS_DB ?? "prox";
+  const cosmosDb = process.env.COSMOS_DB ?? "cosnodb-pub";
   const eventHubConnectionString = process.env.EH_CONN;
   const incidentsEventHubName = process.env.EH_INCIDENTS ?? "incidents-eh";
   const locationsEventHubName = process.env.EH_LOCATIONS ?? "locations-eh";
