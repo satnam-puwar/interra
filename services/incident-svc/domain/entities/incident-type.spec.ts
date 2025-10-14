@@ -165,8 +165,12 @@ describe('IncidentType Entity', () => {
         userId,
       );
 
+      const oldUpdatedAt = incidentType.updatedAt;
       incidentType.activate(userId);
+
       expect(incidentType.attributes.active).toBe(true);
+      expect(incidentType.updatedAt.getTime()).toBeGreaterThanOrEqual(oldUpdatedAt.getTime());
+      expect(incidentType.updatedBy).toBe(userId);
     });
   });
 
@@ -201,8 +205,12 @@ describe('IncidentType Entity', () => {
         userId,
       );
 
+      const oldUpdatedAt = incidentType.updatedAt;
       incidentType.deactivate(userId);
+
       expect(incidentType.attributes.active).toBe(false);
+      expect(incidentType.updatedAt.getTime()).toBeGreaterThanOrEqual(oldUpdatedAt.getTime());
+      expect(incidentType.updatedBy).toBe(userId);
     });
   });
 
@@ -296,8 +304,12 @@ describe('IncidentType Entity', () => {
         userId,
       );
 
+      const oldUpdatedAt = incidentType.updatedAt;
       incidentType.updateDescription(null, userId);
+
       expect(incidentType.attributes.description).toBeNull();
+      expect(incidentType.updatedAt.getTime()).toBeGreaterThanOrEqual(oldUpdatedAt.getTime());
+      expect(incidentType.updatedBy).toBe(userId);
     });
 
     it('should update updatedAt timestamp', () => {

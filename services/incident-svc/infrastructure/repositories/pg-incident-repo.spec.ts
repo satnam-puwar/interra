@@ -86,7 +86,7 @@ describe('PgIncidentRepo', () => {
       {
         tenantId,
         name: 'Test Incident',
-        description: 'Test incident description',
+        description: null,
         incidentTypeId,
         incidentSubTypeId: null,
         incidentStatus,
@@ -321,9 +321,7 @@ describe('PgIncidentRepo', () => {
     });
 
     it('should set isPublic to false by default', async () => {
-      const incident = createMockIncident({
-        isPublic: false,
-      });
+      const incident = createMockIncident();
 
       const result = await incidentRepo.save(incident);
 
@@ -331,9 +329,7 @@ describe('PgIncidentRepo', () => {
     });
 
     it('should set hasAttachments to false by default', async () => {
-      const incident = createMockIncident({
-        hasAttachments: false,
-      });
+      const incident = createMockIncident();
 
       const result = await incidentRepo.save(incident);
 

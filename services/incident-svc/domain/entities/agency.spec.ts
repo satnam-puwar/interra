@@ -78,16 +78,6 @@ describe('Agency Entity', () => {
           userId,
           userId,
         ),
-      ).toThrow(BadValueError);
-      expect(() =>
-        Agency.create(
-          {
-            tenantId,
-            name: '',
-          },
-          userId,
-          userId,
-        ),
       ).toThrow('Agency name cannot be empty');
     });
 

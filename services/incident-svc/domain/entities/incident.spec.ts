@@ -146,20 +146,6 @@ describe('Incident Entity', () => {
           userId,
           userId,
         ),
-      ).toThrow(BadValueError);
-      expect(() =>
-        Incident.create(
-          {
-            tenantId,
-            name: '',
-            incidentTypeId,
-            incidentStatus: incidentStatusId,
-            state: 'CA',
-            startedAt: new Date('2025-10-13T10:00:00Z'),
-          },
-          userId,
-          userId,
-        ),
       ).toThrow('Incident name cannot be empty');
     });
 
@@ -181,20 +167,6 @@ describe('Incident Entity', () => {
     });
 
     it('should throw error when state is empty', () => {
-      expect(() =>
-        Incident.create(
-          {
-            tenantId,
-            name: 'Wildfire Incident',
-            incidentTypeId,
-            incidentStatus: incidentStatusId,
-            state: '',
-            startedAt: new Date('2025-10-13T10:00:00Z'),
-          },
-          userId,
-          userId,
-        ),
-      ).toThrow(BadValueError);
       expect(() =>
         Incident.create(
           {

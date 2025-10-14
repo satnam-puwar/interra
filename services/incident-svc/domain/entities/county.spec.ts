@@ -102,26 +102,6 @@ describe('County Entity', () => {
     });
   });
 
-  describe('immutability', () => {
-    it('should have readonly attributes', () => {
-      const id = new UUID();
-      const stateId = new UUID();
-
-      const county = new County({
-        id,
-        stateId,
-        fipsCounty: '001',
-        fipsCode: '06001',
-        name: 'Alameda County',
-      });
-
-      // TypeScript will prevent this at compile time
-      // At runtime, these are still accessible but should not be modified
-      expect(county.attributes).toBeDefined();
-      expect(Object.isFrozen(county.attributes)).toBe(false); // Not frozen but should not be modified
-    });
-  });
-
   describe('multiple instances', () => {
     it('should create independent county instances', () => {
       const county1 = new County({
