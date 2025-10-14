@@ -6,7 +6,7 @@
   "main": "index.js",
   "license": "ISC",
   "scripts": {
-    "start": "func start --language javascript --javascript"
+    "start": "func start"
   },
   "dependencies": {
     "@azure/functions": "^4.0.0",

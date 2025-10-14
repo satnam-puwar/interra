@@ -51,6 +51,8 @@ describe('DatabaseService', () => {
   afterEach(() => {
     // Always reset shouldFail to false after each test, even if test fails
     kyselyModule.Kysely.shouldFail = false;
+    // Restore all mocks to prevent test pollution
+    vi.restoreAllMocks();
   });
 
   it('healthCheck returns true on success', async () => {
