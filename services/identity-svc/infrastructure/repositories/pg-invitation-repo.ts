@@ -31,7 +31,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .insertInto('identity.invitations')
         .values({
           tenantId: data.tenantId.attributes.value,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           token: data.token,
           targetAudience: data.targetAudience,
           expiresAt: data.expiresAt,
@@ -45,7 +45,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.invitation_roles')
           .values(
@@ -60,7 +60,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.invitation_groups')
           .values(
@@ -192,7 +192,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           token: data.token,
           linkExpiresAt: data.linkExpiresAt,
           accountExpiresAt: data.accountExpiresAt,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           acceptedAt: null,
           acceptedUserId: null,
           revokedAt: null,
@@ -204,7 +204,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_roles')
           .values(
@@ -219,7 +219,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_groups')
           .values(
