@@ -134,6 +134,27 @@ export class CosmosService {
     return !historyExists && !jobExists;
   }
 
+  async enqueueNotification(
+    userId: string, 
+    incidentId: string, 
+    notificationType: string
+  ): Promise<void> {
+    const job: NotificationJob = {
+      id: `${userId}-${incidentId}-${Date.now()}`,
+      userId,
+      incidentId,
+      status: 'PENDING',
+      shardId: Math.floor(Math.random() * 10), // Simple sharding
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      metadata: {
+        notificationType,
+      },
+    };
+
+    await this.createJobIdempotent(job);
+  }
+
   async healthCheck(): Promise<void> {
     await this._database.read();
   }

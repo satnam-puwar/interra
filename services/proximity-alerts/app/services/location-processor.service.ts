@@ -61,7 +61,7 @@ export class LocationProcessorService {
     console.log('Location processor stopped');
   }
 
-  private async processLocationEvents(
+  async processLocationEvents(
     events: Array<{ body?: unknown }>,
     context: { partitionId: string },
   ): Promise<void> {
@@ -115,35 +115,63 @@ export class LocationProcessorService {
       incidentPerimeterService,
       reverseGeofenceService,
       rgiIndexService,
+      perimeterStateService,
+      incidentRepository,
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
 
     // Find incidents within proximity (distance computed via PostGIS in repository/service)
-    const incidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
+    const nearbyIncidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
       lat,
       lon,
       proximityKm * 1000, // Convert km to meters
     );
 
-    if (incidents.length === 0) {
+    if (nearbyIncidents.length === 0) {
       console.log(`No incidents found within ${proximityKm}km of user ${userId}`);
       return;
     }
 
-    console.log(`Found ${incidents.length} incidents within ${proximityKm}km of user ${userId}`);
+    console.log(`Found ${nearbyIncidents.length} incidents within ${proximityKm}km of user ${userId}`);
 
-    // Process each incident
-    for (const { incidentId, distanceMeters } of incidents) {
+    // Get actual incident details (including radius_meters)
+    const incidentsWithRadius = await Promise.all(
+      nearbyIncidents.map(async ({ incidentId, distanceMeters }) => {
+        const incident = await incidentRepository.getById(incidentId);
+        if (!incident) {
+          throw new Error(`Incident not found: ${incidentId}`);
+        }
+        return { incident, distanceMeters };
+      })
+    );
+
+    // Check perimeter transitions
+    const transitions = await perimeterStateService.checkPerimeterTransition(
+      userId,
+      incidentsWithRadius
+    );
+
+    // Process notifications for each transition
+    for (const transition of transitions) {
       try {
-        // Check if we should enqueue a notification job
-        const shouldEnqueue = await cosmosService.shouldEnqueue(userId, incidentId);
+        if (transition.shouldNotify && transition.notificationType) {
+          // Check if we should enqueue a notification job
+          const shouldEnqueue = await cosmosService.shouldEnqueue(userId, transition.incidentId);
 
-        if (!shouldEnqueue) {
+          if (!shouldEnqueue) {
+            console.log(
+              `Skipping notification for user ${userId} and incident ${transition.incidentId} - already processed`,
+            );
+            continue;
+          }
+
+          // Enqueue notification
+          await cosmosService.enqueueNotification(userId, transition.incidentId, transition.notificationType);
+          
           console.log(
-            `Skipping notification for user ${userId} and incident ${incidentId} - already processed`,
+            `Enqueued ${transition.notificationType} notification for user ${userId} and incident ${transition.incidentId} (distance ${transition.distanceMeters}m)`,
           );
-          continue;
         }
 
         // Update Redis with user location for future proximity calculations
@@ -160,10 +188,10 @@ export class LocationProcessorService {
         await redisService.client.expire(locationKey, 86400);
 
         console.log(
-          `Processed location for user ${userId} and incident ${incidentId} (distance ${distanceMeters}m)`,
+          `Processed location for user ${userId} and incident ${transition.incidentId} (${transition.transitionType}, distance ${transition.distanceMeters}m)`,
         );
       } catch (error) {
-        console.error(`Error processing incident ${incidentId} for user ${userId}:`, error);
+        console.error(`Error processing incident ${transition.incidentId} for user ${userId}:`, error);
       }
     }
 

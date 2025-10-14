@@ -1,6 +1,6 @@
 import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
 import { Pool } from 'pg';
-import type { ProximityDatabase } from './infrastructure/database/database.ts';
+import type { ProximityDatabase } from './infrastructure/database/database.js';
 import {
   DatabaseService,
   RedisService,
@@ -11,12 +11,14 @@ import {
   RGIIndexService,
   IncidentRGIReindexService,
   LocationProcessorService,
+  PerimeterStateService,
 } from './app/services';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
   PgReverseGeofenceIndexRepository,
-} from './adapters/database/index.ts';
+  PgUserPerimeterStateRepository,
+} from './adapters/database/index.js';
 
 export interface ProximityAlertsDIContainer {
   // Database
@@ -32,12 +34,14 @@ export interface ProximityAlertsDIContainer {
   incidentRepository: PgIncidentRepository;
   locationOfInterestRepository: PgLocationOfInterestRepository;
   reverseGeofenceIndexRepository: PgReverseGeofenceIndexRepository;
+  userPerimeterStateRepository: PgUserPerimeterStateRepository;
 
   // Business Logic Services
   incidentPerimeterService: IncidentPerimeterService;
   reverseGeofenceService: ReverseGeofenceService;
   rgiIndexService: RGIIndexService;
   incidentRGIReindexService: IncidentRGIReindexService;
+  perimeterStateService: PerimeterStateService;
   locationProcessorService: LocationProcessorService;
 }
 
@@ -128,25 +132,19 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   const incidentRepository = new PgIncidentRepository(db);
   const locationOfInterestRepository = new PgLocationOfInterestRepository(db);
   const reverseGeofenceIndexRepository = new PgReverseGeofenceIndexRepository(db);
+  const userPerimeterStateRepository = new PgUserPerimeterStateRepository(db);
 
   // Create business logic services
   const incidentPerimeterService = new IncidentPerimeterService(db);
   const reverseGeofenceService = new ReverseGeofenceService(db);
   const rgiIndexService = new RGIIndexService(db);
   const incidentRGIReindexService = new IncidentRGIReindexService(db);
+  const perimeterStateService = new PerimeterStateService(
+    redisService,
+    userPerimeterStateRepository,
+  );
 
   // Create location processor service
-  interface AppContainer {
-    cradle: {
-      redisService: RedisService;
-      cosmosService: CosmosService;
-      databaseService: DatabaseService;
-      incidentPerimeterService: IncidentPerimeterService;
-      reverseGeofenceService: ReverseGeofenceService;
-      rgiIndexService: RGIIndexService;
-    };
-  }
-
   const locationProcessorService = new LocationProcessorService(
     {
       connectionString: eventHubConnectionString,
@@ -156,15 +154,15 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       maxWaitTimeInSeconds: parseInt(process.env.EH_MAX_WAIT_TIME_SEC ?? '5'),
     },
     {
-      cradle: {
-        redisService,
-        cosmosService,
-        databaseService,
-        incidentPerimeterService,
-        reverseGeofenceService,
-        rgiIndexService,
-      },
-    } as AppContainer,
+      redisService,
+      cosmosService,
+      databaseService,
+      incidentPerimeterService,
+      reverseGeofenceService,
+      rgiIndexService,
+      perimeterStateService,
+      incidentRepository,
+    } as ProximityAlertsDIContainer,
   );
 
   return {
@@ -176,10 +174,12 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     incidentRepository,
     locationOfInterestRepository,
     reverseGeofenceIndexRepository,
+    userPerimeterStateRepository,
     incidentPerimeterService,
     reverseGeofenceService,
     rgiIndexService,
     incidentRGIReindexService,
+    perimeterStateService,
     locationProcessorService,
   };
 }

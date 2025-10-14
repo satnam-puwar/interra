@@ -34,3 +34,17 @@ export interface LoiUpdateEvent {
   incidentCreationTimestamp?: string;
   eventType?: 'upsert' | 'reindex';
 }
+
+export type PerimeterNotificationType = 
+  | 'entry' 
+  | 'reminder_inside' 
+  | 'exit';
+
+export interface PerimeterTransition {
+  userId: string;
+  incidentId: string;
+  transitionType: 'entry' | 'exit' | 'stay_inside' | 'stay_outside';
+  shouldNotify: boolean;
+  notificationType?: PerimeterNotificationType;
+  distanceMeters: number;
+}
