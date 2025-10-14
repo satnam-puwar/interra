@@ -157,12 +157,6 @@ jobs:
         with:
           files: |
             **/*.ts
-            **/*.tsx
-            **/*.js
-            **/*.jsx
-          files_ignore: |
-            **/*.spec.ts
-            **/*.test.ts
           separator: " "
       
       - name: Check if ESLint config changed (PR only)
