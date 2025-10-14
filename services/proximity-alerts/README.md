@@ -175,6 +175,45 @@ docker compose --profile proximity-alerts up --build proximity-alerts-af2
 
 ## Testing Locally
 
+### Quick Start (One Command Harness)
+
+For the fastest local smoke test (Postgres + Redis + migrations + sample events + state validation harness) run from repo root:
+
+```bash
+./scripts/test-proximity-af2.sh --keep-containers
+```
+
+Flags:
+- `--no-install` skip `pnpm install`
+- `--rebuild` force rebuild of relevant images
+- `--keep-containers` leave infra running after harness completes (recommended while iterating)
+
+Script location: `scripts/test-proximity-af2.sh`
+
+The script performs the manual steps below (infrastructure, migrations, seeding, DI build, harness execution) and prints follow‑up verification commands.
+
+#### Sample Coordinates & Seed Data Notes
+There are two sets of coordinates referenced in this project:
+1. **Seed SQL (New York examples)** – Times Square (40.7589, -73.9851), Central Park (40.7829, -73.9654), Brooklyn Bridge (40.7061, -73.9969).
+2. **Harness Script (San Francisco example)** – Test Incident A is seeded at Financial District: (37.78990, -122.40010). Location events sent by the harness use nearby SF coordinates (e.g. (37.7899, -122.4001) then (37.7928, -122.4075)).
+
+This mix is intentional to demonstrate that incidents can exist in different regions. When manually crafting test events, pick the coordinate set that matches the incidents you seeded:
+- Using harness only: prefer SF coordinates.
+- Using `01_proximity_sample_data.sql`: prefer the NY coordinates.
+
+If you want to standardize, either:
+```bash
+# Option A: Use only harness (ignore SQL seed file) – remove or skip applying 01_proximity_sample_data.sql
+# Option B: Adjust harness coordinates to NY by editing:
+#   services/proximity-alerts/azure-functions/af2-location-processor/scripts/run-location-processor-local.ts
+# Replace SF lat/lon with 40.7589 / -73.9851 (Times Square) for both incident + events.
+```
+
+If you only want to re-run the logic after containers are up:
+```bash
+pnpm run run:location-processor
+```
+
 ### Prerequisites
 
 1. **Docker & Docker Compose** - For running PostgreSQL, Redis, and Cosmos DB emulator
