@@ -58,8 +58,31 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   }
 
   const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
-  const cosmosEndpoint = process.env.COSMOS_ENDPOINT;
-  const cosmosKey = process.env.COSMOS_KEY;
+
+  // Allow either separate endpoint/key or a single connection string
+  let cosmosEndpoint = process.env.COSMOS_ENDPOINT;
+  let cosmosKey = process.env.COSMOS_KEY;
+  const cosmosConnectionString = process.env.COSMOS_CONNECTION_STRING;
+  if ((!cosmosEndpoint || !cosmosKey) && cosmosConnectionString) {
+    // Typical formats:
+    // AccountEndpoint=https://<acct>.documents.azure.com:443/;AccountKey=<key>;
+    // Endpoint=https://<acct>.documents.azure.com:443/;Key=<key>;
+    const parts = cosmosConnectionString
+      .split(';')
+      .map(p => p.trim())
+      .filter(Boolean);
+    const map: Record<string, string> = {};
+    for (const p of parts) {
+      const eq = p.indexOf('=');
+      if (eq > 0) {
+        const k = p.slice(0, eq).trim();
+        const v = p.slice(eq + 1).trim();
+        map[k] = v;
+      }
+    }
+    cosmosEndpoint = cosmosEndpoint || map.AccountEndpoint || map.Endpoint;
+    cosmosKey = cosmosKey || map.AccountKey || map.Key;
+  }
   const cosmosDb = process.env.COSMOS_DB ?? 'prox';
   const eventHubConnectionString = process.env.EH_CONN;
   const incidentsEventHubName = process.env.EH_INCIDENTS ?? 'incidents-eh';
@@ -134,12 +157,21 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     parseInt(process.env.COSMOS_REQUEST_TIMEOUT_MS ?? '10000'),
     parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC ?? '30'),
   );
+  // Log cosmos DB and container presence (non-fatal if missing)
+  try {
+    await cosmosService.verifyInfrastructure();
+  } catch {
+    // ignore
+  }
 
   const eventHubService = new EventHubService(
     eventHubConnectionString,
     incidentsEventHubName,
     locationsEventHubName,
   );
+
+  // Create notification queue service early so other services can use it
+  const notificationQueueService = new NotificationQueueService(cosmosService);
 
   // Create repositories
   const incidentRepository = new PgIncidentRepository(db);
@@ -180,6 +212,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       rgiIndexService,
       perimeterStateService,
       incidentRepository,
+      notificationQueueService,
     } as ProximityAlertsDIContainer,
   );
 
@@ -200,10 +233,8 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     incidentRGIReindexService,
     perimeterStateService,
     locationProcessorService,
+    notificationQueueService,
   } as ProximityAlertsDIContainer);
-
-  // Create notification queue service
-  const notificationQueueService = new NotificationQueueService(cosmosService);
 
   return {
     db,

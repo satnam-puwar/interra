@@ -2,10 +2,10 @@ import { CosmosClient } from '@azure/cosmos';
 import type { NotificationJob, NotificationHistory } from '../../types/jobs.js';
 
 export class CosmosService {
-  private readonly _client: CosmosClient;
   private readonly _database: ReturnType<CosmosClient['database']>;
   private readonly _jobsContainer: ReturnType<ReturnType<CosmosClient['database']>['container']>;
   private readonly _historyContainer: ReturnType<ReturnType<CosmosClient['database']>['container']>;
+  private readonly _ready: Promise<void>;
 
   constructor(
     endpoint: string,
@@ -14,7 +14,7 @@ export class CosmosService {
     requestTimeoutMs: number = 10000,
     maxWaitTimeSec: number = 30,
   ) {
-    this._client = new CosmosClient({
+    const client = new CosmosClient({
       endpoint,
       key,
       connectionPolicy: {
@@ -26,16 +26,47 @@ export class CosmosService {
       },
     });
 
-    this._database = this._client.database(databaseName);
+    // Ensure database and containers exist (idempotent), capture readiness
+    const database = client.database(databaseName);
+    this._database = database;
+    const autoProvision = (process.env.COSMOS_AUTO_PROVISION ?? 'true') === 'true';
+    this._ready = (async () => {
+      if (!autoProvision) return;
+      try {
+        await client.databases.createIfNotExists({ id: databaseName });
+        // Jobs: partition by shardId to efficiently pull jobs by shard
+        await database.containers.createIfNotExists({
+          id: 'notification_jobs',
+          partitionKey: { paths: ['/shardId'] },
+        });
+        // History: partition by userId for per-user history queries
+        await database.containers.createIfNotExists({
+          id: 'notification_history',
+          partitionKey: { paths: ['/userId'] },
+        });
+      } catch (e: any) {
+        // If hitting account RU throughput limits (substatus 1028), log and proceed.
+        const sub = e?.substatus ?? e?.headers?.['x-ms-substatus'];
+        if (e?.code === 400 && (sub === 1028 || sub === '1028')) {
+          // eslint-disable-next-line no-console
+          console.warn('Cosmos auto-provision skipped due to account throughput limit (1028). Please create the database/containers manually or increase quota.');
+          return;
+        }
+        throw e;
+      }
+    })();
+
     this._jobsContainer = this._database.container('notification_jobs');
     this._historyContainer = this._database.container('notification_history');
   }
 
   async createJob(job: NotificationJob): Promise<void> {
+    await this._ready;
     await this._jobsContainer.items.create(job);
   }
 
   async createJobIdempotent(job: NotificationJob): Promise<NotificationJob | null> {
+    await this._ready;
     try {
       await this._jobsContainer.items.create(job);
       return job;
@@ -51,19 +82,17 @@ export class CosmosService {
   }
 
   async getJobById(id: string): Promise<NotificationJob | null> {
-    try {
-      const { resource } = await this._jobsContainer.item(id).read();
-      return resource;
-    } catch (error: unknown) {
-      const err = error as { code?: number };
-      if (err.code === 404) {
-        return null;
-      }
-      throw error;
-    }
+    await this._ready;
+    const query = {
+      query: 'SELECT * FROM c WHERE c.id = @id',
+      parameters: [{ name: '@id', value: id }],
+    };
+    const { resources } = await this._jobsContainer.items.query(query).fetchNext();
+    return resources.length > 0 ? (resources[0] as NotificationJob) : null;
   }
 
   async getJobsByShard(shardId: number, status: string, limit: number): Promise<NotificationJob[]> {
+    await this._ready;
     const query = {
       query:
         'SELECT * FROM c WHERE c.shardId = @shardId AND c.status = @status ORDER BY c.createdAt',
@@ -78,22 +107,24 @@ export class CosmosService {
   }
 
   async updateJobStatus(jobId: string, status: string, errorMessage?: string): Promise<void> {
-    const job = await this._jobsContainer.item(jobId).read();
-    job.resource.status = status;
-    job.resource.updatedAt = new Date().toISOString();
-
+    await this._ready;
+    const job = await this.getJobById(jobId);
+    if (!job) return;
+    const updated = { ...job, status, updatedAt: new Date().toISOString() } as any;
     if (errorMessage != null && errorMessage !== '') {
-      job.resource.errorMessage = errorMessage;
+      updated.errorMessage = errorMessage;
     }
-
-    await this._jobsContainer.item(jobId).replace(job.resource);
+    // Use partition key shardId when replacing
+    await this._jobsContainer.item(jobId, job.shardId).replace(updated);
   }
 
   async createHistory(history: NotificationHistory): Promise<void> {
+    await this._ready;
     await this._historyContainer.items.create(history);
   }
 
   async getHistory(userId: string, incidentId: string): Promise<NotificationHistory | null> {
+    await this._ready;
     const query = {
       query: 'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId',
       parameters: [
@@ -107,11 +138,13 @@ export class CosmosService {
   }
 
   async historyExists(userId: string, incidentId: string): Promise<boolean> {
+    await this._ready;
     const history = await this.getHistory(userId, incidentId);
     return history !== null;
   }
 
   async jobExists(userId: string, incidentId: string): Promise<boolean> {
+    await this._ready;
     const query = {
       query:
         "SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN ('PENDING', 'PROCESSING')",
@@ -126,6 +159,7 @@ export class CosmosService {
   }
 
   async shouldEnqueue(userId: string, incidentId: string): Promise<boolean> {
+    await this._ready;
     const [historyExists, jobExists] = await Promise.all([
       this.historyExists(userId, incidentId),
       this.jobExists(userId, incidentId),
@@ -139,6 +173,7 @@ export class CosmosService {
     incidentId: string,
     notificationType: string,
   ): Promise<void> {
+    await this._ready;
     const job: NotificationJob = {
       id: `${userId}-${incidentId}-${Date.now()}`,
       userId,
@@ -156,6 +191,41 @@ export class CosmosService {
   }
 
   async healthCheck(): Promise<void> {
+    await this._ready;
     await this._database.read();
+  }
+
+  async verifyInfrastructure(): Promise<void> {
+    await this._ready;
+    try {
+      const dbRead = await this._database.read();
+      const dbId = (dbRead?.resource as any)?.id ?? 'unknown';
+      // eslint-disable-next-line no-console
+      console.log(`Cosmos DB connected. Database: ${dbId}`);
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn('Cosmos DB database read failed:', e);
+      return;
+    }
+
+    const checks: Array<{ name: string; ok: boolean; err?: unknown }> = [];
+    for (const name of ['notification_jobs', 'notification_history']) {
+      try {
+        await this._database.container(name).read();
+        checks.push({ name, ok: true });
+      } catch (e) {
+        checks.push({ name, ok: false, err: e });
+      }
+    }
+
+    for (const c of checks) {
+      if (c.ok) {
+        // eslint-disable-next-line no-console
+        console.log(`Cosmos container present: ${c.name}`);
+      } else {
+        // eslint-disable-next-line no-console
+        console.warn(`Cosmos container missing or unreadable: ${c.name}`);
+      }
+    }
   }
 }
