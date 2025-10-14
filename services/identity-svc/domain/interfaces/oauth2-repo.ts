@@ -45,11 +45,17 @@ export interface AuthUserCreatePayloadData {
   password: string;
   firstName: string;
   lastName: string;
+  tenantId: string;
 }
 
 export interface Oauth2CreateResponseData {
   authId: string;
   email: string;
+}
+
+export interface AuthTenantResponseData {
+  tenantId: string;
+  tenantName: string;
 }
 
 export interface IOauth2Repository {
@@ -63,4 +69,5 @@ export interface IOauth2Repository {
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
   verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(loginId: string, currentPassword: string, newPassword: string): Promise<void>;
+  createAuthExternalTenant(tenantName: string): Promise<AuthTenantResponseData>;
 }

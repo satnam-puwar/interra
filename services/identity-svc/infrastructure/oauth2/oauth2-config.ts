@@ -8,6 +8,7 @@ export interface ExternalauthConfig {
   apiKey?: string;
   magicLoginTemplateId?: string | null;
   passwordResetTemplateId?: string | null;
+  superKey: string;
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {
@@ -21,6 +22,8 @@ export function getExternalauthConfig(): ExternalauthConfig {
     throw new ConfigurationError('EXTERNALAUTH_REDIRECT_URI is required');
   if (process.env.EXTERNALAUTH_API_KEY === undefined)
     throw new ConfigurationError('EXTERNALAUTH_API_KEY is required');
+  if (process.env.EXTERNALAUTH_SUPER_KEY === undefined)
+    throw new ConfigurationError('EXTERNALAUTH_SUPER_KEY is required');
 
   const externalauthConfig = {
     baseUrl: process.env.EXTERNALAUTH_BASE_URL,
@@ -30,6 +33,7 @@ export function getExternalauthConfig(): ExternalauthConfig {
     apiKey: process.env.EXTERNALAUTH_API_KEY,
     magicLoginTemplateId: process.env.MAGIC_LOGIN_TEMPLATE_ID ?? null,
     passwordResetTemplateId: process.env.PASSWORD_RESET_TEMPLATE_ID ?? null,
+    superKey: process.env.EXTERNALAUTH_SUPER_KEY,
   };
 
   return externalauthConfig;

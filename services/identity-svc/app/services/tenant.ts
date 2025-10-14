@@ -64,20 +64,7 @@ export class TenantService implements ITenantService {
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantDTO> {
-    // CREATE entity in domain layer
-    const tenant = Tenant.create(
-      {
-        name: payload.name,
-        contactEmail: payload.contactEmail,
-        contactNumber: payload.contactNumber ?? null,
-        address: payload.address ?? null,
-        isActive: true,
-      },
-      new UUID(payload.createdBy),
-      new UUID(payload.createdBy),
-    );
-
-    const existTenant = await this.tenantRepository.getByName(tenant.attributes.name);
+    const existTenant = await this.tenantRepository.getByName(payload.name);
     if (existTenant) {
       throw new UniqueConstraintViolationError('Tenant name already exists');
     }
@@ -91,6 +78,26 @@ export class TenantService implements ITenantService {
     if (existUsername) {
       throw new UniqueConstraintViolationError('Username already exists');
     }
+
+    // Create the tenant in the external auth system
+    const externalAuthTenant = await this.externalAuthRepository.createAuthExternalTenant(
+      payload.name,
+    );
+
+    // CREATE entity in domain layer
+    const tenant = Tenant.create(
+      {
+        name: payload.name,
+        contactEmail: payload.contactEmail,
+        contactNumber: payload.contactNumber ?? null,
+        address: payload.address ?? null,
+        isActive: true,
+        fusionAuthId: externalAuthTenant.tenantId,
+        fusionAuthName: externalAuthTenant.tenantName,
+      },
+      new UUID(payload.createdBy),
+      new UUID(payload.createdBy),
+    );
 
     const savedTenant = await this.tenantRepository.save(tenant);
 
@@ -113,6 +120,7 @@ export class TenantService implements ITenantService {
       password: payload.initialAdmin.temporaryPassword,
       firstName: payload.initialAdmin.firstName,
       lastName: payload.initialAdmin.lastName,
+      tenantId: externalAuthTenant.tenantId,
     });
 
     // Get the assigned modules and their roles. Then assign those roles to the user

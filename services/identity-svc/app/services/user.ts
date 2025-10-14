@@ -92,6 +92,7 @@ export class UserService implements IUserService {
       password: payload.password,
       firstName: payload.firstName,
       lastName: payload.lastName,
+      tenantId: '', // Todo: Send dynamic id here which will be saved in db (fetched from fusion auth)
     });
 
     // CREATE entity in domain layer using the authId from external auth

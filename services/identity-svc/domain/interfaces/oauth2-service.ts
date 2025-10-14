@@ -32,6 +32,7 @@ export interface Oauth2CreatePayload {
   password: string;
   firstName: string;
   lastName: string;
+  tenantId: string;
 }
 
 export interface Oauth2CreateResponse {

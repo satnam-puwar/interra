@@ -8,6 +8,8 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponse,
   ForgetPasswordPayload,
+  AuthTenantResponseData,
+  AuthUserCreatePayloadData,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '@intterra/errors';
@@ -89,7 +91,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createAuthExternalUser(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
+  async createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponse> {
     try {
       const userData = {
         user: {
@@ -111,6 +113,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         headers: {
           Authorization: this.config.apiKey!,
           'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': payload.tenantId,
         },
         body: JSON.stringify(userData),
       });
@@ -363,5 +366,39 @@ export class ExternalAuthRepository implements IOauth2Repository {
       throw new Error(`Password change failed: ${response.status}`);
     }
     return Promise.resolve();
+  }
+
+  async createAuthExternalTenant(tenantName: string): Promise<AuthTenantResponseData> {
+    // Here we call the /api/tenant endpoint to create a new tenant
+    try {
+      const tenantData = {
+        tenant: {
+          name: tenantName,
+        },
+      };
+
+      const response = await fetch(`${this.config.baseUrl}/api/tenant`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.superKey, // Use superKey for tenant creation
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(tenantData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      return {
+        tenantId: data.tenant.id,
+        tenantName: data.tenant.name,
+      };
+    } catch (error) {
+      console.error('Error creating external auth tenant:', error);
+      throw new UnauthorizedError('Failed to create external auth tenant');
+    }
   }
 }
