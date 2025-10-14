@@ -172,40 +172,52 @@ jobs:
         with:
           files: eslint.config.ts
 
+      - name: Check if should skip
+        id: should-skip
+        run: |
+          # Default to false (don't skip)
+          echo "skip=false" >> $GITHUB_OUTPUT
+          
+          # Only skip if it's a PR with no lintable files changed and eslint config unchanged
+          if [ "${{ github.event_name }}" == "pull_request" ] && \
+             [ "${{ steps.eslint-config.outputs.any_changed }}" != "true" ] && \
+             [ "${{ steps.changed-files.outputs.any_changed }}" != "true" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "⏭️  No lintable files changed - skipping lint"
+          else
+            echo "✅ Will run lint"
+          fi
+
       - name: Use Node.js 22.x
+        if: steps.should-skip.outputs.skip == 'false'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install pnpm
+        if: steps.should-skip.outputs.skip == 'false'
         uses: pnpm/action-setup@v3
         with:
           version: 10
 
       - name: Install dependencies
+        if: steps.should-skip.outputs.skip == 'false'
         run: pnpm install
 
       - name: Run lint (full - push to dev/main)
-        if: github.event_name == 'push'
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'push'
         run: pnpm lint
 
       - name: Run lint (full - eslint config changed)
-        if: github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'true'
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'true'
         run: pnpm lint
 
       - name: Run lint (changed files only)
-        if: github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'true'
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'true'
         run: |
           echo "Linting changed files:"
           echo "${{ steps.changed-files.outputs.all_changed_files }}"
           pnpm exec eslint ${{ steps.changed-files.outputs.all_changed_files }} && pnpm type-check
-
-      - name: Skip lint (no lintable files changed)
-        if: github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'false'
-        run: |
-          echo "No TypeScript/JavaScript files changed - skipping ESLint"
-          echo "Running type-check only..."
-          pnpm type-check
 
   # Required status check job - always runs and fails if any required job failed
   # This job should be marked as required in branch protection rules instead of individual jobs
