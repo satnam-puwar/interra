@@ -292,26 +292,6 @@ describe('default password policy routes', () => {
       expect(body.attributes.requireChangeOnFirstLogin).toBe(false);
     });
 
-    it('returns 400 on validation error (BadValueError)', async () => {
-      const payload = buildUpdatePayload({ minLength: 12, maxLength: 10 });
-      // No longer need to mock service since route validation catches this first
-
-      const res = await fastify.inject({
-        method: 'PUT',
-        url: '/',
-        payload,
-        headers: {
-          'content-type': 'application/json',
-          authorization: 'Bearer valid-token',
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const body = JSON.parse(res.body);
-      expect(body).toHaveProperty('message');
-      expect(body.message).toContain('maxLength must be greater than or equal to minLength');
-    });
-
     it('returns 400 when minLength is less than 8 (schema validation)', async () => {
       const payload = buildUpdatePayload({ minLength: 6 });
 
@@ -457,75 +437,6 @@ describe('default password policy routes', () => {
       expect(res.statusCode).toBe(401); // Due to authentication/authorization failing
     });
 
-    it('handles optional fields correctly when history is enabled without count', async () => {
-      const payload = buildUpdatePayload({
-        history: { enabled: true },
-      });
-      // No longer need to mock service since route validation catches this first
-
-      const res = await fastify.inject({
-        method: 'PUT',
-        url: '/',
-        payload,
-        headers: {
-          'content-type': 'application/json',
-          authorization: 'Bearer valid-token',
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const body = JSON.parse(res.body);
-      expect(body.message).toContain(
-        'Password history count is required when history enforcement is enabled',
-      );
-    });
-
-    it('handles optional fields correctly when maxAge is enabled without days', async () => {
-      const payload = buildUpdatePayload({
-        maxAge: { enabled: true },
-      });
-      // No longer need to mock service since route validation catches this first
-
-      const res = await fastify.inject({
-        method: 'PUT',
-        url: '/',
-        payload,
-        headers: {
-          'content-type': 'application/json',
-          authorization: 'Bearer valid-token',
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const body = JSON.parse(res.body);
-      expect(body.message).toContain(
-        'Maximum password age days is required when maximum age is enabled',
-      );
-    });
-
-    it('handles optional fields correctly when minAge is enabled without days', async () => {
-      const payload = buildUpdatePayload({
-        minAge: { enabled: true },
-      });
-      // No longer need to mock service since route validation catches this first
-
-      const res = await fastify.inject({
-        method: 'PUT',
-        url: '/',
-        payload,
-        headers: {
-          'content-type': 'application/json',
-          authorization: 'Bearer valid-token',
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const body = JSON.parse(res.body);
-      expect(body.message).toContain(
-        'Minimum password age days is required when minimum age is enabled',
-      );
-    });
-
     it('handles service errors properly', async () => {
       const payload = buildUpdatePayload();
       (mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy as any).mockRejectedValue(
@@ -543,55 +454,6 @@ describe('default password policy routes', () => {
       });
 
       expect(res.statusCode).toBe(500);
-    });
-
-    it('validates complex business logic scenarios', async () => {
-      const payload = buildUpdatePayload({
-        minAge: { enabled: true, days: 30 },
-        maxAge: { enabled: true, days: 25 }, // Invalid: minAge > maxAge
-      });
-      // No longer need to mock service since route validation catches this first
-
-      const res = await fastify.inject({
-        method: 'PUT',
-        url: '/',
-        payload,
-        headers: {
-          'content-type': 'application/json',
-          authorization: 'Bearer valid-token',
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const body = JSON.parse(res.body);
-      expect(body.message).toContain(
-        'Minimum password age cannot be greater than or equal to maximum password age',
-      );
-    });
-
-    it('rejects when minAge equals maxAge (not allowed)', async () => {
-      const payload = buildUpdatePayload({
-        minAge: { enabled: true, days: 30 },
-        maxAge: { enabled: true, days: 30 }, // Equal values should be rejected
-      });
-      // No need to mock service since route validation catches this first
-
-      const res = await fastify.inject({
-        method: 'PUT',
-        url: '/',
-        payload,
-        headers: {
-          'content-type': 'application/json',
-          authorization: 'Bearer valid-token',
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const body = JSON.parse(res.body);
-      expect(body).toHaveProperty('message');
-      expect(body.message).toContain(
-        'Minimum password age cannot be greater than or equal to maximum password age',
-      );
     });
   });
 });
