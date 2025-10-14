@@ -383,4 +383,184 @@ describe('PgIncidentRepo', () => {
       expect(result.attributes.incidentStatus).toBeInstanceOf(UUID);
     });
   });
+
+  describe('branch coverage for optional UUID fields', () => {
+    it('should save and reconstruct incident with incidentSubTypeId', async () => {
+      const testIncidentSubTypeId = 'f47ac10b-58cc-4372-a567-0e02b2c3d490';
+
+      // Insert incident sub type (required FK)
+      await db
+        .insertInto('core.incident_sub_type')
+        .values({
+          id: testIncidentSubTypeId,
+          tenantId: testTenantId,
+          value: 'Test Sub Type',
+          incidentTypeId: testIncidentTypeId,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .onConflict(oc => oc.column('id').doNothing())
+        .execute();
+
+      const incident = createMockIncident({
+        name: 'Incident with SubType',
+        incidentSubTypeId: new UUID(testIncidentSubTypeId),
+      });
+
+      const result = await incidentRepo.save(incident);
+
+      expect(result).toBeInstanceOf(Incident);
+      expect(result.attributes.incidentSubTypeId).toBeInstanceOf(UUID);
+      expect(result.attributes.incidentSubTypeId?.attributes.value).toBe(testIncidentSubTypeId);
+
+      // Verify it was saved to database
+      const savedIncident = await db
+        .selectFrom('core.incidents')
+        .where('id', '=', result.id.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      expect(savedIncident?.incidentSubTypeId).toBe(testIncidentSubTypeId);
+    });
+
+    it('should save and reconstruct incident with incidentCommandTeam', async () => {
+      const testCommandTeamId = 'f47ac10b-58cc-4372-a567-0e02b2c3d491';
+
+      // Insert command team (required FK)
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: testCommandTeamId,
+          tenantId: testTenantId,
+          name: 'Test Command Team',
+          description: 'Test team description',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .onConflict(oc => oc.column('id').doNothing())
+        .execute();
+
+      const incident = createMockIncident({
+        name: 'Incident with Command Team',
+        incidentCommandTeam: new UUID(testCommandTeamId),
+      });
+
+      const result = await incidentRepo.save(incident);
+
+      expect(result).toBeInstanceOf(Incident);
+      expect(result.attributes.incidentCommandTeam).toBeInstanceOf(UUID);
+      expect(result.attributes.incidentCommandTeam?.attributes.value).toBe(testCommandTeamId);
+
+      // Verify it was saved to database
+      const savedIncident = await db
+        .selectFrom('core.incidents')
+        .where('id', '=', result.id.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      expect(savedIncident?.incidentCommandTeam).toBe(testCommandTeamId);
+    });
+
+    it('should save and reconstruct incident with parentIncidentId', async () => {
+      // First create a parent incident
+      const parentIncident = createMockIncident({
+        name: 'Parent Incident',
+      });
+
+      const savedParent = await incidentRepo.save(parentIncident);
+
+      // Now create child incident with parentIncidentId
+      const childIncident = createMockIncident({
+        name: 'Child Incident',
+        parentIncidentId: savedParent.id,
+      });
+
+      const result = await incidentRepo.save(childIncident);
+
+      expect(result).toBeInstanceOf(Incident);
+      expect(result.attributes.parentIncidentId).toBeInstanceOf(UUID);
+      expect(result.attributes.parentIncidentId?.attributes.value).toBe(
+        savedParent.id.attributes.value,
+      );
+
+      // Verify it was saved to database
+      const savedIncident = await db
+        .selectFrom('core.incidents')
+        .where('id', '=', result.id.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      expect(savedIncident?.parentIncidentId).toBe(savedParent.id.attributes.value);
+    });
+
+    it('should save and reconstruct incident with all optional UUID fields set', async () => {
+      const testIncidentSubTypeId = 'f47ac10b-58cc-4372-a567-0e02b2c3d492';
+      const testCommandTeamId = 'f47ac10b-58cc-4372-a567-0e02b2c3d493';
+
+      // Insert required reference data
+      await db
+        .insertInto('core.incident_sub_type')
+        .values({
+          id: testIncidentSubTypeId,
+          tenantId: testTenantId,
+          value: 'Test Sub Type 2',
+          incidentTypeId: testIncidentTypeId,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .onConflict(oc => oc.column('id').doNothing())
+        .execute();
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: testCommandTeamId,
+          tenantId: testTenantId,
+          name: 'Test Command Team 2',
+          description: 'Test team description 2',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .onConflict(oc => oc.column('id').doNothing())
+        .execute();
+
+      // Create parent incident
+      const parentIncident = createMockIncident({
+        name: 'Parent Incident for Complete Test',
+      });
+      const savedParent = await incidentRepo.save(parentIncident);
+
+      // Create incident with all optional UUID fields
+      const workspaceId = new UUID();
+      const incident = createMockIncident({
+        name: 'Complete Incident',
+        incidentSubTypeId: new UUID(testIncidentSubTypeId),
+        workspaceId,
+        incidentCommandTeam: new UUID(testCommandTeamId),
+        parentIncidentId: savedParent.id,
+      });
+
+      const result = await incidentRepo.save(incident);
+
+      expect(result).toBeInstanceOf(Incident);
+      expect(result.attributes.incidentSubTypeId).toBeInstanceOf(UUID);
+      expect(result.attributes.incidentSubTypeId?.attributes.value).toBe(testIncidentSubTypeId);
+      expect(result.attributes.workspaceId).toBeInstanceOf(UUID);
+      expect(result.attributes.workspaceId?.attributes.value).toBe(workspaceId.attributes.value);
+      expect(result.attributes.incidentCommandTeam).toBeInstanceOf(UUID);
+      expect(result.attributes.incidentCommandTeam?.attributes.value).toBe(testCommandTeamId);
+      expect(result.attributes.parentIncidentId).toBeInstanceOf(UUID);
+      expect(result.attributes.parentIncidentId?.attributes.value).toBe(
+        savedParent.id.attributes.value,
+      );
+    });
+  });
 });
