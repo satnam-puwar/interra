@@ -49,27 +49,27 @@ export class InvitationService implements IInvitationService {
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     const tenantId = new UUID(payload.tenantId);
+    if (payload.roleIds.length === 0) {
+      throw new BadValueError('At least one role must be assigned to the invitation');
+    }
+    if (payload.groupIds.length === 0) {
+      throw new BadValueError('At least one group must be assigned to the invitation');
+    }
     // validate expiresAt. It should be a future date.
     const expiresAt = new Date(payload.expiresAt);
     if (isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
       throw new BadValueError('Expiring date must be a valid future date');
     }
 
-    // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roles = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
-      );
-      validateIds(payload.roleIds, roles, 'Roles');
-    }
+    const roles = await Promise.all(
+      payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+    );
+    validateIds(payload.roleIds, roles, 'Roles');
 
-    // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
-      const groups = await Promise.all(
-        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
-      );
-      validateIds(payload.groupIds, groups, 'Groups');
-    }
+    const groups = await Promise.all(
+      payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+    );
+    validateIds(payload.groupIds, groups, 'Groups');
 
     // Generate a unique token
     const token = randomBytes(32).toString('hex');
@@ -100,22 +100,24 @@ export class InvitationService implements IInvitationService {
     payload: CreateGuestInvitationPayload,
   ): Promise<GuestInvitationResponse> {
     const tenantId = new UUID(payload.tenantId);
-
-    // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roles = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
-      );
-      validateIds(payload.roleIds, roles, 'Roles');
+    if (payload.roleIds.length === 0) {
+      throw new BadValueError('At least one role must be assigned to guest invitations');
     }
+
+    if (payload.groupIds.length === 0) {
+      throw new BadValueError('At least one group must be assigned to guest invitations');
+    }
+
+    const roles = await Promise.all(
+      payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+    );
+    validateIds(payload.roleIds, roles, 'Roles');
 
     // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
-      const groups = await Promise.all(
-        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
-      );
-      validateIds(payload.groupIds, groups, 'Groups');
-    }
+    const groups = await Promise.all(
+      payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+    );
+    validateIds(payload.groupIds, groups, 'Groups');
 
     // Check for existing active invitations
     const duplicateEmails: string[] = [];

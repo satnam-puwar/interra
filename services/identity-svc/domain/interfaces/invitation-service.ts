@@ -9,11 +9,11 @@ export type InvitationTargetAudience =
 
 export interface CreateInvitationLinkPayload {
   tenantId: string;
-  purpose?: string;
+  purpose: string;
   targetAudience: InvitationTargetAudience;
-  expiresAt: string; // ISO date string
-  roleIds?: UUID[];
-  groupIds?: UUID[];
+  expiresAt: string;
+  roleIds: UUID[];
+  groupIds: UUID[];
   createdBy: string;
   updatedBy: string;
 }
@@ -45,9 +45,9 @@ export interface CreateGuestInvitationPayload {
   emails: string[];
   linkExpiresAt: string; // ISO date string
   accountExpiresAt: string; // ISO date string
-  purpose?: string;
-  roleIds?: UUID[];
-  groupIds?: UUID[];
+  purpose: string;
+  roleIds: UUID[];
+  groupIds: UUID[];
   createdBy: string;
   updatedBy: string;
 }

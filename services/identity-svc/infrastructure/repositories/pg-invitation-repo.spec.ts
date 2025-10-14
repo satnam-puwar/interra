@@ -188,9 +188,6 @@ describe('PgInvitationRepo', async () => {
     it('should create invitation with minimal data', async () => {
       const invitationData = createMockInvitationData({
         tenantId: tenantId,
-        purpose: undefined,
-        roleIds: undefined,
-        groupIds: undefined,
       });
 
       const result = await invitationRepo.createInvitation(invitationData);
@@ -198,7 +195,7 @@ describe('PgInvitationRepo', async () => {
       expect(result).toBeDefined();
       expect(result.id).toBeDefined();
       expect(result.tenantId).toBe(tenantId.attributes.value);
-      expect(result.purpose).toBeNull();
+      expect(result.purpose).toBe(invitationData.purpose);
       expect(result.token).toBe(invitationData.token);
       expect(result.targetAudience).toBe(invitationData.targetAudience);
       expect(result.expiresAt).toEqual(invitationData.expiresAt);
@@ -818,9 +815,6 @@ describe('PgInvitationRepo', async () => {
         tenantId: tenantId,
         email: 'minimal@example.com',
         token: 'minimal-guest-token',
-        purpose: undefined,
-        roleIds: undefined,
-        groupIds: undefined,
       });
 
       const result = await invitationRepo.createGuestInvitation(guestInvitationData);
@@ -830,7 +824,7 @@ describe('PgInvitationRepo', async () => {
       expect(result.tenantId.attributes.value).toBe(tenantId.attributes.value);
       expect(result.email).toBe('minimal@example.com');
       expect(result.token).toBe('minimal-guest-token');
-      expect(result.purpose).toBeNull();
+      expect(result.purpose).toBe(guestInvitationData.purpose);
       expect(result.linkExpiresAt).toEqual(guestInvitationData.linkExpiresAt);
       expect(result.accountExpiresAt).toEqual(guestInvitationData.accountExpiresAt);
       expect(result.acceptedAt).toBeNull();
@@ -2392,7 +2386,7 @@ describe('PgInvitationRepo', async () => {
 
       await expect(
         invitationRepo.deleteInvitations([new UUID(inv.id), new UUID(unknownId)], tenantId),
-      ).rejects.toThrow('One or more invitations not found');
+      ).rejects.toThrow('One or more invitations not found or do not belong to the tenant');
 
       // Ensure the existing invitation and its associations still remain
       const remainingInv = await db
