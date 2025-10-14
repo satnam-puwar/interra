@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@azure/functions": "^4.0.0",
+    "@azure/event-hubs": "^5.11.4",
     "pino": "^9.5.0"
   }
 }
