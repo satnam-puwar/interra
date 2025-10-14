@@ -198,7 +198,7 @@ jobs:
         run: |
           echo "Linting changed files:"
           echo "${{ steps.changed-files.outputs.all_changed_files }}"
-          eslint ${{ steps.changed-files.outputs.all_changed_files }} && pnpm type-check
+          pnpm exec eslint ${{ steps.changed-files.outputs.all_changed_files }} && pnpm type-check
 
       - name: Skip lint (no lintable files changed)
         if: github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'false'
