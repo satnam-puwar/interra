@@ -6,7 +6,10 @@
   "main": "index.js",
   "license": "ISC",
   "scripts": {
-    "start": "func start --language javascript --javascript"
+    "start": "func start --language javascript --javascript",
+    "test": "vitest run --dir .",
+    "docker:build": "docker build --platform linux/amd64 -f Dockerfile.af2 -t horizon/proximity-af2:dev ../../../../",
+    "docker:run": "docker compose --profile proximity-alerts up proximity-alerts-af2"
   },
   "dependencies": {
     "@azure/functions": "^4.0.0",
