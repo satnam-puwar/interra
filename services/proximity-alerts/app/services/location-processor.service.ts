@@ -2,6 +2,7 @@ import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
 import type { ProximityAlertsDIContainer } from '../../di.js';
 import type { LocationEvent } from '../../types/events.js';
 import { validateLocationEvent } from '../../domain/events/validators.js';
+import { encodeGeohash } from '../utils/geohash.js';
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -9,6 +10,9 @@ export interface LocationProcessorConfig {
   consumerGroup: string;
   maxBatchSize: number;
   maxWaitTimeInSeconds: number;
+  catchupMinDistanceMeters: number;
+  catchupMinIntervalMs: number;
+  userLocationsGeohashPrecision: number;
 }
 
 export class LocationProcessorService {
@@ -121,6 +125,80 @@ export class LocationProcessorService {
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
 
+    // Catch-up guardrail: run a targeted recent-incidents query if significant movement or time elapsed
+    try {
+      const catchupKey = `user:catchup:${userId}`;
+      const last = await redisService.hGetAll(catchupKey);
+      const nowMs = Date.now();
+      const minDistance = this.config.catchupMinDistanceMeters;
+      const minIntervalMs = this.config.catchupMinIntervalMs;
+
+      const hasLast = last != null && Object.keys(last).length > 0 && last.lat != null && last.lon != null && last.timestamp != null;
+
+      const distanceMoved = hasLast
+        ? computeHaversineDistanceMeters(parseFloat(last.lat), parseFloat(last.lon), lat, lon)
+        : Number.POSITIVE_INFINITY; // force catch-up on first run to backfill recent incidents
+
+      const elapsedMs = hasLast ? nowMs - Number(last.timestamp) : Number.POSITIVE_INFINITY;
+
+      if (distanceMoved >= minDistance || elapsedMs >= minIntervalMs) {
+        const since = hasLast ? new Date(Number(last.timestamp)) : new Date(nowMs - 60 * 60 * 1000);
+
+        const recentIncidents = await incidentPerimeterService.findRecentIncidentsWithinPerimeter(
+          lat,
+          lon,
+          proximityKm * 1000,
+          since,
+        );
+
+        if (recentIncidents.length > 0) {
+          const incidentsWithRadius = await Promise.all(
+            recentIncidents.map(async ({ incidentId, distanceMeters }) => {
+              const incident = await incidentRepository.getById(incidentId);
+              if (!incident) {
+                throw new Error(`Incident not found: ${incidentId}`);
+              }
+              return { incident, distanceMeters };
+            }),
+          );
+
+          const transitions = await perimeterStateService.checkPerimeterTransition(
+            userId,
+            incidentsWithRadius,
+          );
+
+          for (const transition of transitions) {
+            try {
+              if (transition.shouldNotify && transition.notificationType) {
+                const shouldEnqueue = await cosmosService.shouldEnqueue(
+                  userId,
+                  transition.incidentId,
+                );
+                if (!shouldEnqueue) {
+                  continue;
+                }
+                await cosmosService.enqueueNotification(
+                  userId,
+                  transition.incidentId,
+                  transition.notificationType,
+                );
+              }
+            } catch (err) {
+              console.error(`Error processing catch-up incident ${transition.incidentId} for user ${userId}:`, err);
+            }
+          }
+        }
+
+        // update catch-up state
+        await redisService.hSet(catchupKey, 'lat', lat.toString());
+        await redisService.hSet(catchupKey, 'lon', lon.toString());
+        await redisService.hSet(catchupKey, 'timestamp', nowMs.toString());
+        await redisService.client.expire(catchupKey, 86400);
+      }
+    } catch (err) {
+      console.error(`Catch-up guardrail execution error for user ${userId}:`, err);
+    }
+
     // Find incidents within proximity (distance computed via PostGIS in repository/service)
     const nearbyIncidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
       lat,
@@ -174,8 +252,9 @@ export class LocationProcessorService {
           );
         }
 
-        // Update Redis with user location for future proximity calculations
-        await redisService.geoAdd(`user:locations`, lon, lat, userId);
+        // Update Redis with user location in sharded region GeoSet
+        const regionId = encodeGeohash(lat, lon, this.config.userLocationsGeohashPrecision);
+        await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userId);
 
         // Store user location with TTL
         const locationKey = `user:location:${userId}`;
@@ -224,4 +303,22 @@ export class LocationProcessorService {
       );
     }
   }
+}
+
+function computeHaversineDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371000; // meters
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
 }

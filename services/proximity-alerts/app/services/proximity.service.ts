@@ -27,6 +27,31 @@ export class IncidentPerimeterService {
       distanceMeters: Math.round(incident.distance),
     }));
   }
+
+  async findRecentIncidentsWithinPerimeter(
+    lat: number,
+    lon: number,
+    radiusMeters: number,
+    since: Date,
+  ): Promise<Array<{ incidentId: string; distanceMeters: number }>> {
+    const point = `POINT(${lon} ${lat})`;
+
+    const incidents = await this.db
+      .selectFrom('proximity.incidents as i')
+      .select(_eb => [
+        'i.incidentId',
+        sql<number>`ST_Distance(i.location, ST_GeogFromText(${point}))`.as('distance'),
+      ])
+      .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
+      .where(sql<SqlBool>`ST_DWithin(i.location, ST_GeogFromText(${point}), ${radiusMeters})`)
+      .where('i.incidentCreationTimestamp', '>', since)
+      .execute();
+
+    return incidents.map(incident => ({
+      incidentId: incident.incidentId,
+      distanceMeters: Math.round(incident.distance),
+    }));
+  }
 }
 
 export class ReverseGeofenceService {

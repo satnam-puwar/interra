@@ -161,6 +161,9 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       consumerGroup: process.env.EH_CONSUMER_GROUP ?? 'af2-cg',
       maxBatchSize: parseInt(process.env.EH_MAX_BATCH_SIZE ?? '10'),
       maxWaitTimeInSeconds: parseInt(process.env.EH_MAX_WAIT_TIME_SEC ?? '5'),
+      catchupMinDistanceMeters: parseInt(process.env.CATCHUP_MIN_DISTANCE_METERS ?? '200'),
+      catchupMinIntervalMs: parseInt(process.env.CATCHUP_MIN_INTERVAL_MS ?? '300000'),
+      userLocationsGeohashPrecision: parseInt(process.env.USER_LOCATIONS_GEOHASH_PRECISION ?? '5'),
     },
     {
       redisService,
