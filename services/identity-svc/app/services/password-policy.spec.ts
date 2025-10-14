@@ -59,8 +59,8 @@ describe('PasswordPolicyService', () => {
         'password-policy:update',
         expect.objectContaining({
           kind: 'tenant',
-          tenant: principal.tenantId.attributes.value,
-          uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
+          tenant: tenantId.attributes.value,
+          uri: `tenant/${tenantId.attributes.value}/tenant`,
         }),
       );
       expect(repo.update).toHaveBeenCalled();
@@ -146,8 +146,8 @@ describe('PasswordPolicyService', () => {
         'tenant:read',
         expect.objectContaining({
           kind: 'tenant',
-          tenant: principal.tenantId.attributes.value,
-          uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
+          tenant: tenantId.attributes.value,
+          uri: `tenant/${tenantId.attributes.value}/tenant`,
         }),
       );
       expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId);

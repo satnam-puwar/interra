@@ -29,7 +29,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       kind: 'tenant',
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
+      uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
 
     if (payload.maxLength && payload.maxLength < payload.minLength)
@@ -111,7 +111,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       kind: 'tenant',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/tenant`,
+      uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
     return this._passwordPolicyRepo.getByTenantId(tenantId);
   }
