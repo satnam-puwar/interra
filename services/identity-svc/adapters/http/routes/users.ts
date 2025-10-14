@@ -165,15 +165,15 @@ const userListResponseSchema = Type.Object({
 });
 
 export const createInvitationSchema = Type.Object({
-  purpose: Type.Optional(Type.String()),
+  purpose: Type.String({ minLength: 3, maxLength: 512 }),
   targetAudience: Type.Union([
     Type.Literal('MY_AGENCY_USERS'),
     Type.Literal('EXTERNAL_INTERRA_USERS'),
     Type.Literal('ANY_AUTHENTICATED_USER'),
   ]),
-  expiresAt: Type.String({ format: 'date-time' }),
-  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  expiresAt: Type.String({ format: 'date' }),
+  roleIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
+  groupIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
 });
 
 export const createGuestInvitationSchema = Type.Object({
@@ -182,15 +182,19 @@ export const createGuestInvitationSchema = Type.Object({
     maxItems: 100,
     uniqueItems: true,
   }),
-  linkExpiresAt: Type.String({ format: 'date-time' }),
-  accountExpiresAt: Type.String({ format: 'date-time' }),
-  purpose: Type.Optional(Type.String({ maxLength: 512 })),
-  roleIds: Type.Optional(
-    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
-  ),
-  groupIds: Type.Optional(
-    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
-  ),
+  linkExpiresAt: Type.String({ format: 'date' }),
+  accountExpiresAt: Type.String({ format: 'date' }),
+  purpose: Type.String({ minLength: 3, maxLength: 512 }),
+  roleIds: Type.Array(Type.String({ format: 'uuid' }), {
+    minItems: 1,
+    uniqueItems: true,
+    maxItems: 50,
+  }),
+  groupIds: Type.Array(Type.String({ format: 'uuid' }), {
+    minItems: 1,
+    uniqueItems: true,
+    maxItems: 50,
+  }),
 });
 
 const invitationResponseSchema = Type.Object({
@@ -698,10 +702,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         expiresAt: payload.expiresAt,
         createdBy: userPayload.userId.attributes.value,
         updatedBy: userPayload.userId.attributes.value,
-        ...(payload.purpose !== undefined &&
-          payload.purpose !== null && { purpose: payload.purpose }),
-        ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
-        ...(payload.groupIds && { groupIds: payload.groupIds.map((id: string) => new UUID(id)) }),
+        purpose: payload.purpose,
+        roleIds: payload.roleIds.map((id: string) => new UUID(id)),
+        groupIds: payload.groupIds.map((id: string) => new UUID(id)),
       };
 
       const invitationResponse = await invitationService.createInvitationLink(invitationPayload);
@@ -751,10 +754,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         accountExpiresAt: payload.accountExpiresAt,
         createdBy: userId.attributes.value,
         updatedBy: userId.attributes.value,
-        ...(payload.purpose !== undefined &&
-          payload.purpose !== null && { purpose: payload.purpose }),
-        ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
-        ...(payload.groupIds && { groupIds: payload.groupIds.map((id: string) => new UUID(id)) }),
+        purpose: payload.purpose,
+        roleIds: payload.roleIds.map((id: string) => new UUID(id)),
+        groupIds: payload.groupIds.map((id: string) => new UUID(id)),
       };
 
       const guestInvitationResponse =
