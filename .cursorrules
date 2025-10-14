@@ -121,8 +121,14 @@ docker compose down --volumes                     # Stop and clean up
 
 ### File Naming
 
-- **Always use kebab-case**: `user-service.ts`, `create-user.dto.ts`
-- **Test files**: `{filename}.spec.ts` co-located with source
+- **kebab-case** with **semantic suffixes** for all files to improve discoverability
+- **Routes/Controllers**: `{entity}.route.ts` (e.g., `user.route.ts`)
+- **Services**: `{entity}.service.ts` (e.g., `user.service.ts`)
+- **Entities**: `{entity}.entity.ts` (e.g., `user.entity.ts`)
+- **Repository Interfaces**: `{entity}.repo.interface.ts` (e.g., `user.repo.interface.ts`)
+- **Repository Implementations**: `{entity}.repo.pg.ts` (e.g., `user.repo.pg.ts`)
+- **DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`)
+- **Test files**: `{filename}.spec.ts` (e.g., `user.route.spec.ts`, `user.service.spec.ts`)
 - **Never use**: camelCase or snake_case for files
 
 ### Exports
@@ -218,13 +224,13 @@ const user = await prisma.user.findUnique({ where: { id } });
 ### Repository Pattern
 
 ```typescript
-// domain/repositories/user-repository.interface.ts
+// domain/repositories/user.repo.interface.ts
 export interface IUserRepository {
   findById(id: string): Promise<User | null>;
   save(user: User): Promise<void>;
 }
 
-// infrastructure/database/repositories/user-repository.ts
+// infrastructure/database/repositories/user.repo.pg.ts
 export class UserRepository implements IUserRepository {
   constructor(private db: Database) {}
 
@@ -397,7 +403,7 @@ import { HttpError } from '@intterra/http';
 When generating code:
 
 1. **Identify the correct layer** first (domain/app/adapters/infrastructure)
-2. **Use kebab-case** for all file names
+2. **Use kebab-case with semantic suffixes** for all file names (e.g., `user.service.ts`, `user.route.ts`, `user.repo.pg.ts`)
 3. **Co-locate tests** with source files
 4. **Use named exports** only
 5. **Import custom errors** from `@intterra/errors`
@@ -410,7 +416,7 @@ When generating code:
 ## Example: Creating a New Feature
 
 ```typescript
-// 1. Domain Entity (domain/entities/product.ts)
+// 1. Domain Entity (domain/entities/product.entity.ts)
 export class Product {
   constructor(
     public readonly id: string,
@@ -419,14 +425,14 @@ export class Product {
   ) {}
 }
 
-// 2. Repository Interface (domain/repositories/product-repository.interface.ts)
+// 2. Repository Interface (domain/repositories/product.repo.interface.ts)
 export interface IProductRepository {
   findById(id: string): Promise<Product | null>;
   save(product: Product): Promise<void>;
 }
 
-// 3. Repository Implementation (infrastructure/database/repositories/product-repository.ts)
-import { IProductRepository } from '../../../domain/repositories/product-repository.interface';
+// 3. Repository Implementation (infrastructure/database/repositories/product.repo.pg.ts)
+import { IProductRepository } from '../../../domain/repositories/product.repo.interface';
 
 export class ProductRepository implements IProductRepository {
   constructor(private db: Database) {}
@@ -452,7 +458,7 @@ export const ProductResponseSchema = Type.Object({
 
 export type ProductResponse = Static<typeof ProductResponseSchema>;
 
-// 5. Controller (adapters/http/product-controller.ts)
+// 5. Controller (adapters/http/product.route.ts)
 import { FastifyInstance } from 'fastify';
 import { NotFoundError } from '@intterra/errors';
 
@@ -473,7 +479,7 @@ export const registerProductRoutes = (fastify: FastifyInstance) => {
   );
 };
 
-// 6. Test (infrastructure/database/repositories/product-repository.spec.ts)
+// 6. Test (infrastructure/database/repositories/product.repo.pg.spec.ts)
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PostgreSQLContainer } from '@testcontainers/postgresql';
 

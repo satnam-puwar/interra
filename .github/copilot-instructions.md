@@ -175,8 +175,8 @@ pnpm type-check
 
 **Test File Naming**: Co-locate tests with source files
 
-- Source: `user-service.ts`
-- Test: `user-service.spec.ts`
+- Source: `user.service.ts`
+- Test: `user.service.spec.ts`
 
 **Test Pattern**: `*.spec.ts` files located next to source code
 
@@ -214,8 +214,14 @@ Look for existing patterns in `db-testcontainer.ts` files within services.
 
 ### File Naming
 
-- **kebab-case** for all files: `user-service.ts`, `create-user-dto.ts`, `user-repository.ts`
-- Test files: `{filename}.spec.ts`
+- **kebab-case** with **semantic suffixes** for all files to improve discoverability
+- **Routes/Controllers**: `{entity}.route.ts` (e.g., `user.route.ts`)
+- **Services**: `{entity}.service.ts` (e.g., `user.service.ts`)
+- **Entities**: `{entity}.entity.ts` (e.g., `user.entity.ts`)
+- **Repository Interfaces**: `{entity}.repo.interface.ts` (e.g., `user.repo.interface.ts`)
+- **Repository Implementations**: `{entity}.repo.pg.ts` (e.g., `user.repo.pg.ts`)
+- **DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`)
+- **Test files**: `{filename}.spec.ts` (e.g., `user.route.spec.ts`, `user.service.spec.ts`)
 
 ### Export Style
 
@@ -282,13 +288,13 @@ const users = await prisma.user.findMany();
 - Inject into services via DI
 
 ```typescript
-// domain/repositories/user-repository.interface.ts
+// domain/repositories/user.repo.interface.ts
 export interface IUserRepository {
   findById(id: string): Promise<User | null>;
   save(user: User): Promise<void>;
 }
 
-// infrastructure/database/repositories/user-repository.ts
+// infrastructure/database/repositories/user.repo.pg.ts
 export class UserRepository implements IUserRepository {
   // Kysely implementation
 }
@@ -369,7 +375,7 @@ export type CreateUserRequest = Static<typeof CreateUserRequestSchema>;
 2. Use **pnpm** commands exclusively
 3. Use **Fastify** patterns and plugins
 4. Use **Kysely** for type-safe SQL queries
-5. Co-locate tests: `user-service.ts` + `user-service.spec.ts`
+5. Co-locate tests: `user.service.ts` + `user.service.spec.ts`
 6. Use named exports for better refactoring
 7. Keep business logic pure in `domain/` layer
 8. Access database through repository pattern
