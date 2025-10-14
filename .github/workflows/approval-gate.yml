@@ -201,10 +201,10 @@ jobs:
             const state = gatePass ? "success" : "pending";
             
             let description;
-            if (ilApproved) {
-              description = "Internal reviewer approval present - gate satisfied.";
-            } else if (ptlApproved && ilApproved) {
+            if (ptlApproved && ilApproved) {
               description = "PTL and Internal Lead approvals present.";
+            } else if (ilApproved) {
+              description = "Internal reviewer approval present - gate satisfied.";
             } else if (!ptlApproved && !ilApproved) {
               description = "Waiting for Partner Tech Lead OR Internal reviewer approval.";
             } else if (ptlApproved && !ilApproved) {
