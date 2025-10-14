@@ -147,6 +147,31 @@ jobs:
       NODE_OPTIONS: "--max-old-space-size=4096"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Detect changed files (PR only)
+        if: github.event_name == 'pull_request'
+        id: changed-files
+        uses: tj-actions/changed-files@v45
+        with:
+          files: |
+            **/*.ts
+            **/*.tsx
+            **/*.js
+            **/*.jsx
+          files_ignore: |
+            **/*.spec.ts
+            **/*.test.ts
+          separator: " "
+      
+      - name: Check if ESLint config changed (PR only)
+        if: github.event_name == 'pull_request'
+        id: eslint-config
+        uses: tj-actions/changed-files@v45
+        with:
+          files: eslint.config.ts
+
       - name: Use Node.js 22.x
         uses: actions/setup-node@v4
         with:
@@ -160,8 +185,27 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Run lint
+      - name: Run lint (full - push to dev/main)
+        if: github.event_name == 'push'
         run: pnpm lint
+
+      - name: Run lint (full - eslint config changed)
+        if: github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'true'
+        run: pnpm lint
+
+      - name: Run lint (changed files only)
+        if: github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'true'
+        run: |
+          echo "Linting changed files:"
+          echo "${{ steps.changed-files.outputs.all_changed_files }}"
+          eslint ${{ steps.changed-files.outputs.all_changed_files }} && pnpm type-check
+
+      - name: Skip lint (no lintable files changed)
+        if: github.event_name == 'pull_request' && steps.eslint-config.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'false'
+        run: |
+          echo "No TypeScript/JavaScript files changed - skipping ESLint"
+          echo "Running type-check only..."
+          pnpm type-check
 
   # Required status check job - always runs and fails if any required job failed
   # This job should be marked as required in branch protection rules instead of individual jobs
