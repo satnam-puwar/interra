@@ -17,6 +17,7 @@ const tenantAttributes = Type.Object({
   address: Type.Union([Type.String(), Type.Null()]),
   isActive: Type.Boolean(),
   isPublic: Type.Boolean(),
+  status: Type.Union([Type.Literal('active'), Type.Literal('inactive')]),
 });
 
 // Define the Tenant schema.
