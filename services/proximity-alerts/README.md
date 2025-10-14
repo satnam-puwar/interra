@@ -305,9 +305,17 @@ The `local.settings.sample.json` file is already configured with:
 # Ensure Node 18 or 20 is active
 nvm use 20
 
-# Start the Azure Functions host
+# Start the Azure Functions host locally (workstation mode)
 func start --port 7072
 ```
+
+> Container note: When using `docker compose --profile proximity-alerts up` the
+> Azure Functions host is started automatically by the base runtime image
+> entrypoint. You do NOT need (and cannot) run `func start` inside the running
+> container because the lightweight `func` CLI is not included there. The
+> earlier startup error `exec: "func": executable file not found` was caused by
+> trying to override the container CMD with `func start`. This has been fixed by
+> relying on the image's default entrypoint.
 
 ### Step 6: Local Testing Helper (Optional)
 
@@ -606,6 +614,61 @@ Check `notification_jobs` in Cosmos (emulator or cloud) and confirm single PENDI
 
 Once your infrastructure team completes the Event Hub setup, you can test the full end-to-end flow:
 
+### Helper Script: publish-location-event.ts
+
+Instead of crafting Azure CLI commands you can quickly send one or many location events using:
+
+`services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts`
+
+Prereqs:
+- `EH_CONN` (namespace connection string with Send rights)
+- `EH_LOCATIONS` (target Event Hub name)
+- Node + pnpm (script runs with `tsx`)
+
+Single event:
+```bash
+export EH_CONN='Endpoint=sb://<namespace>.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=...'
+export EH_LOCATIONS='locations-eh'
+pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+  --user 00000000-0000-4000-8000-000000000001 \
+  --lat 40.7589 \
+  --lon -73.9851
+```
+
+Batch via JSON file:
+```bash
+cat > /tmp/location-events.json <<'JSON'
+[
+  { "userId": "00000000-0000-4000-8000-000000000001", "lat": 40.7589, "lon": -73.9851, "proximityKm": 2 },
+  { "userId": "00000000-0000-4000-8000-000000000001", "lat": 40.7595, "lon": -73.9848, "proximityKm": 2 }
+]
+JSON
+pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts --file /tmp/location-events.json
+```
+
+Flags:
+- `--user <uuid>` required unless using `--file`
+- `--lat <number>` & `--lon <number>` required unless using `--file`
+- `--file <path>` JSON array of events (each object forwarded as message body)
+- `--batch-size` (reserved; batching auto-managed currently)
+
+Event shape example:
+```json
+{ "userId": "<uuid>", "lat": 40.7589, "lon": -73.9851, "proximityKm": 2, "timestamp": 1697000000000 }
+```
+
+Notes:
+- Script auto-flushes batches when full
+- Oversized single events abort with a clear error
+- Additional fields (e.g. metadata) are passed through unchanged
+
+Troubleshooting:
+- Missing `EH_CONN` / `EH_LOCATIONS` -> export them
+- Authorization errors -> ensure SAS key has Send rights
+- Batch size errors -> reduce payload size / remove large fields
+
+You can still use the Azure CLI examples below if preferred.
+
 ### Step 1: Enable Event Hub Trigger
 
 Update `local.settings.json`:
@@ -885,6 +948,28 @@ docker push $IMAGE
   - Reminder logic (stay inside, time elapsed)
   - Multiple incidents independently
   - Edge cases and error handling
+
+### Integration Test (Testcontainers)
+
+A focused integration test spins up ephemeral PostGIS + Redis containers (via Testcontainers), runs migrations, stubs Cosmos + Event Hubs, and exercises `locationProcessorService.processLocationEvents` end‑to‑end.
+
+Run it (from repo root or with pnpm filter):
+
+```bash
+pnpm --filter @intterra/proximity-alerts-service test:integration
+```
+
+What it validates:
+1. Migrations succeed on a real PostGIS instance
+2. Incident seeding + perimeter query returns nearby incident
+3. Location processor flow reaches perimeter detection without external Cosmos/Event Hub infra
+4. Graceful teardown (no unhandled errors)
+
+Environment gates used in test:
+- `SKIP_COSMOS_VERIFY=true` to bypass infrastructure checks
+- Cosmos methods (`shouldEnqueue`, `enqueueNotification`) are stubbed to avoid auth/network
+
+Add more scenarios by copying `__tests__/integration/location-processor.integration.spec.ts` and seeding additional incidents / events.
 
 ## How It Works
 

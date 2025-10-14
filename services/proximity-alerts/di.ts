@@ -158,10 +158,12 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC ?? '30'),
   );
   // Log cosmos DB and container presence (non-fatal if missing)
-  try {
-    await cosmosService.verifyInfrastructure();
-  } catch {
-    // ignore
+  if (process.env.SKIP_COSMOS_VERIFY !== 'true') {
+    try {
+      await cosmosService.verifyInfrastructure();
+    } catch {
+      // ignore – tests or local runs may not have Cosmos available
+    }
   }
 
   const eventHubService = new EventHubService(

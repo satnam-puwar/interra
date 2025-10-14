@@ -40,6 +40,11 @@ WORKDIR /workspace/services/proximity-alerts/azure-functions/af2-location-proces
 
 EXPOSE 80
 
-CMD ["func", "start", "--javascript"]
+# NOTE: Do NOT override the base image entrypoint with 'func start'.
+# The 'func' CLI is a local development tool and is not present in the
+# azure-functions runtime image. The base image already provides the
+# correct entrypoint to launch the Functions host. Removing the custom
+# CMD avoids the runtime error: exec: "func": executable file not found.
+
 
 
