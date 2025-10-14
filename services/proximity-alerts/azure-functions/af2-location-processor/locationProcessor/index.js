@@ -25,17 +25,19 @@ module.exports = async function (context, events) {
     );
 
     if (!Array.isArray(events) || events.length === 0) {
+      logger.info("No events in batch; nothing to process");
       return;
     }
 
     // Initialize container if not already done
     if (!container) {
       try {
-        const { createProximityAlertsContainer } = require('../../../dist/di.js');
+  // Load compiled DI bundle (esbuild output) - path relative to function folder
+  const { createProximityAlertsContainer } = require('../_compiled/di.js');
         container = await createProximityAlertsContainer();
         logger.info('Proximity alerts container initialized');
       } catch (error) {
-        logger.error({ error }, 'Failed to initialize container');
+        logger.error({ errorMessage: error?.message, stack: error?.stack }, 'Failed to initialize container');
         throw error;
       }
     }
@@ -48,7 +50,7 @@ module.exports = async function (context, events) {
       { partitionId: partitionId ?? 'unknown' },
     );
 
-    logger.info({ count: events.length, partitionId }, 'Successfully processed location events');
+  logger.info({ count: events.length, partitionId, success: true }, 'Successfully processed location events');
   } catch (err) {
     logger.error({ err }, 'AF2 handler error');
     throw err;

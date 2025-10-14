@@ -71284,9 +71284,11 @@ async function createProximityAlertsContainer() {
     parseInt(process.env.COSMOS_REQUEST_TIMEOUT_MS ?? "10000"),
     parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC ?? "30")
   );
-  try {
-    await cosmosService.verifyInfrastructure();
-  } catch {
+  if (process.env.SKIP_COSMOS_VERIFY !== "true") {
+    try {
+      await cosmosService.verifyInfrastructure();
+    } catch {
+    }
   }
   const eventHubService = new EventHubService(
     eventHubConnectionString,

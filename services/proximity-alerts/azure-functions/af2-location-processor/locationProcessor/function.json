@@ -9,6 +9,5 @@
       "consumerGroup": "%EH_CONSUMER_GROUP%",
       "cardinality": "many"
     }
-  ],
-  "scriptFile": "./index.js"
+  ]
 }

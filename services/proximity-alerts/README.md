@@ -651,6 +651,8 @@ Flags:
 - `--lat <number>` & `--lon <number>` required unless using `--file`
 - `--file <path>` JSON array of events (each object forwarded as message body)
 - `--batch-size` (reserved; batching auto-managed currently)
+ - `--proximityKm <number>` optional per-event proximity override (single-event mode)
+ - `--timestamp <epochMillis>` override event timestamp (single-event mode)
 
 Event shape example:
 ```json
@@ -661,6 +663,7 @@ Notes:
 - Script auto-flushes batches when full
 - Oversized single events abort with a clear error
 - Additional fields (e.g. metadata) are passed through unchanged
+ - Legacy field `ts` in input JSON is automatically normalized to `timestamp`
 
 Troubleshooting:
 - Missing `EH_CONN` / `EH_LOCATIONS` -> export them
@@ -668,6 +671,119 @@ Troubleshooting:
 - Batch size errors -> reduce payload size / remove large fields
 
 You can still use the Azure CLI examples below if preferred.
+
+### Quick Local Event Hub Trigger Test (End-to-End)
+
+This path exercises the full Azure Functions Event Hub trigger instead of calling the processor service directly.
+
+1. Infrastructure
+  - Start Postgres + Redis (and run migrations) via compose or the harness script:
+    ```bash
+    docker compose --profile migrations up -d dev-pg-1 dev-pg-1-create-databases
+    docker compose --profile migrations up --build proximity-alerts-migrate
+    docker compose --profile proximity-alerts up -d dev-redis-1
+    ```
+  - (Optional) Cosmos: you can skip real Cosmos during local trigger tests by exporting `SKIP_COSMOS_VERIFY=true` (Cosmos still needs endpoint/key values present to satisfy env validation; keep the sample emulator values or set dummy ones.)
+
+2. Build DI bundle (ensures latest code for handler):
+  ```bash
+  pnpm build:af2-di
+  ```
+
+3. Prepare `local.settings.json`
+  - Copy sample if not present: `cp local.settings.sample.json local.settings.json`
+  - Replace the placeholder `EH_CONN` with a REAL Event Hubs connection string (namespace-level or hub-level with Send + Listen rights).
+  - Ensure `EH_LOCATIONS` matches the actual hub name.
+  - Ensure `EH_CONSUMER_GROUP` exists in the hub (create in portal/CLI if needed).
+  - REMOVE (or set to `false`) the disable flag line: `"AzureWebJobs.locationProcessor.Disabled": "true"`.
+  - Optional tuning (add if absent):
+    ```jsonc
+    "EH_MAX_BATCH_SIZE": "10",
+    "EH_MAX_WAIT_TIME_SEC": "5"
+    ```
+  - Optional skip Cosmos infra check: add `"SKIP_COSMOS_VERIFY": "true"` (the code reads process env; you can also export in shell).
+
+4. Azurite (for local AzureWebJobsStorage) – ensure it's running if you use `UseDevelopmentStorage=true`:
+  ```bash
+  # If you have npm azurite installed globally or via npx
+  npx azurite --silent &
+  ```
+  (If you prefer, point `AzureWebJobsStorage` to a real storage account instead.)
+
+5. Start the Functions host (from the function app directory):
+  ```bash
+  cd services/proximity-alerts/azure-functions/af2-location-processor
+  func start --port 7072
+  ```
+
+6. Publish a test location event (in a new terminal):
+  ```bash
+  export EH_CONN='Endpoint=sb://<namespace>.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=...'
+  export EH_LOCATIONS='locations-eh'
+  pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+    --user 11111111-1111-1111-1111-111111111111 \
+    --lat 40.7589 \
+    --lon -73.9851 \
+    --proximityKm 2
+  ```
+
+7. Observe Host Logs
+  - Look for: `Executing 'Functions.locationProcessor'`, then processing logs (`Found X incidents ...`).
+
+8. Verify Effects
+  - Postgres: perimeter state rows, incidents proximity queries.
+  - Redis: `KEYS user:perimeter:*` and `HGETALL user:location:<userId>`.
+  - Cosmos (if not skipped): new job documents in `notification_jobs`.
+
+9. Repeat / Batch
+  - Use a JSON file with multiple events & the helper script for movement simulation.
+
+10. Graceful Stop
+  - Ctrl+C the `func` process; checkpoints (leases) for the consumer group are maintained in Azurite / storage.
+
+#### Common Trigger Test Errors
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| `Value cannot be null. (Parameter 'connection')` | Missing EH_CONN or name mismatch | Verify `EH_CONN` & hub name in settings |
+| `The messaging entity '<hub>' could not be found` | Wrong `EH_LOCATIONS` | Use portal/CLI to confirm hub name |
+| `AmqpException: Unauthorized access` | SAS key lacks rights | Regenerate or use RootManageSharedAccessKey / Listen+Send policy |
+| No executions, no errors | Disable flag still present / wrong consumer group | Remove disable setting; ensure consumer group exists |
+| Stalls with no events | Published to different namespace/hub | Confirm script env matches function settings |
+
+#### Creating a Consumer Group (if needed)
+```bash
+az eventhubs eventhub consumer-group create \
+  --resource-group <rg> \
+  --namespace-name <eh-namespace> \
+  --eventhub-name locations-eh \
+  --name af2-cg
+```
+
+#### Scaling / Load Testing Locally
+- Increase `EH_MAX_BATCH_SIZE` to pull more events per invocation.
+- Lower `EH_MAX_WAIT_TIME_SEC` for faster turnaround while debugging.
+- For high-volume tests, pre-generate a batch file with >100 events and publish repeatedly; observe host CPU and DB query timings.
+
+This flow gives you confidence the binding configuration, checkpointing, and DI initialization all function when driven by the real Event Hub trigger.
+
+#### Automation Script
+Instead of running the manual steps, you can execute the automated script which performs: infra startup, migrations, settings enablement (removes disable flag), DI build, host startup, event publish, and basic verification.
+
+Run (replace connection string + optionally hub/user/coords):
+```bash
+pnpm test:proximity:eh-trigger -- \
+  --eh-conn "Endpoint=sb://<namespace>.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=<key>" \
+  --eh-hub locations-eh \
+  --user 11111111-1111-1111-1111-111111111111 \
+  --lat 40.7589 --lon -73.9851 --proximityKm 2
+```
+
+Flags:
+- `--no-install` Skip pnpm install
+- `--skip-migrations` Assume schema already applied
+- `--keep-host` Leave Functions host running after script ends (log path printed)
+
+The script injects `SKIP_COSMOS_VERIFY=true`; remove or modify afterward if you want a real Cosmos verification.
 
 ### Step 1: Enable Event Hub Trigger
 

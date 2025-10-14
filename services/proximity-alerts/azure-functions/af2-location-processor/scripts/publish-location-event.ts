@@ -19,7 +19,7 @@ import { EventHubProducerClient } from '@azure/event-hubs';
 import fs from 'fs';
 import path from 'path';
 
-interface CLIOptions { user?: string; lat?: number; lon?: number; file?: string; batchSize?: number }
+interface CLIOptions { user?: string; lat?: number; lon?: number; file?: string; batchSize?: number; proximityKm?: number; timestamp?: number }
 
 function parseArgs(): CLIOptions {
   const out: CLIOptions = {};
@@ -29,10 +29,27 @@ function parseArgs(): CLIOptions {
     if (a === '--user') out.user = args[++i];
     else if (a === '--lat') out.lat = Number(args[++i]);
     else if (a === '--lon') out.lon = Number(args[++i]);
-    else if (a === '--file') out.file = args[++i];
+  else if (a === '--file') out.file = args[++i];
+  else if (a === '--proximityKm') out.proximityKm = Number(args[++i]);
+  else if (a === '--timestamp') out.timestamp = Number(args[++i]);
     else if (a === '--batch-size') out.batchSize = Number(args[++i]);
   }
   return out;
+}
+
+function coerceEventShape(e: any) {
+  if (e == null || typeof e !== 'object') throw new Error('Event must be an object');
+  if (typeof e.userId !== 'string') throw new Error('Event missing string userId');
+  if (typeof e.lat !== 'number') throw new Error('Event missing numeric lat');
+  if (typeof e.lon !== 'number') throw new Error('Event missing numeric lon');
+  if (e.proximityKm != null && typeof e.proximityKm !== 'number') throw new Error('proximityKm must be number');
+  // Accept legacy ts -> normalize to timestamp
+  if (e.timestamp == null && typeof e.ts === 'number') {
+    e.timestamp = e.ts;
+    delete e.ts;
+  }
+  if (e.timestamp != null && typeof e.timestamp !== 'number') throw new Error('timestamp must be number');
+  return e;
 }
 
 function loadEvents(opts: CLIOptions) {
@@ -41,7 +58,7 @@ function loadEvents(opts: CLIOptions) {
     const raw = fs.readFileSync(p, 'utf8');
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) throw new Error('File must contain a JSON array of events');
-    return parsed;
+    return parsed.map(coerceEventShape);
   }
   if (!opts.user || opts.lat == null || opts.lon == null) {
     throw new Error('Provide --user, --lat, --lon or use --file with an array of events');
@@ -51,8 +68,8 @@ function loadEvents(opts: CLIOptions) {
       userId: opts.user,
       lat: opts.lat,
       lon: opts.lon,
-      // allow proximityKm override later if needed
-      ts: Date.now(),
+      proximityKm: opts.proximityKm,
+      timestamp: opts.timestamp ?? Date.now(),
     },
   ];
 }

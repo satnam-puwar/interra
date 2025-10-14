@@ -31,6 +31,9 @@ describe('LocationProcessorService', () => {
     consumerGroup: '$Default',
     maxBatchSize: 50,
     maxWaitTimeInSeconds: 5,
+    catchupMinDistanceMeters: 100, // example value, adjust as needed
+    catchupMinIntervalMs: 60000,   // example value, adjust as needed
+    userLocationsGeohashPrecision: 5, // example value, adjust as needed
   };
 
   const container = {
