@@ -1,10 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { DatabaseService } from './database.service.ts';
+import { DatabaseService } from '../app/services/database.service.ts';
 
 vi.mock('pg', () => ({
   Pool: vi.fn().mockImplementation(() => ({
-    // minimal shape used by PostgresDialect
-    // no-ops
     end: vi.fn(),
   })),
 }));
@@ -13,11 +11,7 @@ vi.mock('kysely', async orig => {
   const actual = await (orig as any)();
   class KyselyMock {
     static shouldFail = false;
-    constructor(param: unknown) {
-      // mark param used to satisfy lint
-      void param;
-    }
-
+    constructor(param: unknown) { void param; }
     selectNoFrom(): { executeTakeFirst: () => Promise<{ ok: number }> } {
       void this;
       return {
@@ -29,11 +23,7 @@ vi.mock('kysely', async orig => {
         }),
       };
     }
-
-    async destroy(): Promise<void> {
-      void this;
-      await Promise.resolve();
-    }
+    async destroy(): Promise<void> { void this; await Promise.resolve(); }
   }
   class PostgresDialect {}
   return { ...actual, Kysely: KyselyMock, PostgresDialect };
@@ -44,12 +34,10 @@ describe('DatabaseService', () => {
 
   beforeEach(async () => {
     kyselyModule = await import('kysely');
-    // Ensure shouldFail starts as false for each test
     kyselyModule.Kysely.shouldFail = false;
   });
 
   afterEach(() => {
-    // Always reset shouldFail to false after each test, even if test fails
     kyselyModule.Kysely.shouldFail = false;
   });
 
@@ -59,11 +47,9 @@ describe('DatabaseService', () => {
   });
 
   it('healthCheck returns false on error', async () => {
-    // Set shouldFail to true for this specific test
     kyselyModule.Kysely.shouldFail = true;
     const svc = new DatabaseService('postgres://local');
     await expect(svc.healthCheck()).resolves.toBe(false);
-    // Cleanup is handled by afterEach hook
   });
 
   it('close destroys both connections', async () => {
@@ -73,3 +59,5 @@ describe('DatabaseService', () => {
     expect(destroySpy).toHaveBeenCalledTimes(2);
   });
 });
+
+

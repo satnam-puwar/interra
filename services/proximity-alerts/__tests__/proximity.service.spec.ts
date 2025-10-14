@@ -4,7 +4,7 @@ import {
   ReverseGeofenceService,
   RGIIndexService,
   IncidentRGIReindexService,
-} from './proximity.service.ts';
+} from '../app/services/proximity.service.ts';
 
 const trx = {
   deleteFrom: vi.fn().mockReturnThis(),
@@ -48,9 +48,7 @@ describe('Proximity services', () => {
   });
 
   it('ReverseGeofenceService finds active incidents for user', async (): Promise<void> => {
-    db.execute = vi.fn(async () =>
-      Promise.resolve([{ incidentId: 'i1', distanceMeters: 10, loiId: 'l1' }]),
-    );
+    db.execute = vi.fn(async () => Promise.resolve([{ incidentId: 'i1', distanceMeters: 10, loiId: 'l1' }]));
     const svc = new ReverseGeofenceService(db);
     const res = await svc.findActiveIncidentsForUser('u1');
     expect(res).toEqual([{ incidentId: 'i1', distanceMeters: 10, loiId: 'l1' }]);
@@ -64,9 +62,7 @@ describe('Proximity services', () => {
   });
 
   it('RGIIndexService computes and inserts entries inside tx', async (): Promise<void> => {
-    db.execute = vi.fn(async () =>
-      Promise.resolve([{ incidentId: 'i1', incidentCreationTimestamp: new Date(), distance: 50 }]),
-    );
+    db.execute = vi.fn(async () => Promise.resolve([{ incidentId: 'i1', incidentCreationTimestamp: new Date(), distance: 50 }]));
     const svc = new RGIIndexService(db);
     await svc.computeIncidentsForLoi('l1', 'u1', 1, 2, 100);
     expect(trx.deleteFrom).toHaveBeenCalledWith('proximity.reverse_geofence_index');
@@ -74,18 +70,16 @@ describe('Proximity services', () => {
   });
 
   it('IncidentRGIReindexService rebuilds for incident', async (): Promise<void> => {
-    db.executeTakeFirst = vi.fn(async () =>
-      Promise.resolve({
-        incidentId: 'i1',
-        location: 'POINT(0 0)',
-        incidentCreationTimestamp: new Date(),
-        radiusMeters: 100,
-      }),
-    );
-    db.execute = vi.fn(async () =>
-      Promise.resolve([{ loiId: 'l1', userId: 'u1', radiusMeters: 200, distance: 100 }]),
-    );
+    db.executeTakeFirst = vi.fn(async () => Promise.resolve({
+      incidentId: 'i1',
+      location: 'POINT(0 0)',
+      incidentCreationTimestamp: new Date(),
+      radiusMeters: 100,
+    }));
+    db.execute = vi.fn(async () => Promise.resolve([{ loiId: 'l1', userId: 'u1', radiusMeters: 200, distance: 100 }]));
     const svc = new IncidentRGIReindexService(db);
     await svc.rebuildRGIForIncident('i1');
   });
 });
+
+

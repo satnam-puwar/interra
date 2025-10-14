@@ -1,26 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocationProcessorService } from './location-processor.service.ts';
-import * as validators from '../../domain/events/validators.ts';
+import { LocationProcessorService } from '../app/services/location-processor.service.ts';
+import * as validators from '../domain/events/validators.ts';
 
 vi.mock('@azure/event-hubs', () => ({
   EventHubConsumerClient: class {
-    constructor(
-      public group: string,
-      public cs: string,
-      public name: string,
-    ) {}
-    subscribe = vi.fn(() => ({
-      close: vi.fn(async () => {
-        await Promise.resolve();
-      }),
-    }));
-    close = vi.fn(async () => {
-      await Promise.resolve();
-    });
-    getEventHubProperties = vi.fn(async () => {
-      await Promise.resolve();
-      return { name: 'locations-eh' };
-    });
+    constructor(public group: string, public cs: string, public name: string) {}
+    subscribe = vi.fn(() => ({ close: vi.fn(async () => { await Promise.resolve(); }) }));
+    close = vi.fn(async () => { await Promise.resolve(); });
+    getEventHubProperties = vi.fn(async () => { await Promise.resolve(); return { name: 'locations-eh' }; });
   },
 }));
 
@@ -41,9 +28,7 @@ describe('LocationProcessorService', () => {
     },
     cosmosService: { shouldEnqueue: vi.fn(async () => Promise.resolve(true)) },
     incidentPerimeterService: {
-      findIncidentsWithinPerimeter: vi.fn(async () =>
-        Promise.resolve([{ incidentId: 'i1', distanceMeters: 100 }]),
-      ),
+      findIncidentsWithinPerimeter: vi.fn(async () => Promise.resolve([{ incidentId: 'i1', distanceMeters: 100 }])),
     },
     reverseGeofenceService: {
       findActiveIncidentsForUser: vi.fn(async () => Promise.resolve([{ loiId: 'l1' }])),
@@ -68,7 +53,6 @@ describe('LocationProcessorService', () => {
   });
 
   it('processes valid events and updates services', async () => {
-    // invoke private method via any for unit scope
     const events = [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }];
     // @ts-ignore accessing private for unit test
     await (svc as any).processLocationEvents(events, { partitionId: '0' });
@@ -79,48 +63,28 @@ describe('LocationProcessorService', () => {
 
   it('returns early when no events in batch', async () => {
     // @ts-ignore accessing private for unit test
-    await expect(
-      (svc as any).processLocationEvents([], { partitionId: '0' }),
-    ).resolves.toBeUndefined();
+    await expect((svc as any).processLocationEvents([], { partitionId: '0' })).resolves.toBeUndefined();
   });
 
   it('skips invalid events', async () => {
-    const spy = vi.spyOn(validators, 'validateLocationEvent').mockReturnValue({
-      isValid: false,
-      errors: ['bad'],
-    } as any);
-
+    const spy = vi.spyOn(validators, 'validateLocationEvent').mockReturnValue({ isValid: false, errors: ['bad'] } as any);
     // @ts-ignore accessing private for unit test
-    await expect(
-      (svc as any).processLocationEvents([{ body: {} }], { partitionId: '0' }),
-    ).resolves.toBeUndefined();
+    await expect((svc as any).processLocationEvents([{ body: {} }], { partitionId: '0' })).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
 
   it('does not enqueue or write to redis when shouldEnqueue=false', async () => {
     container.cosmosService.shouldEnqueue = vi.fn(async () => Promise.resolve(false));
-
     // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents(
-      [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
-      { partitionId: '0' },
-    );
-
+    await (svc as any).processLocationEvents([{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }], { partitionId: '0' });
     expect(container.redisService.geoAdd).not.toHaveBeenCalled();
   });
 
   it('does not compute RGI when reverse geofence returns empty', async () => {
-    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(async () =>
-      Promise.resolve([]),
-    );
-
+    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(async () => Promise.resolve([]));
     // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents(
-      [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
-      { partitionId: '0' },
-    );
-
+    await (svc as any).processLocationEvents([{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }], { partitionId: '0' });
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
   });
 
@@ -132,9 +96,9 @@ describe('LocationProcessorService', () => {
 
   it('healthCheck throws when consumer fails', async () => {
     // @ts-ignore reach into private consumer for test
-    (svc as any).consumerClient.getEventHubProperties = vi.fn(async () =>
-      Promise.reject(new Error('down')),
-    );
+    (svc as any).consumerClient.getEventHubProperties = vi.fn(async () => Promise.reject(new Error('down')));
     await expect(svc.healthCheck()).rejects.toThrow('health check failed');
   });
 });
+
+

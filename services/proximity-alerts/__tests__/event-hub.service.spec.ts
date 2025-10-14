@@ -1,46 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventHubService } from './event-hub.service.ts';
+import { EventHubService } from '../app/services/event-hub.service.ts';
 
 vi.mock('@azure/event-hubs', () => {
-  const defaultCreateBatch = vi.fn(async () => {
-    await Promise.resolve();
-    return {
-      events: [],
-      count: 1,
-      tryAdd: vi.fn().mockReturnValue(true),
-    };
-  });
+  const defaultCreateBatch = vi.fn(async () => ({
+    events: [],
+    count: 1,
+    tryAdd: vi.fn().mockReturnValue(true),
+  }));
 
   class EventHubProducerClient {
-    constructor(
-      public connectionString: string,
-      public name: string,
-    ) {}
-
-    async createBatch(this: EventHubProducerClient): Promise<{
-      events?: unknown[];
-      count: number;
-      tryAdd: (e?: unknown) => boolean;
-    }> {
-      void this;
-      return await defaultCreateBatch();
-    }
-
-    async sendBatch(this: EventHubProducerClient): Promise<void> {
-      void this;
-      await Promise.resolve();
-    }
-
-    async getEventHubProperties(this: EventHubProducerClient): Promise<{ name: string }> {
-      void this;
-      await Promise.resolve();
-      return { name: this.name };
-    }
-
-    async close(this: EventHubProducerClient): Promise<void> {
-      void this;
-      await Promise.resolve();
-    }
+    constructor(public connectionString: string, public name: string) {}
+    async createBatch() { return await defaultCreateBatch(); }
+    async sendBatch(): Promise<void> { await Promise.resolve(); }
+    async getEventHubProperties(): Promise<{ name: string }> { await Promise.resolve(); return { name: this.name }; }
+    async close(): Promise<void> { await Promise.resolve(); }
   }
 
   return { EventHubProducerClient };
@@ -58,23 +31,16 @@ describe('EventHubService', () => {
 
   it('publishes an incident', async () => {
     await expect(
-      svc.publishIncident({
-        tenantId: 't',
-        name: 'n',
-        lat: 1,
-        lon: 2,
-        radiusMeters: 100,
-      }),
+      svc.publishIncident({ tenantId: 't', name: 'n', lat: 1, lon: 2, radiusMeters: 100 }),
     ).resolves.toBeUndefined();
   });
 
   it('throws when incident cannot be added to batch', async () => {
-    // override createBatch on prototype to simulate failure to add
     const mod = await import('@azure/event-hubs');
     vi.spyOn((mod as any).EventHubProducerClient.prototype, 'createBatch').mockResolvedValue({
       count: 0,
       tryAdd: vi.fn(() => false),
-    });
+    } as any);
 
     const local = new EventHubService(conn);
     await expect(
@@ -91,7 +57,7 @@ describe('EventHubService', () => {
     vi.spyOn((mod as any).EventHubProducerClient.prototype, 'createBatch').mockResolvedValue({
       count: 0,
       tryAdd: vi.fn(() => false),
-    });
+    } as any);
 
     const local = new EventHubService(conn);
     await expect(local.publishLocation({ userId: 'u', lat: 1, lon: 2 })).rejects.toThrow(
@@ -118,3 +84,5 @@ describe('EventHubService', () => {
     expect(closeSpy).toHaveBeenCalledTimes(2);
   });
 });
+
+
