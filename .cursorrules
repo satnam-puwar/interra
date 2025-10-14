@@ -164,20 +164,16 @@ Available error classes:
 
 ### Vitest Configuration
 
-- Uses **globals**: `describe`, `it`, `expect` available without imports
+- Uses vitest imports (`describe`, `it`, `expect`)
 - Test files: `*.spec.ts` co-located with source
 - Integration tests: Use `@testcontainers/postgresql`
 
 ```typescript
-// ✅ CORRECT - No imports needed
 describe('UserService', () => {
   it('should create user', () => {
     expect(result).toBeDefined();
   });
 });
-
-// ❌ WRONG - Don't import from vitest when using globals
-import { describe, it, expect } from 'vitest';
 ```
 
 ### Integration Test Pattern

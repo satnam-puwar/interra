@@ -180,18 +180,14 @@ pnpm type-check
 
 **Test Pattern**: `*.spec.ts` files located next to source code
 
-**Vitest Configuration**: Uses globals (no need to import `describe`, `it`, `expect`)
+**Vitest Configuration**: Uses vitest imports (`describe`, `it`, `expect`)
 
 ```typescript
-// ✅ CORRECT - Vitest with globals
 describe('UserService', () => {
   it('should create a user', () => {
     expect(result).toBeDefined();
   });
 });
-
-// ❌ WRONG - Don't import test functions
-import { describe, it, expect } from 'vitest';
 ```
 
 ### Integration Tests with Testcontainers
