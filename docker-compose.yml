@@ -262,12 +262,12 @@ services:
     platform: linux/amd64
     build:
       context: ${HOST_PROJECT_PATH:-.}
-      dockerfile: services/proximity-alerts/Dockerfile.af2
+      dockerfile: services/proximity-alerts/azure-functions/af2-location-processor/Dockerfile.af2
     profiles: ['proximity-alerts']
-    environment:
-      - EH_CONN=${EH_CONN}
-      - EH_LOCATIONS=${EH_LOCATIONS:-locations-eh}
-      - EH_CONSUMER_GROUP=${EH_CONSUMER_GROUP:-$$Default}
+    env_file:
+      - ./services/proximity-alerts/azure-functions/af2-location-processor/.env
+    ports:
+      - '7071:80'
     networks:
       - horizon
     depends_on:

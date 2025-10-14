@@ -26,7 +26,8 @@
     "build:incident-svc": "tsx esbuild.config.ts --service=incident-svc",
     "build:proximity-alerts": "tsx esbuild.config.ts --service=proximity-alerts",
     "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts",
-    "run:location-processor": "pnpm -s run build:af2-di && tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/run-location-processor-local.ts"
+    "run:location-processor": "pnpm -s run build:af2-di && tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/run-location-processor-local.ts",
+    "af2:env:sync": "node services/proximity-alerts/azure-functions/af2-location-processor/scripts/env-sync.mjs"
   },
   "keywords": [],
   "author": "",

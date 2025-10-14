@@ -1,0 +1,45 @@
+FROM mcr.microsoft.com/azure-functions/node:4-node20 AS base
+
+# Enable pnpm via corepack
+RUN corepack enable && corepack prepare pnpm@10.11.0 --activate
+
+WORKDIR /workspace
+
+# Copy workspace manifests first for efficient install
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json ./
+
+# Copy package.jsons that influence dependency graph to leverage pnpm fetch
+COPY services/proximity-alerts/azure-functions/af2-location-processor/package.json services/proximity-alerts/azure-functions/af2-location-processor/
+
+# Pre-fetch prod deps to warm pnpm store
+RUN pnpm fetch --prod
+
+# Copy the entire workspace (source code)
+COPY . .
+
+# Install and build using workspace scripts
+RUN pnpm install --frozen-lockfile \
+ && pnpm -w -r build \
+ && pnpm run build:af2-di || true
+
+# Ensure the AF2 function can require the compiled DI bundle at the expected path
+# index.js expects ../../../dist/di.js relative to function dir
+RUN mkdir -p /workspace/services/proximity-alerts/azure-functions/dist \
+ && if [ -f /workspace/services/proximity-alerts/azure-functions/af2-location-processor/_compiled/di.js ]; then \
+      cp /workspace/services/proximity-alerts/azure-functions/af2-location-processor/_compiled/di.js /workspace/services/proximity-alerts/azure-functions/dist/di.js; \
+    fi
+
+# Azure Functions host configuration
+ENV AzureWebJobsScriptRoot=/workspace/services/proximity-alerts/azure-functions/af2-location-processor \
+    FUNCTIONS_WORKER_RUNTIME=node \
+    WEBSITE_NODE_DEFAULT_VERSION=20 \
+    NODE_ENV=production
+
+WORKDIR /workspace/services/proximity-alerts/azure-functions/af2-location-processor
+
+EXPOSE 80
+
+CMD ["func", "start", "--javascript"]
+
+
