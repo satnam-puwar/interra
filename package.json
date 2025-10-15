@@ -28,7 +28,8 @@
     "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts",
     "run:location-processor": "pnpm -s run build:af2-di && tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/run-location-processor-local.ts",
     "af2:env:sync": "node services/proximity-alerts/azure-functions/af2-location-processor/scripts/env-sync.mjs",
-    "test:proximity:eh-trigger": "bash ./scripts/test-proximity-af2-eventhub.sh"
+    "test:proximity:eh-trigger": "bash ./scripts/test-proximity-af2-eventhub.sh",
+    "test:proximity:all": "bash ./scripts/test-proximity-all.sh"
   },
   "keywords": [],
   "author": "",

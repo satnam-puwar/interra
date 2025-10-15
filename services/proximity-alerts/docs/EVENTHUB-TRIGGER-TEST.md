@@ -6,6 +6,8 @@ This guide explains how to run the Event Hub–triggered end-to-end test for the
 - NPM script alias: `pnpm test:proximity:eh-trigger`
 - Function app directory: `services/proximity-alerts/azure-functions/af2-location-processor`
 
+For a broader, per‑feature test plan covering unit, integration, and multiple E2E scenarios, see `docs/TEST-PLAN.md`.
+
 ## Quick start
 
 Example invocation (replace placeholders):
