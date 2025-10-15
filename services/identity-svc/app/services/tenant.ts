@@ -23,7 +23,6 @@ import {
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
-import type { Principal } from '@intterra/authz';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -245,11 +244,8 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantModuleStatus(
-    payload: TenantModuleStatusPayload,
-    principal: Principal,
-  ): Promise<void> {
-    await this.tenantRepository.setTenantModuleStatus(payload, principal);
+  async setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void> {
+    await this.tenantRepository.setTenantModuleStatus(payload);
   }
 
   async searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse> {

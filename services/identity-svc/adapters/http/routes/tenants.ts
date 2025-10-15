@@ -268,14 +268,12 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      await tenantService.setTenantModuleStatus(
-        {
-          tenant_id: new UUID(request.params.id),
-          module_id: new UUID(request.params.moduleId),
-          status: true,
-        },
-        principal,
-      );
+      await tenantService.setTenantModuleStatus({
+        tenant_id: new UUID(request.params.id),
+        module_id: new UUID(request.params.moduleId),
+        status: true,
+        actorId: principal.userId,
+      });
       return reply.code(204).send();
     },
   );
@@ -301,14 +299,12 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      await tenantService.setTenantModuleStatus(
-        {
-          tenant_id: new UUID(request.params.id),
-          module_id: new UUID(request.params.moduleId),
-          status: false,
-        },
-        principal,
-      );
+      await tenantService.setTenantModuleStatus({
+        tenant_id: new UUID(request.params.id),
+        module_id: new UUID(request.params.moduleId),
+        status: false,
+        actorId: principal.userId,
+      });
       return reply.code(204).send();
     },
   );

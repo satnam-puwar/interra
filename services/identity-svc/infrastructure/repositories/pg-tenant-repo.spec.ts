@@ -293,7 +293,7 @@ describe('PgTenantRepo', async () => {
       const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
       const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
-      const principal: any = { userId: new UUID(systemUserId) };
+      const actorId = new UUID(systemUserId);
 
       // First enable the module
       await tenantRepo.enableModuleForTenant({
@@ -303,24 +303,51 @@ describe('PgTenantRepo', async () => {
       });
 
       // Deactivate the module
-      await tenantRepo.setTenantModuleStatus(
-        { tenant_id: savedTenant.id, module_id: moduleId, status: false },
-        principal,
-      );
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: false,
+        actorId,
+      });
 
       // Verify module is deactivated
       let modules = await tenantRepo.getTenantModules(savedTenant.id);
       expect(modules[0].isActive).toBe(false);
 
       // Activate the module
-      await tenantRepo.setTenantModuleStatus(
-        { tenant_id: savedTenant.id, module_id: moduleId, status: true },
-        principal,
-      );
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: true,
+        actorId,
+      });
 
       // Verify module is activated
       modules = await tenantRepo.getTenantModules(savedTenant.id);
       expect(modules[0].isActive).toBe(true);
+    });
+
+    it('activating a module creates tenant_modules record when missing', async () => {
+      const tenant = createMockTenant();
+      const savedTenant = await tenantRepo.save(tenant);
+      const moduleId = new UUID('2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b');
+
+      // Ensure no modules exist initially
+      let modules = await tenantRepo.getTenantModules(savedTenant.id);
+      expect(modules).toHaveLength(0);
+
+      // Activate without prior enable
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: true,
+        actorId: new UUID(systemUserId),
+      });
+
+      modules = await tenantRepo.getTenantModules(savedTenant.id);
+      const added = modules.find(m => m.id.attributes.value === moduleId.attributes.value);
+      expect(added).toBeDefined();
+      expect(added?.isActive).toBe(true);
     });
   });
 

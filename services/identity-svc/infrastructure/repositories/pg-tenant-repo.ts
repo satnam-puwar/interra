@@ -9,7 +9,6 @@ import type {
 import { Tenant } from '@domain/entities/tenant';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal } from '@intterra/authz';
 
 type PrefixedTenantColumn = `identity.tenants.${Extract<
   keyof IdentityDatabase['identity.tenants'],
@@ -167,23 +166,20 @@ export class PgTenantRepo implements ITenantRepository {
   }
 
   // Upsert tenant module status so it works when the entry does not exist
-  async setTenantModuleStatus(
-    payload: TenantModuleStatusPayload,
-    principal: Principal,
-  ): Promise<void> {
+  async setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void> {
     await this._client
       .insertInto('identity.tenant_modules')
       .values({
         tenantId: payload.tenant_id.attributes.value,
         moduleId: payload.module_id.attributes.value,
         isActive: payload.status,
-        createdBy: principal.userId.attributes.value,
-        updatedBy: principal.userId.attributes.value,
+        createdBy: payload.actorId.attributes.value,
+        updatedBy: payload.actorId.attributes.value,
       })
       .onConflict(oc =>
         oc.columns(['tenantId', 'moduleId']).doUpdateSet({
           isActive: payload.status,
-          updatedBy: principal.userId.attributes.value,
+          updatedBy: payload.actorId.attributes.value,
           updatedAt: new Date(),
         }),
       )

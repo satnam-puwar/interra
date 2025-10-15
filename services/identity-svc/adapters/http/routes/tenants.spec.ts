@@ -615,10 +615,12 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(
-        { tenant_id: new UUID(tenantId), module_id: new UUID(moduleId), status: true },
-        expect.any(Object),
-      );
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith({
+        tenant_id: new UUID(tenantId),
+        module_id: new UUID(moduleId),
+        status: true,
+        actorId: expect.any(UUID),
+      });
     });
   });
 
@@ -640,10 +642,12 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(
-        { tenant_id: new UUID(tenantId), module_id: new UUID(moduleId), status: false },
-        expect.any(Object),
-      );
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith({
+        tenant_id: new UUID(tenantId),
+        module_id: new UUID(moduleId),
+        status: false,
+        actorId: expect.any(UUID),
+      });
     });
   });
 
