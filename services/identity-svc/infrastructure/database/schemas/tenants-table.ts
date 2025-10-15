@@ -8,5 +8,5 @@ export interface TenantsTable extends EntityTable {
   address: string | null;
   isActive: Generated<boolean>;
   isPublic: Generated<boolean>;
-  fusionAuthId: string;
+  fusionAuthId: string | null;
 }

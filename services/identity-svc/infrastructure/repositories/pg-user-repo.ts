@@ -638,6 +638,7 @@ export class PgUserRepo implements IUserRepository {
       .selectFrom('identity.tenants')
       .select(['fusionAuthId', 'name'])
       .where('id', '=', tenantId.attributes.value)
+      .forUpdate() // Row-level lock
       .executeTakeFirst();
 
     if (record === undefined) {
@@ -654,6 +655,7 @@ export class PgUserRepo implements IUserRepository {
         .updateTable('identity.tenants')
         .set({ fusionAuthId: generatedFusionAuthId.tenantId })
         .where('id', '=', tenantId.attributes.value)
+        .where('fusionAuthId', 'is', null) // Only update if still null
         .execute();
 
       record.fusionAuthId = generatedFusionAuthId.tenantId;

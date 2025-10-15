@@ -56,6 +56,7 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    createAuthExternalTenant: vi.fn(),
   };
 }
 
@@ -68,6 +69,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
+    getFusionAuthTenantId: vi.fn(),
   };
 }
 
@@ -348,6 +350,7 @@ describe('ExternalAuthUserService', () => {
       password: 'password123',
       firstName: 'New',
       lastName: 'User',
+      tenantId: new UUID().attributes.value,
     };
 
     it('successfully creates external auth user', async () => {
@@ -380,6 +383,7 @@ describe('ExternalAuthUserService', () => {
         password: 'password123',
         firstName: 'John',
         lastName: 'Doe',
+        tenantId: new UUID().attributes.value,
       };
 
       const mockResponse: Oauth2CreateResponseData = {
@@ -427,6 +431,7 @@ describe('ExternalAuthUserService', () => {
         password: 'password',
         firstName: 'Error',
         lastName: 'Test',
+        tenantId: new UUID().attributes.value,
       };
 
       // Test different error types

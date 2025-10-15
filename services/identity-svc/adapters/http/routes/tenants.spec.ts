@@ -33,6 +33,7 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       address: '123 Test Street',
       isActive: true,
       isPublic: false,
+      fusionAuthId: null,
       ...overrides,
     },
     {
@@ -100,6 +101,7 @@ function buildFastifyWithTenantService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    createAuthExternalTenant: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),

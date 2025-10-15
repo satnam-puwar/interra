@@ -87,7 +87,7 @@ function buildFastifyWithTermsService(
     sendForgotPasswordLink: vi.fn(),
   };
 
-  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
+  const mockExternalAuthRepo: IOauth2Repository = {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
@@ -98,7 +98,7 @@ function buildFastifyWithTermsService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
-  };
+  } as unknown as IOauth2Repository;
 
   const mockTenantService: MockedObject<ITenantService> = {
     createTenant: vi.fn(),

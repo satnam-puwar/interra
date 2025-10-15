@@ -27,7 +27,7 @@ function reconstructTenant(tenantData: {
   updatedAt: Date;
   createdBy: string;
   updatedBy: string;
-  fusionAuthId: string;
+  fusionAuthId: string | null;
 }): Tenant {
   return new Tenant(
     {
@@ -37,7 +37,7 @@ function reconstructTenant(tenantData: {
       contactNumber: tenantData.contactNumber,
       isActive: tenantData.isActive,
       isPublic: tenantData.isPublic,
-      fusionAuthId: tenantData.fusionAuthId,
+      fusionAuthId: tenantData.fusionAuthId ?? null,
     },
     {
       id: new UUID(tenantData.id),

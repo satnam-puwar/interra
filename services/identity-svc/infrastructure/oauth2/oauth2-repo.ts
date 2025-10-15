@@ -369,7 +369,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   async createAuthExternalTenant(tenantName: string): Promise<AuthTenantResponseData> {
-    // Here we call the /api/tenant endpoint to create a new tenant
+    if (!tenantName || tenantName.trim() === '') {
+      throw new UnauthorizedError('Tenant name is required');
+    }
+    if (typeof this.config.superKey !== 'string' || this.config.superKey.trim() === '') {
+      throw new UnauthorizedError('Super key is not configured or is invalid');
+    }
+
     try {
       const tenantData = {
         tenant: {

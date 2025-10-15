@@ -63,7 +63,7 @@ function buildFastifyWithUserService(
     externalAuthUserCreate: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
   };
-  const mockExternalAuthRepo: IOauth2Repository = {
+  const mockExternalAuthRepo: Partial<IOauth2Repository> = {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
