@@ -52,6 +52,10 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       config: { auth: { allowAnonymous: true } },
       schema: {
+        description:
+          'Register a new user account. An OTP will be sent to the provided email address for verification.',
+        summary: 'Register new user',
+        tags: ['Authentication'],
         body: registerSchema,
         response: {
           201: registerResponseSchema,
@@ -81,6 +85,10 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       config: { auth: { allowAnonymous: true } },
       schema: {
+        description:
+          'Verify email address using OTP code during user registration. Returns access and refresh tokens upon successful verification.',
+        summary: 'Verify registration OTP',
+        tags: ['Authentication'],
         body: verifyUserEmailSchema,
         response: {
           200: successResponseSchema,
@@ -121,6 +129,9 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       config: { auth: { allowAnonymous: true } },
       schema: {
+        description: 'Resend OTP code to email address during user registration process',
+        summary: 'Resend registration OTP',
+        tags: ['Authentication'],
         body: Type.Object({
           email: Type.String({ format: 'email' }),
         }),
@@ -153,6 +164,10 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       config: { auth: { allowAnonymous: true } },
       schema: {
+        description:
+          'Refresh an expired access token using a valid refresh token. Returns new access and refresh tokens.',
+        summary: 'Refresh access token',
+        tags: ['Authentication'],
         body: refreshTokenRequestSchema,
         response: {
           200: refreshTokenResponseSchema,

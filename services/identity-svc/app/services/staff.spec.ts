@@ -28,6 +28,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getRolesByNames: vi.fn(),
     getRolesByTenant: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesByModules: vi.fn(),
   };
 }
 
@@ -108,6 +109,7 @@ describe('StaffService', () => {
           email: basePayload.email,
           username: basePayload.username,
           phoneNumber: basePayload.phoneNumber,
+          emailVerified: true,
           isActive: true,
         },
         {

@@ -15,6 +15,8 @@ import type {
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal } from '@intterra/authz';
+import { ForbiddenError, UnprocessableEntityError } from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -30,7 +32,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .insertInto('identity.invitations')
         .values({
           tenantId: data.tenantId.attributes.value,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           token: data.token,
           targetAudience: data.targetAudience,
           expiresAt: data.expiresAt,
@@ -44,7 +46,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.invitation_roles')
           .values(
@@ -59,7 +61,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.invitation_groups')
           .values(
@@ -191,7 +193,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           token: data.token,
           linkExpiresAt: data.linkExpiresAt,
           accountExpiresAt: data.accountExpiresAt,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           acceptedAt: null,
           acceptedUserId: null,
           revokedAt: null,
@@ -203,7 +205,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_roles')
           .values(
@@ -218,7 +220,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_groups')
           .values(
@@ -257,19 +259,52 @@ export class PgInvitationRepo implements IInvitationRepository {
     });
   }
 
-  async getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null> {
+  async getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ id: UUID; token: string; email: string; agency: string } | null> {
+    // In this query join the tenants table and get the agency name
     const guestInvitation = await this._client
       .selectFrom('identity.guest_invitations')
-      .where('token', '=', token)
-      .where('isDeleted', '=', false)
-      .selectAll()
+      .innerJoin('identity.tenants', 'identity.guest_invitations.tenantId', 'identity.tenants.id')
+      .where('identity.guest_invitations.token', '=', token)
+      .where('identity.guest_invitations.isDeleted', '=', false)
+      .select([
+        'identity.guest_invitations.id',
+        'identity.guest_invitations.email',
+        'identity.guest_invitations.token',
+        'identity.tenants.name as tenantName',
+        'identity.guest_invitations.acceptedAt',
+        'identity.guest_invitations.linkExpiresAt',
+        'identity.guest_invitations.revokedAt',
+      ])
       .executeTakeFirst();
 
     if (!guestInvitation) {
       return null;
     }
 
-    return this.enrichGuestInvitationData(guestInvitation);
+    if (guestInvitation.acceptedAt !== null) {
+      throw new UnprocessableEntityError(
+        'This invitation link has already been used to create an account.',
+      );
+    }
+
+    if (guestInvitation.revokedAt !== null) {
+      throw new ForbiddenError('This invitation link has been revoked.');
+    }
+
+    if (guestInvitation.linkExpiresAt < new Date()) {
+      throw new UnprocessableEntityError(
+        'This invitation link has expired and is no longer valid.',
+      );
+    }
+
+    return {
+      token: guestInvitation.token,
+      email: guestInvitation.email,
+      agency: guestInvitation.tenantName,
+      id: new UUID(guestInvitation.id),
+    };
   }
 
   async getGuestInvitationById(
@@ -847,5 +882,183 @@ export class PgInvitationRepo implements IInvitationRepository {
         totalUsers,
       },
     };
+  }
+
+  async extendInvitationExpiration(
+    expiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void> {
+    // Fetch invitations to ensure they exist and belong to the tenant
+    const invitations = await this._client
+      .selectFrom('identity.invitations')
+      .where(
+        'id',
+        'in',
+        invitationIds.map(id => id.attributes.value),
+      )
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .execute();
+
+    if (invitations.length !== invitationIds.length) {
+      throw new Error('One or more invitations not found or do not belong to the tenant');
+    }
+
+    // Update expiration date for the invitations
+    await this._client
+      .updateTable('identity.invitations')
+      .set({
+        expiresAt,
+        updatedBy: principal.userId.attributes.value,
+      })
+      .where(
+        'id',
+        'in',
+        invitationIds.map(id => id.attributes.value),
+      )
+      .where('isDeleted', '=', false)
+      .execute();
+  }
+
+  async revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+
+    await this._client
+      .updateTable('identity.invitations')
+      .set({
+        revokedAt: new Date(),
+        revokedBy: revokedBy.attributes.value,
+        updatedBy: revokedBy.attributes.value,
+      })
+      .where(
+        'id',
+        'in',
+        ids.map(id => id.attributes.value),
+      )
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .where('revokedAt', 'is', null) // Only revoke if not already revoked
+      .execute();
+  }
+
+  // Hard delete invitations. Also delete the associated roles and groups mappings
+  async deleteInvitations(invitationIds: UUID[], tenantId: UUID): Promise<void> {
+    // Fetch invitations to ensure they exist and belong to the tenant
+    const invitations = await this._client
+      .selectFrom('identity.invitations')
+      .where(
+        'id',
+        'in',
+        invitationIds.map(id => id.attributes.value),
+      )
+      .where('isDeleted', '=', false)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .selectAll()
+      .execute();
+
+    if (invitations.length !== invitationIds.length) {
+      throw new Error('One or more invitations not found or do not belong to the tenant');
+    }
+
+    await this._client.transaction().execute(async trx => {
+      // Delete associated roles
+      await trx
+        .deleteFrom('identity.invitation_roles')
+        .where(
+          'invitationLinkId',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+
+      // Delete associated groups
+      await trx
+        .deleteFrom('identity.invitation_groups')
+        .where(
+          'invitationLinkId',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+
+      // Delete invitation usages
+      await trx
+        .deleteFrom('identity.invitation_usages')
+        .where(
+          'invitationLinkId',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+
+      // Finally, delete the invitations
+      await trx
+        .deleteFrom('identity.invitations')
+        .where(
+          'id',
+          'in',
+          invitationIds.map(id => id.attributes.value),
+        )
+        .execute();
+    });
+  }
+
+  async markGuestInvitationAsAccepted(
+    id: UUID,
+    userId: UUID,
+    acceptedAt: Date,
+    emailVerificationToken: string,
+  ): Promise<GuestInvitationData> {
+    return this._client.transaction().execute(async trx => {
+      const updated = await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          acceptedAt,
+          acceptedUserId: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+          emailVerificationToken,
+        })
+        .where('id', '=', id.attributes.value)
+        .where('isDeleted', '=', false)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      if (updated.id) {
+        await trx
+          .insertInto('identity.guest_invitation_events')
+          .values({
+            guestInvitationId: updated.id,
+            eventType: 'ACCEPTED',
+            occurredAt: new Date(),
+            actorId: userId.attributes.value,
+            metadata: {
+              userId: userId.attributes.value,
+            },
+            createdBy: userId.attributes.value,
+            updatedBy: userId.attributes.value,
+          })
+          .execute();
+      }
+
+      return this.getGuestInvitationById(new UUID(updated.id), trx) as Promise<GuestInvitationData>;
+    });
+  }
+
+  async verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null> {
+    const guestInvitation = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('token', '=', token)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!guestInvitation) {
+      return null;
+    }
+
+    return this.enrichGuestInvitationData(guestInvitation);
   }
 }

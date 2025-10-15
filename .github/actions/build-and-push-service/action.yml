@@ -1,0 +1,274 @@
+name: "Build and Push Service Images"
+description: "Build and push Docker images for a service to Azure Container Registry"
+inputs:
+  service-config:
+    description: "JSON configuration for the service (name, dockerfile, migrations_dockerfile, node_env_var)"
+    required: true
+  service-key:
+    description: "Service key for artifact naming (e.g., identity-svc, public-users)"
+    required: true
+  azure-client-id:
+    description: "Azure Client ID for authentication"
+    required: true
+  azure-tenant-id:
+    description: "Azure Tenant ID for authentication"
+    required: true
+  azure-subscription-id:
+    description: "Azure Subscription ID for authentication"
+    required: true
+  acr-short-path:
+    description: "Short path for Azure Container Registry login"
+    required: true
+  acr-full-path:
+    description: "Full path for Azure Container Registry"
+    required: true
+  node-env-value:
+    description: "Node environment value for Docker build"
+    required: true
+  cloud-type:
+    description: "Cloud type for artifact naming (commercial/public)"
+    required: true
+  git-sha:
+    description: "Git SHA to use for image tagging"
+    required: true
+outputs:
+  images:
+    description: "Comma-separated list of built image names (without tags)"
+    value: ${{ steps.collect-images.outputs.images }}
+  main-tags:
+    description: "Comma-separated list of main image tags"
+    value: ${{ steps.meta-main.outputs.tags }}
+  migrations-tags:
+    description: "Comma-separated list of migrations image tags"
+    value: ${{ steps.meta-migrations.outputs.tags }}
+  main-digest:
+    description: "Main image digest"
+    value: ${{ steps.build-main.outputs.digest }}
+  migrations-digest:
+    description: "Migrations image digest"
+    value: ${{ steps.build-migrations.outputs.digest }}
+  artifact-name:
+    description: "Name of the uploaded artifact"
+    value: ${{ steps.set-artifact-name.outputs.artifact-name }}
+  git-sha:
+    description: "Git SHA used for image tagging"
+    value: ${{ inputs.git-sha }}
+runs:
+  using: "composite"
+  steps:
+    - name: Validate Azure environment variables
+      shell: bash
+      run: |
+        if [ -z "$CLIENT_ID" ] || [ -z "$TENANT_ID" ] || [ -z "$SUBSCRIPTION_ID" ]; then
+          echo "Error: One or more required environment variables are not set."
+          echo "CLIENT_ID length: ${#CLIENT_ID}"
+          echo "TENANT_ID length: ${#TENANT_ID}"
+          echo "SUBSCRIPTION_ID length: ${#SUBSCRIPTION_ID}"
+          exit 1
+        fi
+        echo "CLIENT_ID length: ${#CLIENT_ID}"
+        echo "TENANT_ID length: ${#TENANT_ID}"
+        echo "SUBSCRIPTION_ID length: ${#SUBSCRIPTION_ID}"
+      env:
+        CLIENT_ID: ${{ inputs.azure-client-id }}
+        TENANT_ID: ${{ inputs.azure-tenant-id }}
+        SUBSCRIPTION_ID: ${{ inputs.azure-subscription-id }}
+
+    - name: Parse service configuration
+      id: parse-config
+      shell: bash
+      run: |
+        # Parse the JSON service configuration
+        SERVICE_NAME=$(echo '${{ inputs.service-config }}' | jq -r '.name')
+        DOCKERFILE=$(echo '${{ inputs.service-config }}' | jq -r '.dockerfile')
+        MIGRATIONS_DOCKERFILE=$(echo '${{ inputs.service-config }}' | jq -r '.migrations_dockerfile')
+
+        echo "service-name=$SERVICE_NAME" >> $GITHUB_OUTPUT
+        echo "dockerfile=$DOCKERFILE" >> $GITHUB_OUTPUT
+        echo "migrations-dockerfile=$MIGRATIONS_DOCKERFILE" >> $GITHUB_OUTPUT
+
+        echo "Parsed service config:"
+        echo "  Name: $SERVICE_NAME"
+        echo "  Dockerfile: $DOCKERFILE"
+        echo "  Migrations Dockerfile: $MIGRATIONS_DOCKERFILE"
+
+    - name: Login to Azure using OIDC
+      uses: azure/login@v2
+      with:
+        client-id: ${{ inputs.azure-client-id }}
+        tenant-id: ${{ inputs.azure-tenant-id }}
+        subscription-id: ${{ inputs.azure-subscription-id }}
+
+    - name: Log in to Azure Container Registry
+      shell: bash
+      run: az acr login --name ${{ inputs.acr-short-path }}
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Extract metadata for main image
+      id: meta-main
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=ref,event=tag
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=semver,pattern={{major}}
+          type=raw,value=sha-${{ inputs.git-sha }}
+          type=raw,value=latest,enable={{is_default_branch}}
+        labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
+            org.opencontainers.image.revision=${{ inputs.git-sha }}
+            org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
+            org.opencontainers.image.licenses=Proprietary
+
+    - name: Extract metadata for migrations image
+      id: meta-migrations
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}-migrations
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=ref,event=tag
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=semver,pattern={{major}}
+          type=raw,value=sha-${{ inputs.git-sha }}
+          type=raw,value=latest,enable={{is_default_branch}}
+        labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
+            org.opencontainers.image.revision=${{ inputs.git-sha }}
+            org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
+            org.opencontainers.image.licenses=Proprietary
+
+    - name: Check if main Dockerfile exists
+      id: check-main
+      shell: bash
+      run: |
+        SERVICE_PATH="./services/${{ inputs.service-key }}"
+        DOCKERFILE_PATH="${SERVICE_PATH}/${{ steps.parse-config.outputs.dockerfile }}"
+
+        if [[ -f "$DOCKERFILE_PATH" ]]; then
+          echo "exists=true" >> $GITHUB_OUTPUT
+          echo "✅ Main Dockerfile found at $DOCKERFILE_PATH"
+        else
+          echo "exists=false" >> $GITHUB_OUTPUT
+          echo "⚠️ Main Dockerfile not found at $DOCKERFILE_PATH - will skip"
+        fi
+
+    - name: Check if migrations Dockerfile exists
+      id: check-migrations
+      shell: bash
+      run: |
+        SERVICE_PATH="./services/${{ inputs.service-key }}"
+        DOCKERFILE_PATH="${SERVICE_PATH}/${{ steps.parse-config.outputs.migrations-dockerfile }}"
+
+        if [[ -f "$DOCKERFILE_PATH" ]]; then
+          echo "exists=true" >> $GITHUB_OUTPUT
+          echo "✅ Migrations Dockerfile found at $DOCKERFILE_PATH"
+        else
+          echo "exists=false" >> $GITHUB_OUTPUT
+          echo "⚠️ Migrations Dockerfile not found at $DOCKERFILE_PATH - will skip"
+        fi
+
+    - name: Build and push main service image
+      id: build-main
+      if: steps.check-main.outputs.exists == 'true'
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        file: ./services/${{ inputs.service-key }}/${{ steps.parse-config.outputs.dockerfile }}
+        platforms: linux/amd64
+        push: true
+        tags: ${{ steps.meta-main.outputs.tags }}
+        labels: ${{ steps.meta-main.outputs.labels }}
+        build-args: |
+          NODE_ENV=${{ inputs.node-env-value }}
+        cache-from: type=gha,scope=${{ inputs.service-key }}-main
+        cache-to: type=gha,mode=max,scope=${{ inputs.service-key }}-main
+
+    - name: Build and push migrations image
+      id: build-migrations
+      if: steps.check-migrations.outputs.exists == 'true'
+      uses: docker/build-push-action@v5
+      with:
+        context: ./services/${{ inputs.service-key }}
+        file: ./services/${{ inputs.service-key }}/${{ steps.parse-config.outputs.migrations-dockerfile }}
+        platforms: linux/amd64
+        push: true
+        tags: ${{ steps.meta-migrations.outputs.tags }}
+        labels: ${{ steps.meta-migrations.outputs.labels }}
+        cache-from: type=gha,scope=${{ inputs.service-key }}-migrations
+        cache-to: type=gha,mode=max,scope=${{ inputs.service-key }}-migrations
+
+    - name: Output build results
+      shell: bash
+      run: |
+        echo "🚀 Build Results for ${{ steps.parse-config.outputs.service-name }}"
+        echo "=================================================="
+
+        if [[ "${{ steps.check-main.outputs.exists }}" == "true" ]]; then
+          echo "✅ Main Image Built Successfully:"
+          echo "  Tags: ${{ steps.meta-main.outputs.tags }}"
+          echo "  Digest: ${{ steps.build-main.outputs.digest }}"
+          echo ""
+        else
+          echo "⚠️ Main image skipped (Dockerfile not found)"
+          echo ""
+        fi
+
+        if [[ "${{ steps.check-migrations.outputs.exists }}" == "true" ]]; then
+          echo "✅ Migrations Image Built Successfully:"
+          echo "  Tags: ${{ steps.meta-migrations.outputs.tags }}"
+          echo "  Digest: ${{ steps.build-migrations.outputs.digest }}"
+          echo ""
+        else
+          echo "⚠️ Migrations image skipped (Dockerfile not found)"
+          echo ""
+        fi
+
+    - name: Collect image names for artifact
+      id: collect-images
+      shell: bash
+      run: |
+        IMAGE_NAMES=()
+
+        if [[ "${{ steps.check-main.outputs.exists }}" == "true" ]]; then
+          IMAGE_NAMES+=("${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}")
+        fi
+
+        if [[ "${{ steps.check-migrations.outputs.exists }}" == "true" ]]; then
+          IMAGE_NAMES+=("${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}-migrations")
+        fi
+
+        IFS=','
+        IMAGES_CSV="${IMAGE_NAMES[*]}"
+        echo "images=$IMAGES_CSV" >> $GITHUB_OUTPUT
+
+        echo "Collected image names: $IMAGES_CSV"
+
+    - name: Save built images to file
+      shell: bash
+      run: |
+        mkdir -p /tmp
+        echo "${{ steps.collect-images.outputs.images }}" > /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+
+    - name: Upload images artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.cloud-type }}-images-${{ inputs.service-key }}
+        path: /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+        retention-days: 1
+
+    - name: Set artifact name output
+      id: set-artifact-name
+      shell: bash
+      run: |
+        echo "artifact-name=${{ inputs.cloud-type }}-images-${{ inputs.service-key }}" >> $GITHUB_OUTPUT
