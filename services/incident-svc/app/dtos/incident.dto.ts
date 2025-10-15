@@ -1,4 +1,6 @@
 import type { Incident } from '@domain/entities';
+import type { CreateIncidentPayload } from '@domain/interfaces/incident-service.interface';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface CreateIncidentRequestDTO {
   name: string;
@@ -47,6 +49,33 @@ export interface IncidentDTO {
     hasAttachments: boolean;
     parentIncidentId: string | null;
     hyperlinks: unknown[] | null;
+  };
+}
+
+export function transformCreateIncidentDTOToPayload(
+  dto: CreateIncidentRequestDTO,
+  tenantId: UUID,
+): CreateIncidentPayload {
+  return {
+    tenantId,
+    name: dto.name,
+    description: dto.description ?? null,
+    incidentTypeId: new UUID(dto.incidentTypeId),
+    incidentSubTypeId: dto.incidentSubTypeId != null ? new UUID(dto.incidentSubTypeId) : null,
+    incidentStatus: new UUID(dto.incidentStatus),
+    state: dto.state,
+    counties: dto.counties ?? null,
+    startedAt: new Date(dto.startedAt),
+    endedAt: dto.endedAt != null ? new Date(dto.endedAt) : null,
+    workspaceId: dto.workspaceId != null ? new UUID(dto.workspaceId) : null,
+    incidentCommandTeam: dto.incidentCommandTeam != null ? new UUID(dto.incidentCommandTeam) : null,
+    adminUnits: dto.adminUnits ?? null,
+    locationDescription: dto.locationDescription ?? null,
+    geom: dto.geom ?? null,
+    isPublic: dto.isPublic ?? false,
+    hasAttachments: dto.hasAttachments ?? false,
+    parentIncidentId: dto.parentIncidentId != null ? new UUID(dto.parentIncidentId) : null,
+    hyperlinks: dto.hyperlinks ?? null,
   };
 }
 

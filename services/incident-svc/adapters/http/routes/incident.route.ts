@@ -8,8 +8,11 @@ import {
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { incidentSchema, createIncidentRequestSchema } from '../schemas/incident.schema';
-import { transformIncidentToDTO, type CreateIncidentRequestDTO } from '@app/dtos';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import {
+  transformIncidentToDTO,
+  transformCreateIncidentDTOToPayload,
+  type CreateIncidentRequestDTO,
+} from '@app/dtos';
 
 const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { incidentService } = fastify.diContainer;
@@ -51,37 +54,8 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
 
-      const result = await incidentService.createIncident(
-        {
-          tenantId: resolvedTenantId,
-          name: request.body.name,
-          description: request.body.description ?? null,
-          incidentTypeId: new UUID(request.body.incidentTypeId),
-          incidentSubTypeId:
-            request.body.incidentSubTypeId != null
-              ? new UUID(request.body.incidentSubTypeId)
-              : null,
-          incidentStatus: new UUID(request.body.incidentStatus),
-          state: request.body.state,
-          counties: request.body.counties ?? null,
-          startedAt: new Date(request.body.startedAt),
-          endedAt: request.body.endedAt != null ? new Date(request.body.endedAt) : null,
-          workspaceId: request.body.workspaceId != null ? new UUID(request.body.workspaceId) : null,
-          incidentCommandTeam:
-            request.body.incidentCommandTeam != null
-              ? new UUID(request.body.incidentCommandTeam)
-              : null,
-          adminUnits: request.body.adminUnits ?? null,
-          locationDescription: request.body.locationDescription ?? null,
-          geom: request.body.geom ?? null,
-          isPublic: request.body.isPublic ?? false,
-          hasAttachments: request.body.hasAttachments ?? false,
-          parentIncidentId:
-            request.body.parentIncidentId != null ? new UUID(request.body.parentIncidentId) : null,
-          hyperlinks: request.body.hyperlinks ?? null,
-        },
-        principal,
-      );
+      const payload = transformCreateIncidentDTOToPayload(request.body, resolvedTenantId);
+      const result = await incidentService.createIncident(payload, principal);
 
       return reply.code(201).send(transformIncidentToDTO(result));
     },
