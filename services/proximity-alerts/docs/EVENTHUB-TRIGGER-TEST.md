@@ -135,13 +135,36 @@ What this does:
   - Check Node.js version in the log; use a supported LTS (e.g., Node 20).
   - Port conflict on 7072: script auto-selects a free port; if still failing, kill stray `func` processes.
 - Event Hub connection errors
-  - Ensure `--eh-conn` is valid and has Send+Listen; confirm network access to the namespace.
+  - Error: "Ip has been prevented to connect to the endpoint"
+    - Cause: Your current public IP is blocked by Event Hubs networking (firewall rules, selected networks, or private endpoints).
+    - Fix options:
+      - Azure portal: Event Hubs Namespace → Networking
+        - If using Public network access: set to "Selected networks" and add your current public IP, or temporarily set to "Enabled" for testing.
+        - If using Private endpoints: connect your machine to the VNet (VPN/ExpressRoute) so you can reach the private endpoint.
+        - Ensure the Event Hub consumer group used by the function (default: `af2-cg`) exists on the `--eh-hub`.
+      - Azure CLI (examples):
+        - Add your IP to the namespace allowlist
+          - az eventhubs namespace network-rule add --resource-group <rg> --namespace-name <ns> --ip-address <your_public_ip> --action Allow
+        - Ensure public network access is enabled (if desired)
+          - az eventhubs namespace update --resource-group <rg> --name <ns> --public-network-access Enabled
+        - Create the consumer group if needed
+          - az eventhubs eventhub consumer-group create --resource-group <rg> --namespace-name <ns> --eventhub-name <hub> --name af2-cg
+      - Get your public IP (macOS):
+        - curl -s ifconfig.me
+    - After applying changes, re-run the script.
+  - Ensure `--eh-conn` is valid and has Send+Listen; confirm your network can reach the namespace (corporate VPNs/firewalls may block AMQP over TLS on port 5671).
 - Trigger requires storage
   - Ensure `AzureWebJobsStorage` is set (`UseDevelopmentStorage=true` for Azurite or a real storage connection string).
 - Postgres not ready
   - The script waits up to ~30s; extend or verify the container is healthy.
 - Cosmos verification fails
   - Use `--use-cosmos` only if `local.settings.json` has a real `COSMOS_CONNECTION_STRING` or endpoint/key; otherwise you can skip Cosmos with default behavior.
+
+- Docker daemon not running (macOS)
+  - Error: "Cannot connect to the Docker daemon at ... Is the docker daemon running?"
+    - Start Docker Desktop and wait until it shows "Docker is running".
+    - Verify with: docker info
+    - Re-run the script.
 
 ## Security notes
 
