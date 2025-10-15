@@ -146,7 +146,7 @@ describe('StaffService', () => {
       const mockUser = User.create(
         {
           authId: new UUID(),
-          tenantId: basePayload.tenantId,
+          tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
           lastName: 'Doe',
@@ -193,7 +193,7 @@ describe('StaffService', () => {
       const mockUser = User.create(
         {
           authId: new UUID(),
-          tenantId: basePayload.tenantId,
+          tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
           lastName: 'Doe',
@@ -236,7 +236,7 @@ describe('StaffService', () => {
       const savedUser = User.create(
         {
           authId: new UUID(),
-          tenantId: basePayload.tenantId,
+          tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
           lastName: 'Doe',
@@ -269,7 +269,7 @@ describe('StaffService', () => {
       const savedUser = User.create(
         {
           authId: new UUID(),
-          tenantId: basePayload.tenantId,
+          tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
           lastName: 'Doe',

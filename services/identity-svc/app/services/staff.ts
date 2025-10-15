@@ -108,7 +108,7 @@ export class StaffService {
     const user = User.create(
       {
         authId: new UUID(authId),
-        tenantId: payload.tenantId,
+        tenantId: principal.tenantId,
         firstName: firstname,
         middleName: normalizedMiddleName,
         lastName: lastname,
