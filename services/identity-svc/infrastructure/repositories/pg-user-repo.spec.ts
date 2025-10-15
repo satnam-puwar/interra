@@ -1233,6 +1233,38 @@ describe('PgUserRepo', async () => {
       expect(updatedTenant?.fusionAuthId).toBe(generatedFusionAuthId.attributes.value);
     });
 
+    it('should handle race: return existing fusionAuthId if another writer set it first', async () => {
+      // Ensure fusionAuthId is null initially
+      await sql`update identity.tenants set fusion_auth_id = null where id = ${tenantId.attributes.value}`.execute(
+        db,
+      );
+
+      const otherWriterId = new UUID();
+      const mockExternal: Partial<ExternalAuthRepository> = {
+        createAuthExternalTenant: vi.fn().mockImplementation(async (tenantName: string) => {
+          // Simulate another writer winning the race
+          await sql`update identity.tenants set fusion_auth_id = ${otherWriterId.attributes.value} where id = ${tenantId.attributes.value}`.execute(
+            db,
+          );
+          // Return a different id than otherWriterId to ensure we don't blindly use our generated one
+          return { tenantId: new UUID().attributes.value, tenantName };
+        }),
+      };
+      const repoWithMock = new PgUserRepo(db, mockExternal as ExternalAuthRepository);
+
+      const result = await repoWithMock.getFusionAuthTenantId(tenantId);
+
+      expect(result.tenantId).toBeInstanceOf(UUID);
+      expect(result.tenantId.attributes.value).toBe(otherWriterId.attributes.value);
+
+      const updatedTenant = await db
+        .selectFrom('identity.tenants')
+        .select(['fusionAuthId'])
+        .where('id', '=', tenantId.attributes.value)
+        .executeTakeFirst();
+      expect(updatedTenant?.fusionAuthId).toBe(otherWriterId.attributes.value);
+    });
+
     it('should throw when tenant is not found', async () => {
       const nonExistentTenantId = new UUID();
       const mockExternal: Partial<ExternalAuthRepository> = {

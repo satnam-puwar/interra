@@ -638,29 +638,42 @@ export class PgUserRepo implements IUserRepository {
       .selectFrom('identity.tenants')
       .select(['fusionAuthId', 'name'])
       .where('id', '=', tenantId.attributes.value)
-      .forUpdate() // Row-level lock
       .executeTakeFirst();
 
     if (record === undefined) {
       throw new Error(`Tenant with ID ${tenantId.attributes.value} not found.`);
     }
 
-    if (record.fusionAuthId === null) {
-      // Create the tenant in fusion auth here and update the record
-      const generatedFusionAuthId = await this.externalAuthRepository.createAuthExternalTenant(
-        record.name,
-      );
-
-      await this._client
-        .updateTable('identity.tenants')
-        .set({ fusionAuthId: generatedFusionAuthId.tenantId })
-        .where('id', '=', tenantId.attributes.value)
-        .where('fusionAuthId', 'is', null) // Only update if still null
-        .execute();
-
-      record.fusionAuthId = generatedFusionAuthId.tenantId;
+    // If already exists, return it
+    if (record.fusionAuthId !== null) {
+      return { tenantId: new UUID(record.fusionAuthId) };
     }
 
-    return { tenantId: new UUID(record.fusionAuthId) };
+    // Create the external tenant WITHOUT holding a DB lock
+    const generatedFusionAuthId = await this.externalAuthRepository.createAuthExternalTenant(
+      record.name,
+    );
+
+    // Now do a conditional update - only succeeds if still null
+    const updateResult = await this._client
+      .updateTable('identity.tenants')
+      .set({ fusionAuthId: generatedFusionAuthId.tenantId })
+      .where('id', '=', tenantId.attributes.value)
+      .where('fusionAuthId', 'is', null)
+      .executeTakeFirst();
+
+    // If update succeeded (we won the race), return our ID
+    if (updateResult.numUpdatedRows > 0n) {
+      return { tenantId: new UUID(generatedFusionAuthId.tenantId) };
+    }
+
+    // If update failed (someone else won), re-query to get their ID
+    const updatedRecord = await this._client
+      .selectFrom('identity.tenants')
+      .select('fusionAuthId')
+      .where('id', '=', tenantId.attributes.value)
+      .executeTakeFirstOrThrow();
+
+    return { tenantId: new UUID(updatedRecord.fusionAuthId!) };
   }
 }
