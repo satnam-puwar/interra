@@ -49,7 +49,9 @@ export class CosmosService {
         const sub = e?.substatus ?? e?.headers?.['x-ms-substatus'];
         if (e?.code === 400 && (sub === 1028 || sub === '1028')) {
           // eslint-disable-next-line no-console
-          console.warn('Cosmos auto-provision skipped due to account throughput limit (1028). Please create the database/containers manually or increase quota.');
+          console.warn(
+            'Cosmos auto-provision skipped due to account throughput limit (1028). Please create the database/containers manually or increase quota.',
+          );
           return;
         }
         throw e;
@@ -179,7 +181,7 @@ export class CosmosService {
       userId,
       incidentId,
       status: 'PENDING',
-      shardId: Math.floor(Math.random() * 10), // Simple sharding
+      shardId: Math.floor(Math.random() * Number(process.env.COSMOS_JOB_SHARDS || '10')), // Simple sharding
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       metadata: {

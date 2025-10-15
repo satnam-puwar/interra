@@ -16,7 +16,7 @@
     "EH_CONSUMER_GROUP": "af2-cg",
     
     "PERIMETER_REMINDER_INTERVAL_MS": "1800000",
-    
+    "COSMOS_JOB_SHARDS": "10",
     "AzureWebJobs.locationProcessor.Disabled": "true"
   }
 }
