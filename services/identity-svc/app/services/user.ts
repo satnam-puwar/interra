@@ -87,12 +87,17 @@ export class UserService implements IUserService {
       }
     }
 
+    // Get from DB or from fusion auth after setting up tenant
+    const fusionAuthTenantId = await this.userRepo.getFusionAuthTenantId(
+      new UUID(payload.tenantId),
+    );
+
     const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
       email: payload.email,
       password: payload.password,
       firstName: payload.firstName,
       lastName: payload.lastName,
-      tenantId: '', // Todo: Send dynamic id here which will be saved in db (fetched from fusion auth)
+      tenantId: fusionAuthTenantId.tenantId.attributes.value,
     });
 
     // CREATE entity in domain layer using the authId from external auth

@@ -11,6 +11,7 @@ import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
 import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
+import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 
 type PrefixedUserColumn = `identity.users.${Extract<
   keyof IdentityDatabase['identity.users'],
@@ -45,9 +46,11 @@ function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']
 
 export class PgUserRepo implements IUserRepository {
   private readonly _client: Kysely<IdentityDatabase>;
+  private readonly externalAuthRepository: ExternalAuthRepository;
 
-  constructor(client: Kysely<IdentityDatabase>) {
+  constructor(client: Kysely<IdentityDatabase>, externalAuthRepository: ExternalAuthRepository) {
     this._client = client;
+    this.externalAuthRepository = externalAuthRepository;
   }
 
   // Unified save method (handles both insert and update)
@@ -628,5 +631,34 @@ export class PgUserRepo implements IUserRepository {
       )
       .onConflict(oc => oc.columns(['userId', 'categoryId']).doNothing())
       .execute();
+  }
+
+  async getFusionAuthTenantId(tenantId: UUID): Promise<{ tenantId: UUID }> {
+    const record = await this._client
+      .selectFrom('identity.tenants')
+      .select(['fusionAuthId', 'name'])
+      .where('id', '=', tenantId.attributes.value)
+      .executeTakeFirst();
+
+    if (record === undefined) {
+      throw new Error(`Tenant with ID ${tenantId.attributes.value} not found.`);
+    }
+
+    if (record.fusionAuthId === null) {
+      // Create the tenant in fusion auth here and update the record
+      const generatedFusionAuthId = await this.externalAuthRepository.createAuthExternalTenant(
+        record.name,
+      );
+
+      await this._client
+        .updateTable('identity.tenants')
+        .set({ fusionAuthId: generatedFusionAuthId.tenantId })
+        .where('id', '=', tenantId.attributes.value)
+        .execute();
+
+      record.fusionAuthId = generatedFusionAuthId.tenantId;
+    }
+
+    return { tenantId: new UUID(record.fusionAuthId) };
   }
 }

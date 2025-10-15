@@ -111,7 +111,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
-          Authorization: this.config.apiKey!,
+          Authorization: this.config.superKey,
           'Content-Type': 'application/json',
           'X-FusionAuth-TenantId': payload.tenantId,
         },

@@ -93,7 +93,6 @@ export class TenantService implements ITenantService {
         address: payload.address ?? null,
         isActive: true,
         fusionAuthId: externalAuthTenant.tenantId,
-        fusionAuthName: externalAuthTenant.tenantName,
       },
       new UUID(payload.createdBy),
       new UUID(payload.createdBy),

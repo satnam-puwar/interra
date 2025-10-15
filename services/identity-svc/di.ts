@@ -130,7 +130,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   // Create repositories
   // Initialize the user repository using the database connection.
 
-  const userRepo = new PgUserRepo(db);
+  const userRepo = new PgUserRepo(db, new ExternalAuthRepository());
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);

@@ -72,11 +72,16 @@ export class StaffService implements IStaffService {
       }
     }
 
+    const fusionAuthTenantId = await this.userRepo.getFusionAuthTenantId(
+      new UUID(payload.tenantId),
+    );
+
     const externalAuthUser = await this.externalAuthRepository.createAuthExternalStaff({
       email: payload.email,
       password: payload.password,
       firstName: payload.firstName,
       lastName: payload.lastName,
+      tenantId: fusionAuthTenantId.tenantId.attributes.value,
     });
 
     // CREATE entity in domain layer using the authId from external auth
