@@ -176,6 +176,10 @@ Before creating a notification job, the system checks:
 
 Jobs are only created if both checks return `false`, preventing duplicate notifications.
 
+For a deeper dive into the Cosmos DB queueing and history model, including code entry points, environment variables, and future enhancements, see:
+
+- docs/NOTIFICATION-JOBS-AND-HISTORY.md
+
 ## Notification Types
 
 The service supports three types of perimeter notifications:
@@ -291,6 +295,10 @@ Found 1 job(s):
 ```
 
 📚 **See detailed documentation**: `services/proximity-alerts/azure-functions/af2-location-processor/README-COSMOS-TESTING.md`
+
+📒 For a complete explanation of all options, internal steps, and troubleshooting tips for this script, see:
+
+- `services/proximity-alerts/docs/EVENTHUB-TRIGGER-TEST.md`
 
 **Manual Cosmos Query Tool:**
 ```bash
