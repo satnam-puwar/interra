@@ -12,6 +12,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
 import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
 import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
+import { NotFoundError } from '@intterra/errors';
 
 type PrefixedUserColumn = `identity.users.${Extract<
   keyof IdentityDatabase['identity.users'],
@@ -641,7 +642,7 @@ export class PgUserRepo implements IUserRepository {
       .executeTakeFirst();
 
     if (record === undefined) {
-      throw new Error(`Tenant with ID ${tenantId.attributes.value} not found.`);
+      throw new NotFoundError(`Tenant with ID ${tenantId.attributes.value} not found.`);
     }
 
     // If already exists, return it
