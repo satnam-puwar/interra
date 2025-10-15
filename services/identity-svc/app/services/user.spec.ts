@@ -28,6 +28,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     phoneNumber: '+1234567890',
     isActive: true,
     isDeleted: false,
+    emailVerificationToken: null,
+    emailVerified: true,
     ...overrides,
   };
 
@@ -140,6 +142,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getRolesByNames: vi.fn(),
     getRolesByTenant: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesByModules: vi.fn(),
   };
 }
 

@@ -45,7 +45,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       username: 'johndoe',
       phoneNumber: '+1234567890',
       isActive: true,
-
+      emailVerified: true,
       ...overrides,
     },
     {
@@ -280,6 +280,8 @@ describe('user routes', () => {
       extendInvitationExpiration: vi.fn(),
       revokeInvitations: vi.fn(),
       deleteInvitations: vi.fn(),
+      getGuestInvitationByToken: vi.fn(),
+      acceptGuestInvitation: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -287,6 +289,121 @@ describe('user routes', () => {
     fastify = buildFastifyWithUserService(userService, invitationService, context.userPayload);
 
     await fastify.ready();
+  });
+
+  describe('GET /invitations/guests/:token', () => {
+    it('should return guest invitation details when found', async () => {
+      const token = 'guest-token-123';
+      const mockDetails = {
+        token,
+        email: 'guest@example.com',
+        agency: 'Acme Fire',
+      };
+
+      invitationService.getGuestInvitationByToken.mockResolvedValueOnce(mockDetails);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/guests/${token}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual(mockDetails);
+      expect(invitationService.getGuestInvitationByToken).toHaveBeenCalledWith(token);
+    });
+
+    it('should return 404 when guest invitation token is not found', async () => {
+      const token = 'missing-token-xyz';
+      invitationService.getGuestInvitationByToken.mockResolvedValueOnce(null);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/guests/${token}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty(
+        'message',
+        'The invitation link you clicked is not valid or has been corrupted.',
+      );
+    });
+  });
+
+  describe('POST /invitations/guests/:token/signup', () => {
+    const validPayload = {
+      firstName: 'Jane',
+      lastName: 'Doe',
+      password: 'password123',
+      confirmPassword: 'password123',
+      email: 'guest@example.com',
+      username: 'guestuser',
+      phoneNumber: '+1234567890',
+      title: 'Guest',
+    };
+
+    it('should create a guest user when token and payload are valid', async () => {
+      const token = 'guest-token-accept-1';
+      invitationService.acceptGuestInvitation.mockResolvedValueOnce();
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: validPayload,
+      });
+
+      expect(res.statusCode).toBe(201);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Guest user account created successfully' });
+      expect(invitationService.acceptGuestInvitation).toHaveBeenCalledWith(token, validPayload);
+    });
+
+    it('should return 400 when validation fails (e.g., short password)', async () => {
+      const token = 'guest-token-accept-2';
+      const invalid = { ...validPayload, password: 'short', confirmPassword: 'short' };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: invalid,
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('should return 400 when passwords do not match', async () => {
+      const token = 'guest-token-accept-3';
+      const mismatch = { ...validPayload, confirmPassword: 'differentPass' };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: mismatch,
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message', 'Password mismatch');
+    });
+
+    it('should return 404 when token is invalid or not found', async () => {
+      const token = 'guest-token-accept-missing';
+      invitationService.acceptGuestInvitation.mockRejectedValueOnce(
+        new NotFoundError('Guest invitation not found'),
+      );
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: validPayload,
+      });
+
+      expect(res.statusCode).toBe(404);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message', 'Guest invitation not found');
+    });
   });
 
   describe('POST /', () => {
@@ -1651,6 +1768,8 @@ describe('user routes', () => {
     }: {
       userPayload: AppTokenPayload;
     }) => {
+      const roleId1 = new UUID().attributes.value;
+      const groupId1 = new UUID().attributes.value;
       const mockInvitationResponse = {
         invitationData: {
           id: new UUID().attributes.value,
@@ -1667,8 +1786,8 @@ describe('user routes', () => {
           createdBy: userPayload.userId.attributes.value,
           updatedBy: userPayload.userId.attributes.value,
           isDeleted: false,
-          roleIds: [],
-          groupIds: [],
+          roleIds: [new UUID(roleId1)],
+          groupIds: [new UUID(groupId1)],
         },
         invitationUrl: 'http://localhost:3000/invite/test-token-12345',
       };
@@ -1681,9 +1800,9 @@ describe('user routes', () => {
       const payload = {
         purpose: 'Test invitation',
         targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-        roleIds: [],
-        groupIds: [],
+        expiresAt: '2025-12-31',
+        roleIds: [roleId1],
+        groupIds: [groupId1],
       };
 
       const res = await fastify.inject({
@@ -1696,16 +1815,13 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(invitationService.createInvitationLink).toHaveBeenCalledTimes(1);
-
-      const [[callArgs]] = invitationService.createInvitationLink.mock.calls;
-      expect(callArgs).toEqual(
+      expect(invitationService.createInvitationLink).toHaveBeenCalledWith(
         expect.objectContaining({
           purpose: 'Test invitation',
           targetAudience: 'MY_AGENCY_USERS',
-          expiresAt: '2025-12-31T23:59:59.999Z',
-          roleIds: [],
-          groupIds: [],
+          expiresAt: '2025-12-31',
+          roleIds: [expect.objectContaining({ attributes: { value: roleId1 } })],
+          groupIds: [expect.objectContaining({ attributes: { value: groupId1 } })],
           tenantId: userPayload.tenantId.attributes.value,
           createdBy: userId.attributes.value,
           updatedBy: userId.attributes.value,
@@ -1729,8 +1845,8 @@ describe('user routes', () => {
           revokedAt: null,
           revokedBy: null,
           lastUsedAt: null,
-          roleIds: [],
-          groupIds: [],
+          roleIds: [roleId1],
+          groupIds: [groupId1],
         },
       });
     });
@@ -1775,7 +1891,7 @@ describe('user routes', () => {
       const payload = {
         purpose: 'Team invitation',
         targetAudience: 'EXTERNAL_INTERRA_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
+        expiresAt: '2025-12-31',
         roleIds: [roleId1, roleId2],
         groupIds: [groupId1, groupId2],
       };
@@ -1891,7 +2007,7 @@ describe('user routes', () => {
       const payload = {
         purpose: 'Test invitation',
         targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
+        expiresAt: '2025-12-31',
         roleIds: ['invalid-uuid'],
       };
 
@@ -1916,7 +2032,7 @@ describe('user routes', () => {
       const payload = {
         purpose: 'Test invitation',
         targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
+        expiresAt: '2025-12-31',
         groupIds: ['invalid-uuid'],
       };
 
@@ -1934,41 +2050,16 @@ describe('user routes', () => {
       expect(error).toHaveProperty('message');
     });
 
-    it('should handle optional purpose field', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockInvitationResponse = {
-        invitationData: {
-          id: new UUID().attributes.value,
-          tenantId: userPayload.tenantId.attributes.value,
-          purpose: null,
-          token: 'no-purpose-token',
-          targetAudience: 'ANY_AUTHENTICATED_USER' as const,
-          expiresAt: new Date('2025-12-31T23:59:59.999Z'),
-          revokedAt: null,
-          revokedBy: null,
-          lastUsedAt: null,
-          createdAt: new Date('2025-09-04T10:00:00.000Z'),
-          updatedAt: new Date('2025-09-04T10:00:00.000Z'),
-          createdBy: userPayload.userId.attributes.value,
-          updatedBy: userPayload.userId.attributes.value,
-          isDeleted: false,
-          roleIds: [],
-          groupIds: [],
-        },
-        invitationUrl: 'http://localhost:3000/invite/no-purpose-token',
-      };
-
-      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
-
-      const { userId } = userPayload;
+    it('should validate purpose is required (min length 3)', async () => {
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
+        // purpose missing
         targetAudience: 'ANY_AUTHENTICATED_USER',
-        expiresAt: '2025-12-31T23:59:59.999Z',
+        expiresAt: '2025-12-31',
+        roleIds: [new UUID().attributes.value],
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -1980,9 +2071,9 @@ describe('user routes', () => {
         },
       });
 
-      expect(res.statusCode).toBe(201);
-      const response = JSON.parse(res.body);
-      expect(response.attributes.purpose).toBeNull();
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
     });
 
     it('should handle service errors', async () => {
@@ -1994,7 +2085,9 @@ describe('user routes', () => {
       const payload = {
         purpose: 'Test invitation',
         targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
+        expiresAt: '2025-12-31',
+        roleIds: [new UUID().attributes.value],
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -2046,7 +2139,9 @@ describe('user routes', () => {
       const payload = {
         purpose: 'Format test',
         targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
+        expiresAt: '2025-12-31',
+        roleIds: [new UUID().attributes.value],
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -2092,6 +2187,8 @@ describe('user routes', () => {
     }: {
       userPayload: AppTokenPayload;
     }) => {
+      const roleId = new UUID().attributes.value;
+      const groupId = new UUID().attributes.value;
       const mockGuestInvitationResponse = {
         guestInvitations: [
           {
@@ -2111,8 +2208,8 @@ describe('user routes', () => {
             createdBy: userPayload.userId.attributes.value,
             updatedBy: userPayload.userId.attributes.value,
             isDeleted: false,
-            roleIds: [],
-            groupIds: [],
+            roleIds: [new UUID(roleId)],
+            groupIds: [new UUID(groupId)],
             roles: [],
             groups: [],
           },
@@ -2133,8 +2230,8 @@ describe('user routes', () => {
             createdBy: userPayload.userId.attributes.value,
             updatedBy: userPayload.userId.attributes.value,
             isDeleted: false,
-            roleIds: [],
-            groupIds: [],
+            roleIds: [new UUID(roleId)],
+            groupIds: [new UUID(groupId)],
             roles: [],
             groups: [],
           },
@@ -2158,11 +2255,11 @@ describe('user routes', () => {
 
       const payload = {
         emails: ['guest1@example.com', 'guest2@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
+        linkExpiresAt: '2025-12-31',
+        accountExpiresAt: '2026-12-31',
         purpose: 'Guest access',
-        roleIds: [],
-        groupIds: [],
+        roleIds: [roleId],
+        groupIds: [groupId],
       };
 
       const res = await fastify.inject({
@@ -2175,17 +2272,14 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(invitationService.createGuestInvitations).toHaveBeenCalledTimes(1);
-
-      const [[callArgs]] = invitationService.createGuestInvitations.mock.calls;
-      expect(callArgs).toEqual(
+      expect(invitationService.createGuestInvitations).toHaveBeenCalledWith(
         expect.objectContaining({
           emails: ['guest1@example.com', 'guest2@example.com'],
-          linkExpiresAt: '2025-12-31T23:59:59.999Z',
-          accountExpiresAt: '2026-12-31T23:59:59.999Z',
+          linkExpiresAt: '2025-12-31',
+          accountExpiresAt: '2026-12-31',
           purpose: 'Guest access',
-          roleIds: [],
-          groupIds: [],
+          roleIds: [expect.objectContaining({ attributes: { value: roleId } })],
+          groupIds: [expect.objectContaining({ attributes: { value: groupId } })],
           tenantId: userPayload.tenantId.attributes.value,
           createdBy: userId.attributes.value,
           updatedBy: userId.attributes.value,
@@ -2277,8 +2371,8 @@ describe('user routes', () => {
 
       const payload = {
         emails: ['privileged.guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
+        linkExpiresAt: '2025-12-31',
+        accountExpiresAt: '2026-12-31',
         purpose: 'Privileged guest access',
         roleIds: [roleId1],
         groupIds: [groupId1],
@@ -2316,7 +2410,7 @@ describe('user routes', () => {
 
       const invalidPayload = {
         emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
+        linkExpiresAt: '2025-12-31',
         // Missing required accountExpiresAt
       };
 
@@ -2382,14 +2476,14 @@ describe('user routes', () => {
       expect(error).toHaveProperty('message');
     });
 
-    it('should validate date-time format for linkExpiresAt', async () => {
+    it('should validate date format for linkExpiresAt', async () => {
       const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
         emails: ['guest@example.com'],
         linkExpiresAt: 'invalid-date',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
+        accountExpiresAt: '2026-12-31',
       };
 
       const res = await fastify.inject({
@@ -2406,13 +2500,13 @@ describe('user routes', () => {
       expect(error).toHaveProperty('message');
     });
 
-    it('should validate date-time format for accountExpiresAt', async () => {
+    it('should validate date format for accountExpiresAt', async () => {
       const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
         emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
+        linkExpiresAt: '2025-12-31',
         accountExpiresAt: 'invalid-date',
       };
 
@@ -2480,53 +2574,17 @@ describe('user routes', () => {
       expect(error).toHaveProperty('message');
     });
 
-    it('should handle optional purpose field', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockGuestInvitationResponse = {
-        guestInvitations: [
-          {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
-            email: 'guest@example.com',
-            token: 'no-purpose-guest-token',
-            linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
-            accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
-            purpose: null,
-            acceptedAt: null,
-            acceptedUserId: null,
-            revokedAt: null,
-            revokedBy: null,
-            createdAt: new Date('2025-09-12T10:00:00.000Z'),
-            updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
-            isDeleted: false,
-            roleIds: [],
-            groupIds: [],
-            roles: [],
-            groups: [],
-          },
-        ],
-        invitationUrls: [
-          {
-            email: 'guest@example.com',
-            url: 'http://localhost:3000/guest-invite/no-purpose-guest-token',
-          },
-        ],
-      };
-
-      invitationService.createGuestInvitations.mockResolvedValue(mockGuestInvitationResponse);
-
-      const { userId } = userPayload;
+    it('should validate purpose is required (min length 3)', async () => {
+      const userId = new UUID();
       const token = generateAuthToken(userId);
 
       const payload = {
         emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
+        linkExpiresAt: '2025-12-31',
+        accountExpiresAt: '2026-12-31',
+        // purpose missing
+        roleIds: [new UUID().attributes.value],
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -2538,9 +2596,9 @@ describe('user routes', () => {
         },
       });
 
-      expect(res.statusCode).toBe(201);
-      const response = JSON.parse(res.body);
-      expect(response.guestInvitations[0].attributes.purpose).toBeNull();
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
     });
 
     it('should handle service errors', async () => {
@@ -2551,9 +2609,11 @@ describe('user routes', () => {
 
       const payload = {
         emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
+        linkExpiresAt: '2025-12-31',
+        accountExpiresAt: '2026-12-31',
         purpose: 'Test guest invitation',
+        roleIds: [new UUID().attributes.value],
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({
@@ -2622,9 +2682,11 @@ describe('user routes', () => {
 
       const payload = {
         emails,
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
+        linkExpiresAt: '2025-12-31',
+        accountExpiresAt: '2026-12-31',
         purpose: 'Bulk guest invitation',
+        roleIds: [new UUID().attributes.value],
+        groupIds: [new UUID().attributes.value],
       };
 
       const res = await fastify.inject({

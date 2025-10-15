@@ -234,6 +234,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     groupRepo,
     invitationNotifier,
     authorizationService,
+    externalAuthRepository,
+    userRepo,
   );
   // Return configured container
   // Provide the initialized services in the DI container.
