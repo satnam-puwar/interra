@@ -309,7 +309,6 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
         principal,
       );
-      // await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, false);
       return reply.code(204).send();
     },
   );

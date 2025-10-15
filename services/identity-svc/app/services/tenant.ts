@@ -4,10 +4,10 @@ import type {
   ITenantService,
   TenantListQuery,
   TenantListResponse,
-  TenantModuleStatusPayload,
   TenantPayload,
   UpdateTenantPayload,
 } from '@domain/interfaces/tenant-service';
+import type { TenantModuleStatusPayload } from '@domain/interfaces/tenant-repo';
 import type { ITenantRepository, TenantListQueryData } from '@domain/interfaces/tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';

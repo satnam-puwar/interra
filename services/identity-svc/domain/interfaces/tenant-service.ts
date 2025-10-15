@@ -2,6 +2,8 @@ import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
 import type { TenantDTO } from '@app/dtos/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
+// Use the canonical payload type from the repository interfaces to avoid duplication
+import type { TenantModuleStatusPayload } from './tenant-repo';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>;
 export type TenantStatus = 'active' | 'inactive';
@@ -77,11 +79,7 @@ export interface TenantListResponse {
   };
 }
 
-export interface TenantModuleStatusPayload {
-  tenant_id: UUID;
-  module_id: UUID;
-  status: boolean;
-}
+// TenantModuleStatusPayload is imported from './tenant-repo'
 
 export type UpdateTenantPayload = Partial<TenantAttributes> & { updatedBy: string };
 

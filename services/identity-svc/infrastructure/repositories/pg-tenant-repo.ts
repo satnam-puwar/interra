@@ -166,15 +166,6 @@ export class PgTenantRepo implements ITenantRepository {
     return modules.map(module => ({ ...module, id: new UUID(module.id) }));
   }
 
-  // async setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void> {
-  //   await this._client
-  //     .updateTable('identity.tenant_modules')
-  //     .set({ isActive: status })
-  //     .where('tenantId', '=', tenantId.attributes.value)
-  //     .where('moduleId', '=', moduleId.attributes.value)
-  //     .execute();
-  // }
-
   // Upsert tenant module status so it works when the entry does not exist
   async setTenantModuleStatus(
     payload: TenantModuleStatusPayload,
