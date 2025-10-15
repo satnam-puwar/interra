@@ -16,7 +16,7 @@ import type {
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
-import { BadValueError } from '@intterra/errors';
+import { ForbiddenError, UnprocessableEntityError } from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -32,7 +32,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .insertInto('identity.invitations')
         .values({
           tenantId: data.tenantId.attributes.value,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           token: data.token,
           targetAudience: data.targetAudience,
           expiresAt: data.expiresAt,
@@ -46,7 +46,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.invitation_roles')
           .values(
@@ -61,7 +61,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.invitation_groups')
           .values(
@@ -193,7 +193,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           token: data.token,
           linkExpiresAt: data.linkExpiresAt,
           accountExpiresAt: data.accountExpiresAt,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           acceptedAt: null,
           acceptedUserId: null,
           revokedAt: null,
@@ -205,7 +205,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_roles')
           .values(
@@ -220,7 +220,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_groups')
           .values(
@@ -272,7 +272,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         'identity.guest_invitations.id',
         'identity.guest_invitations.email',
         'identity.guest_invitations.token',
-        'identity.tenants.name',
+        'identity.tenants.name as tenantName',
         'identity.guest_invitations.acceptedAt',
         'identity.guest_invitations.linkExpiresAt',
         'identity.guest_invitations.revokedAt',
@@ -284,21 +284,25 @@ export class PgInvitationRepo implements IInvitationRepository {
     }
 
     if (guestInvitation.acceptedAt !== null) {
-      throw new BadValueError('This invitation link has already been used to create an account.');
+      throw new UnprocessableEntityError(
+        'This invitation link has already been used to create an account.',
+      );
     }
 
     if (guestInvitation.revokedAt !== null) {
-      throw new BadValueError('This invitation link has been revoked.');
+      throw new ForbiddenError('This invitation link has been revoked.');
     }
 
     if (guestInvitation.linkExpiresAt < new Date()) {
-      throw new BadValueError('This invitation link has expired and is no longer valid.');
+      throw new UnprocessableEntityError(
+        'This invitation link has expired and is no longer valid.',
+      );
     }
 
     return {
       token: guestInvitation.token,
       email: guestInvitation.email,
-      agency: guestInvitation.name,
+      agency: guestInvitation.tenantName,
       id: new UUID(guestInvitation.id),
     };
   }
@@ -1006,6 +1010,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     id: UUID,
     userId: UUID,
     acceptedAt: Date,
+    emailVerificationToken: string,
   ): Promise<GuestInvitationData> {
     return this._client.transaction().execute(async trx => {
       const updated = await trx
@@ -1014,12 +1019,10 @@ export class PgInvitationRepo implements IInvitationRepository {
           acceptedAt,
           acceptedUserId: userId.attributes.value,
           updatedBy: userId.attributes.value,
+          emailVerificationToken,
         })
         .where('id', '=', id.attributes.value)
         .where('isDeleted', '=', false)
-        .where('acceptedAt', 'is', null) // Only if not already accepted
-        .where('revokedAt', 'is', null) // Only if not revoked
-        .where('linkExpiresAt', '>', new Date()) // Only if not expired
         .returningAll()
         .executeTakeFirstOrThrow();
 
@@ -1048,9 +1051,6 @@ export class PgInvitationRepo implements IInvitationRepository {
     const guestInvitation = await this._client
       .selectFrom('identity.guest_invitations')
       .where('token', '=', token)
-      .where('identity.guest_invitations.linkExpiresAt', '>', new Date())
-      .where('identity.guest_invitations.acceptedAt', 'is', null)
-      .where('identity.guest_invitations.revokedAt', 'is', null)
       .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();

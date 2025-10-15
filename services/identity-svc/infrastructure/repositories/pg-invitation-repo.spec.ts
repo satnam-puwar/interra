@@ -12,6 +12,7 @@ import type {
   GuestInvitationRepoQuery,
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
+import { ForbiddenError, UnprocessableEntityError } from '@intterra/errors';
 
 const systemUserId = new UUID();
 const tenantId = new UUID();
@@ -188,9 +189,6 @@ describe('PgInvitationRepo', async () => {
     it('should create invitation with minimal data', async () => {
       const invitationData = createMockInvitationData({
         tenantId: tenantId,
-        purpose: undefined,
-        roleIds: undefined,
-        groupIds: undefined,
       });
 
       const result = await invitationRepo.createInvitation(invitationData);
@@ -198,7 +196,7 @@ describe('PgInvitationRepo', async () => {
       expect(result).toBeDefined();
       expect(result.id).toBeDefined();
       expect(result.tenantId).toBe(tenantId.attributes.value);
-      expect(result.purpose).toBeNull();
+      expect(result.purpose).toBe(invitationData.purpose);
       expect(result.token).toBe(invitationData.token);
       expect(result.targetAudience).toBe(invitationData.targetAudience);
       expect(result.expiresAt).toEqual(invitationData.expiresAt);
@@ -818,9 +816,6 @@ describe('PgInvitationRepo', async () => {
         tenantId: tenantId,
         email: 'minimal@example.com',
         token: 'minimal-guest-token',
-        purpose: undefined,
-        roleIds: undefined,
-        groupIds: undefined,
       });
 
       const result = await invitationRepo.createGuestInvitation(guestInvitationData);
@@ -830,7 +825,7 @@ describe('PgInvitationRepo', async () => {
       expect(result.tenantId).toBe(tenantId.attributes.value);
       expect(result.email).toBe('minimal@example.com');
       expect(result.token).toBe('minimal-guest-token');
-      expect(result.purpose).toBeNull();
+      expect(result.purpose).toBe(guestInvitationData.purpose);
       expect(result.linkExpiresAt).toEqual(guestInvitationData.linkExpiresAt);
       expect(result.accountExpiresAt).toEqual(guestInvitationData.accountExpiresAt);
       expect(result.acceptedAt).toBeNull();
@@ -844,6 +839,15 @@ describe('PgInvitationRepo', async () => {
       expect(result.isDeleted).toBe(false);
       expect(result.roles).toEqual([]);
       expect(result.groups).toEqual([]);
+
+      // Verify CREATED event logged
+      const events = await db
+        .selectFrom('identity.guest_invitation_events')
+        .where('guestInvitationId', '=', result.id)
+        .selectAll()
+        .execute();
+      const createdEvent = events.find(e => e.eventType === 'CREATED');
+      expect(createdEvent).toBeDefined();
     });
 
     it('should create guest invitation with purpose', async () => {
@@ -983,6 +987,8 @@ describe('PgInvitationRepo', async () => {
       expect(result!.id.attributes.value).toBe(guestInvitationId);
       expect(result!.token).toBe(token);
       expect(result!.email).toBe('getbytoken@example.com');
+      // New field from joined tenant
+      expect(result!.agency).toBe('Test Tenant');
     });
 
     it('should return null for non-existent token', async () => {
@@ -1014,54 +1020,67 @@ describe('PgInvitationRepo', async () => {
       expect(result).toBeNull();
     });
 
-    it('should include role and group associations', async () => {
-      const { roleId1 } = await createTestRoles();
-      const { groupId1 } = await createTestGroups();
-
-      const guestInvitationId = new UUID().attributes.value;
-      const token = 'test-guest-token-with-associations';
-
-      // Create guest invitation
+    it('should throw for accepted, revoked, and expired links', async () => {
+      // accepted
+      const tokenAccepted = 'guest-token-accepted';
       await db
         .insertInto('identity.guest_invitations')
         .values({
-          id: guestInvitationId,
           tenantId: tenantId.attributes.value,
-          email: 'associations@example.com',
-          token,
-          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          email: 'acc@example.com',
+          token: tokenAccepted,
+          linkExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
           accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          purpose: 'Test purpose',
+          purpose: 'Accepted',
+          acceptedAt: new Date(),
+          acceptedUserId: systemUserId.attributes.value,
           createdBy: systemUserId.attributes.value,
           updatedBy: systemUserId.attributes.value,
         })
         .execute();
+      await expect(invitationRepo.getGuestInvitationByToken(tokenAccepted)).rejects.toBeInstanceOf(
+        UnprocessableEntityError,
+      );
 
-      // Add role association
+      // revoked
+      const tokenRevoked = 'guest-token-revoked';
       await db
-        .insertInto('identity.guest_invitation_roles')
+        .insertInto('identity.guest_invitations')
         .values({
-          guestInvitationId: guestInvitationId,
-          roleId: roleId1,
+          tenantId: tenantId.attributes.value,
+          email: 'rev@example.com',
+          token: tokenRevoked,
+          linkExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Revoked',
+          revokedAt: new Date(),
+          revokedBy: systemUserId.attributes.value,
           createdBy: systemUserId.attributes.value,
           updatedBy: systemUserId.attributes.value,
         })
         .execute();
+      await expect(invitationRepo.getGuestInvitationByToken(tokenRevoked)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
 
-      // Add group association
+      // expired
+      const tokenExpired = 'guest-token-expired';
       await db
-        .insertInto('identity.guest_invitation_groups')
+        .insertInto('identity.guest_invitations')
         .values({
-          guestInvitationId: guestInvitationId,
-          groupId: groupId1,
+          tenantId: tenantId.attributes.value,
+          email: 'exp@example.com',
+          token: tokenExpired,
+          linkExpiresAt: new Date(Date.now() - 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Expired',
           createdBy: systemUserId.attributes.value,
           updatedBy: systemUserId.attributes.value,
         })
         .execute();
-
-      const result = await invitationRepo.getGuestInvitationByToken(token);
-
-      expect(result).not.toBeNull();
+      await expect(invitationRepo.getGuestInvitationByToken(tokenExpired)).rejects.toBeInstanceOf(
+        UnprocessableEntityError,
+      );
     });
   });
 
@@ -1130,7 +1149,7 @@ describe('PgInvitationRepo', async () => {
       expect(result).toBeNull();
     });
 
-    it('returns null for expired invitation', async () => {
+    it('returns enriched data for expired invitation (no validation here)', async () => {
       const token = 'verify-expired-token';
       await db
         .insertInto('identity.guest_invitations')
@@ -1151,10 +1170,11 @@ describe('PgInvitationRepo', async () => {
         .execute();
 
       const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
-      expect(result).toBeNull();
+      expect(result).not.toBeNull();
+      expect(result!.token).toBe(token);
     });
 
-    it('returns null for revoked invitation', async () => {
+    it('returns enriched data for revoked invitation (no validation here)', async () => {
       const token = 'verify-revoked-token';
       await db
         .insertInto('identity.guest_invitations')
@@ -1175,10 +1195,11 @@ describe('PgInvitationRepo', async () => {
         .execute();
 
       const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
-      expect(result).toBeNull();
+      expect(result).not.toBeNull();
+      expect(result!.token).toBe(token);
     });
 
-    it('returns null for already accepted invitation', async () => {
+    it('returns enriched data for already accepted invitation (no validation here)', async () => {
       const token = 'verify-accepted-token';
       await db
         .insertInto('identity.guest_invitations')
@@ -1199,7 +1220,8 @@ describe('PgInvitationRepo', async () => {
         .execute();
 
       const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
-      expect(result).toBeNull();
+      expect(result).not.toBeNull();
+      expect(result!.token).toBe(token);
     });
 
     it('returns null for deleted invitation', async () => {
@@ -1606,10 +1628,12 @@ describe('PgInvitationRepo', async () => {
       const acceptedAt = new Date();
 
       // Act
+      const emailVerificationToken = 'verify-email-123';
       const updated = await invitationRepo.markGuestInvitationAsAccepted(
         new UUID(created.id),
         userId,
         acceptedAt,
+        emailVerificationToken,
       );
 
       // Assert: fields updated
@@ -1632,113 +1656,14 @@ describe('PgInvitationRepo', async () => {
       expect(acceptedEvent!.metadata).toEqual(
         expect.objectContaining({ userId: userId.attributes.value }),
       );
-    });
 
-    it('should not accept an already accepted invitation', async () => {
-      const id = new UUID().attributes.value;
-
-      // Insert an already accepted invitation
-      await db
-        .insertInto('identity.guest_invitations')
-        .values({
-          id,
-          tenantId: tenantId.attributes.value,
-          email: 'alreadyaccepted@example.com',
-          token: 'already-accepted-token',
-          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          purpose: 'Test',
-          acceptedAt: new Date(),
-          acceptedUserId: systemUserId.attributes.value,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .execute();
-
-      await expect(
-        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
-      ).rejects.toThrow();
-    });
-
-    it('should not accept a revoked invitation', async () => {
-      const id = new UUID().attributes.value;
-
-      // Insert a revoked invitation
-      await db
-        .insertInto('identity.guest_invitations')
-        .values({
-          id,
-          tenantId: tenantId.attributes.value,
-          email: 'revoked@example.com',
-          token: 'revoked-token',
-          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          purpose: 'Test',
-          acceptedAt: null,
-          revokedAt: new Date(),
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .execute();
-
-      await expect(
-        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
-      ).rejects.toThrow();
-    });
-
-    it('should not accept an expired invitation', async () => {
-      const id = new UUID().attributes.value;
-
-      // Insert an expired invitation (linkExpiresAt in the past)
-      await db
-        .insertInto('identity.guest_invitations')
-        .values({
-          id,
-          tenantId: tenantId.attributes.value,
-          email: 'expired@example.com',
-          token: 'expired-token',
-          linkExpiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
-          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          purpose: 'Test',
-          acceptedAt: null,
-          revokedAt: null,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .execute();
-
-      await expect(
-        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
-      ).rejects.toThrow();
-    });
-
-    it('should not accept a deleted invitation', async () => {
-      const id = new UUID().attributes.value;
-
-      // Insert a deleted invitation
-      await db
-        .insertInto('identity.guest_invitations')
-        .values({
-          id,
-          tenantId: tenantId.attributes.value,
-          email: 'deleted@example.com',
-          token: 'deleted-token',
-          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          purpose: 'Test',
-          acceptedAt: null,
-          acceptedUserId: null,
-          revokedAt: null,
-          revokedBy: null,
-          isDeleted: true,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .execute();
-
-      await expect(
-        invitationRepo.markGuestInvitationAsAccepted(new UUID(id), systemUserId, new Date()),
-      ).rejects.toThrow();
+      // Verify emailVerificationToken persisted
+      const row = await db
+        .selectFrom('identity.guest_invitations')
+        .where('id', '=', created.id)
+        .select(['emailVerificationToken'])
+        .executeTakeFirstOrThrow();
+      expect(row.emailVerificationToken).toBe(emailVerificationToken);
     });
   });
 
@@ -1870,6 +1795,11 @@ describe('PgInvitationRepo', async () => {
       expect(result.total).toBe(4);
       expect(result.guestInvitations[0].roles).toEqual([]);
       expect(result.guestInvitations[0].groups).toEqual([]);
+      // Validate analytics reflect state counts
+      expect(result.analytics.totalInvitations).toBeGreaterThanOrEqual(4);
+      expect(result.analytics.pending).toBe(1);
+      expect(result.analytics.accepted).toBe(1);
+      expect(result.analytics.expired).toBe(1);
     });
 
     it('should handle pagination correctly', async () => {
@@ -2678,7 +2608,7 @@ describe('PgInvitationRepo', async () => {
 
       await expect(
         invitationRepo.deleteInvitations([new UUID(inv.id), new UUID(unknownId)], tenantId),
-      ).rejects.toThrow('One or more invitations not found');
+      ).rejects.toThrow('One or more invitations not found or do not belong to the tenant');
 
       // Ensure the existing invitation and its associations still remain
       const remainingInv = await db

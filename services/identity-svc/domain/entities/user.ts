@@ -17,7 +17,6 @@ export interface UserAttributes {
   phoneNumber?: string | undefined;
   isActive: boolean;
   emailVerified: boolean;
-  emailVerificationToken: string | null;
 }
 
 export class User extends Entity<UserAttributes> {
@@ -100,7 +99,6 @@ export class User extends Entity<UserAttributes> {
       phoneNumber?: string;
       isActive?: boolean;
       emailVerified?: boolean;
-      emailVerificationToken?: string;
     },
     initialRoles: Role[] = [],
     createdBy: UUID,
@@ -132,7 +130,6 @@ export class User extends Entity<UserAttributes> {
         ...(attributes.phoneNumber != null && { phoneNumber: attributes.phoneNumber.trim() }),
         isActive: attributes.isActive ?? true,
         emailVerified: attributes.emailVerified ?? true,
-        emailVerificationToken: attributes.emailVerificationToken ?? null,
       },
       {
         createdBy,

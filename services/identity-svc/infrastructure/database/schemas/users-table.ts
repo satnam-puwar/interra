@@ -16,5 +16,4 @@ export interface UsersTable extends EntityTable {
   twoFactorEnabled: Generated<boolean>;
   twoFactorMethod: Generated<UserTwoFactorMethod>;
   isEmailVerified: Generated<boolean>;
-  emailVerificationToken: string | null;
 }

@@ -6,14 +6,14 @@ import type { Principal } from '@intterra/authz';
 
 export interface CreateInvitationData {
   tenantId: UUID;
-  purpose?: string | undefined;
+  purpose: string;
   token: string;
   targetAudience: InvitationTargetAudience;
   expiresAt: Date;
   createdBy: UUID;
   updatedBy: UUID;
-  roleIds?: UUID[] | undefined;
-  groupIds?: UUID[] | undefined;
+  roleIds: UUID[];
+  groupIds: UUID[];
 }
 
 export interface InvitationData {
@@ -41,11 +41,11 @@ export interface CreateGuestInvitationData {
   token: string;
   linkExpiresAt: Date;
   accountExpiresAt: Date;
-  purpose?: string | undefined;
+  purpose: string;
   createdBy: UUID;
   updatedBy: UUID;
-  roleIds?: UUID[] | undefined;
-  groupIds?: UUID[] | undefined;
+  roleIds: UUID[];
+  groupIds: UUID[];
 }
 
 export interface GuestInvitationData {
@@ -190,6 +190,7 @@ export interface IInvitationRepository {
     id: UUID,
     userId: UUID,
     acceptedAt: Date,
+    emailVerificationToken: string,
   ): Promise<GuestInvitationData>;
   verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null>;
 }

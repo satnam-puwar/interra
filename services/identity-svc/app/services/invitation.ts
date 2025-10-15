@@ -18,7 +18,10 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   BadValueError,
   ConfigurationError,
+  ForbiddenError,
+  NotFoundError,
   UniqueConstraintViolationError,
+  UnprocessableEntityError,
 } from '@intterra/errors';
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
@@ -53,27 +56,27 @@ export class InvitationService implements IInvitationService {
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     const tenantId = new UUID(payload.tenantId);
+    if (payload.roleIds.length === 0) {
+      throw new BadValueError('At least one role must be assigned to the invitation');
+    }
+    if (payload.groupIds.length === 0) {
+      throw new BadValueError('At least one group must be assigned to the invitation');
+    }
     // validate expiresAt. It should be a future date.
     const expiresAt = new Date(payload.expiresAt);
     if (isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
       throw new BadValueError('Expiring date must be a valid future date');
     }
 
-    // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roles = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
-      );
-      validateIds(payload.roleIds, roles, 'Roles');
-    }
+    const roles = await Promise.all(
+      payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+    );
+    validateIds(payload.roleIds, roles, 'Roles');
 
-    // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
-      const groups = await Promise.all(
-        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
-      );
-      validateIds(payload.groupIds, groups, 'Groups');
-    }
+    const groups = await Promise.all(
+      payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+    );
+    validateIds(payload.groupIds, groups, 'Groups');
 
     // Generate a unique token
     const token = randomBytes(32).toString('hex');
@@ -104,22 +107,24 @@ export class InvitationService implements IInvitationService {
     payload: CreateGuestInvitationPayload,
   ): Promise<GuestInvitationResponse> {
     const tenantId = new UUID(payload.tenantId);
-
-    // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roles = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
-      );
-      validateIds(payload.roleIds, roles, 'Roles');
+    if (payload.roleIds.length === 0) {
+      throw new BadValueError('At least one role must be assigned to guest invitations');
     }
+
+    if (payload.groupIds.length === 0) {
+      throw new BadValueError('At least one group must be assigned to guest invitations');
+    }
+
+    const roles = await Promise.all(
+      payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+    );
+    validateIds(payload.roleIds, roles, 'Roles');
 
     // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
-      const groups = await Promise.all(
-        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
-      );
-      validateIds(payload.groupIds, groups, 'Groups');
-    }
+    const groups = await Promise.all(
+      payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+    );
+    validateIds(payload.groupIds, groups, 'Groups');
 
     // Check for existing active invitations
     const duplicateEmails: string[] = [];
@@ -373,13 +378,29 @@ export class InvitationService implements IInvitationService {
   async acceptGuestInvitation(token: string, payload: CreateGuestUserDTO): Promise<void> {
     const enrichedInvitation = await this.invitationRepo.verifyGuestTokenAndGetDetails(token);
     if (enrichedInvitation === null) {
-      throw new BadValueError(
+      throw new NotFoundError(
         'The invitation link you clicked is not valid or has been corrupted.',
       );
     }
 
     if (enrichedInvitation.email !== payload.email) {
       throw new BadValueError('The email provided does not match the invitation email.');
+    }
+
+    if (enrichedInvitation.linkExpiresAt < new Date()) {
+      throw new UnprocessableEntityError(
+        'This invitation link has expired and is no longer valid.',
+      );
+    }
+
+    if (enrichedInvitation.acceptedAt !== null) {
+      throw new UnprocessableEntityError(
+        'This invitation link has already been used to create an account.',
+      );
+    }
+
+    if (enrichedInvitation.revokedAt !== null) {
+      throw new ForbiddenError('This invitation link has been revoked.');
     }
 
     const userByEmail = await this.userRepo.getByEmail(payload.email);
@@ -425,6 +446,7 @@ export class InvitationService implements IInvitationService {
     let isExternalUserCreated = false;
     let externalAuthUserId: string | undefined;
     let createdUser: User | undefined;
+    const emailVerificationToken = randomBytes(32).toString('hex');
     try {
       // Create external auth user
       const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
@@ -450,7 +472,6 @@ export class InvitationService implements IInvitationService {
           middleName: null,
           isActive: true,
           emailVerified: false,
-          emailVerificationToken: randomBytes(32).toString('hex'),
         },
         roles,
         new UUID(enrichedInvitation.createdBy),
@@ -468,13 +489,14 @@ export class InvitationService implements IInvitationService {
         new UUID(enrichedInvitation.id),
         createdUser.id,
         new Date(),
+        emailVerificationToken,
       );
 
       try {
         // Now we need to send an email verification mail to the user
         await this.invitationNotifier.sendGuestUserEmailVerification({
           email: createdUser.attributes.email,
-          link: `${process.env.AGENCY_URL}/verify-guest-email?token=${createdUser.attributes.emailVerificationToken}`,
+          link: `${process.env.AGENCY_URL}/verify-guest-email?token=${emailVerificationToken}`,
         });
       } catch (error) {
         console.error('Failed to send email verification:', error);

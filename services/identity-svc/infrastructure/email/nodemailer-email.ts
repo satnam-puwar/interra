@@ -41,7 +41,6 @@ export class NodemailerEmailService implements IEmailService {
     try {
       await this.transporter.sendMail(mailOptions);
     } catch (error) {
-      console.error('Email send error:', error instanceof Error ? error.message : 'Unknown error');
       throw new Error('Failed to send email.', { cause: error });
     }
   }
