@@ -89,7 +89,6 @@ jobs:
             "incident-service")
               IMAGES="${ACR_REGISTRY}/incident-service,${ACR_REGISTRY}/incident-service-migrations"
               ;;
-            "all")
             "public-users")
               IMAGES="${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations"
               ;;
