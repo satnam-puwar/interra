@@ -7,11 +7,11 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PermissionRepository } from './permission-repo';
 
 describe('PermissionRepository', () => {
-  let db: Kysely<any> | undefined;
+  let db: Kysely<any>;
   let repo: PermissionRepository;
 
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let testPgContainer: undefined | (typeof snapshot)['pgContainer'];
+  let testPgContainer: (typeof snapshot)['pgContainer'];
 
   const systemUserId = new UUID();
   const tenantId = new UUID();
@@ -23,22 +23,17 @@ describe('PermissionRepository', () => {
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     testPgContainer = snapshot.pgContainer;
-  }, 60000);
+  });
 
   afterAll(async () => {
-    if (testPgContainer) {
-      await testPgContainer.stop();
-    }
+    await testPgContainer.stop();
   });
 
   afterEach(async () => {
-    if (db) {
-      await db.destroy();
-    }
+    await db.destroy();
   });
 
   beforeEach(async () => {
-    if (!testPgContainer) throw new Error('pg container not initialized');
     await testPgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
