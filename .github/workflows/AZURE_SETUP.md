@@ -285,7 +285,7 @@ Example output:
 ```
 === GitHub Repository Variables ===
 Add these variables to your GitHub repository:
-Repository: https://github.com/intterra-io/horizon-web-apps/settings/variables/actions
+Repository: https://github.com/intterra-io/horizon-platform/settings/variables/actions
 
 AZURE_CLIENT_ID: 12345678-1234-1234-1234-123456789012
 AZURE_TENANT_ID: 87654321-4321-4321-4321-210987654321
