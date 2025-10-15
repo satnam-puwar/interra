@@ -18,6 +18,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
+    getFusionAuthTenantId: vi.fn(),
   };
 }
 
@@ -51,6 +52,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
     createAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
+    createAuthExternalTenant: vi.fn(),
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
@@ -95,6 +97,8 @@ describe('StaffService', () => {
 
     it('creates staff successfully without roles or groups', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      const faTenantUUID = new UUID();
+      userRepo.getFusionAuthTenantId.mockResolvedValue({ tenantId: faTenantUUID });
       externalAuthRepo.createAuthExternalStaff.mockResolvedValue({
         authId: new UUID().attributes.value,
         email: basePayload.email,
@@ -125,7 +129,15 @@ describe('StaffService', () => {
 
       expect(result).toBe(mockUser);
       expect(userRepo.getByEmail).toHaveBeenCalledWith(basePayload.email);
-      expect(externalAuthRepo.createAuthExternalStaff).toHaveBeenCalled();
+      expect(externalAuthRepo.createAuthExternalStaff).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: basePayload.email,
+          password: basePayload.password,
+          firstName: basePayload.firstName,
+          lastName: basePayload.lastName,
+          tenantId: faTenantUUID.attributes.value,
+        }),
+      );
       expect(userRepo.save).toHaveBeenCalled();
     });
 
@@ -140,6 +152,8 @@ describe('StaffService', () => {
 
     it('attaches roles when valid roleIds provided', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      const faTenantUUID = new UUID();
+      userRepo.getFusionAuthTenantId.mockResolvedValue({ tenantId: faTenantUUID });
 
       const roleId = new UUID().attributes.value;
       const mockRole = Role.create(
@@ -162,6 +176,9 @@ describe('StaffService', () => {
       await service.createStaff(payloadWithRole);
 
       expect(roleRepo.getById).toHaveBeenCalledWith(expect.any(UUID));
+      expect(externalAuthRepo.createAuthExternalStaff).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: faTenantUUID.attributes.value }),
+      );
       expect(userRepo.save).toHaveBeenCalled();
     });
 
@@ -177,6 +194,8 @@ describe('StaffService', () => {
 
     it('attaches groups when valid groupIds provided', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      const faTenantUUID = new UUID();
+      userRepo.getFusionAuthTenantId.mockResolvedValue({ tenantId: faTenantUUID });
 
       const groupId = new UUID().attributes.value;
       const mockGroup = Group.create(
@@ -199,6 +218,9 @@ describe('StaffService', () => {
       await service.createStaff(payloadWithGroup);
 
       expect(groupRepo.getById).toHaveBeenCalledWith(expect.any(UUID));
+      expect(externalAuthRepo.createAuthExternalStaff).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: faTenantUUID.attributes.value }),
+      );
       expect(userRepo.save).toHaveBeenCalled();
     });
 
@@ -214,6 +236,7 @@ describe('StaffService', () => {
 
     it('handles external auth repo failure gracefully', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getFusionAuthTenantId.mockResolvedValue({ tenantId: new UUID() });
 
       externalAuthRepo.createAuthExternalStaff.mockRejectedValue(new Error('External auth failed'));
 

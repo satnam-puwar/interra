@@ -35,6 +35,7 @@ describe('ExternalAuthRepository', () => {
       clientSecret: 'test-client-secret',
       redirectUri: 'http://localhost:3000/callback',
       apiKey: 'test-api-key',
+      superKey: 'test-super-key',
       // new config values used by createAuthExternalStaff and sendForgotPasswordUrl
       magicLoginTemplateId: 'tmpl-123',
       passwordResetTemplateId: 'pr-tpl-123',
@@ -164,6 +165,7 @@ describe('ExternalAuthRepository', () => {
       password: 'pw',
       firstName: 'J',
       lastName: 'D',
+      tenantId: 'tenant-123',
     };
     const apiRes = { user: { id: 'u1' } };
 
@@ -175,6 +177,34 @@ describe('ExternalAuthRepository', () => {
 
       const res = await repository.createAuthExternalUser(payload);
       expect(res).toEqual({ authId: 'u1', email: 'test@example.com' });
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/user',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'test-super-key',
+            'Content-Type': 'application/json',
+            'X-FusionAuth-TenantId': 'tenant-123',
+          }),
+        }),
+      );
+
+      // Assert body shape
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.user).toEqual(
+        expect.objectContaining({
+          email: 'test@example.com',
+          firstName: 'J',
+          lastName: 'D',
+          password: 'pw',
+          passwordChangeRequired: true,
+        }),
+      );
+      expect(body.registration).toEqual(
+        expect.objectContaining({ applicationId: 'test-client-id', verified: true }),
+      );
     });
 
     it('should throw when fetch returns non-ok', async () => {
@@ -190,6 +220,38 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
       await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(
         'Failed to create external auth user',
+      );
+    });
+  });
+
+  describe('createAuthExternalTenant', () => {
+    it('creates a tenant and returns id and name', async () => {
+      const apiRes = { tenant: { id: 'tid-1', name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const res = await repository.createAuthExternalTenant('Acme');
+      expect(res).toEqual({ tenantId: 'tid-1', tenantName: 'Acme' });
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/tenant',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'test-super-key',
+            'Content-Type': 'application/json',
+          }),
+          body: JSON.stringify({ tenant: { name: 'Acme' } }),
+        }),
+      );
+    });
+
+    it('throws UnauthorizedError when API fails', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 500 } as any);
+      await expect(repository.createAuthExternalTenant('Bad Co')).rejects.toThrow(
+        UnauthorizedError,
+      );
+      await expect(repository.createAuthExternalTenant('Bad Co')).rejects.toThrow(
+        'Failed to create external auth tenant',
       );
     });
   });

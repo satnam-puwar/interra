@@ -45,6 +45,7 @@ describe('PgTenantRepo', async () => {
         address: null,
         isActive: true,
         isPublic: false,
+        fusionAuthId: new UUID().attributes.value,
         createdBy: systemUserId,
         updatedBy: systemUserId,
       })
@@ -99,6 +100,7 @@ describe('PgTenantRepo', async () => {
         contactEmail: 'test@example.com',
         contactNumber: '+1234567890',
         address: '123 Test St, Test City',
+        fusionAuthId: new UUID().attributes.value,
         ...overrides,
       },
       new UUID(systemUserId),
@@ -327,6 +329,7 @@ describe('PgTenantRepo', async () => {
       const tenantData1 = {
         name: 'SearchTest Tenant 1',
         contactEmail: 'search1@test.com',
+        fusionAuthId: new UUID().attributes.value,
         createdBy: systemUserId,
       };
       const tenant1Entity = Tenant.create(
@@ -339,6 +342,7 @@ describe('PgTenantRepo', async () => {
       const tenantData2 = {
         name: 'SearchTest Tenant 2',
         contactEmail: 'search2@test.com',
+        fusionAuthId: new UUID().attributes.value,
         createdBy: systemUserId,
       };
       const tenant2Entity = Tenant.create(
