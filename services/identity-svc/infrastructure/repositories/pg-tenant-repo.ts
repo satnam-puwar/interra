@@ -1,4 +1,4 @@
-import type { Kysely, SelectQueryBuilder } from 'kysely';
+import { sql, type Kysely, type SelectQueryBuilder } from 'kysely';
 import type {
   ITenantRepository,
   TenantListQueryData,
@@ -180,7 +180,7 @@ export class PgTenantRepo implements ITenantRepository {
         oc.columns(['tenantId', 'moduleId']).doUpdateSet({
           isActive: payload.status,
           updatedBy: payload.actorId.attributes.value,
-          updatedAt: new Date(),
+          updatedAt: sql`NOW()`,
         }),
       )
       .execute();
