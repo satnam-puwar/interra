@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -9,36 +9,23 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgTenantRepo } from './pg-tenant-repo';
 import { CamelCasePlugin } from 'kysely';
 
-describe('PgTenantRepo', () => {
-  let db: Kysely<IdentityDatabase> | undefined;
+describe('PgTenantRepo', async () => {
+  let db: Kysely<IdentityDatabase>;
   let tenantRepo: PgTenantRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let testPgContainer: undefined | (typeof snapshot)['pgContainer'];
+  const snapshot = await setupDatabaseSnapshot();
+  const { pgContainer } = snapshot;
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 
-  // Spin up the testcontainer snapshot once for this suite
-  beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
-    testPgContainer = snapshot.pgContainer;
-  }, 60000);
-
   afterAll(async () => {
-    if (testPgContainer) {
-      await testPgContainer.stop();
-    }
+    await pgContainer.stop();
   });
 
   afterEach(async () => {
-    if (db) {
-      await db.destroy();
-      db = undefined;
-    }
+    await db.destroy();
   });
 
   beforeEach(async () => {
-    // Restore to a clean DB state before each test
-    if (!testPgContainer) throw new Error('pg container not initialized');
-    await testPgContainer.restoreSnapshot();
+    await pgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
