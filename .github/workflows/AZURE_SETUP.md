@@ -236,7 +236,7 @@ chmod +x .github/workflows/scripts/setup-azure.sh
 | `--resource-group`  | Azure resource group name (required)     | -                      |
 | `--registry`        | Azure Container Registry name (required) | -                      |
 | `--cloud`           | Azure cloud type                         | `AzureUSGovernment`    |
-| `--repo`            | GitHub repository name                   | `horizon-horizon`      |
+| `--repo`            | GitHub repository name                   | `horizon-platform`     |
 | `--org`             | GitHub organization                      | `intterra-io`          |
 | `--sp-name`         | Service principal name                   | `gh-actions-REPO_NAME` |
 | `--branches`        | Comma-separated list of allowed branches | `main,dev`             |
@@ -285,7 +285,7 @@ Example output:
 ```
 === GitHub Repository Variables ===
 Add these variables to your GitHub repository:
-Repository: https://github.com/intterra-io/horizon-web-apps/settings/variables/actions
+Repository: https://github.com/intterra-io/horizon-platform/settings/variables/actions
 
 AZURE_CLIENT_ID: 12345678-1234-1234-1234-123456789012
 AZURE_TENANT_ID: 87654321-4321-4321-4321-210987654321

@@ -12,7 +12,7 @@
 #   -g, --resource-group RESOURCE_GROUP      Azure resource group name (required)
 #   -r, --registry REGISTRY_NAME             Azure Container Registry name (required)
 #   -c, --cloud CLOUD_TYPE                   Azure cloud type: AzureCloud, AzureUSGovernment (default: AzureUSGovernment)
-#   --repo REPO_NAME                         GitHub repository name (default: horizon-web-apps)
+#   --repo REPO_NAME                         GitHub repository name (default: horizon-platform)
 #   --org ORGANIZATION                       GitHub organization (default: intterra-io)
 #   --sp-name SERVICE_PRINCIPAL_NAME         Service principal name (default: gh-actions-REPO_NAME)
 #   --branches "branch1,branch2"             Comma-separated list of branches to allow (default: main,dev)
@@ -439,18 +439,15 @@ generate_github_config() {
     
     # Determine ACR domain and environment suffix based on cloud type
     local acr_domain
-    local env_suffix
     local cloud_display_name
     
     case "$AZURE_CLOUD_TYPE" in
         "AzureCloud")
             acr_domain="azurecr.io"
-            env_suffix=""
             cloud_display_name="Azure Commercial"
             ;;
         "AzureUSGovernment")
             acr_domain="azurecr.us"
-            env_suffix=""
             cloud_display_name="Azure Government"
             ;;
         *)
@@ -464,12 +461,12 @@ generate_github_config() {
     echo "Add these variables to your GitHub repository:"
     echo "Repository: https://github.com/${ORGANIZATION}/${REPO_NAME}/settings/variables/actions"
     echo
-    echo "AZURE_CLIENT_ID${env_suffix}: $CLIENT_ID"
-    echo "AZURE_TENANT_ID${env_suffix}: $TENANT_ID"
-    echo "AZURE_SUBSCRIPTION_ID${env_suffix}: $SUBSCRIPTION_ID"
-    echo "AZURE_CLOUD_TYPE${env_suffix}: $AZURE_CLOUD_TYPE"
-    echo "ACR${env_suffix}_SHORT_PATH: $REGISTRY_NAME"
-    echo "ACR${env_suffix}_FULL_PATH: ${REGISTRY_NAME}.${acr_domain}"
+    echo "AZURE_CLIENT_ID: $CLIENT_ID"
+    echo "AZURE_TENANT_ID: $TENANT_ID"
+    echo "AZURE_SUBSCRIPTION_ID: $SUBSCRIPTION_ID"
+    echo "AZURE_CLOUD_TYPE: $AZURE_CLOUD_TYPE"
+    echo "ACR_SHORT_PATH: $REGISTRY_NAME"
+    echo "ACR_FULL_PATH: ${REGISTRY_NAME}.${acr_domain}"
     echo
     
     print_success "=== Configuration Summary ==="
