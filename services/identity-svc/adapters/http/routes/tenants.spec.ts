@@ -184,6 +184,14 @@ function buildFastifyWithTenantService(
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
   });
+  // Provide a principal for routes using tenantResolutionMiddleware
+  fastify.decorateRequest('principal', {
+    getter: () => ({
+      authenticated: true,
+      userId: userPayload.userId,
+      tenantId: userPayload.tenantId,
+    }),
+  });
   fastify.register(tenantRoutes);
 
   return fastify;
@@ -404,6 +412,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/${tenant.id.attributes.value}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);
@@ -418,6 +427,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/${tenantId}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(404);
@@ -448,6 +458,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/${tenantId}/modules`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);
@@ -486,6 +497,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenant.id.attributes.value}/activate`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -507,6 +519,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenant.id.attributes.value}/deactivate`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -527,6 +540,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: { isPublic: true },
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -545,6 +559,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: { isPublic: false },
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -560,6 +575,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: {}, // Missing isPublic field
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(400);
@@ -572,6 +588,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: { isPublic: 'invalid' }, // Invalid type
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(400);
@@ -591,10 +608,17 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenantId}/activate/${moduleId}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(userPayload.userId)}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, true);
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(
+        { tenant_id: new UUID(tenantId), module_id: new UUID(moduleId), status: true },
+        expect.any(Object),
+      );
     });
   });
 
@@ -609,10 +633,17 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenantId}/deactivate/${moduleId}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(userPayload.userId)}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, false);
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(
+        { tenant_id: new UUID(tenantId), module_id: new UUID(moduleId), status: false },
+        expect.any(Object),
+      );
     });
   });
 
@@ -674,6 +705,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: '/',
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);
@@ -768,6 +800,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/?search=${searchQuery}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);

@@ -1,6 +1,7 @@
 import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
 import type { TenantDTO } from '@app/dtos/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal } from '@intterra/authz';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>;
 export type TenantStatus = 'active' | 'inactive';
@@ -76,6 +77,12 @@ export interface TenantListResponse {
   };
 }
 
+export interface TenantModuleStatusPayload {
+  tenant_id: UUID;
+  module_id: UUID;
+  status: boolean;
+}
+
 export type UpdateTenantPayload = Partial<TenantAttributes> & { updatedBy: string };
 
 export interface ITenantService {
@@ -84,7 +91,7 @@ export interface ITenantService {
   updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   setTenantStatus(id: string, status: boolean, actorId: string): Promise<void>;
   setTenantPublicStatus(id: string, isPublic: boolean, actorId: string): Promise<void>;
-  setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void>;
+  setTenantModuleStatus(payload: TenantModuleStatusPayload, principal: Principal): Promise<void>;
   getTenantModules(tenantId: string): Promise<
     Array<{
       id: UUID;

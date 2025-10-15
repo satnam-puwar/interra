@@ -3,11 +3,13 @@ import type {
   ITenantRepository,
   TenantListQueryData,
   TenantListResponseData,
+  TenantModuleStatusPayload,
   TenantSortFieldData,
 } from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Principal } from '@intterra/authz';
 
 type PrefixedTenantColumn = `identity.tenants.${Extract<
   keyof IdentityDatabase['identity.tenants'],
@@ -164,12 +166,36 @@ export class PgTenantRepo implements ITenantRepository {
     return modules.map(module => ({ ...module, id: new UUID(module.id) }));
   }
 
-  async setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void> {
+  // async setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void> {
+  //   await this._client
+  //     .updateTable('identity.tenant_modules')
+  //     .set({ isActive: status })
+  //     .where('tenantId', '=', tenantId.attributes.value)
+  //     .where('moduleId', '=', moduleId.attributes.value)
+  //     .execute();
+  // }
+
+  // Upsert tenant module status so it works when the entry does not exist
+  async setTenantModuleStatus(
+    payload: TenantModuleStatusPayload,
+    principal: Principal,
+  ): Promise<void> {
     await this._client
-      .updateTable('identity.tenant_modules')
-      .set({ isActive: status })
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('moduleId', '=', moduleId.attributes.value)
+      .insertInto('identity.tenant_modules')
+      .values({
+        tenantId: payload.tenant_id.attributes.value,
+        moduleId: payload.module_id.attributes.value,
+        isActive: payload.status,
+        createdBy: principal.userId.attributes.value,
+        updatedBy: principal.userId.attributes.value,
+      })
+      .onConflict(oc =>
+        oc.columns(['tenantId', 'moduleId']).doUpdateSet({
+          isActive: payload.status,
+          updatedBy: principal.userId.attributes.value,
+          updatedAt: new Date(),
+        }),
+      )
       .execute();
   }
 

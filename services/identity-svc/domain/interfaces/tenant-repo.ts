@@ -1,4 +1,5 @@
 import type { Tenant } from '@domain/entities/tenant';
+import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type TenantStatusData = 'active' | 'inactive';
@@ -55,7 +56,11 @@ export interface TenantListResponseData {
     limit: number;
   };
 }
-
+export interface TenantModuleStatusPayload {
+  tenant_id: UUID;
+  module_id: UUID;
+  status: boolean;
+}
 export interface ITenantRepository {
   save(tenant: Tenant): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
@@ -69,7 +74,7 @@ export interface ITenantRepository {
       isActive: boolean;
     }>
   >;
-  setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
+  setTenantModuleStatus(payload: TenantModuleStatusPayload, principal: Principal): Promise<void>;
   searchTenantsWithModules(query: TenantListQueryData): Promise<TenantListResponseData>;
   delete(id: UUID): Promise<void>;
 }

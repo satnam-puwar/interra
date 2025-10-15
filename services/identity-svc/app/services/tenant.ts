@@ -4,6 +4,7 @@ import type {
   ITenantService,
   TenantListQuery,
   TenantListResponse,
+  TenantModuleStatusPayload,
   TenantPayload,
   UpdateTenantPayload,
 } from '@domain/interfaces/tenant-service';
@@ -22,6 +23,7 @@ import {
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
+import type { Principal } from '@intterra/authz';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -243,10 +245,11 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void> {
-    const tenantUuid = new UUID(tenantId);
-    const moduleUuid = new UUID(moduleId);
-    await this.tenantRepository.setTenantModuleStatus(tenantUuid, moduleUuid, status);
+  async setTenantModuleStatus(
+    payload: TenantModuleStatusPayload,
+    principal: Principal,
+  ): Promise<void> {
+    await this.tenantRepository.setTenantModuleStatus(payload, principal);
   }
 
   async searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse> {

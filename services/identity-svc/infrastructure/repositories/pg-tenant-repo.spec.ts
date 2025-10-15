@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -9,23 +9,36 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgTenantRepo } from './pg-tenant-repo';
 import { CamelCasePlugin } from 'kysely';
 
-describe('PgTenantRepo', async () => {
-  let db: Kysely<IdentityDatabase>;
+describe('PgTenantRepo', () => {
+  let db: Kysely<IdentityDatabase> | undefined;
   let tenantRepo: PgTenantRepo;
-  const snapshot = await setupDatabaseSnapshot();
-  const { pgContainer } = snapshot;
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let testPgContainer: undefined | (typeof snapshot)['pgContainer'];
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 
+  // Spin up the testcontainer snapshot once for this suite
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+    testPgContainer = snapshot.pgContainer;
+  }, 60000);
+
   afterAll(async () => {
-    await pgContainer.stop();
+    if (testPgContainer) {
+      await testPgContainer.stop();
+    }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    if (db) {
+      await db.destroy();
+      db = undefined;
+    }
   });
 
   beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
+    // Restore to a clean DB state before each test
+    if (!testPgContainer) throw new Error('pg container not initialized');
+    await testPgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
         pool: new Pool(snapshot.connectionConfig),
@@ -293,6 +306,7 @@ describe('PgTenantRepo', async () => {
       const tenant = createMockTenant();
       const savedTenant = await tenantRepo.save(tenant);
       const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995'); // Use existing module ID
+      const principal: any = { userId: new UUID(systemUserId) };
 
       // First enable the module
       await tenantRepo.enableModuleForTenant({
@@ -302,14 +316,20 @@ describe('PgTenantRepo', async () => {
       });
 
       // Deactivate the module
-      await tenantRepo.setTenantModuleStatus(savedTenant.id, moduleId, false);
+      await tenantRepo.setTenantModuleStatus(
+        { tenant_id: savedTenant.id, module_id: moduleId, status: false },
+        principal,
+      );
 
       // Verify module is deactivated
       let modules = await tenantRepo.getTenantModules(savedTenant.id);
       expect(modules[0].isActive).toBe(false);
 
       // Activate the module
-      await tenantRepo.setTenantModuleStatus(savedTenant.id, moduleId, true);
+      await tenantRepo.setTenantModuleStatus(
+        { tenant_id: savedTenant.id, module_id: moduleId, status: true },
+        principal,
+      );
 
       // Verify module is activated
       modules = await tenantRepo.getTenantModules(savedTenant.id);

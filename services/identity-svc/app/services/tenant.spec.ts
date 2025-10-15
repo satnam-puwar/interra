@@ -395,16 +395,19 @@ describe('TenantService', () => {
         { id: moduleId, name: 'Module 1', description: null, isCoreModule: false, isActive: true },
       ];
 
-      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined);
+      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined as any);
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
+      const principal: any = { userId: new UUID() };
       await service.setTenantModuleStatus(
-        tenant.id.attributes.value,
-        moduleId.attributes.value,
-        true,
+        { tenant_id: tenant.id, module_id: moduleId, status: true },
+        principal,
       );
 
-      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(tenant.id, moduleId, true);
+      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(
+        { tenant_id: tenant.id, module_id: moduleId, status: true },
+        principal,
+      );
     });
   });
 
@@ -416,16 +419,19 @@ describe('TenantService', () => {
         { id: moduleId, name: 'Module 1', description: null, isCoreModule: false, isActive: false },
       ];
 
-      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined);
+      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined as any);
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
+      const principal: any = { userId: new UUID() };
       await service.setTenantModuleStatus(
-        tenant.id.attributes.value,
-        moduleId.attributes.value,
-        false,
+        { tenant_id: tenant.id, module_id: moduleId, status: false },
+        principal,
       );
 
-      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(tenant.id, moduleId, false);
+      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(
+        { tenant_id: tenant.id, module_id: moduleId, status: false },
+        principal,
+      );
     });
   });
 
@@ -1272,7 +1278,13 @@ describe('TenantService', () => {
 
       tenantRepo.setTenantModuleStatus.mockRejectedValue(error);
 
-      await expect(service.setTenantModuleStatus(tenantId, moduleId, true)).rejects.toThrow(error);
+      const principal: any = { userId: new UUID() };
+      await expect(
+        service.setTenantModuleStatus(
+          { tenant_id: new UUID(tenantId), module_id: new UUID(moduleId), status: true },
+          principal,
+        ),
+      ).rejects.toThrow(error);
     });
 
     it('handles repository errors in searchTenantsWithModules', async () => {

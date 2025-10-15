@@ -2,9 +2,15 @@ import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
 import { transformTenantToDTO } from '@app/dtos/tenant';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
 import { NotFoundError } from '@intterra/errors';
-import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import {
+  createEntitySchema,
+  errorResponseSchemas,
+  getAuthenticatedUser,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import type { QueryOptions } from '@intterra/http/filters/filter';
 import { QueryBuilder } from '@intterra/http/filters/filter';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
@@ -247,6 +253,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/:id/activate/:moduleId',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Tenant'],
         params: Type.Object({
@@ -260,7 +267,15 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, true);
+      const { principal } = request;
+      await tenantService.setTenantModuleStatus(
+        {
+          tenant_id: new UUID(request.params.id),
+          module_id: new UUID(request.params.moduleId),
+          status: true,
+        },
+        principal,
+      );
       return reply.code(204).send();
     },
   );
@@ -271,6 +286,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/:id/deactivate/:moduleId',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Tenant'],
         params: Type.Object({
@@ -284,7 +300,16 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, false);
+      const { principal } = request;
+      await tenantService.setTenantModuleStatus(
+        {
+          tenant_id: new UUID(request.params.id),
+          module_id: new UUID(request.params.moduleId),
+          status: false,
+        },
+        principal,
+      );
+      // await tenantService.setTenantModuleStatus(request.params.id, request.params.moduleId, false);
       return reply.code(204).send();
     },
   );
