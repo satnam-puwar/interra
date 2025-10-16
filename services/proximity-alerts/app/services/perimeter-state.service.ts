@@ -4,7 +4,7 @@ import type {
   Incident,
 } from '../../domain/interfaces/index.js';
 import type { RedisService } from './redis.service.js';
-import type { PerimeterTransition, PerimeterNotificationType } from '../../types/events.js';
+import type { PerimeterTransition, PerimeterNotificationType } from '../../domain/types/events.js';
 
 export class PerimeterStateService {
   private readonly reminderIntervalMs: number;

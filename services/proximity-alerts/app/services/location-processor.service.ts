@@ -1,6 +1,6 @@
 import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
 import type { ProximityAlertsDIContainer } from '../../di.js';
-import type { LocationEvent, LoiUpdateEvent } from '../../types/events.js';
+import type { LocationEvent, LoiUpdateEvent } from '../../domain/types/events.js';
 import { validateLocationEvent, validateLoiUpdateEvent } from '../../domain/events/validators.js';
 import { encodeGeohash } from '../utils/geohash.js';
 

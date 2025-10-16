@@ -1,4 +1,4 @@
-import type { IncidentEvent, LocationEvent, LoiUpdateEvent } from '../../types/events.js';
+import type { IncidentEvent, LocationEvent, LoiUpdateEvent } from '../types/events.js';
 
 export interface ValidationResult<T> {
   isValid: boolean;
@@ -76,7 +76,10 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
   }
 
   // Optional eventType validation
-  if (event.eventType !== undefined && !['create', 'update', 'reindex'].includes(event.eventType)) {
+  if (
+    event.eventType !== undefined &&
+    (typeof event.eventType !== 'string' || !['create', 'update', 'reindex'].includes(event.eventType))
+  ) {
     errors.push('eventType must be one of: create, update, reindex');
   }
 
@@ -86,7 +89,7 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
   }
 
   return errors.length === 0
-    ? { isValid: true, data: event as IncidentEvent, errors: [] }
+    ? { isValid: true, data: event as unknown as IncidentEvent, errors: [] }
     : { isValid: false, errors };
 }
 
@@ -132,7 +135,7 @@ export function validateLocationEvent(data: unknown): ValidationResult<LocationE
   }
 
   return errors.length === 0
-    ? { isValid: true, data: event as LocationEvent, errors: [] }
+    ? { isValid: true, data: event as unknown as LocationEvent, errors: [] }
     : { isValid: false, errors };
 }
 
@@ -192,6 +195,6 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
   }
 
   return errors.length === 0
-    ? { isValid: true, data: event as LoiUpdateEvent, errors: [] }
+    ? { isValid: true, data: event as unknown as LoiUpdateEvent, errors: [] }
     : { isValid: false, errors };
 }

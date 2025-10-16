@@ -294,7 +294,7 @@ Found 1 job(s):
    Type: ENTRY
 ```
 
-📚 **See detailed documentation**: `services/proximity-alerts/azure-functions/af2-location-processor/README-COSMOS-TESTING.md`
+📚 **See detailed documentation**: `services/proximity-alerts/docs/notification-jobs-cosmos-testing.md`
 
 📒 For a complete explanation of all options, internal steps, and troubleshooting tips for this script, see:
 

@@ -1,5 +1,5 @@
 import { CosmosClient } from '@azure/cosmos';
-import type { NotificationJob, NotificationHistory } from '../../types/jobs.js';
+import type { NotificationJob, NotificationHistory } from '../../domain/types/jobs.js';
 
 export class CosmosService {
   private readonly _database: ReturnType<CosmosClient['database']>;

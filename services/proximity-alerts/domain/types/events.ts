@@ -1,4 +1,4 @@
-import type { UUID } from './uuid.ts';
+import type { UUID } from './uuid.js';
 
 export interface IncidentEvent {
   incidentId?: UUID;

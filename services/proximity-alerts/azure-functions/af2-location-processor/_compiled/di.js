@@ -70948,7 +70948,7 @@ var NotificationQueueService = class {
   }
 };
 
-// services/proximity-alerts/adapters/database/index.ts
+// services/proximity-alerts/infrastructure/database/index.ts
 var PgIncidentRepository = class _PgIncidentRepository {
   _client;
   constructor(client) {

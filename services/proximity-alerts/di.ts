@@ -20,7 +20,7 @@ import {
   PgLocationOfInterestRepository,
   PgReverseGeofenceIndexRepository,
   PgUserPerimeterStateRepository,
-} from './adapters/database/index.js';
+} from './infrastructure/database/index.js';
 
 export interface ProximityAlertsDIContainer {
   // Database
@@ -258,3 +258,4 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     notificationQueueService,
   };
 }
+// Root DI is the source of truth; no re-exports needed.
