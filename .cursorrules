@@ -46,7 +46,7 @@ lib/
 **app/** - Application Layer
 
 - Use cases and application services
-- DTOs (Data Transfer Objects)
+- Service-level DTOs (Data Transfer Objects) for use cases (adapter-specific request/response schemas stay with the adapters)
 - Orchestrates domain services
 - Defines transaction boundaries
 - Can depend on domain interfaces
@@ -56,6 +56,7 @@ lib/
 - HTTP controllers and route handlers
 - Request/response transformation
 - Input validation (TypeBox schemas)
+- Own transport-specific schemas/DTOs for inbound adapters
 - NO business logic here
 - Thin layer that delegates to app/domain
 
@@ -71,18 +72,18 @@ lib/
 
 When creating or searching for files:
 
-| What You Need         | Where to Look                                            |
-| --------------------- | -------------------------------------------------------- |
-| HTTP endpoints        | `services/{service}/adapters/http/`                      |
-| Business rules        | `services/{service}/domain/`                             |
-| Use cases             | `services/{service}/app/`                                |
-| Request/Response DTOs | `services/{service}/app/dtos/`                           |
-| Database repositories | `services/{service}/infrastructure/repositories/`        |
-| SQL migrations        | `services/{service}/infrastructure/database/migrations/` |
-| Shared entities       | `lib/shared-domain/entities/`                            |
-| Value objects         | `lib/shared-domain/value-objects/`                       |
-| Custom errors         | `lib/errors/`                                            |
-| HTTP middleware       | `lib/http/middleware/`                                   |
+| What You Need                        | Where to Look                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| HTTP endpoints                       | `services/{service}/adapters/http/`                                              |
+| Business rules                       | `services/{service}/domain/`                                                     |
+| Use cases                            | `services/{service}/app/`                                                        |
+| Application DTOs (service use cases) | `services/{service}/app/dtos/` (keep adapter-specific schemas with the adapters) |
+| Database repositories                | `services/{service}/infrastructure/repositories/`                                |
+| SQL migrations                       | `services/{service}/infrastructure/database/migrations/`                         |
+| Shared entities                      | `lib/shared-domain/entities/`                                                    |
+| Value objects                        | `lib/shared-domain/value-objects/`                                               |
+| Custom errors                        | `lib/errors/`                                                                    |
+| HTTP middleware                      | `lib/http/middleware/`                                                           |
 
 ## Commands Reference
 
