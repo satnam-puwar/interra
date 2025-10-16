@@ -463,7 +463,7 @@ export class InvitationService implements IInvitationService {
       createdUser = User.create(
         {
           authId: new UUID(externalAuthUserId),
-          tenantId: enrichedInvitation?.tenantId,
+          tenantId: enrichedInvitation.tenantId,
           firstName: payload.firstName,
           lastName: payload.lastName,
           email: payload.email,
