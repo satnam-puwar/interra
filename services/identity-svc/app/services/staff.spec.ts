@@ -299,6 +299,7 @@ describe('StaffService', () => {
           lastName: 'l',
           email: 'e@e.com',
           username: 'u',
+          emailVerified: true,
           isActive: true,
         },
         {
@@ -365,6 +366,7 @@ describe('StaffService', () => {
           lastName: 'l',
           email: 'e@e.com',
           username: 'u',
+          emailVerified: true,
           isActive: true,
         },
         {
@@ -415,6 +417,7 @@ describe('StaffService', () => {
           lastName: 'l',
           email: 'e@e.com',
           username: 'u',
+          emailVerified: true,
           isActive: true,
         },
         {
@@ -449,6 +452,7 @@ describe('StaffService', () => {
           lastName: 'l',
           email: 'e@e.com',
           username: 'u',
+          emailVerified: true,
           isActive: true,
         },
         {
@@ -485,6 +489,7 @@ describe('StaffService', () => {
           lastName: 'l',
           email: 'e@e.com',
           username: 'u',
+          emailVerified: true,
           isActive: true,
         },
         {
