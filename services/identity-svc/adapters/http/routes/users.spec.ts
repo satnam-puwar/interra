@@ -45,7 +45,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       username: 'johndoe',
       phoneNumber: '+1234567890',
       isActive: true,
-
+      emailVerified: true,
       ...overrides,
     },
     {
@@ -154,6 +154,7 @@ function buildFastifyWithUserService(
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendForgotPasswordUrl: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -278,6 +279,8 @@ describe('user routes', () => {
       extendInvitationExpiration: vi.fn(),
       revokeInvitations: vi.fn(),
       deleteInvitations: vi.fn(),
+      getGuestInvitationByToken: vi.fn(),
+      acceptGuestInvitation: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -285,6 +288,121 @@ describe('user routes', () => {
     fastify = buildFastifyWithUserService(userService, invitationService, context.userPayload);
 
     await fastify.ready();
+  });
+
+  describe('GET /invitations/guests/:token', () => {
+    it('should return guest invitation details when found', async () => {
+      const token = 'guest-token-123';
+      const mockDetails = {
+        token,
+        email: 'guest@example.com',
+        agency: 'Acme Fire',
+      };
+
+      invitationService.getGuestInvitationByToken.mockResolvedValueOnce(mockDetails);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/guests/${token}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual(mockDetails);
+      expect(invitationService.getGuestInvitationByToken).toHaveBeenCalledWith(token);
+    });
+
+    it('should return 404 when guest invitation token is not found', async () => {
+      const token = 'missing-token-xyz';
+      invitationService.getGuestInvitationByToken.mockResolvedValueOnce(null);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/invitations/guests/${token}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty(
+        'message',
+        'The invitation link you clicked is not valid or has been corrupted.',
+      );
+    });
+  });
+
+  describe('POST /invitations/guests/:token/signup', () => {
+    const validPayload = {
+      firstName: 'Jane',
+      lastName: 'Doe',
+      password: 'password123',
+      confirmPassword: 'password123',
+      email: 'guest@example.com',
+      username: 'guestuser',
+      phoneNumber: '+1234567890',
+      title: 'Guest',
+    };
+
+    it('should create a guest user when token and payload are valid', async () => {
+      const token = 'guest-token-accept-1';
+      invitationService.acceptGuestInvitation.mockResolvedValueOnce();
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: validPayload,
+      });
+
+      expect(res.statusCode).toBe(201);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Guest user account created successfully' });
+      expect(invitationService.acceptGuestInvitation).toHaveBeenCalledWith(token, validPayload);
+    });
+
+    it('should return 400 when validation fails (e.g., short password)', async () => {
+      const token = 'guest-token-accept-2';
+      const invalid = { ...validPayload, password: 'short', confirmPassword: 'short' };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: invalid,
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('should return 400 when passwords do not match', async () => {
+      const token = 'guest-token-accept-3';
+      const mismatch = { ...validPayload, confirmPassword: 'differentPass' };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: mismatch,
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message', 'Password mismatch');
+    });
+
+    it('should return 404 when token is invalid or not found', async () => {
+      const token = 'guest-token-accept-missing';
+      invitationService.acceptGuestInvitation.mockRejectedValueOnce(
+        new NotFoundError('Guest invitation not found'),
+      );
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/invitations/guests/${token}/signup`,
+        payload: validPayload,
+      });
+
+      expect(res.statusCode).toBe(404);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message', 'Guest invitation not found');
+    });
   });
 
   describe('POST /', () => {
@@ -487,7 +605,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -526,7 +644,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 2, limit: 10 },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -555,7 +673,7 @@ describe('user routes', () => {
         tenantId,
         pagination: { page: 1, limit: 20 },
         sort: { field: 'lastName', direction: 'desc' },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -579,7 +697,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, status: ['active', 'disabled'] },
+        filters: { tenantId: tenantId.attributes.value, status: ['active', 'disabled'] },
       });
     });
 
@@ -605,7 +723,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, roleIds: [roleId1, roleId2] },
+        filters: { tenantId: tenantId.attributes.value, roleIds: [roleId1, roleId2] },
       });
     });
 
@@ -631,7 +749,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, groupIds: [groupId1, groupId2] },
+        filters: { tenantId: tenantId.attributes.value, groupIds: [groupId1, groupId2] },
       });
     });
 
@@ -659,7 +777,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, search: 'john' },
+        filters: { tenantId: tenantId.attributes.value, search: 'john' },
       });
     });
 
@@ -691,7 +809,7 @@ describe('user routes', () => {
         pagination: { page: 2, limit: 5 },
         sort: { field: 'username', direction: 'asc' },
         filters: {
-          tenantId,
+          tenantId: tenantId.attributes.value,
           status: ['active'],
           roleIds: [roleId],
           groupIds: [groupId],
@@ -1048,7 +1166,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, notInGroup },
+        filters: { tenantId: tenantId.attributes.value, notInGroup },
       });
     });
   });
@@ -1105,7 +1223,7 @@ describe('user routes', () => {
     });
   });
 
-  describe('PUT /:id/profile', () => {
+  describe('PUT /:id', () => {
     it('updates user profile successfully', async ({
       userPayload,
     }: {

@@ -83,6 +83,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
 }
 
@@ -115,6 +116,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
+          emailVerified: true,
         },
         {
           id: new UUID(),
@@ -874,6 +876,7 @@ describe('TenantService', () => {
           username: 'existinguser',
           phoneNumber: '+1234567890',
           isActive: true,
+          emailVerified: true,
         },
         {
           id: new UUID(),
@@ -907,6 +910,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
+          emailVerified: true,
         },
         {
           id: new UUID(),
@@ -973,6 +977,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: undefined,
           isActive: true,
+          emailVerified: true,
         },
         {
           id: new UUID(),
@@ -1054,6 +1059,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
+          emailVerified: true,
         },
         {
           id: new UUID(),
