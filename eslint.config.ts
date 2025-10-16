@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin';
-import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default [
   {
@@ -13,8 +13,8 @@ export default [
       '.vscode',
       'pnpm*',
       './dist',
-      // Ignore compiled Azure Functions JS bundles
-      'services/**/_compiled/**',
+  // Ignore compiled Azure Functions JS bundles
+  'services/**/dist/**',
       'services/**/azure-functions/**',
       './pnpm-store',
     ],
@@ -181,5 +181,5 @@ export default [
       '@typescript-eslint/class-methods-use-this': 'off',
     },
   },
-  eslintPluginPrettierRecommended['default'],
+  eslintPluginPrettierRecommended,
 ];

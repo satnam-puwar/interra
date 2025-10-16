@@ -262,10 +262,10 @@ services:
     platform: linux/amd64
     build:
       context: ${HOST_PROJECT_PATH:-.}
-      dockerfile: services/proximity-alerts/azure-functions/af2-location-processor/Dockerfile.af2
+      dockerfile: services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2
     profiles: ['proximity-alerts']
     env_file:
-      - ./services/proximity-alerts/azure-functions/af2-location-processor/.env
+      - ./services/proximity-alerts/adapters/azure-functions/af2-location-processor/.env
     ports:
       - '7071:80'
     networks:

@@ -132,7 +132,7 @@ else
   echo "[skip] Skipping migrations (caller responsibility)"
 fi
 
-AF2_DIR="services/proximity-alerts/azure-functions/af2-location-processor"
+AF2_DIR="services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 SETTINGS_FILE="$AF2_DIR/local.settings.json"
 if [[ ! -f "$SETTINGS_FILE" ]]; then
   cp "$AF2_DIR/local.settings.sample.json" "$SETTINGS_FILE"

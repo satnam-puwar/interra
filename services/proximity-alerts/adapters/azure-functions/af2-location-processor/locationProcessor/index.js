@@ -33,7 +33,7 @@ module.exports = async function (context, events) {
     if (!container) {
       try {
   // Load compiled DI bundle (esbuild output) - path relative to function folder
-  const { createProximityAlertsContainer } = require('../_compiled/di.js');
+  const { createProximityAlertsContainer } = require('../dist/di.js');
         container = await createProximityAlertsContainer();
         logger.info('Proximity alerts container initialized');
       } catch (error) {

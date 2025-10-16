@@ -82,7 +82,7 @@ Run (using existing publisher):
 ```bash
 export EH_CONN="<your-event-hub-connection>"
 export EH_LOCATIONS="locations-eh"
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --file services/proximity-alerts/docs/events/a1-single.json
 ```
 
@@ -174,7 +174,7 @@ docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -d proximity -c \
 
 # Publish the first-ever location for this user
 export EH_CONN="<your-event-hub-connection>"; export EH_LOCATIONS="locations-eh"
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 11111111-1111-1111-1111-111111111111 --lat 40.7589 --lon -73.9851 --proximityKm 2
 ```
 
@@ -192,10 +192,10 @@ Sample sequence (simulate large move):
 ```bash
 export EH_CONN="<your-event-hub-connection>"; export EH_LOCATIONS="locations-eh"
 # Event 1: Midtown Manhattan
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 11111111-1111-1111-1111-111111111111 --lat 40.7589 --lon -73.9851 --proximityKm 2
 # Event 2: Significant move to Central Park (triggers catch-up by distance)
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 11111111-1111-1111-1111-111111111111 --lat 40.7812 --lon -73.9665 --proximityKm 2
 ```
 
@@ -257,7 +257,7 @@ Run:
 
 ```bash
 export EH_CONN="<conn>"; export EH_LOCATIONS="locations-eh"
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --file services/proximity-alerts/docs/events/b1-entry.json
 ```
 
@@ -278,7 +278,7 @@ Run:
 
 ```bash
 export EH_CONN="<conn>"; export EH_LOCATIONS="locations-eh"
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --file services/proximity-alerts/docs/events/b2-exit.json
 ```
 
@@ -298,12 +298,12 @@ export PERIMETER_REMINDER_INTERVAL_MS=2000
 export EH_CONN="<conn>"; export EH_LOCATIONS="locations-eh"
 
 # Entry event (inside)
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 33333333-3333-3333-3333-333333333333 --lat 40.7589 --lon -73.9851 --proximityKm 2
 
 # Wait > 2s, then send another inside event for reminder
 sleep 3
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 33333333-3333-3333-3333-333333333333 --lat 40.7589 --lon -73.9851 --proximityKm 2
 ```
 
@@ -371,13 +371,13 @@ Sample sequence (same (user,incident) should not create duplicates):
 
 # Send two identical inside events quickly to produce a single job for the same (user, incident)
 export EH_CONN="<conn>"; export EH_LOCATIONS="locations-eh"
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 44444444-4444-4444-4444-444444444444 --lat 40.7589 --lon -73.9851 --proximityKm 2
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 44444444-4444-4444-4444-444444444444 --lat 40.7589 --lon -73.9851 --proximityKm 2
 
 # Optionally verify jobs
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/query-cosmos-jobs.ts --user 44444444-4444-4444-4444-444444444444
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/query-cosmos-jobs.ts --user 44444444-4444-4444-4444-444444444444
 ```
 
 C7. updateJobStatus — partition key required

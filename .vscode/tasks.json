@@ -9,7 +9,7 @@
 			"isBackground": true,
 			"dependsOn": "npm install (functions)",
 			"options": {
-				"cwd": "${workspaceFolder}/services/proximity-alerts/azure-functions/af2-location-processor"
+				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"label": "npm install (functions)",
 			"command": "npm install",
 			"options": {
-				"cwd": "${workspaceFolder}/services/proximity-alerts/azure-functions/af2-location-processor"
+				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 			}
 		},
 		{
@@ -26,7 +26,7 @@
 			"command": "npm prune --production",
 			"problemMatcher": [],
 			"options": {
-				"cwd": "${workspaceFolder}/services/proximity-alerts/azure-functions/af2-location-processor"
+				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 			}
 		}
 	]

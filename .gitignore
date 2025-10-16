@@ -7,5 +7,5 @@ dist
 .env.test
 /.pnpm-store/
 local.settings.json
-services/**/_compiled/**
-services/**/azure-functions/**/_compiled/**
+services/**/dist/**
+services/**/azure-functions/**/dist/**

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const root = process.cwd()
-const baseDir = path.join(root, 'services/proximity-alerts/azure-functions/af2-location-processor')
+const baseDir = path.join(root, 'services/proximity-alerts/adapters/azure-functions/af2-location-processor')
 const localSettingsPath = path.join(baseDir, 'local.settings.json')
 const envPath = path.join(baseDir, '.env')
 

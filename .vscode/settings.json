@@ -1,10 +1,10 @@
 {
-    "azureFunctions.deploySubpath": "services/proximity-alerts/azure-functions/af2-location-processor",
+    "azureFunctions.deploySubpath": "services/proximity-alerts/adapters/azure-functions/af2-location-processor",
     "azureFunctions.postDeployTask": "npm install (functions)",
     "azureFunctions.projectLanguage": "JavaScript",
     "azureFunctions.projectRuntime": "~4",
     "debug.internalConsoleOptions": "neverOpen",
     "azureFunctions.projectLanguageModel": 4,
-    "azureFunctions.projectSubpath": "services/proximity-alerts/azure-functions/af2-location-processor",
+    "azureFunctions.projectSubpath": "services/proximity-alerts/adapters/azure-functions/af2-location-processor",
     "azureFunctions.preDeployTask": "npm prune (functions)"
 }

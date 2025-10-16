@@ -3,10 +3,10 @@
  * Helper script to publish test location events to the configured Event Hub.
  *
  * Usage examples:
- *  pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+ *  pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
  *    --user u123 --lat 37.7749 --lon -122.4194
  *
- *  pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+ *  pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
  *    --file ./events.json
  *
  * Environment variables required:

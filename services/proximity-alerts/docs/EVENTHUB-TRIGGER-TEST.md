@@ -4,7 +4,7 @@ This guide explains how to run the Event Hub–triggered end-to-end test for the
 
 - Script: `scripts/test-proximity-af2-eventhub.sh`
 - NPM script alias: `pnpm test:proximity:eh-trigger`
-- Function app directory: `services/proximity-alerts/azure-functions/af2-location-processor`
+- Function app directory: `services/proximity-alerts/adapters/azure-functions/af2-location-processor`
 
 For a broader, per‑feature test plan covering unit, integration, and multiple E2E scenarios, see `docs/TEST-PLAN.md`.
 
@@ -176,9 +176,9 @@ What this does:
 ## References
 
 - Script: `scripts/test-proximity-af2-eventhub.sh`
-- Publisher: `services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts`
-- Cosmos query tool: `services/proximity-alerts/azure-functions/af2-location-processor/scripts/query-cosmos-jobs.ts`
-- AF2 handler: `services/proximity-alerts/azure-functions/af2-location-processor/locationProcessor/index.js`
+- Publisher: `services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts`
+- Cosmos query tool: `services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/query-cosmos-jobs.ts`
+- AF2 handler: `services/proximity-alerts/adapters/azure-functions/af2-location-processor/locationProcessor/index.js`
 - Processor services and Cosmos logic:
   - `services/proximity-alerts/app/services/location-processor.service.ts`
   - `services/proximity-alerts/app/services/notification-queue.service.ts`

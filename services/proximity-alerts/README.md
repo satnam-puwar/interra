@@ -57,7 +57,7 @@ AF1 is intentionally skipped per project scope.
 
 - Distance calculations use PostGIS functions in queries; Haversine helpers removed.
 - No Fastify API; only AF2 function is deployed.
-- Handler is JavaScript (`index.js`) for simple Azure Functions hosting; TS sources used by AF2 are transpiled into CommonJS and copied under `/_compiled`.
+- Handler is JavaScript (`index.js`) for simple Azure Functions hosting; TS sources used by AF2 are transpiled into CommonJS and copied under `/dist`.
 - **Perimeter state is tracked in both PostgreSQL and Redis for optimal performance and reliability**
 - **Incident perimeters are defined by the incident's `radius_meters` field**
 - **User-specific radius preferences are supported via metadata**
@@ -192,19 +192,18 @@ The service supports three types of perimeter notifications:
 
 There is one active Dockerfile for AF2 plus the migrations Dockerfile:
 
-- AF2 (compose service `proximity-alerts-af2`): `services/proximity-alerts/azure-functions/af2-location-processor/Dockerfile.af2`
+- AF2 (compose service `proximity-alerts-af2`): `services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2`
 - Migrations: `services/proximity-alerts/Dockerfile.proximity-alerts-migrations`
 
 The previously noted generic/legacy service runtime Dockerfile (`services/proximity-alerts/Dockerfile.proximity-alerts`) has been removed as unused.
 
 Active build steps:
 1. Install monorepo dependencies via pnpm.
-2. Run workspace builds and `build:af2-di` (produces `_compiled/di.js`).
-3. Copy `di.js` to `services/proximity-alerts/azure-functions/dist/di.js` so the handler path `require('../../../dist/di.js')` works.
-4. Set `AzureWebJobsScriptRoot` to the function directory.
-5. Start Azure Functions host.
+2. Run workspace builds and `build:af2-di` (produces `services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js`).
+3. Set `AzureWebJobsScriptRoot` to the function directory.
+4. Start Azure Functions host.
 
-Earlier documentation referenced requiring modules from `/_compiled`; the current handler requires from `dist/di.js`. This README now matches the code.
+The AF2 handler loads the DI bundle from `../dist/di.js` relative to the function directory. This README reflects that current strategy.
 
 ## Migrations (Flyway)
 
@@ -302,7 +301,7 @@ Found 1 job(s):
 
 **Manual Cosmos Query Tool:**
 ```bash
-cd services/proximity-alerts/azure-functions/af2-location-processor
+cd services/proximity-alerts/adapters/azure-functions/af2-location-processor
 
 # Query jobs for specific user
 pnpm tsx scripts/query-cosmos-jobs.ts --user="<uuid>"
@@ -327,7 +326,7 @@ If you want to standardize, either:
 ```bash
 # Option A: Use only harness (ignore SQL seed file) – remove or skip applying 01_proximity_sample_data.sql
 # Option B: Adjust harness coordinates to NY by editing:
-#   services/proximity-alerts/azure-functions/af2-location-processor/scripts/run-location-processor-local.ts
+#   services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/run-location-processor-local.ts
 # Replace SF lat/lon with 40.7589 / -73.9851 (Times Square) for both incident + events.
 ```
 
@@ -402,7 +401,7 @@ This will create:
 ### Step 4: Configure Local Settings
 
 ```bash
-cd services/proximity-alerts/azure-functions/af2-location-processor
+cd services/proximity-alerts/adapters/azure-functions/af2-location-processor
 
 # Copy sample settings (already configured for local testing)
 cp local.settings.sample.json local.settings.json
@@ -448,14 +447,14 @@ For quick local validation without the Functions host, you can build the DI bund
 ```bash
 npx esbuild services/proximity-alerts/app/di.ts \
   --bundle --platform=node --format=cjs \
-  --outfile=services/proximity-alerts/azure-functions/af2-location-processor/_compiled/di.js \
+  --outfile=services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js \
   --tsconfig=services/proximity-alerts/tsconfig.json
 ```
 
 2) Load `local.settings.json` env and run your local node script (replace `your-script.js`):
 
 ```bash
-node -e "const fs=require('fs');const p='services/proximity-alerts/azure-functions/af2-location-processor/local.settings.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));for(const [k,v] of Object.entries(j.Values||{}))process.env[k]=v;require('./services/proximity-alerts/azure-functions/af2-location-processor/locationProcessor/index.js');"
+node -e "const fs=require('fs');const p='services/proximity-alerts/adapters/azure-functions/af2-location-processor/local.settings.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));for(const [k,v] of Object.entries(j.Values||{}))process.env[k]=v;require('./services/proximity-alerts/adapters/azure-functions/af2-location-processor/locationProcessor/index.js');"
 ```
 
 ### Step 7: Verify Results
@@ -571,7 +570,7 @@ Use the following end-to-end sample to exercise all features quickly.
 
 ### 1) Environment
 
-Set in `services/proximity-alerts/azure-functions/af2-location-processor/local.settings.json` → Values:
+Set in `services/proximity-alerts/adapters/azure-functions/af2-location-processor/local.settings.json` → Values:
 
 ```json
 {
@@ -616,7 +615,7 @@ Note the returned `incident_id` and `loi_id` and the `user_id` you used.
 ### 3) Start the Function Host
 
 ```bash
-cd services/proximity-alerts/azure-functions/af2-location-processor
+cd services/proximity-alerts/adapters/azure-functions/af2-location-processor
 func start --port 7072
 ```
 
@@ -740,7 +739,7 @@ Once your infrastructure team completes the Event Hub setup, you can test the fu
 
 Instead of crafting Azure CLI commands you can quickly send one or many location events using:
 
-`services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts`
+`services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts`
 
 Prereqs:
 - `EH_CONN` (namespace connection string with Send rights)
@@ -751,7 +750,7 @@ Single event:
 ```bash
 export EH_CONN='Endpoint=sb://<namespace>.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=...'
 export EH_LOCATIONS='locations-eh'
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
   --user 00000000-0000-4000-8000-000000000001 \
   --lat 40.7589 \
   --lon -73.9851
@@ -765,7 +764,7 @@ cat > /tmp/location-events.json <<'JSON'
   { "userId": "00000000-0000-4000-8000-000000000001", "lat": 40.7595, "lon": -73.9848, "proximityKm": 2 }
 ]
 JSON
-pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts --file /tmp/location-events.json
+pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts --file /tmp/location-events.json
 ```
 
 Flags:
@@ -834,7 +833,7 @@ This path exercises the full Azure Functions Event Hub trigger instead of callin
 
 5. Start the Functions host (from the function app directory):
   ```bash
-  cd services/proximity-alerts/azure-functions/af2-location-processor
+  cd services/proximity-alerts/adapters/azure-functions/af2-location-processor
   func start --port 7072
   ```
 
@@ -842,7 +841,7 @@ This path exercises the full Azure Functions Event Hub trigger instead of callin
   ```bash
   export EH_CONN='Endpoint=sb://<namespace>.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=...'
   export EH_LOCATIONS='locations-eh'
-  pnpm tsx services/proximity-alerts/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
+  pnpm tsx services/proximity-alerts/adapters/azure-functions/af2-location-processor/scripts/publish-location-event.ts \
     --user 11111111-1111-1111-1111-111111111111 \
     --lat 40.7589 \
     --lon -73.9851 \
@@ -1085,7 +1084,7 @@ brew tap azure/functions
 brew install azure-functions-core-tools@4
 
 # 3) Create local settings
-cd services/proximity-alerts/azure-functions/af2-location-processor
+cd services/proximity-alerts/adapters/azure-functions/af2-location-processor
 [ ! -f local.settings.json ] && cp local.settings.sample.json local.settings.json
 
 # Optionally disable the Event Hub trigger locally until EH settings are valid
@@ -1111,7 +1110,7 @@ Run logic inside the AF2 container without needing Event Hub infra.
 docker compose --profile proximity-alerts up -d dev-pg-1 dev-pg-1-create-databases dev-redis-1 proximity-alerts-migrate
 docker compose --profile proximity-alerts up -d --build proximity-alerts-af2
 
-docker exec -it horizon-platform-proximity-alerts-af2 bash -lc 'node - <<"EOF"\n(async () => {\n  const { createProximityAlertsContainer } = require("/workspace/services/proximity-alerts/azure-functions/dist/di.js");\n  const c = await createProximityAlertsContainer();\n  const events = [{ body: { userId: "550e8400-e29b-41d4-a716-446655440011", lat: 40.7589, lon: -73.9851, proximityKm: 2, timestamp: Date.now() } }];\n  await c.locationProcessorService.processLocationEvents(events, { partitionId: "local-test" });\n  console.log("Processed sample event");\n})();\nEOF'
+docker exec -it horizon-platform-proximity-alerts-af2 bash -lc 'node - <<"EOF"\n(async () => {\n  const { createProximityAlertsContainer } = require("/workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js");\n  const c = await createProximityAlertsContainer();\n  const events = [{ body: { userId: "550e8400-e29b-41d4-a716-446655440011", lat: 40.7589, lon: -73.9851, proximityKm: 2, timestamp: Date.now() } }];\n  await c.locationProcessorService.processLocationEvents(events, { partitionId: "local-test" });\n  console.log("Processed sample event");\n})();\nEOF'
 ```
 
 ### 2. Host Harness
@@ -1135,8 +1134,8 @@ Create a Vitest suite using Testcontainers (Postgres + Redis) that:
 | Issue | Previous | Resolution |
 |-------|----------|------------|
 | Duplicate catch-up env vars | Listed twice | Second listing replaced with note |
-| Build path docs | Claimed `_compiled` direct imports | Updated to reflect `dist/di.js` require path |
-| Multiple Dockerfiles | Ambiguous usage | Clarified active vs legacy; recommend removing legacy |
+| Build path docs | Standardized on `../dist/di.js` | Docs updated to reflect current handler |
+| Multiple Dockerfiles | Ambiguous usage | Clarified active vs legacy; removed legacy |
 | Container name references | Mixed short names | Normalized to actual compose names |
 | Missing harness guidance | Not documented | Added 3-tier test plan |
 | Node versions | Root package targets >=22; Functions uses 20 | Emphasized Node 20 compatibility for AF2 |
@@ -1154,7 +1153,7 @@ Create a Vitest suite using Testcontainers (Postgres + Redis) that:
 export IMAGE=ghcr.io/your-org/proximity-alerts-af2:$(git rev-parse --short HEAD)
 
 # build AF2 image
-docker build -f services/proximity-alerts/Dockerfile.af2 -t $IMAGE .
+docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t $IMAGE .
 
 docker push $IMAGE
 ```
@@ -1167,14 +1166,14 @@ docker push $IMAGE
 
 ## Handler Details
 
-- `azure-functions/af2-location-processor/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
-- `index.js` uses pino for structured logging and imports the DI bundle from `../../../dist/di.js` (copied during image build). If the build strategy changes back to `_compiled`, update the require path accordingly.
+- `adapters/azure-functions/af2-location-processor/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
+- `index.js` uses pino for structured logging and imports the DI bundle from `../dist/di.js` relative to the function directory. If you change the bundling location, update the require path accordingly.
 
 ## Reusing Modules
 
 - pnpm workspaces are used to install monorepo dependencies once
 - Only required TS in `services/proximity-alerts` is transpiled and made available to the function
-- You can import compiled modules reachable under the copied `dist` directory (`../../../dist/...`).
+- Compiled modules needed by the function are bundled into `/dist`. The handler expects `../dist/di.js`.
 
 ## Testing
 
@@ -1267,10 +1266,10 @@ Add more scenarios by copying `__tests__/integration/location-processor.integrat
 - Batch processing of multiple incidents per user
 - Configurable reminder intervals to prevent notification spam
 
-## Troubleshooting
+### Troubleshooting
 
 ### General Issues
-- If the function cannot resolve compiled modules, ensure the image build step copied `di.js` into `services/proximity-alerts/azure-functions/dist/` and that the handler path `../../../dist/di.js` still exists.
+- If the function cannot resolve compiled modules, ensure `pnpm build:af2-di` produced `services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js` and the handler path `../dist/di.js` is correct.
 - Verify environment variables (Event Hub connection/name/consumer group) are set in the container/app settings
 - If the Functions host logs mention `Functions.locationProcessor` and the listener fails with DNS errors, the Event Hubs namespace in `EH_CONN` is not reachable or invalid.
 - If you see `Incompatible Node.js version (v24.x)`, select Node 18/20 before running Functions v4.
@@ -1325,7 +1324,7 @@ az acr login -n "$ACR_NAME"
 ### 4. Build & Push the Image
 From repo root:
 ```bash
-docker build -f services/proximity-alerts/azure-functions/af2-location-processor/Dockerfile.af2 -t "$FULL_IMAGE" .
+docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t "$FULL_IMAGE" .
 docker push "$FULL_IMAGE"
 ```
 
@@ -1399,7 +1398,7 @@ After pushing a new tag, point the Function App to it:
 ```bash
 NEW_TAG=$(git rev-parse --short HEAD)
 NEW_IMAGE="${ACR_NAME}.azurecr.io/${IMAGE_REPO}:${NEW_TAG}"
-docker build -f services/proximity-alerts/azure-functions/af2-location-processor/Dockerfile.af2 -t "$NEW_IMAGE" .
+docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t "$NEW_IMAGE" .
 docker push "$NEW_IMAGE"
 az functionapp config container set -g "$RG" -n "$FUNC_NAME" --docker-custom-image-name "$NEW_IMAGE"
 ```

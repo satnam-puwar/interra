@@ -70,7 +70,7 @@ else
 fi
 
 echo "[step] Ensuring local.settings.json exists"
-AF2_DIR="services/proximity-alerts/azure-functions/af2-location-processor"
+AF2_DIR="services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 if [[ ! -f "$AF2_DIR/local.settings.json" ]]; then
   cp "$AF2_DIR/local.settings.sample.json" "$AF2_DIR/local.settings.json"
   echo "[info] Created local.settings.json from sample"
