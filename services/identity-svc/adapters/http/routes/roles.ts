@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type, type Static } from '@sinclair/typebox';
-import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import { createEntitySchema, errorResponseSchemas } from '@intterra/http';
 import { transformRoleToDTO } from '@app/dtos/role';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -82,11 +82,12 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { roleService } = fastify.diContainer;
 
   // GET /roles - paginated, filtered, sorted role list
-  fastify.get(
+  fastify.get<{ Querystring: Static<typeof roleListQuerySchema> }>(
     '/',
     {
       schema: {
         tags: ['roles'],
+        security: [{ bearerAuth: [] }],
         querystring: roleListQuerySchema,
         response: {
           200: roleListResponseSchema,
@@ -97,8 +98,9 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
-      const { tenantId } = userPayload;
+      const { principal } = request;
+      const tenantId =
+        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const {
         page = 1,
         limit = 20,
@@ -106,9 +108,10 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         sortDir = 'asc',
         isActive,
         search,
-      } = request.query as Static<typeof roleListQuerySchema>;
+      } = request.query;
+
       const result = await roleService.getRolesPaginated({
-        tenantId: new UUID(tenantId.attributes.value),
+        tenantId,
         page,
         limit,
         sortBy,

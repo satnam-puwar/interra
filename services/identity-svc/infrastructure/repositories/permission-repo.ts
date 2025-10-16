@@ -33,7 +33,7 @@ export class PermissionRepository implements IPermissionRepository {
       .where('identity.permissions.isActive', '=', true)
       .orderBy('identity.permissions.name', 'asc')
       .execute();
-    return reConstructPermissions(permissions ?? []);
+    return reConstructPermissions(permissions);
   }
 }
 

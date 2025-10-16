@@ -182,10 +182,9 @@ export class PgRoleRepo implements IRoleRepository {
   }
 
   async getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse> {
-    const pageInput = Number(query.page);
-    const page = Number.isFinite(pageInput) && pageInput > 0 ? Math.floor(pageInput) : 1;
-    const limitInput = Number(query.limit);
-    const limit = Number.isFinite(limitInput) && limitInput > 0 ? Math.floor(limitInput) : 10;
+    // Expect page/limit to be pre-normalized by service; fall back only if undefined
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
 
     const offset = (page - 1) * limit;
 
@@ -211,17 +210,23 @@ export class PgRoleRepo implements IRoleRepository {
       .where('identity.tenant_modules.tenantId', '=', query.tenantId.attributes.value)
       .where('identity.tenant_modules.isActive', '=', true);
     // Default: only active roles unless isActive is explicitly set
-    if (query.isActive === undefined) {
-      dbQuery = dbQuery.where('identity.roles.isActive', '=', true);
-    } else {
-      dbQuery = dbQuery.where('identity.roles.isActive', '=', query.isActive);
-    }
+    // if (query.isActive === undefined) {
+    //   dbQuery = dbQuery.where('identity.roles.isActive', '=', true);
+    // } else {
+    //   dbQuery = dbQuery.where('identity.roles.isActive', '=', query.isActive);
+    // }
+
+    //  .where('identity.tenant_modules.isActive', '=', true)
+    dbQuery = dbQuery.where('identity.roles.isActive', '=', query.isActive ?? true);
+
     if (typeof query.search === 'string' && query.search.trim().length > 0) {
       dbQuery = dbQuery.where('identity.roles.name', 'ilike', `%${query.search.trim()}%`);
     }
-    // Clone dbQuery for count, but select COUNT(*)
-    const countQuery = dbQuery.clearSelect().select(({ fn }) => [fn.countAll().as('total')]);
-    const countResult = await countQuery.executeTakeFirst();
+
+    const countResult = await dbQuery
+      .clearSelect()
+      .select(({ fn }) => [fn.countAll().as('total')])
+      .executeTakeFirst();
     const total = countResult?.total !== undefined ? Number(countResult.total) : 0;
     // For paginated results
     let pagedQuery = dbQuery;

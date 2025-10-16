@@ -3,7 +3,7 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { RoleService } from './role';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role } from '@domain/entities/role';
-import type { Principal } from '@intterra/authz';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { IPermissionService } from './permission';
 import type { RoleListQuery, RoleListResponse } from '@domain/interfaces/role-service';
 
@@ -21,11 +21,16 @@ describe('RoleService', () => {
   let repo: IRoleRepository;
   let service: RoleService;
   let permissionService: IPermissionService;
+  let authz: IAuthorizationService;
 
   beforeEach(() => {
     repo = mockRoleRepo();
     permissionService = { getPermissionsByRoleId: vi.fn() } as IPermissionService;
-    service = new RoleService(repo, permissionService);
+    authz = {
+      can: vi.fn().mockResolvedValue(true),
+      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+    } as unknown as IAuthorizationService;
+    service = new RoleService(repo, permissionService, authz);
   });
 
   describe('getRoleById', () => {
@@ -97,9 +102,11 @@ describe('RoleService', () => {
       const tenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
       const query: RoleListQuery = {
         tenantId,
-        // page and limit are undefined to test nullish coalescing
+        page: 1,
+        limit: 20,
         sortBy: 'name',
         sortDir: 'asc',
+        isActive: true,
         search: 'Manager ', // should trim
       };
       const paginatedResponse: RoleListResponse = {
@@ -107,7 +114,12 @@ describe('RoleService', () => {
         pagination: { total: 0, page: 1, limit: 20 },
       };
       (repo.getRolesPaginated as any).mockResolvedValue(paginatedResponse);
-      const result = await service.getRolesPaginated(query);
+      const principal: Principal = {
+        authenticated: true,
+        userId: new UUID(),
+        tenantId,
+      };
+      const result = await service.getRolesPaginated(query, principal);
       expect(result).toEqual(paginatedResponse);
       expect(repo.getRolesPaginated).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -117,6 +129,7 @@ describe('RoleService', () => {
           tenantId: expect.any(UUID),
         }),
       );
+      expect(authz.enforceOrThrow as any).toHaveBeenCalled();
     });
   });
 });
