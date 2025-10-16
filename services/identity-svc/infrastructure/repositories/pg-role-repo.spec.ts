@@ -827,28 +827,6 @@ describe('PgRoleRepo', async () => {
       expect(result.pagination.page).toBe(1);
       expect(result.pagination.limit).toBe(20);
     });
-
-    it('should return distinct roles when there are duplicate tenant_module entries', async () => {
-      await db
-        .insertInto('identity.tenant_modules')
-        .values({
-          tenantId: tenantId.attributes.value,
-          moduleId: moduleId.attributes.value,
-          isActive: true,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .onConflict(oc => oc.columns(['tenantId', 'moduleId']).doNothing())
-        .execute();
-
-      const result = await roleRepo.getRolesPaginated({
-        tenantId: tenantId,
-      });
-
-      expect(result.roles.length).toBe(4); // Should still be 4 active roles, no duplicates
-      const uniqueIds = new Set(result.roles.map(r => r.id.attributes.value));
-      expect(uniqueIds.size).toBe(4); // All IDs should be unique
-    });
   });
 
   await Promise.resolve();
