@@ -469,6 +469,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         querystring: userListQuerySchema,
@@ -481,8 +482,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (req, reply) => {
-      const userPayload = getAuthenticatedUser(req);
-      const { tenantId } = userPayload;
+      const { resolvedTenantId } = req;
       const queryParams = req.query;
 
       const queryBuilder = new QueryBuilder({
@@ -501,10 +501,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         maxLimit: 100,
       });
 
-      const processedQuery = queryBuilder.addRequiredField('tenantId', tenantId).build(queryParams);
+      const processedQuery = queryBuilder
+        // Ensure filters.tenantId is a string UUID, not a UUID value object
+        .addRequiredField('tenantId', resolvedTenantId.attributes.value)
+        .build(queryParams);
 
       const query: UserListQuery = {
-        tenantId,
+        tenantId: resolvedTenantId,
         pagination: processedQuery.pagination,
         filters: processedQuery.filters,
       };
