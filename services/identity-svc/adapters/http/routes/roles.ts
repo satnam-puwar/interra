@@ -34,6 +34,20 @@ const roleWithPermissionsSchema = Type.Intersect([
   Type.Object({ permissions: Type.Array(permissionAttributesSchema) }),
 ]);
 
+function transformPermissionToDTO(
+  p: PermissionAttributes,
+): Static<typeof permissionAttributesSchema> {
+  return {
+    id: p.id.attributes.value,
+    name: p.name,
+    description: p.description,
+    isActive: p.isActive,
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+    createdBy: p.createdBy.attributes.value,
+    updatedBy: p.updatedBy.attributes.value,
+  };
+}
 function transformRoleWithPermissionsToDTO(input: {
   role: Role;
   permissions: PermissionAttributes[];
@@ -41,7 +55,8 @@ function transformRoleWithPermissionsToDTO(input: {
   const dto = transformRoleToDTO(input.role);
   return {
     ...dto,
-    permissions: input.permissions,
+    // permissions: input.permissions,
+    permissions: input.permissions.map(transformPermissionToDTO),
   };
 }
 
