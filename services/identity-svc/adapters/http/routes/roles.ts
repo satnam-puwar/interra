@@ -6,6 +6,7 @@ import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
 import type { PermissionAttributes } from '@domain/interfaces/role-repo';
+import type { Principal } from '@intterra/authz';
 
 // Define role attribute schema (parallel to group pattern)
 const roleAttributes = Type.Object({
@@ -91,6 +92,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'List roles for the tenant',
         description:
           "Retrieves a list of all roles associated with the authenticated user's tenant.",
+        querystring: roleListQuerySchema,
         response: {
           200: roleListResponseSchema,
           400: errorResponseSchemas[400],
@@ -112,15 +114,18 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         search,
       } = request.query;
 
-      const result = await roleService.getRolesPaginated({
-        tenantId,
-        page,
-        limit,
-        sortBy,
-        sortDir,
-        isActive: isActive ?? true,
-        search: search ?? '',
-      });
+      const result = await roleService.getRolesPaginated(
+        {
+          tenantId,
+          page,
+          limit,
+          sortBy,
+          sortDir,
+          isActive: isActive ?? true,
+          search: search ?? '',
+        },
+        principal as Principal,
+      );
       return reply.status(200).send({
         roles: result.roles.map(transformRoleToDTO),
         pagination: result.pagination,
