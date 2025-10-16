@@ -16,6 +16,7 @@ import type {
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
+import { ForbiddenError, UnprocessableEntityError } from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -31,7 +32,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .insertInto('identity.invitations')
         .values({
           tenantId: data.tenantId.attributes.value,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           token: data.token,
           targetAudience: data.targetAudience,
           expiresAt: data.expiresAt,
@@ -45,7 +46,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.invitation_roles')
           .values(
@@ -60,7 +61,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.invitation_groups')
           .values(
@@ -192,7 +193,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           token: data.token,
           linkExpiresAt: data.linkExpiresAt,
           accountExpiresAt: data.accountExpiresAt,
-          purpose: data.purpose ?? null,
+          purpose: data.purpose,
           acceptedAt: null,
           acceptedUserId: null,
           revokedAt: null,
@@ -204,7 +205,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirstOrThrow();
 
       // Insert role associations if provided
-      if (data.roleIds && data.roleIds.length > 0) {
+      if (data.roleIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_roles')
           .values(
@@ -219,7 +220,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       }
 
       // Insert group associations if provided
-      if (data.groupIds && data.groupIds.length > 0) {
+      if (data.groupIds.length > 0) {
         await trx
           .insertInto('identity.guest_invitation_groups')
           .values(
@@ -258,19 +259,52 @@ export class PgInvitationRepo implements IInvitationRepository {
     });
   }
 
-  async getGuestInvitationByToken(token: string): Promise<GuestInvitationData | null> {
+  async getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ id: UUID; token: string; email: string; agency: string } | null> {
+    // In this query join the tenants table and get the agency name
     const guestInvitation = await this._client
       .selectFrom('identity.guest_invitations')
-      .where('token', '=', token)
-      .where('isDeleted', '=', false)
-      .selectAll()
+      .innerJoin('identity.tenants', 'identity.guest_invitations.tenantId', 'identity.tenants.id')
+      .where('identity.guest_invitations.token', '=', token)
+      .where('identity.guest_invitations.isDeleted', '=', false)
+      .select([
+        'identity.guest_invitations.id',
+        'identity.guest_invitations.email',
+        'identity.guest_invitations.token',
+        'identity.tenants.name as tenantName',
+        'identity.guest_invitations.acceptedAt',
+        'identity.guest_invitations.linkExpiresAt',
+        'identity.guest_invitations.revokedAt',
+      ])
       .executeTakeFirst();
 
     if (!guestInvitation) {
       return null;
     }
 
-    return this.enrichGuestInvitationData(guestInvitation);
+    if (guestInvitation.acceptedAt !== null) {
+      throw new UnprocessableEntityError(
+        'This invitation link has already been used to create an account.',
+      );
+    }
+
+    if (guestInvitation.revokedAt !== null) {
+      throw new ForbiddenError('This invitation link has been revoked.');
+    }
+
+    if (guestInvitation.linkExpiresAt < new Date()) {
+      throw new UnprocessableEntityError(
+        'This invitation link has expired and is no longer valid.',
+      );
+    }
+
+    return {
+      token: guestInvitation.token,
+      email: guestInvitation.email,
+      agency: guestInvitation.tenantName,
+      id: new UUID(guestInvitation.id),
+    };
   }
 
   async getGuestInvitationById(
@@ -970,5 +1004,61 @@ export class PgInvitationRepo implements IInvitationRepository {
         )
         .execute();
     });
+  }
+
+  async markGuestInvitationAsAccepted(
+    id: UUID,
+    userId: UUID,
+    acceptedAt: Date,
+    emailVerificationToken: string,
+  ): Promise<GuestInvitationData> {
+    return this._client.transaction().execute(async trx => {
+      const updated = await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          acceptedAt,
+          acceptedUserId: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+          emailVerificationToken,
+        })
+        .where('id', '=', id.attributes.value)
+        .where('isDeleted', '=', false)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      if (updated.id) {
+        await trx
+          .insertInto('identity.guest_invitation_events')
+          .values({
+            guestInvitationId: updated.id,
+            eventType: 'ACCEPTED',
+            occurredAt: new Date(),
+            actorId: userId.attributes.value,
+            metadata: {
+              userId: userId.attributes.value,
+            },
+            createdBy: userId.attributes.value,
+            updatedBy: userId.attributes.value,
+          })
+          .execute();
+      }
+
+      return this.getGuestInvitationById(new UUID(updated.id), trx) as Promise<GuestInvitationData>;
+    });
+  }
+
+  async verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null> {
+    const guestInvitation = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('token', '=', token)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!guestInvitation) {
+      return null;
+    }
+
+    return this.enrichGuestInvitationData(guestInvitation);
   }
 }

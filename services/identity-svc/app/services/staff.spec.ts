@@ -109,6 +109,7 @@ describe('StaffService', () => {
           email: basePayload.email,
           username: basePayload.username,
           phoneNumber: basePayload.phoneNumber,
+          emailVerified: true,
           isActive: true,
         },
         {

@@ -166,6 +166,8 @@ function buildFastifyWithTermsService(
     revokeInvitations: vi.fn(),
     deleteInvitations: vi.fn(),
     extendInvitationExpiration: vi.fn(),
+    acceptGuestInvitation: vi.fn(),
+    getGuestInvitationByToken: vi.fn(),
   };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
