@@ -3115,7 +3115,6 @@ describe('user routes', () => {
         url: `/invitations/${id.attributes.value}`,
         headers: { authorization: `Bearer ${token}` },
       });
-      console.log(await res.json());
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.body);
 
