@@ -43,9 +43,9 @@ AF1 is intentionally skipped per project scope.
 
 - `azure-functions/af2-location-processor/`
   - Azure Functions app (Node.js) with Event Hub trigger
-  - `locationProcessor/` — AF2 handler (`index.js`) and binding (`function.json`)
+  - Code-first model files at app root: `handler.js` (logic) and `functions.js` (trigger registration)
   - `host.json`, `package.json`
-  - co-located tests, e.g. `locationProcessor/index.spec.ts`
+  - Test: `handler.spec.ts`
 - `app/` — infrastructure services (Redis, Cosmos, DB, Event Hub), proximity services, **perimeter state service**
 - `domain/` — validation and domain rules, **user perimeter state interfaces**
 - `infrastructure/database/` — Flyway migrations and seed SQL, **user perimeter state schema**
@@ -454,7 +454,7 @@ npx esbuild services/proximity-alerts/app/di.ts \
 2) Load `local.settings.json` env and run your local node script (replace `your-script.js`):
 
 ```bash
-node -e "const fs=require('fs');const p='services/proximity-alerts/adapters/azure-functions/af2-location-processor/local.settings.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));for(const [k,v] of Object.entries(j.Values||{}))process.env[k]=v;require('./services/proximity-alerts/adapters/azure-functions/af2-location-processor/locationProcessor/index.js');"
+node -e "const fs=require('fs');const p='services/proximity-alerts/adapters/azure-functions/af2-location-processor/local.settings.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));for(const [k,v] of Object.entries(j.Values||{}))process.env[k]=v;require('./services/proximity-alerts/adapters/azure-functions/af2-location-processor/handler.js');"
 ```
 
 ### Step 7: Verify Results
@@ -1166,8 +1166,8 @@ docker push $IMAGE
 
 ## Handler Details
 
-- `adapters/azure-functions/af2-location-processor/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
-- `index.js` uses pino for structured logging and imports the DI bundle from `../dist/di.js` relative to the function directory. If you change the bundling location, update the require path accordingly.
+- Code-first: `functions.js` registers the Event Hub trigger (env: `EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`). No `function.json` is used.
+- `handler.js` uses pino for structured logging and imports the DI bundle from `./dist/di.js`. If you change the bundling location, update the require path accordingly.
 
 ## Reusing Modules
 
@@ -1178,7 +1178,7 @@ docker push $IMAGE
 ## Testing
 
 - Tests are co-located in the respective domains (existing domain tests remain)
-- For `af2-location-processor`, consider adding unit tests near `locationProcessor/index.js`
+- For `af2-location-processor`, unit tests live near `handler.js` (see `handler.spec.ts`)
 - **Perimeter state service includes comprehensive unit tests** covering:
   - Entry detection (outside → inside)
   - Exit detection (inside → outside)

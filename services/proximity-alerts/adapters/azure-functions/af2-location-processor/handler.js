@@ -8,16 +8,16 @@ const logger = pino({
 let container = null;
 
 /**
- * Azure Function entrypoint for Event Hub trigger.
- * @param {import('@azure/functions').Context} context
+ * Shared handler for processing Event Hub batches.
+ * Exported for tests and used by the code-first function registration.
  * @param {any[]} events
+ * @param {import('@azure/functions').InvocationContext} context
  */
-module.exports = async function (context, events) {
+async function processLocationEventsHandler(events, context) {
   try {
     const partitionId =
-      context && context.bindingData && context.bindingData.partitionContext
-        ? context.bindingData.partitionContext.partitionId
-        : undefined;
+      (context && (context.partitionId || context?.bindingData?.partitionContext?.partitionId)) ||
+      undefined;
 
     logger.info(
       { count: Array.isArray(events) ? events.length : 0, partitionId },
@@ -25,15 +25,15 @@ module.exports = async function (context, events) {
     );
 
     if (!Array.isArray(events) || events.length === 0) {
-      logger.info("No events in batch; nothing to process");
+      logger.info('No events in batch; nothing to process');
       return;
     }
 
-    // Initialize container if not already done
+    // Lazy-initialize DI container once per instance
     if (!container) {
       try {
-  // Load compiled DI bundle (esbuild output) - path relative to function folder
-  const { createProximityAlertsContainer } = require('../dist/di.js');
+        // Load compiled DI bundle (esbuild output) - path relative to function app root
+        const { createProximityAlertsContainer } = require('./dist/di.js');
         container = await createProximityAlertsContainer();
         logger.info('Proximity alerts container initialized');
       } catch (error) {
@@ -50,9 +50,11 @@ module.exports = async function (context, events) {
       { partitionId: partitionId ?? 'unknown' },
     );
 
-  logger.info({ count: events.length, partitionId, success: true }, 'Successfully processed location events');
+    logger.info({ count: events.length, partitionId, success: true }, 'Successfully processed location events');
   } catch (err) {
     logger.error({ err }, 'AF2 handler error');
     throw err;
   }
-};
+}
+
+module.exports = { processLocationEventsHandler };

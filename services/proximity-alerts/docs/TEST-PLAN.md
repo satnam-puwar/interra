@@ -401,7 +401,7 @@ C10. NotificationQueueService.enqueueTransitions — skip when shouldEnqueue=fal
 ## Feature D — Event Hub integration and host
 
 Source:
-- AF2 handler: `azure-functions/af2-location-processor/locationProcessor/index.js`
+- AF2 handler: `adapters/azure-functions/af2-location-processor/handler.js`
 - Service consumer: `location-processor.service.ts`
 - Scripts: `scripts/test-proximity-af2-eventhub.sh`
 
