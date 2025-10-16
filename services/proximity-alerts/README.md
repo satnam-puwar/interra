@@ -176,9 +176,22 @@ Before creating a notification job, the system checks:
 
 Jobs are only created if both checks return `false`, preventing duplicate notifications.
 
-For a deeper dive into the Cosmos DB queueing and history model, including code entry points, environment variables, and future enhancements, see:
+More details about the Cosmos DB queueing and history model:
 
-- docs/NOTIFICATION-JOBS-AND-HISTORY.md
+- Where logic lives:
+  - app/services/cosmos.service.ts (infrastructure + operations like shouldEnqueue, enqueueNotification, updateJobStatus, createHistory)
+  - app/services/notification-queue.service.ts (final dedup + enqueue batching)
+  - app/services/perimeter-state.service.ts and processors (transition + notificationType decisions)
+- Lifecycle: Jobs flow PENDING → PROCESSING → DONE/FAILED. History records are written by the downstream worker after delivery.
+- Environment variables:
+  - COSMOS_ENDPOINT, COSMOS_KEY, COSMOS_DB (or COSMOS_CONNECTION_STRING)
+  - COSMOS_AUTO_PROVISION (default 'true' locally; creates DB/containers if allowed)
+  - SKIP_COSMOS_VERIFY ('true' to bypass infra checks for faster local runs)
+  - PERIMETER_REMINDER_INTERVAL_MS (used by transition logic)
+- Suggested enhancements (future):
+  - Type/time windowed dedup (include notificationType and time windows to avoid suppressing reminders)
+  - Deterministic, type-aware job IDs for idempotency
+  - Retry/backoff/DLQ, TTLs, indexing policies, observability metrics, partitioning revisit, schema versioning
 
 ## Notification Types
 
@@ -293,7 +306,7 @@ Found 1 job(s):
    Type: ENTRY
 ```
 
-📚 **See detailed documentation**: `services/proximity-alerts/docs/notification-jobs-cosmos-testing.md`
+📚 See the Test Plan (Cosmos verification) for end-to-end steps enabling Cosmos and verifying jobs.
 
 📒 For a complete explanation of all options, internal steps, and troubleshooting tips for this script, see:
 
