@@ -53,13 +53,23 @@ export class RoleService implements IRoleService {
     const limitInput = Number(query.limit);
     // Clamp limit to a reasonable max (align with route schema 100 if applicable)
     const coercedLimit =
-      Number.isFinite(limitInput) && limitInput > 0 ? Math.floor(limitInput) : 20;
+      Number.isFinite(limitInput) && limitInput > 0 ? Math.floor(limitInput) : 10;
     const limit = Math.min(coercedLimit, 100);
 
-    return this._roleRepo.getRolesPaginated({
-      ...query,
+    const normalizedSearch = typeof query.search === 'string' ? query.search.trim() : undefined;
+
+    const repoQuery: RoleListQuery = {
+      tenantId: query.tenantId,
       page,
       limit,
-    });
+    };
+    if (query.sortBy) repoQuery.sortBy = query.sortBy;
+    if (query.sortDir) repoQuery.sortDir = query.sortDir;
+    if (typeof query.isActive === 'boolean') repoQuery.isActive = query.isActive;
+    if (typeof normalizedSearch === 'string' && normalizedSearch.length > 0) {
+      repoQuery.search = normalizedSearch;
+    }
+
+    return this._roleRepo.getRolesPaginated(repoQuery);
   }
 }

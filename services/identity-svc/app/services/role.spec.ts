@@ -123,7 +123,7 @@ describe('RoleService', () => {
       expect(result).toEqual(paginatedResponse);
       expect(repo.getRolesPaginated).toHaveBeenCalledWith(
         expect.objectContaining({
-          search: 'Manager ',
+          search: 'Manager',
           sortBy: 'name',
           sortDir: 'asc',
           tenantId: expect.any(UUID),
