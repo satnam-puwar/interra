@@ -2,193 +2,119 @@ name: Trigger Application Deployment Pull Request
 
 # Documentation Comment:
 #
-# This unified workflow handles deployments for both commercial and public cloud environments.
+# This unified workflow handles deployments for all applications within this repository.
 # It dynamically determines the target repository, container registry, and available applications
 # based on the selected cloud environment.
 #
 # Required Variables:
-# - ACR_COMMERCIAL_FULL_PATH: Azure Container Registry name for commercial services.
-# - ACR_PUBLIC_FULL_PATH: Azure Container Registry name for public services.
+# - ACR_FULL_PATH: Azure Container Registry full path for images.
 # - APP_ID: GitHub App ID for cross-repository access.
 #
 # Required Secrets:
 # - APP_PRIVATE_KEY: GitHub App private key for authentication.
-
 on:
   workflow_dispatch:
     inputs:
-      cloud:
-        description: "Cloud environment"
-        required: true
-        default: "commercial"
-        type: choice
-        options:
-          - commercial
-          - public
       environment:
         description: "The environment to deploy"
         required: true
-        default: "dev"
+        default: dev
         type: choice
         options:
           - dev
           - qa
           - production
-      app:
-        description: "Application to deploy. Commercial: identity-service, incident-service | Public: public-users"
+      apps:
+        description: "Applications to deploy. e.g. identity-service, incident-service, public-users, all"
         required: true
         type: choice
+        default: all
         options:
-          # Commercial cloud applications
           - identity-service
           - incident-service
-          # Public cloud applications
           - public-users
+          - all
       image_tag:
-        description: "The tag to deploy for the selected application"
+        description: "The image tag to deploy (e.g. sha-abcdef123)"
         required: true
         type: string
 
 jobs:
   validate-inputs:
-    name: Validate Input Configuration
+    name: Validate Required Inputs and Secrets
     runs-on: ubuntu-latest
     outputs:
-      target-repository: ${{ steps.config.outputs.target-repository }}
-      acr-name: ${{ steps.config.outputs.acr-name }}
-      image-base: ${{ steps.config.outputs.image-base }}
-      generate-migrations: ${{ steps.config.outputs.generate-migrations }}
-      is-valid: ${{ steps.config.outputs.is-valid }}
+      acr_full_path: ${{ steps.check-vars.outputs.acr_full_path }}
+      app_id: ${{ steps.check-vars.outputs.app_id }}
     steps:
-      - name: Determine configuration
-        id: config
+      - name: Check required vars
+        id: check-vars
         run: |
-          CLOUD="${{ inputs.cloud }}"
-          APP="${{ inputs.app }}"
-          GENERATE_MIGRATIONS="false"
-
-          echo "Cloud: $CLOUD"
-          echo "App: $APP"
-
-          # Define valid combinations and image name mappings
-          case "$CLOUD" in
-            "commercial")
-              TARGET_REPO="horizon-k8s"
-              ACR_NAME="${{ vars.ACR_COMMERCIAL_FULL_PATH }}"
-              case "$APP" in
-                "identity-service")
-                  IS_VALID="true"
-                  IMAGE_BASE="identity-service"
-                  GENERATE_MIGRATIONS="true"
-                  ;;
-                "incident-service")
-                  IS_VALID="true"
-                  IMAGE_BASE="incident-service"
-                  GENERATE_MIGRATIONS="true"
-                  ;;
-                *)
-                  IS_VALID="false"
-                  echo "❌ Invalid app '$APP' for commercial cloud. Valid options: identity-service, incident-service"
-                  ;;
-              esac
-              ;;
-            "public")
-              TARGET_REPO="public-k8s"
-              ACR_NAME="${{ vars.ACR_PUBLIC_FULL_PATH }}"
-              case "$APP" in
-                "public-users")
-                  IS_VALID="true"
-                  IMAGE_BASE="public-users-service"
-                  GENERATE_MIGRATIONS="true"
-                  ;;
-                *)
-                  IS_VALID="false"
-                  echo "❌ Invalid app '$APP' for public cloud. Valid options: public-users"
-                  ;;
-              esac
-              ;;
-            *)
-              IS_VALID="false"
-              echo "❌ Invalid cloud selection: $CLOUD"
-              ;;
-          esac
-
-          if [[ "$IS_VALID" == "true" ]]; then
-            echo "✅ Configuration valid"
-            echo "  Target Repository: $TARGET_REPO"
-            echo "  Container Registry: $ACR_NAME"
-            echo "  Image Base: $IMAGE_BASE"
-            echo "  Generate Migrations: $GENERATE_MIGRATIONS"
+          if [ -z "${{ vars.ACR_FULL_PATH }}" ]; then
+            echo "❌ ACR_FULL_PATH is required but not set."
+            exit 1
           fi
+          if [ -z "${{ vars.APP_ID }}" ]; then
+            echo "❌ APP_ID is required but not set."
+            exit 1
+          fi
+          echo "✅ Required variables are set"
+          echo "acr_full_path=${{ vars.ACR_FULL_PATH }}" >> $GITHUB_OUTPUT
+          echo "app_id=${{ vars.APP_ID }}" >> $GITHUB_OUTPUT
 
-          echo "target-repository=$TARGET_REPO" >> $GITHUB_OUTPUT
-          echo "acr-name=$ACR_NAME" >> $GITHUB_OUTPUT
-          echo "image-base=$IMAGE_BASE" >> $GITHUB_OUTPUT
-          echo "generate-migrations=$GENERATE_MIGRATIONS" >> $GITHUB_OUTPUT
-          echo "is-valid=$IS_VALID" >> $GITHUB_OUTPUT
+      - name: Check required secrets
+        run: |
+          if [ -z "${{ secrets.APP_PRIVATE_KEY }}" ]; then
+            echo "❌ APP_PRIVATE_KEY secret is required but not set."
+            exit 1
+          fi
+          echo "✅ Required secrets are present"
 
   prepare:
-    name: Compute images for ${{ inputs.app }} to ${{ inputs.cloud }} ${{ inputs.environment }}
-    needs: validate-inputs
-    if: needs.validate-inputs.outputs.is-valid == 'true'
+    name: Compute images for ${{ inputs.apps }} to ${{ inputs.environment }}
     runs-on: ubuntu-latest
+    needs: validate-inputs
     outputs:
       images: ${{ steps.prepare-images.outputs.images }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Prepare image list
         id: prepare-images
         run: |
-          # Build image names using the determined ACR name and image base
-          ACR_NAME="${{ needs.validate-inputs.outputs.acr-name }}"
-          IMAGE_BASE="${{ needs.validate-inputs.outputs.image-base }}"
-          IMAGES="${ACR_NAME}/${IMAGE_BASE}"
-          
-          # Only include the migrations image if needed
-          GENERATE_MIGRATIONS="${{ needs.validate-inputs.outputs.generate-migrations }}"
-          if [[ "$GENERATE_MIGRATIONS" == "true" ]]; then
-            IMAGES="${IMAGES},${ACR_NAME}/${IMAGE_BASE}-migrations"
-          fi
+          ACR_REGISTRY="${{ needs.validate-inputs.outputs.acr_full_path }}"
+
+          case "${{ inputs.apps }}" in
+            "identity-service")
+              IMAGES="${ACR_REGISTRY}/identity-service,${ACR_REGISTRY}/identity-service-migrations"
+              ;;
+            "incident-service")
+              IMAGES="${ACR_REGISTRY}/incident-service,${ACR_REGISTRY}/incident-service-migrations"
+              ;;
+            "public-users")
+              IMAGES="${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations"
+              ;;
+            "all")
+              IMAGES="${ACR_REGISTRY}/identity-service,${ACR_REGISTRY}/identity-service-migrations,${ACR_REGISTRY}/incident-service,${ACR_REGISTRY}/incident-service-migrations,${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations"
+              ;;
+            *)
+              echo "❌ Unknown app selection: ${{ inputs.apps }}"
+              exit 1
+              ;;
+          esac
 
           echo "images=${IMAGES}" >> $GITHUB_OUTPUT
-          echo "Prepared images for ${{ inputs.cloud }} cloud:"
-          echo "  App: ${{ inputs.app }}"
-          echo "  Image Base: ${IMAGE_BASE}"
+          echo "✅ Prepared deployment:"
+          echo "  Apps: ${{ inputs.apps }}"
           echo "  Images: ${IMAGES}"
+          echo "  Tag: ${{ inputs.image_tag }}"
 
-  update-commercial-manifests:
-    name: Update Commercial Manifests Dev
-    if: |
-      inputs.cloud == 'commercial' && 
-      needs.validate-inputs.outputs.is-valid == 'true'
-    needs:
-      - validate-inputs
-      - prepare
+  update-manifests:
+    name: Update Manifests
+    needs: [validate-inputs, prepare]
     uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
     with:
       environment: ${{ inputs.environment }}
-      image_tag: "sha-${{ inputs.image_tag }}"
-      container_images: ${{ needs.prepare.outputs.images  }}
-      create_pr: true
-    secrets:
-      APP_ID: ${{ vars.APP_ID }}
-      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
-
-  update-public-manifests:
-    name: Update Public Manifests Dev
-    if: |
-      inputs.cloud == 'public' && 
-      needs.validate-inputs.outputs.is-valid == 'true'
-    needs:
-      - validate-inputs
-      - prepare
-    uses: intterra-io/public-k8s/.github/workflows/update-image-tags.yml@dev
-    with:
-      environment: ${{ inputs.environment }}
-      image_tag: "sha-${{ inputs.image_tag }}"
-      container_images: ${{ needs.prepare.outputs.images  }}
+      image_tag: "${{ inputs.image_tag }}"
+      container_images: ${{ needs.prepare.outputs.images }}
       create_pr: true
     secrets:
       APP_ID: ${{ vars.APP_ID }}
@@ -196,25 +122,22 @@ jobs:
 
   summary:
     name: Summary
-    needs:
-      - validate-inputs
-      - prepare
-      - update-commercial-manifests
-      - update-public-manifests
-    if: |
-      always() && 
-      needs.validate-inputs.outputs.is-valid == 'true' &&
-      (needs.update-commercial-manifests.result == 'success' || needs.update-commercial-manifests.result == 'skipped') &&
-      (needs.update-public-manifests.result == 'success' || needs.update-public-manifests.result == 'skipped') &&
-      (needs.update-commercial-manifests.result == 'success' || needs.update-public-manifests.result == 'success')
+    needs: [validate-inputs, prepare, update-manifests]
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Summary of Deployment Preparation
+      - name: Deployment Results
         run: |
           echo "🚀 Deployment Summary:"
-          echo "  Cloud: ${{ inputs.cloud }}"
-          echo "  Application: ${{ inputs.app }}"
+          echo "  Status: ${{ needs.update-manifests.result }}"
+          echo "  Applications: ${{ inputs.apps }}"
           echo "  Environment: ${{ inputs.environment }}"
-          echo "  Target Repository: ${{ needs.validate-inputs.outputs.target-repository }}"
           echo "  Images: ${{ needs.prepare.outputs.images }}"
           echo "  Image Tag: ${{ inputs.image_tag }}"
+
+          if [[ "${{ needs.update-manifests.result }}" == "success" ]]; then
+            echo "✅ Deployment preparation completed successfully"
+          else
+            echo "❌ Deployment preparation failed"
+            exit 1
+          fi

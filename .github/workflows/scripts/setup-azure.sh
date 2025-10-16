@@ -11,6 +11,7 @@
 #   -s, --subscription-id SUBSCRIPTION_ID    Azure subscription ID (required)
 #   -g, --resource-group RESOURCE_GROUP      Azure resource group name (required)
 #   -r, --registry REGISTRY_NAME             Azure Container Registry name (required)
+#   -c, --cloud CLOUD_TYPE                   Azure cloud type: AzureCloud, AzureUSGovernment (default: AzureUSGovernment)
 #   --repo REPO_NAME                         GitHub repository name (default: horizon-platform)
 #   --org ORGANIZATION                       GitHub organization (default: intterra-io)
 #   --sp-name SERVICE_PRINCIPAL_NAME         Service principal name (default: gh-actions-REPO_NAME)
@@ -24,6 +25,7 @@
 #     --subscription-id "12345678-1234-1234-1234-123456789012" \
 #     --resource-group "my-resource-group" \
 #     --registry "myregistry" \
+#     --cloud "AzureUSGovernment" \
 #     --branches "main,dev,staging"
 #
 
@@ -38,6 +40,7 @@ DRY_RUN=false
 SUBSCRIPTION_ID=""
 RESOURCE_GROUP=""
 REGISTRY_NAME=""
+AZURE_CLOUD_TYPE="AzureUSGovernment"
 SERVICE_PRINCIPAL_NAME=""
 CLIENT_ID=""
 TENANT_ID=""
@@ -124,10 +127,46 @@ validate_prerequisites() {
         exit 1
     fi
     
+    # Validate Azure cloud type
+    case "$AZURE_CLOUD_TYPE" in
+        "AzureCloud"|"AzureUSGovernment")
+            print_info "Using Azure cloud type: $AZURE_CLOUD_TYPE"
+            ;;
+        *)
+            print_error "Invalid Azure cloud type: $AZURE_CLOUD_TYPE"
+            print_error "Supported values: AzureCloud, AzureUSGovernment"
+            exit 1
+            ;;
+    esac
+    
     # Check if logged into Azure
     if [[ "$DRY_RUN" == "false" ]]; then
         if ! az account show &> /dev/null; then
             print_error "Not logged into Azure. Please run 'az login' first."
+            case "$AZURE_CLOUD_TYPE" in
+                "AzureUSGovernment")
+                    print_error "For Azure Government, use: az login --environment AzureUSGovernment"
+                    ;;
+                "AzureCloud")
+                    print_error "For Azure Commercial, use: az login"
+                    ;;
+            esac
+            exit 1
+        fi
+        
+        # Verify we're logged into the correct cloud
+        local current_cloud
+        current_cloud=$(az cloud show --query name -o tsv 2>/dev/null || echo "")
+        if [[ "$current_cloud" != "$AZURE_CLOUD_TYPE" ]]; then
+            print_error "Logged into wrong Azure cloud. Current: $current_cloud, Expected: $AZURE_CLOUD_TYPE"
+            case "$AZURE_CLOUD_TYPE" in
+                "AzureUSGovernment")
+                    print_error "Switch to Azure Government: az cloud set --name AzureUSGovernment && az login"
+                    ;;
+                "AzureCloud")
+                    print_error "Switch to Azure Commercial: az cloud set --name AzureCloud && az login"
+                    ;;
+            esac
             exit 1
         fi
         
@@ -160,6 +199,10 @@ parse_args() {
                 ;;
             -r|--registry)
                 REGISTRY_NAME="$2"
+                shift 2
+                ;;
+            -c|--cloud)
+                AZURE_CLOUD_TYPE="$2"
                 shift 2
                 ;;
             --repo)
@@ -394,34 +437,44 @@ setup_federated_credentials() {
 generate_github_config() {
     print_info "Generating GitHub repository configuration..."
     
-    # Detect environment based on service principal name or registry name
-    local env_suffix=""
-    if [[ "$SERVICE_PRINCIPAL_NAME" == *"public"* ]] || [[ "$REGISTRY_NAME" == *"public"* ]]; then
-        env_suffix="_PUBLIC"
-    elif [[ "$SERVICE_PRINCIPAL_NAME" == *"commercial"* ]] || [[ "$REGISTRY_NAME" == *"commercial"* ]]; then
-        env_suffix="_COMMERCIAL"
-    else
-        print_warning "Could not detect environment (public/commercial) from service principal or registry name."
-        print_warning "You may need to add the appropriate suffix (_PUBLIC or _COMMERCIAL) to the variable names."
-    fi
+    # Determine ACR domain and environment suffix based on cloud type
+    local acr_domain
+    local cloud_display_name
+    
+    case "$AZURE_CLOUD_TYPE" in
+        "AzureCloud")
+            acr_domain="azurecr.io"
+            cloud_display_name="Azure Commercial"
+            ;;
+        "AzureUSGovernment")
+            acr_domain="azurecr.us"
+            cloud_display_name="Azure Government"
+            ;;
+        *)
+            print_error "Unsupported Azure cloud type: $AZURE_CLOUD_TYPE"
+            exit 1
+            ;;
+    esac
     
     echo
     print_success "=== GitHub Repository Variables ==="
     echo "Add these variables to your GitHub repository:"
     echo "Repository: https://github.com/${ORGANIZATION}/${REPO_NAME}/settings/variables/actions"
     echo
-    echo "AZURE_CLIENT_ID${env_suffix}: $CLIENT_ID"
-    echo "AZURE_TENANT_ID${env_suffix}: $TENANT_ID"
-    echo "AZURE_SUBSCRIPTION_ID${env_suffix}: $SUBSCRIPTION_ID"
-    echo "ACR${env_suffix}_SHORT_PATH: $REGISTRY_NAME"
-    echo "ACR${env_suffix}_FULL_PATH: ${REGISTRY_NAME}.azurecr.io"
+    echo "AZURE_CLIENT_ID: $CLIENT_ID"
+    echo "AZURE_TENANT_ID: $TENANT_ID"
+    echo "AZURE_SUBSCRIPTION_ID: $SUBSCRIPTION_ID"
+    echo "AZURE_CLOUD_TYPE: $AZURE_CLOUD_TYPE"
+    echo "ACR_SHORT_PATH: $REGISTRY_NAME"
+    echo "ACR_FULL_PATH: ${REGISTRY_NAME}.${acr_domain}"
     echo
     
     print_success "=== Configuration Summary ==="
     echo "Organization: $ORGANIZATION"
     echo "Repository: $REPO_NAME"
+    echo "Azure Cloud: $cloud_display_name ($AZURE_CLOUD_TYPE)"
     echo "Service Principal: $SERVICE_PRINCIPAL_NAME"
-    echo "Registry: $REGISTRY_NAME"
+    echo "Registry: $REGISTRY_NAME.${acr_domain}"
     echo "Allowed branches: $BRANCHES"
     echo "Pull request access: $ENABLE_PR"
     echo
