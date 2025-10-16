@@ -11,4 +11,5 @@ export interface GuestInvitationsTable extends EntityTable {
   acceptedUserId: string | null;
   revokedAt: Date | null;
   revokedBy: string | null;
+  emailVerificationToken: string | null;
 }
