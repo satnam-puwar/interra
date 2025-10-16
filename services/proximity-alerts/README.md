@@ -43,7 +43,7 @@ AF1 is intentionally skipped per project scope.
 
 - `azure-functions/af2-location-processor/`
   - Azure Functions app (Node.js) with Event Hub trigger
-  - Code-first model files at app root: `handler.js` (logic) and `functions.js` (trigger registration)
+  - Code-first model files at app root: `handler.js` (logic) and `index.js` (trigger registration)
   - `host.json`, `package.json`
   - Test: `handler.spec.ts`
 - `app/` — infrastructure services (Redis, Cosmos, DB, Event Hub), proximity services, **perimeter state service**
@@ -1166,7 +1166,7 @@ docker push $IMAGE
 
 ## Handler Details
 
-- Code-first: `functions.js` registers the Event Hub trigger (env: `EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`). No `function.json` is used.
+- Code-first: `index.js` registers the Event Hub trigger (env: `EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`). No `function.json` is used.
 - `handler.js` uses pino for structured logging and imports the DI bundle from `./dist/di.js`. If you change the bundling location, update the require path accordingly.
 
 ## Reusing Modules
