@@ -71,18 +71,18 @@ lib/
 
 When creating or searching for files:
 
-| What You Need         | Where to Look                                              |
-| --------------------- | ---------------------------------------------------------- |
-| HTTP endpoints        | `services/{service}/adapters/http/`                        |
-| Business rules        | `services/{service}/domain/`                               |
-| Use cases             | `services/{service}/app/`                                  |
-| Request/Response DTOs | `services/{service}/app/dtos/`                             |
-| Database repositories | `services/{service}/infrastructure/database/repositories/` |
-| SQL migrations        | `services/{service}/infrastructure/database/migrations/`   |
-| Shared entities       | `lib/shared-domain/entities/`                              |
-| Value objects         | `lib/shared-domain/value-objects/`                         |
-| Custom errors         | `lib/errors/`                                              |
-| HTTP middleware       | `lib/http/middleware/`                                     |
+| What You Need         | Where to Look                                            |
+| --------------------- | -------------------------------------------------------- |
+| HTTP endpoints        | `services/{service}/adapters/http/`                      |
+| Business rules        | `services/{service}/domain/`                             |
+| Use cases             | `services/{service}/app/`                                |
+| Request/Response DTOs | `services/{service}/app/dtos/`                           |
+| Database repositories | `services/{service}/infrastructure/repositories/`        |
+| SQL migrations        | `services/{service}/infrastructure/database/migrations/` |
+| Shared entities       | `lib/shared-domain/entities/`                            |
+| Value objects         | `lib/shared-domain/value-objects/`                       |
+| Custom errors         | `lib/errors/`                                            |
+| HTTP middleware       | `lib/http/middleware/`                                   |
 
 ## Commands Reference
 
@@ -230,7 +230,7 @@ export interface IUserRepository {
   save(user: User): Promise<void>;
 }
 
-// infrastructure/database/repositories/user.repo.pg.ts
+// infrastructure/repositories/user.repo.pg.ts
 export class UserRepository implements IUserRepository {
   constructor(private db: Database) {}
 
@@ -312,7 +312,7 @@ Each service has a `di.ts` file using `fastify-di`:
 ```typescript
 // di.ts
 import { FastifyInstance } from 'fastify';
-import { UserRepository } from './infrastructure/database/repositories/user-repository';
+import { UserRepository } from './infrastructure/repositories/user-repository';
 import { UserService } from './domain/services/user-service';
 
 export const registerDependencies = (fastify: FastifyInstance) => {
@@ -431,7 +431,7 @@ export interface IProductRepository {
   save(product: Product): Promise<void>;
 }
 
-// 3. Repository Implementation (infrastructure/database/repositories/product.repo.pg.ts)
+// 3. Repository Implementation (infrastructure/repositories/product.repo.pg.ts)
 import { IProductRepository } from '../../../domain/repositories/product.repo.interface';
 
 export class ProductRepository implements IProductRepository {
@@ -479,7 +479,7 @@ export const registerProductRoutes = (fastify: FastifyInstance) => {
   );
 };
 
-// 6. Test (infrastructure/database/repositories/product.repo.pg.spec.ts)
+// 6. Test (infrastructure/repositories/product.repo.pg.spec.ts)
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PostgreSQLContainer } from '@testcontainers/postgresql';
 

@@ -85,20 +85,20 @@ horizon-platform/
 
 When creating or looking for files, use these patterns:
 
-| File Type               | Location                                                   |
-| ----------------------- | ---------------------------------------------------------- |
-| HTTP Routes/Controllers | `services/{service}/adapters/http/`                        |
-| Business Logic          | `services/{service}/domain/`                               |
-| Use Cases               | `services/{service}/app/`                                  |
-| DTOs                    | `services/{service}/app/dtos/`                             |
-| Repositories            | `services/{service}/infrastructure/database/repositories/` |
-| Migrations              | `services/{service}/infrastructure/database/migrations/`   |
-| Database Setup          | `services/{service}/infrastructure/database/`              |
-| Shared Entities         | `lib/shared-domain/entities/`                              |
-| Value Objects           | `lib/shared-domain/value-objects/`                         |
-| Error Classes           | `lib/errors/`                                              |
-| HTTP Utilities          | `lib/http/`                                                |
-| Authorization           | `lib/authz/`                                               |
+| File Type               | Location                                                 |
+| ----------------------- | -------------------------------------------------------- |
+| HTTP Routes/Controllers | `services/{service}/adapters/http/`                      |
+| Business Logic          | `services/{service}/domain/`                             |
+| Use Cases               | `services/{service}/app/`                                |
+| DTOs                    | `services/{service}/app/dtos/`                           |
+| Repositories            | `services/{service}/infrastructure/repositories/`        |
+| Migrations              | `services/{service}/infrastructure/database/migrations/` |
+| Database Setup          | `services/{service}/infrastructure/database/`            |
+| Shared Entities         | `lib/shared-domain/entities/`                            |
+| Value Objects           | `lib/shared-domain/value-objects/`                       |
+| Error Classes           | `lib/errors/`                                            |
+| HTTP Utilities          | `lib/http/`                                              |
+| Authorization           | `lib/authz/`                                             |
 
 ## Development Commands
 
@@ -284,7 +284,7 @@ const users = await prisma.user.findMany();
 ### Repository Pattern
 
 - Define interfaces in `domain/`
-- Implement in `infrastructure/database/repositories/`
+- Implement in `infrastructure/repositories/`
 - Inject into services via DI
 
 ```typescript
@@ -294,7 +294,7 @@ export interface IUserRepository {
   save(user: User): Promise<void>;
 }
 
-// infrastructure/database/repositories/user.repo.pg.ts
+// infrastructure/repositories/user.repo.pg.ts
 export class UserRepository implements IUserRepository {
   // Kysely implementation
 }
