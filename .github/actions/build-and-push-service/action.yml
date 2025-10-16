@@ -7,6 +7,10 @@ inputs:
   service-key:
     description: "Service key for artifact naming (e.g., identity-svc, public-users)"
     required: true
+  azure-cloud-type:
+    description: "Type of Azure cloud environment (e.g., AzureUSGovernment, AzureCloud)"
+    required: false
+    default: "AzureUSGovernment"
   azure-client-id:
     description: "Azure Client ID for authentication"
     required: true
@@ -24,9 +28,6 @@ inputs:
     required: true
   node-env-value:
     description: "Node environment value for Docker build"
-    required: true
-  cloud-type:
-    description: "Cloud type for artifact naming (commercial/public)"
     required: true
   git-sha:
     description: "Git SHA to use for image tagging"
@@ -56,6 +57,20 @@ outputs:
 runs:
   using: "composite"
   steps:
+    - name: Validate Azure cloud type input
+      shell: bash
+      run: |
+        case "${{ inputs.azure-cloud-type }}" in
+          AzureCloud|AzureUSGovernment)
+            echo "Azure cloud type is valid: ${{ inputs.azure-cloud-type }}"
+            ;;
+          *)
+            echo "❌ Invalid azure-cloud-type: ${{ inputs.azure-cloud-type }}"
+            echo "Must be one of: AzureCloud, AzureUSGovernment"
+            exit 1
+            ;;
+        esac
+
     - name: Validate Azure environment variables
       shell: bash
       run: |
@@ -98,6 +113,7 @@ runs:
         client-id: ${{ inputs.azure-client-id }}
         tenant-id: ${{ inputs.azure-tenant-id }}
         subscription-id: ${{ inputs.azure-subscription-id }}
+        environment: "${{ inputs.azure-cloud-type }}"
 
     - name: Log in to Azure Container Registry
       shell: bash
@@ -121,11 +137,11 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
-            org.opencontainers.image.revision=${{ inputs.git-sha }}
-            org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
-            org.opencontainers.image.licenses=Proprietary
+          org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
+          org.opencontainers.image.revision=${{ inputs.git-sha }}
+          org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
+          org.opencontainers.image.licenses=Proprietary
 
     - name: Extract metadata for migrations image
       id: meta-migrations
@@ -142,11 +158,11 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
-            org.opencontainers.image.revision=${{ inputs.git-sha }}
-            org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
-            org.opencontainers.image.licenses=Proprietary
+          org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
+          org.opencontainers.image.revision=${{ inputs.git-sha }}
+          org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
+          org.opencontainers.image.licenses=Proprietary
 
     - name: Check if main Dockerfile exists
       id: check-main
@@ -258,17 +274,17 @@ runs:
       shell: bash
       run: |
         mkdir -p /tmp
-        echo "${{ steps.collect-images.outputs.images }}" > /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+        echo "${{ steps.collect-images.outputs.images }}" > /tmp/images-${{ inputs.service-key }}.txt
 
     - name: Upload images artifact
       uses: actions/upload-artifact@v4
       with:
-        name: ${{ inputs.cloud-type }}-images-${{ inputs.service-key }}
-        path: /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+        name: images-${{ inputs.service-key }}
+        path: /tmp/images-${{ inputs.service-key }}.txt
         retention-days: 1
 
     - name: Set artifact name output
       id: set-artifact-name
       shell: bash
       run: |
-        echo "artifact-name=${{ inputs.cloud-type }}-images-${{ inputs.service-key }}" >> $GITHUB_OUTPUT
+        echo "artifact-name=images-${{ inputs.service-key }}" >> $GITHUB_OUTPUT
