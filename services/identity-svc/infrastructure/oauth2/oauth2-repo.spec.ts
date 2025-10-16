@@ -39,6 +39,7 @@ describe('ExternalAuthRepository', () => {
       // new config values used by createAuthExternalStaff and sendForgotPasswordUrl
       magicLoginTemplateId: 'tmpl-123',
       passwordResetTemplateId: 'pr-tpl-123',
+      loginNotificationTemplateId: 'login-template-id',
     };
     mockGetConfig.mockReturnValue(mockConfig);
     repository = new ExternalAuthRepository();
@@ -85,10 +86,16 @@ describe('ExternalAuthRepository', () => {
     };
 
     it('should successfully exchange code for tokens', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: vi.fn().mockResolvedValue(mockTokenResponse),
-      } as unknown as Response);
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue(mockTokenResponse),
+        } as unknown as Response) // token response
+        .mockResolvedValueOnce({
+          ok: true,
+          text: vi.fn().mockResolvedValue(''),
+          json: vi.fn(),
+        } as unknown as Response); // email send response
 
       const result = await repository.exchangeCodeForTokens('code');
 
@@ -100,6 +107,13 @@ describe('ExternalAuthRepository', () => {
           body: expect.stringContaining('grant_type=authorization_code'),
         }),
       );
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/email/send/login-template-id',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ Authorization: 'test-api-key' }),
+        }),
+      );
       expect(result).toEqual({
         accessToken: 'test-access-token',
         idToken: 'test-id-token',
@@ -109,8 +123,56 @@ describe('ExternalAuthRepository', () => {
       });
     });
 
+    it('should send login notification with empty userIds when userId missing', async () => {
+      const respNoUser = { ...mockTokenResponse, userId: '   ' };
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue(respNoUser),
+        } as unknown as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          text: vi.fn().mockResolvedValue(''),
+          json: vi.fn(),
+        } as unknown as Response);
+
+      await repository.exchangeCodeForTokens('code2');
+      const [, emailCall] = mockFetch.mock.calls; // second call is email send
+      const body = JSON.parse(emailCall[1].body as string);
+      expect(body.userIds).toEqual([]);
+    });
+
+    it('should succeed and log warning when login email send fails', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {
+        // suppressed in test
+      });
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue(mockTokenResponse),
+        } as unknown as Response)
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 500,
+          text: vi.fn().mockResolvedValue('server error'),
+        } as unknown as Response);
+
+      const result = await repository.exchangeCodeForTokens('code3');
+      expect(result).toEqual({
+        accessToken: 'test-access-token',
+        idToken: 'test-id-token',
+        scope: 'openid email profile',
+        userId: 'test-user-id',
+        tokenType: 'Bearer',
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(warnSpy).toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
+
     it('should throw UnauthorizedError when fetch returns non-ok', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
+      mockFetch.mockClear();
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 400 } as unknown as Response);
 
       await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow(UnauthorizedError);
       await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow(
@@ -761,6 +823,145 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
         'Failed to delete external auth user',
       );
+    });
+  });
+  describe('createAuthExternalStaff', () => {
+    const payload: Oauth2CreatePayload = {
+      email: 'staff@example.com',
+      password: 'pw',
+      firstName: 'Staff',
+      lastName: 'User',
+      tenantId: new UUID().attributes.value,
+    };
+
+    it('should use existing user if found and send magic email', async () => {
+      mockFetch
+        // search existing user
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({ user: { id: 'existing-user-id' } }),
+        } as unknown as Response)
+        // email send
+        .mockResolvedValueOnce({
+          ok: true,
+          text: vi.fn().mockResolvedValue(''),
+        } as unknown as Response);
+
+      const res = await repository.createAuthExternalStaff(payload);
+      expect(res).toEqual({ authId: 'existing-user-id', email: payload.email });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/email/send/${mockConfig.magicLoginTemplateId}`,
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    it('should create user when not found then send magic email', async () => {
+      mockFetch
+        // search returns no user
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({}),
+        } as unknown as Response)
+        // create user
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({ user: { id: 'new-user-id' } }),
+          text: vi.fn(),
+        } as unknown as Response)
+        // email send
+        .mockResolvedValueOnce({
+          ok: true,
+          text: vi.fn().mockResolvedValue(''),
+        } as unknown as Response);
+
+      const res = await repository.createAuthExternalStaff(payload);
+      expect(res).toEqual({ authId: 'new-user-id', email: payload.email });
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        2,
+        'https://test-auth.example.com/api/user',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        3,
+        `https://test-auth.example.com/api/email/send/${mockConfig.magicLoginTemplateId}`,
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    it('should throw when create user fails', async () => {
+      mockFetch
+        // search returns no user
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({}),
+        } as unknown as Response)
+        // create user non-ok
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 400,
+          text: vi.fn().mockResolvedValue('bad create'),
+        } as unknown as Response);
+
+      await expect(repository.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'Failed to create or send magic link to user',
+      });
+    });
+
+    it('should throw when email send fails', async () => {
+      mockFetch
+        // search returns no user
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({}),
+        } as unknown as Response)
+        // create user success
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({ user: { id: 'new-user-id' } }),
+          text: vi.fn(),
+        } as unknown as Response)
+        // email send non-ok
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 500,
+          text: vi.fn().mockResolvedValue('email error'),
+        } as unknown as Response);
+
+      await expect(repository.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'Failed to create or send magic link to user',
+      });
+    });
+
+    it('should throw when resulting user id is blank', async () => {
+      mockFetch
+        // search returns no user
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({}),
+        } as unknown as Response)
+        // create user returns blank id
+        .mockResolvedValueOnce({
+          ok: true,
+          json: vi.fn().mockResolvedValue({ user: { id: '   ' } }),
+          text: vi.fn(),
+        } as unknown as Response);
+
+      await expect(repository.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'Failed to create or send magic link to user',
+      });
+    });
+
+    it('should throw when API key invalid', async () => {
+      mockGetConfig.mockReturnValue({ ...mockConfig, apiKey: '  ' });
+      const repo = new ExternalAuthRepository();
+      await expect(repo.createAuthExternalStaff(payload)).rejects.toMatchObject({
+        name: 'UnauthorizedError',
+        message: 'API key is not configured or is invalid',
+      });
     });
   });
   describe('sendForgotPasswordUrl', () => {

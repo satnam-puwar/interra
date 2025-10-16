@@ -98,6 +98,7 @@ function buildFastifyWithTermsService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   } as unknown as IOauth2Repository;
 
   const mockTenantService: MockedObject<ITenantService> = {
@@ -166,6 +167,8 @@ function buildFastifyWithTermsService(
     revokeInvitations: vi.fn(),
     deleteInvitations: vi.fn(),
     extendInvitationExpiration: vi.fn(),
+    acceptGuestInvitation: vi.fn(),
+    getGuestInvitationByToken: vi.fn(),
   };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),

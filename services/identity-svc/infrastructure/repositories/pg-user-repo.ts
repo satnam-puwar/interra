@@ -32,6 +32,7 @@ function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']
       username: userData.username,
       ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
+      emailVerified: userData.isEmailVerified,
       // isDeleted: userData.isDeleted,
     },
     {
@@ -71,6 +72,7 @@ export class PgUserRepo implements IUserRepository {
           username: user.attributes.username,
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
+          isEmailVerified: user.attributes.emailVerified,
           isDeleted: user.isDeleted,
           createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
@@ -339,6 +341,7 @@ export class PgUserRepo implements IUserRepository {
         username: userData.username,
         ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
         isActive: userData.isActive,
+        emailVerified: userData.isEmailVerified,
         // isDeleted: userData.isDeleted,
       },
       {

@@ -102,6 +102,7 @@ function buildFastifyWithTenantService(
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     createAuthExternalTenant: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),

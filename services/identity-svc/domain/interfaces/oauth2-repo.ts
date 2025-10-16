@@ -70,4 +70,5 @@ export interface IOauth2Repository {
   verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(loginId: string, currentPassword: string, newPassword: string): Promise<void>;
   createAuthExternalTenant(tenantName: string): Promise<AuthTenantResponseData>;
+  sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
 }

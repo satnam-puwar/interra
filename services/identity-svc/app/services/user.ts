@@ -237,7 +237,18 @@ export class UserService implements IUserService {
       existingUser.deactivate(actorUuid);
     }
 
-    return this.userRepo.save(existingUser);
+    const persisted = await this.userRepo.save(existingUser);
+    // Send email notification if the account was re-enabled or disabled
+    try {
+      await this.externalAuthRepository.sendAccountStatusEmail(
+        existingUser.attributes.authId,
+        status,
+      );
+    } catch (err) {
+      console.error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`, err);
+    }
+
+    return persisted;
   }
 
   async getUsers(query: UserListQuery): Promise<UserListResponse> {
