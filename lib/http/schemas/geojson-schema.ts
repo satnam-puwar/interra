@@ -1,6 +1,18 @@
 import { Type, type TSchema } from '@sinclair/typebox';
 
 /**
+ * GeoJSON bounding box: exactly 4 numbers (2D) or 6 numbers (3D)
+ * Reference: https://tools.ietf.org/html/rfc7946#section-5
+ */
+const bboxSchema = Type.Union(
+  [
+    Type.Array(Type.Number(), { minItems: 4, maxItems: 4 }),
+    Type.Array(Type.Number(), { minItems: 6, maxItems: 6 }),
+  ],
+  { description: 'GeoJSON bounding box' },
+);
+
+/**
  * GeoJSON Position: [longitude, latitude] or [longitude, latitude, altitude]
  * Reference: https://tools.ietf.org/html/rfc7946#section-3.1.1
  */
@@ -18,7 +30,7 @@ export const pointSchema: TSchema = Type.Object(
   {
     type: Type.Literal('Point'),
     coordinates: positionSchema,
-    bbox: Type.Optional(Type.Array(Type.Number())),
+    bbox: Type.Optional(bboxSchema),
   },
   { description: 'GeoJSON Point geometry' },
 );
@@ -39,7 +51,7 @@ export const lineStringSchema: TSchema = Type.Object(
   {
     type: Type.Literal('LineString'),
     coordinates: lineStringCoordinatesSchema,
-    bbox: Type.Optional(Type.Array(Type.Number())),
+    bbox: Type.Optional(bboxSchema),
   },
   { description: 'GeoJSON LineString geometry' },
 );
@@ -60,7 +72,7 @@ export const polygonSchema: TSchema = Type.Object(
   {
     type: Type.Literal('Polygon'),
     coordinates: Type.Array(linearRingSchema, { minItems: 1 }),
-    bbox: Type.Optional(Type.Array(Type.Number())),
+    bbox: Type.Optional(bboxSchema),
   },
   { description: 'GeoJSON Polygon geometry' },
 );
@@ -73,7 +85,7 @@ export const multiPointSchema: TSchema = Type.Object(
   {
     type: Type.Literal('MultiPoint'),
     coordinates: Type.Array(positionSchema),
-    bbox: Type.Optional(Type.Array(Type.Number())),
+    bbox: Type.Optional(bboxSchema),
   },
   { description: 'GeoJSON MultiPoint geometry' },
 );
@@ -86,7 +98,7 @@ export const multiLineStringSchema: TSchema = Type.Object(
   {
     type: Type.Literal('MultiLineString'),
     coordinates: Type.Array(lineStringCoordinatesSchema),
-    bbox: Type.Optional(Type.Array(Type.Number())),
+    bbox: Type.Optional(bboxSchema),
   },
   { description: 'GeoJSON MultiLineString geometry' },
 );
@@ -102,7 +114,7 @@ export const multiPolygonSchema: TSchema = Type.Object(
       Type.Array(linearRingSchema, { minItems: 1 }),
       { minItems: 1 },
     ),
-    bbox: Type.Optional(Type.Array(Type.Number())),
+    bbox: Type.Optional(bboxSchema),
   },
   { description: 'GeoJSON MultiPolygon geometry' },
 );
