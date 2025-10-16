@@ -232,6 +232,18 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
           404: errorResponseSchemas[404],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'guest-invitation:create',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
       const payload = req.body;
