@@ -33,6 +33,14 @@ export class UserService implements IUserService {
       throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
     }
 
+    // Check if user already exists by username
+    const existingUsername = await this.userRepo.getByUsername(payload.username);
+    if (existingUsername) {
+      throw new UniqueConstraintViolationError(
+        `User with username ${payload.username} already exists`,
+      );
+    }
+
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
@@ -223,7 +231,18 @@ export class UserService implements IUserService {
       existingUser.deactivate(actorUuid);
     }
 
-    return this.userRepo.save(existingUser);
+    const persisted = await this.userRepo.save(existingUser);
+    // Send email notification if the account was re-enabled or disabled
+    try {
+      await this.externalAuthRepository.sendAccountStatusEmail(
+        existingUser.attributes.authId,
+        status,
+      );
+    } catch (err) {
+      console.error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`, err);
+    }
+
+    return persisted;
   }
 
   async getUsers(query: UserListQuery): Promise<UserListResponse> {

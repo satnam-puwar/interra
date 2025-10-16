@@ -63,6 +63,39 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       const data = await response.json();
 
+      // Send login notification email via FusionAuth template
+      if (
+        typeof this.config.loginNotificationTemplateId === 'string' &&
+        this.config.loginNotificationTemplateId != null &&
+        this.config.loginNotificationTemplateId.trim() !== ''
+      ) {
+        try {
+          const emailRes = await fetch(
+            `${this.config.baseUrl}/api/email/send/${this.config.loginNotificationTemplateId}`,
+            {
+              method: 'POST',
+              headers: {
+                ...(this.config.apiKey != null ? { Authorization: this.config.apiKey } : {}),
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                userIds:
+                  typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
+                requestData: {
+                  loginAt: new Date().toISOString(),
+                },
+              }),
+            },
+          );
+          if (!emailRes.ok) {
+            const errText = await emailRes.text();
+            console.warn(`Login email send failed: ${emailRes.status} - ${errText}`);
+          }
+        } catch (e) {
+          console.warn('Login email send threw:', e);
+        }
+      }
+
       return {
         accessToken: data.access_token,
         idToken: data.id_token,
@@ -384,5 +417,32 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
     }
     return Promise.resolve();
+  }
+
+  // Sends an account re-enabled notification email via FusionAuth template
+  async sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void> {
+    const templateId = status
+      ? this.config.accountReenabledTemplateId
+      : this.config.accountDisabledTemplateId;
+    if (typeof templateId === 'string' && templateId.trim() !== '') {
+      try {
+        const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
+          method: 'POST',
+          headers: {
+            Authorization: this.config.apiKey!,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ userIds: [userId.attributes.value] }),
+        });
+        if (!emailRes.ok) {
+          const errText = await emailRes.text();
+          throw new Error(`FusionAuth email send failed: ${emailRes.status} - ${errText}`);
+        }
+        return Promise.resolve();
+      } catch (err) {
+        console.error(`FusionAuth account ${status ? 're-enabled' : 'disabled'} email error:`, err);
+        throw new Error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`);
+      }
+    }
   }
 }

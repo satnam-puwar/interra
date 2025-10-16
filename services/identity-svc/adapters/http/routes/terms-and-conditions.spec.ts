@@ -98,6 +98,7 @@ function buildFastifyWithTermsService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
@@ -163,10 +164,23 @@ function buildFastifyWithTermsService(
     createGuestInvitations: vi.fn(),
     getGuestInvitations: vi.fn(),
     getUserInvitations: vi.fn(),
+    revokeInvitations: vi.fn(),
+    deleteInvitations: vi.fn(),
+    extendInvitationExpiration: vi.fn(),
+    acceptGuestInvitation: vi.fn(),
+    getGuestInvitationByToken: vi.fn(),
   };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
     getMfaByUserId: vi.fn(),
+  };
+
+  // Add a mock notificationService to satisfy the DI container type
+  const mockNotificationService = {
+    sendNotification: vi.fn(),
+    getNotificationPreferences: vi.fn(),
+    updateNotificationPreferences: vi.fn(),
+    // Add other methods as needed for your tests
   };
 
   const diContainer: IdentityServiceDIContainer = {
@@ -186,6 +200,8 @@ function buildFastifyWithTermsService(
     staffService: mockStaffService,
     invitationService: mockInvitationService,
     passwordPolicy: {} as any,
+    notificationService: mockNotificationService,
+    user2FaService: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

@@ -44,6 +44,10 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, 
     '/locations',
     {
       schema: {
+        description:
+          'Create a new location for the authenticated user with address, coordinates, and radius information',
+        summary: 'Create location',
+        tags: ['Locations'],
         body: createLocationSchema,
         response: {
           201: locationSchema,
@@ -72,6 +76,9 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, 
     '/locations',
     {
       schema: {
+        description: 'Retrieve all locations associated with the authenticated user',
+        summary: 'Get user locations',
+        tags: ['Locations'],
         response: {
           200: Type.Array(locationSchema),
           401: errorResponseSchemas[401],
@@ -99,6 +106,9 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, 
     '/locations/:id',
     {
       schema: {
+        description: 'Update an existing location by ID. Only provided fields will be updated.',
+        summary: 'Update location',
+        tags: ['Locations'],
         params: locationIdParam,
         body: updateLocationSchema,
         response: {
@@ -121,6 +131,9 @@ const locationRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, 
     '/locations/:id',
     {
       schema: {
+        description: 'Delete a specific location by ID. Returns success confirmation.',
+        summary: 'Delete location',
+        tags: ['Locations'],
         params: locationIdParam,
         response: {
           200: Type.Object({ success: Type.Boolean() }),

@@ -67,6 +67,17 @@ export interface UserListDTO {
   };
 }
 
+export interface CreateGuestUserDTO {
+  firstName: string;
+  lastName: string;
+  password: string;
+  confirmPassword: string;
+  email: string;
+  username: string;
+  phoneNumber?: string;
+  title?: string;
+}
+
 export function transformUserToDTO(user: User): UserDTO {
   const attributes: UserDTO['attributes'] = {
     authId: user.attributes.authId.attributes.value,

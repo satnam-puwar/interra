@@ -111,6 +111,7 @@ function buildFastifyWithModuleService(
     sendForgotPasswordUrl: vi.fn(),
     changeUserPassword: vi.fn(),
     verifyUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -152,10 +153,12 @@ function buildFastifyWithModuleService(
     entraUserService: mockEntraUserService,
     staffService: mockStaffService,
     userMfaService: mockUserMfa,
+    user2FaService: {} as any,
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
     passwordPolicy: {} as any,
     invitationService: {} as any,
+    notificationService: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

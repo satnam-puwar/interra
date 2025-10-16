@@ -74,6 +74,7 @@ function buildFastifyWithUserService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -126,11 +127,13 @@ function buildFastifyWithUserService(
     moduleService: moduleService,
     staffService: mockStaffService,
     userMfaService: mockUserMfaService,
+    user2FaService: {} as any,
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
     passwordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
+    notificationService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);

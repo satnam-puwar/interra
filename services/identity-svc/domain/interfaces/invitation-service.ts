@@ -1,5 +1,7 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserInvitationRepoQuery, UserInvitationData } from './invitation-repo';
+import type { Principal } from '@intterra/authz';
+import type { CreateGuestUserDTO } from '@app/dtos';
 
 export type InvitationTargetAudience =
   | 'MY_AGENCY_USERS'
@@ -8,11 +10,11 @@ export type InvitationTargetAudience =
 
 export interface CreateInvitationLinkPayload {
   tenantId: string;
-  purpose?: string;
+  purpose: string;
   targetAudience: InvitationTargetAudience;
-  expiresAt: string; // ISO date string
-  roleIds?: UUID[];
-  groupIds?: UUID[];
+  expiresAt: string;
+  roleIds: UUID[];
+  groupIds: UUID[];
   createdBy: string;
   updatedBy: string;
 }
@@ -44,9 +46,9 @@ export interface CreateGuestInvitationPayload {
   emails: string[];
   linkExpiresAt: string; // ISO date string
   accountExpiresAt: string; // ISO date string
-  purpose?: string;
-  roleIds?: UUID[];
-  groupIds?: UUID[];
+  purpose: string;
+  roleIds: UUID[];
+  groupIds: UUID[];
   createdBy: string;
   updatedBy: string;
 }
@@ -142,4 +144,15 @@ export interface IInvitationService {
   createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
+  revokeInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
+  deleteInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
+  extendInvitationExpiration(
+    newExpiresAt: Date,
+    invitationIds: UUID[],
+    principal: Principal,
+  ): Promise<void>;
+  getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ token: string; email: string; agency: string } | null>;
+  acceptGuestInvitation(token: string, payload: CreateGuestUserDTO): Promise<void>;
 }

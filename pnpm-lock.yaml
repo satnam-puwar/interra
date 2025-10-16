@@ -103,6 +103,8 @@ importers:
         specifier: ^3.2.4
         version: 3.2.4(@types/node@24.3.1)(jiti@2.5.1)(tsx@4.20.5)(yaml@2.8.0)
 
+  lib: {}
+
   lib/authz:
     dependencies:
       '@casbin/redis-watcher':
@@ -131,6 +133,12 @@ importers:
       '@intterra/errors':
         specifier: workspace:*
         version: link:../errors
+      '@intterra/shared-domain':
+        specifier: workspace:*
+        version: link:../shared-domain
+      '@sinclair/typebox':
+        specifier: ^0.34.40
+        version: 0.34.41
       casbin:
         specifier: ^5.38.0
         version: 5.38.0

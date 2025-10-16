@@ -1,0 +1,11 @@
+# Use the official Flyway image as the base
+FROM flyway/flyway:11.12.0
+
+# Create a directory for migration scripts
+WORKDIR /flyway/sql
+
+# Copy migration files into the container
+COPY infrastructure/database/migrations/ /flyway/sql/
+
+# Set default command to run migrations (can be overridden)
+CMD ["migrate"]
