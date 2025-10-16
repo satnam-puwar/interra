@@ -282,9 +282,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         auth: {
           requires: [
             {
-              action: 'guest-invitations:read',
+              action: 'guest-invitation:read',
               resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'guest-invitations', SERVICE_NAME);
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
               },
             },
           ],
@@ -454,9 +454,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         auth: {
           requires: [
             {
-              action: 'guest-invitations:read',
+              action: 'guest-invitation:read',
               resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'guest-invitations', SERVICE_NAME);
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
               },
             },
           ],
@@ -511,9 +511,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         auth: {
           requires: [
             {
-              action: 'guest-invitations:revoke',
+              action: 'guest-invitation:revoke',
               resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'guest-invitations', SERVICE_NAME);
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
               },
             },
           ],
