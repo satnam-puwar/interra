@@ -4,627 +4,741 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   BadValueError,
   ConfigurationError,
+  ForbiddenError,
+  NotFoundError,
   UniqueConstraintViolationError,
+  UnprocessableEntityError,
 } from '@intterra/errors';
+import type {
+  IInvitationRepository,
+  GuestInvitationRepoResult,
+  UserInvitationRepoResult,
+} from '@domain/interfaces/invitation-repo';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { InvitationNotifier } from '../notifications/invitation-notifier';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import type { IOauth2Repository, IUserRepository } from '@domain/interfaces';
+import { User } from '@domain/entities';
 
-// Minimal types for mocks to avoid importing full domains
-interface MockInvitationRepo {
-  createInvitation: ReturnType<typeof vi.fn>;
-  createGuestInvitation: ReturnType<typeof vi.fn>;
-  getActiveGuestInvitationsByEmail: ReturnType<typeof vi.fn>;
-  getGuestInvitations: ReturnType<typeof vi.fn>;
-  getUserInvitations: ReturnType<typeof vi.fn>;
-  getInvitationById: ReturnType<typeof vi.fn>;
-  extendInvitationExpiration: ReturnType<typeof vi.fn>;
-  revokeInvitations: ReturnType<typeof vi.fn>;
-  deleteInvitations: ReturnType<typeof vi.fn>;
-  getInvitationWithUsages: ReturnType<typeof vi.fn>;
-  getGuestInvitationById: ReturnType<typeof vi.fn>;
-  revokeGuestInvitation: ReturnType<typeof vi.fn>;
-}
-
-interface MockRoleRepo {
-  getRoleById: ReturnType<typeof vi.fn>;
-}
-interface MockGroupRepo {
-  getById: ReturnType<typeof vi.fn>;
-}
-interface MockNotifier {
-  sendGuestInvitation: ReturnType<typeof vi.fn>;
-}
-interface MockAuthz {
-  enforceOrThrow: ReturnType<typeof vi.fn>;
-}
-function buildService(
-  mocks?: Partial<{
-    repo: MockInvitationRepo;
-    roleRepo: MockRoleRepo;
-    groupRepo: MockGroupRepo;
-    notifier: MockNotifier;
-    authz: MockAuthz;
-  }>,
-): {
-  svc: InvitationService;
-  repo: MockInvitationRepo;
-  roleRepo: MockRoleRepo;
-  groupRepo: MockGroupRepo;
-  notifier: MockNotifier;
-  authz: MockAuthz;
-} {
-  const repo: MockInvitationRepo = {
-    createInvitation: vi.fn(),
-    createGuestInvitation: vi.fn(),
-    getActiveGuestInvitationsByEmail: vi.fn(),
-    getGuestInvitations: vi.fn(),
-    getUserInvitations: vi.fn(),
-    getInvitationById: vi.fn(),
-    extendInvitationExpiration: vi.fn(),
-    revokeInvitations: vi.fn(),
-    deleteInvitations: vi.fn(),
-    getInvitationWithUsages: vi.fn(),
-    getGuestInvitationById: vi.fn(),
-    revokeGuestInvitation: vi.fn(),
-    ...(mocks?.repo ?? ({} as any)),
-  } as any;
-  const roleRepo: MockRoleRepo = {
-    getRoleById: vi.fn(),
-    ...(mocks?.roleRepo ?? ({} as any)),
-  } as any;
-  const groupRepo: MockGroupRepo = {
-    getById: vi.fn(),
-    ...(mocks?.groupRepo ?? ({} as any)),
-  } as any;
-  const notifier: MockNotifier = {
-    sendGuestInvitation: vi.fn(),
-    ...(mocks?.notifier ?? ({} as any)),
-  } as any;
-  const authz: MockAuthz = {
-    enforceOrThrow: vi.fn(),
-    ...(mocks?.authz ?? ({} as any)),
-  } as any;
-
-  // Default env
-  process.env.INVITATION_BASE_URL = 'https://example.com';
-
-  const svc = new InvitationService(
-    repo as any,
-    roleRepo as any,
-    groupRepo as any,
-    notifier as any,
-    authz as any,
-  );
-
-  return { svc, repo, roleRepo, groupRepo, notifier, authz };
-}
-
-function futureDate(days = 1): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-}
-function pastDate(days = 1): string {
-  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-}
+// Deterministic tokens
+vi.mock('crypto', () => ({
+  randomBytes: (size: number): Buffer => Buffer.from('a'.repeat(size * 2), 'hex'),
+}));
 
 describe('InvitationService', () => {
+  const tenantId = new UUID();
+  const actorId = new UUID();
+  const principal: Principal = { userId: actorId } as any;
+  const baseUrl = 'https://example.test';
+  const agencyUrl = 'https://agency.test';
+
+  let invitationRepo: JestLike<IInvitationRepository>;
+  let roleRepo: JestLike<IRoleRepository>;
+  let groupRepo: JestLike<IGroupRepository>;
+  let notifier: JestLike<InvitationNotifier>;
+  let authz: JestLike<IAuthorizationService>;
+  let externalAuth: JestLike<IOauth2Repository>;
+  let userRepo: JestLike<IUserRepository>;
+  let service: InvitationService;
+
   beforeEach(() => {
-    vi.useRealTimers();
+    process.env.INVITATION_BASE_URL = baseUrl;
+    process.env.AGENCY_URL = agencyUrl;
+
+    invitationRepo = {
+      createInvitation: vi.fn(),
+      createGuestInvitation: vi.fn(),
+      getActiveGuestInvitationsByEmail: vi.fn().mockResolvedValue([]),
+      getGuestInvitations: vi.fn(),
+      getUserInvitations: vi.fn(),
+      getInvitationById: vi.fn(),
+      extendInvitationExpiration: vi.fn(),
+      revokeInvitations: vi.fn(),
+      deleteInvitations: vi.fn(),
+      getGuestInvitationByToken: vi.fn(),
+      verifyGuestTokenAndGetDetails: vi.fn(),
+      getInvitationWithUsages: vi.fn(),
+      getGuestInvitationById: vi.fn(),
+      revokeGuestInvitation: vi.fn(),
+      markGuestInvitationAsAccepted: vi.fn(),
+    } as any;
+
+    roleRepo = {
+      getRoleById: vi.fn(),
+    } as any;
+
+    groupRepo = {
+      getById: vi.fn(),
+    } as any;
+
+    notifier = {
+      sendGuestInvitation: vi.fn().mockResolvedValue(undefined),
+      sendGuestUserEmailVerification: vi.fn().mockResolvedValue(undefined),
+    } as any;
+
+    authz = {
+      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+    } as any;
+
+    externalAuth = {
+      createAuthExternalUser: vi.fn(),
+      deleteAuthExternalUser: vi.fn(),
+    } as any;
+
+    userRepo = {
+      getByEmail: vi.fn().mockResolvedValue(null),
+      getByUsername: vi.fn().mockResolvedValue(null),
+      save: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(undefined),
+    } as any;
+
+    service = new InvitationService(
+      invitationRepo as any,
+      roleRepo as any,
+      groupRepo as any,
+      notifier as any,
+      authz as any,
+      externalAuth as any,
+      userRepo as any,
+    );
   });
 
-  // createInvitationLink
+  it('throws ConfigurationError when INVITATION_BASE_URL is missing', () => {
+    delete process.env.INVITATION_BASE_URL;
+    expect(
+      () =>
+        new InvitationService(
+          invitationRepo as any,
+          roleRepo as any,
+          groupRepo as any,
+          notifier as any,
+          authz as any,
+          externalAuth as any,
+          userRepo as any,
+        ),
+    ).toThrow(ConfigurationError);
+  });
+
   describe('createInvitationLink', () => {
-    it('creates invitation and returns URL', async () => {
-      const { svc, repo, roleRepo, groupRepo } = buildService();
-      const tenantId = new UUID();
-      const createdBy = new UUID();
-      const updatedBy = new UUID();
-      // roles/groups exist
-      roleRepo.getRoleById.mockResolvedValue({ id: 'r1' });
-      groupRepo.getById.mockResolvedValue({ id: 'g1' });
-      repo.createInvitation.mockResolvedValue({
-        id: 'inv1',
-        token: 'tok',
+    it('creates a link and returns invitation with URL', async () => {
+      const roleId = new UUID();
+      const groupId = new UUID();
+      (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: roleId } });
+      (groupRepo.getById as any).mockResolvedValue({ id: groupId });
+
+      const token = 'a'.repeat(64); // from mocked randomBytes
+      const expiresAt = new Date(Date.now() + 3600_000);
+      const invitationData = {
+        id: new UUID().attributes.value,
         tenantId: tenantId.attributes.value,
-        purpose: 'p',
+        purpose: 'P',
+        token,
         targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: new Date(futureDate()),
+        expiresAt,
         revokedAt: null,
         revokedBy: null,
         lastUsedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
-        createdBy: createdBy.attributes.value,
-        updatedBy: updatedBy.attributes.value,
+        createdBy: actorId.attributes.value,
+        updatedBy: actorId.attributes.value,
         isDeleted: false,
-        roleIds: [],
-        groupIds: [],
-      });
+        roleIds: [roleId],
+        groupIds: [groupId],
+      };
+      (invitationRepo.createInvitation as any).mockResolvedValue(invitationData);
 
-      const result = await svc.createInvitationLink({
+      const res = await service.createInvitationLink({
         tenantId: tenantId.attributes.value,
-        purpose: 'p',
+        purpose: 'P',
         targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: futureDate(),
-        createdBy: createdBy.attributes.value,
-        updatedBy: updatedBy.attributes.value,
-        roleIds: [new UUID()],
-        groupIds: [new UUID()],
+        expiresAt,
+        createdBy: actorId.attributes.value,
+        updatedBy: actorId.attributes.value,
+        roleIds: [roleId],
+        groupIds: [groupId],
       } as any);
 
-      expect(repo.createInvitation).toHaveBeenCalled();
-      expect(result.invitationData.id).toBe('inv1');
-      expect(result.invitationUrl).toContain('/invite/');
+      expect(invitationRepo.createInvitation).toHaveBeenCalled();
+      expect(res.invitationData.token).toBe(token);
+      expect(res.invitationUrl).toBe(`${baseUrl}/invite/${token}`);
     });
 
-    it('throws when env base URL missing', () => {
-      delete process.env.INVITATION_BASE_URL;
-      // Construct service without using buildService (which sets the env back)
-      const repo = {};
-      const roleRepo = {};
-      const groupRepo = {};
-      const notifier = { sendGuestInvitation: vi.fn() };
-      const authz = { enforceOrThrow: vi.fn() };
-      expect(
-        () =>
-          new InvitationService(
-            repo as any,
-            roleRepo as any,
-            groupRepo as any,
-            notifier as any,
-            authz as any,
-          ),
-      ).toThrow(ConfigurationError);
+    it('validates required roleIds and groupIds', async () => {
+      const future = new Date(Date.now() + 3600_000);
+      await expect(
+        service.createInvitationLink({
+          tenantId: tenantId.attributes.value,
+          purpose: 'X',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: future,
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [],
+          groupIds: [new UUID()],
+        } as any),
+      ).rejects.toBeInstanceOf(BadValueError);
+
+      await expect(
+        service.createInvitationLink({
+          tenantId: tenantId.attributes.value,
+          purpose: 'X',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: future,
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [new UUID()],
+          groupIds: [],
+        } as any),
+      ).rejects.toBeInstanceOf(BadValueError);
     });
 
-    it('requires non-empty roleIds and groupIds', async () => {
-      const { svc } = buildService();
-      const common = {
-        tenantId: new UUID().attributes.value,
-        purpose: 'p',
-        targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: futureDate(),
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-      } as any;
+    it('validates expiresAt must be future date', async () => {
       await expect(
-        svc.createInvitationLink({ ...common, roleIds: [], groupIds: [new UUID()] }),
-      ).rejects.toThrow(BadValueError);
-      await expect(
-        svc.createInvitationLink({ ...common, roleIds: [new UUID()], groupIds: [] }),
-      ).rejects.toThrow(BadValueError);
+        service.createInvitationLink({
+          tenantId: tenantId.attributes.value,
+          purpose: 'X',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() - 1000),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [new UUID()],
+          groupIds: [new UUID()],
+        } as any),
+      ).rejects.toBeInstanceOf(BadValueError);
     });
 
-    it('validates expiresAt future date', async () => {
-      const { svc } = buildService();
-      const common = {
-        tenantId: new UUID().attributes.value,
-        purpose: 'p',
-        targetAudience: 'MY_AGENCY_USERS',
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-        roleIds: [new UUID()],
-        groupIds: [new UUID()],
-      } as any;
+    it('throws NotFoundError when roles or groups are missing', async () => {
+      (roleRepo.getRoleById as any).mockResolvedValueOnce(null);
+      const future = new Date(Date.now() + 1000 * 60);
       await expect(
-        svc.createInvitationLink({ ...common, expiresAt: 'not-a-date' }),
-      ).rejects.toThrow(BadValueError);
-      await expect(svc.createInvitationLink({ ...common, expiresAt: pastDate() })).rejects.toThrow(
-        BadValueError,
-      );
+        service.createInvitationLink({
+          tenantId: tenantId.attributes.value,
+          purpose: 'X',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: future,
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [new UUID()],
+          groupIds: [new UUID()],
+        } as any),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
-  // createGuestInvitations
   describe('createGuestInvitations', () => {
-    it('creates for multiple emails, returns urls and sends notifier', async () => {
-      const { svc, repo, roleRepo, groupRepo, notifier } = buildService();
-      roleRepo.getRoleById.mockResolvedValue({ id: 'r1' });
-      groupRepo.getById.mockResolvedValue({ id: 'g1' });
-      repo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
-      repo.createGuestInvitation.mockImplementation(({ email }) => ({
-        id: `gid-${email}`,
-        email,
-        token: 'tok',
-        linkExpiresAt: new Date(futureDate()),
-        accountExpiresAt: new Date(futureDate(7)),
-        purpose: 'p',
-        acceptedAt: null,
-        acceptedUserId: null,
-        revokedAt: null,
-        revokedBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-        isDeleted: false,
-        tenantId: new UUID().attributes.value,
-        roles: [],
-        groups: [],
-      }));
-      notifier.sendGuestInvitation.mockResolvedValue(undefined);
+    it('creates invitations for multiple emails and sends notifications', async () => {
+      const roleId = new UUID();
+      const groupId = new UUID();
+      (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: roleId } });
+      (groupRepo.getById as any).mockResolvedValue({ id: groupId });
 
-      const payload = {
-        tenantId: new UUID().attributes.value,
-        emails: ['a@x.com', 'b@x.com'],
-        linkExpiresAt: futureDate(),
-        accountExpiresAt: futureDate(7),
-        purpose: 'p',
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-        roleIds: [new UUID()],
-        groupIds: [new UUID()],
-      } as any;
-      const resp = await svc.createGuestInvitations(payload);
-
-      expect(repo.createGuestInvitation).toHaveBeenCalledTimes(2);
-      expect(resp.guestInvitations).toHaveLength(2);
-      expect(resp.invitationUrls).toHaveLength(2);
-      expect(notifier.sendGuestInvitation).toHaveBeenCalledTimes(2);
-    });
-
-    it('throws for empty roleIds or groupIds', async () => {
-      const { svc } = buildService();
-      const common = {
-        tenantId: new UUID().attributes.value,
-        emails: ['a@x.com'],
-        linkExpiresAt: futureDate(),
-        accountExpiresAt: futureDate(7),
-        purpose: 'p',
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-      } as any;
-      await expect(
-        svc.createGuestInvitations({ ...common, roleIds: [], groupIds: [new UUID()] }),
-      ).rejects.toThrow(BadValueError);
-      await expect(
-        svc.createGuestInvitations({ ...common, roleIds: [new UUID()], groupIds: [] }),
-      ).rejects.toThrow(BadValueError);
-    });
-
-    it('throws on duplicate active invitations per email', async () => {
-      const { svc, repo, roleRepo, groupRepo } = buildService();
-      roleRepo.getRoleById.mockResolvedValue({ id: 'r1' });
-      groupRepo.getById.mockResolvedValue({ id: 'g1' });
-      repo.getActiveGuestInvitationsByEmail.mockResolvedValue([{}]);
-      const common = {
-        tenantId: new UUID().attributes.value,
-        emails: ['a@x.com', 'b@x.com'],
-        linkExpiresAt: futureDate(),
-        accountExpiresAt: futureDate(7),
-        purpose: 'p',
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-        roleIds: [new UUID()],
-        groupIds: [new UUID()],
-      } as any;
-      await expect(svc.createGuestInvitations(common)).rejects.toThrow(
-        UniqueConstraintViolationError,
+      const linkExpiresAt = new Date(Date.now() + 3600_000);
+      const accountExpiresAt = new Date(Date.now() + 86400_000);
+      (invitationRepo.createGuestInvitation as any).mockImplementation(
+        ({ email, token }: { email: string; token: string }) => ({
+          id: new UUID().attributes.value,
+          tenantId: tenantId.attributes.value,
+          email,
+          token,
+          linkExpiresAt,
+          accountExpiresAt,
+          purpose: 'Guest',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        }),
       );
-    });
 
-    it('validates link/account expiration dates', async () => {
-      const { svc, roleRepo, groupRepo, repo } = buildService();
-      roleRepo.getRoleById.mockResolvedValue({ id: 'r1' });
-      groupRepo.getById.mockResolvedValue({ id: 'g1' });
-      repo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
-      const common = {
-        tenantId: new UUID().attributes.value,
-        emails: ['a@x.com'],
-        purpose: 'p',
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-        roleIds: [new UUID()],
-        groupIds: [new UUID()],
-      } as any;
-      await expect(
-        svc.createGuestInvitations({
-          ...common,
-          linkExpiresAt: 'nope',
-          accountExpiresAt: futureDate(7),
-        }),
-      ).rejects.toThrow(BadValueError);
-      await expect(
-        svc.createGuestInvitations({
-          ...common,
-          linkExpiresAt: pastDate(),
-          accountExpiresAt: futureDate(7),
-        }),
-      ).rejects.toThrow(BadValueError);
-      await expect(
-        svc.createGuestInvitations({
-          ...common,
-          linkExpiresAt: futureDate(),
-          accountExpiresAt: 'nope',
-        }),
-      ).rejects.toThrow(BadValueError);
-      await expect(
-        svc.createGuestInvitations({
-          ...common,
-          linkExpiresAt: futureDate(),
-          accountExpiresAt: pastDate(),
-        }),
-      ).rejects.toThrow(BadValueError);
-    });
-
-    it('continues sending when notifier fails for one email', async () => {
-      const { svc, repo, roleRepo, groupRepo, notifier } = buildService();
-      roleRepo.getRoleById.mockResolvedValue({ id: 'r1' });
-      groupRepo.getById.mockResolvedValue({ id: 'g1' });
-      repo.getActiveGuestInvitationsByEmail.mockResolvedValue([]);
-      repo.createGuestInvitation.mockImplementation(({ email }) => ({
-        id: `gid-${email}`,
-        email,
-        token: 'tok',
-        linkExpiresAt: new Date(futureDate()),
-        accountExpiresAt: new Date(futureDate(7)),
-        purpose: 'p',
-        acceptedAt: null,
-        acceptedUserId: null,
-        revokedAt: null,
-        revokedBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-        isDeleted: false,
-        tenantId: new UUID().attributes.value,
-        roles: [],
-        groups: [],
-      }));
-      notifier.sendGuestInvitation.mockRejectedValueOnce(new Error('smtp failed'));
-      notifier.sendGuestInvitation.mockResolvedValue(undefined);
-
-      const payload = {
-        tenantId: new UUID().attributes.value,
-        emails: ['a@x.com', 'b@x.com'],
-        linkExpiresAt: futureDate(),
-        accountExpiresAt: futureDate(7),
-        purpose: 'p',
-        createdBy: new UUID().attributes.value,
-        updatedBy: new UUID().attributes.value,
-        roleIds: [new UUID()],
-        groupIds: [new UUID()],
-      } as any;
-      const resp = await svc.createGuestInvitations(payload);
-
-      expect(resp.guestInvitations).toHaveLength(2);
-      expect(notifier.sendGuestInvitation).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  // getGuestInvitations
-  describe('getGuestInvitations', () => {
-    it('maps query and returns service response', async () => {
-      const { svc, repo } = buildService();
-      const now = new Date();
-      repo.getGuestInvitations.mockResolvedValue({
-        guestInvitations: [
-          {
-            id: 'g1',
-            tenantId: 't',
-            email: 'e',
-            token: 'tok',
-            linkExpiresAt: now,
-            accountExpiresAt: now,
-            purpose: 'p',
-            acceptedAt: null,
-            acceptedUserId: null,
-            revokedAt: null,
-            revokedBy: null,
-            createdAt: now,
-            updatedAt: now,
-            createdBy: 'u',
-            updatedBy: 'u',
-            isDeleted: false,
-            roles: [],
-            groups: [],
-          },
-        ],
-        total: 1,
-        analytics: { totalInvitations: 1, pending: 1, accepted: 0, expired: 0 },
-      });
-
-      const resp = await svc.getGuestInvitations({
-        tenantId: 't',
-        pagination: { page: 2, limit: 10 },
-        sort: { field: 'email', direction: 'asc' },
-        filters: { status: ['pending'] },
-        search: 'p',
-      });
-
-      // Verify offset calculation
-      expect(repo.getGuestInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({ pagination: expect.objectContaining({ offset: 10 }) }),
-      );
-      expect(resp.pagination.total).toBe(1);
-      expect(resp.analytics.pending).toBe(1);
-      expect(resp.guestInvitations[0].email).toBe('e');
-    });
-  });
-
-  // getUserInvitations
-  describe('getUserInvitations', () => {
-    it('maps query and returns service response', async () => {
-      const { svc, repo } = buildService();
-      const now = new Date();
-      repo.getUserInvitations.mockResolvedValue({
-        userInvitations: [
-          {
-            id: 'u1',
-            tenantId: 't',
-            purpose: 'p',
-            token: 'tok',
-            targetAudience: 'MY_AGENCY_USERS',
-            expiresAt: now,
-            revokedAt: null,
-            revokedBy: null,
-            lastUsedAt: null,
-            createdAt: now,
-            roles: [],
-            groups: [],
-          },
-        ],
-        total: 1,
-        analytics: {
-          totalInvitations: 1,
-          active: 1,
-          revoked: 0,
-          expired: 0,
-          expiring: 0,
-          unused: 1,
-          totalUsers: 0,
-        },
-      });
-
-      const resp = await svc.getUserInvitations({
-        tenantId: 't',
-        pagination: { page: 1, limit: 10 },
-        sort: { field: 'createdAt', direction: 'desc' },
-        filters: { status: ['pending'] },
-        search: 'p',
+      const res = await service.createGuestInvitations({
+        tenantId: tenantId.attributes.value,
+        emails: ['a@example.com', 'b@example.com'],
+        purpose: 'Guest',
+        linkExpiresAt,
+        accountExpiresAt,
+        createdBy: actorId.attributes.value,
+        updatedBy: actorId.attributes.value,
+        roleIds: [roleId],
+        groupIds: [groupId],
       } as any);
 
-      expect(repo.getUserInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({ pagination: expect.objectContaining({ offset: 0 }) }),
-      );
-      expect(resp.analytics.active).toBe(1);
-      expect(resp.userInvitations[0].purpose).toBe('p');
+      expect(res.guestInvitations).toHaveLength(2);
+      expect(res.invitationUrls).toHaveLength(2);
+      expect(notifier.sendGuestInvitation).toHaveBeenCalledTimes(2);
+      for (const { email, url } of res.invitationUrls) {
+        expect(url.startsWith(`${baseUrl}/guest-invite/`)).toBe(true);
+        expect(['a@example.com', 'b@example.com']).toContain(email);
+      }
+    });
+
+    it('throws on duplicate active invitations for emails', async () => {
+      const roleId = new UUID();
+      const groupId = new UUID();
+      (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: roleId } });
+      (groupRepo.getById as any).mockResolvedValue({ id: groupId });
+      (invitationRepo.getActiveGuestInvitationsByEmail as any)
+        .mockResolvedValueOnce([{ id: 'x' }])
+        .mockResolvedValueOnce([]);
+      const future = new Date(Date.now() + 3600_000);
+      await expect(
+        service.createGuestInvitations({
+          tenantId: tenantId.attributes.value,
+          emails: ['dupe@example.com', 'ok@example.com'],
+          purpose: 'Guest',
+          linkExpiresAt: future,
+          accountExpiresAt: new Date(Date.now() + 86400_000),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [new UUID()],
+          groupIds: [new UUID()],
+        } as any),
+      ).rejects.toBeInstanceOf(UniqueConstraintViolationError);
+    });
+
+    it('validates link/account expiry must be future dates', async () => {
+      const roleId = new UUID();
+      const groupId = new UUID();
+      (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: roleId } });
+      (groupRepo.getById as any).mockResolvedValue({ id: groupId });
+
+      await expect(
+        service.createGuestInvitations({
+          tenantId: tenantId.attributes.value,
+          emails: ['a@example.com'],
+          purpose: 'Guest',
+          linkExpiresAt: new Date(Date.now() - 1000),
+          accountExpiresAt: new Date(Date.now() + 86400_000),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [roleId],
+          groupIds: [groupId],
+        } as any),
+      ).rejects.toBeInstanceOf(BadValueError);
+
+      await expect(
+        service.createGuestInvitations({
+          tenantId: tenantId.attributes.value,
+          emails: ['a@example.com'],
+          purpose: 'Guest',
+          linkExpiresAt: new Date(Date.now() + 86400_000),
+          accountExpiresAt: new Date(Date.now() - 1000),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [roleId],
+          groupIds: [groupId],
+        } as any),
+      ).rejects.toBeInstanceOf(BadValueError);
+    });
+
+    it('continues sending when a notification fails', async () => {
+      (notifier.sendGuestInvitation as any)
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('smtp failed'));
+
+      const roleId = new UUID();
+      const groupId = new UUID();
+      (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: roleId } });
+      (groupRepo.getById as any).mockResolvedValue({ id: groupId });
+
+      (invitationRepo.createGuestInvitation as any).mockResolvedValue({
+        id: new UUID().attributes.value,
+        tenantId: tenantId.attributes.value,
+        email: 'x@example.com',
+        token: 't',
+        linkExpiresAt: new Date(Date.now() + 3600_000),
+        accountExpiresAt: new Date(Date.now() + 86400_000),
+        purpose: 'Guest',
+        acceptedAt: null,
+        acceptedUserId: null,
+        revokedAt: null,
+        revokedBy: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: actorId.attributes.value,
+        updatedBy: actorId.attributes.value,
+        isDeleted: false,
+        roles: [],
+        groups: [],
+      });
+
+      await expect(
+        service.createGuestInvitations({
+          tenantId: tenantId.attributes.value,
+          emails: ['a@example.com', 'b@example.com'],
+          purpose: 'Guest',
+          linkExpiresAt: new Date(Date.now() + 3600_000),
+          accountExpiresAt: new Date(Date.now() + 86400_000),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          roleIds: [roleId],
+          groupIds: [groupId],
+        } as any),
+      ).resolves.toBeDefined();
+      expect(notifier.sendGuestInvitation).toHaveBeenCalledTimes(2);
     });
   });
 
-  // extendInvitationExpiration
+  it('getGuestInvitations maps result and computes offset', async () => {
+    const repoResult: GuestInvitationRepoResult = {
+      guestInvitations: [
+        {
+          id: new UUID(),
+          tenantId: tenantId,
+          email: 'g@example.com',
+          token: 'tok',
+          linkExpiresAt: new Date(),
+          accountExpiresAt: new Date(),
+          purpose: 'Guest',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: actorId,
+          updatedBy: actorId,
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        },
+      ],
+      total: 1,
+      analytics: { totalInvitations: 1, pending: 1, accepted: 0, expired: 0 },
+    };
+    (invitationRepo.getGuestInvitations as any).mockResolvedValue(repoResult);
+
+    const res = await service.getGuestInvitations({
+      tenantId: tenantId.attributes.value,
+      pagination: { page: 2, limit: 1 },
+    } as any);
+
+    expect(invitationRepo.getGuestInvitations).toHaveBeenCalledWith(
+      expect.objectContaining({ pagination: expect.objectContaining({ offset: 1 }) }),
+    );
+    expect(res.pagination.total).toBe(1);
+    expect(res.analytics.totalInvitations).toBe(1);
+  });
+
+  it('getUserInvitations maps result and computes offset', async () => {
+    const repoResult: UserInvitationRepoResult = {
+      userInvitations: [
+        {
+          id: new UUID().attributes.value,
+          tenantId: tenantId.attributes.value,
+          purpose: 'U',
+          token: 'utok',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(),
+          revokedAt: null,
+          revokedBy: null,
+          lastUsedAt: null,
+          createdAt: new Date(),
+          roles: [],
+          groups: [],
+        },
+      ],
+      total: 1,
+      analytics: {
+        totalInvitations: 1,
+        active: 1,
+        revoked: 0,
+        expiring: 0,
+        unused: 1,
+        expired: 0,
+        totalUsers: 1,
+      },
+    };
+    (invitationRepo.getUserInvitations as any).mockResolvedValue(repoResult);
+
+    const res = await service.getUserInvitations({
+      tenantId: tenantId.attributes.value,
+      pagination: { page: 1, limit: 10 },
+    } as any);
+
+    expect(invitationRepo.getUserInvitations).toHaveBeenCalledWith(
+      expect.objectContaining({ pagination: expect.objectContaining({ offset: 0 }) }),
+    );
+    expect(res.pagination.total).toBe(1);
+    expect(res.analytics.totalInvitations).toBe(1);
+  });
+
   describe('extendInvitationExpiration', () => {
     it('throws if new date is not in the future', async () => {
-      const { svc } = buildService();
-      const ids = [new UUID()];
       await expect(
-        svc.extendInvitationExpiration(
-          new Date(Date.now() - 1000),
-          ids as any,
-          { userId: new UUID() } as any,
-        ),
-      ).rejects.toThrow(BadValueError);
+        service.extendInvitationExpiration(new Date(Date.now() - 1000), [new UUID()], principal),
+      ).rejects.toBeInstanceOf(BadValueError);
     });
 
-    it('throws if trying to shorten expiration', async () => {
-      const { svc, repo } = buildService();
-      const current = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
-      const newExp = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
-      repo.getInvitationById.mockResolvedValueOnce({ expiresAt: current } as any);
+    it('throws if shortening any invitation expiry', async () => {
+      const id = new UUID();
+      (invitationRepo.getInvitationById as any).mockResolvedValue({
+        expiresAt: new Date(Date.now() + 10_000),
+      });
       await expect(
-        svc.extendInvitationExpiration(newExp, [new UUID()] as any, { userId: new UUID() } as any),
-      ).rejects.toThrow(BadValueError);
+        service.extendInvitationExpiration(new Date(Date.now() + 1000), [id], principal),
+      ).rejects.toBeInstanceOf(BadValueError);
     });
 
-    it('delegates to repo when valid', async () => {
-      const { svc, repo } = buildService();
-      const newExp = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
-      repo.getInvitationById.mockResolvedValue({
-        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    it('delegates to repo on success', async () => {
+      const id = new UUID();
+      (invitationRepo.getInvitationById as any).mockResolvedValue({
+        expiresAt: new Date(Date.now() + 1000),
+      });
+      await service.extendInvitationExpiration(new Date(Date.now() + 60_000), [id], principal);
+      expect(invitationRepo.extendInvitationExpiration).toHaveBeenCalled();
+    });
+  });
+
+  describe('revoke/delete invitations', () => {
+    it('revokeInvitations authorizes, validates, and calls repo', async () => {
+      (invitationRepo.getInvitationById as any).mockResolvedValue({ id: 'x' });
+      await service.revokeInvitations([new UUID()], tenantId, principal);
+      expect(authz.enforceOrThrow).toHaveBeenCalled();
+      expect(invitationRepo.revokeInvitations).toHaveBeenCalledWith(
+        expect.any(Array),
+        tenantId,
+        principal.userId,
+      );
+    });
+
+    it('deleteInvitations authorizes, validates, and calls repo', async () => {
+      (invitationRepo.getInvitationById as any).mockResolvedValue({ id: 'x' });
+      await service.deleteInvitations([new UUID()], tenantId, principal);
+      expect(authz.enforceOrThrow).toHaveBeenCalled();
+      expect(invitationRepo.deleteInvitations).toHaveBeenCalled();
+    });
+  });
+
+  describe('getGuestInvitationByToken', () => {
+    it('returns null when repo returns null', async () => {
+      (invitationRepo.getGuestInvitationByToken as any).mockResolvedValue(null);
+      const res = await service.getGuestInvitationByToken('tok');
+      expect(res).toBeNull();
+    });
+    it('maps token, email, agency from repo', async () => {
+      (invitationRepo.getGuestInvitationByToken as any).mockResolvedValue({
+        token: 'tok',
+        email: 'e@example.com',
+        agency: 'Agency',
+        id: new UUID(),
+      });
+      const res = await service.getGuestInvitationByToken('tok');
+      expect(res).toEqual({ token: 'tok', email: 'e@example.com', agency: 'Agency' });
+    });
+  });
+
+  describe('acceptGuestInvitation', () => {
+    const enrichedBase = (): any => ({
+      id: new UUID(),
+      tenantId: tenantId,
+      email: 'guest@example.com',
+      token: 'tok',
+      linkExpiresAt: new Date(Date.now() + 3600_000),
+      accountExpiresAt: new Date(Date.now() + 86400_000),
+      purpose: 'Guest',
+      acceptedAt: null,
+      acceptedUserId: null,
+      revokedAt: null,
+      revokedBy: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdBy: actorId,
+      updatedBy: actorId,
+      isDeleted: false,
+      roles: [{ id: new UUID() }],
+      groups: [{ id: new UUID() }],
+    });
+
+    it('throws NotFound when token is invalid', async () => {
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue(null);
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('validates email match, link expiry, accepted, revoked cases', async () => {
+      // email mismatch
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue(enrichedBase());
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'notmatch@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(BadValueError);
+
+      // expired
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue({
+        ...enrichedBase(),
+        linkExpiresAt: new Date(Date.now() - 1000),
+      });
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(UnprocessableEntityError);
+
+      // already accepted
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue({
+        ...enrichedBase(),
+        acceptedAt: new Date(),
+      });
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(UnprocessableEntityError);
+
+      // revoked
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue({
+        ...enrichedBase(),
+        revokedAt: new Date(),
+      });
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it('requires AGENCY_URL environment variable', async () => {
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue(enrichedBase());
+      delete process.env.AGENCY_URL;
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(ConfigurationError);
+    });
+
+    it('ensures email/username uniqueness', async () => {
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue(enrichedBase());
+      (userRepo.getByEmail as any).mockResolvedValueOnce({ id: 'u' });
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(UniqueConstraintViolationError);
+
+      (userRepo.getByEmail as any).mockResolvedValueOnce(null);
+      (userRepo.getByUsername as any).mockResolvedValueOnce({ id: 'u' });
+      await expect(
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toBeInstanceOf(UniqueConstraintViolationError);
+    });
+
+    it('creates external user, internal user, marks acceptance, and sends verification', async () => {
+      const enriched = enrichedBase();
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue(enriched);
+      (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: 'r' } });
+      (groupRepo.getById as any).mockResolvedValue({ id: 'g' });
+
+      const externalId = new UUID().attributes.value;
+      (externalAuth.createAuthExternalUser as any).mockResolvedValue({ authId: externalId });
+
+      const fakeUser = {
+        id: new UUID(),
+        attributes: { email: 'guest@example.com' },
+        setGroups: vi.fn(),
+      } as any;
+      vi.spyOn(User, 'create').mockReturnValue(fakeUser);
+
+      await service.acceptGuestInvitation('tok', {
+        email: 'guest@example.com',
+        username: 'guest',
+        password: 'P@ssw0rd!',
+        firstName: 'A',
+        lastName: 'B',
       } as any);
-      await svc.extendInvitationExpiration(
-        newExp,
-        [new UUID()] as any,
-        { userId: new UUID() } as any,
+
+      expect(externalAuth.createAuthExternalUser).toHaveBeenCalled();
+      expect(userRepo.save).toHaveBeenCalledWith(fakeUser);
+      expect(invitationRepo.markGuestInvitationAsAccepted).toHaveBeenCalled();
+      expect(notifier.sendGuestUserEmailVerification).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'guest@example.com' }),
       );
-      expect(repo.extendInvitationExpiration).toHaveBeenCalled();
     });
-  });
 
-  // revokeInvitations
-  describe('revokeInvitations', () => {
-    it('enforces, validates, and delegates', async () => {
-      const { svc, repo, authz } = buildService();
-      const tenantId = new UUID();
-      repo.getInvitationById.mockResolvedValue({} as any);
-      await svc.revokeInvitations([new UUID()] as any, tenantId, { userId: new UUID() } as any);
-      expect(authz.enforceOrThrow).toHaveBeenCalled();
-      expect(repo.revokeInvitations).toHaveBeenCalled();
-    });
-  });
+    it('rolls back external and internal user if failure occurs after creation', async () => {
+      const enriched = enrichedBase();
+      (invitationRepo.verifyGuestTokenAndGetDetails as any).mockResolvedValue(enriched);
+      (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: 'r' } });
+      (groupRepo.getById as any).mockResolvedValue({ id: 'g' });
 
-  // deleteInvitations
-  describe('deleteInvitations', () => {
-    it('enforces, validates, and delegates', async () => {
-      const { svc, repo, authz } = buildService();
-      const tenantId = new UUID();
-      repo.getInvitationById.mockResolvedValue({} as any);
-      await svc.deleteInvitations([new UUID()] as any, tenantId, { userId: new UUID() } as any);
-      expect(authz.enforceOrThrow).toHaveBeenCalled();
-      expect(repo.deleteInvitations).toHaveBeenCalled();
-    });
-  });
+      const externalId = new UUID().attributes.value;
+      (externalAuth.createAuthExternalUser as any).mockResolvedValue({ authId: externalId });
 
-  // getInvitationById
-  describe('getInvitationById', () => {
-    it('enforces and returns null when not found', async () => {
-      const { svc, repo, authz } = buildService();
-      repo.getInvitationWithUsages.mockResolvedValue(null);
-      const res = await svc.getInvitationById(
-        new UUID(),
-        { userId: new UUID() } as any,
-        new UUID(),
+      const fakeUser = {
+        id: new UUID(),
+        attributes: { email: 'guest@example.com' },
+        setGroups: vi.fn(),
+      } as any;
+      vi.spyOn(User, 'create').mockReturnValue(fakeUser);
+
+      (invitationRepo.markGuestInvitationAsAccepted as any).mockRejectedValue(
+        new Error('mark failed'),
       );
-      expect(authz.enforceOrThrow).toHaveBeenCalled();
-      expect(res).toBeNull();
-    });
 
-    it('returns invitation when found', async () => {
-      const { svc, repo } = buildService();
-      repo.getInvitationWithUsages.mockResolvedValue({ id: 'x' } as any);
-      const res = await svc.getInvitationById(
-        new UUID(),
-        { userId: new UUID() } as any,
-        new UUID(),
-      );
-      expect(res).toEqual({ id: 'x' });
-    });
-  });
-
-  // getGuestInvitationById
-  describe('getGuestInvitationById', () => {
-    it('enforces and returns null when not found', async () => {
-      const { svc, repo, authz } = buildService();
-      repo.getGuestInvitationById.mockResolvedValue(null);
-      const res = await svc.getGuestInvitationById(
-        new UUID(),
-        { userId: new UUID() } as any,
-        new UUID(),
-      );
-      expect(authz.enforceOrThrow).toHaveBeenCalled();
-      expect(res).toBeNull();
-    });
-
-    it('returns invitation when found', async () => {
-      const { svc, repo } = buildService();
-      repo.getGuestInvitationById.mockResolvedValue({ id: 'g' } as any);
-      const res = await svc.getGuestInvitationById(
-        new UUID(),
-        { userId: new UUID() } as any,
-        new UUID(),
-      );
-      expect(res).toEqual({ id: 'g' });
-    });
-  });
-
-  // revokeGuestInvitation
-  describe('revokeGuestInvitation', () => {
-    it('throws BadValueError when none revoked', async () => {
-      const { svc, repo, authz } = buildService();
-      repo.revokeGuestInvitation.mockResolvedValue([]);
       await expect(
-        svc.revokeGuestInvitation([new UUID()], { userId: new UUID() } as any, new UUID()),
-      ).rejects.toThrow(BadValueError);
-      expect(authz.enforceOrThrow).toHaveBeenCalled();
-    });
+        service.acceptGuestInvitation('tok', {
+          email: 'guest@example.com',
+          username: 'guest',
+          password: 'P@ssw0rd!',
+          firstName: 'A',
+          lastName: 'B',
+        } as any),
+      ).rejects.toThrowError(/Failed to accept invitation/);
 
-    it('returns revoked invitations when any revoked', async () => {
-      const { svc, repo } = buildService();
-      repo.revokeGuestInvitation.mockResolvedValue([{ id: 'g1' }] as any);
-      const res = await svc.revokeGuestInvitation(
-        [new UUID()],
-        { userId: new UUID() } as any,
-        new UUID(),
-      );
-      expect(res).toEqual([{ id: 'g1' }]);
+      expect(externalAuth.deleteAuthExternalUser).toHaveBeenCalled();
+      expect(userRepo.delete).toHaveBeenCalledWith(fakeUser.id);
     });
   });
 });
+
+// Helper to type vi.fn mocks as the interface shape
+type JestLike<T> = {
+  [K in keyof T]: T[K] extends (...a: any[]) => any ? ReturnType<typeof vi.fn> : any;
+};

@@ -1,6 +1,7 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { UserInvitationRepoQuery, UserInvitationData } from './invitation-repo';
 import type { Principal } from '@intterra/authz';
+import type { CreateGuestUserDTO } from '@app/dtos';
 
 export type InvitationTargetAudience =
   | 'MY_AGENCY_USERS'
@@ -200,4 +201,8 @@ export interface IInvitationService {
     principal: Principal,
     tenantId: UUID,
   ): Promise<GuestInvitation[]>;
+  getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ token: string; email: string; agency: string } | null>;
+  acceptGuestInvitation(token: string, payload: CreateGuestUserDTO): Promise<void>;
 }

@@ -12,6 +12,7 @@ import type {
   GuestInvitationRepoQuery,
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
+import { ForbiddenError, UnprocessableEntityError } from '@intterra/errors';
 
 const systemUserId = new UUID();
 const tenantId = new UUID();
@@ -838,6 +839,15 @@ describe('PgInvitationRepo', async () => {
       expect(result.isDeleted).toBe(false);
       expect(result.roles).toEqual([]);
       expect(result.groups).toEqual([]);
+
+      // Verify CREATED event logged
+      const events = await db
+        .selectFrom('identity.guest_invitation_events')
+        .where('guestInvitationId', '=', result.id.attributes.value)
+        .selectAll()
+        .execute();
+      const createdEvent = events.find(e => e.eventType === 'CREATED');
+      expect(createdEvent).toBeDefined();
     });
 
     it('should create guest invitation with purpose', async () => {
@@ -985,8 +995,8 @@ describe('PgInvitationRepo', async () => {
       expect(result!.id.attributes.value).toBe(guestInvitationId);
       expect(result!.token).toBe(token);
       expect(result!.email).toBe('getbytoken@example.com');
-      expect(result!.purpose).toBe('Test guest purpose');
-      expect(result!.isDeleted).toBe(false);
+      // New field from joined tenant
+      expect(result!.agency).toBe('Test Tenant');
     });
 
     it('should return null for non-existent token', async () => {
@@ -1018,12 +1028,77 @@ describe('PgInvitationRepo', async () => {
       expect(result).toBeNull();
     });
 
-    it('should include role and group associations', async () => {
+    it('should throw for accepted, revoked, and expired links', async () => {
+      // accepted
+      const tokenAccepted = 'guest-token-accepted';
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: tenantId.attributes.value,
+          email: 'acc@example.com',
+          token: tokenAccepted,
+          linkExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Accepted',
+          acceptedAt: new Date(),
+          acceptedUserId: systemUserId.attributes.value,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+      await expect(invitationRepo.getGuestInvitationByToken(tokenAccepted)).rejects.toBeInstanceOf(
+        UnprocessableEntityError,
+      );
+
+      // revoked
+      const tokenRevoked = 'guest-token-revoked';
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: tenantId.attributes.value,
+          email: 'rev@example.com',
+          token: tokenRevoked,
+          linkExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Revoked',
+          revokedAt: new Date(),
+          revokedBy: systemUserId.attributes.value,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+      await expect(invitationRepo.getGuestInvitationByToken(tokenRevoked)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+
+      // expired
+      const tokenExpired = 'guest-token-expired';
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: tenantId.attributes.value,
+          email: 'exp@example.com',
+          token: tokenExpired,
+          linkExpiresAt: new Date(Date.now() - 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Expired',
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+      await expect(invitationRepo.getGuestInvitationByToken(tokenExpired)).rejects.toBeInstanceOf(
+        UnprocessableEntityError,
+      );
+    });
+  });
+
+  describe('verifyGuestTokenAndGetDetails', () => {
+    it('returns enriched guest invitation for a valid token', async () => {
       const { roleId1 } = await createTestRoles();
       const { groupId1 } = await createTestGroups();
 
+      const token = 'verify-valid-token';
       const guestInvitationId = new UUID().attributes.value;
-      const token = 'test-guest-token-with-associations';
 
       // Create guest invitation
       await db
@@ -1031,45 +1106,151 @@ describe('PgInvitationRepo', async () => {
         .values({
           id: guestInvitationId,
           tenantId: tenantId.attributes.value,
-          email: 'associations@example.com',
+          email: 'verify.valid@example.com',
           token,
           linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
           accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          purpose: 'Test purpose',
+          purpose: 'Verify details',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
           createdBy: systemUserId.attributes.value,
           updatedBy: systemUserId.attributes.value,
         })
         .execute();
 
-      // Add role association
+      // Add associations
       await db
         .insertInto('identity.guest_invitation_roles')
         .values({
-          guestInvitationId: guestInvitationId,
+          guestInvitationId,
           roleId: roleId1,
           createdBy: systemUserId.attributes.value,
           updatedBy: systemUserId.attributes.value,
         })
         .execute();
 
-      // Add group association
       await db
         .insertInto('identity.guest_invitation_groups')
         .values({
-          guestInvitationId: guestInvitationId,
+          guestInvitationId,
           groupId: groupId1,
           createdBy: systemUserId.attributes.value,
           updatedBy: systemUserId.attributes.value,
         })
         .execute();
 
-      const result = await invitationRepo.getGuestInvitationByToken(token);
+      const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
 
       expect(result).not.toBeNull();
-      expect(result!.roles).toHaveLength(1);
-      expect(result!.roles[0].id.attributes.value).toBe(roleId1);
-      expect(result!.groups).toHaveLength(1);
-      expect(result!.groups[0].id.attributes.value).toBe(groupId1);
+      expect(result!.id.attributes.value).toBe(guestInvitationId);
+      expect(result!.tenantId.attributes.value).toBe(tenantId.attributes.value);
+      expect(result!.email).toBe('verify.valid@example.com');
+      expect(result!.token).toBe(token);
+      expect(result!.roles.map(r => r.id.attributes.value)).toEqual([roleId1]);
+      expect(result!.groups.map(g => g.id.attributes.value)).toEqual([groupId1]);
+    });
+
+    it('returns null for non-existent token', async () => {
+      const result = await invitationRepo.verifyGuestTokenAndGetDetails('no-such-token');
+      expect(result).toBeNull();
+    });
+
+    it('returns enriched data for expired invitation (no validation here)', async () => {
+      const token = 'verify-expired-token';
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: tenantId.attributes.value,
+          email: 'verify.expired@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // past
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Expired',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
+      expect(result).not.toBeNull();
+      expect(result!.token).toBe(token);
+    });
+
+    it('returns enriched data for revoked invitation (no validation here)', async () => {
+      const token = 'verify-revoked-token';
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: tenantId.attributes.value,
+          email: 'verify.revoked@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Revoked',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: new Date(),
+          revokedBy: systemUserId.attributes.value,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
+      expect(result).not.toBeNull();
+      expect(result!.token).toBe(token);
+    });
+
+    it('returns enriched data for already accepted invitation (no validation here)', async () => {
+      const token = 'verify-accepted-token';
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: tenantId.attributes.value,
+          email: 'verify.accepted@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Accepted',
+          acceptedAt: new Date(),
+          acceptedUserId: systemUserId.attributes.value,
+          revokedAt: null,
+          revokedBy: null,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
+      expect(result).not.toBeNull();
+      expect(result!.token).toBe(token);
+    });
+
+    it('returns null for deleted invitation', async () => {
+      const token = 'verify-deleted-token';
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          tenantId: tenantId.attributes.value,
+          email: 'verify.deleted@example.com',
+          token,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Deleted',
+          isDeleted: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const result = await invitationRepo.verifyGuestTokenAndGetDetails(token);
+      expect(result).toBeNull();
     });
   });
 
@@ -1449,6 +1630,59 @@ describe('PgInvitationRepo', async () => {
     });
   });
 
+  describe('markGuestInvitationAsAccepted', () => {
+    it('should mark a pending guest invitation as accepted and log event', async () => {
+      // Arrange: create a pending guest invitation
+      const guestInvitationData = createMockGuestInvitationData({
+        tenantId: tenantId,
+        email: 'acceptme@example.com',
+        token: 'accept-token-123',
+      });
+      const created = await invitationRepo.createGuestInvitation(guestInvitationData);
+
+      const userId = systemUserId; // actor and accepted user
+      const acceptedAt = new Date();
+
+      // Act
+      const emailVerificationToken = 'verify-email-123';
+      const updated = await invitationRepo.markGuestInvitationAsAccepted(
+        created.id,
+        userId,
+        acceptedAt,
+        emailVerificationToken,
+      );
+
+      // Assert: fields updated
+      expect(updated.id.attributes.value).toBe(created.id.attributes.value);
+      expect(updated.acceptedAt).toBeInstanceOf(Date);
+      expect(updated.acceptedUserId!.attributes.value).toBe(userId.attributes.value);
+      expect(updated.revokedAt).toBeNull();
+
+      // Assert: event logged
+      const events = await db
+        .selectFrom('identity.guest_invitation_events')
+        .where('guestInvitationId', '=', created.id.attributes.value)
+        .selectAll()
+        .execute();
+
+      expect(events.length).toBeGreaterThan(0);
+      const acceptedEvent = events.find(e => e.eventType === 'ACCEPTED');
+      expect(acceptedEvent).toBeDefined();
+      expect(acceptedEvent!.actorId).toBe(userId.attributes.value);
+      expect(acceptedEvent!.metadata).toEqual(
+        expect.objectContaining({ userId: userId.attributes.value }),
+      );
+
+      // Verify emailVerificationToken persisted
+      const row = await db
+        .selectFrom('identity.guest_invitations')
+        .where('id', '=', created.id.attributes.value)
+        .select(['emailVerificationToken'])
+        .executeTakeFirstOrThrow();
+      expect(row.emailVerificationToken).toBe(emailVerificationToken);
+    });
+  });
+
   describe('getGuestInvitations', () => {
     function createMockRepoQuery(
       overrides: Partial<GuestInvitationRepoQuery> = {},
@@ -1577,6 +1811,11 @@ describe('PgInvitationRepo', async () => {
       expect(result.total).toBe(4);
       expect(result.guestInvitations[0].roles).toEqual([]);
       expect(result.guestInvitations[0].groups).toEqual([]);
+      // Validate analytics reflect state counts
+      expect(result.analytics.totalInvitations).toBeGreaterThanOrEqual(4);
+      expect(result.analytics.pending).toBe(1);
+      expect(result.analytics.accepted).toBe(1);
+      expect(result.analytics.expired).toBe(1);
     });
 
     it('should handle pagination correctly', async () => {
