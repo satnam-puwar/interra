@@ -59,7 +59,7 @@ export const linearRingSchema: TSchema = Type.Array(positionSchema, {
 export const polygonSchema: TSchema = Type.Object(
   {
     type: Type.Literal('Polygon'),
-    coordinates: Type.Array(linearRingSchema),
+    coordinates: Type.Array(linearRingSchema, { minItems: 1 }),
     bbox: Type.Optional(Type.Array(Type.Number())),
   },
   { description: 'GeoJSON Polygon geometry' },
@@ -98,7 +98,10 @@ export const multiLineStringSchema: TSchema = Type.Object(
 export const multiPolygonSchema: TSchema = Type.Object(
   {
     type: Type.Literal('MultiPolygon'),
-    coordinates: Type.Array(Type.Array(linearRingSchema)),
+    coordinates: Type.Array(
+      Type.Array(linearRingSchema, { minItems: 1 }),
+      { minItems: 1 },
+    ),
     bbox: Type.Optional(Type.Array(Type.Number())),
   },
   { description: 'GeoJSON MultiPolygon geometry' },
