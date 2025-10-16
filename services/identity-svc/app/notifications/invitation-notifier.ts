@@ -2,8 +2,8 @@ import type { IEmailService } from '@domain/interfaces/email-service';
 import {
   InvitationGuestTemplate,
   type InvitationGuestTemplateData,
-} from '../../infrastructure/email/templates/invitation-guest.template';
-import { VerifyGuestEmailTemplate } from '../../infrastructure/email/templates/verify-guest-email';
+} from './templates/invitation-guest.template';
+import { VerifyGuestEmailTemplate } from './templates/verify-guest-email';
 
 export class InvitationNotifier {
   constructor(private readonly emailService: IEmailService) {}

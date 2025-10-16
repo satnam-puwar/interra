@@ -23,10 +23,12 @@ describe('PermissionRepository', () => {
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     testPgContainer = snapshot.pgContainer;
-  });
+  }, 60000);
 
   afterAll(async () => {
-    await testPgContainer.stop();
+    if (testPgContainer != null) {
+      await testPgContainer.stop();
+    }
   });
 
   afterEach(async () => {
