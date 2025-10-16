@@ -8,7 +8,6 @@ import {
   errorResponseSchemas,
   tenantResolutionMiddleware,
   tenantHeaderSchema,
-  getAuthenticatedUser,
 } from '@intterra/http';
 import type { UserInvitationRepoQuery } from '@domain/interfaces';
 import { NotFoundError } from '@intterra/errors';
@@ -199,17 +198,29 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           403: errorResponseSchemas[403],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'invitations:create',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'invitations', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
       const payload = req.body;
-      const userPayload = getAuthenticatedUser(req);
+      const { principal } = req;
 
       const invitationPayload = {
-        tenantId: userPayload.tenantId.attributes.value,
+        tenantId: principal.tenantId.attributes.value,
         targetAudience: payload.targetAudience,
         expiresAt: payload.expiresAt,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
+        createdBy: principal.userId.attributes.value,
+        updatedBy: principal.userId.attributes.value,
         purpose: payload.purpose,
         roleIds: payload.roleIds.map((id: string) => new UUID(id)),
         groupIds: payload.groupIds.map((id: string) => new UUID(id)),
