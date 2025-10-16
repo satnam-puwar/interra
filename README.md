@@ -205,7 +205,6 @@ Set the following **Repository permissions**:
 Choose **"Selected repositories"** and add:
 
 - `intterra-io/horizon-k8s`
-- `intterra-io/public-k8s`
 
 #### 4. Install the App
 
@@ -213,7 +212,6 @@ Choose **"Selected repositories"** and add:
 2. Select your organization (`intterra-io`)
 3. Choose **"Selected repositories"** and select:
    - `intterra-io/horizon-k8s`
-   - `intterra-io/public-k8s`
    - `intterra-io/horizon-platform`
    - `intterra-io/horizon-web-apps`
 4. Click **"Install"**
@@ -230,22 +228,20 @@ Add these to your `horizon-platform` repository:
 
 **Variables** (Go to: `https://github.com/intterra-io/horizon-platform/settings/variables/actions`)
 
-| Variable Name                      | Example Value                          | Description                                    |
-| ---------------------------------- | -------------------------------------- | ---------------------------------------------- |
-| `APP_ID`                           | `2102162`                              | Your GitHub App ID (found in app settings)     |
-| `AZURE_CLIENT_ID_COMMERCIAL`       | `ae2f7faf-f175-4199-b6b8-19c5009d5167` | Azure Client ID for commercial cloud           |
-| `AZURE_CLIENT_ID_PUBLIC`           | `007a4f9f-98ac-4fda-bfab-9232a1870841` | Azure Client ID for public cloud               |
-| `AZURE_TENANT_ID_COMMERCIAL`       | `dd58f16c-b85a-4d66-99e1-f86905453853` | Azure Tenant ID for commercial cloud           |
-| `AZURE_TENANT_ID_PUBLIC`           | `dd58f16c-b85a-4d66-99e1-f86905453853` | Azure Tenant ID for public cloud               |
-| `AZURE_SUBSCRIPTION_ID_COMMERCIAL` | `aab00dd1-a61d-4ecc-9010-e1b43ef16c9f` | Azure Subscription ID for commercial cloud     |
-| `AZURE_SUBSCRIPTION_ID_PUBLIC`     | `b055ea98-fdc4-4ec8-a599-67b1b6f88fe2` | Azure Subscription ID for public cloud         |
-| `ACR_COMMERCIAL_SHORT_PATH`        | `identitySvcDev`                       | Commercial Azure Container Registry short name |
-| `ACR_COMMERCIAL_FULL_PATH`         | `identitysvcdev.azurecr.io`            | Commercial Azure Container Registry full path  |
-| `ACR_PUBLIC_SHORT_PATH`            | `publicfeacrdev01`                     | Public Azure Container Registry short name     |
-| `ACR_PUBLIC_FULL_PATH`             | `publicfeacrdev01.azurecr.io`          | Public Azure Container Registry full path      |
-| `NODE_ENV_IDENTITY`                | `production`                           | Node environment for the identity service      |
-| `NODE_ENV_INCIDENT`                | `production`                           | Node environment for the incident service      |
-| `NODE_ENV_PUBLIC_USERS`            | `production`                           | Node environment for public_users service      |
+#### Core Variables
+
+| Variable Name           | Example Value                          | Description                                               |
+| ----------------------- | -------------------------------------- | --------------------------------------------------------- |
+| `APP_ID`                | `2102162`                              | Your GitHub App ID (found in app settings)                |
+| `AZURE_CLIENT_ID`       | `9313ce02-f774-4198-b4e6-9d185de039e0` | Azure Client ID for accessing Azure Resources (ACR)       |
+| `AZURE_TENANT_ID`       | `ed7990c3-61c2-477d-85e9-1a396c19ae94` | Azure Tenant ID for accessing Azure Resources (ACR)       |
+| `AZURE_SUBSCRIPTION_ID` | `641d3872-8322-4bdb-83ce-bfbc119fa3cd` | Azure Subscription ID for accessing Azure Resources (ACR) |
+| `AZURE_CLOUD_TYPE`      | `AzureUSGovernment`                    | Azure cloud type for accessing Azure Resources (ACR)      |
+| `ACR_SHORT_PATH`        | `intterra`                             | ACR short name                                            |
+| `ACR_FULL_PATH`         | `intterra.azurecr.us`                  | ACR full path container registry                          |
+| `NODE_ENV_IDENTITY`     | `production`                           | Node environment for the identity service                 |
+| `NODE_ENV_INCIDENT`     | `production`                           | Node environment for the incident service                 |
+| `NODE_ENV_PUBLIC_USERS` | `production`                           | Node environment for public_users service                 |
 
 **Secrets** (Go to: `https://github.com/intterra-io/horizon-platform/settings/secrets/actions`)
 
@@ -268,7 +264,7 @@ If you encounter authentication issues:
 2. **Check Permissions**: Verify the app has the required permissions (Contents: Read minimum)
 3. **Validate Configuration**: Ensure `APP_ID` (variable) and `APP_PRIVATE_KEY` (secret) are correctly set
 4. **Repository Names**: Confirm repository names in workflow files match actual repository names
-5. **Azure Configuration**: Verify all Azure-related variables and secrets are properly configured for both commercial and public clouds
+5. **Azure Configuration**: Verify all Azure-related variables and secrets are properly configured
 
 ## 🔒 Pull Request Approval Workflow
 
@@ -366,7 +362,6 @@ This repository uses GitHub Actions for automated building, testing, and deploym
 - **Features**:
   - Intelligent change detection (only builds affected services)
   - Parallel builds for better performance
-  - Separate handling for commercial and public cloud environments
   - Automatic deployment to appropriate environments based on branch
 
 #### `deploy-application.yml`
@@ -375,7 +370,6 @@ This repository uses GitHub Actions for automated building, testing, and deploym
 - **Triggers**: Manual dispatch only
 - **Features**:
   - Deploy to dev, staging, or production environments
-  - Support for both commercial and public cloud deployments
   - Input validation and environment-specific configuration
 
 #### `approval-gate.yml`
@@ -403,7 +397,6 @@ The workflows use reusable custom actions to eliminate code duplication:
 - **Features**:
   - Cross-repository access using GitHub App authentication
   - Downloads and executes deployment trigger scripts
-  - Supports both commercial and public K8s repositories
 
 ### Service Configuration
 
@@ -432,7 +425,6 @@ This separation provides better transparency and security while making configura
 
 The project uses GitHub Actions for automated multi-cloud CI/CD with the following features:
 
-- **Multi-cloud deployment**: Separate commercial and public cloud environments
 - **Smart service detection**: Only builds services with detected changes
 - **Intelligent tagging strategy**:
   - `latest` for main branch deployments
@@ -458,41 +450,6 @@ on:
   workflow_dispatch:
     # Manual execution with cloud and service selection
 ```
-
-### Multi-Cloud Architecture
-
-The workflow supports two distinct cloud environments:
-
-#### Commercial Cloud
-
-- **Registry**: `{ACR_COMMERCIAL_FULL_PATH}` (configured via variables)
-- **Services**:
-  - `identity-service` - User authentication and authorization
-  - `incident-service` - Incident management and tracking
-- **Deployment targets**: `horizon-k8s` repository
-- **Images built**:
-  - `{registry}/identity-service:{tag}`
-  - `{registry}/identity-service-migrations:{tag}`
-  - `{registry}/incident-service:{tag}`
-  - `{registry}/incident-service-migrations:{tag}`
-
-#### Public Cloud
-
-- **Registry**: `{ACR_PUBLIC_FULL_PATH}` (configured via variables)
-- **Services**:
-  - `public-users-service` - Public user management
-- **Deployment targets**: `public-k8s` repository
-- **Images built**:
-  - `{registry}/public-users-service:{tag}`
-  - `{registry}/public-users-service-migrations:{tag}`
-
-### Automated Deployment Strategy
-
-| Branch | Environment | Commercial Cloud    | Public Cloud        |
-| ------ | ----------- | ------------------- | ------------------- |
-| `dev`  | Development | Auto-deploy to dev  | Auto-deploy to dev  |
-| `main` | QA/Staging  | Auto-deploy to qa   | Auto-deploy to qa   |
-| `main` | Production  | Manual trigger only | Manual trigger only |
 
 ### Change Detection Logic
 
@@ -527,15 +484,12 @@ git tag -a v1.2.0 -m "Release v1.2.0 - Enhanced incident management"
 git push origin v1.2.0
 
 # 3. GitHub Actions automatically creates these container images:
-#    Commercial Cloud:
 #    - {registry}/identity-service:v1.2.0
 #    - {registry}/identity-service:1.2
 #    - {registry}/identity-service:1
 #    - {registry}/incident-service:v1.2.0
 #    - {registry}/incident-service:1.2
 #    - {registry}/incident-service:1
-#
-#    Public Cloud:
 #    - {registry}/public-users-service:v1.2.0
 #    - {registry}/public-users-service:1.2
 #    - {registry}/public-users-service:1
@@ -562,7 +516,6 @@ git push origin v1.2.0
 ```bash
 # Trigger via GitHub UI - Actions → Build and Deploy Services → Run workflow
 # Select:
-# - Cloud: commercial, public, or both
 # - Services: identity-svc,incident-svc (or leave blank for all)
 # - Environment: dev, qa, production, or none
 ```
@@ -573,7 +526,6 @@ Use the `deploy-application.yml` workflow for deploying existing images:
 
 ```bash
 # GitHub UI - Actions → Trigger Application Deployment Pull Request → Run workflow
-# - Cloud: commercial or public
 # - Application: identity-service, incident-service, or public-users
 # - Environment: dev, qa, or production
 # - Tag: specific image tag to deploy
