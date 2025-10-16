@@ -31328,7 +31328,7 @@ var require_is_buffer = __commonJS({
   }
 });
 
-// services/proximity-alerts/di.ts
+// services/proximity-alerts/app/di.ts
 var di_exports = {};
 __export(di_exports, {
   createProximityAlertsContainer: () => createProximityAlertsContainer
@@ -71204,7 +71204,7 @@ var PgUserPerimeterStateRepository = class _PgUserPerimeterStateRepository {
   }
 };
 
-// services/proximity-alerts/di.ts
+// services/proximity-alerts/app/di.ts
 async function createProximityAlertsContainer() {
   const connectionString = process.env.PG_CONNECTION_STRING;
   if (connectionString == null || connectionString.trim() === "") {

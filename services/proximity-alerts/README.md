@@ -446,7 +446,7 @@ For quick local validation without the Functions host, you can build the DI bund
 1) Build the compiled DI bundle used by the AF2 handler:
 
 ```bash
-npx esbuild services/proximity-alerts/di.ts \
+npx esbuild services/proximity-alerts/app/di.ts \
   --bundle --platform=node --format=cjs \
   --outfile=services/proximity-alerts/azure-functions/af2-location-processor/_compiled/di.js \
   --tsconfig=services/proximity-alerts/tsconfig.json

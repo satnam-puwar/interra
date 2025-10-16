@@ -1,6 +1,6 @@
 import type { LoiUpdateEvent } from '../../domain/types/events.js';
 import { validateLoiUpdateEvent } from '../../domain/events/validators.js';
-import type { ProximityAlertsDIContainer } from '../../di.js';
+import type { ProximityAlertsDIContainer } from '../di.js';
 
 export class LoiUpdateProcessorService {
   constructor(private readonly container: ProximityAlertsDIContainer) {}
