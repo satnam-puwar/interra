@@ -69,4 +69,5 @@ export interface IOauth2Repository {
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
   verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
+  sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
 }
