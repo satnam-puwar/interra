@@ -209,14 +209,7 @@ export class PgRoleRepo implements IRoleRepository {
       ])
       .where('identity.tenant_modules.tenantId', '=', query.tenantId.attributes.value)
       .where('identity.tenant_modules.isActive', '=', true);
-    // Default: only active roles unless isActive is explicitly set
-    // if (query.isActive === undefined) {
-    //   dbQuery = dbQuery.where('identity.roles.isActive', '=', true);
-    // } else {
-    //   dbQuery = dbQuery.where('identity.roles.isActive', '=', query.isActive);
-    // }
 
-    //  .where('identity.tenant_modules.isActive', '=', true)
     dbQuery = dbQuery.where('identity.roles.isActive', '=', query.isActive ?? true);
 
     if (typeof query.search === 'string' && query.search.trim().length > 0) {
