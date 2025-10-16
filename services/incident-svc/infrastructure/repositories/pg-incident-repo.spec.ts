@@ -86,23 +86,12 @@ describe('PgIncidentRepo', () => {
       {
         tenantId,
         name: 'Test Incident',
-        description: null,
         incidentTypeId,
-        incidentSubTypeId: null,
         incidentStatus,
         state: '06',
-        counties: null,
         startedAt: new Date('2025-10-13T10:00:00.000Z'),
-        endedAt: null,
-        workspaceId: null,
-        incidentCommandTeam: null,
-        adminUnits: null,
-        locationDescription: null,
-        geom: null,
         isPublic: false,
         hasAttachments: false,
-        parentIncidentId: null,
-        hyperlinks: null,
         ...overrides,
       },
       new UUID(systemUserId),
@@ -177,28 +166,17 @@ describe('PgIncidentRepo', () => {
       expect(savedIncident?.adminUnits).toEqual(['Unit-A', 'Unit-B']);
     });
 
-    it('should save incident with null optional fields', async () => {
-      const incident = createMockIncident({
-        description: null,
-        incidentSubTypeId: null,
-        counties: null,
-        endedAt: null,
-        workspaceId: null,
-        incidentCommandTeam: null,
-        adminUnits: null,
-        locationDescription: null,
-        geom: null,
-        parentIncidentId: null,
-        hyperlinks: null,
-      });
+    it('should save incident with undefined optional fields', async () => {
+      const incident = createMockIncident();
 
       const result = await incidentRepo.save(incident);
 
       expect(result).toBeInstanceOf(Incident);
-      expect(result.attributes.description).toBeNull();
-      expect(result.attributes.incidentSubTypeId).toBeNull();
-      expect(result.attributes.counties).toBeNull();
-      expect(result.attributes.endedAt).toBeNull();
+      expect(result.attributes.description).toBeUndefined();
+      expect(result.attributes.incidentSubTypeId).toBeUndefined();
+      expect(result.attributes.counties).toBeUndefined();
+      expect(result.attributes.endedAt).toBeUndefined();
+      expect(result.attributes.geom).toBeUndefined();
     });
 
     it('should preserve dates correctly', async () => {

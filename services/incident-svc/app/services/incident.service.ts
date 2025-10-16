@@ -24,31 +24,56 @@ export class IncidentService implements IIncidentService {
       uri: `tenant/${payload.tenantId.attributes.value}/incident`,
     });
 
-    const incident = Incident.create(
-      {
-        tenantId: payload.tenantId,
-        name: payload.name,
-        description: payload.description ?? null,
-        incidentTypeId: payload.incidentTypeId,
-        incidentSubTypeId: payload.incidentSubTypeId ?? null,
-        incidentStatus: payload.incidentStatus,
-        state: payload.state,
-        counties: payload.counties ?? null,
-        startedAt: payload.startedAt,
-        endedAt: payload.endedAt ?? null,
-        workspaceId: payload.workspaceId ?? null,
-        incidentCommandTeam: payload.incidentCommandTeam ?? null,
-        adminUnits: payload.adminUnits ?? null,
-        locationDescription: payload.locationDescription ?? null,
-        geom: payload.geom ?? null,
-        isPublic: payload.isPublic ?? false,
-        hasAttachments: payload.hasAttachments ?? false,
-        parentIncidentId: payload.parentIncidentId ?? null,
-        hyperlinks: payload.hyperlinks ?? null,
-      },
-      userId,
-      userId,
-    );
+    // Build attributes object with required fields first
+    const attributes: {
+      tenantId: typeof payload.tenantId;
+      name: string;
+      description?: string;
+      incidentTypeId: typeof payload.incidentTypeId;
+      incidentSubTypeId?: typeof payload.incidentSubTypeId;
+      incidentStatus: typeof payload.incidentStatus;
+      state: string;
+      counties?: string[];
+      startedAt: Date;
+      endedAt?: Date;
+      workspaceId?: typeof payload.workspaceId;
+      incidentCommandTeam?: typeof payload.incidentCommandTeam;
+      adminUnits?: string[];
+      locationDescription?: string;
+      geom?: typeof payload.geom;
+      isPublic?: boolean;
+      hasAttachments?: boolean;
+      parentIncidentId?: typeof payload.parentIncidentId;
+      hyperlinks?: unknown[];
+    } = {
+      tenantId: payload.tenantId,
+      name: payload.name,
+      incidentTypeId: payload.incidentTypeId,
+      incidentStatus: payload.incidentStatus,
+      state: payload.state,
+      startedAt: payload.startedAt,
+      isPublic: payload.isPublic ?? false,
+      hasAttachments: payload.hasAttachments ?? false,
+    };
+
+    // Add optional fields only if defined
+    if (payload.description !== undefined) attributes.description = payload.description;
+    if (payload.incidentSubTypeId !== undefined)
+      attributes.incidentSubTypeId = payload.incidentSubTypeId;
+    if (payload.counties !== undefined) attributes.counties = payload.counties;
+    if (payload.endedAt !== undefined) attributes.endedAt = payload.endedAt;
+    if (payload.workspaceId !== undefined) attributes.workspaceId = payload.workspaceId;
+    if (payload.incidentCommandTeam !== undefined)
+      attributes.incidentCommandTeam = payload.incidentCommandTeam;
+    if (payload.adminUnits !== undefined) attributes.adminUnits = payload.adminUnits;
+    if (payload.locationDescription !== undefined)
+      attributes.locationDescription = payload.locationDescription;
+    if (payload.geom !== undefined) attributes.geom = payload.geom;
+    if (payload.parentIncidentId !== undefined)
+      attributes.parentIncidentId = payload.parentIncidentId;
+    if (payload.hyperlinks !== undefined) attributes.hyperlinks = payload.hyperlinks;
+
+    const incident = Incident.create(attributes, userId, userId);
 
     return this.incidentRepo.save(incident);
   }

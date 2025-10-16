@@ -1,27 +1,29 @@
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
+import type { Point } from 'geojson';
 
 export interface IncidentAttributes {
   tenantId: UUID;
   name: string;
-  description: string | null;
+  description?: string;
   incidentTypeId: UUID;
-  incidentSubTypeId: UUID | null;
+  incidentSubTypeId?: UUID;
   incidentStatus: UUID;
   state: string;
-  counties: string[] | null;
+  counties?: string[];
   startedAt: Date;
-  endedAt: Date | null;
-  workspaceId: UUID | null;
-  incidentCommandTeam: UUID | null;
-  adminUnits: string[] | null;
-  locationDescription: string | null;
-  geom: unknown | null;
+  endedAt?: Date;
+  workspaceId?: UUID;
+  incidentCommandTeam?: UUID;
+  adminUnits?: string[];
+  locationDescription?: string;
+  geom?: Point;
   isPublic: boolean;
   hasAttachments: boolean;
-  parentIncidentId: UUID | null;
-  hyperlinks: unknown[] | null;
+  parentIncidentId?: UUID;
+  // TODO: Define a proper type for hyperlinks instead of unknown[]
+  hyperlinks?: unknown[];
 }
 
 export class Incident extends Entity<IncidentAttributes> {
@@ -29,23 +31,23 @@ export class Incident extends Entity<IncidentAttributes> {
     attributes: {
       tenantId: UUID;
       name: string;
-      description?: string | null;
+      description?: string;
       incidentTypeId: UUID;
-      incidentSubTypeId?: UUID | null;
+      incidentSubTypeId?: UUID;
       incidentStatus: UUID;
       state: string;
-      counties?: string[] | null;
+      counties?: string[];
       startedAt: Date;
-      endedAt?: Date | null;
-      workspaceId?: UUID | null;
-      incidentCommandTeam?: UUID | null;
-      adminUnits?: string[] | null;
-      locationDescription?: string | null;
-      geom?: unknown | null;
+      endedAt?: Date;
+      workspaceId?: UUID;
+      incidentCommandTeam?: UUID;
+      adminUnits?: string[];
+      locationDescription?: string;
+      geom?: Point;
       isPublic?: boolean;
       hasAttachments?: boolean;
-      parentIncidentId?: UUID | null;
-      hyperlinks?: unknown[] | null;
+      parentIncidentId?: UUID;
+      hyperlinks?: unknown[];
     },
     createdBy: UUID,
     updatedBy: UUID,
@@ -58,33 +60,39 @@ export class Incident extends Entity<IncidentAttributes> {
       throw new BadValueError('State cannot be empty');
     }
 
-    return new Incident(
-      {
-        tenantId: attributes.tenantId,
-        name: attributes.name.trim(),
-        description: attributes.description ?? null,
-        incidentTypeId: attributes.incidentTypeId,
-        incidentSubTypeId: attributes.incidentSubTypeId ?? null,
-        incidentStatus: attributes.incidentStatus,
-        state: attributes.state.trim(),
-        counties: attributes.counties ?? null,
-        startedAt: attributes.startedAt,
-        endedAt: attributes.endedAt ?? null,
-        workspaceId: attributes.workspaceId ?? null,
-        incidentCommandTeam: attributes.incidentCommandTeam ?? null,
-        adminUnits: attributes.adminUnits ?? null,
-        locationDescription: attributes.locationDescription ?? null,
-        geom: attributes.geom ?? null,
-        isPublic: attributes.isPublic ?? false,
-        hasAttachments: attributes.hasAttachments ?? false,
-        parentIncidentId: attributes.parentIncidentId ?? null,
-        hyperlinks: attributes.hyperlinks ?? null,
-      },
-      {
-        createdBy,
-        updatedBy,
-      },
-    );
+    // Build incident attributes with required fields first
+    const incidentAttrs: IncidentAttributes = {
+      tenantId: attributes.tenantId,
+      name: attributes.name.trim(),
+      incidentTypeId: attributes.incidentTypeId,
+      incidentStatus: attributes.incidentStatus,
+      state: attributes.state.trim(),
+      startedAt: attributes.startedAt,
+      isPublic: attributes.isPublic ?? false,
+      hasAttachments: attributes.hasAttachments ?? false,
+    };
+
+    // Add optional fields only if defined
+    if (attributes.description !== undefined) incidentAttrs.description = attributes.description;
+    if (attributes.incidentSubTypeId !== undefined)
+      incidentAttrs.incidentSubTypeId = attributes.incidentSubTypeId;
+    if (attributes.counties !== undefined) incidentAttrs.counties = attributes.counties;
+    if (attributes.endedAt !== undefined) incidentAttrs.endedAt = attributes.endedAt;
+    if (attributes.workspaceId !== undefined) incidentAttrs.workspaceId = attributes.workspaceId;
+    if (attributes.incidentCommandTeam !== undefined)
+      incidentAttrs.incidentCommandTeam = attributes.incidentCommandTeam;
+    if (attributes.adminUnits !== undefined) incidentAttrs.adminUnits = attributes.adminUnits;
+    if (attributes.locationDescription !== undefined)
+      incidentAttrs.locationDescription = attributes.locationDescription;
+    if (attributes.geom !== undefined) incidentAttrs.geom = attributes.geom;
+    if (attributes.parentIncidentId !== undefined)
+      incidentAttrs.parentIncidentId = attributes.parentIncidentId;
+    if (attributes.hyperlinks !== undefined) incidentAttrs.hyperlinks = attributes.hyperlinks;
+
+    return new Incident(incidentAttrs, {
+      createdBy,
+      updatedBy,
+    });
   }
 
   updateName(newName: string, actorId: UUID): void {
@@ -95,9 +103,13 @@ export class Incident extends Entity<IncidentAttributes> {
     this.touch(actorId);
   }
 
-  updateDescription(description: string | null, actorId: UUID): void {
-    this.attributes.description = description;
-    this.touch(actorId);
+  updateDescription(description?: string, actorId?: UUID): void {
+    if (description !== undefined) {
+      this.attributes.description = description;
+    } else {
+      delete this.attributes.description;
+    }
+    if (actorId) this.touch(actorId);
   }
 
   updateStatus(newStatus: UUID, actorId: UUID): void {
@@ -110,9 +122,13 @@ export class Incident extends Entity<IncidentAttributes> {
     this.touch(actorId);
   }
 
-  updateEndedAt(endedAt: Date | null, actorId: UUID): void {
-    this.attributes.endedAt = endedAt;
-    this.touch(actorId);
+  updateEndedAt(endedAt?: Date, actorId?: UUID): void {
+    if (endedAt !== undefined) {
+      this.attributes.endedAt = endedAt;
+    } else {
+      delete this.attributes.endedAt;
+    }
+    if (actorId) this.touch(actorId);
   }
 
   markAsPublic(actorId: UUID): void {

@@ -7,7 +7,7 @@ import type { IAuthorizationService } from '@intterra/authz';
 import { fastifyAuthn, fastifyAuthz } from '@intterra/http';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import type { IncidentServiceDIContainer } from '../../../di';
-import incidentRoutes from './incident.route';
+import incidentRoutes from './incidents.route';
 import jwt from 'jsonwebtoken';
 
 const jwtSecret = 'test-secret-key-for-testing-purposes-only';

@@ -27,23 +27,12 @@ function createMockIncident(
   const attributes: IncidentAttributes = {
     tenantId,
     name: 'Test Incident',
-    description: 'Test Description',
     incidentTypeId,
-    incidentSubTypeId: null,
     incidentStatus,
     state: '06',
-    counties: null,
     startedAt: new Date('2025-10-13T10:00:00.000Z'),
-    endedAt: null,
-    workspaceId: null,
-    incidentCommandTeam: null,
-    adminUnits: null,
-    locationDescription: null,
-    geom: null,
     isPublic: false,
     hasAttachments: false,
-    parentIncidentId: null,
-    hyperlinks: null,
     ...attributeOverrides,
   };
 
@@ -127,6 +116,7 @@ describe('IncidentService', () => {
     });
 
     it('should create incident with all optional fields provided', async () => {
+      const geomPoint = { type: 'Point' as const, coordinates: [-122.4194, 37.7749] };
       const payload = {
         tenantId: validTenantId,
         name: 'Complex Incident',
@@ -142,7 +132,7 @@ describe('IncidentService', () => {
         incidentCommandTeam: new UUID(),
         adminUnits: ['Unit-A', 'Unit-B'],
         locationDescription: 'North side of Pine Forest',
-        geom: { type: 'Point', coordinates: [-122.4194, 37.7749] },
+        geom: geomPoint,
         isPublic: true,
         hasAttachments: false,
         parentIncidentId: new UUID(),
@@ -301,24 +291,23 @@ describe('IncidentService', () => {
       expect(savedIncident.attributes.hasAttachments).toBe(false);
     });
 
-    it('should handle null description correctly', async () => {
+    it('should handle undefined description correctly', async () => {
       const payload = {
         tenantId: validTenantId,
         name: 'Test Incident',
-        description: null,
         incidentTypeId: validIncidentTypeId,
         incidentStatus: validIncidentStatusId,
         state: '06',
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      const mockCreatedIncident = createMockIncident({ description: null });
+      const mockCreatedIncident = createMockIncident();
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
       await service.createIncident(payload, principal);
 
       const [[savedIncident]] = incidentRepo.save.mock.calls;
-      expect(savedIncident.attributes.description).toBeNull();
+      expect(savedIncident.attributes.description).toBeUndefined();
     });
 
     it('should use userId from principal for createdBy and updatedBy', async () => {

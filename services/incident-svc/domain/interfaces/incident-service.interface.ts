@@ -1,27 +1,28 @@
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Incident } from '@domain/entities';
+import type { Point } from 'geojson';
 
 export interface CreateIncidentPayload {
   tenantId: UUID;
   name: string;
-  description?: string | null;
+  description?: string;
   incidentTypeId: UUID;
-  incidentSubTypeId?: UUID | null;
+  incidentSubTypeId?: UUID;
   incidentStatus: UUID;
   state: string;
-  counties?: string[] | null;
+  counties?: string[];
   startedAt: Date;
-  endedAt?: Date | null;
-  workspaceId?: UUID | null;
-  incidentCommandTeam?: UUID | null;
-  adminUnits?: string[] | null;
-  locationDescription?: string | null;
-  geom?: unknown | null;
+  endedAt?: Date;
+  workspaceId?: UUID;
+  incidentCommandTeam?: UUID;
+  adminUnits?: string[];
+  locationDescription?: string;
+  geom?: Point;
   isPublic?: boolean;
   hasAttachments?: boolean;
-  parentIncidentId?: UUID | null;
-  hyperlinks?: unknown[] | null;
+  parentIncidentId?: UUID;
+  hyperlinks?: unknown[];
 }
 
 export interface IIncidentService {

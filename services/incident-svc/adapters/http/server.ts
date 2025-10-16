@@ -14,7 +14,7 @@ import countyRoutes from './routes/county.route';
 import healthRoutes from './routes/health.route';
 import incidentStatusRoutes from './routes/incident-status.route';
 import incidentTypeRoutes from './routes/incident-type.route';
-import incidentRoutes from './routes/incident.route';
+import incidentRoutes from './routes/incidents.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {

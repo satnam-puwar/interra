@@ -1,8 +1,9 @@
 import { type Kysely } from 'kysely';
 import type { IIncidentRepository } from '@domain/interfaces';
-import { Incident } from '@domain/entities';
+import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Point } from 'geojson';
 
 export class PgIncidentRepo implements IIncidentRepository {
   private readonly _client: Kysely<IncidentDatabase>;
@@ -19,20 +20,20 @@ export class PgIncidentRepo implements IIncidentRepository {
         name: incident.attributes.name,
         description: incident.attributes.description,
         incidentTypeId: incident.attributes.incidentTypeId.attributes.value,
-        incidentSubTypeId: incident.attributes.incidentSubTypeId?.attributes.value ?? null,
+        incidentSubTypeId: incident.attributes.incidentSubTypeId?.attributes.value,
         incidentStatus: incident.attributes.incidentStatus.attributes.value,
         state: incident.attributes.state,
         counties: incident.attributes.counties,
         startedAt: incident.attributes.startedAt,
         endedAt: incident.attributes.endedAt,
-        workspaceId: incident.attributes.workspaceId?.attributes.value ?? null,
-        incidentCommandTeam: incident.attributes.incidentCommandTeam?.attributes.value ?? null,
+        workspaceId: incident.attributes.workspaceId?.attributes.value,
+        incidentCommandTeam: incident.attributes.incidentCommandTeam?.attributes.value,
         adminUnits: incident.attributes.adminUnits,
         locationDescription: incident.attributes.locationDescription,
         geom: incident.attributes.geom,
         isPublic: incident.attributes.isPublic,
         hasAttachments: incident.attributes.hasAttachments,
-        parentIncidentId: incident.attributes.parentIncidentId?.attributes.value ?? null,
+        parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
         hyperlinks: incident.attributes.hyperlinks,
         createdBy: incident.createdBy.attributes.value,
         updatedBy: incident.createdBy.attributes.value,
@@ -40,42 +41,42 @@ export class PgIncidentRepo implements IIncidentRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return new Incident(
-      {
-        tenantId: new UUID(savedIncident.tenantId),
-        name: savedIncident.name,
-        description: savedIncident.description,
-        incidentTypeId: new UUID(savedIncident.incidentTypeId),
-        incidentSubTypeId:
-          savedIncident.incidentSubTypeId != null
-            ? new UUID(savedIncident.incidentSubTypeId)
-            : null,
-        incidentStatus: new UUID(savedIncident.incidentStatus),
-        state: savedIncident.state,
-        counties: savedIncident.counties,
-        startedAt: savedIncident.startedAt,
-        endedAt: savedIncident.endedAt,
-        workspaceId: savedIncident.workspaceId != null ? new UUID(savedIncident.workspaceId) : null,
-        incidentCommandTeam:
-          savedIncident.incidentCommandTeam != null
-            ? new UUID(savedIncident.incidentCommandTeam)
-            : null,
-        adminUnits: savedIncident.adminUnits,
-        locationDescription: savedIncident.locationDescription,
-        geom: savedIncident.geom,
-        isPublic: savedIncident.isPublic,
-        hasAttachments: savedIncident.hasAttachments,
-        parentIncidentId:
-          savedIncident.parentIncidentId != null ? new UUID(savedIncident.parentIncidentId) : null,
-        hyperlinks: savedIncident.hyperlinks,
-      },
-      {
-        id: new UUID(savedIncident.id),
-        createdAt: savedIncident.createdAt,
-        updatedAt: savedIncident.updatedAt,
-        createdBy: new UUID(savedIncident.createdBy),
-        updatedBy: new UUID(savedIncident.updatedBy),
-      },
-    );
+    // Build incident attributes with required fields first
+    const attributes: IncidentAttributes = {
+      tenantId: new UUID(savedIncident.tenantId),
+      name: savedIncident.name,
+      incidentTypeId: new UUID(savedIncident.incidentTypeId),
+      incidentStatus: new UUID(savedIncident.incidentStatus),
+      state: savedIncident.state,
+      startedAt: savedIncident.startedAt,
+      isPublic: savedIncident.isPublic,
+      hasAttachments: savedIncident.hasAttachments,
+    };
+
+    // Add optional fields only if defined
+    if (savedIncident.description != null) attributes.description = savedIncident.description;
+    if (savedIncident.incidentSubTypeId != null)
+      attributes.incidentSubTypeId = new UUID(savedIncident.incidentSubTypeId);
+    if (savedIncident.counties != null) attributes.counties = savedIncident.counties;
+    if (savedIncident.endedAt != null) attributes.endedAt = savedIncident.endedAt;
+    if (savedIncident.workspaceId != null)
+      attributes.workspaceId = new UUID(savedIncident.workspaceId);
+    if (savedIncident.incidentCommandTeam != null)
+      attributes.incidentCommandTeam = new UUID(savedIncident.incidentCommandTeam);
+    if (savedIncident.adminUnits != null) attributes.adminUnits = savedIncident.adminUnits;
+    if (savedIncident.locationDescription != null)
+      attributes.locationDescription = savedIncident.locationDescription;
+    if (savedIncident.geom != null) attributes.geom = savedIncident.geom as Point;
+    if (savedIncident.parentIncidentId != null)
+      attributes.parentIncidentId = new UUID(savedIncident.parentIncidentId);
+    if (savedIncident.hyperlinks != null) attributes.hyperlinks = savedIncident.hyperlinks;
+
+    return new Incident(attributes, {
+      id: new UUID(savedIncident.id),
+      createdAt: savedIncident.createdAt,
+      updatedAt: savedIncident.updatedAt,
+      createdBy: new UUID(savedIncident.createdBy),
+      updatedBy: new UUID(savedIncident.updatedBy),
+    });
   }
 }

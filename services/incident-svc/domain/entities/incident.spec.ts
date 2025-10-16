@@ -31,19 +31,19 @@ describe('Incident Entity', () => {
       expect(incident.attributes.incidentStatus).toBe(incidentStatusId);
       expect(incident.attributes.state).toBe('CA');
       expect(incident.attributes.startedAt).toEqual(new Date('2025-10-13T10:00:00Z'));
-      expect(incident.attributes.description).toBeNull();
-      expect(incident.attributes.incidentSubTypeId).toBeNull();
-      expect(incident.attributes.counties).toBeNull();
-      expect(incident.attributes.endedAt).toBeNull();
-      expect(incident.attributes.workspaceId).toBeNull();
-      expect(incident.attributes.incidentCommandTeam).toBeNull();
-      expect(incident.attributes.adminUnits).toBeNull();
-      expect(incident.attributes.locationDescription).toBeNull();
-      expect(incident.attributes.geom).toBeNull();
+      expect(incident.attributes.description).toBeUndefined();
+      expect(incident.attributes.incidentSubTypeId).toBeUndefined();
+      expect(incident.attributes.counties).toBeUndefined();
+      expect(incident.attributes.endedAt).toBeUndefined();
+      expect(incident.attributes.workspaceId).toBeUndefined();
+      expect(incident.attributes.incidentCommandTeam).toBeUndefined();
+      expect(incident.attributes.adminUnits).toBeUndefined();
+      expect(incident.attributes.locationDescription).toBeUndefined();
+      expect(incident.attributes.geom).toBeUndefined();
       expect(incident.attributes.isPublic).toBe(false);
       expect(incident.attributes.hasAttachments).toBe(false);
-      expect(incident.attributes.parentIncidentId).toBeNull();
-      expect(incident.attributes.hyperlinks).toBeNull();
+      expect(incident.attributes.parentIncidentId).toBeUndefined();
+      expect(incident.attributes.hyperlinks).toBeUndefined();
     });
 
     it('should create an incident with all optional fields', () => {
@@ -315,7 +315,7 @@ describe('Incident Entity', () => {
       expect(incident.attributes.description).toBe('New description');
     });
 
-    it('should allow setting description to null', () => {
+    it('should allow clearing description', () => {
       const incident = Incident.create(
         {
           tenantId,
@@ -330,8 +330,8 @@ describe('Incident Entity', () => {
         userId,
       );
 
-      incident.updateDescription(null, userId);
-      expect(incident.attributes.description).toBeNull();
+      incident.updateDescription(undefined, userId);
+      expect(incident.attributes.description).toBeUndefined();
     });
   });
 
@@ -397,7 +397,7 @@ describe('Incident Entity', () => {
       expect(incident.attributes.endedAt).toEqual(endDate);
     });
 
-    it('should allow setting ended at to null', () => {
+    it('should allow clearing ended at', () => {
       const incident = Incident.create(
         {
           tenantId,
@@ -412,8 +412,8 @@ describe('Incident Entity', () => {
         userId,
       );
 
-      incident.updateEndedAt(null, userId);
-      expect(incident.attributes.endedAt).toBeNull();
+      incident.updateEndedAt(undefined, userId);
+      expect(incident.attributes.endedAt).toBeUndefined();
     });
   });
 
