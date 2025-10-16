@@ -183,8 +183,8 @@ export class PgRoleRepo implements IRoleRepository {
 
   async getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse> {
     // Expect page/limit to be pre-normalized by service; fall back only if undefined
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 10;
+    const page = Number(query.page);
+    const limit = Number(query.limit);
 
     const offset = (page - 1) * limit;
 
