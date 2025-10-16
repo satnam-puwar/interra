@@ -206,6 +206,11 @@ describe('role routes', () => {
           search: 'ma',
           tenantId: expect.any(UUID),
         }),
+        expect.objectContaining({
+          authenticated: true,
+          userId: expect.any(UUID),
+          tenantId: expect.any(UUID),
+        }),
       );
     });
   });
