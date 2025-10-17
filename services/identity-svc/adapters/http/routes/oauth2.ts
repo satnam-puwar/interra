@@ -63,6 +63,31 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
+  fastify.get<{
+    Reply: void;
+  }>(
+    '/logout',
+    {
+      config: {
+        auth: allowAnonymous,
+      },
+      schema: {
+        response: {
+          302: Type.Object({}),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const logoutUrl = externalUserService.getLogoutUrl();
+      const cookieName = 'accessToken';
+      // Fallback: manually set an expired cookie
+      const expiredCookie = `${cookieName}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; SameSite=Lax`;
+      reply.header('Set-Cookie', expiredCookie);
+
+      reply.redirect(logoutUrl);
+    },
+  );
+
   // handle callback
   fastify.get<{
     Querystring: { code: string; state: string };
