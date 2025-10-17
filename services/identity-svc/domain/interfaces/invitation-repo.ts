@@ -1,7 +1,7 @@
 // domain/interfaces/invitation-repo.ts
 
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { InvitationTargetAudience } from './invitation-service';
+import type { InvitationTargetAudience, UserInvitationDetails } from './invitation-service';
 import type { Principal } from '@intterra/authz';
 
 export interface CreateInvitationData {
@@ -49,29 +49,29 @@ export interface CreateGuestInvitationData {
 }
 
 export interface GuestInvitationData {
-  id: string;
-  tenantId: string;
+  id: UUID;
+  tenantId: UUID;
   email: string;
   token: string;
   linkExpiresAt: Date;
   accountExpiresAt: Date;
   purpose: string | null;
   acceptedAt: Date | null;
-  acceptedUserId: string | null;
+  acceptedUserId: UUID | null;
   revokedAt: Date | null;
-  revokedBy: string | null;
+  revokedBy: UUID | null;
   createdAt: Date;
   updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
+  createdBy: UUID;
+  updatedBy: UUID;
   isDeleted: boolean;
   roles: {
-    id: string;
+    id: UUID;
     name: string;
     description: string | null;
   }[];
   groups: {
-    id: string;
+    id: UUID;
     name: string;
     description: string | null;
   }[];
@@ -175,7 +175,7 @@ export interface IInvitationRepository {
   getGuestInvitationByToken(
     token: string,
   ): Promise<{ id: UUID; token: string; email: string; agency: string } | null>;
-  getGuestInvitationById(id: UUID): Promise<GuestInvitationData | null>;
+  getGuestInvitationById(id: UUID, tenantId: UUID): Promise<GuestInvitationData | null>;
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
@@ -193,4 +193,10 @@ export interface IInvitationRepository {
     emailVerificationToken: string,
   ): Promise<GuestInvitationData>;
   verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null>;
+  getInvitationWithUsages(id: UUID, tenantId: UUID): Promise<UserInvitationDetails | null>;
+  revokeGuestInvitation(
+    invitationIds: UUID[],
+    revokedBy: UUID,
+    tenantId: UUID,
+  ): Promise<GuestInvitationData[]>;
 }

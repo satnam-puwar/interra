@@ -153,7 +153,7 @@ describe('CasbinAuthorizationService', () => {
         userId: user1Id,
         tenantId: tenant1Id,
       };
-      const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
+      const resource: Resource = { kind: 'group', tenant: tenant1Id, service: SERVICE_NAME };
       const allowed = await service.can(principal, 'group.create', resource, 'coarse');
       expect(allowed).toBe(true);
     });
@@ -167,7 +167,7 @@ describe('CasbinAuthorizationService', () => {
       };
       const resource: Resource = {
         kind: 'group',
-        tenant: TEST_TENANT,
+        tenant: tenant1Id,
         service: SERVICE_NAME,
         uri: `tenant/${tenant1Id.attributes.value}/group`,
         name: 'Test Group',
@@ -183,7 +183,7 @@ describe('CasbinAuthorizationService', () => {
         userId: user2Id,
         tenantId: tenant1Id,
       };
-      const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
+      const resource: Resource = { kind: 'group', tenant: tenant1Id, service: SERVICE_NAME };
       const allowed = await service.can(principal, 'group.create', resource, 'coarse');
       expect(allowed).toBe(false);
     });
@@ -197,7 +197,7 @@ describe('CasbinAuthorizationService', () => {
       };
       const resource: Resource = {
         kind: 'group',
-        tenant: TEST_TENANT,
+        tenant: tenant1Id,
         service: SERVICE_NAME,
         uri: `tenant/${tenant1Id.attributes.value}/group`,
         name: 'Test Group',
@@ -212,7 +212,7 @@ describe('CasbinAuthorizationService', () => {
         userId: user2Id,
         tenantId: tenant1Id,
       };
-      const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
+      const resource: Resource = { kind: 'group', tenant: tenant1Id, service: SERVICE_NAME };
       await expect(
         service.enforceOrThrow(principal, 'group.create', resource, 'coarse'),
       ).rejects.toThrowError(/not authorized/i);
@@ -226,7 +226,7 @@ describe('CasbinAuthorizationService', () => {
       };
       const resource: Resource = {
         kind: 'group',
-        tenant: TEST_TENANT,
+        tenant: tenant1Id,
         service: SERVICE_NAME,
         uri: `tenant/${tenant1Id.attributes.value}/group`,
         name: 'Test Group',
@@ -242,7 +242,7 @@ describe('CasbinAuthorizationService', () => {
         userId: user2Id,
         tenantId: tenant1Id,
       };
-      const resource: Resource = { kind: 'group', tenant: TEST_TENANT, service: SERVICE_NAME };
+      const resource: Resource = { kind: 'group', tenant: tenant1Id, service: SERVICE_NAME };
       await expect(
         service.enforceOrThrow(principal, 'group.read', resource, 'coarse'),
       ).rejects.toThrowError(/not authorized/i);
@@ -256,7 +256,7 @@ describe('CasbinAuthorizationService', () => {
       };
       const resource: Resource = {
         kind: 'group',
-        tenant: TEST_TENANT,
+        tenant: tenant1Id,
         service: SERVICE_NAME,
         uri: `tenant/${tenant1Id.attributes.value}/group`,
         name: 'Test Group',
