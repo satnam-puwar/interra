@@ -26,5 +26,9 @@ export interface CreateIncidentPayload {
 }
 
 export interface IIncidentService {
-  createIncident(payload: CreateIncidentPayload, principal: Principal): Promise<Incident>;
+  createIncident(
+    payload: CreateIncidentPayload,
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<Incident>;
 }

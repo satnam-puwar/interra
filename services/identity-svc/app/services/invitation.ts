@@ -328,7 +328,7 @@ export class InvitationService implements IInvitationService {
   ): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'invitation:revoke', {
       kind: 'invitation',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/users/invitations`,
     });
@@ -347,7 +347,7 @@ export class InvitationService implements IInvitationService {
   ): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'invitation:delete', {
       kind: 'invitation',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/users/invitations`,
     });

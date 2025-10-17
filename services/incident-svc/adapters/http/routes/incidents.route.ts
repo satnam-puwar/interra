@@ -130,7 +130,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { principal, resolvedTenantId } = request;
 
       const payload = transformCreateIncidentDTOToPayload(request.body, resolvedTenantId);
-      const result = await incidentService.createIncident(payload, principal);
+      const result = await incidentService.createIncident(payload, resolvedTenantId, principal);
 
       return reply.code(201).send(transformIncidentToDTO(result));
     },

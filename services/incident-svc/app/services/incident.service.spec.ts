@@ -102,7 +102,7 @@ describe('IncidentService', () => {
 
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
-      const result = await service.createIncident(payload, principal);
+      const result = await service.createIncident(payload, validTenantId, principal);
 
       expect(result).toBe(mockCreatedIncident);
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:create', {
@@ -142,7 +142,7 @@ describe('IncidentService', () => {
       const mockCreatedIncident = createMockIncident(payload);
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
-      const result = await service.createIncident(payload, principal);
+      const result = await service.createIncident(payload, validTenantId, principal);
 
       expect(result).toBe(mockCreatedIncident);
       expect(incidentRepo.save).toHaveBeenCalledTimes(1);
@@ -161,7 +161,7 @@ describe('IncidentService', () => {
       const mockCreatedIncident = createMockIncident();
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
-      await service.createIncident(payload, principal);
+      await service.createIncident(payload, validTenantId, principal);
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:create', {
         kind: 'incident',
@@ -183,7 +183,9 @@ describe('IncidentService', () => {
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      await expect(service.createIncident(payload, principal)).rejects.toThrow(BadValueError);
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
+        BadValueError,
+      );
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
 
@@ -197,7 +199,9 @@ describe('IncidentService', () => {
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      await expect(service.createIncident(payload, principal)).rejects.toThrow(BadValueError);
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
+        BadValueError,
+      );
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
 
@@ -211,7 +215,9 @@ describe('IncidentService', () => {
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      await expect(service.createIncident(payload, principal)).rejects.toThrow(BadValueError);
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
+        BadValueError,
+      );
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
 
@@ -230,7 +236,7 @@ describe('IncidentService', () => {
       });
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
-      await service.createIncident(payload, principal);
+      await service.createIncident(payload, validTenantId, principal);
 
       const [[savedIncident]] = incidentRepo.save.mock.calls;
       expect(savedIncident.attributes.name).toBe('Wildfire at Pine Forest');
@@ -248,7 +254,9 @@ describe('IncidentService', () => {
 
       authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.createIncident(payload, principal)).rejects.toThrow('Unauthorized');
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
+        'Unauthorized',
+      );
       expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
@@ -265,7 +273,7 @@ describe('IncidentService', () => {
 
       incidentRepo.save.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.createIncident(payload, principal)).rejects.toThrow(
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
         'Database connection failed',
       );
       expect(incidentRepo.save).toHaveBeenCalledTimes(1);
@@ -284,7 +292,7 @@ describe('IncidentService', () => {
       const mockCreatedIncident = createMockIncident();
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
-      await service.createIncident(payload, principal);
+      await service.createIncident(payload, validTenantId, principal);
 
       const [[savedIncident]] = incidentRepo.save.mock.calls;
       expect(savedIncident.attributes.isPublic).toBe(false);
@@ -304,7 +312,7 @@ describe('IncidentService', () => {
       const mockCreatedIncident = createMockIncident();
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
-      await service.createIncident(payload, principal);
+      await service.createIncident(payload, validTenantId, principal);
 
       const [[savedIncident]] = incidentRepo.save.mock.calls;
       expect(savedIncident.attributes.description).toBeUndefined();
@@ -323,7 +331,7 @@ describe('IncidentService', () => {
       const mockCreatedIncident = createMockIncident();
       incidentRepo.save.mockResolvedValue(mockCreatedIncident);
 
-      await service.createIncident(payload, principal);
+      await service.createIncident(payload, validTenantId, principal);
 
       const [[savedIncident]] = incidentRepo.save.mock.calls;
       expect(savedIncident.createdBy).toBe(validUserId);

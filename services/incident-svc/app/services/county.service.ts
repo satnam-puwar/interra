@@ -11,7 +11,7 @@ export class CountyService implements ICountyService {
   async getCounties(principal: Principal): Promise<CountyListResponse> {
     await this.authz.enforceOrThrow(principal, 'county:read', {
       kind: 'county',
-      tenant: principal.tenantId.attributes.value,
+      tenant: principal.tenantId,
       service: SERVICE_NAME,
       uri: `county`,
     });
