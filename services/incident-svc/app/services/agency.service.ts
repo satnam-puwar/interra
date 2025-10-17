@@ -12,7 +12,7 @@ export class AgencyService implements IAgencyService {
   async getAgencies(tenantId: UUID, principal: Principal): Promise<AgencyListResponse> {
     await this.authz.enforceOrThrow(principal, 'agency:read', {
       kind: 'agency',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/agency`,
     });

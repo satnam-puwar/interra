@@ -34,7 +34,7 @@ export function describeResource(req: FastifyRequest, kind: string, service?: st
   const tenantId = getTenantIdFromRequest(req);
   return {
     kind,
-    tenant: tenantId?.attributes.value,
+    tenant: tenantId,
     service,
   };
 }
