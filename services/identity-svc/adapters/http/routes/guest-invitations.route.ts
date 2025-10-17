@@ -569,9 +569,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
           type: Type.String({ enum: ['link', 'account'] }),
           newExpiry: Type.String({
             format: 'date',
-            description: 'Date in YYYY-MM-DD format',
-            pattern: '^\\d{4}-\\d{2}-\\d{2}$',
-            examples: ['2025-12-31'],
+            description: 'Date in dd-mm-yyyy or yyyy-mm-dd format',
+            pattern: '^(\\d{4}-\\d{2}-\\d{2}|\\d{2}-\\d{2}-\\d{4})$',
+            examples: ['31-12-2025', '2025-12-31'],
           }),
         }),
         response: {
@@ -602,10 +602,17 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const { principal } = req;
 
       // Call the service to extend the expiry
+      const expiryDate = /^\d{2}-\d{2}-\d{4}$/.test(newExpiry)
+        ? ((): Date => {
+            const [day, month, year] = newExpiry.split('-').map(Number);
+            return new Date(Date.UTC(year, month - 1, day));
+          })()
+        : new Date(newExpiry);
+
       await invitationService.extendGuestInvitationExpiry(
         new UUID(id),
         type as InvitationExpiryType,
-        new Date(newExpiry),
+        expiryDate,
         principal,
       );
 

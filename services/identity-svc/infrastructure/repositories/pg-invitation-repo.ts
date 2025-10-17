@@ -1223,6 +1223,9 @@ export class PgInvitationRepo implements IInvitationRepository {
     if (existingInvitation.acceptedAt) {
       throw new ForbiddenError('Cannot extend an accepted guest invitation');
     }
+    if (newDate <= new Date()) {
+      throw new UnprocessableEntityError('New expiry must be a future date');
+    }
     if (type === 'link') {
       if (newDate <= existingInvitation.linkExpiresAt) {
         throw new UnprocessableEntityError(
@@ -1250,38 +1253,35 @@ export class PgInvitationRepo implements IInvitationRepository {
     updatedBy: UUID,
     tenantId: UUID,
   ): Promise<void> {
-    await this.validateExpiry(id, newExpiry, 'link');
-    const updateResult = await this._client
-      .updateTable('identity.guest_invitations')
-      .set({
-        linkExpiresAt: newExpiry,
-        updatedBy: updatedBy.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .executeTakeFirst();
-
-    if (Number(updateResult?.numUpdatedRows ?? 0) === 0) {
-      throw new Error('Failed to extend guest invitation link expiry');
-    }
-
-    // Log the extension event
-    await this._client
-      .insertInto('identity.guest_invitation_events')
-      .values({
-        guestInvitationId: id.attributes.value,
-        eventType: 'EXTENDED',
-        occurredAt: new Date(),
-        actorId: updatedBy.attributes.value,
-        metadata: {
-          newExpiry: newExpiry.toISOString(),
-          type: 'link',
-        },
-        createdBy: updatedBy.attributes.value,
-        updatedBy: updatedBy.attributes.value,
-      })
-      .execute();
+    await this._client.transaction().execute(async trx => {
+      await this.validateExpiry(id, newExpiry, 'link');
+      const res = await trx
+        .updateTable('identity.guest_invitations')
+        .set({ linkExpiresAt: newExpiry, updatedBy: updatedBy.attributes.value })
+        .where('id', '=', id.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('isDeleted', '=', false)
+        .where('revokedAt', 'is', null)
+        .where('acceptedAt', 'is', null)
+        .where('accountExpiresAt', '>', newExpiry)
+        .where('linkExpiresAt', '<', newExpiry)
+        .executeTakeFirst();
+      if (Number(res?.numUpdatedRows ?? 0) === 0) {
+        throw new NotFoundError('No eligible guest invitation found to extend');
+      }
+      await trx
+        .insertInto('identity.guest_invitation_events')
+        .values({
+          guestInvitationId: id.attributes.value,
+          eventType: 'EXTENDED',
+          occurredAt: new Date(),
+          actorId: updatedBy.attributes.value,
+          metadata: { newExpiry: newExpiry.toISOString(), type: 'link' },
+          createdBy: updatedBy.attributes.value,
+          updatedBy: updatedBy.attributes.value,
+        })
+        .execute();
+    });
   }
 
   async extendGuestInvitationAccountExpiry(
@@ -1299,11 +1299,15 @@ export class PgInvitationRepo implements IInvitationRepository {
       })
       .where('id', '=', id.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
+      .where('revokedAt', 'is', null)
+      .where('acceptedAt', 'is', null)
+      .where('linkExpiresAt', '<', newExpiry)
+      .where('accountExpiresAt', '<', newExpiry)
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
     if (Number(updateResult?.numUpdatedRows ?? 0) === 0) {
-      throw new Error('Failed to extend guest invitation account expiry');
+      throw new NotFoundError('No eligible guest invitation found to extend');
     }
 
     // Log the extension event
@@ -1349,7 +1353,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirst();
 
       if (Number(deleteResult?.numUpdatedRows ?? 0) === 0) {
-        throw new Error('Failed to delete guest invitation');
+        throw new NotFoundError('Guest invitation not found');
       }
 
       // Hard delete associated roles

@@ -3052,7 +3052,7 @@ describe('PgInvitationRepo', async () => {
 
         await expect(
           invitationRepo.extendGuestInvitationLinkExpiry(id, newLink, systemUserId, otherTenant),
-        ).rejects.toThrow('Failed to extend guest invitation link expiry');
+        ).rejects.toThrow('No eligible guest invitation found to extend');
       });
 
       it('rejects when invitation is revoked or accepted', async () => {
@@ -3169,7 +3169,7 @@ describe('PgInvitationRepo', async () => {
             systemUserId,
             otherTenant,
           ),
-        ).rejects.toThrow('Failed to extend guest invitation account expiry');
+        ).rejects.toThrow('No eligible guest invitation found to extend');
       });
 
       it('rejects when invitation not found', async () => {
