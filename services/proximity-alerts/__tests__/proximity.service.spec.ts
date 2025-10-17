@@ -5,87 +5,130 @@ import {
   RGIIndexService,
   IncidentRGIReindexService,
 } from '../app/services/proximity.service.ts';
-
-const trx = {
-  deleteFrom: vi.fn().mockReturnThis(),
-  where: vi.fn().mockReturnThis(),
-  execute: vi.fn(async () => Promise.resolve()),
-  insertInto: vi.fn().mockReturnThis(),
-  values: vi.fn().mockReturnThis(),
-};
-
-function makeDb(): any {
-  return {
-    selectFrom: vi.fn().mockReturnThis(),
-    innerJoin: vi.fn().mockReturnThis(),
-    select: vi.fn().mockReturnThis(),
-    selectAll: vi.fn().mockReturnThis(),
-    where: vi.fn().mockReturnThis(),
-    execute: vi.fn(async () => Promise.resolve([])),
-    executeTakeFirst: vi.fn(async () => Promise.resolve(undefined)),
-    transaction: vi.fn().mockReturnValue({
-      execute: vi.fn(async (cb: (trx: any) => unknown) => Promise.resolve(cb(trx))),
-    }),
-    deleteFrom: vi.fn().mockReturnThis(),
-    insertInto: vi.fn().mockReturnThis(),
-    values: vi.fn().mockReturnThis(),
-  } as any;
-}
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('Proximity services', () => {
-  let db: any;
-
   beforeEach(() => {
     vi.clearAllMocks();
-    db = makeDb();
   });
 
   it('IncidentPerimeterService returns mapped incidents with rounded distance', async (): Promise<void> => {
-    db.execute = vi.fn(async () => Promise.resolve([{ incidentId: 'i1', distance: 123.6 }]));
-    const svc = new IncidentPerimeterService(db);
+    const mockIncidentRepo = {
+      findActiveWithinPerimeter: vi.fn(async () =>
+        Promise.resolve([
+          {
+            incidentId: '11111111-1111-4111-8111-111111111111',
+            distance: 123.6,
+            incidentCreationTimestamp: new Date(),
+          },
+        ]),
+      ),
+    } as any;
+    const svc = new IncidentPerimeterService(mockIncidentRepo);
     const res = await svc.findIncidentsWithinPerimeter(1, 2, 100);
-    expect(res).toEqual([{ incidentId: 'i1', distanceMeters: 124 }]);
+    expect(res).toEqual([
+      { incidentId: new UUID('11111111-1111-4111-8111-111111111111'), distanceMeters: 124 },
+    ]);
   });
 
   it('ReverseGeofenceService finds active incidents for user', async (): Promise<void> => {
-    db.execute = vi.fn(async () =>
-      Promise.resolve([{ incidentId: 'i1', distanceMeters: 10, loiId: 'l1' }]),
-    );
-    const svc = new ReverseGeofenceService(db);
-    const res = await svc.findActiveIncidentsForUser('u1');
-    expect(res).toEqual([{ incidentId: 'i1', distanceMeters: 10, loiId: 'l1' }]);
+    const mockRgiRepo = {
+        getActiveIncidentsForUser: vi.fn(async () =>
+          Promise.resolve([
+            {
+              incidentId: new UUID('00000000-0000-4000-8000-000000000002'),
+              distanceMeters: 10,
+              loiId: new UUID('00000000-0000-4000-8000-000000000003'),
+            },
+          ]),
+        ),
+    } as any;
+  const svc = new ReverseGeofenceService(mockRgiRepo);
+  const res = await svc.findActiveIncidentsForUser(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
+    expect(res).toEqual([
+      {
+        incidentId: new UUID('00000000-0000-4000-8000-000000000002'),
+        distanceMeters: 10,
+        loiId: new UUID('00000000-0000-4000-8000-000000000003'),
+      },
+    ]);
   });
 
   it('ReverseGeofenceService finds incidents for LOI', async (): Promise<void> => {
-    db.execute = vi.fn(async () => Promise.resolve([{ incidentId: 'i1', distanceMeters: 10 }]));
-    const svc = new ReverseGeofenceService(db);
-    const res = await svc.findIncidentsForLoi('l1', 'u1');
-    expect(res).toEqual([{ incidentId: 'i1', distanceMeters: 10 }]);
+    const mockRgiRepo = {
+        getIncidentsForLoi: vi.fn(async () =>
+          Promise.resolve([
+            { incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 },
+          ]),
+        ),
+        deleteByIncidentId: vi.fn(async () => Promise.resolve()),
+    } as any;
+    const svc = new ReverseGeofenceService(mockRgiRepo);
+    const res = await svc.findIncidentsForLoi(
+      new UUID('00000000-0000-4000-8000-000000000005'),
+      new UUID('00000000-0000-4000-8000-000000000006'),
+    );
+    expect(res).toEqual([
+      { incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 },
+    ]);
   });
 
   it('RGIIndexService computes and inserts entries inside tx', async (): Promise<void> => {
-    db.execute = vi.fn(async () =>
-      Promise.resolve([{ incidentId: 'i1', incidentCreationTimestamp: new Date(), distance: 50 }]),
+    const mockIncidentRepo = {
+      findActiveWithinPerimeter: vi.fn(async () =>
+        Promise.resolve([
+          {
+            incidentId: '00000000-0000-4000-8000-000000000007',
+            incidentCreationTimestamp: new Date(),
+            distance: 50,
+          },
+        ]),
+      ),
+    } as any;
+    const mockRgiRepo = {
+      replaceForLoiUser: vi.fn(async () => Promise.resolve()),
+    } as any;
+    const svc = new RGIIndexService(mockIncidentRepo, mockRgiRepo);
+    await svc.computeIncidentsForLoi(
+      new UUID('00000000-0000-4000-8000-000000000008'),
+      new UUID('00000000-0000-4000-8000-000000000009'),
+      1,
+      2,
+      100,
     );
-    const svc = new RGIIndexService(db);
-    await svc.computeIncidentsForLoi('l1', 'u1', 1, 2, 100);
-    expect(trx.deleteFrom).toHaveBeenCalledWith('proximity.reverse_geofence_index');
-    expect(trx.insertInto).toHaveBeenCalledWith('proximity.reverse_geofence_index');
+    expect(mockIncidentRepo.findActiveWithinPerimeter).toHaveBeenCalled();
+    expect(mockRgiRepo.replaceForLoiUser).toHaveBeenCalled();
   });
 
   it('IncidentRGIReindexService rebuilds for incident', async (): Promise<void> => {
-    db.executeTakeFirst = vi.fn(async () =>
-      Promise.resolve({
-        incidentId: 'i1',
-        location: 'POINT(0 0)',
-        incidentCreationTimestamp: new Date(),
-        radiusMeters: 100,
-      }),
-    );
-    db.execute = vi.fn(async () =>
-      Promise.resolve([{ loiId: 'l1', userId: 'u1', radiusMeters: 200, distance: 100 }]),
-    );
-    const svc = new IncidentRGIReindexService(db);
-    await svc.rebuildRGIForIncident('i1');
+    const mockIncidentRepo = {
+      getById: vi.fn(async () =>
+        Promise.resolve({
+          incidentId: new UUID('00000000-0000-4000-8000-00000000000a'),
+          location: 'POINT(0 0)',
+          incidentCreationTimestamp: new Date(),
+          radiusMeters: 100,
+        }),
+      ),
+    } as any;
+    const mockLoiRepo = {
+      findEnabledWithinDistanceOfPoint: vi.fn(async () =>
+        Promise.resolve([
+          {
+            loiId: new UUID('00000000-0000-4000-8000-00000000000b'),
+            userId: new UUID('00000000-0000-4000-8000-00000000000c'),
+            radiusMeters: 200,
+            distance: 100,
+          },
+        ]),
+      ),
+    } as any;
+    const mockRgiRepo = {
+      create: vi.fn(async () => Promise.resolve()),
+      deleteByIncidentId: vi.fn(async () => Promise.resolve()),
+    } as any;
+    const svc = new IncidentRGIReindexService(mockIncidentRepo, mockLoiRepo, mockRgiRepo);
+    await svc.rebuildRGIForIncident(new UUID('00000000-0000-4000-8000-00000000000d'));
+    expect(mockRgiRepo.create).toHaveBeenCalled();
   });
 });

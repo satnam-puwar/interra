@@ -1,6 +1,3 @@
-import { sql } from 'kysely';
-import type { Kysely, SqlBool } from 'kysely';
-import type { ProximityDatabase } from '../../infrastructure/database/database.js';
 import type {
   IIncidentPerimeterService,
   IncidentWithinPerimeter,
@@ -11,10 +8,15 @@ import type {
 } from '../../domain/interfaces/reverse-geofence.interface.js';
 import type { IRGIIndexService } from '../../domain/interfaces/rgi-index.interface.js';
 import type { IIncidentRGIReindexService } from '../../domain/interfaces/incident-rgi-reindex.interface.js';
+import type {
+  IIncidentRepository,
+  IReverseGeofenceIndexRepository,
+  ILocationOfInterestRepository,
+} from '../../domain/interfaces/index.js';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class IncidentPerimeterService implements IIncidentPerimeterService {
-  constructor(private readonly db: Kysely<ProximityDatabase>) {}
+  constructor(private readonly incidentRepository: IIncidentRepository) {}
 
   async findIncidentsWithinPerimeter(
     lat: number,
@@ -23,15 +25,7 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
   ): Promise<IncidentWithinPerimeter[]> {
     const point = `POINT(${lon} ${lat})`;
 
-    const incidents = await this.db
-      .selectFrom('proximity.incidents as i')
-      .select(_eb => [
-        'i.incidentId',
-        sql<number>`ST_Distance(i.location, ST_GeogFromText(${point}))`.as('distance'),
-      ])
-      .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
-      .where(sql<SqlBool>`ST_DWithin(i.location, ST_GeogFromText(${point}), ${radiusMeters})`)
-      .execute();
+    const incidents = await this.incidentRepository.findActiveWithinPerimeter(point, radiusMeters);
 
     return incidents.map(incident => ({
       incidentId: new UUID(incident.incidentId),
@@ -47,16 +41,11 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
   ): Promise<IncidentWithinPerimeter[]> {
     const point = `POINT(${lon} ${lat})`;
 
-    const incidents = await this.db
-      .selectFrom('proximity.incidents as i')
-      .select(_eb => [
-        'i.incidentId',
-        sql<number>`ST_Distance(i.location, ST_GeogFromText(${point}))`.as('distance'),
-      ])
-      .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
-      .where(sql<SqlBool>`ST_DWithin(i.location, ST_GeogFromText(${point}), ${radiusMeters})`)
-      .where('i.incidentCreationTimestamp', '>', since)
-      .execute();
+    const incidents = await this.incidentRepository.findRecentActiveWithinPerimeter(
+      point,
+      radiusMeters,
+      since,
+    );
 
     return incidents.map(incident => ({
       incidentId: new UUID(incident.incidentId),
@@ -66,7 +55,7 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
 }
 
 export class ReverseGeofenceService implements IReverseGeofenceService {
-  constructor(private readonly db: Kysely<ProximityDatabase>) {}
+  constructor(private readonly rgiRepository: IReverseGeofenceIndexRepository) {}
 
   async findActiveIncidentsForUser(userId: UUID): Promise<
     Array<{
@@ -75,18 +64,12 @@ export class ReverseGeofenceService implements IReverseGeofenceService {
       loiId: UUID;
     }>
   > {
-    const incidents = await this.db
-      .selectFrom('proximity.reverse_geofence_index as rgi')
-      .innerJoin('proximity.incidents as i', 'rgi.incidentId', 'i.incidentId')
-      .select(['rgi.incidentId', 'rgi.distanceMeters', 'rgi.loiId'])
-      .where('rgi.userId', '=', userId.attributes.value as string)
-      .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
-      .execute();
+    const incidents = await this.rgiRepository.getActiveIncidentsForUser(userId);
 
     return incidents.map(row => ({
-      incidentId: new UUID(row.incidentId),
+      incidentId: row.incidentId,
       distanceMeters: row.distanceMeters,
-      loiId: new UUID(row.loiId),
+      loiId: row.loiId,
     }));
   }
 
@@ -94,24 +77,20 @@ export class ReverseGeofenceService implements IReverseGeofenceService {
     loiId: UUID,
     userId: UUID,
   ): Promise<ReverseGeofenceIncidentForLoi[]> {
-    const incidents = await this.db
-      .selectFrom('proximity.reverse_geofence_index as rgi')
-      .innerJoin('proximity.incidents as i', 'rgi.incidentId', 'i.incidentId')
-      .select(['rgi.incidentId', 'rgi.distanceMeters'])
-      .where('rgi.loiId', '=', loiId.attributes.value as string)
-      .where('rgi.userId', '=', userId.attributes.value as string)
-      .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
-      .execute();
+    const incidents = await this.rgiRepository.getIncidentsForLoi(loiId, userId);
 
     return incidents.map(row => ({
-      incidentId: new UUID(row.incidentId),
+      incidentId: row.incidentId,
       distanceMeters: row.distanceMeters,
     })) as ReverseGeofenceIncidentForLoi[];
   }
 }
 
 export class RGIIndexService implements IRGIIndexService {
-  constructor(private readonly db: Kysely<ProximityDatabase>) {}
+  constructor(
+    private readonly incidentRepository: IIncidentRepository,
+    private readonly rgiRepository: IReverseGeofenceIndexRepository,
+  ) {}
 
   async computeIncidentsForLoi(
     loiId: UUID,
@@ -123,98 +102,60 @@ export class RGIIndexService implements IRGIIndexService {
     const loiPoint = `POINT(${lon} ${lat})`;
 
     // Find all active incidents within the LOI radius
-    const incidents = await this.db
-      .selectFrom('proximity.incidents as i')
-      .select(_eb => [
-        'i.incidentId',
-        'i.incidentCreationTimestamp',
-        sql<number>`ST_Distance(i.location, ST_GeogFromText(${loiPoint}))`.as('distance'),
-      ])
-      .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
-      .where(sql<SqlBool>`ST_DWithin(i.location, ST_GeogFromText(${loiPoint}), ${radiusMeters})`)
-      .execute();
+    const incidents = await this.incidentRepository.findActiveWithinPerimeter(
+      loiPoint,
+      radiusMeters,
+    );
 
     // Wrap the rebuild in a transaction to ensure atomicity
-    await this.db.transaction().execute(async trx => {
-      // Delete existing RGI entries for this LOI/user combination to clear stale data
-      await trx
-        .deleteFrom('proximity.reverse_geofence_index')
-        .where('loiId', '=', loiId.attributes.value as string)
-        .where('userId', '=', userId.attributes.value as string)
-        .execute();
-
-      // Insert newly computed RGI entries
-      for (const incident of incidents) {
-        if (incident.distance <= radiusMeters) {
-          await trx
-            .insertInto('proximity.reverse_geofence_index')
-            .values({
-              incidentId: incident.incidentId,
-              loiId: loiId.attributes.value as string,
-              userId: userId.attributes.value as string,
-              incidentCreationTimestamp: incident.incidentCreationTimestamp,
-              distanceMeters: Math.round(incident.distance),
-              createdAt: new Date(),
-            })
-            .execute();
-        }
-      }
-    });
+    const filtered = incidents.filter(i => i.distance <= radiusMeters);
+    await this.rgiRepository.replaceForLoiUser(
+      loiId,
+      userId,
+      filtered.map(i => ({
+        incidentId: new UUID(i.incidentId),
+        distanceMeters: Math.round(i.distance),
+        incidentCreationTimestamp: i.incidentCreationTimestamp ?? null,
+      })),
+    );
   }
 }
 
 export class IncidentRGIReindexService implements IIncidentRGIReindexService {
-  constructor(private readonly db: Kysely<ProximityDatabase>) {}
+  constructor(
+    private readonly incidentRepository: IIncidentRepository,
+    private readonly loiRepository: ILocationOfInterestRepository,
+    private readonly rgiRepository: IReverseGeofenceIndexRepository,
+  ) {}
 
   async rebuildRGIForIncident(incidentId: UUID): Promise<void> {
     // Get incident details
-    const incident = await this.db
-      .selectFrom('proximity.incidents')
-      .selectAll()
-      .where('incidentId', '=', incidentId.attributes.value as string)
-      .executeTakeFirst();
+    const incident = await this.incidentRepository.getById(incidentId);
 
     if (!incident) {
       throw new Error(`Incident not found: ${incidentId.attributes.value}`);
     }
 
     // Remove existing RGI entries
-    await this.db
-      .deleteFrom('proximity.reverse_geofence_index')
-      .where('incidentId', '=', incidentId.attributes.value as string)
-      .execute();
+    await this.rgiRepository.deleteByIncidentId(incidentId);
 
     // Use incident.location WKT directly to compute distances against LOIs
     const incidentPointWkt = incident.location as unknown as string;
 
-    const lois = await this.db
-      .selectFrom('proximity.locations_of_interest as loi')
-      .select(_eb => [
-        'loi.loiId',
-        'loi.userId',
-        'loi.radiusMeters',
-        sql<number>`ST_Distance(loi.location, ST_GeogFromText(${incidentPointWkt}))`.as('distance'),
-      ])
-      .where('loi.enabled', '=', true)
-      .where(
-        sql<SqlBool>`ST_DWithin(loi.location, ST_GeogFromText(${incidentPointWkt}), ${incident.radiusMeters})`,
-      )
-      .execute();
+    const lois = await this.loiRepository.findEnabledWithinDistanceOfPoint(
+      incidentPointWkt,
+      incident.radiusMeters,
+    );
 
     // Create new RGI entries
     for (const loi of lois) {
       if (loi.distance <= loi.radiusMeters) {
-        await this.db
-          .insertInto('proximity.reverse_geofence_index')
-          .values({
-            incidentId: incident.incidentId,
-            loiId: loi.loiId,
-            userId: loi.userId,
-            incidentCreationTimestamp: incident.incidentCreationTimestamp,
-            distanceMeters: Math.round(loi.distance),
-            createdAt: new Date(),
-          })
-          .execute();
+        await this.rgiRepository.create({
+          incidentId: incident.incidentId,
+          loiId: loi.loiId,
+          userId: loi.userId,
+          distanceMeters: Math.round(loi.distance),
+        });
       }
     }
   }

@@ -44,6 +44,16 @@ export interface IIncidentRepository {
   getActiveByTenantId(tenantId: UUID): Promise<Incident[]>;
   update(incidentId: UUID, updates: Partial<Incident>): Promise<Incident | null>;
   delete(incidentId: UUID): Promise<boolean>;
+  // Query helpers
+  findActiveWithinPerimeter(
+    pointWkt: string,
+    radiusMeters: number,
+  ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>>;
+  findRecentActiveWithinPerimeter(
+    pointWkt: string,
+    radiusMeters: number,
+    since: Date,
+  ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>>;
 }
 
 export interface ILocationOfInterestRepository {
@@ -55,6 +65,11 @@ export interface ILocationOfInterestRepository {
   getEnabledByUserId(userId: UUID): Promise<LocationOfInterest[]>;
   update(loiId: UUID, updates: Partial<LocationOfInterest>): Promise<LocationOfInterest | null>;
   delete(loiId: UUID): Promise<boolean>;
+  // Spatial helper for reindex
+  findEnabledWithinDistanceOfPoint(
+    pointWkt: string,
+    maxDistanceMeters: number,
+  ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distance: number }>>;
 }
 
 export interface IReverseGeofenceIndexRepository {
@@ -65,6 +80,20 @@ export interface IReverseGeofenceIndexRepository {
   deleteByIncidentId(incidentId: UUID): Promise<number>;
   deleteByLoiId(loiId: UUID): Promise<number>;
   deleteByUserId(userId: UUID): Promise<number>;
+  deleteByLoiAndUser(loiId: UUID, userId: UUID): Promise<number>;
+  // Query helpers for joins
+  getActiveIncidentsForUser(userId: UUID): Promise<
+    Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>
+  >;
+  getIncidentsForLoi(
+    loiId: UUID,
+    userId: UUID,
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number }>>;
+  replaceForLoiUser(
+    loiId: UUID,
+    userId: UUID,
+    entries: Array<{ incidentId: UUID; distanceMeters: number; incidentCreationTimestamp: Date | null }>,
+  ): Promise<void>;
 }
 
 export type * from './user-perimeter-state.interface.js';

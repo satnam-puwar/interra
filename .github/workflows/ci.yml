@@ -32,6 +32,30 @@ jobs:
         env:
           CI: true
 
+  test-services:
+    name: Service Unit Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - proximity-alerts
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 10
+      - name: Install dependencies
+        run: pnpm install
+      - name: Run service tests (unit + coverage)
+        run: pnpm --filter @intterra/${{ matrix.service }}-service test:coverage
+        env:
+          CI: true
+
   lint:
     runs-on: ubuntu-latest
     env:

@@ -1,12 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createRequire } from 'module';
+// ESM-compatible import
 
 describe('af2 processLocationEventsHandler', () => {
   beforeEach(() => vi.resetModules());
 
   it('returns early when events array is empty', async () => {
-  const require = createRequire(import.meta.url);
-  const { processLocationEventsHandler } = require('./index.js');
+    const { processLocationEventsHandler } = await import('./index.ts');
     await expect(processLocationEventsHandler([], /** @type any */ ({}))).resolves.toBeUndefined();
   });
 });

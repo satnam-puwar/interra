@@ -144,12 +144,12 @@ describe('Integration: Location Processor DI container', () => {
     await client.connect();
     await client.query(
       `INSERT INTO proximity.incidents (incident_id, tenant_id, name, location, radius_meters)
-       VALUES ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'Test Incident', ST_GeogFromText('POINT(-122.4194 37.7749)'), 5000)
+       VALUES ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'Test Incident', ST_GeogFromText('POINT(-122.4194 37.7749)'), 5000)
        ON CONFLICT (incident_id) DO NOTHING`,
     );
     await client.end();
 
-    const testUserId = '11111111-1111-1111-1111-111111111111';
+  const testUserId = '11111111-1111-4111-8111-111111111111';
     const events = [{ body: { userId: testUserId, lat: 37.775, lon: -122.4195 } }];
     await (locationProcessorService as any).processLocationEvents(events, { partitionId: '0' });
 

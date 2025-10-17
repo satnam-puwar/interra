@@ -28,6 +28,89 @@
 			"options": {
 				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 			}
+		},
+		{
+			"label": "pnpm test:coverage (proximity-alerts)",
+			"type": "shell",
+			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc",
+				"$eslint-stylish"
+			],
+			"group": "build"
+		},
+		{
+			"label": "pnpm test:coverage (proximity-alerts) retry",
+			"type": "shell",
+			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc",
+				"$eslint-stylish"
+			],
+			"group": "build"
+		},
+		{
+			"label": "pnpm test:coverage (proximity-alerts) retry 2",
+			"type": "shell",
+			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc",
+				"$eslint-stylish"
+			],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (retry)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (final retry)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (confirm green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
 		}
 	]
 }

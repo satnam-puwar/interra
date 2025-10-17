@@ -42,6 +42,7 @@ export interface PerimeterTransition {
   incidentId: string;
   transitionType: 'entry' | 'exit' | 'stay_inside' | 'stay_outside';
   shouldNotify: boolean;
-  notificationType?: PerimeterNotificationType;
+  // Optional: present only when a notification will be sent or for explicit transitions
+  notificationType?: PerimeterNotificationType | undefined;
   distanceMeters: number;
 }

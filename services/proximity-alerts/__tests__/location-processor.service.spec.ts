@@ -45,16 +45,28 @@ describe('LocationProcessorService', () => {
       client: { expire: vi.fn(async () => Promise.resolve(1)) },
     },
     cosmosService: { shouldEnqueue: vi.fn(async () => Promise.resolve(true)) },
+    perimeterStateService: {
+      checkPerimeterTransition: vi.fn(async () => Promise.resolve([])),
+    },
     incidentPerimeterService: {
       findIncidentsWithinPerimeter: vi.fn(async () =>
-        Promise.resolve([{ incidentId: new UUID('11111111-1111-1111-1111-111111111111'), distanceMeters: 100 }]),
+        Promise.resolve([
+          { incidentId: new UUID('22222222-2222-4222-8222-222222222222'), distanceMeters: 100 },
+        ]),
       ),
+      findRecentIncidentsWithinPerimeter: vi.fn(async () => Promise.resolve([])),
     },
     reverseGeofenceService: {
-      findActiveIncidentsForUser: vi.fn(async () => Promise.resolve([{ loiId: new UUID('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') }])),
+      findActiveIncidentsForUser: vi.fn(async () =>
+        Promise.resolve([{ loiId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') }]),
+      ),
     },
     rgiIndexService: { computeIncidentsForLoi: vi.fn(async () => Promise.resolve()) },
-    incidentRepository: { getById: vi.fn(async () => Promise.resolve({ radiusMeters: 1000 })) },
+    incidentRepository: {
+      getById: vi.fn(async () =>
+        Promise.resolve({ radiusMeters: 1000, incidentId: new UUID('22222222-2222-4222-8222-222222222222') }),
+      ),
+    },
     notificationQueueService: { enqueueTransitions: vi.fn(async () => Promise.resolve({ attempted: 1, enqueued: 1 })) },
   } as any;
 
@@ -102,14 +114,15 @@ describe('LocationProcessorService', () => {
     spy.mockRestore();
   });
 
-  it('does not enqueue or write to redis when shouldEnqueue=false', async () => {
+  it('still computes RGI and writes to redis when shouldEnqueue=false (only notifications are gated)', async () => {
     container.cosmosService.shouldEnqueue = vi.fn(async () => Promise.resolve(false));
     // @ts-ignore accessing private for unit test
     await (svc as any).processLocationEvents(
       [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
       { partitionId: '0' },
     );
-    expect(container.redisService.geoAdd).not.toHaveBeenCalled();
+    expect(container.rgiIndexService.computeIncidentsForLoi).toHaveBeenCalled();
+    expect(container.redisService.geoAdd).toHaveBeenCalled();
   });
 
   it('does not compute RGI when reverse geofence returns empty', async () => {

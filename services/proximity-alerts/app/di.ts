@@ -20,7 +20,7 @@ import {
   PgLocationOfInterestRepository,
   PgReverseGeofenceIndexRepository,
   PgUserPerimeterStateRepository,
-} from '../infrastructure/database/index.js';
+} from '../infrastructure/repositories/index.js';
 
 export interface ProximityAlertsDIContainer {
   // Database
@@ -186,10 +186,14 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   const userPerimeterStateRepository = new PgUserPerimeterStateRepository(db);
 
   // Create business logic services
-  const incidentPerimeterService = new IncidentPerimeterService(db);
-  const reverseGeofenceService = new ReverseGeofenceService(db);
-  const rgiIndexService = new RGIIndexService(db);
-  const incidentRGIReindexService = new IncidentRGIReindexService(db);
+  const incidentPerimeterService = new IncidentPerimeterService(incidentRepository);
+  const reverseGeofenceService = new ReverseGeofenceService(reverseGeofenceIndexRepository);
+  const rgiIndexService = new RGIIndexService(incidentRepository, reverseGeofenceIndexRepository);
+  const incidentRGIReindexService = new IncidentRGIReindexService(
+    incidentRepository,
+    locationOfInterestRepository,
+    reverseGeofenceIndexRepository,
+  );
   const perimeterStateService = new PerimeterStateService(
     redisService,
     userPerimeterStateRepository,
