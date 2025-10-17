@@ -63,7 +63,11 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   let cosmosEndpoint = process.env.COSMOS_ENDPOINT;
   let cosmosKey = process.env.COSMOS_KEY;
   const cosmosConnectionString = process.env.COSMOS_CONNECTION_STRING;
-  if ((!cosmosEndpoint || !cosmosKey) && cosmosConnectionString) {
+  if (
+    (cosmosEndpoint == null || cosmosEndpoint === '' || cosmosKey == null || cosmosKey === '') &&
+    cosmosConnectionString != null &&
+    cosmosConnectionString !== ''
+  ) {
     // Typical formats:
     // AccountEndpoint=https://<acct>.documents.azure.com:443/;AccountKey=<key>;
     // Endpoint=https://<acct>.documents.azure.com:443/;Key=<key>;
@@ -80,8 +84,8 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
         map[k] = v;
       }
     }
-    cosmosEndpoint = cosmosEndpoint || map.AccountEndpoint || map.Endpoint;
-    cosmosKey = cosmosKey || map.AccountKey || map.Key;
+    cosmosEndpoint = cosmosEndpoint ?? map.AccountEndpoint ?? map.Endpoint;
+    cosmosKey = cosmosKey ?? map.AccountKey ?? map.Key;
   }
   const cosmosDb = process.env.COSMOS_DB ?? 'cosnodb-pub';
   const eventHubConnectionString = process.env.EH_CONN;
@@ -158,7 +162,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     parseInt(process.env.COSMOS_MAX_WAIT_TIME_SEC ?? '30'),
   );
   // Log cosmos DB and container presence (non-fatal if missing)
-  if (process.env.SKIP_COSMOS_VERIFY !== 'true') {
+  if ((process.env.SKIP_COSMOS_VERIFY ?? 'false') !== 'true') {
     try {
       await cosmosService.verifyInfrastructure();
     } catch {

@@ -1,6 +1,8 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export interface Incident {
-  incidentId: string;
-  tenantId: string;
+  incidentId: UUID;
+  tenantId: UUID;
   name: string;
   description?: string | undefined;
   location: string; // PostGIS POINT
@@ -14,8 +16,8 @@ export interface Incident {
 }
 
 export interface LocationOfInterest {
-  loiId: string;
-  userId: string;
+  loiId: UUID;
+  userId: UUID;
   name: string;
   description?: string | undefined;
   location: string; // PostGIS POINT
@@ -27,9 +29,9 @@ export interface LocationOfInterest {
 }
 
 export interface ReverseGeofenceIndex {
-  incidentId: string;
-  loiId: string;
-  userId: string;
+  incidentId: UUID;
+  loiId: UUID;
+  userId: UUID;
   distanceMeters: number;
   createdAt: Date;
   updatedAt: Date;
@@ -37,32 +39,36 @@ export interface ReverseGeofenceIndex {
 
 export interface IIncidentRepository {
   create(incident: Omit<Incident, 'incidentId' | 'createdAt' | 'updatedAt'>): Promise<Incident>;
-  getById(incidentId: string): Promise<Incident | null>;
-  getByTenantId(tenantId: string): Promise<Incident[]>;
-  getActiveByTenantId(tenantId: string): Promise<Incident[]>;
-  update(incidentId: string, updates: Partial<Incident>): Promise<Incident | null>;
-  delete(incidentId: string): Promise<boolean>;
+  getById(incidentId: UUID): Promise<Incident | null>;
+  getByTenantId(tenantId: UUID): Promise<Incident[]>;
+  getActiveByTenantId(tenantId: UUID): Promise<Incident[]>;
+  update(incidentId: UUID, updates: Partial<Incident>): Promise<Incident | null>;
+  delete(incidentId: UUID): Promise<boolean>;
 }
 
 export interface ILocationOfInterestRepository {
   create(
     loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>,
   ): Promise<LocationOfInterest>;
-  getById(loiId: string): Promise<LocationOfInterest | null>;
-  getByUserId(userId: string): Promise<LocationOfInterest[]>;
-  getEnabledByUserId(userId: string): Promise<LocationOfInterest[]>;
-  update(loiId: string, updates: Partial<LocationOfInterest>): Promise<LocationOfInterest | null>;
-  delete(loiId: string): Promise<boolean>;
+  getById(loiId: UUID): Promise<LocationOfInterest | null>;
+  getByUserId(userId: UUID): Promise<LocationOfInterest[]>;
+  getEnabledByUserId(userId: UUID): Promise<LocationOfInterest[]>;
+  update(loiId: UUID, updates: Partial<LocationOfInterest>): Promise<LocationOfInterest | null>;
+  delete(loiId: UUID): Promise<boolean>;
 }
 
 export interface IReverseGeofenceIndexRepository {
   create(rgi: Omit<ReverseGeofenceIndex, 'createdAt' | 'updatedAt'>): Promise<ReverseGeofenceIndex>;
-  getByUserId(userId: string): Promise<ReverseGeofenceIndex[]>;
-  getByIncidentId(incidentId: string): Promise<ReverseGeofenceIndex[]>;
-  getByLoiId(loiId: string): Promise<ReverseGeofenceIndex[]>;
-  deleteByIncidentId(incidentId: string): Promise<number>;
-  deleteByLoiId(loiId: string): Promise<number>;
-  deleteByUserId(userId: string): Promise<number>;
+  getByUserId(userId: UUID): Promise<ReverseGeofenceIndex[]>;
+  getByIncidentId(incidentId: UUID): Promise<ReverseGeofenceIndex[]>;
+  getByLoiId(loiId: UUID): Promise<ReverseGeofenceIndex[]>;
+  deleteByIncidentId(incidentId: UUID): Promise<number>;
+  deleteByLoiId(loiId: UUID): Promise<number>;
+  deleteByUserId(userId: UUID): Promise<number>;
 }
 
 export type * from './user-perimeter-state.interface.js';
+export type * from './incident-perimeter.interface.js';
+export type * from './reverse-geofence.interface.js';
+export type * from './rgi-index.interface.js';
+export type * from './incident-rgi-reindex.interface.js';

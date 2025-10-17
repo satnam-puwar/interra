@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocationProcessorService } from '../app/services/location-processor.service.ts';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import * as validators from '../domain/events/validators.ts';
 
 vi.mock('@azure/event-hubs', () => ({
@@ -32,12 +33,13 @@ describe('LocationProcessorService', () => {
     maxBatchSize: 50,
     maxWaitTimeInSeconds: 5,
     catchupMinDistanceMeters: 100, // example value, adjust as needed
-    catchupMinIntervalMs: 60000,   // example value, adjust as needed
+    catchupMinIntervalMs: 60000, // example value, adjust as needed
     userLocationsGeohashPrecision: 5, // example value, adjust as needed
   };
 
   const container = {
     redisService: {
+      hGetAll: vi.fn(async () => Promise.resolve({})),
       geoAdd: vi.fn(async () => Promise.resolve(1)),
       hSet: vi.fn(async () => Promise.resolve(1)),
       client: { expire: vi.fn(async () => Promise.resolve(1)) },
@@ -45,13 +47,15 @@ describe('LocationProcessorService', () => {
     cosmosService: { shouldEnqueue: vi.fn(async () => Promise.resolve(true)) },
     incidentPerimeterService: {
       findIncidentsWithinPerimeter: vi.fn(async () =>
-        Promise.resolve([{ incidentId: 'i1', distanceMeters: 100 }]),
+        Promise.resolve([{ incidentId: new UUID('11111111-1111-1111-1111-111111111111'), distanceMeters: 100 }]),
       ),
     },
     reverseGeofenceService: {
-      findActiveIncidentsForUser: vi.fn(async () => Promise.resolve([{ loiId: 'l1' }])),
+      findActiveIncidentsForUser: vi.fn(async () => Promise.resolve([{ loiId: new UUID('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') }])),
     },
     rgiIndexService: { computeIncidentsForLoi: vi.fn(async () => Promise.resolve()) },
+    incidentRepository: { getById: vi.fn(async () => Promise.resolve({ radiusMeters: 1000 })) },
+    notificationQueueService: { enqueueTransitions: vi.fn(async () => Promise.resolve({ attempted: 1, enqueued: 1 })) },
   } as any;
 
   let svc: LocationProcessorService;
@@ -71,7 +75,7 @@ describe('LocationProcessorService', () => {
   });
 
   it('processes valid events and updates services', async () => {
-    const events = [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }];
+  const events = [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }];
     // @ts-ignore accessing private for unit test
     await (svc as any).processLocationEvents(events, { partitionId: '0' });
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();

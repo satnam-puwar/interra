@@ -4,7 +4,11 @@
     "composite": true,
     "outDir": "dist",
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "types": [
+      "node",
+      "vitest"
+    ]
   },
   "include": [
     "**/*.ts"

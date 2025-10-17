@@ -30,7 +30,7 @@ export class CosmosService {
     const database = client.database(databaseName);
     this._database = database;
     const autoProvision = (process.env.COSMOS_AUTO_PROVISION ?? 'true') === 'true';
-    this._ready = (async () => {
+    this._ready = (async (): Promise<void> => {
       if (!autoProvision) return;
       try {
         await client.databases.createIfNotExists({ id: databaseName });
@@ -44,17 +44,23 @@ export class CosmosService {
           id: 'notification_history',
           partitionKey: { paths: ['/userId'] },
         });
-      } catch (e: any) {
+      } catch (e: unknown) {
         // If hitting account RU throughput limits (substatus 1028), log and proceed.
-        const sub = e?.substatus ?? e?.headers?.['x-ms-substatus'];
-        if (e?.code === 400 && (sub === 1028 || sub === '1028')) {
-          // eslint-disable-next-line no-console
+        const err = e as {
+          code?: number;
+          substatus?: number | string;
+          headers?: Record<string, unknown>;
+        };
+        const sub =
+          (err.substatus as number | string | undefined) ??
+          (err.headers as Record<string, unknown> | undefined)?.['x-ms-substatus'];
+        if (err.code === 400 && (sub === 1028 || sub === '1028')) {
           console.warn(
             'Cosmos auto-provision skipped due to account throughput limit (1028). Please create the database/containers manually or increase quota.',
           );
           return;
         }
-        throw e;
+        throw err;
       }
     })();
 
@@ -93,7 +99,11 @@ export class CosmosService {
     return resources.length > 0 ? (resources[0] as NotificationJob) : null;
   }
 
-  async getJobsByShard(shardId: number, status: string, limit: number): Promise<NotificationJob[]> {
+  async getJobsByShard(
+    shardId: number,
+    status: NotificationJob['status'],
+    limit: number,
+  ): Promise<NotificationJob[]> {
     await this._ready;
     const query = {
       query:
@@ -108,11 +118,19 @@ export class CosmosService {
     return resources.slice(0, limit);
   }
 
-  async updateJobStatus(jobId: string, status: string, errorMessage?: string): Promise<void> {
+  async updateJobStatus(
+    jobId: string,
+    status: NotificationJob['status'],
+    errorMessage?: string,
+  ): Promise<void> {
     await this._ready;
     const job = await this.getJobById(jobId);
     if (!job) return;
-    const updated = { ...job, status, updatedAt: new Date().toISOString() } as any;
+    const updated: NotificationJob & { errorMessage?: string } = {
+      ...job,
+      status,
+      updatedAt: new Date().toISOString(),
+    };
     if (errorMessage != null && errorMessage !== '') {
       updated.errorMessage = errorMessage;
     }
@@ -181,7 +199,7 @@ export class CosmosService {
       userId,
       incidentId,
       status: 'PENDING',
-      shardId: Math.floor(Math.random() * Number(process.env.COSMOS_JOB_SHARDS || '10')), // Simple sharding
+      shardId: Math.floor(Math.random() * Number(process.env.COSMOS_JOB_SHARDS ?? '10')), // Simple sharding
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       metadata: {
@@ -201,11 +219,16 @@ export class CosmosService {
     await this._ready;
     try {
       const dbRead = await this._database.read();
-      const dbId = (dbRead?.resource as any)?.id ?? 'unknown';
-      // eslint-disable-next-line no-console
+      const resUnknown: unknown = dbRead?.resource;
+      const dbId =
+        resUnknown !== null &&
+        resUnknown !== undefined &&
+        typeof (resUnknown as { id?: unknown }).id === 'string'
+          ? ((resUnknown as { id: string }).id as string)
+          : 'unknown';
+
       console.log(`Cosmos DB connected. Database: ${dbId}`);
     } catch (e) {
-      // eslint-disable-next-line no-console
       console.warn('Cosmos DB database read failed:', e);
       return;
     }
@@ -222,10 +245,8 @@ export class CosmosService {
 
     for (const c of checks) {
       if (c.ok) {
-        // eslint-disable-next-line no-console
         console.log(`Cosmos container present: ${c.name}`);
       } else {
-        // eslint-disable-next-line no-console
         console.warn(`Cosmos container missing or unreadable: ${c.name}`);
       }
     }

@@ -1,4 +1,4 @@
-import type { UUID } from './uuid.js';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface NotificationJob {
   id: UUID;

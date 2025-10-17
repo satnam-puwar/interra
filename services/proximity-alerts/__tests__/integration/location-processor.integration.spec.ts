@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GenericContainer, StartedTestContainer, Wait } from 'testcontainers';
-import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import type { StartedTestContainer } from 'testcontainers';
+import { GenericContainer, Wait } from 'testcontainers';
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import path from 'path';
 import fs from 'fs';
 
@@ -10,14 +12,11 @@ let redis: StartedTestContainer;
 const PROXIMITY_SCHEMA = 'proximity';
 
 async function runMigrations(pgUrl: string) {
-  const { Client } = await import('pg');
-  const client = new Client({ connectionString: pgUrl });
+  const pgMod = await import('pg');
+  const client = new pgMod.Client({ connectionString: pgUrl });
   await client.connect();
   await client.query(`CREATE SCHEMA IF NOT EXISTS ${PROXIMITY_SCHEMA}`);
-  const migrationsDir = path.resolve(
-    __dirname,
-    '../../infrastructure/database/migrations',
-  );
+  const migrationsDir = path.resolve(__dirname, '../../infrastructure/database/migrations');
   const files = fs
     .readdirSync(migrationsDir)
     .filter(f => f.endsWith('.sql'))
@@ -31,8 +30,8 @@ async function runMigrations(pgUrl: string) {
 
 describe('Integration: Location Processor DI container', () => {
   beforeAll(async () => {
-  // Use PostGIS image so migrations that run CREATE EXTENSION postgis succeed
-  pg = await new PostgreSqlContainer('postgis/postgis:15-3.5-alpine')
+    // Use PostGIS image so migrations that run CREATE EXTENSION postgis succeed
+    pg = await new PostgreSqlContainer('postgis/postgis:15-3.5-alpine')
       .withDatabase('proximity')
       .withUsername('local')
       .withPassword('local')
@@ -53,7 +52,7 @@ describe('Integration: Location Processor DI container', () => {
     process.env.COSMOS_ENDPOINT = 'https://dummy.documents.azure.com:443/';
     process.env.COSMOS_KEY = 'dummy-key';
     process.env.COSMOS_DB = 'prox';
-  process.env.SKIP_COSMOS_VERIFY = 'true';
+    process.env.SKIP_COSMOS_VERIFY = 'true';
     // Event Hub related (dummy, we will mock SDK below)
     process.env.EH_CONN = 'Endpoint=sb://dummy/;SharedAccessKeyName=d;SharedAccessKey=d';
     process.env.EH_LOCATIONS = 'locations-eh';
@@ -63,17 +62,45 @@ describe('Integration: Location Processor DI container', () => {
     vi.mock('@azure/event-hubs', () => {
       return {
         EventHubProducerClient: class {
-          constructor(public cs: string, public hub: string) {}
-          async createBatch() { return { tryAdd: () => true, count: 1 }; }
-          async sendBatch() { /* noop */ }
-          async getEventHubProperties() { return { name: this.hub }; }
-          async close() { /* noop */ }
+          constructor(
+            public cs: string,
+            public hub: string,
+          ) {}
+
+          async createBatch() {
+            return { tryAdd: () => true, count: 1 };
+          }
+
+          async sendBatch() {
+            /* noop */
+          }
+
+          async getEventHubProperties() {
+            return { name: this.hub };
+          }
+
+          async close() {
+            /* noop */
+          }
         },
         EventHubConsumerClient: class {
-          constructor(public group: string, public cs: string, public hub: string) {}
-          subscribe() { return { close: async () => undefined }; }
-          async getEventHubProperties() { return { name: this.hub }; }
-          async close() { /* noop */ }
+          constructor(
+            public group: string,
+            public cs: string,
+            public hub: string,
+          ) {}
+
+          subscribe() {
+            return { close: async () => undefined };
+          }
+
+          async getEventHubProperties() {
+            return { name: this.hub };
+          }
+
+          async close() {
+            /* noop */
+          }
         },
       };
     });
@@ -82,7 +109,7 @@ describe('Integration: Location Processor DI container', () => {
   afterAll(async () => {
     // Attempt to close any open services (redis, db) from the DI container if created
     try {
-      if ((global as any).__proximityTestContainer) {
+      if ((global as any).__proximityTestContainer != null) {
         const c = (global as any).__proximityTestContainer;
         await Promise.all([
           c.locationProcessorService?.stop?.().catch(() => undefined),
@@ -99,19 +126,21 @@ describe('Integration: Location Processor DI container', () => {
   }, 60_000);
 
   it('processes a synthetic location event end-to-end', async () => {
-  const { createProximityAlertsContainer } = await import('../../di.ts');
-  const container = await createProximityAlertsContainer();
-  // expose for teardown
-  (global as any).__proximityTestContainer = container;
+    const { createProximityAlertsContainer } = await import('../../app/di.ts');
+    const container = await createProximityAlertsContainer();
+    // expose for teardown
+    (global as any).__proximityTestContainer = container;
 
-  // Stub cosmos behaviour to avoid network/authorization during test
-  const cosmosService = (container as any).cosmosService;
-  cosmosService.shouldEnqueue = async () => true;
-  cosmosService.enqueueNotification = async () => undefined;
+    // Stub cosmos behaviour to avoid network/authorization during test
+    const { cosmosService } = container as any;
+    cosmosService.shouldEnqueue = async () => true;
+    cosmosService.enqueueNotification = async () => undefined;
     const { locationProcessorService, incidentPerimeterService } = container as any;
 
-  const { Client } = await import('pg');
-  const client = new Client({ connectionString: process.env.PG_CONNECTION_STRING });
+    const pgMod = await import('pg');
+    const client = new pgMod.Client({
+      connectionString: process.env.PG_CONNECTION_STRING as string,
+    });
     await client.connect();
     await client.query(
       `INSERT INTO proximity.incidents (incident_id, tenant_id, name, location, radius_meters)

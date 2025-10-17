@@ -330,7 +330,7 @@ importers:
         specifier: ^8.15.5
         version: 8.15.5
 
-  services/proximity-alerts/azure-functions/af2-location-processor:
+  services/proximity-alerts/adapters/azure-functions/af2-location-processor:
     dependencies:
       '@azure/event-hubs':
         specifier: ^5.11.4

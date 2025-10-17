@@ -78,7 +78,8 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
   // Optional eventType validation
   if (
     event.eventType !== undefined &&
-    (typeof event.eventType !== 'string' || !['create', 'update', 'reindex'].includes(event.eventType))
+    (typeof event.eventType !== 'string' ||
+      !['create', 'update', 'reindex'].includes(event.eventType))
   ) {
     errors.push('eventType must be one of: create, update, reindex');
   }
