@@ -28,6 +28,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getRolesByNames: vi.fn(),
     getRolesByTenant: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesByModules: vi.fn(),
   };
 }
 
@@ -58,6 +59,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
 }
 
@@ -108,6 +110,7 @@ describe('StaffService', () => {
           email: basePayload.email,
           username: basePayload.username,
           phoneNumber: basePayload.phoneNumber,
+          emailVerified: true,
           isActive: true,
         },
         {

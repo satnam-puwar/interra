@@ -1,0 +1,361 @@
+name: Build and Deploy Services
+
+# Documentation Comment:
+#
+# This unified workflow builds and deploys multiple services in the mono-repo based on detected changes.
+# It dynamically determines the target repository, container registry, and available services
+# based on the selected cloud environment.
+#
+# Required Variables:
+# - ACR_SHORT_PATH: Short path for the Azure Container Registry (ACR).
+# - ACR_FULL_PATH: Full name for the Azure Container Registry (ACR).
+# - APP_ID: GitHub App ID for cross-repository access.
+# - NODE_ENV_IDENTITY: Node environment for identity service (e.g., production, development).
+# - NODE_ENV_INCIDENT: Node environment for incident service (e.g., production, development).
+# - NODE_ENV_PUBLIC_USERS: Node environment for public users service (e.g., production, development).
+# - AZURE_CLOUD_TYPE: Type of Azure cloud environment (e.g., AzureCloud, AzureUSGovernment).
+# - AZURE_CLIENT_ID: Client ID for Azure authentication.
+# - AZURE_TENANT_ID: Tenant ID for Azure authentication.
+# - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication.
+#
+# Required Secrets:
+# - APP_PRIVATE_KEY: GitHub App private key for authentication.
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+    tags:
+      - "v*"
+    paths:
+      - ".github/workflows/build-and-deploy-services.yml"
+      - ".github/actions/build-and-push-service/action.yml"
+      - "services/**"
+      - "lib/**"
+  pull_request:
+    branches:
+      - dev
+      - main
+    paths:
+      - ".github/workflows/build-and-deploy-services.yml"
+      - ".github/actions/build-and-push-service/action.yml"
+      - "services/**"
+      - "lib/**"
+
+  workflow_dispatch:
+    inputs:
+      services:
+        description: "Comma-separated list of services to build. (e.g. identity-svc, incident-svc, public-users). Leave empty to build all changed services."
+        required: false
+        type: string
+      force_build_all:
+        description: "Force build all services for selected cloud regardless of changes"
+        required: false
+        type: boolean
+        default: false
+      deploy_environment:
+        description: "Environment to deploy to (dev, qa, production, or none)"
+        required: false
+        type: choice
+        options:
+          - "auto"
+          - "dev"
+          - "qa"
+          - "production"
+          - "none"
+        default: "auto"
+
+jobs:
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.changes.outputs.services }}
+      has-changes: ${{ steps.changes.outputs.has-changes }}
+      git_sha: ${{ steps.vars.outputs.git_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Get Git SHA
+        id: vars
+        run: |
+          GIT_SHA=$(git rev-parse --short HEAD)
+          echo "git_sha=$GIT_SHA" >> $GITHUB_OUTPUT
+          echo "Git SHA: $GIT_SHA"
+
+      - name: Detect changed services
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FORCE_BUILD_ALL: ${{ inputs.force_build_all }}
+          SERVICES_INPUT: ${{ inputs.services }}
+        run: |
+          # Service configuration mappings
+          declare -A CONFIG=(
+            ["identity-svc"]='{"name":"identity-service","dockerfile":"Dockerfile.identity","migrations_dockerfile":"Dockerfile.identity-migrations","node_env_var":"NODE_ENV_IDENTITY"}'
+            ["incident-svc"]='{"name":"incident-service","dockerfile":"Dockerfile.incident","migrations_dockerfile":"Dockerfile.incident-migrations","node_env_var":"NODE_ENV_INCIDENT"}'
+            ["public-users"]='{"name":"public-users-service","dockerfile":"Dockerfile.public-users","migrations_dockerfile":"Dockerfile.public-users-migrations","node_env_var":"NODE_ENV_PUBLIC_USERS"}'
+          )
+          # Initialize outputs
+          SERVICES="[]"
+          HAS_CHANGES=false
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$FORCE_BUILD_ALL" == "true" ]]; then
+              echo "Force building all services"
+              CHANGED=("identity-svc" "incident-svc" "public-users")
+              HAS_CHANGES=true
+            elif [[ -n "$SERVICES_INPUT" ]]; then
+              echo "Building specified services: $SERVICES_INPUT"
+              IFS=',' read -ra SPECIFIED_SERVICES <<< "$SERVICES_INPUT"
+              CHANGED=()
+              
+              for service in "${SPECIFIED_SERVICES[@]}"; do
+                service=$(echo "$service" | xargs)  # Trim whitespace
+                [[ -z "$service" ]] && continue  # Skip empty entries
+                if [[ -n "${CONFIG[$service]:-}" ]]; then
+                  CHANGED+=("$service")
+                  HAS_CHANGES=true
+                else
+                  echo "Warning: Unknown service $service"
+                fi
+              done
+            else
+              echo "No services specified - building all services"
+              CHANGED=("identity-svc" "incident-svc" "public-users")
+              HAS_CHANGES=true
+            fi
+          else
+            # Auto-detect changes for push and pull_request events
+            echo "Detecting changed services..."
+            
+            # Select appropriate SHAs based on event type
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              BASE_SHA="${{ github.event.pull_request.base.sha }}"
+              HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+              echo "Pull request event - using PR base and head SHAs"
+              echo "BASE_SHA: $BASE_SHA"
+              echo "HEAD_SHA: $HEAD_SHA"
+            else
+              # For push events
+              BASE_SHA="${{ github.event.before }}"
+              HEAD_SHA="${{ steps.vars.outputs.git_sha }}"
+              echo "Push event - using github.event.before and current HEAD"
+              echo "BASE_SHA: $BASE_SHA"
+              echo "HEAD_SHA: $HEAD_SHA"
+            fi
+            
+            # Check for invalid BASE_SHA (empty, null, or all zeros)
+            if [[ -z "$BASE_SHA" || "$BASE_SHA" == "null" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then  
+              echo "No valid BASE_SHA (branch creation, first push, or missing base) - building all services"
+              echo "BASE_SHA value: '$BASE_SHA'"
+              CHANGED=("identity-svc" "incident-svc" "public-users")
+              HAS_CHANGES=true
+            else
+              echo "Using SHA range: $BASE_SHA..$HEAD_SHA"
+              DIFF_RANGE="$BASE_SHA..$HEAD_SHA"
+
+              # Global change patterns that affect all services
+              GLOBAL_PATTERNS=(
+                "^.github/workflows/build-and-deploy-services.yml$"
+                "^.dockerignore$"
+                "^components.json$"
+                "^eslint.config.ts$"
+                "^package.json$"
+                "^pnpm-lock.yaml$"
+                "^pnpm-workspace.yaml$"
+                "^postcss.config.js$"
+                "^tsconfig.base.json$"
+                "^tsconfig.json$"
+                "^tsconfig.node.json$"
+                "^vitest.config.ts$"
+              )
+
+              GLOBAL_CHANGED=false
+              for pattern in "${GLOBAL_PATTERNS[@]}"; do
+                if git diff --name-only $DIFF_RANGE | grep -q "$pattern"; then
+                  echo "Global file matching pattern '$pattern' changed - will build all services"
+                  GLOBAL_CHANGED=true
+                  break
+                fi
+              done
+
+              if [[ "$GLOBAL_CHANGED" == "true" ]] || git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
+                echo "Global changes detected - building all services"
+                CHANGED=("identity-svc" "incident-svc" "public-users")
+                HAS_CHANGES=true
+              else
+                # Check for service-specific changes
+                CHANGED=()
+                
+                # Check services
+                for service in "${!CONFIG[@]}"; do
+                  if git diff --name-only $DIFF_RANGE | grep -q "^services/${service}/"; then
+                    echo "Changes detected in service: services/${service}/"
+                    CHANGED+=("$service")
+                    HAS_CHANGES=true
+                  fi
+                done
+              fi
+            fi
+          fi
+
+          # Build JSON arrays for matrix
+          function build_service_matrix() {
+            local -n services_array=$1
+            local -n config_map=$2
+            local service_list=""
+            
+            for service in "${services_array[@]}"; do
+              if [[ -n "${config_map[$service]:-}" ]]; then
+                service_item=$(echo "${config_map[$service]}" | jq -c ". + {\"key\": \"$service\"}")
+                if [[ -z "$service_list" ]]; then
+                  service_list="$service_item"
+                else
+                  service_list="$service_list,$service_item"
+                fi
+              fi
+            done
+            
+            if [[ -n "$service_list" ]]; then
+              echo "[$service_list]"
+            else
+              echo "[]"
+            fi
+          }
+
+          if [[ ${#CHANGED[@]} -gt 0 ]]; then
+            SERVICES=$(build_service_matrix CHANGED CONFIG)
+          fi
+
+          echo "services=$SERVICES" >> $GITHUB_OUTPUT
+          echo "has-changes=$HAS_CHANGES" >> $GITHUB_OUTPUT
+
+          echo "Services to build: $SERVICES"
+          echo "Has changes: $HAS_CHANGES"
+
+  build-services:
+    name: Build & Push Services
+    if: needs.detect-changes.outputs.has-changes == 'true'
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required for OIDC authentication with Azure
+    strategy:
+      matrix:
+        service: ${{ fromJson(needs.detect-changes.outputs.services) }}
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and push service
+        uses: ./.github/actions/build-and-push-service
+        with:
+          service-config: ${{ toJson(matrix.service) }}
+          service-key: ${{ matrix.service.key }}
+          azure-cloud-type: ${{ vars.AZURE_CLOUD_TYPE }}
+          azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
+          azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          azure-subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          acr-short-path: ${{ vars.ACR_SHORT_PATH }}
+          acr-full-path: ${{ vars.ACR_FULL_PATH }}
+          node-env-value: ${{ vars[matrix.service.node_env_var] }}
+          git-sha: ${{ needs.detect-changes.outputs.git_sha }}
+
+  collect-images:
+    name: Collect Images
+    if: needs.detect-changes.outputs.has-changes == 'true'
+    needs: [detect-changes, build-services]
+    runs-on: ubuntu-latest
+    outputs:
+      all_images: ${{ steps.aggregate.outputs.all_images }}
+    steps:
+      - name: Download image artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: images-*
+          path: /tmp/artifacts
+          merge-multiple: true
+
+      - name: Aggregate images
+        id: aggregate
+        run: |
+          ALL_IMAGES=()
+
+          for file in /tmp/artifacts/images-*.txt; do
+            if [[ -f "$file" ]]; then
+              while IFS= read -r line; do
+                if [[ -n "$line" ]]; then
+                  IFS=',' read -ra IMAGES <<< "$line"
+                  ALL_IMAGES+=("${IMAGES[@]}")
+                fi
+              done < "$file"
+            fi
+          done
+
+          IFS=','
+          ALL_IMAGES_CSV="${ALL_IMAGES[*]}"
+
+          echo "all_images=${ALL_IMAGES_CSV}" >> $GITHUB_OUTPUT
+          echo "Images: ${ALL_IMAGES_CSV}"
+  update-manifests-dev:
+    name: Update Manifests Dev
+    needs: [detect-changes, build-services, collect-images]
+    if: |
+      needs.collect-images.result == 'success' && 
+      needs.collect-images.outputs.all_images != '' && 
+      github.ref == 'refs/heads/dev' && 
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.deploy_environment == 'auto' || inputs.deploy_environment == 'dev')))
+    uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: dev
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+
+  update-manifests-qa:
+    name: Update Manifests QA
+    needs: [detect-changes, build-services, collect-images]
+    if: |
+      needs.collect-images.result == 'success' && 
+      needs.collect-images.outputs.all_images != '' && 
+      github.ref == 'refs/heads/main' && 
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.deploy_environment == 'auto' || inputs.deploy_environment == 'qa')))
+    uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: qa
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+
+  update-manifests-production:
+    name: Update Manifests Production
+    needs: [detect-changes, build-services, collect-images]
+    if: |
+      needs.collect-images.result == 'success' &&   
+      needs.collect-images.outputs.all_images != '' && 
+      github.ref == 'refs/heads/main' && 
+      github.event_name == 'workflow_dispatch' && 
+      inputs.deploy_environment == 'production'
+    uses: intterra-io/horizon-k8s/.github/workflows/update-image-tags.yml@dev
+    with:
+      environment: production
+      image_tag: "sha-${{ needs.detect-changes.outputs.git_sha }}"
+      container_images: ${{ needs.collect-images.outputs.all_images }}
+      create_pr: true
+    secrets:
+      APP_ID: ${{ vars.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}

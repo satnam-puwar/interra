@@ -7,6 +7,8 @@ import type {
   GuestInvitationServiceQuery,
   GuestInvitationServiceResponse,
   UserInvitationServiceResponse,
+  UserInvitationDetails,
+  GuestInvitation,
 } from '@domain/interfaces/invitation-service';
 import type {
   IInvitationRepository,
@@ -18,12 +20,20 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   BadValueError,
   ConfigurationError,
+  ForbiddenError,
+  NotFoundError,
   UniqueConstraintViolationError,
+  UnprocessableEntityError,
 } from '@intterra/errors';
 import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
-import type { Principal } from '@intterra/authz';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
+import type { CreateGuestUserDTO } from '@app/dtos';
+import type { IOauth2Repository, IUserRepository } from '@domain/interfaces';
+import type { Group, Role } from '@domain/entities';
+import { User } from '@domain/entities';
 import { InvitationExpiryType } from '@domain/interfaces/invitation-service';
 
 export class InvitationService implements IInvitationService {
@@ -34,6 +44,9 @@ export class InvitationService implements IInvitationService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly invitationNotifier: InvitationNotifier,
+    private readonly authz: IAuthorizationService,
+    private readonly externalAuthRepository: IOauth2Repository,
+    private readonly userRepo: IUserRepository,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -46,22 +59,27 @@ export class InvitationService implements IInvitationService {
     payload: CreateInvitationLinkPayload,
   ): Promise<InvitationLinkResponse> {
     const tenantId = new UUID(payload.tenantId);
-
-    // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roles = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
-      );
-      validateIds(payload.roleIds, roles, 'Roles');
+    if (payload.roleIds.length === 0) {
+      throw new BadValueError('At least one role must be assigned to the invitation');
+    }
+    if (payload.groupIds.length === 0) {
+      throw new BadValueError('At least one group must be assigned to the invitation');
+    }
+    // validate expiresAt. It should be a future date.
+    const expiresAt = new Date(payload.expiresAt);
+    if (isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
+      throw new BadValueError('Expiring date must be a valid future date');
     }
 
-    // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
-      const groups = await Promise.all(
-        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
-      );
-      validateIds(payload.groupIds, groups, 'Groups');
-    }
+    const roles = await Promise.all(
+      payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+    );
+    validateIds(payload.roleIds, roles, 'Roles');
+
+    const groups = await Promise.all(
+      payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+    );
+    validateIds(payload.groupIds, groups, 'Groups');
 
     // Generate a unique token
     const token = randomBytes(32).toString('hex');
@@ -92,22 +110,24 @@ export class InvitationService implements IInvitationService {
     payload: CreateGuestInvitationPayload,
   ): Promise<GuestInvitationResponse> {
     const tenantId = new UUID(payload.tenantId);
-
-    // Validate roles if provided
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roles = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
-      );
-      validateIds(payload.roleIds, roles, 'Roles');
+    if (payload.roleIds.length === 0) {
+      throw new BadValueError('At least one role must be assigned to guest invitations');
     }
+
+    if (payload.groupIds.length === 0) {
+      throw new BadValueError('At least one group must be assigned to guest invitations');
+    }
+
+    const roles = await Promise.all(
+      payload.roleIds.map(async roleId => this.roleRepo.getRoleById(tenantId, roleId)),
+    );
+    validateIds(payload.roleIds, roles, 'Roles');
 
     // Validate groups if provided
-    if (payload.groupIds && payload.groupIds.length > 0) {
-      const groups = await Promise.all(
-        payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
-      );
-      validateIds(payload.groupIds, groups, 'Groups');
-    }
+    const groups = await Promise.all(
+      payload.groupIds.map(async groupId => this.groupRepo.getById(groupId)),
+    );
+    validateIds(payload.groupIds, groups, 'Groups');
 
     // Check for existing active invitations
     const duplicateEmails: string[] = [];
@@ -124,6 +144,16 @@ export class InvitationService implements IInvitationService {
       throw new UniqueConstraintViolationError(
         `Active invitations already exist for: ${duplicateEmails.join(', ')}`,
       );
+    }
+
+    const linkExpiry = new Date(payload.linkExpiresAt);
+    if (isNaN(linkExpiry.getTime()) || linkExpiry <= new Date()) {
+      throw new BadValueError('Link expiry date must be a valid future date');
+    }
+
+    const accountExpiry = new Date(payload.accountExpiresAt);
+    if (isNaN(accountExpiry.getTime()) || accountExpiry <= new Date()) {
+      throw new BadValueError('Account expiry date must be a valid future date');
     }
 
     const guestInvitations = [];
@@ -292,6 +322,267 @@ export class InvitationService implements IInvitationService {
     }
 
     await this.invitationRepo.extendInvitationExpiration(newExpiryDate, invitationIds, principal);
+  }
+
+  async revokeInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'invitation:revoke', {
+      kind: 'invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/invitation`,
+    });
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.revokeInvitations(invitationIds, tenantId, principal.userId);
+  }
+
+  async deleteInvitations(
+    invitationIds: UUID[],
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'invitation:delete', {
+      kind: 'invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/invitation`,
+    });
+    const invitations = await Promise.all(
+      invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
+    );
+    validateIds(invitationIds, invitations, 'Invitations');
+
+    await this.invitationRepo.deleteInvitations(invitationIds, tenantId);
+  }
+
+  async getGuestInvitationByToken(
+    token: string,
+  ): Promise<{ token: string; email: string; agency: string } | null> {
+    const linkDetails = await this.invitationRepo.getGuestInvitationByToken(token);
+
+    if (linkDetails === null) {
+      return null;
+    }
+
+    return {
+      token: linkDetails.token,
+      email: linkDetails.email,
+      agency: linkDetails.agency,
+    };
+  }
+
+  async acceptGuestInvitation(token: string, payload: CreateGuestUserDTO): Promise<void> {
+    const enrichedInvitation = await this.invitationRepo.verifyGuestTokenAndGetDetails(token);
+    if (enrichedInvitation === null) {
+      throw new NotFoundError(
+        'The invitation link you clicked is not valid or has been corrupted.',
+      );
+    }
+
+    if (enrichedInvitation.email !== payload.email) {
+      throw new BadValueError('The email provided does not match the invitation email.');
+    }
+
+    if (enrichedInvitation.linkExpiresAt < new Date()) {
+      throw new UnprocessableEntityError(
+        'This invitation link has expired and is no longer valid.',
+      );
+    }
+
+    if (enrichedInvitation.acceptedAt !== null) {
+      throw new UnprocessableEntityError(
+        'This invitation link has already been used to create an account.',
+      );
+    }
+
+    if (enrichedInvitation.revokedAt !== null) {
+      throw new ForbiddenError('This invitation link has been revoked.');
+    }
+
+    const userByEmail = await this.userRepo.getByEmail(payload.email);
+    if (userByEmail) {
+      throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
+    }
+
+    const userByUserName = await this.userRepo.getByUsername(payload.username);
+    if (userByUserName) {
+      throw new UniqueConstraintViolationError(
+        `User with username ${payload.username} already exists`,
+      );
+    }
+
+    //Verify if the env variable is set for email verification base url AGENCY_URL
+    const emailVerificationBaseUrl = process.env.AGENCY_URL;
+    if (emailVerificationBaseUrl === undefined || emailVerificationBaseUrl === null) {
+      throw new ConfigurationError('AGENCY URL environment variable is required');
+    }
+
+    const roles: Role[] = [];
+    const rolePromises = enrichedInvitation.roles.map(async role =>
+      this.roleRepo.getRoleById(enrichedInvitation.tenantId, role.id),
+    );
+    const roleResults = await Promise.all(rolePromises);
+    roleResults.forEach(role => {
+      if (role) {
+        roles.push(role.role);
+      }
+    });
+
+    const groups: Group[] = [];
+    const groupPromises = enrichedInvitation.groups.map(async group =>
+      this.groupRepo.getById(group.id),
+    );
+    const groupResults = await Promise.all(groupPromises);
+    groupResults.forEach(group => {
+      if (group) {
+        groups.push(group);
+      }
+    });
+
+    let isExternalUserCreated = false;
+    let externalAuthUserId: string | undefined;
+    let createdUser: User | undefined;
+    const emailVerificationToken = randomBytes(32).toString('hex');
+    try {
+      // Create external auth user
+      const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
+        email: payload.email,
+        password: payload.password,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+      });
+      isExternalUserCreated = true;
+      externalAuthUserId = externalauthUser.authId;
+
+      createdUser = User.create(
+        {
+          authId: new UUID(externalAuthUserId),
+          tenantId: enrichedInvitation.tenantId,
+          firstName: payload.firstName,
+          lastName: payload.lastName,
+          email: payload.email,
+          username: payload.username,
+          ...(payload.phoneNumber != null && {
+            phoneNumber: payload.phoneNumber,
+          }),
+          middleName: null,
+          isActive: true,
+          emailVerified: false,
+        },
+        roles,
+        enrichedInvitation.createdBy,
+        enrichedInvitation.createdBy,
+      );
+
+      if (groups.length > 0) {
+        createdUser.setGroups(groups);
+      }
+
+      await this.userRepo.save(createdUser);
+
+      // Mark invitation as accepted
+      await this.invitationRepo.markGuestInvitationAsAccepted(
+        enrichedInvitation.id,
+        createdUser.id,
+        new Date(),
+        emailVerificationToken,
+      );
+
+      try {
+        // Now we need to send an email verification mail to the user
+        await this.invitationNotifier.sendGuestUserEmailVerification({
+          email: createdUser.attributes.email,
+          link: `${process.env.AGENCY_URL}/verify-guest-email?token=${emailVerificationToken}`,
+        });
+      } catch (error) {
+        console.error('Failed to send email verification:', error);
+      }
+    } catch (error) {
+      if (
+        isExternalUserCreated &&
+        externalAuthUserId !== undefined &&
+        externalAuthUserId !== null &&
+        externalAuthUserId !== ''
+      ) {
+        // Delete the user from FusionAuth as well
+        await this.externalAuthRepository.deleteAuthExternalUser(new UUID(externalAuthUserId));
+      }
+      if (createdUser) {
+        // Roll back the internal user record on failure
+        await this.userRepo.delete(createdUser.id);
+      }
+      throw new Error(
+        `Failed to accept invitation: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  async getInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<UserInvitationDetails | null> {
+    await this.authz.enforceOrThrow(principal, 'invitation:read', {
+      kind: 'invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/invitation/:id`,
+    });
+    const invitation = await this.invitationRepo.getInvitationWithUsages(id, tenantId);
+    if (invitation === null) {
+      return null;
+    }
+
+    return invitation;
+  }
+
+  async getGuestInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitation | null> {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:read', {
+      kind: 'guest-invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/guest-invitation/:id`,
+    });
+    const invitation = await this.invitationRepo.getGuestInvitationById(id, tenantId);
+    if (!invitation) {
+      return null;
+    }
+
+    return invitation;
+  }
+
+  async revokeGuestInvitation(
+    invitationIds: UUID[],
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitation[]> {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:revoke', {
+      kind: 'guest-invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/guest-invitation/revoke`,
+    });
+    const revokedInvitations = await this.invitationRepo.revokeGuestInvitation(
+      invitationIds,
+      principal.userId,
+      tenantId,
+    );
+
+    if (revokedInvitations.length === 0) {
+      throw new BadValueError('No invitations were revoked. Please check the provided IDs.');
+    }
+    return revokedInvitations;
   }
 
   async extendGuestInvitationExpiry(

@@ -10,8 +10,11 @@ import { createIncidentServiceContainer } from '../../di';
 import agencyRoutes from './routes/agency.route';
 import causeOfFireRoutes from './routes/cause-of-fire.route';
 import commandTeamRoutes from './routes/command-team.route';
+import countyRoutes from './routes/county.route';
 import healthRoutes from './routes/health.route';
+import incidentStatusRoutes from './routes/incident-status.route';
 import incidentTypeRoutes from './routes/incident-type.route';
+import incidentRoutes from './routes/incidents.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -103,7 +106,10 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(agencyRoutes, { prefix: '/agencies' });
   fastify.register(causeOfFireRoutes, { prefix: '/cause-of-fires' });
   fastify.register(commandTeamRoutes, { prefix: '/command-teams' });
+  fastify.register(incidentStatusRoutes, { prefix: '/incident-status' });
+  fastify.register(countyRoutes, { prefix: '/counties' });
   fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
+  fastify.register(incidentRoutes, { prefix: '/incidents' });
   // Ensure the server is fully ready before returning
   await fastify.ready();
 
