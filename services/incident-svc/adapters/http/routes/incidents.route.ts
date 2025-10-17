@@ -155,6 +155,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
         response: {
           200: incidentDetailsSchema,
+          400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
