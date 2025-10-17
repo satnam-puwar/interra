@@ -98,6 +98,7 @@ function buildFastifyWithTermsService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
@@ -163,9 +164,14 @@ function buildFastifyWithTermsService(
     createGuestInvitations: vi.fn(),
     getGuestInvitations: vi.fn(),
     getUserInvitations: vi.fn(),
+    getInvitationById: vi.fn(),
+    getGuestInvitationById: vi.fn(),
+    revokeGuestInvitation: vi.fn(),
     revokeInvitations: vi.fn(),
     deleteInvitations: vi.fn(),
     extendInvitationExpiration: vi.fn(),
+    acceptGuestInvitation: vi.fn(),
+    getGuestInvitationByToken: vi.fn(),
   };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
