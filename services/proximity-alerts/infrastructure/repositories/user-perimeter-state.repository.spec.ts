@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { PgUserPerimeterStateRepository } from '../infrastructure/repositories/user-perimeter-state.repository.js';
+import { PgUserPerimeterStateRepository } from './user-perimeter-state.repository';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 class QueryStub {
   constructor(private rowOrRows: any) {}
@@ -34,12 +35,24 @@ class QueryStub {
     return this;
   }
   execute() {
-    return Array.isArray(this.rowOrRows)
-      ? Promise.resolve(this.rowOrRows)
-      : Promise.resolve([this.rowOrRows]);
+    // Return an empty array when there's no data, preserve arrays, wrap single objects
+    if (this.rowOrRows == null) {
+      return Promise.resolve([]);
+    }
+    if (Array.isArray(this.rowOrRows)) {
+      return Promise.resolve(this.rowOrRows);
+    }
+    return Promise.resolve([this.rowOrRows]);
   }
   executeTakeFirst() {
-    return Promise.resolve(Array.isArray(this.rowOrRows) ? this.rowOrRows[0] : this.rowOrRows);
+    // Return undefined when no data or empty array; otherwise first element or value
+    if (this.rowOrRows == null) {
+      return Promise.resolve(undefined);
+    }
+    if (Array.isArray(this.rowOrRows)) {
+      return Promise.resolve(this.rowOrRows.length > 0 ? this.rowOrRows[0] : undefined);
+    }
+    return Promise.resolve(this.rowOrRows);
   }
 }
 
@@ -61,8 +74,8 @@ class KyselyStub {
 
 describe('PgUserPerimeterStateRepository', () => {
   const base = {
-    userId: 'u1',
-    incidentId: 'i1',
+    userId: '11111111-1111-4111-8111-111111111111',
+    incidentId: '22222222-2222-4222-8222-222222222222',
     isInside: true,
     distanceMeters: 10,
     enteredAt: new Date('2023-01-01T00:00:00.000Z'),
@@ -74,32 +87,36 @@ describe('PgUserPerimeterStateRepository', () => {
 
   it('getState maps row to domain object and returns null when missing', async () => {
     const repo = new PgUserPerimeterStateRepository(new KyselyStub(base) as any);
-    const res = await repo.getState('u1', 'i1');
-    expect(res?.userId).toBe('u1');
-    expect(res?.incidentId).toBe('i1');
+    const res = await repo.getState(new UUID(base.userId), new UUID(base.incidentId));
+    expect(res?.userId.attributes.value).toBe(base.userId);
+    expect(res?.incidentId.attributes.value).toBe(base.incidentId);
 
     const noneRepo = new PgUserPerimeterStateRepository(new KyselyStub(undefined) as any);
-    const none = await noneRepo.getState('u1', 'i1');
+    const none = await noneRepo.getState(new UUID(base.userId), new UUID(base.incidentId));
     expect(none).toBeNull();
   });
 
   it('upsertState inserts or updates and maps to domain', async () => {
     const repo = new PgUserPerimeterStateRepository(new KyselyStub(base) as any);
-    const res = await repo.upsertState({ userId: 'u1', incidentId: 'i1', isInside: true });
-    expect(res.userId).toBe('u1');
+    const res = await repo.upsertState({
+      userId: new UUID(base.userId),
+      incidentId: new UUID(base.incidentId),
+      isInside: true,
+    });
+    expect(res.userId.attributes.value).toBe(base.userId);
     expect(res.isInside).toBe(true);
   });
 
   it('deleteState returns boolean', async () => {
     const delRepo = new PgUserPerimeterStateRepository(new KyselyStub([1]) as any);
-    const deleted = await delRepo.deleteState('u1', 'i1');
+    const deleted = await delRepo.deleteState(new UUID(base.userId), new UUID(base.incidentId));
     expect(deleted).toBe(true);
   });
 
   it('getActiveStatesForUser returns mapped list', async () => {
-    const rows = [base, { ...base, incidentId: 'i2' }];
+    const rows = [base, { ...base, incidentId: '33333333-3333-4333-8333-333333333333' }];
     const repo = new PgUserPerimeterStateRepository(new KyselyStub(rows) as any);
-    const res = await repo.getActiveStatesForUser('u1');
+    const res = await repo.getActiveStatesForUser(new UUID(base.userId));
     expect(res).toHaveLength(2);
     expect(res[0].isInside).toBe(true);
   });
@@ -107,11 +124,11 @@ describe('PgUserPerimeterStateRepository', () => {
   it('upsertState throws when userId or incidentId missing', async () => {
     const repo = new PgUserPerimeterStateRepository(new KyselyStub(base) as any);
     await expect(repo.upsertState({} as any)).rejects.toThrow('required for upsertState');
-    await expect(repo.upsertState({ userId: 'u1' } as any)).rejects.toThrow(
+    await expect(repo.upsertState({ userId: new UUID(base.userId) } as any)).rejects.toThrow(
       'required for upsertState',
     );
-    await expect(repo.upsertState({ incidentId: 'i1' } as any)).rejects.toThrow(
-      'required for upsertState',
-    );
+    await expect(
+      repo.upsertState({ incidentId: new UUID(base.incidentId) } as any),
+    ).rejects.toThrow('required for upsertState');
   });
 });

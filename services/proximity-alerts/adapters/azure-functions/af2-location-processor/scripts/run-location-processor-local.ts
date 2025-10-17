@@ -130,10 +130,10 @@ async function verifyCosmosDedup(
 ) {
   // Simulate duplicate enqueue requests for the same (userId, incidentId)
   const first = await queueService.enqueueTransitions([
-    { userId, incidentId, notificationType: 'entry' }
+    { userId: new UUID(userId), incidentId: new UUID(incidentId), notificationType: 'entry' }
   ]);
   const second = await queueService.enqueueTransitions([
-    { userId, incidentId, notificationType: 'entry' }
+    { userId: new UUID(userId), incidentId: new UUID(incidentId), notificationType: 'entry' }
   ]);
 
   console.log('Cosmos enqueue results:', { first, second });

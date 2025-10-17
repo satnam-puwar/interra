@@ -15,7 +15,7 @@
  * Optional:
  *   LOG_LEVEL=debug
  */
-import { EventHubProducerClient } from '@azure/event-hubs';
+import { EventHubProducerClient, type EventDataBatch } from '@azure/event-hubs';
 import fs from 'fs';
 import path from 'path';
 
@@ -84,7 +84,7 @@ async function main() {
   const events = loadEvents(opts);
   const producer = new EventHubProducerClient(connectionString, eventHubName);
   try {
-    const batch = await producer.createBatch();
+    let batch: EventDataBatch = await producer.createBatch();
     for (const e of events) {
       if (!batch.tryAdd({ body: e })) {
         // send current batch and start a new one
@@ -93,11 +93,10 @@ async function main() {
         if (!next.tryAdd({ body: e })) {
           throw new Error('Event too large to fit in empty batch');
         }
-        // @ts-ignore - reassign local variable
-        (batch as any) = next;
+        batch = next;
       }
     }
-    if ((batch as any).count > 0) {
+    if (batch.count > 0) {
       await producer.sendBatch(batch);
     }
     console.log(`Published ${events.length} event(s) to ${eventHubName}`);

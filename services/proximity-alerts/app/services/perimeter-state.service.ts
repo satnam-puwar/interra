@@ -5,6 +5,7 @@ import type {
 } from '../../domain/interfaces/index.js';
 import type { RedisService } from './redis.service.js';
 import type { PerimeterTransition, PerimeterNotificationType } from '../../domain/types/events.js';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PerimeterStateService {
   private readonly reminderIntervalMs: number;
@@ -13,9 +14,42 @@ export class PerimeterStateService {
     private readonly redisService: RedisService,
     private readonly userPerimeterStateRepository: IUserPerimeterStateRepository,
   ) {
-    this.reminderIntervalMs = parseInt(
-      process.env.PERIMETER_REMINDER_INTERVAL_MS ?? '1800000', // 30 minutes default
+    this.reminderIntervalMs = PerimeterStateService.parseReminderIntervalMs(
+      process.env.PERIMETER_REMINDER_INTERVAL_MS,
     );
+  }
+
+  private static parseReminderIntervalMs(envVal: string | undefined): number {
+    const DEFAULT_MS = 1_800_000; // 30 minutes
+    const raw = (envVal ?? '').trim();
+    if (raw === '') return DEFAULT_MS;
+
+    const asNumber = Number(raw);
+    if (Number.isFinite(asNumber) && asNumber > 0) return asNumber;
+
+    const match = /^(\d+)(ms|s|m|h)?$/i.exec(raw);
+    if (match) {
+      const value = Number(match[1]);
+      const unit = (match[2]?.toLowerCase() ?? 'ms') as 'ms' | 's' | 'm' | 'h';
+      let ms = value;
+      switch (unit) {
+        case 'ms':
+          ms = value;
+          break;
+        case 's':
+          ms = value * 1_000;
+          break;
+        case 'm':
+          ms = value * 60_000;
+          break;
+        case 'h':
+          ms = value * 3_600_000;
+          break;
+      }
+      if (Number.isFinite(ms) && ms > 0) return ms;
+    }
+
+    return DEFAULT_MS;
   }
 
   async checkPerimeterTransition(
@@ -64,6 +98,7 @@ export class PerimeterStateService {
         isCurrentlyInside,
         distanceMeters,
         transitionType === 'entry',
+        shouldNotify,
       );
     }
 
@@ -76,22 +111,27 @@ export class PerimeterStateService {
     isInside: boolean,
     distanceMeters: number,
     isEntry: boolean = false,
+    didNotify: boolean = false,
   ): Promise<void> {
     const now = new Date();
 
     // Get current state to determine what to update
-    const currentState = await this.userPerimeterStateRepository.getState(userId, incidentId);
+    const currentState = await this.userPerimeterStateRepository.getState(
+      new UUID(userId),
+      new UUID(incidentId),
+    );
 
     const updateData: Partial<UserPerimeterState> = {
-      userId,
-      incidentId,
+      userId: new UUID(userId),
+      incidentId: new UUID(incidentId),
       isInside,
       distanceMeters,
       enteredAt: isEntry ? now : (currentState?.enteredAt ?? null),
-      lastNotifiedAt: isEntry ? now : (currentState?.lastNotifiedAt ?? null),
-      notificationCount: isEntry
-        ? (currentState?.notificationCount ?? 0) + 1
-        : (currentState?.notificationCount ?? 0),
+      lastNotifiedAt: isEntry || didNotify ? now : (currentState?.lastNotifiedAt ?? null),
+      notificationCount:
+        isEntry || didNotify
+          ? (currentState?.notificationCount ?? 0) + 1
+          : (currentState?.notificationCount ?? 0),
     };
 
     // Update PostgreSQL (source of truth)
@@ -121,11 +161,14 @@ export class PerimeterStateService {
     const cachedState = await this.redisService.hGetAll(redisKey);
 
     if (Object.keys(cachedState).length > 0) {
-      return PerimeterStateService.parseRedisState(cachedState);
+      return PerimeterStateService.parseRedisState(cachedState, userId, incidentId);
     }
 
     // Fallback to PostgreSQL
-    const dbState = await this.userPerimeterStateRepository.getState(userId, incidentId);
+    const dbState = await this.userPerimeterStateRepository.getState(
+      new UUID(userId),
+      new UUID(incidentId),
+    );
 
     // Cache in Redis for future reads
     if (dbState) {
@@ -173,10 +216,14 @@ export class PerimeterStateService {
     await this.redisService.client.expire(redisKey, 604800); // 7 days TTL
   }
 
-  private static parseRedisState(cachedData: Record<string, string>): UserPerimeterState {
+  private static parseRedisState(
+    cachedData: Record<string, string>,
+    userId: string,
+    incidentId: string,
+  ): UserPerimeterState {
     return {
-      userId: '', // Will be set by caller
-      incidentId: '', // Will be set by caller
+      userId: new UUID(userId),
+      incidentId: new UUID(incidentId),
       isInside: cachedData.isInside === 'true',
       distanceMeters: cachedData.distanceMeters ? parseFloat(cachedData.distanceMeters) : null,
       enteredAt: cachedData.enteredAt ? new Date(cachedData.enteredAt) : null,

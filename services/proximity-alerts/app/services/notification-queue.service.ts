@@ -1,6 +1,7 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
 export interface NotificationTransitionItem {
-  userId: string;
-  incidentId: string;
+  userId: UUID;
+  incidentId: UUID;
   notificationType: string;
 }
 
@@ -20,17 +21,38 @@ export class NotificationQueueService {
     items: NotificationTransitionItem[],
   ): Promise<{ attempted: number; enqueued: number }> {
     let enqueued = 0;
+    let failed = 0;
     for (const item of items) {
-      const ok = await this.cosmosService.shouldEnqueue(item.userId, item.incidentId);
-      if (!ok) {
-        continue;
+      const userIdStr = item.userId.attributes.value;
+      const incidentIdStr = item.incidentId.attributes.value;
+      try {
+        const ok = await this.cosmosService.shouldEnqueue(userIdStr, incidentIdStr);
+        if (!ok) {
+          continue;
+        }
+        await this.cosmosService.enqueueNotification(
+          userIdStr,
+          incidentIdStr,
+          item.notificationType,
+        );
+        enqueued += 1;
+      } catch (error) {
+        failed += 1;
+        console.error('Failed to enqueue notification transition', {
+          userId: userIdStr,
+          incidentId: incidentIdStr,
+          notificationType: item.notificationType,
+          error,
+        });
+        // continue to next item
       }
-      await this.cosmosService.enqueueNotification(
-        item.userId,
-        item.incidentId,
-        item.notificationType,
-      );
-      enqueued += 1;
+    }
+    if (failed > 0) {
+      console.warn('Notification enqueue summary', {
+        attempted: items.length,
+        enqueued,
+        failed,
+      });
     }
     return { attempted: items.length, enqueued };
   }

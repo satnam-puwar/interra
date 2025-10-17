@@ -1,6 +1,7 @@
 import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
 import { Pool } from 'pg';
 import type { ProximityDatabase } from '../infrastructure/database/database.js';
+import { ConfigurationError } from '@intterra/errors';
 import {
   DatabaseService,
   RedisService,
@@ -15,6 +16,8 @@ import {
   LoiUpdateProcessorService,
   NotificationQueueService,
 } from './services';
+import type { IReverseGeofenceService } from '../domain/interfaces/reverse-geofence.interface.js';
+import type { IRGIIndexService } from '../domain/interfaces/rgi-index.interface.js';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
@@ -40,8 +43,8 @@ export interface ProximityAlertsDIContainer {
 
   // Business Logic Services
   incidentPerimeterService: IncidentPerimeterService;
-  reverseGeofenceService: ReverseGeofenceService;
-  rgiIndexService: RGIIndexService;
+  reverseGeofenceService: IReverseGeofenceService;
+  rgiIndexService: IRGIIndexService;
   incidentRGIReindexService: IncidentRGIReindexService;
   perimeterStateService: PerimeterStateService;
   locationProcessorService: LocationProcessorService;
@@ -54,7 +57,9 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   // Validate required environment variables
   const connectionString = process.env.PG_CONNECTION_STRING;
   if (connectionString == null || connectionString.trim() === '') {
-    throw new Error('PG_CONNECTION_STRING environment variable must be set and non-empty');
+    throw new ConfigurationError(
+      'PG_CONNECTION_STRING environment variable must be set and non-empty',
+    );
   }
 
   const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
@@ -98,11 +103,13 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     cosmosKey == null ||
     cosmosKey.trim() === ''
   ) {
-    throw new Error('COSMOS_ENDPOINT and COSMOS_KEY environment variables must be set');
+    throw new ConfigurationError(
+      'COSMOS_ENDPOINT and COSMOS_KEY environment variables must be set',
+    );
   }
 
   if (eventHubConnectionString == null || eventHubConnectionString.trim() === '') {
-    throw new Error('EH_CONN environment variable must be set');
+    throw new ConfigurationError('EH_CONN environment variable must be set');
   }
 
   // Create database connection with PostgreSQL
@@ -187,8 +194,13 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
 
   // Create business logic services
   const incidentPerimeterService = new IncidentPerimeterService(incidentRepository);
-  const reverseGeofenceService = new ReverseGeofenceService(reverseGeofenceIndexRepository);
-  const rgiIndexService = new RGIIndexService(incidentRepository, reverseGeofenceIndexRepository);
+  const reverseGeofenceService: IReverseGeofenceService = new ReverseGeofenceService(
+    reverseGeofenceIndexRepository,
+  );
+  const rgiIndexService: IRGIIndexService = new RGIIndexService(
+    incidentRepository,
+    reverseGeofenceIndexRepository,
+  );
   const incidentRGIReindexService = new IncidentRGIReindexService(
     incidentRepository,
     locationOfInterestRepository,

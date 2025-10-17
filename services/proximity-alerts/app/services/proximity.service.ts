@@ -14,6 +14,7 @@ import type {
   ILocationOfInterestRepository,
 } from '../../domain/interfaces/index.js';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 
 export class IncidentPerimeterService implements IIncidentPerimeterService {
   constructor(private readonly incidentRepository: IIncidentRepository) {}
@@ -136,7 +137,7 @@ export class IncidentRGIReindexService implements IIncidentRGIReindexService {
     const incident = await this.incidentRepository.getById(incidentId);
 
     if (!incident) {
-      throw new Error(`Incident not found: ${incidentId.attributes.value}`);
+      throw new NotFoundError(`Incident not found: ${incidentId.attributes.value}`);
     }
 
     // Remove existing RGI entries
@@ -158,6 +159,8 @@ export class IncidentRGIReindexService implements IIncidentRGIReindexService {
           loiId: loi.loiId,
           userId: loi.userId,
           distanceMeters: Math.round(loi.distance),
+          // Persist the incident creation timestamp for partitioning/deduplication
+          incidentCreationTimestamp: incident.incidentCreationTimestamp ?? incident.createdAt,
         });
       }
     }

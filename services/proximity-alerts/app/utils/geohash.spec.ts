@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encodeGeohash } from '../app/utils/geohash';
+import { encodeGeohash } from './geohash';
 
 describe('encodeGeohash', () => {
   it('encodes known coordinates with default precision (5)', () => {
@@ -28,5 +28,20 @@ describe('encodeGeohash', () => {
     const a = encodeGeohash(12.3456, 65.4321, 6);
     const b = encodeGeohash(12.3456, 65.4321, 6);
     expect(a).toBe(b);
+  });
+
+  it('validates latitude and longitude ranges', () => {
+    expect(() => encodeGeohash(-91, 0, 5)).toThrow(RangeError);
+    expect(() => encodeGeohash(91, 0, 5)).toThrow(RangeError);
+    expect(() => encodeGeohash(0, -181, 5)).toThrow(RangeError);
+    expect(() => encodeGeohash(0, 181, 5)).toThrow(RangeError);
+  });
+
+  it('validates precision as a finite integer within bounds', () => {
+    expect(() => encodeGeohash(0, 0, 0)).toThrow(RangeError);
+    expect(() => encodeGeohash(0, 0, 13)).toThrow(RangeError);
+    expect(() => encodeGeohash(0, 0, Number.NaN as any)).toThrow(TypeError);
+    expect(() => encodeGeohash(0, 0, Infinity as any)).toThrow(TypeError);
+    expect(() => encodeGeohash(0, 0, 5.5 as any)).toThrow(TypeError);
   });
 });

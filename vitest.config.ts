@@ -6,11 +6,14 @@ export default defineConfig({
     include: [
       'services/**/*.spec.ts',
       'lib/**/*.spec.ts',
-      'services/**/__tests__/**/*.ts',
-      'lib/**/__tests__/**/*.ts',
       'scripts/**/*.spec.ts'
     ],
-    exclude: ['**/node_modules/**', '**/dist/**', 'services/**/adapters/**/scripts/**'],
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      'services/**/adapters/**/scripts/**',
+      '**/__tests__/**'
+    ],
     environment: 'node',
     globals: true,
     coverage: {
@@ -19,7 +22,8 @@ export default defineConfig({
       exclude: [
         '**/node_modules/**',
         '**/dist/**',
-        'services/**/adapters/**/scripts/**'
+        'services/**/adapters/**/scripts/**',
+        '**/__tests__/**'
       ],
       thresholds: {
         statements: 85,

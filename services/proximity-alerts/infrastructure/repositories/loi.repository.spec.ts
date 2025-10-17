@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PgLocationOfInterestRepository } from '../infrastructure/repositories/loi.repository.js';
+import { PgLocationOfInterestRepository } from './loi.repository';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 class QueryStub {
@@ -25,7 +25,6 @@ class QueryStub {
   values() {
     return this;
   }
-  // Kysely sql(...) in repo builds query shape; we ignore and just return our canned data
   execute() {
     return Array.isArray(this.rowOrRows)
       ? Promise.resolve(this.rowOrRows)

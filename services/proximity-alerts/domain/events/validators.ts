@@ -130,7 +130,7 @@ export function validateLocationEvent(data: unknown): ValidationResult<LocationE
 
   if (
     event.metadata !== undefined &&
-    (typeof event.metadata !== 'object' || Array.isArray(event.metadata))
+    (event.metadata === null || typeof event.metadata !== 'object' || Array.isArray(event.metadata))
   ) {
     errors.push('metadata must be an object if provided');
   }

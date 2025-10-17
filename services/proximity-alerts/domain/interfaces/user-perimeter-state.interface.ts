@@ -1,6 +1,8 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export interface UserPerimeterState {
-  userId: string;
-  incidentId: string;
+  userId: UUID;
+  incidentId: UUID;
   isInside: boolean;
   distanceMeters: number | null;
   enteredAt: Date | null;
@@ -11,8 +13,8 @@ export interface UserPerimeterState {
 }
 
 export interface IUserPerimeterStateRepository {
-  getState(userId: string, incidentId: string): Promise<UserPerimeterState | null>;
+  getState(userId: UUID, incidentId: UUID): Promise<UserPerimeterState | null>;
   upsertState(state: Partial<UserPerimeterState>): Promise<UserPerimeterState>;
-  deleteState(userId: string, incidentId: string): Promise<boolean>;
-  getActiveStatesForUser(userId: string): Promise<UserPerimeterState[]>;
+  deleteState(userId: UUID, incidentId: UUID): Promise<boolean>;
+  getActiveStatesForUser(userId: UUID): Promise<UserPerimeterState[]>;
 }

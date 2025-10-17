@@ -2,6 +2,7 @@ import type { LoiUpdateEvent } from '../../domain/types/events.js';
 import { validateLoiUpdateEvent } from '../../domain/events/validators.js';
 import type { ProximityAlertsDIContainer } from '../di.js';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 
 export class LoiUpdateProcessorService {
   constructor(private readonly container: ProximityAlertsDIContainer) {}
@@ -9,7 +10,7 @@ export class LoiUpdateProcessorService {
   async processLoiUpdate(event: unknown): Promise<void> {
     const validation = validateLoiUpdateEvent(event);
     if (!validation.isValid) {
-      console.warn('Invalid LOI update event:', validation.errors);
+      console.error('Invalid LOI update event', { errors: validation.errors });
       return;
     }
 
@@ -24,10 +25,12 @@ export class LoiUpdateProcessorService {
       perimeterStateService,
       notificationQueueService,
     } = this.container;
-    const rgiIncidents = await reverseGeofenceService.findIncidentsForLoi(
-      new UUID(String(loiEvent.loiId)),
-      new UUID(String(loiEvent.userId)),
-    );
+
+    // Normalize IDs to UUID domain objects
+    const loiUUID = new UUID(String(loiEvent.loiId));
+    const userUUID = new UUID(String(loiEvent.userId));
+
+    const rgiIncidents = await reverseGeofenceService.findIncidentsForLoi(loiUUID, userUUID);
 
     if (rgiIncidents.length === 0) {
       return;
@@ -37,30 +40,45 @@ export class LoiUpdateProcessorService {
       rgiIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
         if (!incident) {
-          const incId = String(incidentId as unknown as string);
-          throw new Error(`Incident not found: ${incId}`);
+          const incId = String(
+            (incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+              (incidentId as unknown as string),
+          );
+          throw new NotFoundError(`Incident not found: ${incId}`);
         }
         return { incident, distanceMeters };
       }),
     );
 
+    const userIdStr = userUUID.attributes.value;
     const transitions = await perimeterStateService.checkPerimeterTransition(
-      (loiEvent.userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-        String(loiEvent.userId as unknown as string),
+      userIdStr,
       incidentsWithRadius,
     );
 
     const queueItems = transitions
       .filter(t => t.shouldNotify && Boolean(t.notificationType))
       .map(t => ({
-        userId:
-          (loiEvent.userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-          String(loiEvent.userId as unknown as string),
-        incidentId: t.incidentId,
+        userId: userUUID,
+        incidentId: new UUID(
+          String(
+            (t.incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+              (t.incidentId as unknown as string),
+          ),
+        ),
         notificationType: t.notificationType!,
       }));
-    if (queueItems.length > 0) {
-      await notificationQueueService.enqueueTransitions(queueItems);
+    try {
+      if (queueItems.length > 0) {
+        await notificationQueueService.enqueueTransitions(queueItems);
+      }
+    } catch (error) {
+      console.error('Failed to enqueue LOI update notifications', {
+        loiId: loiUUID.attributes.value,
+        userId: userIdStr,
+        error,
+      });
+      throw error;
     }
   }
 }

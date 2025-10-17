@@ -84,7 +84,10 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       updatedAt: new Date(),
     };
 
-    if (updates.userId !== undefined) updateData.userId = updates.userId;
+    if (updates.userId !== undefined)
+      updateData.userId =
+        (updates.userId as unknown as UUID)?.attributes?.value ??
+        (updates.userId as unknown as string as string);
     if (updates.name !== undefined) updateData.name = updates.name;
     if (updates.description !== undefined) updateData.description = updates.description ?? null;
     if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
@@ -111,9 +114,13 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     const result = await this._client
       .deleteFrom('proximity.locations_of_interest')
       .where('loiId', '=', loiId.attributes.value as string)
-      .execute();
+      .executeTakeFirst();
 
-    return result.length > 0;
+    const num = (result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows;
+    if (typeof num === 'bigint' || typeof num === 'number') {
+      return Number(num) > 0;
+    }
+    return result !== undefined && result !== null;
   }
 
   private static mapToLocationOfInterest(

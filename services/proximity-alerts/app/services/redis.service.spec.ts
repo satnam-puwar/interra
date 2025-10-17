@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RedisService } from '../app/services/redis.service.ts';
+import { RedisService } from './redis.service';
 
 const mockClient = {
   isOpen: false,

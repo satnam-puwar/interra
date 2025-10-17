@@ -28,12 +28,13 @@ export interface ProximityDatabase {
     updatedAt: Generated<Date>;
   };
   'proximity.reverse_geofence_index': {
-    incidentId: string;
-    loiId: string;
-    userId: string;
-    incidentCreationTimestamp: Date;
-    distanceMeters: number;
-    createdAt: Generated<Date>;
+    incident_id: string;
+    loi_id: string;
+    user_id: string;
+    incident_creation_timestamp: Generated<Date>;
+    distance_meters: number;
+    created_at: Generated<Date>;
+    updated_at: Generated<Date>;
   };
   'proximity.user_perimeter_state': {
     userId: string;

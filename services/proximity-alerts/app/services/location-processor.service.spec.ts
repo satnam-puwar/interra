@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocationProcessorService } from '../app/services/location-processor.service.ts';
+import { LocationProcessorService } from './location-processor.service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import * as validators from '../domain/events/validators.ts';
+import * as validators from '../../domain/events/validators';
 
 vi.mock('@azure/event-hubs', () => ({
   EventHubConsumerClient: class {
@@ -32,9 +32,9 @@ describe('LocationProcessorService', () => {
     consumerGroup: '$Default',
     maxBatchSize: 50,
     maxWaitTimeInSeconds: 5,
-    catchupMinDistanceMeters: 100, // example value, adjust as needed
-    catchupMinIntervalMs: 60000, // example value, adjust as needed
-    userLocationsGeohashPrecision: 5, // example value, adjust as needed
+    catchupMinDistanceMeters: 100,
+    catchupMinIntervalMs: 60000,
+    userLocationsGeohashPrecision: 5,
   };
 
   const container = {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PgReverseGeofenceIndexRepository } from '../infrastructure/repositories/reverse-geofence-index.repository.js';
+import { PgReverseGeofenceIndexRepository } from './reverse-geofence-index.repository';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 class QueryStub {
@@ -28,6 +28,14 @@ class QueryStub {
   execute() {
     return Array.isArray(this.rows) ? Promise.resolve(this.rows) : Promise.resolve([this.rows]);
   }
+  executeTakeFirst() {
+    const count = Array.isArray(this.rows)
+      ? this.rows.length
+      : typeof this.rows === 'number'
+        ? this.rows
+        : 1;
+    return Promise.resolve({ numDeletedRows: BigInt(count) });
+  }
 }
 
 class KyselyStub {
@@ -53,9 +61,9 @@ describe('PgReverseGeofenceIndexRepository', () => {
   it('maps getActiveIncidentsForUser rows to domain objects', async () => {
     const rows = [
       {
-        incidentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-        distanceMeters: 42,
-        loiId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+        incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+        distance_meters: 42,
+        loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
       },
     ];
     const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(rows) as any);
@@ -69,7 +77,7 @@ describe('PgReverseGeofenceIndexRepository', () => {
   });
 
   it('maps getIncidentsForLoi rows to domain objects', async () => {
-    const rows = [{ incidentId: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1', distanceMeters: 7 }];
+    const rows = [{ incident_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1', distance_meters: 7 }];
     const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(rows) as any);
     const res = await repo.getIncidentsForLoi(
       new UUID('22222222-2222-4222-8222-222222222222'),
@@ -83,23 +91,25 @@ describe('PgReverseGeofenceIndexRepository', () => {
 
   it('create maps returned row to domain object', async () => {
     const row = {
-      incidentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-      loiId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
-      userId: '11111111-1111-4111-8111-111111111111',
-      distanceMeters: 12,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+      user_id: '11111111-1111-4111-8111-111111111111',
+      distance_meters: 12,
+      incident_creation_timestamp: new Date('2024-01-02T00:00:00.000Z'),
+      created_at: new Date(),
+      updated_at: new Date(),
     };
     const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(row) as any);
     const created = await repo.create({
-      incidentId: new UUID(row.incidentId),
-      loiId: new UUID(row.loiId),
-      userId: new UUID(row.userId),
+      incidentId: new UUID(row.incident_id),
+      loiId: new UUID(row.loi_id),
+      userId: new UUID(row.user_id),
       distanceMeters: 12,
+      incidentCreationTimestamp: row.incident_creation_timestamp,
     } as any);
-    expect(created.incidentId.attributes.value).toBe(row.incidentId);
-    expect(created.loiId.attributes.value).toBe(row.loiId);
-    expect(created.userId.attributes.value).toBe(row.userId);
+    expect(created.incidentId.attributes.value).toBe(row.incident_id);
+    expect(created.loiId.attributes.value).toBe(row.loi_id);
+    expect(created.userId.attributes.value).toBe(row.user_id);
     expect(created.distanceMeters).toBe(12);
   });
 
@@ -125,12 +135,12 @@ describe('PgReverseGeofenceIndexRepository', () => {
   it('getBy* methods map to domain objects', async () => {
     const rows = [
       {
-        incidentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-        loiId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
-        userId: '11111111-1111-4111-8111-111111111111',
-        distanceMeters: 12,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+        loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+        user_id: '11111111-1111-4111-8111-111111111111',
+        distance_meters: 12,
+        created_at: new Date(),
+        updated_at: new Date(),
       },
     ];
     const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(rows) as any);
@@ -144,20 +154,20 @@ describe('PgReverseGeofenceIndexRepository', () => {
 
   it('create sets default incidentCreationTimestamp when omitted', async () => {
     const row = {
-      incidentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa21',
-      loiId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
-      userId: '11111111-1111-4111-8111-111111111112',
-      distanceMeters: 99,
-      incidentCreationTimestamp: new Date('2024-01-01T00:00:00.000Z'),
-      createdAt: new Date('2024-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+      incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa21',
+      loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+      user_id: '11111111-1111-4111-8111-111111111112',
+      distance_meters: 99,
+      incident_creation_timestamp: new Date('2024-01-01T00:00:00.000Z'),
+      created_at: new Date('2024-01-01T00:00:00.000Z'),
+      updated_at: new Date('2024-01-01T00:00:00.000Z'),
     };
     const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(row) as any);
     const created = await repo.create({
-      incidentId: new UUID(row.incidentId),
-      loiId: new UUID(row.loiId),
-      userId: new UUID(row.userId),
-      distanceMeters: row.distanceMeters,
+      incidentId: new UUID(row.incident_id),
+      loiId: new UUID(row.loi_id),
+      userId: new UUID(row.user_id),
+      distanceMeters: row.distance_meters,
     } as any);
     expect(created.distanceMeters).toBe(99);
   });

@@ -7,23 +7,23 @@
 			"command": "host start",
 			"problemMatcher": "$func-node-watch",
 			"isBackground": true,
-			"dependsOn": "npm install (functions)",
+			"dependsOn": "pnpm install (functions)",
 			"options": {
 				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 			}
 		},
 		{
 			"type": "shell",
-			"label": "npm install (functions)",
-			"command": "npm install",
+			"label": "pnpm install (functions)",
+			"command": "pnpm install",
 			"options": {
 				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
 			}
 		},
 		{
 			"type": "shell",
-			"label": "npm prune (functions)",
-			"command": "npm prune --production",
+			"label": "pnpm prune (functions)",
+			"command": "pnpm prune --prod",
 			"problemMatcher": [],
 			"options": {
 				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
@@ -335,6 +335,79 @@
 			"problemMatcher": [
 				"$tsc"
 			],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (ad-hoc)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (ad-hoc) 2",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (ad-hoc) 3",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (confirm green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (confirm green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (final retry)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (confirm green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (confirm green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
 			"group": "build"
 		}
 	]

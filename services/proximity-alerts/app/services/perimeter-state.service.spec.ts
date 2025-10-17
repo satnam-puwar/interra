@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PerimeterStateService } from '../app/services/perimeter-state.service.js';
+import { PerimeterStateService } from './perimeter-state.service';
 import type {
   IUserPerimeterStateRepository,
   Incident,
   UserPerimeterState,
-} from '../domain/interfaces/index.js';
-import type { RedisService } from '../app/services/redis.service.js';
+} from '../../domain/interfaces';
+import type { RedisService } from './redis.service';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Mock dependencies
 const mockRedisService = {
@@ -31,13 +32,13 @@ describe('PerimeterStateService', () => {
 
   describe('checkPerimeterTransition', () => {
     it('should detect entry transition (outside -> inside)', async () => {
-      const userId = 'user-123';
-      const incidentId = 'incident-456';
+      const userId = '00000000-0000-4000-8000-000000000001';
+      const incidentId = new UUID('11111111-1111-4111-8111-111111111111');
       const distanceMeters = 500; // Inside perimeter (radius is 1000m)
 
       const incident: Incident = {
         incidentId,
-        tenantId: 'tenant-123',
+        tenantId: new UUID('22222222-2222-4222-8222-222222222222'),
         name: 'Test Incident',
         location: 'POINT(-74.0060 40.7128)',
         radiusMeters: 1000,
@@ -51,7 +52,7 @@ describe('PerimeterStateService', () => {
 
       // Mock previous state (user was outside)
       const previousState: UserPerimeterState = {
-        userId,
+        userId: new UUID(userId),
         incidentId,
         isInside: false,
         distanceMeters: 1500,
@@ -71,7 +72,7 @@ describe('PerimeterStateService', () => {
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
         userId,
-        incidentId,
+        incidentId: incidentId.attributes.value,
         transitionType: 'entry',
         shouldNotify: true,
         notificationType: 'entry',
@@ -80,13 +81,13 @@ describe('PerimeterStateService', () => {
     });
 
     it('should detect exit transition (inside -> outside)', async () => {
-      const userId = 'user-123';
-      const incidentId = 'incident-456';
+      const userId = '00000000-0000-4000-8000-000000000002';
+      const incidentId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
       const distanceMeters = 1500; // Outside perimeter (radius is 1000m)
 
       const incident: Incident = {
         incidentId,
-        tenantId: 'tenant-123',
+        tenantId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
         name: 'Test Incident',
         location: 'POINT(-74.0060 40.7128)',
         radiusMeters: 1000,
@@ -100,7 +101,7 @@ describe('PerimeterStateService', () => {
 
       // Mock previous state (user was inside)
       const previousState: UserPerimeterState = {
-        userId,
+        userId: new UUID(userId),
         incidentId,
         isInside: true,
         distanceMeters: 500,
@@ -120,7 +121,7 @@ describe('PerimeterStateService', () => {
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
         userId,
-        incidentId,
+        incidentId: incidentId.attributes.value,
         transitionType: 'exit',
         shouldNotify: false,
         notificationType: undefined,
@@ -129,13 +130,13 @@ describe('PerimeterStateService', () => {
     });
 
     it('should detect stay_inside transition and send reminder if interval elapsed', async () => {
-      const userId = 'user-123';
-      const incidentId = 'incident-456';
+      const userId = '00000000-0000-4000-8000-000000000003';
+      const incidentId = new UUID('33333333-3333-4333-8333-333333333333');
       const distanceMeters = 500; // Inside perimeter
 
       const incident: Incident = {
         incidentId,
-        tenantId: 'tenant-123',
+        tenantId: new UUID('44444444-4444-4444-8444-444444444444'),
         name: 'Test Incident',
         location: 'POINT(-74.0060 40.7128)',
         radiusMeters: 1000,
@@ -150,7 +151,7 @@ describe('PerimeterStateService', () => {
       // Mock previous state (user was inside, last notified 35 minutes ago)
       const lastNotifiedAt = new Date(Date.now() - 35 * 60 * 1000); // 35 minutes ago
       const previousState: UserPerimeterState = {
-        userId,
+        userId: new UUID(userId),
         incidentId,
         isInside: true,
         distanceMeters: 600,
@@ -170,7 +171,7 @@ describe('PerimeterStateService', () => {
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
         userId,
-        incidentId,
+        incidentId: incidentId.attributes.value,
         transitionType: 'stay_inside',
         shouldNotify: true,
         notificationType: 'reminder_inside',
@@ -179,13 +180,13 @@ describe('PerimeterStateService', () => {
     });
 
     it('should not send reminder if interval has not elapsed', async () => {
-      const userId = 'user-123';
-      const incidentId = 'incident-456';
+      const userId = '00000000-0000-4000-8000-000000000004';
+      const incidentId = new UUID('55555555-5555-4555-8555-555555555555');
       const distanceMeters = 500; // Inside perimeter
 
       const incident: Incident = {
         incidentId,
-        tenantId: 'tenant-123',
+        tenantId: new UUID('66666666-6666-4666-8666-666666666666'),
         name: 'Test Incident',
         location: 'POINT(-74.0060 40.7128)',
         radiusMeters: 1000,
@@ -200,7 +201,7 @@ describe('PerimeterStateService', () => {
       // Mock previous state (user was inside, last notified 10 minutes ago)
       const lastNotifiedAt = new Date(Date.now() - 10 * 60 * 1000); // 10 minutes ago
       const previousState: UserPerimeterState = {
-        userId,
+        userId: new UUID(userId),
         incidentId,
         isInside: true,
         distanceMeters: 600,
@@ -220,7 +221,7 @@ describe('PerimeterStateService', () => {
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
         userId,
-        incidentId,
+        incidentId: incidentId.attributes.value,
         transitionType: 'stay_inside',
         shouldNotify: false,
         notificationType: undefined,
@@ -229,11 +230,11 @@ describe('PerimeterStateService', () => {
     });
 
     it('should handle multiple incidents independently', async () => {
-      const userId = 'user-123';
+      const userId = '00000000-0000-4000-8000-000000000005';
 
       const incident1: Incident = {
-        incidentId: 'incident-1',
-        tenantId: 'tenant-123',
+        incidentId: new UUID('77777777-7777-4777-8777-777777777777'),
+        tenantId: new UUID('88888888-8888-4888-8888-888888888888'),
         name: 'Test Incident 1',
         location: 'POINT(-74.0060 40.7128)',
         radiusMeters: 1000,
@@ -244,8 +245,8 @@ describe('PerimeterStateService', () => {
       };
 
       const incident2: Incident = {
-        incidentId: 'incident-2',
-        tenantId: 'tenant-123',
+        incidentId: new UUID('99999999-9999-4999-8999-999999999999'),
+        tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab'),
         name: 'Test Incident 2',
         location: 'POINT(-74.0060 40.7128)',
         radiusMeters: 2000,
@@ -279,7 +280,7 @@ describe('PerimeterStateService', () => {
       // Both should be entry transitions
       expect(transitions[0]).toMatchObject({
         userId,
-        incidentId: 'incident-1',
+        incidentId: incident1.incidentId.attributes.value,
         transitionType: 'entry',
         shouldNotify: true,
         notificationType: 'entry',
@@ -288,7 +289,7 @@ describe('PerimeterStateService', () => {
 
       expect(transitions[1]).toMatchObject({
         userId,
-        incidentId: 'incident-2',
+        incidentId: incident2.incidentId.attributes.value,
         transitionType: 'entry',
         shouldNotify: true,
         notificationType: 'entry',
@@ -299,13 +300,13 @@ describe('PerimeterStateService', () => {
 
   describe('shouldSendReminder', () => {
     it('should return true if reminder interval has elapsed', async () => {
-      const userId = 'user-123';
-      const incidentId = 'incident-456';
+      const userId = '00000000-0000-4000-8000-000000000006';
+      const incidentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaad';
 
       const lastNotifiedAt = new Date(Date.now() - 35 * 60 * 1000); // 35 minutes ago
       const state: UserPerimeterState = {
-        userId,
-        incidentId,
+        userId: new UUID(userId),
+        incidentId: new UUID(incidentId),
         isInside: true,
         distanceMeters: 500,
         enteredAt: new Date(),
@@ -323,13 +324,13 @@ describe('PerimeterStateService', () => {
     });
 
     it('should return false if reminder interval has not elapsed', async () => {
-      const userId = 'user-123';
-      const incidentId = 'incident-456';
+      const userId = '00000000-0000-4000-8000-000000000007';
+      const incidentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaae';
 
       const lastNotifiedAt = new Date(Date.now() - 10 * 60 * 1000); // 10 minutes ago
       const state: UserPerimeterState = {
-        userId,
-        incidentId,
+        userId: new UUID(userId),
+        incidentId: new UUID(incidentId),
         isInside: true,
         distanceMeters: 500,
         enteredAt: new Date(),
@@ -347,12 +348,12 @@ describe('PerimeterStateService', () => {
     });
 
     it('should return false if user is not inside', async () => {
-      const userId = 'user-123';
-      const incidentId = 'incident-456';
+      const userId = '00000000-0000-4000-8000-000000000008';
+      const incidentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaf';
 
       const state: UserPerimeterState = {
-        userId,
-        incidentId,
+        userId: new UUID(userId),
+        incidentId: new UUID(incidentId),
         isInside: false,
         distanceMeters: 1500,
         enteredAt: null,

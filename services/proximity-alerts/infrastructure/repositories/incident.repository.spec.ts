@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PgIncidentRepository } from '../infrastructure/repositories/incident.repository.js';
+import { PgIncidentRepository } from './incident.repository';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Minimal chainable Kysely stub for the query shapes we exercise

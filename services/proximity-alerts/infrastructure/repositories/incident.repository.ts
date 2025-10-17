@@ -130,7 +130,10 @@ export class PgIncidentRepository implements IIncidentRepository {
       updatedAt: new Date(),
     };
 
-    if (updates.tenantId !== undefined) updateData.tenantId = updates.tenantId;
+    if (updates.tenantId !== undefined)
+      updateData.tenantId =
+        (updates.tenantId as unknown as UUID)?.attributes?.value ??
+        (updates.tenantId as unknown as string as string);
     if (updates.name !== undefined) updateData.name = updates.name;
     if (updates.description !== undefined) updateData.description = updates.description ?? null;
     if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
@@ -159,9 +162,15 @@ export class PgIncidentRepository implements IIncidentRepository {
     const result = await this._client
       .deleteFrom('proximity.incidents')
       .where('incidentId', '=', incidentId.attributes.value as string)
-      .execute();
+      .executeTakeFirst();
 
-    return result.length > 0;
+    // Kysely returns DeleteResult with numDeletedRows; coerce to number and compare
+    const num = (result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows;
+    if (typeof num === 'bigint' || typeof num === 'number') {
+      return Number(num) > 0;
+    }
+    // Fallback: if dialect/mock doesn't provide numDeletedRows, treat non-null result as success
+    return result !== undefined && result !== null;
   }
 
   private static mapToIncident(

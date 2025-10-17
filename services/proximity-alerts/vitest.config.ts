@@ -4,12 +4,13 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 export default defineConfig({
   test: {
     root: '.',
-    include: ['**/*.spec.ts', '**/__tests__/**/*.ts'],
+    include: ['**/*.spec.ts'],
     // Exclude heavy integration tests from default runs; they have a dedicated script
     exclude: [
       '**/node_modules/**',
       '**/dist/**',
-      '**/__tests__/integration/**',
+      // Exclude any remaining legacy centralized tests
+      '**/__tests__/**',
       // Ensure helper scripts are not picked up by test runner
       '**/scripts/**',
     ],

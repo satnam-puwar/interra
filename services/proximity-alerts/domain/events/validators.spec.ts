@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  validateIncidentEvent,
-  validateLocationEvent,
-  validateLoiUpdateEvent,
-} from '../domain/events/validators.ts';
+import { validateIncidentEvent, validateLocationEvent, validateLoiUpdateEvent } from './validators';
 
 describe('Event Validators', () => {
   describe('validateIncidentEvent', () => {
@@ -104,7 +100,6 @@ describe('Event Validators', () => {
     });
   });
 
-  // The rest of the validations are already thoroughly covered in original spec; keep one smoke test per type
   describe('validateLocationEvent', () => {
     it('should validate correct location event', () => {
       const event = { userId: 'user-123', lat: 40.7128, lon: -74.006, timestamp: Date.now() };
@@ -143,6 +138,20 @@ describe('Event Validators', () => {
           'timestamp must be a number if provided',
           'metadata must be an object if provided',
         ]),
+      );
+    });
+
+    it('rejects null metadata', () => {
+      const bad = {
+        userId: 'u1',
+        lat: 1,
+        lon: 1,
+        metadata: null,
+      } as unknown as Record<string, unknown>;
+      const result = validateLocationEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(
+        expect.arrayContaining(['metadata must be an object if provided']),
       );
     });
   });

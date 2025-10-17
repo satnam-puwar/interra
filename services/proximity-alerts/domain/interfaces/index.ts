@@ -33,6 +33,8 @@ export interface ReverseGeofenceIndex {
   loiId: UUID;
   userId: UUID;
   distanceMeters: number;
+  // When the related incident was created; may be null if unknown
+  incidentCreationTimestamp?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

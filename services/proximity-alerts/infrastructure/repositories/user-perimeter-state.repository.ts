@@ -1,4 +1,5 @@
 import { type Kysely, type Selectable } from 'kysely';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { ProximityDatabase } from '../database/database.js';
 import type {
   IUserPerimeterStateRepository,
@@ -12,11 +13,11 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     this._client = client;
   }
 
-  async getState(userId: string, incidentId: string): Promise<UserPerimeterState | null> {
+  async getState(userId: UUID, incidentId: UUID): Promise<UserPerimeterState | null> {
     const state = await this._client
       .selectFrom('proximity.user_perimeter_state')
-      .where('userId', '=', userId)
-      .where('incidentId', '=', incidentId)
+      .where('userId', '=', userId.attributes.value as string)
+      .where('incidentId', '=', incidentId.attributes.value as string)
       .selectAll()
       .executeTakeFirst();
 
@@ -24,18 +25,13 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
   }
 
   async upsertState(state: Partial<UserPerimeterState>): Promise<UserPerimeterState> {
-    if (
-      state.userId == null ||
-      state.userId === '' ||
-      state.incidentId == null ||
-      state.incidentId === ''
-    ) {
+    if (state.userId == null || state.incidentId == null) {
       throw new Error('userId and incidentId are required for upsertState');
     }
 
     const upsertData = {
-      userId: state.userId,
-      incidentId: state.incidentId,
+      userId: (state.userId as UUID).attributes.value as string,
+      incidentId: (state.incidentId as UUID).attributes.value as string,
       isInside: state.isInside ?? false,
       distanceMeters: state.distanceMeters ?? null,
       enteredAt: state.enteredAt ?? null,
@@ -63,20 +59,20 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     return PgUserPerimeterStateRepository.mapToUserPerimeterState(upserted);
   }
 
-  async deleteState(userId: string, incidentId: string): Promise<boolean> {
+  async deleteState(userId: UUID, incidentId: UUID): Promise<boolean> {
     const result = await this._client
       .deleteFrom('proximity.user_perimeter_state')
-      .where('userId', '=', userId)
-      .where('incidentId', '=', incidentId)
+      .where('userId', '=', userId.attributes.value as string)
+      .where('incidentId', '=', incidentId.attributes.value as string)
       .execute();
 
     return result.length > 0;
   }
 
-  async getActiveStatesForUser(userId: string): Promise<UserPerimeterState[]> {
+  async getActiveStatesForUser(userId: UUID): Promise<UserPerimeterState[]> {
     const states = await this._client
       .selectFrom('proximity.user_perimeter_state')
-      .where('userId', '=', userId)
+      .where('userId', '=', userId.attributes.value as string)
       .where('isInside', '=', true)
       .selectAll()
       .orderBy('updatedAt', 'desc')
@@ -89,8 +85,8 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     data: Selectable<ProximityDatabase['proximity.user_perimeter_state']>,
   ): UserPerimeterState {
     return {
-      userId: data.userId,
-      incidentId: data.incidentId,
+      userId: new UUID(data.userId),
+      incidentId: new UUID(data.incidentId),
       isInside: data.isInside,
       distanceMeters: data.distanceMeters,
       enteredAt: data.enteredAt,

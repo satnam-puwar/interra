@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { LoiUpdateProcessorService } from '../app/services/loi-update-processor.service.js';
+import { LoiUpdateProcessorService } from './loi-update-processor.service.js';
 
 function makeContainer(overrides: Partial<any> = {}) {
   const reverseGeofenceService = {
@@ -28,9 +28,7 @@ describe('LoiUpdateProcessorService', () => {
 
   it('returns early on invalid event', async () => {
     const svc = new LoiUpdateProcessorService(makeContainer());
-    await svc.processLoiUpdate({ bogus: true });
-    // nothing should be called
-    // If invalid, it should just warn and return
+    await svc.processLoiUpdate({ bogus: true } as any);
     expect(true).toBe(true);
   });
 
@@ -44,7 +42,7 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    });
+    } as any);
     expect(container.reverseGeofenceService.findIncidentsForLoi).not.toHaveBeenCalled();
   });
 
@@ -60,7 +58,7 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    });
+    } as any);
 
     expect(container.reverseGeofenceService.findIncidentsForLoi).toHaveBeenCalled();
     expect(container.incidentRepository.getById).not.toHaveBeenCalled();
@@ -83,7 +81,7 @@ describe('LoiUpdateProcessorService', () => {
         lat: 37.1,
         lon: -122.1,
         radiusMeters: 1000,
-      }),
+      } as any),
     ).rejects.toThrow(/Incident not found/);
   });
 
@@ -117,15 +115,13 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    });
+    } as any);
 
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalledTimes(1);
     const [items] = container.notificationQueueService.enqueueTransitions.mock.calls[0];
-    expect(items[0]).toMatchObject({
-      userId: '11111111-1111-4111-8111-111111111111',
-      incidentId: '33333333-3333-4333-8333-333333333333',
-      notificationType: 'ENTER',
-    });
+    expect(items[0].notificationType).toBe('ENTER');
+    expect(items[0].userId.attributes.value).toBe('11111111-1111-4111-8111-111111111111');
+    expect(items[0].incidentId.attributes.value).toBe('33333333-3333-4333-8333-333333333333');
   });
 
   it('does not enqueue when transitions are not notifiable', async () => {
@@ -154,7 +150,7 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    });
+    } as any);
 
     expect(container.notificationQueueService.enqueueTransitions).not.toHaveBeenCalled();
   });

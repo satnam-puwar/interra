@@ -4,6 +4,7 @@ import type { LocationEvent, LoiUpdateEvent } from '../../domain/types/events.js
 import { validateLocationEvent, validateLoiUpdateEvent } from '../../domain/events/validators.js';
 import { encodeGeohash } from '../utils/geohash.js';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError, UnprocessableEntityError } from '@intterra/errors';
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -17,7 +18,17 @@ export interface LocationProcessorConfig {
   enableLoiEventsInLocationStream?: boolean;
 }
 
-export class LocationProcessorService {
+export interface ILocationProcessorService {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  processLocationEvents(
+    events: Array<{ body?: unknown }>,
+    context: { partitionId: string },
+  ): Promise<void>;
+  healthCheck(): Promise<void>;
+}
+
+export class LocationProcessorService implements ILocationProcessorService {
   private readonly consumerClient: EventHubConsumerClient;
   private isProcessing = false;
   private subscription: Subscription | undefined;
@@ -35,7 +46,7 @@ export class LocationProcessorService {
 
   async start(): Promise<void> {
     if (this.isProcessing) {
-      throw new Error('Location processor is already running');
+      throw new UnprocessableEntityError('Location processor is already running');
     }
 
     this.isProcessing = true;
@@ -84,18 +95,18 @@ export class LocationProcessorService {
 
     // Validate and route events
     for (const event of events) {
-      const payload = event.body as unknown;
+      const payload: unknown = event.body;
       try {
         const loc = validateLocationEvent(payload);
-        if (loc.isValid) {
-          validLocationEvents.push(loc.data as LocationEvent);
+        if (loc.isValid && loc.data) {
+          validLocationEvents.push(loc.data);
           continue;
         }
 
         if (this.config.enableLoiEventsInLocationStream === true) {
           const loi = validateLoiUpdateEvent(payload);
-          if (loi.isValid) {
-            validLoiEvents.push(loi.data as LoiUpdateEvent);
+          if (loi.isValid && loi.data) {
+            validLoiEvents.push(loi.data);
             continue;
           }
         }
@@ -202,7 +213,7 @@ export class LocationProcessorService {
               const incident = await incidentRepository.getById(incidentId);
               if (!incident) {
                 const incId = String(incidentId as unknown as string);
-                throw new Error(`Incident not found: ${incId}`);
+                throw new NotFoundError(`Incident not found: ${incId}`);
               }
               return { incident, distanceMeters };
             }),
@@ -277,7 +288,7 @@ export class LocationProcessorService {
         const incident = await incidentRepository.getById(incidentId);
         if (!incident) {
           const incId = String(incidentId as unknown as string);
-          throw new Error(`Incident not found: ${incId}`);
+          throw new NotFoundError(`Incident not found: ${incId}`);
         }
         return { incident, distanceMeters };
       }),
@@ -293,8 +304,13 @@ export class LocationProcessorService {
     const queueItems = transitions
       .filter(t => t.shouldNotify && Boolean(t.notificationType))
       .map(t => ({
-        userId: userIdStr,
-        incidentId: t.incidentId,
+        userId: userUUID ?? new UUID(userIdStr),
+        incidentId: new UUID(
+          String(
+            (t.incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+              (t.incidentId as unknown as string),
+          ),
+        ),
         notificationType: t.notificationType!,
       }));
     if (queueItems.length > 0) {
@@ -317,37 +333,84 @@ export class LocationProcessorService {
 
     // Update reverse geofence index for user's locations of interest
     try {
-      const activeIncidents = await (
-        reverseGeofenceService as unknown as {
-          findActiveIncidentsForUser: (u: unknown) => Promise<Array<{ loiId: unknown }>>;
-        }
-      ).findActiveIncidentsForUser((userUUID ?? (userId as unknown)) as unknown);
-
-      if (activeIncidents.length > 0) {
-        console.log('User has active incidents in their locations of interest', {
+      if (!userUUID) {
+        console.warn('Invalid user UUID; attempting reverse geofence update with raw userId', {
           userId: userIdStr,
-          count: activeIncidents.length,
         });
+        type ActiveIncident = { loiId: UUID } | { loiId: string } | { loiId: unknown };
+        let activeIncidents: Array<ActiveIncident> = [];
+        const maybeFind = (
+          reverseGeofenceService as
+            | {
+                findActiveIncidentsForUser?: (
+                  id: unknown,
+                ) => Promise<Array<ActiveIncident>> | Array<ActiveIncident>;
+              }
+            | undefined
+        )?.findActiveIncidentsForUser;
+        if (typeof maybeFind === 'function') {
+          try {
+            const result = await maybeFind(userId as unknown);
+            activeIncidents = Array.isArray(result) ? result : [];
+          } catch (e) {
+            console.error('Fallback reverse geofence lookup failed', e);
+          }
+        }
 
-        // Update RGI for each LOI that might be affected
-        for (const { loiId } of activeIncidents) {
-          await (
-            rgiIndexService as unknown as {
-              computeIncidentsForLoi: (
-                loiId: unknown,
-                userId: unknown,
-                lat: number,
-                lon: number,
-                radiusMeters: number,
-              ) => Promise<void>;
+        if (activeIncidents.length > 0) {
+          console.log('User has active incidents in their locations of interest', {
+            userId: userIdStr,
+            count: activeIncidents.length,
+          });
+
+          for (const { loiId } of activeIncidents) {
+            const maybeCompute = (
+              rgiIndexService as
+                | {
+                    computeIncidentsForLoi?: (
+                      loiId: unknown,
+                      userId: unknown,
+                      lat: number,
+                      lon: number,
+                      radiusMeters: number,
+                    ) => Promise<void>;
+                  }
+                | undefined
+            )?.computeIncidentsForLoi;
+            if (typeof maybeCompute === 'function') {
+              try {
+                await maybeCompute(
+                  loiId as unknown,
+                  userId as unknown,
+                  lat,
+                  lon,
+                  proximityKm * 1000,
+                );
+              } catch (e) {
+                console.error('Fallback RGI compute failed', e);
+              }
             }
-          ).computeIncidentsForLoi(
-            loiId,
-            (userUUID ?? (userId as unknown)) as unknown,
-            lat,
-            lon,
-            proximityKm * 1000,
-          );
+          }
+        }
+      } else {
+        const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userUUID);
+
+        if (activeIncidents.length > 0) {
+          console.log('User has active incidents in their locations of interest', {
+            userId: userIdStr,
+            count: activeIncidents.length,
+          });
+
+          // Update RGI for each LOI that might be affected
+          for (const { loiId } of activeIncidents) {
+            await rgiIndexService.computeIncidentsForLoi(
+              loiId,
+              userUUID,
+              lat,
+              lon,
+              proximityKm * 1000,
+            );
+          }
         }
       }
     } catch (error) {
@@ -363,7 +426,7 @@ export class LocationProcessorService {
       // Check if the consumer client is still connected
       await this.consumerClient.getEventHubProperties();
     } catch (error) {
-      throw new Error(
+      throw new UnprocessableEntityError(
         `Event Hub consumer health check failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
       );
     }

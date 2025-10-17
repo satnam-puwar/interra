@@ -16,7 +16,7 @@ async function runMigrations(pgUrl: string) {
   const client = new pgMod.Client({ connectionString: pgUrl });
   await client.connect();
   await client.query(`CREATE SCHEMA IF NOT EXISTS ${PROXIMITY_SCHEMA}`);
-  const migrationsDir = path.resolve(__dirname, '../../infrastructure/database/migrations');
+  const migrationsDir = path.resolve(__dirname, '../infrastructure/database/migrations');
   const files = fs
     .readdirSync(migrationsDir)
     .filter(f => f.endsWith('.sql'))
@@ -30,7 +30,6 @@ async function runMigrations(pgUrl: string) {
 
 describe('Integration: Location Processor DI container', () => {
   beforeAll(async () => {
-    // Use PostGIS image so migrations that run CREATE EXTENSION postgis succeed
     pg = await new PostgreSqlContainer('postgis/postgis:15-3.5-alpine')
       .withDatabase('proximity')
       .withUsername('local')
@@ -46,21 +45,17 @@ describe('Integration: Location Processor DI container', () => {
     const pgUrl = pg.getConnectionUri();
     await runMigrations(pgUrl);
 
-    // Required by di.ts
     process.env.PG_CONNECTION_STRING = pgUrl;
     process.env.REDIS_URL = `redis://${redis.getHost()}:${redis.getMappedPort(6379)}`;
     process.env.COSMOS_ENDPOINT = 'https://dummy.documents.azure.com:443/';
     process.env.COSMOS_KEY = 'dummy-key';
     process.env.COSMOS_DB = 'prox';
-    // Disable Cosmos auto-provision to avoid network/auth during tests
     process.env.COSMOS_AUTO_PROVISION = 'false';
     process.env.SKIP_COSMOS_VERIFY = 'true';
-    // Event Hub related (dummy, we will mock SDK below)
     process.env.EH_CONN = 'Endpoint=sb://dummy/;SharedAccessKeyName=d;SharedAccessKey=d';
     process.env.EH_LOCATIONS = 'locations-eh';
     process.env.EH_INCIDENTS = 'incidents-eh';
 
-    // Mock @azure/event-hubs to avoid network / auth
     vi.mock('@azure/event-hubs', () => {
       return {
         EventHubProducerClient: class {
@@ -73,17 +68,13 @@ describe('Integration: Location Processor DI container', () => {
             return { tryAdd: () => true, count: 1 };
           }
 
-          async sendBatch() {
-            /* noop */
-          }
+          async sendBatch() {}
 
           async getEventHubProperties() {
             return { name: this.hub };
           }
 
-          async close() {
-            /* noop */
-          }
+          async close() {}
         },
         EventHubConsumerClient: class {
           constructor(
@@ -100,16 +91,13 @@ describe('Integration: Location Processor DI container', () => {
             return { name: this.hub };
           }
 
-          async close() {
-            /* noop */
-          }
+          async close() {}
         },
       };
     });
   }, 120_000);
 
   afterAll(async () => {
-    // Attempt to close any open services (redis, db) from the DI container if created
     try {
       if ((global as any).__proximityTestContainer != null) {
         const c = (global as any).__proximityTestContainer;
@@ -121,19 +109,15 @@ describe('Integration: Location Processor DI container', () => {
           c.db?.destroy?.().catch(() => undefined),
         ]);
       }
-    } catch {
-      // ignore teardown errors
-    }
+    } catch {}
     await Promise.all([pg?.stop(), redis?.stop()]);
   }, 60_000);
 
   it('processes a synthetic location event end-to-end', async () => {
-    const { createProximityAlertsContainer } = await import('../../app/di.ts');
+    const { createProximityAlertsContainer } = await import('./di.ts');
     const container = await createProximityAlertsContainer();
-    // expose for teardown
     (global as any).__proximityTestContainer = container;
 
-    // Stub cosmos behaviour to avoid network/authorization during test
     const { cosmosService } = container as any;
     cosmosService.shouldEnqueue = async () => true;
     cosmosService.enqueueNotification = async () => undefined;
