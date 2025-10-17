@@ -1,6 +1,7 @@
 import type { LoiUpdateEvent } from '../../domain/types/events.js';
 import { validateLoiUpdateEvent } from '../../domain/events/validators.js';
 import type { ProximityAlertsDIContainer } from '../di.js';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class LoiUpdateProcessorService {
   constructor(private readonly container: ProximityAlertsDIContainer) {}
@@ -23,10 +24,9 @@ export class LoiUpdateProcessorService {
       perimeterStateService,
       notificationQueueService,
     } = this.container;
-
     const rgiIncidents = await reverseGeofenceService.findIncidentsForLoi(
-      loiEvent.loiId,
-      loiEvent.userId,
+      new UUID(String(loiEvent.loiId)),
+      new UUID(String(loiEvent.userId)),
     );
 
     if (rgiIncidents.length === 0) {
@@ -37,7 +37,8 @@ export class LoiUpdateProcessorService {
       rgiIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
         if (!incident) {
-          throw new Error(`Incident not found: ${incidentId}`);
+          const incId = String(incidentId as unknown as string);
+          throw new Error(`Incident not found: ${incId}`);
         }
         return { incident, distanceMeters };
       }),
@@ -52,7 +53,9 @@ export class LoiUpdateProcessorService {
     const queueItems = transitions
       .filter(t => t.shouldNotify && Boolean(t.notificationType))
       .map(t => ({
-        userId: loiEvent.userId,
+        userId:
+          (loiEvent.userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+          String(loiEvent.userId as unknown as string),
         incidentId: t.incidentId,
         notificationType: t.notificationType!,
       }));

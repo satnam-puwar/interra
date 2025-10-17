@@ -151,11 +151,19 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       )
       .execute();
 
-    return rows.map(r => ({
-      loiId: new UUID((r as any).loiId as string),
-      userId: new UUID((r as any).userId as string),
-      radiusMeters: (r as any).radiusMeters as number,
-      distance: (r as any).distance as number,
-    }));
+    return rows.map(r => {
+      const row = r as unknown as {
+        loiId: string;
+        userId: string;
+        radiusMeters: number;
+        distance: number;
+      };
+      return {
+        loiId: new UUID(row.loiId),
+        userId: new UUID(row.userId),
+        radiusMeters: row.radiusMeters,
+        distance: row.distance,
+      };
+    });
   }
 }

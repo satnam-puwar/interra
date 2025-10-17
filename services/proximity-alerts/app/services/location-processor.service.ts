@@ -151,9 +151,9 @@ export class LocationProcessorService {
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
-      const userIdStr =
-        (userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-        String(userId as unknown as string);
+    const userIdStr =
+      (userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+      String(userId as unknown as string);
     let userUUID: UUID | undefined;
     if ((userId as unknown as { attributes?: { value?: string } })?.attributes?.value != null) {
       userUUID = userId as unknown as UUID;
@@ -201,16 +201,17 @@ export class LocationProcessorService {
             recentIncidents.map(async ({ incidentId, distanceMeters }) => {
               const incident = await incidentRepository.getById(incidentId);
               if (!incident) {
-                throw new Error(`Incident not found: ${incidentId}`);
+                const incId = String(incidentId as unknown as string);
+                throw new Error(`Incident not found: ${incId}`);
               }
               return { incident, distanceMeters };
             }),
           );
 
-            const transitions = await perimeterStateService.checkPerimeterTransition(
-              userIdStr,
-              incidentsWithRadius,
-            );
+          const transitions = await perimeterStateService.checkPerimeterTransition(
+            userIdStr,
+            incidentsWithRadius,
+          );
 
           for (const transition of transitions) {
             try {
@@ -229,10 +230,12 @@ export class LocationProcessorService {
                 );
               }
             } catch (err) {
-              console.error(
-                `Error processing catch-up incident ${transition.incidentId} for user ${userIdStr}:`,
-                err,
-              );
+              const incId = String(transition.incidentId);
+              console.error('Error processing catch-up incident for user', {
+                userId: userIdStr,
+                incidentId: incId,
+                error: err,
+              });
             }
           }
         }
@@ -255,45 +258,55 @@ export class LocationProcessorService {
     );
 
     if (nearbyIncidents.length === 0) {
-      console.log(`No incidents found within ${proximityKm}km of user ${userIdStr}`);
+      console.log('No incidents found within proximity for user', {
+        userId: userIdStr,
+        proximityKm,
+      });
       return;
     }
 
-    console.log(
-  `Found ${nearbyIncidents.length} incidents within ${proximityKm}km of user ${userIdStr}`,
-    );
+    console.log('Found incidents within proximity for user', {
+      userId: userIdStr,
+      count: nearbyIncidents.length,
+      proximityKm,
+    });
 
     // Get actual incident details (including radius_meters)
     const incidentsWithRadius = await Promise.all(
       nearbyIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
         if (!incident) {
-          throw new Error(`Incident not found: ${incidentId}`);
+          const incId = String(incidentId as unknown as string);
+          throw new Error(`Incident not found: ${incId}`);
         }
         return { incident, distanceMeters };
       }),
     );
 
     // Check perimeter transitions
-      const transitions = await perimeterStateService.checkPerimeterTransition(
-        userIdStr,
+    const transitions = await perimeterStateService.checkPerimeterTransition(
+      userIdStr,
       incidentsWithRadius,
     );
 
     // Deduplicate and enqueue notifications in a batch
     const queueItems = transitions
       .filter(t => t.shouldNotify && Boolean(t.notificationType))
-      .map(t => ({ userId, incidentId: t.incidentId, notificationType: t.notificationType! }));
+      .map(t => ({
+        userId: userIdStr,
+        incidentId: t.incidentId,
+        notificationType: t.notificationType!,
+      }));
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
     }
 
     // Update Redis with user location in sharded region GeoSet
     const regionId = encodeGeohash(lat, lon, this.config.userLocationsGeohashPrecision);
-  await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userIdStr);
+    await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userIdStr);
 
     // Store user location with TTL
-  const locationKey = `user:location:${userIdStr}`;
+    const locationKey = `user:location:${userIdStr}`;
     await redisService.hSet(locationKey, 'lat', lat.toString());
     await redisService.hSet(locationKey, 'lon', lon.toString());
     const timestampMs = locationEvent.timestamp ?? Date.now();
@@ -303,35 +316,45 @@ export class LocationProcessorService {
     await redisService.client.expire(locationKey, 86400);
 
     // Update reverse geofence index for user's locations of interest
-  try {
-    const activeIncidents = await (
-      reverseGeofenceService as unknown as {
-        findActiveIncidentsForUser: (u: unknown) => Promise<Array<{ loiId: unknown }>>;
-      }
-    ).findActiveIncidentsForUser((userUUID ?? (userId as unknown)) as unknown);
+    try {
+      const activeIncidents = await (
+        reverseGeofenceService as unknown as {
+          findActiveIncidentsForUser: (u: unknown) => Promise<Array<{ loiId: unknown }>>;
+        }
+      ).findActiveIncidentsForUser((userUUID ?? (userId as unknown)) as unknown);
 
       if (activeIncidents.length > 0) {
-        console.log(
-          `User ${userId} has ${activeIncidents.length} active incidents in their locations of interest`,
-        );
+        console.log('User has active incidents in their locations of interest', {
+          userId: userIdStr,
+          count: activeIncidents.length,
+        });
 
         // Update RGI for each LOI that might be affected
         for (const { loiId } of activeIncidents) {
-            await (
-              rgiIndexService as unknown as {
-                computeIncidentsForLoi: (
-                  loiId: unknown,
-                  userId: unknown,
-                  lat: number,
-                  lon: number,
-                  radiusMeters: number,
-                ) => Promise<void>;
-              }
-            ).computeIncidentsForLoi(loiId, (userUUID ?? (userId as unknown)) as unknown, lat, lon, proximityKm * 1000);
+          await (
+            rgiIndexService as unknown as {
+              computeIncidentsForLoi: (
+                loiId: unknown,
+                userId: unknown,
+                lat: number,
+                lon: number,
+                radiusMeters: number,
+              ) => Promise<void>;
+            }
+          ).computeIncidentsForLoi(
+            loiId,
+            (userUUID ?? (userId as unknown)) as unknown,
+            lat,
+            lon,
+            proximityKm * 1000,
+          );
         }
       }
     } catch (error) {
-      console.error(`Error updating reverse geofence index for user ${userIdStr}:`, error);
+      console.error('Error updating reverse geofence index for user', {
+        userId: userIdStr,
+        error,
+      });
     }
   }
 

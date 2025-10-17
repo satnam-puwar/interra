@@ -21,6 +21,11 @@ export default [
   },
   {
     files: ['services/**/*.ts', 'lib/**/*.ts'],
+    ignores: [
+      'services/**/*.spec.ts',
+      'services/**/__tests__/**',
+      'services/**/vitest.config.ts',
+    ],
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
     },
@@ -161,12 +166,18 @@ export default [
     },
   },
   {
-    // Rules that apply only to test specification files
-    files: ['services/**/*.spec.ts', 'lib/**/*.spec.ts'],
+    // Rules that apply only to test specification files and related test configs
+    files: [
+      'services/**/*.spec.ts',
+      'services/**/__tests__/**/*.ts',
+      'services/**/vitest.config.ts',
+      'lib/**/*.spec.ts',
+    ],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: './tsconfig.json',
+        // Let tests be linted even if excluded from tsconfig projects
+        allowDefaultProject: true,
         sourceType: 'module',
       },
     },

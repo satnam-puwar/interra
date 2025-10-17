@@ -16,9 +16,9 @@ export class PgIncidentRepository implements IIncidentRepository {
   ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date }>> {
     const rows = await this._client
       .selectFrom('proximity.incidents as i')
-      .select(_eb => [
-        'i.incidentId',
-        'i.incidentCreationTimestamp',
+      .select(eb => [
+        eb.ref('i.incidentId').as('incidentId'),
+        eb.ref('i.incidentCreationTimestamp').as('incidentCreationTimestamp'),
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distance'),
       ])
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
@@ -27,8 +27,9 @@ export class PgIncidentRepository implements IIncidentRepository {
 
     return rows.map(r => ({
       incidentId: r.incidentId as unknown as string,
-      distance: (r as any).distance as number,
-      incidentCreationTimestamp: (r as any).incidentCreationTimestamp as Date,
+      distance: (r as unknown as { distance: number }).distance,
+      incidentCreationTimestamp: (r as unknown as { incidentCreationTimestamp: Date })
+        .incidentCreationTimestamp,
     }));
   }
 
@@ -39,9 +40,9 @@ export class PgIncidentRepository implements IIncidentRepository {
   ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date }>> {
     const rows = await this._client
       .selectFrom('proximity.incidents as i')
-      .select(_eb => [
-        'i.incidentId',
-        'i.incidentCreationTimestamp',
+      .select(eb => [
+        eb.ref('i.incidentId').as('incidentId'),
+        eb.ref('i.incidentCreationTimestamp').as('incidentCreationTimestamp'),
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distance'),
       ])
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
@@ -51,8 +52,9 @@ export class PgIncidentRepository implements IIncidentRepository {
 
     return rows.map(r => ({
       incidentId: r.incidentId as unknown as string,
-      distance: (r as any).distance as number,
-      incidentCreationTimestamp: (r as any).incidentCreationTimestamp as Date,
+      distance: (r as unknown as { distance: number }).distance,
+      incidentCreationTimestamp: (r as unknown as { incidentCreationTimestamp: Date })
+        .incidentCreationTimestamp,
     }));
   }
 
