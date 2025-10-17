@@ -1,5 +1,6 @@
 import type { Generated } from 'kysely';
 import type { EntityTable } from './base-entity-table';
+import type { Point } from 'geojson';
 
 export interface IncidentsTable extends EntityTable {
   tenantId: string;
@@ -16,7 +17,7 @@ export interface IncidentsTable extends EntityTable {
   incidentCommandTeam: string | null;
   adminUnits: string[] | null;
   locationDescription: string | null;
-  geom: unknown | null; // PostGIS geometry
+  geom: Point | null;
   isPublic: Generated<boolean>;
   hasAttachments: Generated<boolean>;
   parentIncidentId: string | null;

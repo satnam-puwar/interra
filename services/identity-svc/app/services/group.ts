@@ -29,7 +29,7 @@ export class GroupService implements IGroupService {
     await this.authz.enforceOrThrow(principal, 'group:create', {
       kind: 'group',
       name: payload.name,
-      tenant: payload.tenantId.attributes.value,
+      tenant: payload.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${payload.tenantId.attributes.value}/group`,
     });
@@ -65,12 +65,11 @@ export class GroupService implements IGroupService {
     }
 
     const groupId = group.id.attributes.value;
-    const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:delete', {
       kind: 'group',
-      tenant: tenantId,
+      tenant: group.attributes.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId}/group/${groupId}`,
+      uri: `tenant/${group.attributes.tenantId.attributes.value}/group/${groupId}`,
     });
 
     group.deactivate(principal.userId);
@@ -89,12 +88,11 @@ export class GroupService implements IGroupService {
     }
 
     const groupId = group.id.attributes.value;
-    const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:read', {
       kind: 'group',
-      tenant: tenantId,
+      tenant: group.attributes.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId}/group/${groupId}`,
+      uri: `tenant/${group.attributes.tenantId.attributes.value}/group/${groupId}`,
     });
 
     return group;
@@ -108,12 +106,11 @@ export class GroupService implements IGroupService {
     }
 
     const groupId = group.id.attributes.value;
-    const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:update', {
       kind: 'group',
-      tenant: tenantId,
+      tenant: group.attributes.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId}/group/${groupId}`,
+      uri: `tenant/${group.attributes.tenantId.attributes.value}/group/${groupId}`,
       name: payload.name,
       description: payload.description,
     });

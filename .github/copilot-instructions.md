@@ -36,7 +36,7 @@ horizon-platform/
 ├── services/           # Microservices (identity-svc, incident-svc, public-users)
 │   └── {service-name}/
 │       ├── domain/         # Business logic, entities, interfaces
-│       ├── app/            # Application layer, DTOs, use cases
+│       ├── app/            # Application layer, service DTOs, use cases
 │       ├── adapters/       # HTTP controllers, external integrations
 │       ├── infrastructure/ # Database, repositories, migrations
 │       ├── di.ts           # Dependency injection container
@@ -62,7 +62,7 @@ horizon-platform/
 **Application Layer** (`app/`)
 
 - Use cases / application services
-- DTOs (Data Transfer Objects)
+- Service-level DTOs (Data Transfer Objects) for use cases (adapter-specific request/response schemas remain with the adapters)
 - Application-level orchestration
 - Transaction boundaries
 
@@ -71,6 +71,7 @@ horizon-platform/
 - HTTP controllers and routes
 - External API integrations
 - Event handlers
+- Own transport-specific schemas/DTOs for inbound adapters
 - Presentation logic ONLY (no business logic)
 
 **Infrastructure Layer** (`infrastructure/`)
@@ -85,20 +86,20 @@ horizon-platform/
 
 When creating or looking for files, use these patterns:
 
-| File Type               | Location                                                   |
-| ----------------------- | ---------------------------------------------------------- |
-| HTTP Routes/Controllers | `services/{service}/adapters/http/`                        |
-| Business Logic          | `services/{service}/domain/`                               |
-| Use Cases               | `services/{service}/app/`                                  |
-| DTOs                    | `services/{service}/app/dtos/`                             |
-| Repositories            | `services/{service}/infrastructure/database/repositories/` |
-| Migrations              | `services/{service}/infrastructure/database/migrations/`   |
-| Database Setup          | `services/{service}/infrastructure/database/`              |
-| Shared Entities         | `lib/shared-domain/entities/`                              |
-| Value Objects           | `lib/shared-domain/value-objects/`                         |
-| Error Classes           | `lib/errors/`                                              |
-| HTTP Utilities          | `lib/http/`                                                |
-| Authorization           | `lib/authz/`                                               |
+| File Type                            | Location                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| HTTP Routes/Controllers              | `services/{service}/adapters/http/`                                              |
+| Business Logic                       | `services/{service}/domain/`                                                     |
+| Use Cases                            | `services/{service}/app/`                                                        |
+| Application DTOs (service use cases) | `services/{service}/app/dtos/` (keep adapter-specific schemas with the adapters) |
+| Repositories                         | `services/{service}/infrastructure/repositories/`                                |
+| Migrations                           | `services/{service}/infrastructure/database/migrations/`                         |
+| Database Setup                       | `services/{service}/infrastructure/database/`                                    |
+| Shared Entities                      | `lib/shared-domain/entities/`                                                    |
+| Value Objects                        | `lib/shared-domain/value-objects/`                                               |
+| Error Classes                        | `lib/errors/`                                                                    |
+| HTTP Utilities                       | `lib/http/`                                                                      |
+| Authorization                        | `lib/authz/`                                                                     |
 
 ## Development Commands
 
@@ -220,7 +221,7 @@ Look for existing patterns in `db-testcontainer.ts` files within services.
 - **Entities**: `{entity}.entity.ts` (e.g., `user.entity.ts`)
 - **Repository Interfaces**: `{entity}.repo.interface.ts` (e.g., `user.repo.interface.ts`)
 - **Repository Implementations**: `{entity}.repo.pg.ts` (e.g., `user.repo.pg.ts`)
-- **DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`)
+- **Service DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`); adapter-specific schemas stay with their adapters
 - **Test files**: `{filename}.spec.ts` (e.g., `user.route.spec.ts`, `user.service.spec.ts`)
 
 ### Export Style
@@ -284,7 +285,7 @@ const users = await prisma.user.findMany();
 ### Repository Pattern
 
 - Define interfaces in `domain/`
-- Implement in `infrastructure/database/repositories/`
+- Implement in `infrastructure/repositories/`
 - Inject into services via DI
 
 ```typescript
@@ -294,7 +295,7 @@ export interface IUserRepository {
   save(user: User): Promise<void>;
 }
 
-// infrastructure/database/repositories/user.repo.pg.ts
+// infrastructure/repositories/user.repo.pg.ts
 export class UserRepository implements IUserRepository {
   // Kysely implementation
 }
@@ -338,7 +339,8 @@ export const registerRoutes = (fastify: FastifyInstance) => {
 
 ### DTOs
 
-- Location: `app/dtos/`
+- Location: `app/dtos/` for service-layer use cases only
+- Keep inbound adapter request/response schemas alongside their adapters
 - Separate request and response types
 - Use TypeBox schemas
 

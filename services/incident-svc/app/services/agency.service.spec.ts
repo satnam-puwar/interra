@@ -43,7 +43,7 @@ function mockAgencyRepo(): MockedObject<IAgencyRepository> {
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -52,7 +52,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('AgencyService', () => {
   let agencyRepo: MockedObject<IAgencyRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: AgencyService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -65,9 +65,9 @@ describe('AgencyService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     agencyRepo = mockAgencyRepo();
-    service = new AgencyService(authService, agencyRepo);
+    service = new AgencyService(authzService, agencyRepo);
   });
 
   describe('getAgencies', () => {
@@ -137,14 +137,14 @@ describe('AgencyService', () => {
 
       await service.getAgencies(validTenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'agency:read', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'agency:read', {
         kind: 'agency',
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `tenant/${validTenantId.attributes.value}/agency`,
       });
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should handle repository failure', async () => {
@@ -158,11 +158,11 @@ describe('AgencyService', () => {
     });
 
     it('should handle authorization failure', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow('Unauthorized');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(agencyRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
@@ -334,7 +334,7 @@ describe('AgencyService', () => {
 
       await service.getAgencies(validTenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledBefore(agencyRepo.getByTenantId as any);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(agencyRepo.getByTenantId as any);
     });
 
     it('should extract tenantId from principal correctly', async () => {
@@ -398,13 +398,13 @@ describe('AgencyService', () => {
     });
 
     it('should handle authorization service throwing unexpected errors', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
+      authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
       await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow(
         'Auth service error',
       );
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(agencyRepo.getByTenantId).not.toHaveBeenCalled();
     });
   });
