@@ -26,9 +26,9 @@ export class IncidentService implements IIncidentService {
       name: payload.name,
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${payload.tenantId.attributes.value}/incident`,
+      uri: `tenant/${tenantId.attributes.value}/incident`,
     });
-    const incident = Incident.create(payload, userId, userId);
+    const incident = Incident.create({ ...payload, tenantId }, userId, userId);
 
     return this.incidentRepo.save(incident);
   }

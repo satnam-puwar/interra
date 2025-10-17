@@ -36,7 +36,6 @@ interface CreateIncidentRequestDTO {
 
 // Service layer payload - lives in the route layer
 interface CreateIncidentServicePayload {
-  tenantId: UUID;
   name: string;
   description?: string;
   incidentTypeId: UUID;
@@ -60,10 +59,8 @@ interface CreateIncidentServicePayload {
 // Transform HTTP DTO to service payload - lives in the route layer
 function transformCreateIncidentDTOToPayload(
   dto: CreateIncidentRequestDTO,
-  tenantId: UUID,
 ): CreateIncidentServicePayload {
   return {
-    tenantId,
     name: dto.name,
     incidentTypeId: new UUID(dto.incidentTypeId),
     incidentStatus: new UUID(dto.incidentStatus),
@@ -129,7 +126,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
 
-      const payload = transformCreateIncidentDTOToPayload(request.body, resolvedTenantId);
+      const payload = transformCreateIncidentDTOToPayload(request.body);
       const result = await incidentService.createIncident(payload, resolvedTenantId, principal);
 
       return reply.code(201).send(transformIncidentToDTO(result));

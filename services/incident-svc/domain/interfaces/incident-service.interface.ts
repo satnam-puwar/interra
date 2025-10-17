@@ -4,7 +4,6 @@ import type { Incident } from '@domain/entities';
 import type { Point } from 'geojson';
 
 export interface CreateIncidentPayload {
-  tenantId: UUID;
   name: string;
   description?: string;
   incidentTypeId: UUID;
