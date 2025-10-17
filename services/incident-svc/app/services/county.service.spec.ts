@@ -29,7 +29,7 @@ function mockCountyRepo(): MockedObject<ICountyRepository> {
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -38,7 +38,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('CountyService', () => {
   let countyRepo: MockedObject<ICountyRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: CountyService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -52,9 +52,9 @@ describe('CountyService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     countyRepo = mockCountyRepo();
-    service = new CountyService(authService, countyRepo);
+    service = new CountyService(authzService, countyRepo);
   });
 
   describe('getCounties', () => {
@@ -132,14 +132,14 @@ describe('CountyService', () => {
 
       await service.getCounties(principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'county:read', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'county:read', {
         kind: 'county',
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `county`,
       });
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should handle repository failure', async () => {
@@ -151,11 +151,11 @@ describe('CountyService', () => {
     });
 
     it('should handle authorization failure', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(service.getCounties(principal)).rejects.toThrow('Unauthorized');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(countyRepo.getAll).not.toHaveBeenCalled();
     });
 
@@ -291,7 +291,7 @@ describe('CountyService', () => {
 
       await service.getCounties(principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledBefore(countyRepo.getAll as any);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(countyRepo.getAll as any);
     });
 
     it('should use principal tenantId for authorization', async () => {
@@ -299,11 +299,11 @@ describe('CountyService', () => {
 
       await service.getCounties(principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(
         principal,
         'county:read',
         expect.objectContaining({
-          tenant: validTenantId.attributes.value,
+          tenant: validTenantId,
         }),
       );
     });
@@ -375,11 +375,11 @@ describe('CountyService', () => {
     });
 
     it('should handle authorization service throwing unexpected errors', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
+      authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
       await expect(service.getCounties(principal)).rejects.toThrow('Auth service error');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(countyRepo.getAll).not.toHaveBeenCalled();
     });
   });

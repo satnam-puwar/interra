@@ -1630,7 +1630,7 @@ describe('InvitationService', () => {
 
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'invitation:revoke', {
         kind: 'invitation',
-        tenant: tenantId.attributes.value,
+        tenant: tenantId,
         service: expect.any(String),
         uri: `tenant/${tenantId.attributes.value}/users/invitations`,
       });
@@ -1698,7 +1698,7 @@ describe('InvitationService', () => {
       // authz check
       expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'invitation:delete', {
         kind: 'invitation',
-        tenant: tenantId.attributes.value,
+        tenant: tenantId,
         service: expect.any(String),
         uri: `tenant/${tenantId.attributes.value}/users/invitations`,
       });
