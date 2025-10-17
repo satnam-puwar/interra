@@ -1,7 +1,9 @@
 import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
-import type { ProximityAlertsDIContainer } from '../../di.js';
-import type { LocationEvent } from '../../types/events.js';
-import { validateLocationEvent } from '../../domain/events/validators.js';
+import type { ProximityAlertsDIContainer } from '../di.js';
+import type { LocationEvent, LoiUpdateEvent } from '../../domain/types/events.js';
+import { validateLocationEvent, validateLoiUpdateEvent } from '../../domain/events/validators.js';
+import { encodeGeohash } from '../utils/geohash.js';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -9,6 +11,10 @@ export interface LocationProcessorConfig {
   consumerGroup: string;
   maxBatchSize: number;
   maxWaitTimeInSeconds: number;
+  catchupMinDistanceMeters: number;
+  catchupMinIntervalMs: number;
+  userLocationsGeohashPrecision: number;
+  enableLoiEventsInLocationStream?: boolean;
 }
 
 export class LocationProcessorService {
@@ -61,7 +67,7 @@ export class LocationProcessorService {
     console.log('Location processor stopped');
   }
 
-  private async processLocationEvents(
+  async processLocationEvents(
     events: Array<{ body?: unknown }>,
     context: { partitionId: string },
   ): Promise<void> {
@@ -73,30 +79,40 @@ export class LocationProcessorService {
       `Processing ${events.length} location events from partition ${context.partitionId}`,
     );
 
-    const validEvents: LocationEvent[] = [];
+    const validLocationEvents: LocationEvent[] = [];
+    const validLoiEvents: LoiUpdateEvent[] = [];
 
-    // Validate events
+    // Validate and route events
     for (const event of events) {
+      const payload = event.body as unknown;
       try {
-        const validation = validateLocationEvent(event.body as unknown);
-
-        if (validation.isValid) {
-          validEvents.push(validation.data as LocationEvent);
-        } else {
-          console.warn('Invalid location event:', validation.errors);
+        const loc = validateLocationEvent(payload);
+        if (loc.isValid) {
+          validLocationEvents.push(loc.data as LocationEvent);
+          continue;
         }
+
+        if (this.config.enableLoiEventsInLocationStream === true) {
+          const loi = validateLoiUpdateEvent(payload);
+          if (loi.isValid) {
+            validLoiEvents.push(loi.data as LoiUpdateEvent);
+            continue;
+          }
+        }
+
+        console.warn('Invalid event payload for both LocationEvent and (optional) LoiUpdateEvent');
       } catch (error) {
-        console.error('Error validating location event:', error);
+        console.error('Error validating incoming event:', error);
       }
     }
 
-    if (validEvents.length === 0) {
-      console.log('No valid location events to process');
+    if (validLocationEvents.length === 0 && validLoiEvents.length === 0) {
+      console.log('No valid events to process');
       return;
     }
 
-    // Process each valid event
-    for (const locationEvent of validEvents) {
+    // Process each valid location event
+    for (const locationEvent of validLocationEvents) {
       try {
         await this.processLocationEvent(locationEvent);
       } catch (error) {
@@ -105,7 +121,21 @@ export class LocationProcessorService {
       }
     }
 
-    console.log(`Successfully processed ${validEvents.length} location events`);
+    // Process each valid LOI update (optional path)
+    if (this.config.enableLoiEventsInLocationStream === true && validLoiEvents.length > 0) {
+      const { loiUpdateProcessorService } = this.container;
+      for (const loiEvent of validLoiEvents) {
+        try {
+          await loiUpdateProcessorService.processLoiUpdate(loiEvent);
+        } catch (error) {
+          console.error('Error processing LOI update event:', error);
+        }
+      }
+    }
+
+    console.log(
+      `Successfully processed ${validLocationEvents.length} location events and ${validLoiEvents.length} LOI events`,
+    );
   }
 
   private async processLocationEvent(locationEvent: LocationEvent): Promise<void> {
@@ -115,74 +145,216 @@ export class LocationProcessorService {
       incidentPerimeterService,
       reverseGeofenceService,
       rgiIndexService,
+      perimeterStateService,
+      incidentRepository,
+      notificationQueueService,
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
+    const userIdStr =
+      (userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+      String(userId as unknown as string);
+    let userUUID: UUID | undefined;
+    if ((userId as unknown as { attributes?: { value?: string } })?.attributes?.value != null) {
+      userUUID = userId as unknown as UUID;
+    } else {
+      try {
+        userUUID = new UUID(userIdStr);
+      } catch {
+        userUUID = undefined;
+      }
+    }
+
+    // Catch-up guardrail: run a targeted recent-incidents query if significant movement or time elapsed
+    try {
+      const catchupKey = `user:catchup:${userIdStr}`;
+      const last = await redisService.hGetAll(catchupKey);
+      const nowMs = Date.now();
+      const minDistance = this.config.catchupMinDistanceMeters;
+      const minIntervalMs = this.config.catchupMinIntervalMs;
+
+      const hasLast =
+        last != null &&
+        Object.keys(last).length > 0 &&
+        last.lat != null &&
+        last.lon != null &&
+        last.timestamp != null;
+
+      const distanceMoved = hasLast
+        ? computeHaversineDistanceMeters(parseFloat(last.lat), parseFloat(last.lon), lat, lon)
+        : Number.POSITIVE_INFINITY; // force catch-up on first run to backfill recent incidents
+
+      const elapsedMs = hasLast ? nowMs - Number(last.timestamp) : Number.POSITIVE_INFINITY;
+
+      if (distanceMoved >= minDistance || elapsedMs >= minIntervalMs) {
+        const since = hasLast ? new Date(Number(last.timestamp)) : new Date(nowMs - 60 * 60 * 1000);
+
+        const recentIncidents = await incidentPerimeterService.findRecentIncidentsWithinPerimeter(
+          lat,
+          lon,
+          proximityKm * 1000,
+          since,
+        );
+
+        if (recentIncidents.length > 0) {
+          const incidentsWithRadius = await Promise.all(
+            recentIncidents.map(async ({ incidentId, distanceMeters }) => {
+              const incident = await incidentRepository.getById(incidentId);
+              if (!incident) {
+                const incId = String(incidentId as unknown as string);
+                throw new Error(`Incident not found: ${incId}`);
+              }
+              return { incident, distanceMeters };
+            }),
+          );
+
+          const transitions = await perimeterStateService.checkPerimeterTransition(
+            userIdStr,
+            incidentsWithRadius,
+          );
+
+          for (const transition of transitions) {
+            try {
+              if (transition.shouldNotify && transition.notificationType) {
+                const shouldEnqueue = await cosmosService.shouldEnqueue(
+                  userIdStr,
+                  transition.incidentId,
+                );
+                if (!shouldEnqueue) {
+                  continue;
+                }
+                await cosmosService.enqueueNotification(
+                  userIdStr,
+                  transition.incidentId,
+                  transition.notificationType,
+                );
+              }
+            } catch (err) {
+              const incId = String(transition.incidentId);
+              console.error('Error processing catch-up incident for user', {
+                userId: userIdStr,
+                incidentId: incId,
+                error: err,
+              });
+            }
+          }
+        }
+
+        // update catch-up state
+        await redisService.hSet(catchupKey, 'lat', lat.toString());
+        await redisService.hSet(catchupKey, 'lon', lon.toString());
+        await redisService.hSet(catchupKey, 'timestamp', nowMs.toString());
+        await redisService.client.expire(catchupKey, 86400);
+      }
+    } catch (err) {
+      console.error(`Catch-up guardrail execution error for user ${userId}:`, err);
+    }
 
     // Find incidents within proximity (distance computed via PostGIS in repository/service)
-    const incidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
+    const nearbyIncidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
       lat,
       lon,
       proximityKm * 1000, // Convert km to meters
     );
 
-    if (incidents.length === 0) {
-      console.log(`No incidents found within ${proximityKm}km of user ${userId}`);
+    if (nearbyIncidents.length === 0) {
+      console.log('No incidents found within proximity for user', {
+        userId: userIdStr,
+        proximityKm,
+      });
       return;
     }
 
-    console.log(`Found ${incidents.length} incidents within ${proximityKm}km of user ${userId}`);
+    console.log('Found incidents within proximity for user', {
+      userId: userIdStr,
+      count: nearbyIncidents.length,
+      proximityKm,
+    });
 
-    // Process each incident
-    for (const { incidentId, distanceMeters } of incidents) {
-      try {
-        // Check if we should enqueue a notification job
-        const shouldEnqueue = await cosmosService.shouldEnqueue(userId, incidentId);
-
-        if (!shouldEnqueue) {
-          console.log(
-            `Skipping notification for user ${userId} and incident ${incidentId} - already processed`,
-          );
-          continue;
+    // Get actual incident details (including radius_meters)
+    const incidentsWithRadius = await Promise.all(
+      nearbyIncidents.map(async ({ incidentId, distanceMeters }) => {
+        const incident = await incidentRepository.getById(incidentId);
+        if (!incident) {
+          const incId = String(incidentId as unknown as string);
+          throw new Error(`Incident not found: ${incId}`);
         }
+        return { incident, distanceMeters };
+      }),
+    );
 
-        // Update Redis with user location for future proximity calculations
-        await redisService.geoAdd(`user:locations`, lon, lat, userId);
+    // Check perimeter transitions
+    const transitions = await perimeterStateService.checkPerimeterTransition(
+      userIdStr,
+      incidentsWithRadius,
+    );
 
-        // Store user location with TTL
-        const locationKey = `user:location:${userId}`;
-        await redisService.hSet(locationKey, 'lat', lat.toString());
-        await redisService.hSet(locationKey, 'lon', lon.toString());
-        const timestampMs = locationEvent.timestamp ?? Date.now();
-        await redisService.hSet(locationKey, 'timestamp', timestampMs.toString());
-
-        // Set TTL for location data (24 hours)
-        await redisService.client.expire(locationKey, 86400);
-
-        console.log(
-          `Processed location for user ${userId} and incident ${incidentId} (distance ${distanceMeters}m)`,
-        );
-      } catch (error) {
-        console.error(`Error processing incident ${incidentId} for user ${userId}:`, error);
-      }
+    // Deduplicate and enqueue notifications in a batch
+    const queueItems = transitions
+      .filter(t => t.shouldNotify && Boolean(t.notificationType))
+      .map(t => ({
+        userId: userIdStr,
+        incidentId: t.incidentId,
+        notificationType: t.notificationType!,
+      }));
+    if (queueItems.length > 0) {
+      await notificationQueueService.enqueueTransitions(queueItems);
     }
+
+    // Update Redis with user location in sharded region GeoSet
+    const regionId = encodeGeohash(lat, lon, this.config.userLocationsGeohashPrecision);
+    await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userIdStr);
+
+    // Store user location with TTL
+    const locationKey = `user:location:${userIdStr}`;
+    await redisService.hSet(locationKey, 'lat', lat.toString());
+    await redisService.hSet(locationKey, 'lon', lon.toString());
+    const timestampMs = locationEvent.timestamp ?? Date.now();
+    await redisService.hSet(locationKey, 'timestamp', timestampMs.toString());
+
+    // Set TTL for location data (24 hours)
+    await redisService.client.expire(locationKey, 86400);
 
     // Update reverse geofence index for user's locations of interest
     try {
-      const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userId);
+      const activeIncidents = await (
+        reverseGeofenceService as unknown as {
+          findActiveIncidentsForUser: (u: unknown) => Promise<Array<{ loiId: unknown }>>;
+        }
+      ).findActiveIncidentsForUser((userUUID ?? (userId as unknown)) as unknown);
 
       if (activeIncidents.length > 0) {
-        console.log(
-          `User ${userId} has ${activeIncidents.length} active incidents in their locations of interest`,
-        );
+        console.log('User has active incidents in their locations of interest', {
+          userId: userIdStr,
+          count: activeIncidents.length,
+        });
 
         // Update RGI for each LOI that might be affected
         for (const { loiId } of activeIncidents) {
-          await rgiIndexService.computeIncidentsForLoi(loiId, userId, lat, lon, proximityKm * 1000);
+          await (
+            rgiIndexService as unknown as {
+              computeIncidentsForLoi: (
+                loiId: unknown,
+                userId: unknown,
+                lat: number,
+                lon: number,
+                radiusMeters: number,
+              ) => Promise<void>;
+            }
+          ).computeIncidentsForLoi(
+            loiId,
+            (userUUID ?? (userId as unknown)) as unknown,
+            lat,
+            lon,
+            proximityKm * 1000,
+          );
         }
       }
     } catch (error) {
-      console.error(`Error updating reverse geofence index for user ${userId}:`, error);
+      console.error('Error updating reverse geofence index for user', {
+        userId: userIdStr,
+        error,
+      });
     }
   }
 
@@ -196,4 +368,21 @@ export class LocationProcessorService {
       );
     }
   }
+}
+
+function computeHaversineDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const toRad = (deg: number): number => (deg * Math.PI) / 180;
+  const R = 6371000; // meters
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
 }

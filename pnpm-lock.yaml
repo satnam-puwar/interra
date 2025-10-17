@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@azure/event-hubs':
+        specifier: ^5.12.2
+        version: 5.12.2
       '@fastify/swagger':
         specifier: ^9.5.1
         version: 9.5.1
@@ -329,7 +332,7 @@ importers:
         specifier: ^8.15.5
         version: 8.15.5
 
-  services/proximity-alerts/azure-functions/af2-location-processor:
+  services/proximity-alerts/adapters/azure-functions/af2-location-processor:
     dependencies:
       '@azure/event-hubs':
         specifier: ^5.11.4

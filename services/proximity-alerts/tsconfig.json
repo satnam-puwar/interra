@@ -4,13 +4,19 @@
     "composite": true,
     "outDir": "dist",
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node"]
   },
   "include": [
     "**/*.ts"
   ],
   "exclude": [
     "node_modules",
-    "dist"
+    "dist",
+    "__tests__",
+    "**/*.spec.ts",
+    "adapters/**/scripts/**",
+    "adapters/**/dist/**",
+    "vitest.config.ts"
   ]
 }

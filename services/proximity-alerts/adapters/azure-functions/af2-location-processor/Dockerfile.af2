@@ -1,0 +1,53 @@
+FROM mcr.microsoft.com/azure-functions/node:4-node20 AS base
+
+# Enable pnpm via corepack
+RUN corepack enable && corepack prepare pnpm@10.11.0 --activate
+
+WORKDIR /workspace
+
+# Copy workspace manifests first for efficient install
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json ./
+
+# Copy package.jsons that influence dependency graph to leverage pnpm fetch
+COPY services/proximity-alerts/adapters/azure-functions/af2-location-processor/package.json services/proximity-alerts/adapters/azure-functions/af2-location-processor/
+
+# Pre-fetch prod deps to warm pnpm store
+RUN pnpm fetch --prod
+
+# Copy the entire workspace (source code)
+COPY . .
+
+# Install and build using workspace scripts
+RUN pnpm install --frozen-lockfile \
+ && pnpm -w -r build \
+ && pnpm run build:af2-di || true \
+ && pnpm run build:af2-func || true
+
+# Ensure the AF2 function can require the compiled DI bundle at the expected path
+# index.js expects ../dist/di.js relative to function dir (current handler)
+RUN mkdir -p /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist \
+ && if [ -f /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js ]; then \
+            echo "di.js present in dist"; \
+        else \
+            echo "warning: dist/di.js not found at build time"; \
+        fi
+
+# Azure Functions host configuration
+ENV AzureWebJobsScriptRoot=/workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor \
+    FUNCTIONS_WORKER_RUNTIME=node \
+    WEBSITE_NODE_DEFAULT_VERSION=20 \
+    NODE_ENV=production
+
+WORKDIR /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor
+
+EXPOSE 80
+
+# NOTE: Do NOT override the base image entrypoint with 'func start'.
+# The 'func' CLI is a local development tool and is not present in the
+# azure-functions runtime image. The base image already provides the
+# correct entrypoint to launch the Functions host. Removing the custom
+# CMD avoids the runtime error: exec: "func": executable file not found.
+
+
+

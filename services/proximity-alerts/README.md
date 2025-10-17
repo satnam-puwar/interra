@@ -1,50 +1,173 @@
-# Proximity Alerts - AF2 Location Processor
+# Proximity Alerts Service
 
-This service provides the AF2 Azure Function to process user location events and drive proximity notifications using PostGIS, Redis, Cosmos DB, and Event Hubs.
+The Proximity Alerts service provides real-time location-based incident notifications through the AF2 Azure Function. It processes user location events from Azure Event Hubs and detects when users enter, exit, or remain within incident perimeters, triggering appropriate notifications.
 
-AF1 is intentionally skipped per project scope.
+The service uses a multi-layered architecture with PostgreSQL for data persistence, Redis for performance caching, and Cosmos DB for notification queuing, ensuring reliable and scalable proximity detection.
 
-## Structure
+## Quick Start
 
-- `azure-functions/af2-location-processor/`
-  - Azure Functions app (Node.js) with Event Hub trigger
-  - `locationProcessor/` — AF2 handler (`index.js`) and binding (`function.json`)
-  - `host.json`, `package.json`
-  - co-located tests, e.g. `locationProcessor/index.spec.ts`
-- `app/` — infrastructure services (Redis, Cosmos, DB, Event Hub), proximity services
-- `domain/` — validation and domain rules (geospatial/jobs removed; PostGIS used instead)
-- `infrastructure/database/` — Flyway migrations and seed SQL
-- `types/` — shared DTOs and type aliases
-- `Dockerfile.af2` — build AF2 container image with pnpm
-- `Dockerfile.proximity-alerts-migrations` — Flyway container for DB migrations
+- **[AF2 Features](docs/AF2-FEATURES.md)** - Technical and business features overview
+- **[Data Flow](docs/DATA-FLOW.md)** - Architecture and data storage explanation
+- **[Local Testing](docs/LOCAL-TESTING.md)** - Comprehensive local testing guide (all approaches)
+- **[Azure Deployment](docs/DEPLOYMENT-AZURE.md)** - Production deployment guide
 
-## Key Decisions
+## Directory Structure
 
-- Distance calculations use PostGIS functions in queries; Haversine helpers removed.
-- No Fastify API; only AF2 function is deployed.
-- Handler is JavaScript (`index.js`) for simple Azure Functions hosting; TS sources used by AF2 are transpiled into CommonJS and copied under `/_compiled`.
+```
+services/proximity-alerts/
+├── adapters/              # External interface adapters
+│   └── azure-functions/   # Azure Functions AF2 implementation
+│       └── af2-location-processor/
+│           ├── dist/      # Compiled DI bundle (di.js)
+│           ├── scripts/   # Helper scripts (publish events, query Cosmos, local runner)
+│           ├── index.ts   # Event Hub trigger handler (code-first)
+│           ├── host.json  # Functions runtime configuration
+│           └── Dockerfile.af2 # Container image for AF2
+├── app/                   # Application services and DI container
+│   ├── di.ts             # Dependency injection container setup
+│   ├── services/         # Core business logic services
+│   │   ├── location-processor.service.ts
+│   │   ├── perimeter-state.service.ts
+│   │   ├── notification-queue.service.ts
+│   │   └── cosmos.service.ts
+│   └── utils/            # Utility functions (geohash)
+├── domain/                # Domain models and interfaces
+│   ├── events/           # Event validators
+│   ├── interfaces/       # Domain interfaces (perimeter state, RGI, etc.)
+│   └── types/            # Type definitions (events, jobs)
+├── infrastructure/        # Data persistence layer
+│   ├── database/         # PostgreSQL schema and queries
+│   │   ├── migrations/   # Flyway SQL migrations
+│   │   └── seed/         # Sample test data
+│   └── repositories/     # Data access repositories
+├── docs/                  # Detailed documentation
+│   ├── AF2-FEATURES.md
+│   ├── DATA-FLOW.md
+│   ├── LOCAL-TESTING.md  # Comprehensive local testing guide
+│   └── DEPLOYMENT-AZURE.md
+├── __tests__/            # Unit and integration tests
+└── README.md             # Main entry point (overview + links)
+```
 
-## Environment Variables
+## Key Features
 
-Add these to your environment (see `services/proximity-alerts/env.template` for a starting point):
+- **Static Incident Perimeter Check**: Entry/exit detection with configurable reminders
+- **Dynamic Catch-Up Guardrail**: Intelligent query optimization for performance
+- **Geohash-Sharded Storage**: Scalable user location management
+- **Centralized Notification Queue**: Reliable deduplication and delivery
+- **Multi-Layer Architecture**: PostgreSQL + Redis + Cosmos DB for optimal performance
 
-- `EH_CONN` — Azure Event Hubs connection string
-- `EH_LOCATIONS` — Event Hub name for location events (default `locations-eh`)
-- `EH_CONSUMER_GROUP` — Consumer group (default `af2-cg`)
-- `AzureWebJobsStorage` — AzureWebJobs storage (local dev: `UseDevelopmentStorage=true`)
-- Redis, Cosmos, and Postgres variables as required by services (see `di.ts` and service constructors)
+## Essential Environment Variables
+
+### Core Service Variables
+```bash
+# Event Hub Configuration
+EH_CONN="Endpoint=sb://namespace.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=..."
+EH_LOCATIONS="locations-eh"
+EH_CONSUMER_GROUP="af2-cg"
+
+# Storage Configuration
+PG_CONNECTION_STRING="postgresql://user:pass@host:port/db"
+REDIS_URL="redis://host:port"
+COSMOS_ENDPOINT="https://account.documents.azure.com:443/"
+COSMOS_KEY="your-cosmos-key"
+COSMOS_DB="proximity-db"
+```
+
+### Perimeter Check Configuration
+```bash
+PERIMETER_REMINDER_INTERVAL_MS="1800000"  # 30 minutes
+CATCHUP_MIN_DISTANCE_METERS="200"
+CATCHUP_MIN_INTERVAL_MS="300000"  # 5 minutes
+USER_LOCATIONS_GEOHASH_PRECISION="5"
+```
+
+For complete configuration details, see the [AF2 Features](docs/AF2-FEATURES.md) documentation.
+
+## Testing Options
+
+### Local Development
+- **[Local Testing Guide](docs/LOCAL-TESTING.md)** - Comprehensive guide covering all testing approaches:
+  - **Direct Testing**: Fast iteration without Event Hub infrastructure
+  - **Docker Testing**: Containerized environment with AF2 container
+  - **Event Hub Testing**: Complete end-to-end flow with real Azure Event Hub
+
+### Production
+- **[Azure Deployment](docs/DEPLOYMENT-AZURE.md)** - Complete deployment guide
+
+## Quick Commands
+
+### Start Local Testing
+```bash
+# Automated harness (fastest)
+./scripts/test-proximity-af2.sh --keep-containers
+
+# Manual setup
+docker compose --profile migrations up -d dev-pg-1 dev-pg-1-create-databases
+docker compose --profile proximity-alerts up -d dev-redis-1
+docker compose --profile migrations up --build proximity-alerts-migrate
+```
+
+### Build and Deploy
+```bash
+# Build DI bundle
+pnpm build:af2-di
+
+# Build Docker image
+docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t proximity-alerts-af2 .
+
+# Deploy to Azure (see DEPLOYMENT-AZURE.md for details)
+az functionapp config container set -g "$RG" -n "$FUNC_NAME" --docker-custom-image-name "$IMAGE"
+```
+
+## Architecture Overview
+
+The service follows a clean architecture pattern with clear separation of concerns:
+
+- **Adapters**: External interface implementations (Azure Functions, Event Hub)
+- **App**: Application services and dependency injection
+- **Domain**: Business logic, interfaces, and type definitions
+- **Infrastructure**: Data persistence and external service integrations
+
+## Data Storage Strategy
+
+- **PostgreSQL**: Source of truth for user perimeter states and incident data
+- **Redis**: High-performance cache for frequent state lookups
+- **Cosmos DB**: Global notification queue and delivery history
+
+For detailed explanations of why each storage layer is used, see the [Data Flow](docs/DATA-FLOW.md) documentation.
+
+## Contributing
+
+When working with this service:
+
+1. **Read the Documentation**: Start with the [AF2 Features](docs/AF2-FEATURES.md) to understand capabilities
+2. **Understand the Data Flow**: Review [Data Flow](docs/DATA-FLOW.md) for architecture details
+3. **Test Locally**: Use the [Local Testing Guide](docs/LOCAL-TESTING.md) for development and validation
+4. **Follow Patterns**: Maintain the clean architecture separation of concerns
+
+## Support
+
+For questions or issues:
+- Check the troubleshooting sections in the [Local Testing Guide](docs/LOCAL-TESTING.md)
+- Review the [Azure Deployment](docs/DEPLOYMENT-AZURE.md) guide for production issues
 
 ## Build Overview
 
-The AF2 image is built from the monorepo using pnpm:
+There is one active Dockerfile for AF2 plus the migrations Dockerfile:
 
-1. Install workspace dependencies via pnpm at repo root
-2. Transpile only required TS modules from `services/proximity-alerts` into CommonJS using `tsconfig.af2.json` → `af2-dist`
-3. Copy the Azure Function app (`azure-functions/af2-location-processor/`) to `/home/site/wwwroot`
-4. Copy the compiled CommonJS outputs to `/home/site/wwwroot/_compiled`
-5. Start the Azure Functions host
+- AF2 (compose service `proximity-alerts-af2`): `services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2`
+- Migrations: `services/proximity-alerts/Dockerfile.proximity-alerts-migrations`
 
-See `services/proximity-alerts/Dockerfile.af2` for the full steps.
+The previously noted generic/legacy service runtime Dockerfile (`services/proximity-alerts/Dockerfile.proximity-alerts`) has been removed as unused.
+
+Active build steps:
+1. Install monorepo dependencies via pnpm.
+2. Run workspace builds and `build:af2-di` (produces `services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js`).
+3. Set `AzureWebJobsScriptRoot` to the function directory.
+4. Start Azure Functions host.
+
+The AF2 handler loads the DI bundle from `../dist/di.js` relative to the function directory. This README reflects that current strategy.
 
 ## Migrations (Flyway)
 
@@ -55,12 +178,13 @@ See `services/proximity-alerts/Dockerfile.af2` for the full steps.
 ### Local Migrations
 
 ```bash
-# Start database and create databases
+# Start database and create databases (PostgreSQL + initializer helper)
 docker compose --profile migrations up --build dev-pg-1 dev-pg-1-create-databases
 
-# Run proximity-alerts migrations
+# Run proximity-alerts migrations (Flyway)
 docker compose --profile migrations up --build proximity-alerts-migrate
 ```
+Note: Actual running container name for Postgres is `horizon-platform-dev-pg-1`.
 
 ## Local Development - AF2
 
@@ -69,40 +193,7 @@ docker compose --profile migrations up --build proximity-alerts-migrate
 docker compose --profile proximity-alerts up --build proximity-alerts-af2
 ```
 
-### Run locally with Azure Functions Core Tools
-
-Prerequisites (macOS):
-
-- Node.js 18 or 20 (Functions v4 does not support Node 24)
-- Azure Functions Core Tools v4
-
-Steps:
-
-```bash
-# 1) Ensure Node 18 or 20 is active
-nvm install 20
-nvm use 20
-node -v  # should be v20.x
-
-# 2) Install Core Tools (Homebrew)
-brew tap azure/functions
-brew install azure-functions-core-tools@4
-
-# 3) Create local settings
-cd services/proximity-alerts/azure-functions/af2-location-processor
-[ ! -f local.settings.json ] && cp local.settings.sample.json local.settings.json
-
-# Optionally disable the Event Hub trigger locally until EH settings are valid
-# Add to local.settings.json -> Values: "AzureWebJobs.locationProcessor.Disabled": "true"
-
-# 4) Start the host (use --port if 7071 is busy)
-func start --port 7072
-```
-
-Notes:
-- To enable the Event Hub trigger, set valid `EH_CONN`, `EH_LOCATIONS`, and `EH_CONSUMER_GROUP` in `local.settings.json` and remove the disable flag.
-- If the listener fails with DNS errors, verify your Event Hubs namespace is reachable from your network/VPN.
-- If you see an incompatibility message for Node 24, switch to Node 18/20.
+For comprehensive local testing instructions, see the **[Local Testing Guide](docs/LOCAL-TESTING.md)** which covers all testing approaches including direct testing, Docker container testing, and Event Hub integration testing.
 
 ## CI/CD Deployment (Example)
 
@@ -117,7 +208,7 @@ Notes:
 export IMAGE=ghcr.io/your-org/proximity-alerts-af2:$(git rev-parse --short HEAD)
 
 # build AF2 image
-docker build -f services/proximity-alerts/Dockerfile.af2 -t $IMAGE .
+docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t $IMAGE .
 
 docker push $IMAGE
 ```
@@ -130,24 +221,402 @@ docker push $IMAGE
 
 ## Handler Details
 
-- `azure-functions/af2-location-processor/locationProcessor/function.json` binds to Event Hub (`EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`)
-- `index.js` uses pino for structured logging and can import compiled modules from `/_compiled`
-  - Example: `require('../../_compiled/domain/events/validators.js')`
+- Code-first: `index.js` registers the Event Hub trigger (env: `EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`). No `function.json` is used.
+- `index.js` uses pino for structured logging, imports the DI bundle from `./dist/di.js`, and registers the Event Hub trigger. If you change the bundling location, update the require path accordingly.
 
 ## Reusing Modules
 
 - pnpm workspaces are used to install monorepo dependencies once
 - Only required TS in `services/proximity-alerts` is transpiled and made available to the function
-- You can import any compiled module via `require('../../_compiled/...')` from the function handler
+- Compiled modules needed by the function are bundled into `/dist`. The handler expects `../dist/di.js`.
 
 ## Testing
 
 - Tests are co-located in the respective domains (existing domain tests remain)
-- For `af2-location-processor`, consider adding unit tests near `locationProcessor/index.js`
+- For `af2-location-processor`, unit tests live near `index.js` (see `handler.spec.ts`)
+- **Perimeter state service includes comprehensive unit tests** covering:
+  - Entry detection (outside → inside)
+  - Exit detection (inside → outside)
+  - Reminder logic (stay inside, time elapsed)
+  - Multiple incidents independently
+  - Edge cases and error handling
 
-## Troubleshooting
+### Integration Test (Testcontainers)
 
-- If the function cannot resolve compiled modules, ensure the `af2-dist` folder was generated and copied to `/_compiled` at build time
+A focused integration test spins up ephemeral PostGIS + Redis containers (via Testcontainers), runs migrations, stubs Cosmos + Event Hubs, and exercises `locationProcessorService.processLocationEvents` end‑to‑end.
+
+Run it (from repo root or with pnpm filter):
+
+```bash
+pnpm --filter @intterra/proximity-alerts-service test:integration
+```
+
+What it validates:
+1. Migrations succeed on a real PostGIS instance
+2. Incident seeding + perimeter query returns nearby incident
+3. Location processor flow reaches perimeter detection without external Cosmos/Event Hub infra
+4. Graceful teardown (no unhandled errors)
+
+Environment gates used in test:
+- `SKIP_COSMOS_VERIFY=true` to bypass infrastructure checks
+- Cosmos methods (`shouldEnqueue`, `enqueueNotification`) are stubbed to avoid auth/network
+
+Add more scenarios by copying `__tests__/integration/location-processor.integration.spec.ts` and seeding additional incidents / events.
+
+## How It Works
+
+### Location Event Processing Flow
+
+1. **Location Event Received**: Azure Function AF2 receives location events from Event Hub
+2. **Incident Discovery**: Service finds active incidents within proximity of user location
+3. **Perimeter Check**: For each incident, determines if user is inside/outside based on incident's `radius_meters`
+4. **State Transition Detection**: Compares current state with previous state to detect:
+   - `outside → inside` (entry)
+   - `inside → outside` (exit) 
+   - `inside → inside` (stay)
+   - `outside → outside` (stay)
+5. **Notification Decision**: Determines if notification should be sent:
+   - Always notify on entry
+   - Send reminder if user stays inside and reminder interval has elapsed
+   - No notification on exit (per requirements)
+6. **State Update**: Updates user perimeter state in both PostgreSQL and Redis
+7. **Notification Enqueue**: Queues notification job in Cosmos DB if needed
+
+8. **Centralized Dedup + Queueing**: Transitions with `shouldNotify` are batched and passed through a final dedup check against `notification_history` and in-flight `notification_jobs` before enqueueing.
+
+### Optional: Mixed Event Routing
+
+- When `ENABLE_LOI_EVENTS_IN_LOCATION_STREAM=true`, the Event Hub-triggered processor validates each message as `LocationEvent` first; if that fails, it tries `LoiUpdateEvent`. Valid LOI updates are routed to `LoiUpdateProcessorService.processLoiUpdate` without needing a separate Function.
+
+### Catch-Up Guardrail
+
+- Maintains `user:catchup:{userId}` in Redis with `lat`, `lon`, and `timestamp`.
+- On each location event, if either significant movement or elapsed time exceeds configured thresholds, runs a targeted PostGIS `ST_DWithin` query for recent incidents since last catch-up and processes transitions/notifications.
+
+### Redis Sharded User Locations (Geohash)
+
+- User locations are written to sharded GeoSets by geohash prefix: `user_locations:{geohashPrefix}`.
+- Precision is controlled by `USER_LOCATIONS_GEOHASH_PRECISION` (default 5). The legacy global `user:locations` GeoSet is no longer written.
+
+### RGI Lookup on LOI Update
+
+- On LOI enable/upsert, use `reverse_geofence_index` to fetch precomputed incident candidates for `(loiId, userId)`, hydrate incidents, evaluate transitions, and enqueue notifications if eligible.
+- Entry point: `LoiUpdateProcessorService.processLoiUpdate(event)`.
+
+### Centralized Dedup + Queueing
+
+- Entry point used by processors: `NotificationQueueService.enqueueTransitions([...])`
+- Performs final deduplication via `CosmosService.shouldEnqueue` and writes to `notification_jobs`
+
+### State Management
+
+- **PostgreSQL**: Source of truth for user perimeter states
+- **Redis**: Fast cache for state lookups with 7-day TTL
+- **Fallback**: If Redis cache miss, falls back to PostgreSQL and updates cache
+
+### Performance Considerations
+
+- Uses PostGIS spatial functions for efficient distance calculations
+- Redis caching minimizes database queries
+- Batch processing of multiple incidents per user
+- Configurable reminder intervals to prevent notification spam
+
+### Troubleshooting
+
+### General Issues
+- If the function cannot resolve compiled modules, ensure `pnpm build:af2-di` produced `services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js` and the handler path `../dist/di.js` is correct.
 - Verify environment variables (Event Hub connection/name/consumer group) are set in the container/app settings
 - If the Functions host logs mention `Functions.locationProcessor` and the listener fails with DNS errors, the Event Hubs namespace in `EH_CONN` is not reachable or invalid.
 - If you see `Incompatible Node.js version (v24.x)`, select Node 18/20 before running Functions v4.
+
+### Perimeter Check Issues
+- **No perimeter notifications**: Check that incidents have valid `radius_meters` values and are marked as active
+- **Missing state updates**: Verify PostgreSQL connection and Redis connectivity
+- **Duplicate notifications**: Check `PERIMETER_REMINDER_INTERVAL_MS` setting and Cosmos DB notification history
+- **Performance issues**: Monitor Redis cache hit rates and PostgreSQL query performance
+- **State inconsistencies**: Check Redis TTL settings and ensure proper fallback to PostgreSQL
+
+### Debugging Perimeter State
+- Check Redis keys: `user:perimeter:{userId}:{incidentId}`
+- Query PostgreSQL: `SELECT * FROM proximity.user_perimeter_state WHERE user_id = '...'`
+- Review AF2 logs for perimeter transition messages
+- Verify incident data: `SELECT incident_id, radius_meters FROM proximity.incidents WHERE status = 'active'`
+
+## Deploying the AF2 Docker Image as an Azure Function (Custom Container)
+
+The AF2 Location Processor runs as a custom Linux container on the Azure Functions platform. Below are end‑to‑end steps using Azure Container Registry (ACR) and the Azure CLI.
+
+### 1. Prerequisites
+
+- Azure CLI logged in: `az login`
+- Sufficient permissions to create ACR, Resource Group, and Function App
+- Subscription selected: `az account set --subscription <SUBSCRIPTION_ID>`
+- Docker installed locally (for build & push)
+- (Optional) Application Insights workspace or let Azure create one automatically
+
+### 2. Environment Variables (Local Shell)
+
+Decide on a few names:
+```bash
+RG=horizon-prox-dev
+LOC=eastus
+ACR_NAME=horizonproxacr$RANDOM   # must be globally unique
+IMAGE_REPO=proximity-alerts-af2
+IMAGE_TAG=$(git rev-parse --short HEAD)
+FULL_IMAGE="${ACR_NAME}.azurecr.io/${IMAGE_REPO}:${IMAGE_TAG}"
+STORAGE_NAME=proxfuncstore$RANDOM   # globally unique
+PLAN_NAME=prox-func-plan
+FUNC_NAME=prox-af2-location-processor
+```
+
+### 3. Create Resource Group & ACR
+```bash
+az group create -n "$RG" -l "$LOC"
+az acr create -n "$ACR_NAME" -g "$RG" --sku Basic --admin-enabled true
+az acr login -n "$ACR_NAME"
+```
+
+### 4. Build & Push the Image
+From repo root:
+```bash
+docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t "$FULL_IMAGE" .
+docker push "$FULL_IMAGE"
+```
+
+### 5. Create Storage Account (Required for Function State)
+```bash
+az storage account create -n "$STORAGE_NAME" -g "$RG" -l "$LOC" --sku Standard_LRS --kind StorageV2
+```
+
+### 6. Create a Linux Consumption (or Premium) Plan (Optional If Using Elastic Premium)
+For Consumption (Y1) plan is implicit; for Elastic Premium:
+```bash
+# Example for Elastic Premium (adjust if using Consumption)
+az functionapp plan create -g "$RG" -n "$PLAN_NAME" --location "$LOC" --number-of-workers 1 --sku EP1 --is-linux
+```
+
+### 7. Create the Function App (Custom Container)
+```bash
+az functionapp create \
+  -g "$RG" \
+  -p "$PLAN_NAME" \
+  -n "$FUNC_NAME" \
+  -i "$FULL_IMAGE" \
+  --storage-account "$STORAGE_NAME" \
+  --functions-version 4 \
+  --os-type Linux
+```
+
+If using Consumption instead of EP:
+```bash
+az functionapp create -g "$RG" -n "$FUNC_NAME" --storage-account "$STORAGE_NAME" --consumption-plan-location "$LOC" --runtime node --functions-version 4 --deployment-container-image-name "$FULL_IMAGE"
+```
+
+### 8. Configure App Settings
+
+Populate the required environment variables (adjust values as needed):
+```bash
+az functionapp config appsettings set -g "$RG" -n "$FUNC_NAME" --settings \
+  FUNCTIONS_WORKER_RUNTIME=node \
+  NODE_ENV=production \
+  EH_CONN="<EventHubConnectionString>" \
+  EH_LOCATIONS="locations-eh" \
+  EH_CONSUMER_GROUP="af2-cg" \
+  PG_CONNECTION_STRING="<postgres-conn>" \
+  REDIS_URL="<redis-url>" \
+  COSMOS_ENDPOINT="<cosmos-endpoint>" \
+  COSMOS_KEY="<cosmos-key>" \
+  COSMOS_DB=prox \
+  PERIMETER_REMINDER_INTERVAL_MS=1800000 \
+  CATCHUP_MIN_DISTANCE_METERS=200 \
+  CATCHUP_MIN_INTERVAL_MS=300000 \
+  USER_LOCATIONS_GEOHASH_PRECISION=5
+```
+
+Disable the function (deployment hardening) until validation, if desired:
+```bash
+az functionapp config appsettings set -g "$RG" -n "$FUNC_NAME" --settings AzureWebJobs.locationProcessor.Disabled=true
+```
+
+### 9. Grant ACR Pull Permissions (If Not Using Admin User)
+For managed identity approach:
+```bash
+PRINCIPAL_ID=$(az functionapp identity assign -g "$RG" -n "$FUNC_NAME" --query principalId -o tsv)
+ACR_ID=$(az acr show -n "$ACR_NAME" -g "$RG" --query id -o tsv)
+az role assignment create --assignee "$PRINCIPAL_ID" --scope "$ACR_ID" --role "AcrPull"
+```
+
+If you used `--admin-enabled true` on ACR, Azure Functions will use the image reference with embedded credentials; using managed identity + `AcrPull` is preferred for production.
+
+### 10. Update to a New Image Version
+After pushing a new tag, point the Function App to it:
+```bash
+NEW_TAG=$(git rev-parse --short HEAD)
+NEW_IMAGE="${ACR_NAME}.azurecr.io/${IMAGE_REPO}:${NEW_TAG}"
+docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t "$NEW_IMAGE" .
+docker push "$NEW_IMAGE"
+az functionapp config container set -g "$RG" -n "$FUNC_NAME" --docker-custom-image-name "$NEW_IMAGE"
+```
+
+### 11. Enable the Event Hub Trigger
+```bash
+az functionapp config appsettings delete -g "$RG" -n "$FUNC_NAME" --setting-names AzureWebJobs.locationProcessor.Disabled
+```
+
+### 12. (Optional) Deployment Slots
+Create a staging slot for safe rollouts:
+```bash
+az functionapp deployment slot create -g "$RG" -n "$FUNC_NAME" --slot staging
+az functionapp config container set -g "$RG" -n "$FUNC_NAME" --slot staging --docker-custom-image-name "$NEW_IMAGE"
+az functionapp config appsettings set -g "$RG" -n "$FUNC_NAME" --slot staging --settings SLOT_SETTING=staging
+```
+Swap when validated:
+```bash
+az functionapp deployment slot swap -g "$RG" -n "$FUNC_NAME" --slot staging --target-slot production
+```
+
+### 13. Monitoring & Observability
+Attach Application Insights (if not automatically provisioned):
+```bash
+az monitor app-insights component create -g "$RG" -l "$LOC" -a prox-af2-ai
+INSTRUMENTATION_KEY=$(az monitor app-insights component show -g "$RG" -a prox-af2-ai --query instrumentationKey -o tsv)
+az functionapp config appsettings set -g "$RG" -n "$FUNC_NAME" --settings APPINSIGHTS_INSTRUMENTATIONKEY=$INSTRUMENTATION_KEY
+```
+Check logs:
+```bash
+az functionapp log tail -g "$RG" -n "$FUNC_NAME"
+```
+
+### 14. Recommended Production Hardening
+
+- Use Key Vault + `AzureWebJobsSecretStorageType=keyvault` (or store secrets in Key Vault and reference via `@Microsoft.KeyVault(SecretUri=...)`)
+- Enable `WEBSITE_RUN_FROM_PACKAGE=0` (default for custom containers) and keep image lean
+- Set conservative connection pool sizing for Postgres based on plan SKU
+- Add Health probe function (HTTP trigger) if you need external readiness checks
+- Configure autoscale rules (Elastic Premium) based on CPU / Event Hub lag metrics
+- Use deployment slots for zero-downtime updates
+- Turn on `FUNCTIONS_EXTENSION_VERSION=~4` to pin to major runtime line
+
+### 15. Tear Down (Cleanup)
+```bash
+az group delete -n "$RG" --yes --no-wait
+```
+
+### Quick Summary
+1. Build & push image to ACR
+2. Create storage, plan (if needed), and Function App referencing image
+3. Set app settings / secrets
+4. (Optional) Disable trigger until verified
+5. Enable trigger & monitor logs
+6. Iterate by building new tag and updating container config
+
+This section centralizes deployment guidance; adapt naming conventions or regions per environment (dev/stage/prod).
+
+## Post-Deployment: Triggering the Event Hub to Test AF2
+
+After the Function App is deployed and the container is running, use these steps to validate end‑to‑end processing via the live Event Hub trigger.
+
+### 1. Confirm Function is Running
+```bash
+az functionapp show -g "$RG" -n "$FUNC_NAME" --query state
+az functionapp deployment list-publishing-profiles -g "$RG" -n "$FUNC_NAME" -o table | head -n 5
+```
+
+### 2. Tail Logs (In One Terminal)
+```bash
+az functionapp log tail -g "$RG" -n "$FUNC_NAME"
+```
+Look for log lines similar to:
+```
+Executing 'Functions.locationProcessor' (Reason='EventHub trigger fired' ...)
+Received location events: count=1
+Found X incidents within ...
+Successfully processed location events: count=1
+```
+
+### 3. Obtain Event Hub Credentials (If Needed)
+If you don’t already have the Event Hub connection string or SAS key:
+```bash
+EH_NS=<eventhub-namespace>
+EH_RG=<eventhub-resource-group>
+az eventhubs namespace authorization-rule keys list \
+  --resource-group "$EH_RG" \
+  --namespace-name "$EH_NS" \
+  --name RootManageSharedAccessKey --query primaryConnectionString -o tsv
+```
+Confirm the hub exists:
+```bash
+az eventhubs eventhub show -g "$EH_RG" -n locations-eh --namespace-name "$EH_NS" --query name
+```
+
+### 4. Send a Single Test Location Event (CLI)
+```bash
+az eventhubs event send \
+  --resource-group "$EH_RG" \
+  --namespace-name "$EH_NS" \
+  --eventhub-name locations-eh \
+  --body '{"userId":"00000000-0000-4000-8000-000000000001","lat":40.7589,"lon":-73.9851,"proximityKm":2,"timestamp":'$(date +%s000)'}'
+```
+
+### 5. Sample LOI Update Event (If Mixed Routing Enabled)
+Requires `ENABLE_LOI_EVENTS_IN_LOCATION_STREAM=true` in app settings.
+```bash
+az eventhubs event send \
+  --resource-group "$EH_RG" \
+  --namespace-name "$EH_NS" \
+  --eventhub-name locations-eh \
+  --body '{"eventType":"upsert","loiId":"<loi-uuid>","userId":"00000000-0000-4000-8000-000000000001","lat":40.7589,"lon":-73.9851,"radiusMeters":1000,"enabled":true,"timestamp":'$(date +%s000)'}'
+```
+
+### 6. Batch Send (Distance Variation)
+Send a sequence of points to simulate movement:
+```bash
+for d in 0 0.0005 0.001 0.002; do \
+  LAT=$(python - <<EOF\nbase=40.7589\nprint(base+$d)\nEOF); \
+  az eventhubs event send --resource-group "$EH_RG" --namespace-name "$EH_NS" --eventhub-name locations-eh \
+    --body "{\"userId\":\"00000000-0000-4000-8000-000000000001\",\"lat\":$LAT,\"lon\":-73.9851,\"proximityKm\":2,\"timestamp\":$(date +%s000)}"; \
+  sleep 1; \
+done
+```
+
+### 7. Validate Downstream State
+PostgreSQL (state transitions):
+```bash
+psql "$PG_CONNECTION_STRING" -c "SELECT user_id, incident_id, is_inside, entered_at, last_notified_at, notification_count FROM proximity.user_perimeter_state ORDER BY updated_at DESC LIMIT 10;"
+```
+Redis (cache):
+```bash
+redis-cli -u "$REDIS_URL" KEYS user:perimeter:* | head -n 5
+```
+Cosmos (notification_jobs) – use Data Explorer or SDK to query by userId/incidentId.
+
+### 8. Observability (App Insights Query)
+If Application Insights is attached, run a Kusto query for recent executions:
+```text
+traces
+| where timestamp > ago(15m)
+| where message has "locationProcessor" and message has "Successfully processed location events"
+| project timestamp, message, customDimensions
+| order by timestamp desc
+```
+
+### 9. Common Post-Deployment Issues
+| Symptom | Likely Cause | Action |
+|---------|--------------|--------|
+| No function executions | Disabled trigger / wrong consumer group | Confirm `AzureWebJobs.locationProcessor.Disabled` absent; verify `EH_CONSUMER_GROUP` matches hub consumer group |
+| Function errors resolving DB | Firewall / wrong connection string | Test connectivity from temp busybox container in same VNet/region |
+| High cold start latency | Consumption plan cold starts | Consider Elastic Premium or prewarm slots |
+| Duplicate reminders | Interval misconfigured or clock skew | Verify `PERIMETER_REMINDER_INTERVAL_MS` and inspect state timestamps |
+
+### 10. Rollback Strategy
+- Maintain previous image tag; rollback via:
+```bash
+az functionapp config container set -g "$RG" -n "$FUNC_NAME" --docker-custom-image-name "$PREVIOUS_IMAGE"
+```
+- For slot deployments, perform a swap back.
+
+### 11. Automation Tip
+In CI, emit the image tag to a variable group and run a post-deploy smoke test script that sends one location event and asserts a state row exists within N seconds.
+
+---
+This post-deployment section focuses on validating the production (or staging) environment with real Event Hub traffic after the containerized Function is live.

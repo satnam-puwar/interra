@@ -35,4 +35,15 @@ export interface ProximityDatabase {
     distanceMeters: number;
     createdAt: Generated<Date>;
   };
+  'proximity.user_perimeter_state': {
+    userId: string;
+    incidentId: string;
+    isInside: boolean;
+    distanceMeters: number | null;
+    enteredAt: Date | null;
+    lastNotifiedAt: Date | null;
+    notificationCount: number;
+    createdAt: Generated<Date>;
+    updatedAt: Generated<Date>;
+  };
 }

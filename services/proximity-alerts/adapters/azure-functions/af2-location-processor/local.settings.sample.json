@@ -1,0 +1,39 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+
+    "PG_CONNECTION_STRING": "postgresql://local-admin:local-dev@localhost:5433/proximity",
+    "PG_MAX_CONNECTIONS_WRITE": 20,
+    "PG_IDLE_TIMEOUT_MS": 30000,
+    "PG_CONNECTION_TIMEOUT_MS": 10000,
+    "PG_MAX_CONNECTIONS_READ": 20,
+    "PG_RO_CONNECTION_STRING": "postgresql://local-admin:local-dev@localhost:5433/proximity",
+
+    "REDIS_URL": "redis://localhost:6379",
+    "REDIS_RECONNECT_MULTIPLIER": 50,
+    "REDIS_RECONNECT_MAX_DELAY_MS": 500,
+
+    "COSMOS_ENDPOINT": "https://localhost:8081",
+    "COSMOS_KEY": "<your-cosmos-key>",
+    "COSMOS_DB": "cosnodb-pub",
+    "COSMOS_AUTO_PROVISION": "true",
+    "EH_CONN": "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test",
+    "EH_LOCATIONS": "locations-eh",
+    "EH_CONSUMER_GROUP": "af2-cg",
+    "EH_MAX_BATCH_SIZE": 10,
+    "EH_MAX_WAIT_TIME_SEC": 5,
+    "CATCHUP_MIN_DISTANCE_METERS": 200,
+    "CATCHUP_MIN_INTERVAL_MS": 300000,
+    "USER_LOCATIONS_GEOHASH_PRECISION": 5,
+    "ENABLE_LOI_EVENTS_IN_LOCATION_STREAM": true,
+
+    "PERIMETER_REMINDER_INTERVAL_MS": "1800000",
+    "COSMOS_JOB_SHARDS": "10",
+    "AzureWebJobs.locationProcessor.Disabled": "true",
+    "PROXIMITY_KM": 2,
+    "COSMOS_REQUEST_TIMEOUT_MS": 10000,
+    "COSMOS_MAX_WAIT_TIME_SEC": 30
+  }
+}

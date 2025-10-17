@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin';
-import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default [
   {
@@ -13,11 +13,21 @@ export default [
       '.vscode',
       'pnpm*',
       './dist',
+  // Ignore compiled Azure Functions JS bundles
+  'services/**/dist/**',
+      'services/**/azure-functions/**',
+      // Ignore helper scripts under proximity-alerts (used only for local testing)
+      'services/proximity-alerts/**/scripts/**',
       './pnpm-store',
     ],
   },
   {
     files: ['services/**/*.ts', 'lib/**/*.ts'],
+    ignores: [
+      'services/**/*.spec.ts',
+      'services/**/__tests__/**',
+      'services/**/vitest.config.ts',
+    ],
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
     },
@@ -158,12 +168,18 @@ export default [
     },
   },
   {
-    // Rules that apply only to test specification files
-    files: ['services/**/*.spec.ts', 'lib/**/*.spec.ts'],
+    // Rules that apply only to test specification files and related test configs
+    files: [
+      'services/**/*.spec.ts',
+      'services/**/__tests__/**/*.ts',
+      'services/**/vitest.config.ts',
+      'lib/**/*.spec.ts',
+    ],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: './tsconfig.json',
+        // Let tests be linted even if excluded from tsconfig projects
+        allowDefaultProject: true,
         sourceType: 'module',
       },
     },
@@ -172,7 +188,11 @@ export default [
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
+      // Relax stricter rules in tests for ergonomics and mocking
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/explicit-function-return-type': 'off',
+      '@typescript-eslint/class-methods-use-this': 'off',
     },
   },
-  eslintPluginPrettierRecommended['default'],
+  eslintPluginPrettierRecommended,
 ];
