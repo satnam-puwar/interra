@@ -13,8 +13,7 @@ import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError, BadValueError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
-import { StaffTenant } from '@domain/entities/staff-tenant';
-import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
+import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 export class StaffService implements IStaffService {
@@ -118,7 +117,7 @@ export class StaffService implements IStaffService {
   async assignTenantsToStaff(
     payload: CreateTenantStaffPayload,
     principal: Principal,
-  ): Promise<StaffTenant[]> {
+  ): Promise<StaffTenantData[]> {
     const { userId, tenantIds = [], selectAll: assignAll } = payload;
     await this.authz.enforceOrThrow(principal, 'tenant-staff:update', {
       kind: 'user',
@@ -155,18 +154,18 @@ export class StaffService implements IStaffService {
       defaultTenantId,
       Boolean(assignAll),
     );
-    // Build and upsert StaffTenant entities for final keep set
-    const staffTenants = tenantsDetails.map(tenantId =>
-      StaffTenant.create(
-        {
-          userId: new UUID(userId),
-          tenantId: new UUID(tenantId),
-          isActive: true,
-        },
-        principal.userId,
-        principal.userId,
+    // Upsert plain assignments for final keep set
+    return Promise.all(
+      tenantsDetails.map(async tenantId =>
+        this.staffTenantRepo.save(
+          {
+            userId: new UUID(userId),
+            tenantId: new UUID(tenantId),
+            isActive: true,
+          },
+          principal.userId,
+        ),
       ),
     );
-    return Promise.all(staffTenants.map(async st => this.staffTenantRepo.save(st)));
   }
 }

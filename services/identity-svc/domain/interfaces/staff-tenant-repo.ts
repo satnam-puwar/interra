@@ -1,8 +1,26 @@
-import type { StaffTenant } from '@domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+export interface CreateStaffTenantData {
+  userId: UUID;
+  tenantId: UUID;
+  isActive: boolean;
+}
+
+export interface StaffTenantData {
+  id: UUID;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: UUID;
+  updatedBy: UUID;
+  attributes: {
+    userId: UUID;
+    tenantId: UUID;
+    isActive: boolean;
+  };
+}
+
 export interface IStaffTenantRepository {
-  save(staffTenant: StaffTenant): Promise<StaffTenant>;
+  save(input: CreateStaffTenantData, userId: UUID): Promise<StaffTenantData>;
   getAllTenantsAndUpdateStaffTenantTable(
     userId: UUID,
     tenantIdsToKeep: UUID[],

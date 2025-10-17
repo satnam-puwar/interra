@@ -1,4 +1,4 @@
-import type { StaffTenant } from '@domain/entities/staff-tenant';
+import type { StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 
 export interface StaffTenantDTO {
   id: string;
@@ -13,7 +13,7 @@ export interface StaffTenantDTO {
   };
 }
 
-export function transformTenantStaffToDTO(payload: StaffTenant): StaffTenantDTO {
+export function transformTenantStaffToDTO(payload: StaffTenantData): StaffTenantDTO {
   return {
     id: payload.id.attributes.value,
     createdAt: payload.createdAt.toISOString(),
