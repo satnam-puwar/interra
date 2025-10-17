@@ -1170,5 +1170,190 @@ describe('PgUserRepo', async () => {
       expect(usernames).toContain('inactiveuser');
       expect(usernames).toContain('searchable');
     });
+
+    it('should filter users NOT in a specific group', async () => {
+      const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
+
+      const query: UserListQuery = {
+        tenantId,
+        filters: { notInGroup: adminsGroupId },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return users not in the Admins group (inactiveuser and searchable)
+      expect(result.users).toHaveLength(2);
+      const usernames = result.users.map(u => u.username).sort();
+      expect(usernames).toEqual(['inactiveuser', 'searchable']);
+      expect(result.users.every(u => !u.groups.some(g => g.id === adminsGroupId))).toBe(true);
+    });
+
+    it('should handle empty search text after trimming', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: '   ' }, // Just whitespace
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return all users when search is just whitespace
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle null search text', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: null as any },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return all users when search is null
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle undefined search text', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: {}, // No search property at all
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return all users when search is undefined
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should include phoneNumber when present', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: 'John' }, // Search by first name John - matches searchableUser
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].phoneNumber).toBe('+3333333333'); // searchableUser's phone
+    });
+
+    it('should exclude phoneNumber when not present', async () => {
+      const userWithoutPhone = createMockUser({
+        authId: new UUID(),
+        username: 'nophone',
+        firstName: 'No',
+        lastName: 'Phone',
+        email: 'nophone@example.com',
+        phoneNumber: undefined,
+        isActive: true,
+      });
+
+      await userRepo.save(userWithoutPhone);
+
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: 'nophone' },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].phoneNumber).toBeUndefined();
+    });
+
+    it('should handle status filter with suspended (mapped to disabled)', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { status: ['suspended'] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Suspended should map to isActive = false
+      expect(result.users.length).toBeGreaterThanOrEqual(1);
+      expect(result.users.every(u => !u.isActive)).toBe(true);
+    });
+
+    it('should handle empty status array', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { status: [] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Empty status array should return all users
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle empty roleIds array', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { roleIds: [] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Empty roleIds array should return all users
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle empty groupIds array', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { groupIds: [] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Empty groupIds array should return all users
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should sort by all supported fields', async () => {
+      // Test sorting by phoneNumber
+      const phoneQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'phoneNumber', direction: 'asc' },
+      };
+
+      const phoneResult = await userRepo.getUsers(phoneQuery);
+      expect(phoneResult.users).toHaveLength(3);
+
+      // Test sorting by isActive
+      const activeQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'isActive', direction: 'desc' },
+      };
+
+      const activeResult = await userRepo.getUsers(activeQuery);
+      expect(activeResult.users[0].isActive).toBe(true);
+
+      // Test sorting by createdAt
+      const createdQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'createdAt', direction: 'asc' },
+      };
+
+      const createdResult = await userRepo.getUsers(createdQuery);
+      expect(createdResult.users).toHaveLength(3);
+
+      // Test sorting by updatedAt
+      const updatedQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'updatedAt', direction: 'desc' },
+      };
+
+      const updatedResult = await userRepo.getUsers(updatedQuery);
+      expect(updatedResult.users).toHaveLength(3);
+
+      // Test sorting by lastName
+      const lastNameQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'lastName', direction: 'asc' },
+      };
+
+      const lastNameResult = await userRepo.getUsers(lastNameQuery);
+      expect(lastNameResult.users).toHaveLength(3);
+    });
   });
 });
