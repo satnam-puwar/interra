@@ -35,7 +35,7 @@ export class StaffService {
   async createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User> {
     await this.authz.enforceOrThrow(principal, 'create-staff:create', {
       kind: 'create-staff',
-      tenant: principal.tenantId.attributes.value,
+      tenant: principal.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}`,
     });
