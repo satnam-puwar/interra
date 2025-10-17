@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PgStaffTenantRepo } from './pg-staff-tenant-repo';
-import { StaffTenant } from '@domain/entities/staff-tenant';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // We'll mock only the Kysely client chain methods we use.
@@ -43,18 +42,19 @@ function createMockKysely(): any {
   } as any;
 }
 
-function buildStaffTenant(userId: string, tenantId: string, actorId: string): StaffTenant {
-  return new StaffTenant(
-    {
-      userId: new UUID(userId),
-      tenantId: new UUID(tenantId),
-      isActive: true,
-    },
-    {
-      createdBy: new UUID(actorId),
-      updatedBy: new UUID(actorId),
-    },
-  );
+function buildInput(
+  userId: string,
+  tenantId: string,
+): {
+  userId: UUID;
+  tenantId: UUID;
+  isActive: boolean;
+} {
+  return {
+    userId: new UUID(userId),
+    tenantId: new UUID(tenantId),
+    isActive: true,
+  };
 }
 
 describe('PgStaffTenantRepo.save', () => {
@@ -72,7 +72,7 @@ describe('PgStaffTenantRepo.save', () => {
     actorId = new UUID().attributes.value;
   });
 
-  it('inserts new staff_tenant row and returns mapped entity', async () => {
+  it('inserts new staff_tenant row and returns mapped assignment', async () => {
     const insertedRow = {
       id: new UUID().attributes.value,
       userId,
@@ -86,15 +86,15 @@ describe('PgStaffTenantRepo.save', () => {
     // First insert returns row
     mockDb._fns.executeTakeFirst.mockResolvedValueOnce(insertedRow);
 
-    const entity = buildStaffTenant(userId, tenantId, actorId);
-    const result = await repo.save(entity);
+    const input = buildInput(userId, tenantId);
+    const result = await repo.save(input, new UUID(actorId));
 
     expect(result.attributes.userId.attributes.value).toBe(userId);
     expect(result.attributes.tenantId.attributes.value).toBe(tenantId);
     expect(mockDb.insertInto).toHaveBeenCalledWith('identity.staff_tenants');
   });
 
-  it('updates existing row (reactivation) via upsert and returns mapped entity', async () => {
+  it('updates existing row (reactivation) via upsert and returns mapped assignment', async () => {
     // Upsert always returns a row now (update path)
     const updatedRow = {
       id: new UUID().attributes.value,
@@ -108,8 +108,8 @@ describe('PgStaffTenantRepo.save', () => {
     };
     mockDb._fns.executeTakeFirst.mockResolvedValueOnce(updatedRow);
 
-    const entity = buildStaffTenant(userId, tenantId, actorId);
-    const result = await repo.save(entity);
+    const input = buildInput(userId, tenantId);
+    const result = await repo.save(input, new UUID(actorId));
 
     expect(result.attributes.userId.attributes.value).toBe(userId);
     expect(result.attributes.tenantId.attributes.value).toBe(tenantId);
@@ -120,8 +120,10 @@ describe('PgStaffTenantRepo.save', () => {
 
   it('throws when upsert returns no row (unexpected)', async () => {
     mockDb._fns.executeTakeFirst.mockResolvedValueOnce(undefined);
-    const entity = buildStaffTenant(userId, tenantId, actorId);
-    await expect(repo.save(entity)).rejects.toThrow('Failed to save staff tenant');
+    const input = buildInput(userId, tenantId);
+    await expect(repo.save(input, new UUID(actorId))).rejects.toThrow(
+      'Failed to save staff tenant',
+    );
   });
 });
 

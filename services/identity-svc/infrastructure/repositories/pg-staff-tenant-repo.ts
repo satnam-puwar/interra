@@ -1,8 +1,11 @@
 import { sql, type Kysely } from 'kysely';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { StaffTenant } from '@domain/entities/staff-tenant';
-import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
+import type {
+  IStaffTenantRepository,
+  CreateStaffTenantData,
+  StaffTenantData,
+} from '@domain/interfaces/staff-tenant-repo';
 
 export class PgStaffTenantRepo implements IStaffTenantRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -10,16 +13,15 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     this._client = client;
   }
 
-  async save(staffTenant: StaffTenant): Promise<StaffTenant> {
-    const attrs = staffTenant.attributes;
+  async save(input: CreateStaffTenantData, userId: UUID): Promise<StaffTenantData> {
     const inserted = await this._client
       .insertInto('identity.staff_tenants')
       .values({
-        userId: attrs.userId.attributes.value,
-        tenantId: attrs.tenantId.attributes.value,
-        isActive: attrs.isActive,
-        createdBy: staffTenant.createdBy.attributes.value,
-        updatedBy: staffTenant.updatedBy.attributes.value,
+        userId: input.userId.attributes.value,
+        tenantId: input.tenantId.attributes.value,
+        isActive: input.isActive,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
         createdAt: sql<Date>`NOW()`,
         updatedAt: sql<Date>`NOW()`,
       })
@@ -34,7 +36,7 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
       .executeTakeFirst();
 
     if (!inserted) throw new Error('Failed to save staff tenant');
-    return PgStaffTenantRepo.mapToStaffTenant(inserted as StaffTenantRow);
+    return PgStaffTenantRepo.mapToAssignment(inserted as StaffTenantRow);
   }
 
   async getAllTenantsAndUpdateStaffTenantTable(
@@ -67,21 +69,19 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     return tenantIdsArray;
   }
 
-  private static mapToStaffTenant(row: StaffTenantRow): StaffTenant {
-    return new StaffTenant(
-      {
+  private static mapToAssignment(row: StaffTenantRow): StaffTenantData {
+    return {
+      id: new UUID(row.id),
+      createdAt: new Date(row.createdAt),
+      updatedAt: new Date(row.updatedAt),
+      createdBy: new UUID(row.createdBy),
+      updatedBy: new UUID(row.updatedBy),
+      attributes: {
         userId: new UUID(row.userId),
         tenantId: new UUID(row.tenantId),
         isActive: Boolean(row.isActive),
       },
-      {
-        id: new UUID(row.id),
-        createdAt: new Date(row.createdAt),
-        updatedAt: new Date(row.updatedAt),
-        createdBy: new UUID(row.createdBy),
-        updatedBy: new UUID(row.updatedBy),
-      },
-    );
+    };
   }
 }
 

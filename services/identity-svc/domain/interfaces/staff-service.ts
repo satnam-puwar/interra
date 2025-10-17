@@ -1,5 +1,5 @@
 import type { User } from '@domain/entities/user';
-import type { StaffTenant } from '@domain/entities';
+import type { StaffTenantData } from './staff-tenant-repo';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from 'crypto';
 
@@ -106,5 +106,5 @@ export interface IStaffService {
   assignTenantsToStaff(
     payload: CreateTenantStaffPayload,
     principal: Principal,
-  ): Promise<StaffTenant[]>;
+  ): Promise<StaffTenantData[]>;
 }
