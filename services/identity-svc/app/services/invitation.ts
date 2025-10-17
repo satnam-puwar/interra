@@ -7,6 +7,8 @@ import type {
   GuestInvitationServiceQuery,
   GuestInvitationServiceResponse,
   UserInvitationServiceResponse,
+  UserInvitationDetails,
+  GuestInvitation,
 } from '@domain/interfaces/invitation-service';
 import type {
   IInvitationRepository,
@@ -328,9 +330,9 @@ export class InvitationService implements IInvitationService {
   ): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'invitation:revoke', {
       kind: 'invitation',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+      uri: `tenant/${tenantId.attributes.value}/invitation`,
     });
     const invitations = await Promise.all(
       invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
@@ -347,9 +349,9 @@ export class InvitationService implements IInvitationService {
   ): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'invitation:delete', {
       kind: 'invitation',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+      uri: `tenant/${tenantId.attributes.value}/invitation`,
     });
     const invitations = await Promise.all(
       invitationIds.map(async id => this.invitationRepo.getInvitationById(id)),
@@ -423,7 +425,7 @@ export class InvitationService implements IInvitationService {
 
     const roles: Role[] = [];
     const rolePromises = enrichedInvitation.roles.map(async role =>
-      this.roleRepo.getRoleById(new UUID(enrichedInvitation.tenantId), new UUID(role.id)),
+      this.roleRepo.getRoleById(enrichedInvitation.tenantId, role.id),
     );
     const roleResults = await Promise.all(rolePromises);
     roleResults.forEach(role => {
@@ -434,7 +436,7 @@ export class InvitationService implements IInvitationService {
 
     const groups: Group[] = [];
     const groupPromises = enrichedInvitation.groups.map(async group =>
-      this.groupRepo.getById(new UUID(group.id)),
+      this.groupRepo.getById(group.id),
     );
     const groupResults = await Promise.all(groupPromises);
     groupResults.forEach(group => {
@@ -448,9 +450,7 @@ export class InvitationService implements IInvitationService {
     let createdUser: User | undefined;
     const emailVerificationToken = randomBytes(32).toString('hex');
     try {
-      const tenantDetails = await this.userRepo.getFusionAuthTenantId(
-        new UUID(enrichedInvitation.tenantId),
-      );
+      const tenantDetails = await this.userRepo.getFusionAuthTenantId(enrichedInvitation.tenantId);
       // Create external auth user
       const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
         email: payload.email,
@@ -465,7 +465,7 @@ export class InvitationService implements IInvitationService {
       createdUser = User.create(
         {
           authId: new UUID(externalAuthUserId),
-          tenantId: new UUID(enrichedInvitation?.tenantId),
+          tenantId: enrichedInvitation.tenantId,
           firstName: payload.firstName,
           lastName: payload.lastName,
           email: payload.email,
@@ -478,8 +478,8 @@ export class InvitationService implements IInvitationService {
           emailVerified: false,
         },
         roles,
-        new UUID(enrichedInvitation.createdBy),
-        new UUID(enrichedInvitation.createdBy),
+        enrichedInvitation.createdBy,
+        enrichedInvitation.createdBy,
       );
 
       if (groups.length > 0) {
@@ -490,7 +490,7 @@ export class InvitationService implements IInvitationService {
 
       // Mark invitation as accepted
       await this.invitationRepo.markGuestInvitationAsAccepted(
-        new UUID(enrichedInvitation.id),
+        enrichedInvitation.id,
         createdUser.id,
         new Date(),
         emailVerificationToken,
@@ -523,5 +523,66 @@ export class InvitationService implements IInvitationService {
         `Failed to accept invitation: ${error instanceof Error ? error.message : 'Unknown error'}`,
       );
     }
+  }
+
+  async getInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<UserInvitationDetails | null> {
+    await this.authz.enforceOrThrow(principal, 'invitation:read', {
+      kind: 'invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/invitation/:id`,
+    });
+    const invitation = await this.invitationRepo.getInvitationWithUsages(id, tenantId);
+    if (invitation === null) {
+      return null;
+    }
+
+    return invitation;
+  }
+
+  async getGuestInvitationById(
+    id: UUID,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitation | null> {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:read', {
+      kind: 'guest-invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/guest-invitation/:id`,
+    });
+    const invitation = await this.invitationRepo.getGuestInvitationById(id, tenantId);
+    if (!invitation) {
+      return null;
+    }
+
+    return invitation;
+  }
+
+  async revokeGuestInvitation(
+    invitationIds: UUID[],
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitation[]> {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:revoke', {
+      kind: 'guest-invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/guest-invitation/revoke`,
+    });
+    const revokedInvitations = await this.invitationRepo.revokeGuestInvitation(
+      invitationIds,
+      principal.userId,
+      tenantId,
+    );
+
+    if (revokedInvitations.length === 0) {
+      throw new BadValueError('No invitations were revoked. Please check the provided IDs.');
+    }
+    return revokedInvitations;
   }
 }
