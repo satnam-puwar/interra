@@ -27,7 +27,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
   ): Promise<PasswordPolicy> {
     await this.authz.enforceOrThrow(principal, 'tenant:create', {
       kind: 'tenant',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
@@ -110,7 +110,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
   ): Promise<PasswordPolicy | null> {
     await this.authz.enforceOrThrow(principal, 'tenant:read', {
       kind: 'tenant',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });

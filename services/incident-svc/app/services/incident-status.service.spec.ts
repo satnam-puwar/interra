@@ -46,7 +46,7 @@ function mockIncidentStatusRepo(): MockedObject<IIncidentStatusRepository> {
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -55,7 +55,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('IncidentStatusService', () => {
   let incidentStatusRepo: MockedObject<IIncidentStatusRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: IncidentStatusService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -68,9 +68,9 @@ describe('IncidentStatusService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     incidentStatusRepo = mockIncidentStatusRepo();
-    service = new IncidentStatusService(authService, incidentStatusRepo);
+    service = new IncidentStatusService(authzService, incidentStatusRepo);
   });
 
   describe('getIncidentStatuses', () => {
@@ -134,14 +134,14 @@ describe('IncidentStatusService', () => {
 
       await service.getIncidentStatuses(validTenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident-status:read', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident-status:read', {
         kind: 'incident-status',
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `tenant/${validTenantId.attributes.value}/incident-status`,
       });
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should handle repository failure', async () => {
@@ -155,13 +155,13 @@ describe('IncidentStatusService', () => {
     });
 
     it('should handle authorization failure', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
         'Unauthorized',
       );
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentStatusRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
@@ -300,7 +300,7 @@ describe('IncidentStatusService', () => {
       await service.getIncidentStatuses(validTenantId, principal);
 
       // Authorization should be called before repository
-      expect(authService.enforceOrThrow).toHaveBeenCalledBefore(
+      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(
         incidentStatusRepo.getByTenantId as any,
       );
     });
@@ -367,13 +367,13 @@ describe('IncidentStatusService', () => {
     });
 
     it('should handle authorization service throwing unexpected errors', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
+      authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
       await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
         'Auth service error',
       );
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentStatusRepo.getByTenantId).not.toHaveBeenCalled();
     });
   });

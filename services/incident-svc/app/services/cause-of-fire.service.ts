@@ -16,7 +16,7 @@ export class CauseOfFireService implements ICauseOfFireService {
   async getCauseOfFires(tenantId: UUID, principal: Principal): Promise<CauseOfFireListResponse> {
     await this.authz.enforceOrThrow(principal, 'cause-of-fire:read', {
       kind: 'cause-of-fire',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/cause-of-fire`,
     });
