@@ -14,6 +14,10 @@ const authUrlSchemaResponse = Type.Object({
   authUrl: Type.String(),
 });
 
+const logoutUrlSchemaResponse = Type.Object({
+  logoutUrl: Type.String(),
+});
+
 export const forgotPasswordSchema = Type.Object({
   email: Type.String({ format: 'email' }),
 });
@@ -64,7 +68,7 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   );
 
   fastify.get<{
-    Reply: void;
+    Reply: { logoutUrl: string };
   }>(
     '/logout',
     {
@@ -73,7 +77,7 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       schema: {
         response: {
-          302: Type.Object({}),
+          200: logoutUrlSchemaResponse,
         },
       },
     },
@@ -84,7 +88,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const expiredCookie = `${cookieName}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; SameSite=Lax`;
       reply.header('Set-Cookie', expiredCookie);
 
-      reply.redirect(logoutUrl);
+      return {
+        logoutUrl,
+      };
     },
   );
 
