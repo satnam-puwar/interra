@@ -58,12 +58,12 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
       tenantIdsArray = rows.map(r => r.id);
     }
     // Delete rows not in keep set
-    const query = this._client
+    let query = this._client
       .deleteFrom('identity.staff_tenants')
       .where('userId', '=', userId.attributes.value)
       .where('tenantId', '!=', defaultTenantId);
     if (tenantIdsArray.length > 0) {
-      query.where('tenantId', 'not in', tenantIdsArray);
+      query = query.where('tenantId', 'not in', tenantIdsArray);
     }
     await query.execute();
     return tenantIdsArray;
