@@ -51,7 +51,7 @@ function mockIncidentRepo(): MockedObject<IIncidentRepository> {
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -60,7 +60,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('IncidentService', () => {
   let incidentRepo: MockedObject<IIncidentRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: IncidentService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -75,9 +75,9 @@ describe('IncidentService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     incidentRepo = mockIncidentRepo();
-    service = new IncidentService(authService, incidentRepo);
+    service = new IncidentService(authzService, incidentRepo);
   });
 
   describe('createIncident', () => {
@@ -105,10 +105,10 @@ describe('IncidentService', () => {
       const result = await service.createIncident(payload, validTenantId, principal);
 
       expect(result).toBe(mockCreatedIncident);
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:create', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:create', {
         kind: 'incident',
         name: payload.name,
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `tenant/${validTenantId.attributes.value}/incident`,
       });
@@ -163,14 +163,14 @@ describe('IncidentService', () => {
 
       await service.createIncident(payload, validTenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:create', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:create', {
         kind: 'incident',
         name: payload.name,
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `tenant/${validTenantId.attributes.value}/incident`,
       });
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should throw error when name is empty', async () => {
@@ -252,12 +252,12 @@ describe('IncidentService', () => {
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
         'Unauthorized',
       );
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
 
