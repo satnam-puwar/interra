@@ -7,8 +7,12 @@ import {
 } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
-import { incidentSchema, createIncidentRequestSchema } from '../schemas/incidents.schema';
-import { transformIncidentToDTO } from '@app/dtos';
+import {
+  incidentSchema,
+  createIncidentRequestSchema,
+  incidentDetailsSchema,
+} from '../schemas/incidents.schema';
+import { transformIncidentToDTO, transformIncidentDetailsToDTO } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Point } from 'geojson';
 
@@ -130,6 +134,61 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const result = await incidentService.createIncident(payload, resolvedTenantId, principal);
 
       return reply.code(201).send(transformIncidentToDTO(result));
+    },
+  );
+
+  // === Get Incident Details ===
+  fastify.get<{
+    Params: { id: string };
+  }>(
+    '/:id',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Get incident details',
+        description:
+          'Retrieves detailed information about an incident including county details, agency details, command team, wildfire metadata, and perimeters.',
+        tags: ['Incident'],
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        params: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+          },
+          required: ['id'],
+        },
+        response: {
+          200: incidentDetailsSchema,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'incident:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'incident', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { id } = request.params;
+
+      const incidentId = new UUID(id);
+      const result = await incidentService.getIncidentDetails(
+        incidentId,
+        resolvedTenantId,
+        principal,
+      );
+
+      return reply.code(200).send(transformIncidentDetailsToDTO(result));
     },
   );
 };

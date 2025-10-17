@@ -48,6 +48,7 @@ describe('Incident Routes', () => {
     // Mock the incident service
     mockIncidentService = {
       createIncident: vi.fn(),
+      getIncidentDetails: vi.fn(),
     };
 
     // Mock the complete DI container
@@ -434,6 +435,350 @@ describe('Incident Routes', () => {
       });
 
       expect(response.statusCode).toBe(500);
+    });
+  });
+
+  describe('GET /incidents/:id', () => {
+    const testIncidentId = new UUID('797b7316-6265-41f6-903b-ad7678abe358');
+    const testCountyId1 = new UUID('c1c1c1c1-1111-4111-8111-111111111111');
+    const testCountyId2 = new UUID('c2c2c2c2-2222-4222-8222-222222222222');
+    const testAgencyId = new UUID('a1a1a1a1-1111-4111-8111-111111111111');
+    const testCommandTeamId = new UUID('c71c71c7-1111-4111-8111-111111111111');
+
+    it('should return incident details with all related data', async () => {
+      const mockIncident = Incident.create(
+        {
+          tenantId: testTenantId,
+          name: 'Wildfire at Pine Forest 1',
+          incidentTypeId: testIncidentTypeId,
+          incidentStatus: testIncidentStatusId,
+          state: '06',
+          startedAt: new Date('2025-10-13T10:30:00.000Z'),
+          incidentCommandTeam: testCommandTeamId,
+        },
+        testUserId,
+        testUserId,
+      );
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [
+          {
+            id: testCountyId1.attributes.value,
+            name: 'Los Angeles',
+            stateId: '06',
+          },
+          {
+            id: testCountyId2.attributes.value,
+            name: 'Orange',
+            stateId: '06',
+          },
+        ],
+        agencyDetails: [
+          {
+            id: testAgencyId.attributes.value,
+            name: 'California Fire Department',
+            tenantId: testTenantId.attributes.value,
+          },
+        ],
+        commandTeamDetails: {
+          id: testCommandTeamId.attributes.value,
+          name: 'Alpha Team',
+          description: 'Primary response team',
+          tenantId: testTenantId.attributes.value,
+        },
+        wildfireMetadata: {
+          id: new UUID().attributes.value,
+          incidentId: testIncidentId.attributes.value,
+          cause: 'Lightning',
+          acresBurned: 150.5,
+          fuelType: 'Timber',
+          containmentPercentage: 45,
+          expectedFullContainmentDate: new Date('2025-10-20T00:00:00.000Z'),
+          createdAt: new Date('2025-10-15T08:48:07.472Z'),
+          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+        },
+        perimeters: [
+          {
+            id: new UUID().attributes.value,
+            incidentId: testIncidentId.attributes.value,
+            active: true,
+            affectedArea: 200.75,
+            affectedAreaUnitOfMeasure: 'acres',
+            geom: null,
+            createdAt: new Date('2025-10-15T08:48:07.472Z'),
+            updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+          },
+        ],
+      };
+
+      vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents/${testIncidentId.attributes.value}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.id).toBe(mockIncident.id.attributes.value);
+      expect(body.attributes.name).toBe('Wildfire at Pine Forest 1');
+      expect(body.attributes.countyDetails).toHaveLength(2);
+      expect(body.attributes.countyDetails[0].name).toBe('Los Angeles');
+      expect(body.attributes.agencyDetails).toHaveLength(1);
+      expect(body.attributes.agencyDetails[0].name).toBe('California Fire Department');
+      expect(body.attributes.commandTeamDetails).not.toBeNull();
+      expect(body.attributes.commandTeamDetails.name).toBe('Alpha Team');
+      expect(body.attributes.wildfireMetadata).not.toBeNull();
+      expect(body.attributes.wildfireMetadata.acresBurned).toBe(150.5);
+      expect(body.attributes.perimeters).toHaveLength(1);
+      expect(mockIncidentService.getIncidentDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return incident details with minimal data (no related entities)', async () => {
+      const mockIncident = Incident.create(
+        {
+          tenantId: testTenantId,
+          name: 'Small Incident',
+          incidentTypeId: testIncidentTypeId,
+          incidentStatus: testIncidentStatusId,
+          state: '06',
+          startedAt: new Date('2025-10-13T10:30:00.000Z'),
+        },
+        testUserId,
+        testUserId,
+      );
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: null,
+        perimeters: [],
+      };
+
+      vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents/${testIncidentId.attributes.value}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.attributes.name).toBe('Small Incident');
+      expect(body.attributes.countyDetails).toHaveLength(0);
+      expect(body.attributes.agencyDetails).toHaveLength(0);
+      expect(body.attributes.commandTeamDetails).toBeNull();
+      expect(body.attributes.wildfireMetadata).toBeNull();
+      expect(body.attributes.perimeters).toHaveLength(0);
+    });
+
+    it('should return 404 when incident is not found', async () => {
+      vi.mocked(mockIncidentService.getIncidentDetails).mockRejectedValue(
+        new Error('Incident not found'),
+      );
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents/${testIncidentId.attributes.value}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(mockIncidentService.getIncidentDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return 400 when incident ID is not a valid UUID', async () => {
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incidents/invalid-uuid',
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(mockIncidentService.getIncidentDetails).not.toHaveBeenCalled();
+    });
+
+    it('should return 401 when no authorization header is provided', async () => {
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents/${testIncidentId.attributes.value}`,
+        headers: {
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(mockIncidentService.getIncidentDetails).not.toHaveBeenCalled();
+    });
+
+    it('should use tenant from JWT when tenant ID header is missing', async () => {
+      const mockIncident = Incident.create(
+        {
+          tenantId: testTenantId,
+          name: 'Test Incident',
+          incidentTypeId: testIncidentTypeId,
+          incidentStatus: testIncidentStatusId,
+          state: '06',
+          startedAt: new Date('2025-10-13T10:30:00.000Z'),
+        },
+        testUserId,
+        testUserId,
+      );
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: null,
+        perimeters: [],
+      };
+
+      vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents/${testIncidentId.attributes.value}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockIncidentService.getIncidentDetails).toHaveBeenCalled();
+    });
+
+    it('should include wildfire metadata when present', async () => {
+      const mockIncident = Incident.create(
+        {
+          tenantId: testTenantId,
+          name: 'Wildfire Incident',
+          incidentTypeId: testIncidentTypeId,
+          incidentStatus: testIncidentStatusId,
+          state: '06',
+          startedAt: new Date('2025-10-13T10:30:00.000Z'),
+        },
+        testUserId,
+        testUserId,
+      );
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: {
+          id: new UUID().attributes.value,
+          incidentId: testIncidentId.attributes.value,
+          cause: 'Human-caused',
+          acresBurned: 500.25,
+          fuelType: 'Brush',
+          containmentPercentage: 75,
+          expectedFullContainmentDate: null,
+          createdAt: new Date('2025-10-15T08:48:07.472Z'),
+          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+        },
+        perimeters: [],
+      };
+
+      vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents/${testIncidentId.attributes.value}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.attributes.wildfireMetadata).not.toBeNull();
+      expect(body.attributes.wildfireMetadata.cause).toBe('Human-caused');
+      expect(body.attributes.wildfireMetadata.acresBurned).toBe(500.25);
+      expect(body.attributes.wildfireMetadata.containmentPercentage).toBe(75);
+    });
+
+    it('should include multiple perimeters when present', async () => {
+      const mockIncident = Incident.create(
+        {
+          tenantId: testTenantId,
+          name: 'Multi-perimeter Incident',
+          incidentTypeId: testIncidentTypeId,
+          incidentStatus: testIncidentStatusId,
+          state: '06',
+          startedAt: new Date('2025-10-13T10:30:00.000Z'),
+        },
+        testUserId,
+        testUserId,
+      );
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: null,
+        perimeters: [
+          {
+            id: new UUID().attributes.value,
+            incidentId: testIncidentId.attributes.value,
+            active: true,
+            affectedArea: 100,
+            affectedAreaUnitOfMeasure: 'acres',
+            geom: null,
+            createdAt: new Date('2025-10-15T08:00:00.000Z'),
+            updatedAt: new Date('2025-10-15T08:00:00.000Z'),
+          },
+          {
+            id: new UUID().attributes.value,
+            incidentId: testIncidentId.attributes.value,
+            active: false,
+            affectedArea: 50,
+            affectedAreaUnitOfMeasure: 'acres',
+            geom: null,
+            createdAt: new Date('2025-10-14T08:00:00.000Z'),
+            updatedAt: new Date('2025-10-14T08:00:00.000Z'),
+          },
+        ],
+      };
+
+      vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents/${testIncidentId.attributes.value}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.attributes.perimeters).toHaveLength(2);
+      expect(body.attributes.perimeters[0].active).toBe(true);
+      expect(body.attributes.perimeters[0].affectedArea).toBe(100);
+      expect(body.attributes.perimeters[1].active).toBe(false);
+      expect(body.attributes.perimeters[1].affectedArea).toBe(50);
     });
   });
 });

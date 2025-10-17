@@ -48,6 +48,7 @@ function createMockIncident(
 function mockIncidentRepo(): MockedObject<IIncidentRepository> {
   return {
     save: vi.fn(),
+    getIncidentDetails: vi.fn(),
   };
 }
 
@@ -336,6 +337,281 @@ describe('IncidentService', () => {
       const [[savedIncident]] = incidentRepo.save.mock.calls;
       expect(savedIncident.createdBy).toBe(validUserId);
       expect(savedIncident.updatedBy).toBe(validUserId);
+    });
+  });
+
+  describe('getIncidentDetails', () => {
+    const testIncidentId = new UUID('797b7316-6265-41f6-903b-ad7678abe358');
+
+    it('should return incident details with all related data', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Wildfire at Pine Forest 1',
+      });
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [
+          {
+            id: new UUID().attributes.value,
+            name: 'Los Angeles',
+            stateId: '06',
+          },
+        ],
+        agencyDetails: [
+          {
+            id: new UUID().attributes.value,
+            name: 'California Fire Department',
+            tenantId: validTenantId.attributes.value,
+          },
+        ],
+        commandTeamDetails: {
+          id: new UUID().attributes.value,
+          name: 'Alpha Team',
+          description: 'Primary response team',
+          tenantId: validTenantId.attributes.value,
+        },
+        wildfireMetadata: {
+          id: new UUID().attributes.value,
+          incidentId: testIncidentId.attributes.value,
+          cause: 'Lightning',
+          acresBurned: 150.5,
+          fuelType: 'Timber',
+          containmentPercentage: 45,
+          expectedFullContainmentDate: new Date('2025-10-20T00:00:00.000Z'),
+          createdAt: new Date('2025-10-15T08:48:07.472Z'),
+          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+        },
+        perimeters: [
+          {
+            id: new UUID().attributes.value,
+            incidentId: testIncidentId.attributes.value,
+            active: true,
+            affectedArea: 200.75,
+            affectedAreaUnitOfMeasure: 'acres',
+            geom: null,
+            createdAt: new Date('2025-10-15T08:48:07.472Z'),
+            updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+          },
+        ],
+      };
+
+      incidentRepo.getIncidentDetails.mockResolvedValue(mockDetailsData);
+
+      const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
+
+      expect(result).toEqual(mockDetailsData);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:read', {
+        kind: 'incident',
+        id: testIncidentId.attributes.value,
+        tenant: validTenantId,
+        service: 'incident-svc',
+        uri: `tenant/${validTenantId.attributes.value}/incident/${testIncidentId.attributes.value}`,
+      });
+      expect(incidentRepo.getIncidentDetails).toHaveBeenCalledWith(testIncidentId, validTenantId);
+    });
+
+    it('should return incident details with minimal data (no related entities)', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Small Incident',
+      });
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: null,
+        perimeters: [],
+      };
+
+      incidentRepo.getIncidentDetails.mockResolvedValue(mockDetailsData);
+
+      const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
+
+      expect(result).toEqual(mockDetailsData);
+      expect(result.countyDetails).toHaveLength(0);
+      expect(result.agencyDetails).toHaveLength(0);
+      expect(result.commandTeamDetails).toBeNull();
+      expect(result.wildfireMetadata).toBeNull();
+      expect(result.perimeters).toHaveLength(0);
+    });
+
+    it('should enforce authorization before retrieving incident details', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: null,
+        perimeters: [],
+      };
+
+      incidentRepo.getIncidentDetails.mockResolvedValue(mockDetailsData);
+
+      await service.getIncidentDetails(testIncidentId, validTenantId, principal);
+
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:read', {
+        kind: 'incident',
+        id: testIncidentId.attributes.value,
+        tenant: validTenantId,
+        service: 'incident-svc',
+        uri: `tenant/${validTenantId.attributes.value}/incident/${testIncidentId.attributes.value}`,
+      });
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
+    });
+
+    it('should throw error when incident is not found', async () => {
+      const mockDetailsData = {
+        incident: null,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: null,
+        perimeters: [],
+      };
+
+      incidentRepo.getIncidentDetails.mockResolvedValue(mockDetailsData);
+
+      await expect(
+        service.getIncidentDetails(testIncidentId, validTenantId, principal),
+      ).rejects.toThrow('Incident with id');
+    });
+
+    it('should handle authorization failure', async () => {
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+
+      await expect(
+        service.getIncidentDetails(testIncidentId, validTenantId, principal),
+      ).rejects.toThrow('Unauthorized');
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(incidentRepo.getIncidentDetails).not.toHaveBeenCalled();
+    });
+
+    it('should handle repository failure', async () => {
+      incidentRepo.getIncidentDetails.mockRejectedValue(new Error('Database connection failed'));
+
+      await expect(
+        service.getIncidentDetails(testIncidentId, validTenantId, principal),
+      ).rejects.toThrow('Database connection failed');
+      expect(incidentRepo.getIncidentDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return complete wildfire metadata when present', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: {
+          id: new UUID().attributes.value,
+          incidentId: testIncidentId.attributes.value,
+          cause: 'Human-caused',
+          acresBurned: 500.25,
+          fuelType: 'Brush',
+          containmentPercentage: 75,
+          expectedFullContainmentDate: null,
+          createdAt: new Date('2025-10-15T08:48:07.472Z'),
+          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+        },
+        perimeters: [],
+      };
+
+      incidentRepo.getIncidentDetails.mockResolvedValue(mockDetailsData);
+
+      const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
+
+      expect(result.wildfireMetadata).not.toBeNull();
+      expect(result.wildfireMetadata?.cause).toBe('Human-caused');
+      expect(result.wildfireMetadata?.acresBurned).toBe(500.25);
+      expect(result.wildfireMetadata?.containmentPercentage).toBe(75);
+    });
+
+    it('should return multiple perimeters when present', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: null,
+        wildfireMetadata: null,
+        perimeters: [
+          {
+            id: new UUID().attributes.value,
+            incidentId: testIncidentId.attributes.value,
+            active: true,
+            affectedArea: 100,
+            affectedAreaUnitOfMeasure: 'acres',
+            geom: null,
+            createdAt: new Date('2025-10-15T08:00:00.000Z'),
+            updatedAt: new Date('2025-10-15T08:00:00.000Z'),
+          },
+          {
+            id: new UUID().attributes.value,
+            incidentId: testIncidentId.attributes.value,
+            active: false,
+            affectedArea: 50,
+            affectedAreaUnitOfMeasure: 'acres',
+            geom: null,
+            createdAt: new Date('2025-10-14T08:00:00.000Z'),
+            updatedAt: new Date('2025-10-14T08:00:00.000Z'),
+          },
+        ],
+      };
+
+      incidentRepo.getIncidentDetails.mockResolvedValue(mockDetailsData);
+
+      const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
+
+      expect(result.perimeters).toHaveLength(2);
+      expect(result.perimeters[0].active).toBe(true);
+      expect(result.perimeters[1].active).toBe(false);
+    });
+
+    it('should return command team details when present', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [],
+        agencyDetails: [],
+        commandTeamDetails: {
+          id: new UUID().attributes.value,
+          name: 'Beta Team',
+          description: null,
+          tenantId: validTenantId.attributes.value,
+        },
+        wildfireMetadata: null,
+        perimeters: [],
+      };
+
+      incidentRepo.getIncidentDetails.mockResolvedValue(mockDetailsData);
+
+      const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
+
+      expect(result.commandTeamDetails).not.toBeNull();
+      expect(result.commandTeamDetails?.name).toBe('Beta Team');
+      expect(result.commandTeamDetails?.description).toBeNull();
     });
   });
 });
