@@ -15,6 +15,7 @@ import {
 import { transformIncidentToDTO, transformIncidentDetailsToDTO } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Point } from 'geojson';
+import { Type } from '@sinclair/typebox';
 
 // HTTP Request DTO - lives in the route layer
 interface CreateIncidentRequestDTO {
@@ -151,13 +152,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tags: ['Incident'],
         security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
-        params: {
-          type: 'object',
-          properties: {
-            id: { type: 'string', format: 'uuid' },
-          },
-          required: ['id'],
-        },
+        params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
         response: {
           200: incidentDetailsSchema,
           401: errorResponseSchemas[401],

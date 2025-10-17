@@ -9,6 +9,7 @@ import { buildFastifyTestServer } from '../tests/server-factory';
 import type { IncidentServiceDIContainer } from '../../../di';
 import incidentRoutes from './incidents.route';
 import jwt from 'jsonwebtoken';
+import { NotFoundError } from '@intterra/errors';
 
 const jwtSecret = 'test-secret-key-for-testing-purposes-only';
 
@@ -585,7 +586,7 @@ describe('Incident Routes', () => {
 
     it('should return 404 when incident is not found', async () => {
       vi.mocked(mockIncidentService.getIncidentDetails).mockRejectedValue(
-        new Error('Incident not found'),
+        new NotFoundError('Incident not found'),
       );
 
       const response = await fastify.inject({
@@ -597,7 +598,7 @@ describe('Incident Routes', () => {
         },
       });
 
-      expect(response.statusCode).toBe(500);
+      expect(response.statusCode).toBe(404);
       expect(mockIncidentService.getIncidentDetails).toHaveBeenCalledTimes(1);
     });
 
