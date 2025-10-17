@@ -17,7 +17,9 @@ export class InvitationGuestTemplate {
         <h2 style="color: #333;">Intterra Guest Account Invitation</h2>
         <p>You have been invited to access Intterra as a guest user. Please use the following link to complete your registration:</p>
         <div style="text-align: center; margin: 20px 0;">
-          <a href="${data.link}" style="display: inline-block; padding: 12px 24px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Accept Invitation</a>
+          <a href="${
+            data.link
+          }" style="display: inline-block; padding: 12px 24px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">Accept Invitation</a>
         </div>
         <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
         <p style="color: #007bff; word-break: break-all;">${data.link}</p>
