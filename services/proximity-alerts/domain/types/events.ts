@@ -1,8 +1,6 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
-
 export interface IncidentEvent {
-  incidentId?: UUID;
-  tenantId: UUID;
+  incidentId?: string;
+  tenantId: string;
   name: string;
   description?: string;
   lat: number;
@@ -16,7 +14,7 @@ export interface IncidentEvent {
 }
 
 export interface LocationEvent {
-  userId: UUID;
+  userId: string;
   lat: number;
   lon: number;
   proximityKm?: number;
@@ -25,8 +23,8 @@ export interface LocationEvent {
 }
 
 export interface LoiUpdateEvent {
-  loiId: UUID;
-  userId: UUID;
+  loiId: string;
+  userId: string;
   lat: number;
   lon: number;
   radiusMeters: number;

@@ -10,12 +10,9 @@ export interface ReverseGeofenceIncidentForLoi {
 }
 
 export interface IReverseGeofenceService {
-  findActiveIncidentsForUser(userId: UUID): Promise<
-    Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>
-  >;
-
-  findIncidentsForLoi(
-    loiId: UUID,
+  findActiveIncidentsForUser(
     userId: UUID,
-  ): Promise<ReverseGeofenceIncidentForLoi[]>;
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>>;
+
+  findIncidentsForLoi(loiId: UUID, userId: UUID): Promise<ReverseGeofenceIncidentForLoi[]>;
 }

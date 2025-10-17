@@ -44,7 +44,8 @@ export class LoiUpdateProcessorService {
     );
 
     const transitions = await perimeterStateService.checkPerimeterTransition(
-      loiEvent.userId,
+      (loiEvent.userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+        String(loiEvent.userId as unknown as string),
       incidentsWithRadius,
     );
 

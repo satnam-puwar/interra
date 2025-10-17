@@ -3,6 +3,7 @@ import type { ProximityAlertsDIContainer } from '../di.js';
 import type { LocationEvent, LoiUpdateEvent } from '../../domain/types/events.js';
 import { validateLocationEvent, validateLoiUpdateEvent } from '../../domain/events/validators.js';
 import { encodeGeohash } from '../utils/geohash.js';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -150,10 +151,23 @@ export class LocationProcessorService {
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
+      const userIdStr =
+        (userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+        String(userId as unknown as string);
+    let userUUID: UUID | undefined;
+    if ((userId as unknown as { attributes?: { value?: string } })?.attributes?.value != null) {
+      userUUID = userId as unknown as UUID;
+    } else {
+      try {
+        userUUID = new UUID(userIdStr);
+      } catch {
+        userUUID = undefined;
+      }
+    }
 
     // Catch-up guardrail: run a targeted recent-incidents query if significant movement or time elapsed
     try {
-      const catchupKey = `user:catchup:${userId}`;
+      const catchupKey = `user:catchup:${userIdStr}`;
       const last = await redisService.hGetAll(catchupKey);
       const nowMs = Date.now();
       const minDistance = this.config.catchupMinDistanceMeters;
@@ -193,30 +207,30 @@ export class LocationProcessorService {
             }),
           );
 
-          const transitions = await perimeterStateService.checkPerimeterTransition(
-            userId,
-            incidentsWithRadius,
-          );
+            const transitions = await perimeterStateService.checkPerimeterTransition(
+              userIdStr,
+              incidentsWithRadius,
+            );
 
           for (const transition of transitions) {
             try {
               if (transition.shouldNotify && transition.notificationType) {
                 const shouldEnqueue = await cosmosService.shouldEnqueue(
-                  userId,
+                  userIdStr,
                   transition.incidentId,
                 );
                 if (!shouldEnqueue) {
                   continue;
                 }
                 await cosmosService.enqueueNotification(
-                  userId,
+                  userIdStr,
                   transition.incidentId,
                   transition.notificationType,
                 );
               }
             } catch (err) {
               console.error(
-                `Error processing catch-up incident ${transition.incidentId} for user ${userId}:`,
+                `Error processing catch-up incident ${transition.incidentId} for user ${userIdStr}:`,
                 err,
               );
             }
@@ -241,12 +255,12 @@ export class LocationProcessorService {
     );
 
     if (nearbyIncidents.length === 0) {
-      console.log(`No incidents found within ${proximityKm}km of user ${userId}`);
+      console.log(`No incidents found within ${proximityKm}km of user ${userIdStr}`);
       return;
     }
 
     console.log(
-      `Found ${nearbyIncidents.length} incidents within ${proximityKm}km of user ${userId}`,
+  `Found ${nearbyIncidents.length} incidents within ${proximityKm}km of user ${userIdStr}`,
     );
 
     // Get actual incident details (including radius_meters)
@@ -261,8 +275,8 @@ export class LocationProcessorService {
     );
 
     // Check perimeter transitions
-    const transitions = await perimeterStateService.checkPerimeterTransition(
-      userId,
+      const transitions = await perimeterStateService.checkPerimeterTransition(
+        userIdStr,
       incidentsWithRadius,
     );
 
@@ -276,10 +290,10 @@ export class LocationProcessorService {
 
     // Update Redis with user location in sharded region GeoSet
     const regionId = encodeGeohash(lat, lon, this.config.userLocationsGeohashPrecision);
-    await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userId);
+  await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userIdStr);
 
     // Store user location with TTL
-    const locationKey = `user:location:${userId}`;
+  const locationKey = `user:location:${userIdStr}`;
     await redisService.hSet(locationKey, 'lat', lat.toString());
     await redisService.hSet(locationKey, 'lon', lon.toString());
     const timestampMs = locationEvent.timestamp ?? Date.now();
@@ -289,8 +303,12 @@ export class LocationProcessorService {
     await redisService.client.expire(locationKey, 86400);
 
     // Update reverse geofence index for user's locations of interest
-    try {
-      const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userId);
+  try {
+    const activeIncidents = await (
+      reverseGeofenceService as unknown as {
+        findActiveIncidentsForUser: (u: unknown) => Promise<Array<{ loiId: unknown }>>;
+      }
+    ).findActiveIncidentsForUser((userUUID ?? (userId as unknown)) as unknown);
 
       if (activeIncidents.length > 0) {
         console.log(
@@ -299,11 +317,21 @@ export class LocationProcessorService {
 
         // Update RGI for each LOI that might be affected
         for (const { loiId } of activeIncidents) {
-          await rgiIndexService.computeIncidentsForLoi(loiId, userId, lat, lon, proximityKm * 1000);
+            await (
+              rgiIndexService as unknown as {
+                computeIncidentsForLoi: (
+                  loiId: unknown,
+                  userId: unknown,
+                  lat: number,
+                  lon: number,
+                  radiusMeters: number,
+                ) => Promise<void>;
+              }
+            ).computeIncidentsForLoi(loiId, (userUUID ?? (userId as unknown)) as unknown, lat, lon, proximityKm * 1000);
         }
       }
     } catch (error) {
-      console.error(`Error updating reverse geofence index for user ${userId}:`, error);
+      console.error(`Error updating reverse geofence index for user ${userIdStr}:`, error);
     }
   }
 

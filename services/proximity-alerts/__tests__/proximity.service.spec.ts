@@ -33,18 +33,20 @@ describe('Proximity services', () => {
 
   it('ReverseGeofenceService finds active incidents for user', async (): Promise<void> => {
     const mockRgiRepo = {
-        getActiveIncidentsForUser: vi.fn(async () =>
-          Promise.resolve([
-            {
-              incidentId: new UUID('00000000-0000-4000-8000-000000000002'),
-              distanceMeters: 10,
-              loiId: new UUID('00000000-0000-4000-8000-000000000003'),
-            },
-          ]),
-        ),
+      getActiveIncidentsForUser: vi.fn(async () =>
+        Promise.resolve([
+          {
+            incidentId: new UUID('00000000-0000-4000-8000-000000000002'),
+            distanceMeters: 10,
+            loiId: new UUID('00000000-0000-4000-8000-000000000003'),
+          },
+        ]),
+      ),
     } as any;
-  const svc = new ReverseGeofenceService(mockRgiRepo);
-  const res = await svc.findActiveIncidentsForUser(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
+    const svc = new ReverseGeofenceService(mockRgiRepo);
+    const res = await svc.findActiveIncidentsForUser(
+      new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    );
     expect(res).toEqual([
       {
         incidentId: new UUID('00000000-0000-4000-8000-000000000002'),
@@ -56,12 +58,12 @@ describe('Proximity services', () => {
 
   it('ReverseGeofenceService finds incidents for LOI', async (): Promise<void> => {
     const mockRgiRepo = {
-        getIncidentsForLoi: vi.fn(async () =>
-          Promise.resolve([
-            { incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 },
-          ]),
-        ),
-        deleteByIncidentId: vi.fn(async () => Promise.resolve()),
+      getIncidentsForLoi: vi.fn(async () =>
+        Promise.resolve([
+          { incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 },
+        ]),
+      ),
+      deleteByIncidentId: vi.fn(async () => Promise.resolve()),
     } as any;
     const svc = new ReverseGeofenceService(mockRgiRepo);
     const res = await svc.findIncidentsForLoi(

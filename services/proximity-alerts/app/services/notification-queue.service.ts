@@ -1,5 +1,7 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export interface NotificationTransitionItem {
-  userId: string;
+  userId: UUID;
   incidentId: string;
   notificationType: string;
 }
@@ -21,15 +23,14 @@ export class NotificationQueueService {
   ): Promise<{ attempted: number; enqueued: number }> {
     let enqueued = 0;
     for (const item of items) {
-      const ok = await this.cosmosService.shouldEnqueue(item.userId, item.incidentId);
+      const userIdStr =
+        (item.userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+        String(item.userId as unknown as string);
+      const ok = await this.cosmosService.shouldEnqueue(userIdStr, item.incidentId);
       if (!ok) {
         continue;
       }
-      await this.cosmosService.enqueueNotification(
-        item.userId,
-        item.incidentId,
-        item.notificationType,
-      );
+      await this.cosmosService.enqueueNotification(userIdStr, item.incidentId, item.notificationType);
       enqueued += 1;
     }
     return { attempted: items.length, enqueued };

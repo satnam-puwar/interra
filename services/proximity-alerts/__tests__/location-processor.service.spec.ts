@@ -64,10 +64,15 @@ describe('LocationProcessorService', () => {
     rgiIndexService: { computeIncidentsForLoi: vi.fn(async () => Promise.resolve()) },
     incidentRepository: {
       getById: vi.fn(async () =>
-        Promise.resolve({ radiusMeters: 1000, incidentId: new UUID('22222222-2222-4222-8222-222222222222') }),
+        Promise.resolve({
+          radiusMeters: 1000,
+          incidentId: new UUID('22222222-2222-4222-8222-222222222222'),
+        }),
       ),
     },
-    notificationQueueService: { enqueueTransitions: vi.fn(async () => Promise.resolve({ attempted: 1, enqueued: 1 })) },
+    notificationQueueService: {
+      enqueueTransitions: vi.fn(async () => Promise.resolve({ attempted: 1, enqueued: 1 })),
+    },
   } as any;
 
   let svc: LocationProcessorService;
@@ -87,7 +92,9 @@ describe('LocationProcessorService', () => {
   });
 
   it('processes valid events and updates services', async () => {
-  const events = [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }];
+    const events = [
+      { body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } },
+    ];
     // @ts-ignore accessing private for unit test
     await (svc as any).processLocationEvents(events, { partitionId: '0' });
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();

@@ -4,10 +4,7 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 export default defineConfig({
   test: {
     root: '.',
-    include: [
-      '**/*.spec.ts',
-      '**/__tests__/**/*.ts',
-    ],
+    include: ['**/*.spec.ts', '**/__tests__/**/*.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     environment: 'node',
     globals: true,

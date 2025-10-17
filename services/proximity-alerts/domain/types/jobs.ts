@@ -1,9 +1,7 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
-
 export interface NotificationJob {
-  id: UUID;
-  userId: UUID;
-  incidentId: UUID;
+  id: string;
+  userId: string;
+  incidentId: string;
   shardId: number;
   status: 'PENDING' | 'PROCESSING' | 'DONE' | 'FAILED';
   createdAt: string;
@@ -14,9 +12,9 @@ export interface NotificationJob {
 }
 
 export interface NotificationHistory {
-  id: UUID;
-  userId: UUID;
-  incidentId: UUID;
+  id: string;
+  userId: string;
+  incidentId: string;
   deliveredAt: string;
   provider: string;
   status: 'SUCCESS' | 'FAILED';

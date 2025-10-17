@@ -13,9 +13,9 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     this._client = client;
   }
 
-  async getActiveIncidentsForUser(userId: UUID): Promise<
-    Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>
-  > {
+  async getActiveIncidentsForUser(
+    userId: UUID,
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>> {
     const rows = await this._client
       .selectFrom('proximity.reverse_geofence_index as rgi')
       .innerJoin('proximity.incidents as i', 'rgi.incidentId', 'i.incidentId')
@@ -153,7 +153,11 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async replaceForLoiUser(
     loiId: UUID,
     userId: UUID,
-    entries: Array<{ incidentId: UUID; distanceMeters: number; incidentCreationTimestamp: Date | null }>,
+    entries: Array<{
+      incidentId: UUID;
+      distanceMeters: number;
+      incidentCreationTimestamp: Date | null;
+    }>,
   ): Promise<void> {
     await this._client.transaction().execute(async trx => {
       await trx

@@ -149,7 +149,7 @@ describe('Integration: Location Processor DI container', () => {
     );
     await client.end();
 
-  const testUserId = '11111111-1111-4111-8111-111111111111';
+    const testUserId = '11111111-1111-4111-8111-111111111111';
     const events = [{ body: { userId: testUserId, lat: 37.775, lon: -122.4195 } }];
     await (locationProcessorService as any).processLocationEvents(events, { partitionId: '0' });
 

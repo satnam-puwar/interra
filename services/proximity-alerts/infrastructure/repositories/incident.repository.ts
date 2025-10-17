@@ -63,7 +63,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     const values: any = {
       tenantId:
         (incident.tenantId as unknown as UUID).attributes?.value ??
-        ((incident.tenantId as unknown as string) as string),
+        (incident.tenantId as unknown as string as string),
       name: incident.name,
       description: incident.description ?? null,
       radiusMeters: incident.radiusMeters,

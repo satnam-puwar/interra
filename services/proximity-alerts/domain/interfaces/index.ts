@@ -48,12 +48,16 @@ export interface IIncidentRepository {
   findActiveWithinPerimeter(
     pointWkt: string,
     radiusMeters: number,
-  ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>>;
+  ): Promise<
+    Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>
+  >;
   findRecentActiveWithinPerimeter(
     pointWkt: string,
     radiusMeters: number,
     since: Date,
-  ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>>;
+  ): Promise<
+    Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>
+  >;
 }
 
 export interface ILocationOfInterestRepository {
@@ -82,9 +86,9 @@ export interface IReverseGeofenceIndexRepository {
   deleteByUserId(userId: UUID): Promise<number>;
   deleteByLoiAndUser(loiId: UUID, userId: UUID): Promise<number>;
   // Query helpers for joins
-  getActiveIncidentsForUser(userId: UUID): Promise<
-    Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>
-  >;
+  getActiveIncidentsForUser(
+    userId: UUID,
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>>;
   getIncidentsForLoi(
     loiId: UUID,
     userId: UUID,
@@ -92,7 +96,11 @@ export interface IReverseGeofenceIndexRepository {
   replaceForLoiUser(
     loiId: UUID,
     userId: UUID,
-    entries: Array<{ incidentId: UUID; distanceMeters: number; incidentCreationTimestamp: Date | null }>,
+    entries: Array<{
+      incidentId: UUID;
+      distanceMeters: number;
+      incidentCreationTimestamp: Date | null;
+    }>,
   ): Promise<void>;
 }
 

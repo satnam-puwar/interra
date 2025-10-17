@@ -27,10 +27,13 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
 
     const incidents = await this.incidentRepository.findActiveWithinPerimeter(point, radiusMeters);
 
-    return incidents.map(incident => ({
-      incidentId: new UUID(incident.incidentId),
-      distanceMeters: Math.round(incident.distance),
-    } satisfies IncidentWithinPerimeter));
+    return incidents.map(
+      incident =>
+        ({
+          incidentId: new UUID(incident.incidentId),
+          distanceMeters: Math.round(incident.distance),
+        }) satisfies IncidentWithinPerimeter,
+    );
   }
 
   async findRecentIncidentsWithinPerimeter(
@@ -47,10 +50,13 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
       since,
     );
 
-    return incidents.map(incident => ({
-      incidentId: new UUID(incident.incidentId),
-      distanceMeters: Math.round(incident.distance),
-    } satisfies IncidentWithinPerimeter));
+    return incidents.map(
+      incident =>
+        ({
+          incidentId: new UUID(incident.incidentId),
+          distanceMeters: Math.round(incident.distance),
+        }) satisfies IncidentWithinPerimeter,
+    );
   }
 }
 
@@ -73,10 +79,7 @@ export class ReverseGeofenceService implements IReverseGeofenceService {
     }));
   }
 
-  async findIncidentsForLoi(
-    loiId: UUID,
-    userId: UUID,
-  ): Promise<ReverseGeofenceIncidentForLoi[]> {
+  async findIncidentsForLoi(loiId: UUID, userId: UUID): Promise<ReverseGeofenceIncidentForLoi[]> {
     const incidents = await this.rgiRepository.getIncidentsForLoi(loiId, userId);
 
     return incidents.map(row => ({

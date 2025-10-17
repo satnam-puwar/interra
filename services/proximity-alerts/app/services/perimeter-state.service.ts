@@ -28,23 +28,19 @@ export class PerimeterStateService {
       const incidentIdStr =
         typeof (incident.incidentId as unknown) === 'string'
           ? (incident.incidentId as unknown as string)
-          : (incident.incidentId as unknown as { attributes?: { value?: string } })?.attributes
-              ?.value ?? String(incident.incidentId as unknown as string);
+          : ((incident.incidentId as unknown as { attributes?: { value?: string } })?.attributes
+              ?.value ?? String(incident.incidentId as unknown as string));
       const isCurrentlyInside = distanceMeters <= incident.radiusMeters;
 
       // Get previous state from Redis (fast) or PostgreSQL (fallback)
-  const previousState = await this.getPreviousState(userId, incidentIdStr);
+      const previousState = await this.getPreviousState(userId, incidentIdStr);
 
       const transitionType = PerimeterStateService.determineTransitionType(
         previousState?.isInside ?? false,
         isCurrentlyInside,
       );
 
-      const shouldNotify = await this.shouldSendNotification(
-        userId,
-        incidentIdStr,
-        transitionType,
-      );
+      const shouldNotify = await this.shouldSendNotification(userId, incidentIdStr, transitionType);
 
       const notificationType = shouldNotify
         ? PerimeterStateService.getNotificationType(transitionType)

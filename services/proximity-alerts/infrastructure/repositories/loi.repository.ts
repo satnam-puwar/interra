@@ -20,7 +20,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     const values: any = {
       userId:
         (loi.userId as unknown as UUID).attributes?.value ??
-        ((loi.userId as unknown as string) as string),
+        (loi.userId as unknown as string as string),
       name: loi.name,
       description: loi.description ?? null,
       radiusMeters: loi.radiusMeters,
@@ -146,7 +146,9 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
         sql<number>`ST_Distance(loi.location, ST_GeogFromText(${pointWkt}))`.as('distance'),
       ])
       .where('loi.enabled', '=', true)
-      .where(sql<boolean>`ST_DWithin(loi.location, ST_GeogFromText(${pointWkt}), ${maxDistanceMeters})`)
+      .where(
+        sql<boolean>`ST_DWithin(loi.location, ST_GeogFromText(${pointWkt}), ${maxDistanceMeters})`,
+      )
       .execute();
 
     return rows.map(r => ({
