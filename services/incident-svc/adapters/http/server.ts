@@ -14,6 +14,7 @@ import countyRoutes from './routes/county.route';
 import healthRoutes from './routes/health.route';
 import incidentStatusRoutes from './routes/incident-status.route';
 import incidentTypeRoutes from './routes/incident-type.route';
+import incidentRoutes from './routes/incidents.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -108,6 +109,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(incidentStatusRoutes, { prefix: '/incident-status' });
   fastify.register(countyRoutes, { prefix: '/counties' });
   fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
+  fastify.register(incidentRoutes, { prefix: '/incidents' });
   // Ensure the server is fully ready before returning
   await fastify.ready();
 
