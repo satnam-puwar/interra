@@ -811,7 +811,7 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValue({
         ok: false,
         status: 400,
-        json: vi.fn().mockResolvedValue({ error: 'bad' }),
+        text: vi.fn().mockResolvedValue(JSON.stringify({ error: 'bad' })),
       } as unknown as Response);
       await expect(
         repository.changeUserPassword({
@@ -820,14 +820,14 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed: 400/);
+      ).rejects.toThrowError(/Password change failed \(400\)/);
     });
 
     it('throws when API returns error without body', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
         status: 500,
-        json: vi.fn().mockRejectedValue(''),
+        text: vi.fn().mockResolvedValue(''),
       } as any);
       await expect(
         repository.changeUserPassword({
@@ -836,14 +836,14 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed: 500/);
+      ).rejects.toThrowError(/Password change failed \(500\)/);
     });
 
     it('throws error on 409', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
         status: 409,
-        json: vi.fn().mockResolvedValue({ message: 'Incorrect current password' }),
+        text: vi.fn().mockResolvedValue('Incorrect current password'),
       } as any);
       await expect(
         repository.changeUserPassword({
@@ -852,11 +852,15 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed: 409/);
+      ).rejects.toThrowError(/Password change failed \(409\)/);
     });
 
     it('throws error on 401', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 401, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 401,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
         repository.changeUserPassword({
           authId: { attributes: { value: 'uuid-1' } } as any,
@@ -864,11 +868,15 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed: 401/);
+      ).rejects.toThrowError(/Password change failed \(401\)/);
     });
 
     it('throws error on 403', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 403, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 403,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
         repository.changeUserPassword({
           authId: { attributes: { value: 'uuid-1' } } as any,
@@ -876,11 +884,15 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed: 403/);
+      ).rejects.toThrowError(/Password change failed \(403\)/);
     });
 
     it('throws error on 404', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 404, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
         repository.changeUserPassword({
           authId: { attributes: { value: 'uuid-1' } } as any,
@@ -888,11 +900,15 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed: 404/);
+      ).rejects.toThrowError(/Password change failed \(404\)/);
     });
 
     it('throws error on 422', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 422, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 422,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
         repository.changeUserPassword({
           authId: { attributes: { value: 'uuid-1' } } as any,
@@ -900,7 +916,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed: 422/);
+      ).rejects.toThrowError(/Password change failed \(422\)/);
     });
 
     it('throws on network error', async () => {
@@ -912,7 +928,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrow('Password change failed');
+      ).rejects.toThrow('net down');
     });
 
     it('throws on timeout (AbortError)', async () => {

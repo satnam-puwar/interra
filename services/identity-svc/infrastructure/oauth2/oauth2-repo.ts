@@ -374,11 +374,15 @@ export class ExternalAuthRepository implements IOauth2Repository {
     const { authId, loginId, currentPassword, newPassword } = payload;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    let response: Response;
+
     try {
-      response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
+      // change password
+      const response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: this.config.apiKey!,
+        },
         body: JSON.stringify({
           loginId,
           currentPassword,
@@ -387,42 +391,43 @@ export class ExternalAuthRepository implements IOauth2Repository {
         }),
         signal: controller.signal,
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Password change failed (${response.status}): ${errorText}`);
+      }
+
+      // send password change notification email
+      const templateId = this.config.passwordChangeTemplateId;
+      if (Boolean(templateId) && typeof templateId === 'string' && templateId.trim() !== '') {
+        try {
+          const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
+            method: 'POST',
+            headers: {
+              Authorization: this.config.apiKey!,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              userIds: [authId.attributes.value],
+            }),
+          });
+          if (!emailRes.ok) {
+            const errText = await emailRes.text();
+            console.error(`Password change email failed (${emailRes.status}): ${errText}`);
+          }
+        } catch (emailErr) {
+          console.error('Email send attempt failed:', emailErr);
+        }
+      }
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') {
         throw new Error('Password change failed: timeout');
       }
-      throw new Error('Password change failed');
+      console.error('Password change request failed:', e);
+      throw new Error(e instanceof Error ? e.message : 'Password change failed');
     } finally {
       clearTimeout(timeout);
     }
-
-    if (!response.ok) {
-      throw new Error(`Password change failed: ${response.status}`);
-    }
-    // Attempt to send password change notification email if template configured
-    if (
-      typeof this.config.passwordChangeTemplateId === 'string' &&
-      this.config.passwordChangeTemplateId.trim() !== ''
-    ) {
-      const emailRes = await fetch(
-        `${this.config.baseUrl}/api/email/send/${this.config.passwordChangeTemplateId}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: this.config.apiKey!,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            userIds: [authId.attributes.value],
-          }),
-        },
-      );
-      if (!emailRes.ok) {
-        const errText = await emailRes.text();
-        console.error('Password change email failed:', emailRes.status, errText);
-      }
-    }
-    return Promise.resolve();
   }
 
   async createExternalTenant(tenantName: string): Promise<AuthTenantResponseData> {
