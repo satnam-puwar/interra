@@ -66,11 +66,11 @@ export interface GuestInvitationDTO {
     token: string;
     linkExpiresAt: string;
     accountExpiresAt: string;
-    purpose: string | null;
-    acceptedAt: string | null;
-    acceptedUserId: string | null;
-    revokedAt: string | null;
-    revokedBy: string | null;
+    purpose?: string;
+    acceptedAt?: string;
+    acceptedUserId?: string;
+    revokedAt?: string;
+    revokedBy?: string;
     roleIds: string[];
     groupIds: string[];
   };
@@ -81,28 +81,51 @@ export interface GuestInvitationResponseDTO {
   invitationUrls: { email: string; url: string }[];
 }
 
+// Helper functions to get optional values (from the previous answer)
+const getOptionalDate = (dateField: Date | undefined | null): string | undefined => {
+  return dateField ? dateField.toISOString() : undefined;
+};
+
+const getOptionalId = (
+  idField: { attributes: { value: string } } | undefined | null,
+): string | undefined => {
+  return idField ? idField.attributes.value : undefined;
+};
+
+// New Transformer Function
 export function transformGuestInvitationToDTO(
   guestInvitation: GuestInvitationData,
 ): GuestInvitationDTO {
+  const purpose = guestInvitation.purpose ?? undefined;
+  const acceptedAt = getOptionalDate(guestInvitation.acceptedAt);
+  const revokedAt = getOptionalDate(guestInvitation.revokedAt);
+  const acceptedUserId = getOptionalId(guestInvitation.acceptedUserId);
+  const revokedBy = getOptionalId(guestInvitation.revokedBy);
+
   return {
     id: guestInvitation.id.attributes.value,
     createdAt: guestInvitation.createdAt.toISOString(),
     updatedAt: guestInvitation.updatedAt.toISOString(),
     createdBy: guestInvitation.createdBy.attributes.value,
     updatedBy: guestInvitation.updatedBy.attributes.value,
+
+    // 👇 FIX: Conditionally build the attributes object
     attributes: {
       tenantId: guestInvitation.tenantId.attributes.value,
       email: guestInvitation.email,
       token: guestInvitation.token,
       linkExpiresAt: guestInvitation.linkExpiresAt.toISOString(),
       accountExpiresAt: guestInvitation.accountExpiresAt.toISOString(),
-      purpose: guestInvitation.purpose,
-      acceptedAt: guestInvitation.acceptedAt?.toISOString() ?? null,
-      acceptedUserId: guestInvitation.acceptedUserId?.attributes.value ?? null,
-      revokedAt: guestInvitation.revokedAt?.toISOString() ?? null,
-      revokedBy: guestInvitation.revokedBy?.attributes.value ?? null,
+
       roleIds: guestInvitation.roles.map(role => role.id.attributes.value),
       groupIds: guestInvitation.groups.map(group => group.id.attributes.value),
+
+      // Use the spread operator to include properties ONLY if they are defined
+      ...(purpose != null && { purpose: purpose }),
+      ...(acceptedAt != null && { acceptedAt: acceptedAt }),
+      ...(revokedAt != null && { revokedAt: revokedAt }),
+      ...(acceptedUserId != null && { acceptedUserId: acceptedUserId }),
+      ...(revokedBy != null && { revokedBy: revokedBy }),
     },
   };
 }
