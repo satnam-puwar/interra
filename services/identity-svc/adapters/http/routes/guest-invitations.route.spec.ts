@@ -84,6 +84,8 @@ describe('guest invitations routes', () => {
       acceptGuestInvitation: vi.fn(),
       getGuestInvitationById: vi.fn(),
       revokeGuestInvitation: vi.fn(),
+      extendGuestInvitationExpiry: vi.fn(),
+      deleteGuestInvitation: vi.fn(),
       // Unused here but part of the interface
       createInvitationLink: vi.fn(),
       getUserInvitations: vi.fn(),
@@ -452,6 +454,117 @@ describe('guest invitations routes', () => {
         url: '/invitations/guests/revoke',
         payload: { invitationIds: ['invalid-uuid'] },
         headers: { authorization: `Bearer ${token}`, 'x-tenant-id': new UUID().attributes.value },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('PATCH /invitations/guests/:id/extend-expiry', () => {
+    it('extends link expiry and returns 200', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=2026-12-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalledWith(
+        expect.any(UUID),
+        'link',
+        expect.any(Date),
+        expect.objectContaining({
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('extends account expiry and returns 200', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=account&newExpiry=2026-01-01`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('returns 400 for invalid id', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/not-a-uuid/extend-expiry?type=link&newExpiry=2026-12-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 for invalid type', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=invalid&newExpiry=2026-12-31`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 for invalid date format', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=bad-date`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('DELETE /invitations/guests/:id', () => {
+    it('deletes a guest invitation and returns 200', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/invitations/guests/${id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(invitationService.deleteGuestInvitation).toHaveBeenCalledWith(
+        expect.any(UUID),
+        expect.objectContaining({ userId: userPayload.userId, tenantId: userPayload.tenantId }),
+      );
+      const body = JSON.parse(res.body);
+      expect(body).toHaveProperty('message');
+    });
+
+    it('returns 404 when service throws NotFoundError', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const id = new UUID().attributes.value;
+      (invitationService.deleteGuestInvitation as any).mockRejectedValueOnce(
+        new (class extends Error {
+          statusCode = 404;
+        })('not found'),
+      );
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/invitations/guests/${id}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('returns 400 for invalid id format', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations/guests/not-a-uuid',
+        headers: { authorization: `Bearer ${token}` },
       });
       expect(res.statusCode).toBe(400);
     });

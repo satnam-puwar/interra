@@ -591,6 +591,12 @@ export class InvitationService implements IInvitationService {
     newExpiry: Date,
     principal: Principal,
   ): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:extend', {
+      kind: 'guest-invitation',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/guest-invitation/extend`,
+    });
     // Call the appropriate repository method to extend the expiry based on the type
     if (type === InvitationExpiryType.LINK) {
       await this.invitationRepo.extendGuestInvitationLinkExpiry(
@@ -612,6 +618,12 @@ export class InvitationService implements IInvitationService {
   }
 
   async deleteGuestInvitation(id: UUID, principal: Principal): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:delete', {
+      kind: 'guest-invitation',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/guest-invitation/delete`,
+    });
     await this.invitationRepo.deleteGuestInvitation(id, principal.userId, principal.tenantId);
   }
 }

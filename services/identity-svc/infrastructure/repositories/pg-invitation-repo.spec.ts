@@ -12,7 +12,7 @@ import type {
   GuestInvitationRepoQuery,
 } from '@domain/interfaces/invitation-repo';
 import type { InvitationTargetAudience } from '@domain/interfaces/invitation-service';
-import { ForbiddenError, UnprocessableEntityError, BadValueError } from '@intterra/errors';
+import { ForbiddenError, UnprocessableEntityError, NotFoundError } from '@intterra/errors';
 
 const systemUserId = new UUID();
 const tenantId = new UUID();
@@ -3031,7 +3031,7 @@ describe('PgInvitationRepo', async () => {
 
         await expect(
           invitationRepo.extendGuestInvitationLinkExpiry(id, invalid, systemUserId, tenantId),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(UnprocessableEntityError);
       });
 
       it('rejects when new link >= account expiry', async () => {
@@ -3041,7 +3041,7 @@ describe('PgInvitationRepo', async () => {
 
         await expect(
           invitationRepo.extendGuestInvitationLinkExpiry(id, invalid, systemUserId, tenantId),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(UnprocessableEntityError);
       });
 
       it('rejects when tenant does not match', async () => {
@@ -3069,7 +3069,7 @@ describe('PgInvitationRepo', async () => {
 
         await expect(
           invitationRepo.extendGuestInvitationLinkExpiry(id, newLink, systemUserId, tenantId),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(ForbiddenError);
 
         // mark accepted and clear revoked
         await db
@@ -3084,7 +3084,7 @@ describe('PgInvitationRepo', async () => {
 
         await expect(
           invitationRepo.extendGuestInvitationLinkExpiry(id, newLink, systemUserId, tenantId),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(ForbiddenError);
       });
 
       it('rejects when invitation not found', async () => {
@@ -3095,7 +3095,7 @@ describe('PgInvitationRepo', async () => {
             systemUserId,
             tenantId,
           ),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
     });
 
@@ -3143,7 +3143,7 @@ describe('PgInvitationRepo', async () => {
 
         await expect(
           invitationRepo.extendGuestInvitationAccountExpiry(id, invalid, systemUserId, tenantId),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(UnprocessableEntityError);
       });
 
       it('rejects when new account <= link expiry', async () => {
@@ -3153,7 +3153,7 @@ describe('PgInvitationRepo', async () => {
 
         await expect(
           invitationRepo.extendGuestInvitationAccountExpiry(id, invalid, systemUserId, tenantId),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(UnprocessableEntityError);
       });
 
       it('rejects when tenant does not match', async () => {
@@ -3180,7 +3180,7 @@ describe('PgInvitationRepo', async () => {
             systemUserId,
             tenantId,
           ),
-        ).rejects.toBeInstanceOf(BadValueError);
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
     });
   });

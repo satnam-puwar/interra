@@ -555,10 +555,10 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
     Querystring: { type: InvitationExpiryType; newExpiry: string };
     Reply: { message: string };
   }>(
-    '/invitations/guests/:id/extend-expiry',
+    '/:id/extend-expiry',
     {
       schema: {
-        tags: ['Users'],
+        tags: ['Guest Invitations'],
         summary: 'Extend expiry of a guest user invitation link or account',
         description:
           'Extend the expiry date of a guest user invitation link or the associated guest user account. Specify the type of expiry to extend (link or account) and provide the new expiry date.',
@@ -587,9 +587,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         auth: {
           requires: [
             {
-              action: 'invitation:update',
+              action: 'guest-invitation:extend',
               resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'invitation', SERVICE_NAME);
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
               },
             },
           ],
@@ -618,10 +618,10 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
     Params: { id: string };
     Reply: { message: string };
   }>(
-    '/invitations/guests/:id',
+    '/:id',
     {
       schema: {
-        tags: ['Users'],
+        tags: ['Guest Invitations'],
         summary: 'Delete a guest user invitation',
         description:
           'Delete a specific guest user invitation by its ID. This action deletes the invitation and prevents the associated email from being used to register as a guest user.',
@@ -642,9 +642,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         auth: {
           requires: [
             {
-              action: 'invitation:delete',
+              action: 'guest-invitation:delete',
               resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'invitation', SERVICE_NAME);
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
               },
             },
           ],

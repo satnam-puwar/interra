@@ -19,7 +19,12 @@ import type {
 } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
-import { ForbiddenError, UnprocessableEntityError, BadValueError } from '@intterra/errors';
+import {
+  ForbiddenError,
+  UnprocessableEntityError,
+  BadValueError,
+  NotFoundError,
+} from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -1202,30 +1207,39 @@ export class PgInvitationRepo implements IInvitationRepository {
   }
 
   async validateExpiry(id: UUID, newDate: Date, type: 'link' | 'account'): Promise<void> {
-    // if the invitation does not exist or is deleted, this will throw error
-    const existingInvitation = await this.getGuestInvitationById(id);
+    const existingInvitation = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('id', '=', id.attributes.value)
+      .where('isDeleted', '=', false)
+      .select(['linkExpiresAt', 'accountExpiresAt', 'revokedAt', 'acceptedAt'])
+      .executeTakeFirst();
+
     if (!existingInvitation) {
-      throw new BadValueError('Guest invitation not found');
+      throw new NotFoundError('Guest invitation not found');
     }
     if (existingInvitation.revokedAt) {
-      throw new BadValueError('Cannot extend a revoked guest invitation');
+      throw new ForbiddenError('Cannot extend a revoked guest invitation');
     }
     if (existingInvitation.acceptedAt) {
-      throw new BadValueError('Cannot extend an accepted guest invitation');
+      throw new ForbiddenError('Cannot extend an accepted guest invitation');
     }
     if (type === 'link') {
       if (newDate <= existingInvitation.linkExpiresAt) {
-        throw new BadValueError('New link expiry must be later than the current link expiry');
+        throw new UnprocessableEntityError(
+          'New link expiry must be later than the current link expiry',
+        );
       }
       if (newDate >= existingInvitation.accountExpiresAt) {
-        throw new BadValueError('The link expiry cannot be later than account expiry');
+        throw new UnprocessableEntityError('The link expiry cannot be later than account expiry');
       }
     } else if (type === 'account') {
       if (newDate <= existingInvitation.accountExpiresAt) {
-        throw new BadValueError('New account expiry must be later than the current account expiry');
+        throw new UnprocessableEntityError(
+          'New account expiry must be later than the current account expiry',
+        );
       }
       if (newDate <= existingInvitation.linkExpiresAt) {
-        throw new BadValueError('The account expiry cannot be earlier than link expiry');
+        throw new UnprocessableEntityError('The account expiry cannot be earlier than link expiry');
       }
     }
   }
@@ -1312,8 +1326,11 @@ export class PgInvitationRepo implements IInvitationRepository {
 
   async deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void> {
     // Check if the invitation exists in the tenant and is not already deleted
-    const existingInvitation = await this.getGuestInvitationById(id);
-    if (!existingInvitation || existingInvitation.tenantId !== tenantId.attributes.value) {
+    const existingInvitation = await this.getGuestInvitationById(id, tenantId);
+    if (
+      !existingInvitation ||
+      existingInvitation.tenantId.attributes.value !== tenantId.attributes.value
+    ) {
       throw new BadValueError('Guest invitation not found or does not belong to the tenant');
     }
     if (existingInvitation.isDeleted) {
