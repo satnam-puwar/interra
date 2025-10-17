@@ -3,7 +3,6 @@ import type { IIncidentRepository } from '@domain/interfaces';
 import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Point } from 'geojson';
 
 export class PgIncidentRepo implements IIncidentRepository {
   private readonly _client: Kysely<IncidentDatabase>;
@@ -66,7 +65,7 @@ export class PgIncidentRepo implements IIncidentRepository {
     if (savedIncident.adminUnits != null) attributes.adminUnits = savedIncident.adminUnits;
     if (savedIncident.locationDescription != null)
       attributes.locationDescription = savedIncident.locationDescription;
-    if (savedIncident.geom != null) attributes.geom = savedIncident.geom as Point;
+    if (savedIncident.geom != null) attributes.geom = savedIncident.geom;
     if (savedIncident.parentIncidentId != null)
       attributes.parentIncidentId = new UUID(savedIncident.parentIncidentId);
     if (savedIncident.hyperlinks != null) attributes.hyperlinks = savedIncident.hyperlinks;
