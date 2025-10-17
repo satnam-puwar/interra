@@ -738,6 +738,128 @@ describe('InvitationService', () => {
       expect(userRepo.delete).toHaveBeenCalledWith(fakeUser.id);
     });
   });
+
+  describe('getInvitationById', () => {
+    it('authorizes and returns invitation details when found', async () => {
+      const id = new UUID();
+      const details = {
+        invitationDetails: {
+          id,
+          tenantId,
+          purpose: 'Purpose',
+          token: 'tok',
+          targetAudience: 'MY_AGENCY_USERS',
+          expiresAt: new Date(Date.now() + 3600_000),
+          revokedAt: null,
+          lastUsedAt: null,
+          createdAt: new Date(),
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        },
+        analytics: {
+          totalUsage: 0,
+          lastUsedAt: null,
+          daysLeftToExpire: 10,
+        },
+        recentUsages: [],
+      };
+      (invitationRepo.getInvitationWithUsages as any).mockResolvedValue(details);
+
+      const res = await service.getInvitationById(id, principal, tenantId);
+
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        'invitation:read',
+        expect.any(Object),
+      );
+      expect(invitationRepo.getInvitationWithUsages).toHaveBeenCalledWith(id, tenantId);
+      expect(res).toBe(details);
+    });
+
+    it('returns null when invitation not found', async () => {
+      const id = new UUID();
+      (invitationRepo.getInvitationWithUsages as any).mockResolvedValue(null);
+
+      const res = await service.getInvitationById(id, principal, tenantId);
+      expect(res).toBeNull();
+    });
+  });
+
+  describe('getGuestInvitationById', () => {
+    it('authorizes and returns guest invitation when found', async () => {
+      const id = new UUID();
+      const guest = {
+        id,
+        tenantId,
+        email: 'guest@example.com',
+        token: 'gtok',
+        linkExpiresAt: new Date(Date.now() + 3600_000),
+        accountExpiresAt: new Date(Date.now() + 86400_000),
+        purpose: 'Guest',
+        acceptedAt: null,
+        acceptedUserId: null,
+        revokedAt: null,
+        revokedBy: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: actorId,
+        updatedBy: actorId,
+        isDeleted: false,
+        roles: [],
+        groups: [],
+      };
+      (invitationRepo.getGuestInvitationById as any).mockResolvedValue(guest);
+
+      const res = await service.getGuestInvitationById(id, principal, tenantId);
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        'guest-invitation:read',
+        expect.any(Object),
+      );
+      expect(invitationRepo.getGuestInvitationById).toHaveBeenCalledWith(id, tenantId);
+      expect(res).toBe(guest);
+    });
+
+    it('returns null when guest invitation not found', async () => {
+      const id = new UUID();
+      (invitationRepo.getGuestInvitationById as any).mockResolvedValue(null);
+      const res = await service.getGuestInvitationById(id, principal, tenantId);
+      expect(res).toBeNull();
+    });
+  });
+
+  describe('revokeGuestInvitation', () => {
+    it('authorizes, revokes invitations and returns them', async () => {
+      const id1 = new UUID();
+      const id2 = new UUID();
+      const revoked = [
+        { id: id1, tenantId, email: 'a@example.com' },
+        { id: id2, tenantId, email: 'b@example.com' },
+      ];
+      (invitationRepo.revokeGuestInvitation as any).mockResolvedValue(revoked);
+
+      const res = await service.revokeGuestInvitation([id1, id2], principal, tenantId);
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        'guest-invitation:revoke',
+        expect.any(Object),
+      );
+      expect(invitationRepo.revokeGuestInvitation).toHaveBeenCalledWith(
+        [id1, id2],
+        principal.userId,
+        tenantId,
+      );
+      expect(res).toBe(revoked);
+    });
+
+    it('throws BadValueError if no invitations revoked', async () => {
+      (invitationRepo.revokeGuestInvitation as any).mockResolvedValue([]);
+      await expect(
+        service.revokeGuestInvitation([new UUID()], principal, tenantId),
+      ).rejects.toBeInstanceOf(BadValueError);
+    });
+  });
 });
 
 // Helper to type vi.fn mocks as the interface shape
