@@ -58,7 +58,7 @@ describe('PasswordPolicyService', () => {
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
         'tenant:create',
-        expect.objectContaining({ tenant: tenantId.attributes.value }),
+        expect.objectContaining({ tenant: tenantId }),
       );
       expect(repo.getByTenantId).toHaveBeenCalledWith(tenantId);
       expect(repo.save).toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe('PasswordPolicyService', () => {
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
         'tenant:read',
-        expect.objectContaining({ tenant: tenantId.attributes.value }),
+        expect.objectContaining({ tenant: tenantId }),
       );
     });
 

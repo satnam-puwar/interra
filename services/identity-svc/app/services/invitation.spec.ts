@@ -348,27 +348,29 @@ describe('InvitationService', () => {
       const groupId = new UUID();
       (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: roleId } });
       (groupRepo.getById as any).mockResolvedValue({ id: groupId });
-
-      (invitationRepo.createGuestInvitation as any).mockResolvedValue({
-        id: new UUID().attributes.value,
-        tenantId: tenantId.attributes.value,
-        email: 'x@example.com',
-        token: 't',
-        linkExpiresAt: new Date(Date.now() + 3600_000),
-        accountExpiresAt: new Date(Date.now() + 86400_000),
-        purpose: 'Guest',
-        acceptedAt: null,
-        acceptedUserId: null,
-        revokedAt: null,
-        revokedBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: actorId.attributes.value,
-        updatedBy: actorId.attributes.value,
-        isDeleted: false,
-        roles: [],
-        groups: [],
-      });
+      // Use implementation to vary return values per email
+      (invitationRepo.createGuestInvitation as any).mockImplementation(
+        ({ email, token }: { email: string; token: string }) => ({
+          id: new UUID().attributes.value,
+          tenantId: tenantId.attributes.value,
+          email,
+          token,
+          linkExpiresAt: new Date(Date.now() + 3600_000),
+          accountExpiresAt: new Date(Date.now() + 86400_000),
+          purpose: 'Guest',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        }),
+      );
 
       await expect(
         service.createGuestInvitations({
