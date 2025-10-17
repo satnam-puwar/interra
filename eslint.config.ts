@@ -16,6 +16,8 @@ export default [
   // Ignore compiled Azure Functions JS bundles
   'services/**/dist/**',
       'services/**/azure-functions/**',
+      // Ignore helper scripts under proximity-alerts (used only for local testing)
+      'services/proximity-alerts/**/scripts/**',
       './pnpm-store',
     ],
   },

@@ -5,12 +5,45 @@ export default defineConfig({
   test: {
     root: '.',
     include: ['**/*.spec.ts', '**/__tests__/**/*.ts'],
-    exclude: ['**/node_modules/**', '**/dist/**'],
+    // Exclude heavy integration tests from default runs; they have a dedicated script
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/__tests__/integration/**',
+      // Ensure helper scripts are not picked up by test runner
+      '**/scripts/**',
+    ],
     environment: 'node',
     globals: true,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
+      exclude: [
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/coverage/**',
+        '**/vitest.config.ts',
+        '**/*.spec.ts',
+        '**/__tests__/**',
+        // Exclude Type-only interface definitions from coverage
+        '**/*.interface.ts',
+        '**/domain/interfaces/**',
+        '**/domain/types/**',
+        // Exclude DI wiring and barrel files from coverage
+        '**/app/di.ts',
+        '**/app/services/index.ts',
+        '**/service-name.ts',
+        // Exclude adapter entrypoint which is covered by integration and not unit-friendly
+        '**/adapters/azure-functions/af2-location-processor/index.ts',
+        // Exclude helper scripts used for local testing
+        '**/adapters/**/scripts/**',
+        '**/scripts/**',
+        // Exclude bundled AF2 outputs from coverage to avoid skewed totals
+        '**/adapters/azure-functions/af2-location-processor/dist/**',
+        // Exclude infrastructure glue files with no runtime logic
+        '**/infrastructure/database/index.ts',
+        '**/infrastructure/database/proximity-queries.ts',
+      ],
     },
   },
   plugins: [tsconfigPaths()],

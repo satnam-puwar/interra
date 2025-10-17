@@ -10,12 +10,17 @@ export default defineConfig({
       'lib/**/__tests__/**/*.ts',
       'scripts/**/*.spec.ts'
     ],
-    exclude: ['**/node_modules/**', '**/dist/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', 'services/**/adapters/**/scripts/**'],
     environment: 'node',
     globals: true,
     coverage: {
       provider: 'v8',
       reporter: ['lcov', 'text'],
+      exclude: [
+        '**/node_modules/**',
+        '**/dist/**',
+        'services/**/adapters/**/scripts/**'
+      ],
       thresholds: {
         statements: 85,
         branches: 85,

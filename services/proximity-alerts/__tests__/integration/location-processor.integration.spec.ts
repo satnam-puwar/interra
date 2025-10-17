@@ -52,6 +52,8 @@ describe('Integration: Location Processor DI container', () => {
     process.env.COSMOS_ENDPOINT = 'https://dummy.documents.azure.com:443/';
     process.env.COSMOS_KEY = 'dummy-key';
     process.env.COSMOS_DB = 'prox';
+    // Disable Cosmos auto-provision to avoid network/auth during tests
+    process.env.COSMOS_AUTO_PROVISION = 'false';
     process.env.SKIP_COSMOS_VERIFY = 'true';
     // Event Hub related (dummy, we will mock SDK below)
     process.env.EH_CONN = 'Endpoint=sb://dummy/;SharedAccessKeyName=d;SharedAccessKey=d';

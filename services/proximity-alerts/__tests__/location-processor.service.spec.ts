@@ -144,6 +144,41 @@ describe('LocationProcessorService', () => {
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
   });
 
+  it('skips catch-up query when movement and interval are below thresholds', async () => {
+    // Simulate a recent last location very close by and very recent timestamp
+    const now = Date.now();
+    container.redisService.hGetAll = vi.fn(async () =>
+      Promise.resolve({ lat: '1.000001', lon: '2.000001', timestamp: String(now - 1000) }),
+    );
+    const spyRecent = vi.spyOn(
+      container.incidentPerimeterService,
+      'findRecentIncidentsWithinPerimeter',
+    );
+    // @ts-ignore accessing private for unit test
+    await (svc as any).processLocationEvents(
+      [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
+      { partitionId: '0' },
+    );
+    expect(spyRecent).not.toHaveBeenCalled();
+    // We still execute the normal perimeter lookup
+    expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
+  });
+
+  it('continues processing when an incident lookup returns null (logged and skipped)', async () => {
+    // Force repository to return undefined to trigger the error path inside processLocationEvent
+    container.incidentRepository.getById = vi.fn(async () => undefined);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // @ts-ignore accessing private for unit test
+    await expect(
+      (svc as any).processLocationEvents(
+        [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
+        { partitionId: '0' },
+      ),
+    ).resolves.toBeUndefined();
+    expect(errSpy).toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+
   it('throws when start called twice', async () => {
     await svc.start();
     await expect(svc.start()).rejects.toThrow('already running');

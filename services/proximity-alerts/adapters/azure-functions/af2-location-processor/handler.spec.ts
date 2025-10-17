@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-// ESM-compatible import
 
 describe('af2 processLocationEventsHandler', () => {
   beforeEach(() => vi.resetModules());
