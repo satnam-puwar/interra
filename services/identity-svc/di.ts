@@ -129,8 +129,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create repositories
   // Initialize the user repository using the database connection.
-
-  const userRepo = new PgUserRepo(db, new ExternalAuthRepository());
+  const externalAuthRepository = new ExternalAuthRepository();
+  const userRepo = new PgUserRepo(db, externalAuthRepository);
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
@@ -170,7 +170,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
-  const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
 
   // Entra auth (new)
