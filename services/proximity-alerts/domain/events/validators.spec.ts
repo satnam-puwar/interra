@@ -157,7 +157,14 @@ describe('Event Validators', () => {
     });
 
     it('rejects non-string status with both type and allowed-value errors', () => {
-      const bad = { tenantId: 't', name: 'x', lat: 10, lon: 10, radiusMeters: 10, status: 123 } as any;
+      const bad = {
+        tenantId: 't',
+        name: 'x',
+        lat: 10,
+        lon: 10,
+        radiusMeters: 10,
+        status: 123,
+      } as any;
       const result = validateIncidentEvent(bad);
       expect(result.isValid).toBe(false);
       expect(result.errors).toEqual(
@@ -179,7 +186,9 @@ describe('Event Validators', () => {
       } as any;
       const result = validateIncidentEvent(bad);
       expect(result.isValid).toBe(false);
-      expect(result.errors).toEqual(expect.arrayContaining(['incidentId must be a string if provided']));
+      expect(result.errors).toEqual(
+        expect.arrayContaining(['incidentId must be a string if provided']),
+      );
     });
 
     it('rejects invalid eventType value for incident', () => {

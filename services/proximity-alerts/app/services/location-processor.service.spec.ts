@@ -211,7 +211,10 @@ describe('LocationProcessorService', () => {
     );
     // Incident repo resolves both
     container.incidentRepository.getById = vi.fn(async () =>
-      Promise.resolve({ radiusMeters: 500, incidentId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1') }),
+      Promise.resolve({
+        radiusMeters: 500,
+        incidentId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'),
+      }),
     );
     // Transitions: one notify, one no-op
     container.perimeterStateService.checkPerimeterTransition = vi.fn(async () =>
@@ -229,26 +232,41 @@ describe('LocationProcessorService', () => {
 
     // @ts-ignore private access for test
     await (svc as any).processLocationEvents(
-      [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }],
+      [
+        {
+          body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
+        },
+      ],
       { partitionId: '0' },
     );
 
-    expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).toHaveBeenCalled();
+    expect(
+      container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
+    ).toHaveBeenCalled();
     expect(container.perimeterStateService.checkPerimeterTransition).toHaveBeenCalled();
     expect(container.cosmosService.shouldEnqueue).toHaveBeenCalledTimes(1);
     expect(container.cosmosService.enqueueNotification).toHaveBeenCalledTimes(1);
     // Catch-up state updated and TTL set
-    expect(container.redisService.hSet).toHaveBeenCalledWith(expect.stringContaining('user:catchup:'), 'lat', '1');
+    expect(container.redisService.hSet).toHaveBeenCalledWith(
+      expect.stringContaining('user:catchup:'),
+      'lat',
+      '1',
+    );
     expect(container.redisService.client.expire).toHaveBeenCalled();
   });
 
   it('handles error during catch-up transition processing without failing batch', async () => {
     container.redisService.hGetAll = vi.fn(async () => Promise.resolve({}));
     container.incidentPerimeterService.findRecentIncidentsWithinPerimeter = vi.fn(async () =>
-      Promise.resolve([{ incidentId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), distanceMeters: 30 }]),
+      Promise.resolve([
+        { incidentId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), distanceMeters: 30 },
+      ]),
     );
     container.incidentRepository.getById = vi.fn(async () =>
-      Promise.resolve({ radiusMeters: 500, incidentId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') }),
+      Promise.resolve({
+        radiusMeters: 500,
+        incidentId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+      }),
     );
     container.perimeterStateService.checkPerimeterTransition = vi.fn(async () =>
       Promise.resolve([
@@ -260,13 +278,24 @@ describe('LocationProcessorService', () => {
       ]),
     );
     container.cosmosService.shouldEnqueue = vi.fn(async () => true);
-    container.cosmosService.enqueueNotification = vi.fn(async () => Promise.reject(new Error('fail')));
+    container.cosmosService.enqueueNotification = vi.fn(async () =>
+      Promise.reject(new Error('fail')),
+    );
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     // @ts-ignore private access for test
     await expect(
       (svc as any).processLocationEvents(
-        [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }],
+        [
+          {
+            body: {
+              userId: '00000000-0000-0000-0000-000000000000',
+              lat: 1,
+              lon: 2,
+              proximityKm: 1,
+            },
+          },
+        ],
         { partitionId: '0' },
       ),
     ).resolves.toBeUndefined();
@@ -289,7 +318,11 @@ describe('LocationProcessorService', () => {
 
     // @ts-ignore private access
     await (svc as any).processLocationEvents(
-      [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }],
+      [
+        {
+          body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
+        },
+      ],
       { partitionId: '0' },
     );
 

@@ -81,10 +81,7 @@ describe('NotificationQueueService', () => {
   it('logs error and continues when shouldEnqueue throws, then warns summary once', async () => {
     const cosmosService = {
       // First call throws, second resolves true
-      shouldEnqueue: vi
-        .fn()
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockResolvedValueOnce(true),
+      shouldEnqueue: vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(true),
       enqueueNotification: vi.fn().mockResolvedValue(undefined),
     };
 
