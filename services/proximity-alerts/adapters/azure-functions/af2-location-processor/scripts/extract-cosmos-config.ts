@@ -21,10 +21,21 @@ function parseConnString(cs: string | undefined): Record<string, string> {
   return map;
 }
 
+function redactFull(s: string): string {
+  return s ? '[REDACTED]' : s;
+}
+
+function redactTail(s: string): string {
+  if (!s) return s as unknown as string;
+  return s.length > 4 ? `***REDACTED***${s.slice(-4)}` : '[REDACTED]';
+}
+
 function main() {
-  const settingsPath = process.argv[2];
+  const args = process.argv.slice(2);
+  const settingsPath = args[0];
+  const redact = (process.env.REDACT ?? '').toLowerCase() === 'true' || args.includes('--redact');
   if (!settingsPath) {
-    console.error('Usage: extract-cosmos-config.ts <path to local.settings.json>');
+    console.error('Usage: extract-cosmos-config.ts <path to local.settings.json> [--redact]');
     process.exit(2);
   }
 
@@ -33,14 +44,15 @@ function main() {
     json = JSON.parse(readFileSync(settingsPath, 'utf8')) as Settings;
   } catch (err: any) {
     console.error(`[extract-cosmos-config] Failed to read/parse ${settingsPath}: ${err?.message ?? String(err)}`);
-    json = { Values: {} };
+    // Fail fast to avoid continuing with an empty config
+    process.exit(1);
   }
 
   const vals = json.Values ?? {};
   let connectionString = vals.COSMOS_CONNECTION_STRING ?? '';
   let endpoint = vals.COSMOS_ENDPOINT ?? '';
   let key = vals.COSMOS_KEY ?? '';
-  const db = vals.COSMOS_DB ?? 'prox';
+  const db = vals.COSMOS_DB ?? 'cosnosdb-pub';
 
   if (connectionString && (!endpoint || !key)) {
     const parts = parseConnString(connectionString);
@@ -49,7 +61,12 @@ function main() {
     if (!key) key = parts['accountkey'] || parts['key'] || '';
   }
 
-  const out = { connectionString, endpoint, key, db };
+  const out = {
+    connectionString: redact ? redactFull(connectionString) : connectionString,
+    endpoint,
+    key: redact ? redactTail(key) : key,
+    db,
+  };
   process.stdout.write(JSON.stringify(out));
 }
 

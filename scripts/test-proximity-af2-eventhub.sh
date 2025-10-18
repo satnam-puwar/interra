@@ -91,6 +91,30 @@ sql_escape() {
   printf "%s" "$1" | sed "s/'/''/g"
 }
 
+# Check if a TCP port is open on a host using available tools.
+# Returns 0 if open, 1 if closed/unknown. Never aborts the script under set -e.
+is_port_open() {
+  local host="$1" port="$2"
+  # Prefer nc if available
+  if command -v nc >/dev/null 2>&1; then
+    nc -z -w 1 "$host" "$port" >/dev/null 2>&1 && return 0 || return 1
+  fi
+  # Use lsof if available (LISTEN state on the port)
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 && return 0 || return 1
+  fi
+  # Use ss if available
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltn 2>/dev/null | grep -Eq "[:\.]${port}([[:space:]]|$)" && return 0 || return 1
+  fi
+  # Fallback to netstat if available
+  if command -v netstat >/dev/null 2>&1; then
+    netstat -an 2>/dev/null | grep -E "[\.:]${port}([[:space:]]|$)" | grep -qi LISTEN && return 0 || return 1
+  fi
+  # Bash /dev/tcp fallback (best-effort)
+  (echo > "/dev/tcp/${host}/${port}") >/dev/null 2>&1 && return 0 || return 1
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --) # argument separator inserted by package managers (pnpm run script -- ...)
@@ -196,7 +220,12 @@ node scripts/setup-af2-local-settings.js "$SETTINGS_FILE" "$EH_CONN_ENV" "$EH_HU
 # If using Azurite for storage, ensure it's running (Event Hub trigger requires Blob checkpointing)
 USE_AZURITE=$(node -e "const f=require('fs');const j=JSON.parse(f.readFileSync('$SETTINGS_FILE','utf8'));console.log((j.Values.AzureWebJobsStorage||'').includes('UseDevelopmentStorage=true')?'true':'false')")
 if [[ "$USE_AZURITE" == "true" ]]; then
-  if ! nc -z 127.0.0.1 10000 >/dev/null 2>&1; then
+  # Try to detect if port-check tools are available; if none, err on the side of starting Azurite.
+  PORT_TOOL_AVAILABLE=false
+  for tool in nc lsof ss netstat; do
+    if command -v "$tool" >/dev/null 2>&1; then PORT_TOOL_AVAILABLE=true; break; fi
+  done
+  if ! is_port_open 127.0.0.1 10000 || [[ "$PORT_TOOL_AVAILABLE" == false ]]; then
     echo "[step] Starting Azurite (Blob/Queue/Table) on ports 10000-10002"
     # Try to start existing container; if absent, run a new one
     if docker ps -a --format '{{.Names}}' | grep -q '^horizon-platform-dev-azurite$'; then
@@ -208,7 +237,7 @@ if [[ "$USE_AZURITE" == "true" ]]; then
     fi
     # Wait briefly for Azurite to be ready
     for i in {1..10}; do
-      if nc -z 127.0.0.1 10000 >/dev/null 2>&1; then break; fi
+      if is_port_open 127.0.0.1 10000; then break; fi
       sleep 1
     done
   else
@@ -236,7 +265,7 @@ sleep 2
 
 # Find an available port if 7072 is still busy
 FUNC_PORT=7072
-if lsof -ti:$FUNC_PORT >/dev/null 2>&1; then
+if is_port_open 127.0.0.1 "$FUNC_PORT"; then
   echo "[warn] Port $FUNC_PORT still busy; finding available port..."
   FUNC_PORT=$(python3 -c "import socket; s=socket.socket(); s.bind(('',0)); print(s.getsockname()[1]); s.close()")
   echo "[info] Using port $FUNC_PORT"
@@ -328,8 +357,16 @@ echo "[step] Publishing location event to Event Hub"
 export EH_CONN="$EH_CONN_ENV"
 export EH_LOCATIONS="$EH_HUB"
 export EH_CONSUMER_GROUP="$EH_CONSUMER_GROUP"
-pnpm tsx "$AF2_DIR/scripts/publish-location-event.ts" \
-  --user "$USER_ID" --lat "$LAT" --lon "$LON" --proximityKm "$PROXIMITY_KM"
+if pnpm tsx "$AF2_DIR/scripts/publish-location-event.ts" \
+  --user "$USER_ID" --lat "$LAT" --lon "$LON" --proximityKm "$PROXIMITY_KM"; then
+  echo "[info] Published test location event for user $USER_ID to hub $EH_HUB"
+else
+  echo "[error] Failed to publish test location event" >&2
+  if [[ -n "${FUNC_PID:-}" ]]; then
+    kill "$FUNC_PID" 2>/dev/null || true
+  fi
+  exit 1
+fi
 
 echo "[wait] Allowing processor to consume (${CONSUME_WAIT_SECONDS}s)"
 sleep "${CONSUME_WAIT_SECONDS}"

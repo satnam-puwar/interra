@@ -10,7 +10,7 @@ export class CosmosService {
   constructor(
     endpoint: string,
     key: string,
-    databaseName: string = 'prox',
+    databaseName: string = 'cosnosdb-pub',
     requestTimeoutMs: number = 10000,
     maxWaitTimeSec: number = 30,
   ) {

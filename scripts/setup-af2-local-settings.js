@@ -11,8 +11,16 @@ if (!file || !ehConn || !hub) {
 const useCosmos = String(useCosmosArg || '').toLowerCase() === 'true';
 const cosmosConnStr = cosmosConnStrArg || '';
 
-const raw = fs.readFileSync(file, 'utf8');
-const json = JSON.parse(raw);
+let json;
+try {
+  const raw = fs.readFileSync(file, 'utf8');
+  json = JSON.parse(raw);
+} catch (err) {
+  console.error(
+    `[error] setup-af2-local-settings: failed to read/parse ${file}: ${err && err.message ? err.message : String(err)}`,
+  );
+  process.exit(1);
+}
 json.Values ||= {};
 
 // Core EH values
@@ -31,14 +39,23 @@ if (useCosmos) {
   // Prefer provided argument, fallback to existing local.settings value
   let conn = cosmosConnStr || json.Values.COSMOS_CONNECTION_STRING || '';
   if (conn && !conn.includes('dummy')) {
+    // Persist normalized connection string for completeness
+    json.Values.COSMOS_CONNECTION_STRING = conn.trim();
+    // Case-insensitive parsing
     const parts = conn.split(';').reduce((acc, part) => {
-      const [k, ...vParts] = part.split('=');
-      if (k && vParts.length > 0) acc[k.trim()] = vParts.join('=').trim();
+      const idx = part.indexOf('=');
+      if (idx <= 0) return acc;
+      const key = part.slice(0, idx).trim().toLowerCase();
+      const val = part.slice(idx + 1).trim();
+      if (key && val) acc[key] = val;
       return acc;
     }, {});
-    if (parts.AccountEndpoint) json.Values.COSMOS_ENDPOINT = parts.AccountEndpoint;
-    if (parts.AccountKey) json.Values.COSMOS_KEY = parts.AccountKey;
-    json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'cosnodb-pub';
+    const endpoint = parts['accountendpoint'] || parts['endpoint'];
+    const key = parts['accountkey'] || parts['key'];
+    if (endpoint) json.Values.COSMOS_ENDPOINT = endpoint;
+    if (key) json.Values.COSMOS_KEY = key;
+    // Unified default DB name
+    json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'cosnosdb-pub';
     json.Values.COSMOS_AUTO_PROVISION = json.Values.COSMOS_AUTO_PROVISION || 'false';
   } else {
     console.warn(
@@ -57,5 +74,14 @@ if (useCosmos) {
 // Ensure storage for Event Hub checkpoints
 json.Values.AzureWebJobsStorage = json.Values.AzureWebJobsStorage || 'UseDevelopmentStorage=true';
 
-fs.writeFileSync(file, JSON.stringify(json, null, 2));
+try {
+  fs.writeFileSync(file, JSON.stringify(json, null, 2));
+} catch (err) {
+  console.error(
+    '[error] setup-af2-local-settings: Failed to write',
+    file,
+    err && err.message ? err.message : String(err),
+  );
+  process.exit(1);
+}
 console.log('[info] setup-af2-local-settings: Updated', file);

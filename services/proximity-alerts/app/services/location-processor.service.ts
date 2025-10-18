@@ -57,23 +57,34 @@ export class LocationProcessorService implements ILocationProcessorService {
       throw new UnprocessableEntityError('Location processor is already running');
     }
 
-    this.isProcessing = true;
-
-    // no-op await to satisfy lint rule for async method with side effects only
-    await Promise.resolve();
-
-    this.subscription = this.consumerClient.subscribe({
-      processEvents: async (events, context) => {
-        await this.processLocationEvents(events, context);
-      },
-      processError: async (err, context) => {
-        // no-op await to satisfy lint rule in async handler
-        await Promise.resolve();
-        console.error(`Error processing events in partition ${context.partitionId}:`, err);
-      },
-    });
-
-    console.log('Location processor started');
+    // Attempt to create subscription; only mark processing=true after success
+    try {
+      this.subscription = this.consumerClient.subscribe(
+        {
+          processEvents: async (events, context) => {
+            await this.processLocationEvents(events, context);
+          },
+          processError: async (err, context) => {
+            // no-op await to satisfy lint rule in async handler
+            await Promise.resolve();
+            console.error(`Error processing events in partition ${context.partitionId}:`, err);
+          },
+        },
+        {
+          maxBatchSize: this.config.maxBatchSize,
+          maxWaitTimeInSeconds: this.config.maxWaitTimeInSeconds,
+        },
+      );
+      // Validate connectivity to Event Hub (await ensures lint compliance and fails fast if misconfigured)
+      await this.consumerClient.getEventHubProperties();
+      this.isProcessing = true;
+      console.log('Location processor started');
+    } catch (err) {
+      // Ensure flag remains false on failure and bubble up
+      this.isProcessing = false;
+      console.error('Failed to start location processor subscription:', err);
+      throw err;
+    }
   }
 
   async stop(): Promise<void> {
@@ -312,23 +323,58 @@ export class LocationProcessorService implements ILocationProcessorService {
     );
 
     // Deduplicate and enqueue notifications in a batch
-    const queueItems = transitions
-      .filter(
-        t =>
-          t.shouldNotify === true &&
-          typeof t.notificationType === 'string' &&
-          t.notificationType.length > 0,
-      )
-      .map(t => ({
-        userId: userUUID ?? new UUID(userIdStr),
-        incidentId: new UUID(
-          String(
-            (t.incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-              (t.incidentId as unknown as string),
-          ),
-        ),
+    const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> = [];
+    let skippedInvalidIds = 0;
+    for (const t of transitions) {
+      const hasNotifyType =
+        t.shouldNotify === true &&
+        typeof t.notificationType === 'string' &&
+        t.notificationType.length > 0;
+      if (!hasNotifyType) continue;
+
+      // Resolve user UUID safely
+      let resolvedUser: UUID | undefined = userUUID;
+      if (!resolvedUser) {
+        try {
+          resolvedUser = new UUID(userIdStr);
+        } catch {
+          resolvedUser = undefined;
+        }
+      }
+      if (!resolvedUser) {
+        skippedInvalidIds++;
+        console.warn('Skipping transition due to invalid userId', { userId: userIdStr });
+        continue;
+      }
+
+      // Resolve incident UUID safely
+      const incidentIdStr = String(
+        (t.incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
+          (t.incidentId as unknown as string),
+      );
+      let resolvedIncident: UUID | undefined;
+      try {
+        resolvedIncident = new UUID(incidentIdStr);
+      } catch {
+        resolvedIncident = undefined;
+      }
+      if (!resolvedIncident) {
+        skippedInvalidIds++;
+        console.warn('Skipping transition due to invalid incidentId', {
+          incidentId: incidentIdStr,
+        });
+        continue;
+      }
+
+      queueItems.push({
+        userId: resolvedUser,
+        incidentId: resolvedIncident,
         notificationType: t.notificationType as string,
-      }));
+      });
+    }
+    if (skippedInvalidIds > 0) {
+      console.warn(`Skipped ${skippedInvalidIds} transition(s) due to invalid user/incident IDs`);
+    }
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
     }
