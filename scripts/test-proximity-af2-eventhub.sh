@@ -43,6 +43,8 @@ cd "$ROOT_DIR"
 # Defaults
 EH_CONN_ENV="${EH_CONN:-}"
 EH_HUB="${EH_LOCATIONS:-locations-eh}"
+# Default consumer group to the Event Hubs built-in "$Default" unless explicitly provided
+EH_CONSUMER_GROUP="${EH_CONSUMER_GROUP:-\$Default}"
 USER_ID="11111111-1111-1111-1111-111111111111"
 LAT=40.7589
 LON=-73.9851
@@ -65,7 +67,8 @@ while [[ $# -gt 0 ]]; do
       continue
       ;;
     --eh-conn) EH_CONN_ENV="$2"; shift 2 ;;
-    --eh-hub) EH_HUB="$2"; shift 2 ;;
+  --eh-hub) EH_HUB="$2"; shift 2 ;;
+  --eh-consumer-group) EH_CONSUMER_GROUP="$2"; shift 2 ;;
     --user) USER_ID="$2"; shift 2 ;;
     --lat) LAT="$2"; shift 2 ;;
     --lon) LON="$2"; shift 2 ;;
@@ -96,7 +99,7 @@ echo "[cleanup] Killing any stale func host processes from previous runs"
 pkill -f "func start" 2>/dev/null || true
 sleep 1
 
-echo "[info] Using Event Hub: hub=$EH_HUB"
+echo "[info] Using Event Hub: hub=$EH_HUB consumerGroup=$EH_CONSUMER_GROUP"
 echo "[info] User: $USER_ID  lat=$LAT lon=$LON proximityKm=$PROXIMITY_KM"
 
 if [[ "$NO_INSTALL" == false ]]; then
@@ -126,6 +129,9 @@ for i in {1..30}; do
 done
 
 if [[ "$SKIP_MIGRATIONS" == false ]]; then
+  echo "[step] Repairing proximity-alerts migrations (to fix checksum mismatches in dev)"
+  # Attempt a Flyway repair to handle checksum drift in local dev DBs
+  docker compose --profile migrations run --rm proximity-alerts-migrate repair || true
   echo "[step] Running proximity-alerts migrations"
   docker compose --profile migrations up proximity-alerts-migrate
 else
@@ -139,6 +145,9 @@ if [[ ! -f "$SETTINGS_FILE" ]]; then
   echo "[info] Created local.settings.json from sample"
 fi
 
+# Make EH consumer group available to the Node helper that updates local.settings.json
+export EH_CONSUMER_GROUP
+
 if [[ "$USE_COSMOS" == true ]]; then
   echo "[step] Updating local.settings.json (enable trigger, set EH vars, ENABLE Cosmos DB)"
   # Use existing Azure Cosmos DB connection from local.settings.json
@@ -149,7 +158,7 @@ const json = JSON.parse(fs.readFileSync(file, 'utf8'));
 json.Values ||= {};
 json.Values.EH_CONN = ehConn;
 json.Values.EH_LOCATIONS = hub;
-json.Values.EH_CONSUMER_GROUP = json.Values.EH_CONSUMER_GROUP || 'af2-cg';
+json.Values.EH_CONSUMER_GROUP = process.env.EH_CONSUMER_GROUP || json.Values.EH_CONSUMER_GROUP || '$Default';
 json.Values['AzureWebJobs.locationProcessor.Disabled'] && delete json.Values['AzureWebJobs.locationProcessor.Disabled'];
 
 // Enable Cosmos - use existing Azure connection
@@ -186,7 +195,7 @@ const json = JSON.parse(fs.readFileSync(file, 'utf8'));
 json.Values ||= {};
 json.Values.EH_CONN = ehConn;
 json.Values.EH_LOCATIONS = hub;
-json.Values.EH_CONSUMER_GROUP = json.Values.EH_CONSUMER_GROUP || 'af2-cg';
+json.Values.EH_CONSUMER_GROUP = process.env.EH_CONSUMER_GROUP || json.Values.EH_CONSUMER_GROUP || '$Default';
 json.Values['AzureWebJobs.locationProcessor.Disabled'] && delete json.Values['AzureWebJobs.locationProcessor.Disabled'];
 json.Values.SKIP_COSMOS_VERIFY = 'true';
 // Provide dummy Cosmos settings so DI validation passes when skipping verification
@@ -201,6 +210,16 @@ fi
 
 echo "[step] Building DI bundle"
 pnpm run build:af2-di
+
+echo "[step] Building function entrypoint (index.js)"
+# Ensure the code-first function is compiled to CommonJS for the host
+pnpm run build:af2-func
+
+# Sanity check: index.js should exist next to the function app
+if [[ ! -f "$AF2_DIR/index.js" ]]; then
+  echo "[error] Function entrypoint not found at $AF2_DIR/index.js after build. Aborting." >&2
+  exit 1
+fi
 
 echo "[step] Checking for port conflicts and cleaning up stale func processes"
 # Kill any stale func processes from previous runs
@@ -269,6 +288,7 @@ fi
 echo "[step] Publishing location event to Event Hub"
 export EH_CONN="$EH_CONN_ENV"
 export EH_LOCATIONS="$EH_HUB"
+export EH_CONSUMER_GROUP="$EH_CONSUMER_GROUP"
 pnpm tsx "$AF2_DIR/scripts/publish-location-event.ts" \
   --user "$USER_ID" --lat "$LAT" --lon "$LON" --proximityKm "$PROXIMITY_KM"
 
@@ -334,6 +354,7 @@ if [[ "$REQUIRE_CONSUME" == true ]]; then
       echo "[diag] Searching for execution attempts and errors..."
       grep -i "Executing 'Functions.locationProcessor'" "$FUNC_LOG" | tail -n 5 || true
       grep -i "Failed" "$FUNC_LOG" | tail -n 5 || true
+      echo "[log] Last 120 lines of host log:" && tail -n 120 "$FUNC_LOG" || true
       echo "[error] No perimeter state row for user and success log not found; event may not have been consumed." >&2
       echo "        Review function log (grep locationProcessor) for errors." >&2
       kill "$FUNC_PID" 2>/dev/null || true
