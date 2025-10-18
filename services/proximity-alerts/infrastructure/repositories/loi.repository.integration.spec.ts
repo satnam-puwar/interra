@@ -3,15 +3,16 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
 import { Kysely, PostgresDialect, CamelCasePlugin, sql } from 'kysely';
 import { Pool } from 'pg';
 import type { ProximityDatabase } from '../../infrastructure/database/database.js';
 import { PgLocationOfInterestRepository } from './loi.repository.js';
 import { UUID } from '@intterra/shared-domain/value-objects';
-
 let pg: StartedPostgreSqlContainer;
 let db: Kysely<ProximityDatabase>;
 let repo: PgLocationOfInterestRepository;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const PROXIMITY_SCHEMA = 'proximity';
 

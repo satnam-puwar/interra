@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { PgUserPerimeterStateRepository } from './user-perimeter-state.repository';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 
 class QueryStub {
   constructor(private rowOrRows: any) {}
@@ -125,12 +126,12 @@ describe('PgUserPerimeterStateRepository', () => {
 
   it('upsertState throws when userId or incidentId missing', async () => {
     const repo = new PgUserPerimeterStateRepository(new KyselyStub(base) as any);
-    await expect(repo.upsertState({} as any)).rejects.toThrow('required for upsertState');
+    await expect(repo.upsertState({} as any)).rejects.toThrow(BadValueError);
     await expect(repo.upsertState({ userId: new UUID(base.userId) } as any)).rejects.toThrow(
-      'required for upsertState',
+      BadValueError,
     );
     await expect(
       repo.upsertState({ incidentId: new UUID(base.incidentId) } as any),
-    ).rejects.toThrow('required for upsertState');
+    ).rejects.toThrow(BadValueError);
   });
 });

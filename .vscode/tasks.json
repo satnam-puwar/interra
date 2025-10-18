@@ -1,49 +1,76 @@
 {
-  "version": "2.0.0",
-  "tasks": [
-    {
-      "type": "func",
-      "label": "func: host start",
-      "command": "host start",
-      "problemMatcher": "$func-node-watch",
-      "isBackground": true,
-      "dependsOn": "pnpm install (functions)",
-      "options": {
-        "cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
-      }
-    },
-    {
-      "type": "shell",
-      "label": "pnpm install (functions)",
-      "command": "pnpm install",
-      "options": {
-        "cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
-      }
-    },
-    {
-      "type": "shell",
-      "label": "pnpm prune (functions)",
-      "command": "pnpm prune --prod",
-      "problemMatcher": [],
-      "options": {
-        "cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
-      }
-    },
-    {
-      "label": "proximity-alerts: test (vitest)",
-      "type": "shell",
-      "command": "pnpm -s test -w services/proximity-alerts",
-      "isBackground": false,
-      "problemMatcher": ["$tsc", "$eslint-stylish"],
-      "group": "build"
-    },
-    {
-      "label": "proximity-alerts: coverage",
-      "type": "shell",
-      "command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
-      "isBackground": false,
-      "problemMatcher": ["$tsc", "$eslint-stylish"],
-      "group": "build"
-    }
-  ]
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"type": "func",
+			"label": "func: host start",
+			"command": "host start",
+			"problemMatcher": "$func-node-watch",
+			"isBackground": true,
+			"dependsOn": "pnpm install (functions)",
+			"options": {
+				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
+			}
+		},
+		{
+			"type": "shell",
+			"label": "pnpm install (functions)",
+			"command": "pnpm install",
+			"options": {
+				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
+			}
+		},
+		{
+			"type": "shell",
+			"label": "pnpm prune (functions)",
+			"command": "pnpm prune --prod",
+			"problemMatcher": [],
+			"options": {
+				"cwd": "${workspaceFolder}/services/proximity-alerts/adapters/azure-functions/af2-location-processor"
+			}
+		},
+		{
+			"label": "proximity-alerts: test (vitest)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc",
+				"$eslint-stylish"
+			],
+			"group": "build"
+		},
+		{
+			"label": "proximity-alerts: coverage",
+			"type": "shell",
+			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc",
+				"$eslint-stylish"
+			],
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (confirm green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		},
+		{
+			"label": "vitest - proximity-alerts (green)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
+		}
+	]
 }

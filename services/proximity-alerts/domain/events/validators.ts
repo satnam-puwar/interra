@@ -6,15 +6,50 @@ export interface ValidationResult<T> {
   errors: string[];
 }
 
-// Configurable thresholds with sensible defaults
-const MAX_METADATA_BYTES = Number(process.env.EVENT_METADATA_MAX_BYTES ?? 8192);
-const MAX_COORD_DECIMALS = Number(process.env.EVENT_COORDINATE_MAX_DECIMALS ?? 6);
-const MAX_RADIUS_METERS = Number(process.env.EVENT_MAX_RADIUS_METERS ?? 10_000_000); // 10,000 km
-const MAX_PROXIMITY_KM = Number(process.env.EVENT_MAX_PROXIMITY_KM ?? 10_000); // 10,000 km
+// Configurable thresholds with sensible defaults and safe parsing
+const DEFAULT_MAX_METADATA_BYTES = 8192;
+const DEFAULT_MAX_COORD_DECIMALS = 6;
+const DEFAULT_MAX_RADIUS_METERS = 10_000_000; // 10,000 km
+const DEFAULT_MAX_PROXIMITY_KM = 10_000; // 10,000 km
+
+function parseNonNegativeInt(envVal: string | undefined, fallback: number): number {
+  if (envVal == null) return fallback;
+  const parsed = Number.parseInt(envVal, 10);
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0) return fallback;
+  return parsed;
+}
+
+function parsePositiveFloat(envVal: string | undefined, fallback: number): number {
+  if (envVal == null) return fallback;
+  const parsed = Number.parseFloat(envVal);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return parsed;
+}
+
+const MAX_METADATA_BYTES = parseNonNegativeInt(
+  process.env.EVENT_METADATA_MAX_BYTES,
+  DEFAULT_MAX_METADATA_BYTES,
+);
+
+// Ensure non-negative integer for coordinate decimals
+const MAX_COORD_DECIMALS = parseNonNegativeInt(
+  process.env.EVENT_COORDINATE_MAX_DECIMALS,
+  DEFAULT_MAX_COORD_DECIMALS,
+);
+
+// Ensure finite positive numbers for radius/proximity
+const MAX_RADIUS_METERS = parsePositiveFloat(
+  process.env.EVENT_MAX_RADIUS_METERS,
+  DEFAULT_MAX_RADIUS_METERS,
+);
+const MAX_PROXIMITY_KM = parsePositiveFloat(
+  process.env.EVENT_MAX_PROXIMITY_KM,
+  DEFAULT_MAX_PROXIMITY_KM,
+);
 
 function countDecimalPlaces(n: number): number {
   if (!Number.isFinite(n)) return 0;
-  const s = String(n);
+  const s = n.toFixed(20).replace(/\.?0+$/, '');
   const idx = s.indexOf('.');
   if (idx < 0) return 0;
   return s.length - idx - 1;
@@ -170,6 +205,13 @@ export function validateLocationEvent(data: unknown): ValidationResult<LocationE
     errors.push('Valid longitude (-180 to 180) is required');
   }
 
+  // Reject coordinates at (0,0)
+  if (typeof event.lat === 'number' && typeof event.lon === 'number') {
+    if (event.lat === 0 && event.lon === 0) {
+      errors.push('Coordinates (0, 0) are not allowed');
+    }
+  }
+
   // Optional fields validation
   if (
     event.proximityKm !== undefined &&
@@ -241,6 +283,13 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
 
   if (typeof event.radiusMeters !== 'number' || event.radiusMeters <= 0) {
     errors.push('radiusMeters must be a positive number');
+  }
+
+  // Reject coordinates at (0,0)
+  if (typeof event.lat === 'number' && typeof event.lon === 'number') {
+    if (event.lat === 0 && event.lon === 0) {
+      errors.push('Coordinates (0, 0) are not allowed');
+    }
   }
 
   // Enforce coordinate precision

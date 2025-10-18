@@ -1,5 +1,6 @@
 import { type Kysely, type Selectable } from 'kysely';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 import type { ProximityDatabase } from '../database/database.js';
 import type {
   IUserPerimeterStateRepository,
@@ -26,7 +27,7 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
 
   async upsertState(state: Partial<UserPerimeterState>): Promise<UserPerimeterState> {
     if (state.userId == null || state.incidentId == null) {
-      throw new Error('userId and incidentId are required for upsertState');
+      throw new BadValueError('userId and incidentId are required for upsertState');
     }
 
     const upsertData = {
