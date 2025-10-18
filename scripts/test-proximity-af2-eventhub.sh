@@ -208,6 +208,29 @@ fs.writeFileSync(file, JSON.stringify(json, null, 2));
 EOF
 fi
 
+# If using Azurite for storage, ensure it's running (Event Hub trigger requires Blob checkpointing)
+USE_AZURITE=$(node -e "const f=require('fs');const j=JSON.parse(f.readFileSync('$SETTINGS_FILE','utf8'));console.log((j.Values.AzureWebJobsStorage||'').includes('UseDevelopmentStorage=true')?'true':'false')")
+if [[ "$USE_AZURITE" == "true" ]]; then
+  if ! nc -z 127.0.0.1 10000 >/dev/null 2>&1; then
+    echo "[step] Starting Azurite (Blob/Queue/Table) on ports 10000-10002"
+    # Try to start existing container; if absent, run a new one
+    if docker ps -a --format '{{.Names}}' | grep -q '^horizon-platform-dev-azurite$'; then
+      docker start horizon-platform-dev-azurite >/dev/null || true
+    else
+      docker run -d --name horizon-platform-dev-azurite \
+        -p 10000:10000 -p 10001:10001 -p 10002:10002 \
+        mcr.microsoft.com/azure-storage/azurite >/dev/null
+    fi
+    # Wait briefly for Azurite to be ready
+    for i in {1..10}; do
+      if nc -z 127.0.0.1 10000 >/dev/null 2>&1; then break; fi
+      sleep 1
+    done
+  else
+    echo "[info] Azurite already running on 10000"
+  fi
+fi
+
 echo "[step] Building DI bundle"
 pnpm run build:af2-di
 
