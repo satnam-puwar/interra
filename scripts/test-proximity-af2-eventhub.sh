@@ -40,6 +40,32 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# Global state for cleanup
+FUNC_PID=""
+FUNC_LOG=""
+COMPOSE_STARTED=false
+
+# Cleanup handler: stop Functions host and bring down docker compose profiles unless KEEP_HOST=true
+cleanup() {
+  local ec=$?
+  echo "[cleanup] Running cleanup handler (exit code: $ec)"
+
+  if [[ "${KEEP_HOST:-false}" == true ]]; then
+    echo "[keep] KEEP_HOST=true; skipping stop of host and docker compose down."
+  else
+    if [[ -n "${FUNC_PID:-}" ]]; then
+      echo "[cleanup] Stopping Functions host (PID ${FUNC_PID})"
+      kill "${FUNC_PID}" 2>/dev/null || true
+    fi
+    if [[ "${COMPOSE_STARTED}" == true ]]; then
+      echo "[cleanup] Bringing down docker compose profiles (migrations, proximity-alerts)"
+      docker compose --profile migrations --profile proximity-alerts down || true
+    fi
+  fi
+}
+
+trap cleanup EXIT INT TERM
+
 # Defaults
 EH_CONN_ENV="${EH_CONN:-}"
 EH_HUB="${EH_LOCATIONS:-locations-eh}"
@@ -59,6 +85,11 @@ HOST_WAIT_SECONDS=45
 CONSUME_WAIT_SECONDS=12
 USE_COSMOS=false
 VERIFY_COSMOS_JOBS=false
+
+# Escape a string for safe inclusion in single-quoted SQL literals (doubles single quotes)
+sql_escape() {
+  printf "%s" "$1" | sed "s/'/''/g"
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -94,6 +125,7 @@ fi
 
 command -v pnpm >/dev/null 2>&1 || { echo "[error] pnpm not found" >&2; exit 1; }
 command -v func >/dev/null 2>&1 || { echo "[error] Azure Functions Core Tools (func) not found in PATH" >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "[error] python3 not found" >&2; exit 1; }
 
 echo "[cleanup] Killing any stale func host processes from previous runs"
 pkill -f "func start" 2>/dev/null || true
@@ -111,6 +143,7 @@ fi
 
 echo "[step] Starting Postgres + Redis containers"
 docker compose --profile migrations --profile proximity-alerts up -d dev-pg-1 dev-pg-1-create-databases dev-redis-1
+COMPOSE_STARTED=true
 
 if [[ "$USE_COSMOS" == true ]]; then
   echo "[info] Cosmos DB enabled - will use connection from local.settings.json"
@@ -131,9 +164,18 @@ done
 if [[ "$SKIP_MIGRATIONS" == false ]]; then
   echo "[step] Repairing proximity-alerts migrations (to fix checksum mismatches in dev)"
   # Attempt a Flyway repair to handle checksum drift in local dev DBs
-  docker compose --profile migrations run --rm proximity-alerts-migrate repair || true
+  if docker compose --profile migrations run --rm proximity-alerts-migrate repair; then
+    echo "[info] Flyway repair completed (dev convenience)"
+  else
+    echo "[warn] Flyway repair failed; continuing to attempt migrations" >&2
+  fi
   echo "[step] Running proximity-alerts migrations"
-  docker compose --profile migrations up proximity-alerts-migrate
+  if docker compose --profile migrations up proximity-alerts-migrate; then
+    echo "[info] Proximity-alerts migrations completed successfully"
+  else
+    echo "[error] Proximity-alerts migrations failed" >&2
+    exit 1
+  fi
 else
   echo "[skip] Skipping migrations (caller responsibility)"
 fi
@@ -145,68 +187,11 @@ if [[ ! -f "$SETTINGS_FILE" ]]; then
   echo "[info] Created local.settings.json from sample"
 fi
 
-# Make EH consumer group available to the Node helper that updates local.settings.json
+# Forward EH_CONSUMER_GROUP for the helper script to use
 export EH_CONSUMER_GROUP
 
-if [[ "$USE_COSMOS" == true ]]; then
-  echo "[step] Updating local.settings.json (enable trigger, set EH vars, ENABLE Cosmos DB)"
-  # Use existing Azure Cosmos DB connection from local.settings.json
-  node - "$SETTINGS_FILE" "$EH_CONN_ENV" "$EH_HUB" <<'EOF'
-const fs = require('fs');
-const [,, file, ehConn, hub] = process.argv;
-const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-json.Values ||= {};
-json.Values.EH_CONN = ehConn;
-json.Values.EH_LOCATIONS = hub;
-json.Values.EH_CONSUMER_GROUP = process.env.EH_CONSUMER_GROUP || json.Values.EH_CONSUMER_GROUP || '$Default';
-json.Values['AzureWebJobs.locationProcessor.Disabled'] && delete json.Values['AzureWebJobs.locationProcessor.Disabled'];
-
-// Enable Cosmos - use existing Azure connection
-delete json.Values.SKIP_COSMOS_VERIFY;
-
-// Parse connection string to extract endpoint/key if available
-if (json.Values.COSMOS_CONNECTION_STRING && !json.Values.COSMOS_CONNECTION_STRING.includes('dummy')) {
-  console.log('[info] Using Azure Cosmos DB from COSMOS_CONNECTION_STRING');
-  const connStr = json.Values.COSMOS_CONNECTION_STRING;
-  const parts = connStr.split(';').reduce((acc, part) => {
-    const [k, ...vParts] = part.split('=');
-    if (k && vParts.length > 0) acc[k.trim()] = vParts.join('=').trim();
-    return acc;
-  }, {});
-  if (parts.AccountEndpoint) json.Values.COSMOS_ENDPOINT = parts.AccountEndpoint;
-  if (parts.AccountKey) json.Values.COSMOS_KEY = parts.AccountKey;
-  json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'cosnodb-pub';
-  json.Values.COSMOS_AUTO_PROVISION = json.Values.COSMOS_AUTO_PROVISION || 'false';
-} else {
-  console.log('[warn] No valid COSMOS_CONNECTION_STRING found in local.settings.json');
-  console.log('[warn] Cosmos DB interaction will fail. Add valid Azure Cosmos connection to local.settings.json');
-}
-
-// Ensure AzureWebJobsStorage is set (required for Event Hub triggers)
-json.Values.AzureWebJobsStorage = json.Values.AzureWebJobsStorage || 'UseDevelopmentStorage=true';
-fs.writeFileSync(file, JSON.stringify(json, null, 2));
-EOF
-else
-  echo "[step] Updating local.settings.json (enable trigger, set EH vars, skip cosmos verify)"
-  node - "$SETTINGS_FILE" "$EH_CONN_ENV" "$EH_HUB" <<'EOF'
-const fs = require('fs');
-const [,, file, ehConn, hub] = process.argv;
-const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-json.Values ||= {};
-json.Values.EH_CONN = ehConn;
-json.Values.EH_LOCATIONS = hub;
-json.Values.EH_CONSUMER_GROUP = process.env.EH_CONSUMER_GROUP || json.Values.EH_CONSUMER_GROUP || '$Default';
-json.Values['AzureWebJobs.locationProcessor.Disabled'] && delete json.Values['AzureWebJobs.locationProcessor.Disabled'];
-json.Values.SKIP_COSMOS_VERIFY = 'true';
-// Provide dummy Cosmos settings so DI validation passes when skipping verification
-json.Values.COSMOS_ENDPOINT = json.Values.COSMOS_ENDPOINT || 'https://dummy.documents.azure.com:443/';
-json.Values.COSMOS_KEY = json.Values.COSMOS_KEY || 'dummy-key';
-json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'dummy-db';
-// Ensure AzureWebJobsStorage is set (required for Event Hub triggers)
-json.Values.AzureWebJobsStorage = json.Values.AzureWebJobsStorage || 'UseDevelopmentStorage=true';
-fs.writeFileSync(file, JSON.stringify(json, null, 2));
-EOF
-fi
+echo "[step] Updating local.settings.json (enable trigger, set EH vars; useCosmos=$USE_COSMOS)"
+node scripts/setup-af2-local-settings.js "$SETTINGS_FILE" "$EH_CONN_ENV" "$EH_HUB" "$USE_COSMOS" "${COSMOS_CONN_STR:-}"
 
 # If using Azurite for storage, ensure it's running (Event Hub trigger requires Blob checkpointing)
 USE_AZURITE=$(node -e "const f=require('fs');const j=JSON.parse(f.readFileSync('$SETTINGS_FILE','utf8'));console.log((j.Values.AzureWebJobsStorage||'').includes('UseDevelopmentStorage=true')?'true':'false')")
@@ -257,6 +242,34 @@ if lsof -ti:$FUNC_PORT >/dev/null 2>&1; then
   echo "[info] Using port $FUNC_PORT"
 fi
 
+# Configure Event Hubs initial offset so a restart or slow startup won't miss our test event
+# Use an enqueued time a few minutes in the past
+EH_INITIAL_OFFSET_TIME=$(python3 - <<'PY'
+import datetime
+print((datetime.datetime.utcnow() - datetime.timedelta(minutes=10)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+PY
+)
+export AzureFunctionsJobHost__extensions__eventHubs__initialOffsetOptions__type="fromEnqueuedTime"
+export AzureFunctionsJobHost__extensions__eventHubs__initialOffsetOptions__enqueuedTimeUtc="$EH_INITIAL_OFFSET_TIME"
+CHECKPOINT_CONTAINER="azure-webjobs-eventhub-e2e-$(date +%s)"
+export AzureFunctionsJobHost__extensions__eventHubs__checkpointContainer="$CHECKPOINT_CONTAINER"
+export AzureFunctionsJobHost__extensions__eventHubs__trackLastEnqueuedEventProperties="true"
+echo "[info] Event Hubs initial offset configured: type=fromEnqueuedTime enqueuedTimeUtc=$EH_INITIAL_OFFSET_TIME"
+echo "[info] Using unique checkpoint container: $CHECKPOINT_CONTAINER"
+
+# Increase logging verbosity to aid debugging Event Hubs listener state
+export AzureFunctionsJobHost__logging__logLevel__Host__Triggers__EventHubs="Trace"
+export AzureFunctionsJobHost__logging__logLevel__Function__locationProcessor="Trace"
+export AzureFunctionsJobHost__logging__logLevel__Azure__Messaging__EventHubs="Information"
+# Use WebSockets transport for Event Hubs to improve connectivity behind proxies or on restricted networks
+export AzureFunctionsJobHost__extensions__eventHubs__transportType="AmqpWebSockets"
+# Set AzureWebJobs-prefixed equivalents for older host compatibility
+export AzureWebJobs__extensions__eventHubs__transportType="AmqpWebSockets"
+export AzureWebJobs__extensions__eventHubs__initialOffsetOptions__type="fromEnqueuedTime"
+export AzureWebJobs__extensions__eventHubs__initialOffsetOptions__enqueuedTimeUtc="$EH_INITIAL_OFFSET_TIME"
+export AzureWebJobs__extensions__eventHubs__checkpointContainer="$CHECKPOINT_CONTAINER"
+export AzureWebJobs__extensions__eventHubs__trackLastEnqueuedEventProperties="true"
+
 echo "[step] Starting Functions host (background, verbose, port $FUNC_PORT)"
 pushd "$AF2_DIR" >/dev/null
 FUNC_LOG="$(mktemp)"
@@ -265,47 +278,50 @@ FUNC_PID=$!
 popd >/dev/null
 
 echo "[wait] Waiting for host to initialize (up to ${HOST_WAIT_SECONDS}s)"
+STARTUP_SUCCESS=false
 for ((i=1;i<=HOST_WAIT_SECONDS;i++)); do
   if grep -qi "Job host started" "$FUNC_LOG" 2>/dev/null; then
+    STARTUP_SUCCESS=true
     break
   fi
-  # Check for fatal errors early
+  # Check fatal errors early and exit immediately with diagnostics
+  if grep -qi "Incompatible Node.js version" "$FUNC_LOG" 2>/dev/null; then
+    echo "[error] Functions host failed due to incompatible Node.js version."
+    echo "        Install / switch to a supported Node.js LTS (e.g. 20.x) via nvm, volta, or asdf, then re-run."
+    echo "        Example: nvm install 20 && nvm use 20"
+    echo "[log] Full recent host log:" && tail -n 120 "$FUNC_LOG"
+    kill "$FUNC_PID" 2>/dev/null || true
+    exit 1
+  fi
   if grep -qi "Port.*is unavailable" "$FUNC_LOG" 2>/dev/null; then
     echo "[error] Port conflict detected even after cleanup. Host log:"
-    cat "$FUNC_LOG"
+    tail -n 120 "$FUNC_LOG"
     kill "$FUNC_PID" 2>/dev/null || true
     exit 1
   fi
   sleep 1
-done || true
+done
 
-# Diagnose host startup
-if grep -qi "Incompatible Node.js version" "$FUNC_LOG"; then
-  echo "[error] Functions host failed due to incompatible Node.js version."
-  echo "        Install / switch to a supported Node.js LTS (e.g. 20.x) via nvm, volta, or asdf, then re-run."
-  echo "        Example: nvm install 20 && nvm use 20"
-  echo "[log] Full recent host log:" && tail -n 80 "$FUNC_LOG"
+if [[ "$STARTUP_SUCCESS" != true ]]; then
+  echo "[error] Host did not report 'Job host started' within ${HOST_WAIT_SECONDS}s; aborting." >&2
+  echo "[log] Tail of host log:" && tail -n 120 "$FUNC_LOG"
   kill "$FUNC_PID" 2>/dev/null || true
   exit 1
 fi
 
-if grep -qi "Port.*is unavailable" "$FUNC_LOG" 2>/dev/null; then
-  echo "[error] Host failed to start due to port conflict. Ensure no other func host is running."
-  echo "[log] Host log:" && cat "$FUNC_LOG"
-  kill "$FUNC_PID" 2>/dev/null || true
-  exit 1
-fi
-
-if ! grep -qi "Job host started" "$FUNC_LOG" 2>/dev/null; then
-  echo "[warn] Host did not report 'Job host started' within wait window; continuing but consumption may fail."
-fi
+echo "[wait] Giving the Event Hub listener a short warm-up (3s)"
+sleep 3
 
 echo "[diag] First 40 lines of host log:" && head -n 40 "$FUNC_LOG" || true
 echo "[diag] Last 40 lines of host log:" && tail -n 40 "$FUNC_LOG" || true
 
 if [[ "$SEED_INCIDENT" == true ]]; then
   echo "[seed] Inserting synthetic incident near lat=$LAT lon=$LON (radius 750m)"
-  docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -d proximity -c "INSERT INTO proximity.incidents (tenant_id, name, description, location, radius_meters, status, metadata) VALUES (gen_random_uuid(), 'Seed Incident', 'Synthetic incident for test user proximity', ST_GeogFromText('SRID=4326;POINT(${LON} ${LAT})'), 750, 'active', '{\"seed\":true}');" || true
+  if docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -d proximity -c "INSERT INTO proximity.incidents (tenant_id, name, description, location, radius_meters, status, metadata) VALUES (gen_random_uuid(), 'Seed Incident', 'Synthetic incident for test user proximity', ST_GeogFromText('SRID=4326;POINT(${LON} ${LAT})'), 750, 'active', '{\"seed\":true}');"; then
+    echo "[info] Seed incident inserted successfully"
+  else
+    echo "[warn] Failed to insert seed incident" >&2
+  fi
 fi
 
 echo "[step] Publishing location event to Event Hub"
@@ -325,7 +341,9 @@ echo "[verify] Redis user location key (if set)"
 docker exec -i horizon-platform-dev-redis-1 redis-cli HGETALL user:location:$USER_ID || true
 
 echo "[verify] Perimeter state rows for test user (if any)"
-docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -d proximity -c "SELECT user_id, incident_id, is_inside, distance_meters, entered_at, last_notified_at FROM proximity.user_perimeter_state WHERE user_id = '$USER_ID' ORDER BY updated_at DESC LIMIT 3;" || true
+# Safely escape the user id for SQL
+ESCAPED_USER_ID="$(sql_escape "$USER_ID")"
+docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -d proximity -c "SELECT user_id, incident_id, is_inside, distance_meters, entered_at, last_notified_at FROM proximity.user_perimeter_state WHERE user_id = '$ESCAPED_USER_ID' ORDER BY updated_at DESC LIMIT 3;" || true
 
 echo "[verify] Function invocation log lines (locationProcessor)"
 grep -i "locationProcessor" "$FUNC_LOG" | tail -n 15 || true
@@ -333,22 +351,20 @@ grep -i "locationProcessor" "$FUNC_LOG" | tail -n 15 || true
 if [[ "$VERIFY_COSMOS_JOBS" == true ]]; then
   echo "[verify] Cosmos DB notification jobs and history"
   
-  # Read Cosmos config from local.settings.json
-  COSMOS_CONFIG=$(node -e "
-    const fs = require('fs');
-    const json = JSON.parse(fs.readFileSync('$SETTINGS_FILE', 'utf8'));
-    console.log(JSON.stringify({
-      connectionString: json.Values.COSMOS_CONNECTION_STRING || '',
-      endpoint: json.Values.COSMOS_ENDPOINT || '',
-      key: json.Values.COSMOS_KEY || '',
-      db: json.Values.COSMOS_DB || 'prox'
-    }));
-  ")
+  # Ensure jq is available for JSON parsing
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "[error] jq not found in PATH; required to parse Cosmos config JSON" >&2
+    exit 1
+  fi
   
-  export COSMOS_CONNECTION_STRING=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).connectionString)")
-  export COSMOS_ENDPOINT=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).endpoint)")
-  export COSMOS_KEY=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).key)")
-  export COSMOS_DB=$(echo "$COSMOS_CONFIG" | node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf-8')).db)")
+  # Read Cosmos config from local.settings.json using a single extractor
+  COSMOS_CONFIG=$(pnpm -s tsx "$AF2_DIR/scripts/extract-cosmos-config.ts" "$SETTINGS_FILE")
+  
+  # Export variables by parsing the JSON once with jq
+  export COSMOS_CONNECTION_STRING=$(echo "$COSMOS_CONFIG" | jq -r '.connectionString')
+  export COSMOS_ENDPOINT=$(echo "$COSMOS_CONFIG" | jq -r '.endpoint')
+  export COSMOS_KEY=$(echo "$COSMOS_CONFIG" | jq -r '.key')
+  export COSMOS_DB=$(echo "$COSMOS_CONFIG" | jq -r '.db')
   
   echo "[info] Querying Cosmos DB: $(echo $COSMOS_ENDPOINT | sed 's/https:\/\///' | cut -d':' -f1) / database: $COSMOS_DB"
   
@@ -368,20 +384,31 @@ fi
 
 if [[ "$REQUIRE_CONSUME" == true ]]; then
   echo "[assert] Checking that at least one perimeter state row exists for user $USER_ID"
-  COUNT=$(docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -t -d proximity -c "SELECT COUNT(*) FROM proximity.user_perimeter_state WHERE user_id = '$USER_ID';" | tr -d '[:space:]') || COUNT=0
+  # Use the escaped value in the count query as well
+  ESCAPED_USER_ID="$(sql_escape "$USER_ID")"
+  COUNT=$(docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -t -d proximity -c "SELECT COUNT(*) FROM proximity.user_perimeter_state WHERE user_id = '$ESCAPED_USER_ID';" | tr -d '[:space:]') || COUNT=0
   if [[ -z "$COUNT" || "$COUNT" == "0" ]]; then
     # Allow success if function log shows successful processing
     if grep -qi "Successfully processed location events" "$FUNC_LOG"; then
       echo "[pass] Function processed events (log confirmed) but no perimeter state row for user (likely no matching incident)."
     else
-      echo "[diag] Searching for execution attempts and errors..."
-      grep -i "Executing 'Functions.locationProcessor'" "$FUNC_LOG" | tail -n 5 || true
-      grep -i "Failed" "$FUNC_LOG" | tail -n 5 || true
-      echo "[log] Last 120 lines of host log:" && tail -n 120 "$FUNC_LOG" || true
-      echo "[error] No perimeter state row for user and success log not found; event may not have been consumed." >&2
-      echo "        Review function log (grep locationProcessor) for errors." >&2
-      kill "$FUNC_PID" 2>/dev/null || true
-      exit 2
+      echo "[retry] No row and no success log; republishing one more event and waiting extra (15s) before failing"
+      pnpm tsx "$AF2_DIR/scripts/publish-location-event.ts" \
+        --user "$USER_ID" --lat "$LAT" --lon "$LON" --proximityKm "$PROXIMITY_KM"
+      sleep 15
+      COUNT=$(docker exec -i horizon-platform-dev-pg-1 psql -U local-admin -t -d proximity -c "SELECT COUNT(*) FROM proximity.user_perimeter_state WHERE user_id = '$ESCAPED_USER_ID';" | tr -d '[:space:]') || COUNT=0
+      if [[ -z "$COUNT" || "$COUNT" == "0" ]]; then
+        echo "[diag] Searching for execution attempts and errors..."
+        grep -i "Executing 'Functions.locationProcessor'" "$FUNC_LOG" | tail -n 5 || true
+        grep -i "Failed" "$FUNC_LOG" | tail -n 5 || true
+        echo "[log] Last 200 lines of host log:" && tail -n 200 "$FUNC_LOG" || true
+        echo "[error] No perimeter state row for user and success log not found; event may not have been consumed." >&2
+        echo "        Review function log (grep locationProcessor) for errors." >&2
+        kill "$FUNC_PID" 2>/dev/null || true
+        exit 2
+      else
+        echo "[pass] Consumption confirmed on retry ($COUNT row(s) for user)."
+      fi
     fi
   else
     echo "[pass] Consumption confirmed ($COUNT row(s) for user)."
@@ -390,12 +417,11 @@ fi
 
 echo "[info] Tail of function host log:" && tail -n 40 "$FUNC_LOG"
 
-if [[ "$KEEP_HOST" == false ]]; then
-  echo "[cleanup] Stopping Functions host (PID $FUNC_PID)"
-  kill "$FUNC_PID" 2>/dev/null || true
-else
+# If KEEP_HOST=true, leave the host/containers running. Unset FUNC_PID so trap won't kill it.
+if [[ "$KEEP_HOST" == true ]]; then
   echo "[keep] Leaving Functions host running (PID $FUNC_PID)"
   echo "       Log file: $FUNC_LOG"
+  unset FUNC_PID
 fi
 
 if [[ "$DEBUG_HOST" == true ]]; then
