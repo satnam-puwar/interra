@@ -52,72 +52,9 @@
 			"group": "build"
 		},
 		{
-			"label": "pnpm test:coverage (proximity-alerts) - run",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "pnpm test:coverage (proximity-alerts) - run 2",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "pnpm test:coverage (proximity-alerts) - run",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "vitest - proximity-alerts (green)",
+			"label": "vitest - proximity-alerts (ad-hoc)",
 			"type": "shell",
 			"command": "pnpm -s test -w services/proximity-alerts",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "pnpm test:coverage (proximity-alerts) - run 2",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "vitest - proximity-alerts (confirm green)",
-			"type": "shell",
-			"command": "pnpm -s test -w services/proximity-alerts",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "vitest - proximity-alerts (green)",
-			"type": "shell",
-			"command": "pnpm -s test -w services/proximity-alerts",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "pnpm test:coverage (proximity-alerts) - run",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "vitest - proximity-alerts (confirm green)",
-			"type": "shell",
-			"command": "pnpm -s test -w services/proximity-alerts",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "pnpm test:coverage (proximity-alerts) - run",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
 			"isBackground": false,
 			"group": "build"
 		}

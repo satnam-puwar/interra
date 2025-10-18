@@ -1,79 +1,38 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { PostgreSqlContainer } from '@testcontainers/postgresql';
-import path from 'path';
-import fs from 'fs';
-import { fileURLToPath } from 'url';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Kysely, PostgresDialect, CamelCasePlugin, sql } from 'kysely';
 import { Pool } from 'pg';
 import type { ProximityDatabase } from '../../infrastructure/database/database.js';
 import { PgLocationOfInterestRepository } from './loi.repository.js';
 import { UUID } from '@intterra/shared-domain/value-objects';
-let pg: StartedPostgreSqlContainer;
+import { setupDatabaseSnapshot } from '../database/db-testcontainer';
+
+let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let db: Kysely<ProximityDatabase>;
 let repo: PgLocationOfInterestRepository;
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const PROXIMITY_SCHEMA = 'proximity';
-
-async function runMigrations(pgUrl: string) {
-  const pgMod = await import('pg');
-  const client = new pgMod.Client({ connectionString: pgUrl });
-  await client.connect();
-  await client.query(`CREATE SCHEMA IF NOT EXISTS ${PROXIMITY_SCHEMA}`);
-  const migrationsDir = path.resolve(__dirname, '../database/migrations');
-  const files = fs
-    .readdirSync(migrationsDir)
-    .filter(f => f.endsWith('.sql'))
-    .sort();
-  for (const f of files) {
-    const sqlText = fs.readFileSync(path.join(migrationsDir, f), 'utf8');
-    await client.query(sqlText);
-  }
-  await client.end();
-}
 
 describe('PgLocationOfInterestRepository (integration)', () => {
   beforeAll(async () => {
-    pg = await new PostgreSqlContainer('postgis/postgis:15-3.5-alpine')
-      .withDatabase('proximity')
-      .withUsername('local')
-      .withPassword('local')
-      .withStartupTimeout(60_000)
-      .start();
-
-    const pgUrl = pg.getConnectionUri();
-    await runMigrations(pgUrl);
-
-    db = new Kysely<ProximityDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool({ connectionString: pgUrl }),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
-
-    repo = new PgLocationOfInterestRepository(db);
+    snapshot = await setupDatabaseSnapshot();
   }, 120_000);
 
   afterAll(async () => {
     await db?.destroy?.().catch(() => undefined);
-    await pg?.stop();
+    await snapshot?.pgContainer?.stop();
   }, 60_000);
 
+  beforeEach(async () => {
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<ProximityDatabase>({
+      dialect: new PostgresDialect({
+        pool: new Pool(snapshot.connectionConfig),
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgLocationOfInterestRepository(db);
+  });
+
   afterEach(async () => {
-    // Clean per test to avoid cross-test coupling
-    await db
-      .deleteFrom('proximity.reverse_geofence_index')
-      .execute()
-      .catch(() => undefined);
-    await db
-      .deleteFrom('proximity.incidents')
-      .execute()
-      .catch(() => undefined);
-    await db
-      .deleteFrom('proximity.locations_of_interest')
-      .execute()
-      .catch(() => undefined);
+    await db?.destroy?.().catch(() => undefined);
   });
 
   it('create() inserts geography via ST_GeogFromText and returns full row (returningAll)', async () => {

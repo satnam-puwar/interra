@@ -1,5 +1,8 @@
 import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
-import type { ProximityAlertsDIContainer } from '../di.js';
+import type {
+  ILoiUpdateProcessorServiceLike,
+  LocationProcessorDeps,
+} from './location-processor.deps.js';
 import type { LocationEvent, LoiUpdateEvent } from '../../domain/types/events.js';
 import { validateLocationEvent, validateLoiUpdateEvent } from '../../domain/events/validators.js';
 import { encodeGeohash } from '../utils/geohash.js';
@@ -35,13 +38,18 @@ export class LocationProcessorService implements ILocationProcessorService {
 
   constructor(
     private readonly config: LocationProcessorConfig,
-    private readonly container: ProximityAlertsDIContainer,
+    private readonly container: LocationProcessorDeps,
   ) {
     this.consumerClient = new EventHubConsumerClient(
       this.config.consumerGroup,
       this.config.connectionString,
       this.config.eventHubName,
     );
+  }
+
+  public setLoiUpdateProcessorService(svc: ILoiUpdateProcessorServiceLike): void {
+    // Attach late-bound dependency safely
+    (this.container as LocationProcessorDeps).loiUpdateProcessorService = svc;
   }
 
   async start(): Promise<void> {
@@ -70,7 +78,7 @@ export class LocationProcessorService implements ILocationProcessorService {
 
   async stop(): Promise<void> {
     this.isProcessing = false;
-    if (this.subscription) {
+    if (this.subscription != null) {
       await this.subscription.close();
       this.subscription = undefined;
     }
@@ -137,7 +145,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       const { loiUpdateProcessorService } = this.container;
       for (const loiEvent of validLoiEvents) {
         try {
-          await loiUpdateProcessorService.processLoiUpdate(loiEvent);
+          await loiUpdateProcessorService?.processLoiUpdate(loiEvent);
         } catch (error) {
           console.error('Error processing LOI update event:', error);
         }
@@ -187,9 +195,9 @@ export class LocationProcessorService implements ILocationProcessorService {
       const hasLast =
         last != null &&
         Object.keys(last).length > 0 &&
-        last.lat != null &&
-        last.lon != null &&
-        last.timestamp != null;
+        (last.lat ?? '') !== '' &&
+        (last.lon ?? '') !== '' &&
+        (last.timestamp ?? '') !== '';
 
       const distanceMoved = hasLast
         ? computeHaversineDistanceMeters(parseFloat(last.lat), parseFloat(last.lon), lat, lon)
@@ -207,11 +215,11 @@ export class LocationProcessorService implements ILocationProcessorService {
           since,
         );
 
-        if (recentIncidents.length > 0) {
+        if (Array.isArray(recentIncidents) && recentIncidents.length > 0) {
           const incidentsWithRadius = await Promise.all(
             recentIncidents.map(async ({ incidentId, distanceMeters }) => {
               const incident = await incidentRepository.getById(incidentId);
-              if (!incident) {
+              if (incident == null) {
                 const incId = String(incidentId as unknown as string);
                 throw new NotFoundError(`Incident not found: ${incId}`);
               }
@@ -226,18 +234,21 @@ export class LocationProcessorService implements ILocationProcessorService {
 
           for (const transition of transitions) {
             try {
-              if (transition.shouldNotify && transition.notificationType) {
+              const hasType =
+                typeof transition.notificationType === 'string' &&
+                transition.notificationType.length > 0;
+              if (transition.shouldNotify === true && hasType) {
                 const shouldEnqueue = await cosmosService.shouldEnqueue(
                   userIdStr,
                   transition.incidentId,
                 );
-                if (!shouldEnqueue) {
+                if (shouldEnqueue !== true) {
                   continue;
                 }
                 await cosmosService.enqueueNotification(
                   userIdStr,
                   transition.incidentId,
-                  transition.notificationType,
+                  transition.notificationType as string,
                 );
               }
             } catch (err) {
@@ -268,7 +279,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       proximityKm * 1000, // Convert km to meters
     );
 
-    if (nearbyIncidents.length === 0) {
+    if (!Array.isArray(nearbyIncidents) || nearbyIncidents.length === 0) {
       console.log('No incidents found within proximity for user', {
         userId: userIdStr,
         proximityKm,
@@ -286,7 +297,7 @@ export class LocationProcessorService implements ILocationProcessorService {
     const incidentsWithRadius = await Promise.all(
       nearbyIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
-        if (!incident) {
+        if (incident == null) {
           const incId = String(incidentId as unknown as string);
           throw new NotFoundError(`Incident not found: ${incId}`);
         }
@@ -302,7 +313,12 @@ export class LocationProcessorService implements ILocationProcessorService {
 
     // Deduplicate and enqueue notifications in a batch
     const queueItems = transitions
-      .filter(t => t.shouldNotify && Boolean(t.notificationType))
+      .filter(
+        t =>
+          t.shouldNotify === true &&
+          typeof t.notificationType === 'string' &&
+          t.notificationType.length > 0,
+      )
       .map(t => ({
         userId: userUUID ?? new UUID(userIdStr),
         incidentId: new UUID(
@@ -311,7 +327,7 @@ export class LocationProcessorService implements ILocationProcessorService {
               (t.incidentId as unknown as string),
           ),
         ),
-        notificationType: t.notificationType!,
+        notificationType: t.notificationType as string,
       }));
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
@@ -333,7 +349,7 @@ export class LocationProcessorService implements ILocationProcessorService {
 
     // Update reverse geofence index for user's locations of interest
     try {
-      if (!userUUID) {
+      if (userUUID == null) {
         console.warn('Invalid user UUID; attempting reverse geofence update with raw userId', {
           userId: userIdStr,
         });

@@ -228,14 +228,14 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     {
       redisService,
       cosmosService,
-      databaseService,
       incidentPerimeterService,
       reverseGeofenceService,
       rgiIndexService,
       perimeterStateService,
       incidentRepository,
       notificationQueueService,
-    } as ProximityAlertsDIContainer,
+      // loiUpdateProcessorService will be attached after it is created
+    },
   );
 
   // Create LOI update processor service
@@ -257,6 +257,9 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     locationProcessorService,
     notificationQueueService,
   } as ProximityAlertsDIContainer);
+
+  // Wire the loiUpdateProcessorService into the location processor deps now that it exists
+  locationProcessorService.setLoiUpdateProcessorService(loiUpdateProcessorService);
 
   return {
     db,
