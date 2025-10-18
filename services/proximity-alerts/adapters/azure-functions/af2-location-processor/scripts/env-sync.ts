@@ -9,11 +9,11 @@ const envPath = path.join(baseDir, '.env')
 function toEnvLine(key: string, value: unknown): string {
   if (value === undefined || value === null) return ''
   const stringValue = typeof value === 'string' ? value : JSON.stringify(value)
-  // Normalize newlines to literal \n, then escape backslashes and double quotes, and wrap in quotes
-  const normalized = String(stringValue).replace(/\r?\n/g, '\\n')
-  const escaped = normalized
+  // Escape order: backslashes -> double quotes -> normalize actual newlines to literal \n, then wrap in quotes
+  const escaped = String(stringValue)
     .replace(/\\/g, '\\\\') // escape backslashes
     .replace(/"/g, '\\"') // escape double quotes
+    .replace(/\r?\n/g, '\\n') // finally, normalize newline chars to literal \n
   return `${key}="${escaped}"`
 }
 

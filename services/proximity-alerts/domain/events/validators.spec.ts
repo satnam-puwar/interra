@@ -13,7 +13,7 @@ describe('Event Validators', () => {
       };
       const result = validateIncidentEvent(event);
       expect(result.isValid).toBe(true);
-      expect(result.data).toEqual(event);
+      expect(result.data).toEqual({ ...event, eventType: 'create' });
       expect(result.errors).toHaveLength(0);
     });
 
@@ -98,6 +98,63 @@ describe('Event Validators', () => {
         ]),
       );
     });
+
+    it('rejects coordinates exactly at (0, 0)', () => {
+      const bad = {
+        tenantId: 't',
+        name: 'Zero',
+        lat: 0,
+        lon: 0,
+        radiusMeters: 10,
+      };
+      const result = validateIncidentEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['Coordinates (0, 0) are not allowed']));
+    });
+
+    it('accepts boundary coordinates at lat ±90 and lon ±180', () => {
+      const e1 = { tenantId: 't', name: 'b1', lat: 90, lon: 180, radiusMeters: 10 };
+      const e2 = { tenantId: 't', name: 'b2', lat: -90, lon: -180, radiusMeters: 10 };
+      expect(validateIncidentEvent(e1).isValid).toBe(true);
+      expect(validateIncidentEvent(e2).isValid).toBe(true);
+    });
+
+    it('rejects large metadata payloads over the configured limit', () => {
+      const big = 'a'.repeat(9000);
+      const bad = {
+        tenantId: 't',
+        name: 'big',
+        lat: 1,
+        lon: 1,
+        radiusMeters: 10,
+        metadata: { big },
+      } as const;
+      const result = validateIncidentEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['metadata exceeds maximum size']));
+    });
+
+    it('rejects coordinates with excessive decimal precision', () => {
+      const bad = {
+        tenantId: 't',
+        name: 'p',
+        lat: 10.123456789,
+        lon: -20.987654321,
+        radiusMeters: 10,
+      };
+      const result = validateIncidentEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['coordinate precision exceeds limit']));
+    });
+
+    it('rejects unreasonably large radiusMeters values', () => {
+      const bad = { tenantId: 't', name: 'r', lat: 10, lon: 10, radiusMeters: 1e12 };
+      const result = validateIncidentEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(
+        expect.arrayContaining(['radiusMeters/proximityKm exceeds maximum allowed value']),
+      );
+    });
   });
 
   describe('validateLocationEvent', () => {
@@ -154,6 +211,37 @@ describe('Event Validators', () => {
         expect.arrayContaining(['metadata must be an object if provided']),
       );
     });
+
+    it('accepts boundary lat/lon', () => {
+      const e1 = { userId: 'u', lat: 90, lon: 180 };
+      const e2 = { userId: 'u', lat: -90, lon: -180 };
+      expect(validateLocationEvent(e1).isValid).toBe(true);
+      expect(validateLocationEvent(e2).isValid).toBe(true);
+    });
+
+    it('rejects too-large proximityKm', () => {
+      const bad = { userId: 'u', lat: 1, lon: 1, proximityKm: 1e9 };
+      const result = validateLocationEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(
+        expect.arrayContaining(['radiusMeters/proximityKm exceeds maximum allowed value']),
+      );
+    });
+
+    it('rejects excessive coordinate precision', () => {
+      const bad = { userId: 'u', lat: 45.123456789, lon: -60.987654321 };
+      const result = validateLocationEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['coordinate precision exceeds limit']));
+    });
+
+    it('rejects large metadata payloads', () => {
+      const big = 'b'.repeat(9000);
+      const bad = { userId: 'u', lat: 1, lon: 1, metadata: { big } };
+      const result = validateLocationEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['metadata exceeds maximum size']));
+    });
   });
 
   describe('validateLoiUpdateEvent', () => {
@@ -168,7 +256,7 @@ describe('Event Validators', () => {
       };
       const result = validateLoiUpdateEvent(event);
       expect(result.isValid).toBe(true);
-      expect(result.data).toEqual(event);
+      expect(result.data).toEqual({ ...event, eventType: 'upsert' });
     });
 
     it('sets default eventType=upsert when missing', () => {
@@ -208,6 +296,36 @@ describe('Event Validators', () => {
           'incidentCreationTimestamp must be a string if provided',
           'eventType must be one of: upsert, reindex',
         ]),
+      );
+    });
+
+    it('accepts boundary lat/lon for LOI', () => {
+      const e1 = { loiId: 'l', userId: 'u', lat: 90, lon: 180, radiusMeters: 10, enabled: true };
+      const e2 = { loiId: 'l', userId: 'u', lat: -90, lon: -180, radiusMeters: 10, enabled: true };
+      expect(validateLoiUpdateEvent(e1).isValid).toBe(true);
+      expect(validateLoiUpdateEvent(e2).isValid).toBe(true);
+    });
+
+    it('rejects excessive coordinate precision for LOI', () => {
+      const bad = {
+        loiId: 'l',
+        userId: 'u',
+        lat: 10.123456789,
+        lon: 10.987654321,
+        radiusMeters: 10,
+        enabled: true,
+      };
+      const result = validateLoiUpdateEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['coordinate precision exceeds limit']));
+    });
+
+    it('rejects unreasonably large radiusMeters for LOI', () => {
+      const bad = { loiId: 'l', userId: 'u', lat: 10, lon: 10, radiusMeters: 1e12, enabled: true };
+      const result = validateLoiUpdateEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(
+        expect.arrayContaining(['radiusMeters/proximityKm exceeds maximum allowed value']),
       );
     });
   });

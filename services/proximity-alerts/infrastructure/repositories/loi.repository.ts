@@ -92,8 +92,10 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     if (updates.description !== undefined) updateData.description = updates.description ?? null;
     if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
     if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
-    if (updates.incidentCreationTimestamp !== undefined)
+    // For incidentCreationTimestamp, treat explicit undefined as a signal to clear (set NULL)
+    if ('incidentCreationTimestamp' in updates) {
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
+    }
 
     if ('location' in updates) {
       updateData.location =

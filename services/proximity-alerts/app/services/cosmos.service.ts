@@ -126,7 +126,7 @@ export class CosmosService {
     await this._ready;
     const job = await this.getJobById(jobId);
     if (!job) return;
-    const updated: NotificationJob & { errorMessage?: string } = {
+    const updated: NotificationJob = {
       ...job,
       status,
       updatedAt: new Date().toISOString(),

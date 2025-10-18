@@ -64,9 +64,12 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       .deleteFrom('proximity.user_perimeter_state')
       .where('userId', '=', userId.attributes.value as string)
       .where('incidentId', '=', incidentId.attributes.value as string)
-      .execute();
+      .executeTakeFirst();
 
-    return result.length > 0;
+    // Rely on Kysely's DeleteResult
+    return (
+      Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0) > 0
+    );
   }
 
   async getActiveStatesForUser(userId: UUID): Promise<UserPerimeterState[]> {

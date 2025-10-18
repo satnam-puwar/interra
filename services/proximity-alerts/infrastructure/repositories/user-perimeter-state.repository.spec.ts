@@ -108,7 +108,9 @@ describe('PgUserPerimeterStateRepository', () => {
   });
 
   it('deleteState returns boolean', async () => {
-    const delRepo = new PgUserPerimeterStateRepository(new KyselyStub([1]) as any);
+    const delRepo = new PgUserPerimeterStateRepository(
+      new KyselyStub([{ numDeletedRows: 1 }]) as any,
+    );
     const deleted = await delRepo.deleteState(new UUID(base.userId), new UUID(base.incidentId));
     expect(deleted).toBe(true);
   });

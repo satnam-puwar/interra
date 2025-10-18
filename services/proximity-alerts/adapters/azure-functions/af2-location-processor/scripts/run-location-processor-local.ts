@@ -169,7 +169,7 @@ async function main() {
     if (loiRow) {
       // Parse WKT "POINT(lon lat)" from the geography (depends on driver)
       const wkt = (loiRow.location as unknown as string) || '';
-      const match = /POINT\\(([-0-9\\.]+)\\s+([-0-9\\.]+)\\)/.exec(wkt);
+  const match = /POINT\(([-0-9.]+)\s+([-0-9.]+)\)/.exec(wkt);
       const lon = match ? parseFloat(match[1]) : -122.4001;
       const lat = match ? parseFloat(match[2]) : 37.7899;
 

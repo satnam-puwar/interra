@@ -1,62 +1,85 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CosmosService } from './cosmos.service.ts';
 
 // Minimal in-memory fakes for @azure/cosmos Client shape we use
 vi.mock('@azure/cosmos', () => {
-  class Items {
-    private rows: any[];
-    constructor(rows: any[]) {
+  const classifyQuery = (
+    text: string,
+    params: Array<{ name: string; value: unknown }>,
+  ):
+    | 'getById'
+    | 'byUserIncidentPendingOrProcessing'
+    | 'byUserIncident'
+    | 'byShardAndStatus'
+    | 'all' => {
+    const norm = text.toLowerCase().replace(/\s+/g, ' ').trim();
+    const has = (n: string) => params.some(p => p.name.toLowerCase() === n.toLowerCase());
+
+    if (has('@id') || /\bwhere\s+c\.id\s*=\s*@id\b/.test(norm)) return 'getById';
+    if (has('@shardid') && has('@status')) return 'byShardAndStatus';
+    if (has('@userid') && has('@incidentid')) {
+      if (/\bstatus\s+in\s*\(/.test(norm)) return 'byUserIncidentPendingOrProcessing';
+      return 'byUserIncident';
+    }
+    return 'all';
+  };
+
+  class Items<T extends { id: string }> {
+    private rows: T[];
+    constructor(rows: T[] = []) {
       this.rows = rows;
     }
-    async create(doc: any) {
+    async create(doc: T) {
       this.rows.push(doc);
       return { resource: doc };
     }
-    query(q: any) {
+    // Public, type-safe replace that encapsulates internal storage
+    async replaceById(id: string, doc: T) {
+      const idx = this.rows.findIndex(r => r.id === id);
+      if (idx >= 0) {
+        this.rows[idx] = doc;
+      }
+      return { resource: doc };
+    }
+    query(q: { query?: string; parameters?: Array<{ name: string; value: unknown }> }) {
       const text: string = q?.query ?? '';
-      const params: Array<{ name: string; value: any }> = q?.parameters ?? [];
-      const get = (n: string) => params.find(p => p.name === n)?.value;
-      const resources = this.rows.filter(r => {
-        if (text.includes('WHERE c.id = @id')) {
-          return r.id === get('@id');
+      const params: Array<{ name: string; value: unknown }> = q?.parameters ?? [];
+      const get = (n: string) => params.find(p => p.name === n)?.value as unknown;
+      const queryType = classifyQuery(text, params as Array<{ name: string; value: unknown }>);
+      const resources = this.rows.filter((r: any) => {
+        switch (queryType) {
+          case 'getById':
+            return r.id === get('@id');
+          case 'byUserIncidentPendingOrProcessing':
+            return (
+              r.userId === get('@userId') &&
+              r.incidentId === get('@incidentId') &&
+              (r.status === 'PENDING' || r.status === 'PROCESSING')
+            );
+          case 'byUserIncident':
+            return r.userId === get('@userId') && r.incidentId === get('@incidentId');
+          case 'byShardAndStatus':
+            return r.shardId === get('@shardId') && r.status === get('@status');
+          case 'all':
+          default:
+            return true;
         }
-        if (
-          text.includes('c.userId = @userId') &&
-          text.includes('c.incidentId = @incidentId') &&
-          text.includes("c.status IN ('PENDING', 'PROCESSING')")
-        ) {
-          return (
-            r.userId === get('@userId') &&
-            r.incidentId === get('@incidentId') &&
-            (r.status === 'PENDING' || r.status === 'PROCESSING')
-          );
-        }
-        if (text.includes('c.userId = @userId') && text.includes('c.incidentId = @incidentId')) {
-          return r.userId === get('@userId') && r.incidentId === get('@incidentId');
-        }
-        if (text.includes('c.shardId = @shardId') && text.includes('c.status = @status')) {
-          return r.shardId === get('@shardId') && r.status === get('@status');
-        }
-        return true;
       });
       return { fetchNext: async () => ({ resources }) };
     }
   }
-  class Container {
-    public items: Items;
-    private byId = new Map<string, any>();
-    constructor(initial: any[] = []) {
+  class Container<T extends { id: string }> {
+    public items: Items<T>;
+    private byId = new Map<string, T>();
+    constructor(initial: T[] = []) {
       this.items = new Items(initial);
     }
-    item(id: string, _pk: any) {
+    item(id: string, _pk: unknown) {
       return {
-        replace: async (doc: any) => {
+        replace: async (doc: T) => {
           this.byId.set(id, doc);
-          const idx = (this.items as any).rows?.findIndex?.((r: any) => r.id === id);
-          if (typeof idx === 'number' && idx >= 0) {
-            (this.items as any).rows[idx] = doc;
-          }
-          return { resource: doc };
+          // Use the Items API instead of mutating internals
+          return this.items.replaceById(id, doc);
         },
       };
     }
@@ -65,13 +88,20 @@ vi.mock('@azure/cosmos', () => {
     }
   }
   class Database {
-    private containersMap = new Map<string, Container>();
+    private containersMap = new Map<string, Container<any>>();
     constructor() {
-      this.containersMap.set('notification_jobs', new Container());
-      this.containersMap.set('notification_history', new Container());
+      this.containersMap.set('notification_jobs', new Container<any>());
+      this.containersMap.set('notification_history', new Container<any>());
     }
     container(name: string) {
-      return this.containersMap.get(name)!;
+      const c = this.containersMap.get(name);
+      if (!c) {
+        const available = Array.from(this.containersMap.keys());
+        throw new Error(
+          `Cosmos mock: container '${name}' not found. Available: ${available.length > 0 ? available.join(', ') : '(none)'}`,
+        );
+      }
+      return c;
     }
     async read() {
       return { resource: { id: 'prox' } };
@@ -90,6 +120,10 @@ const OLD_ENV = process.env;
 describe('CosmosService', () => {
   beforeEach(() => {
     process.env = { ...OLD_ENV, COSMOS_AUTO_PROVISION: 'false', COSMOS_JOB_SHARDS: '10' };
+  });
+
+  afterEach(() => {
+    process.env = OLD_ENV;
   });
 
   it('creates and finds jobs idempotently; shouldEnqueue respects history and pending jobs', async () => {
@@ -157,7 +191,7 @@ describe('CosmosService', () => {
     await svc.updateJobStatus('job2', 'FAILED', 'boom');
     const job = await svc.getJobById('job2');
     expect(job?.status).toBe('FAILED');
-    expect((job as any).errorMessage).toBe('boom');
+    expect(job?.errorMessage).toBe('boom');
   });
 
   it('verifyInfrastructure logs success for db and containers', async () => {

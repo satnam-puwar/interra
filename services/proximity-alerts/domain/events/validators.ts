@@ -6,6 +6,34 @@ export interface ValidationResult<T> {
   errors: string[];
 }
 
+// Configurable thresholds with sensible defaults
+const MAX_METADATA_BYTES = Number(process.env.EVENT_METADATA_MAX_BYTES ?? 8192);
+const MAX_COORD_DECIMALS = Number(process.env.EVENT_COORDINATE_MAX_DECIMALS ?? 6);
+const MAX_RADIUS_METERS = Number(process.env.EVENT_MAX_RADIUS_METERS ?? 10_000_000); // 10,000 km
+const MAX_PROXIMITY_KM = Number(process.env.EVENT_MAX_PROXIMITY_KM ?? 10_000); // 10,000 km
+
+function countDecimalPlaces(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  const s = String(n);
+  const idx = s.indexOf('.');
+  if (idx < 0) return 0;
+  return s.length - idx - 1;
+}
+
+function metadataExceedsLimit(metadata: unknown): boolean {
+  try {
+    const json = JSON.stringify(metadata);
+    if (json == null) return false;
+    // Use TextEncoder for byte length in UTF-8
+
+    const size = new TextEncoder().encode(json).length;
+    return size > MAX_METADATA_BYTES;
+  } catch {
+    // If stringify fails, treat as invalid object elsewhere; not a size concern here
+    return false;
+  }
+}
+
 export function validateIncidentEvent(data: unknown): ValidationResult<IncidentEvent> {
   const errors: string[] = [];
 
@@ -30,6 +58,26 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
 
   if (typeof event.radiusMeters !== 'number' || event.radiusMeters <= 0) {
     errors.push('radiusMeters must be a positive number');
+  }
+
+  // Reject coordinates at (0,0)
+  if (typeof event.lat === 'number' && typeof event.lon === 'number') {
+    if (event.lat === 0 && event.lon === 0) {
+      errors.push('Coordinates (0, 0) are not allowed');
+    }
+  }
+
+  // Enforce decimal precision limits
+  if (typeof event.lat === 'number' && countDecimalPlaces(event.lat) > MAX_COORD_DECIMALS) {
+    errors.push('coordinate precision exceeds limit');
+  }
+  if (typeof event.lon === 'number' && countDecimalPlaces(event.lon) > MAX_COORD_DECIMALS) {
+    errors.push('coordinate precision exceeds limit');
+  }
+
+  // Enforce upper bound on radius
+  if (typeof event.radiusMeters === 'number' && event.radiusMeters > MAX_RADIUS_METERS) {
+    errors.push('radiusMeters/proximityKm exceeds maximum allowed value');
   }
 
   if (event.name == null || typeof event.name !== 'string') {
@@ -73,6 +121,12 @@ export function validateIncidentEvent(data: unknown): ValidationResult<IncidentE
     (event.metadata === null || typeof event.metadata !== 'object' || Array.isArray(event.metadata))
   ) {
     errors.push('metadata must be an object if provided');
+  }
+
+  if (event.metadata !== undefined && !Array.isArray(event.metadata) && event.metadata !== null) {
+    if (metadataExceedsLimit(event.metadata)) {
+      errors.push('metadata exceeds maximum size');
+    }
   }
 
   // Optional eventType validation
@@ -124,6 +178,19 @@ export function validateLocationEvent(data: unknown): ValidationResult<LocationE
     errors.push('proximityKm must be a positive number if provided');
   }
 
+  // Enforce coordinate precision
+  if (typeof event.lat === 'number' && countDecimalPlaces(event.lat) > MAX_COORD_DECIMALS) {
+    errors.push('coordinate precision exceeds limit');
+  }
+  if (typeof event.lon === 'number' && countDecimalPlaces(event.lon) > MAX_COORD_DECIMALS) {
+    errors.push('coordinate precision exceeds limit');
+  }
+
+  // Enforce proximity upper bound
+  if (typeof event.proximityKm === 'number' && event.proximityKm > MAX_PROXIMITY_KM) {
+    errors.push('radiusMeters/proximityKm exceeds maximum allowed value');
+  }
+
   if (event.timestamp !== undefined && typeof event.timestamp !== 'number') {
     errors.push('timestamp must be a number if provided');
   }
@@ -133,6 +200,12 @@ export function validateLocationEvent(data: unknown): ValidationResult<LocationE
     (event.metadata === null || typeof event.metadata !== 'object' || Array.isArray(event.metadata))
   ) {
     errors.push('metadata must be an object if provided');
+  }
+
+  if (event.metadata !== undefined && !Array.isArray(event.metadata) && event.metadata !== null) {
+    if (metadataExceedsLimit(event.metadata)) {
+      errors.push('metadata exceeds maximum size');
+    }
   }
 
   return errors.length === 0
@@ -168,6 +241,19 @@ export function validateLoiUpdateEvent(data: unknown): ValidationResult<LoiUpdat
 
   if (typeof event.radiusMeters !== 'number' || event.radiusMeters <= 0) {
     errors.push('radiusMeters must be a positive number');
+  }
+
+  // Enforce coordinate precision
+  if (typeof event.lat === 'number' && countDecimalPlaces(event.lat) > MAX_COORD_DECIMALS) {
+    errors.push('coordinate precision exceeds limit');
+  }
+  if (typeof event.lon === 'number' && countDecimalPlaces(event.lon) > MAX_COORD_DECIMALS) {
+    errors.push('coordinate precision exceeds limit');
+  }
+
+  // Enforce radius upper bound
+  if (typeof event.radiusMeters === 'number' && event.radiusMeters > MAX_RADIUS_METERS) {
+    errors.push('radiusMeters/proximityKm exceeds maximum allowed value');
   }
 
   if (typeof event.enabled !== 'boolean') {
