@@ -155,6 +155,75 @@ describe('Event Validators', () => {
         expect.arrayContaining(['radiusMeters/proximityKm exceeds maximum allowed value']),
       );
     });
+
+    it('rejects non-string status with both type and allowed-value errors', () => {
+      const bad = { tenantId: 't', name: 'x', lat: 10, lon: 10, radiusMeters: 10, status: 123 } as any;
+      const result = validateIncidentEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(
+        expect.arrayContaining([
+          'status must be a string if provided',
+          'status must be one of: active, inactive, resolved',
+        ]),
+      );
+    });
+
+    it('rejects non-string incidentId when provided', () => {
+      const bad = {
+        tenantId: 't',
+        name: 'x',
+        lat: 10,
+        lon: 10,
+        radiusMeters: 10,
+        incidentId: 42,
+      } as any;
+      const result = validateIncidentEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['incidentId must be a string if provided']));
+    });
+
+    it('rejects invalid eventType value for incident', () => {
+      const bad = {
+        tenantId: 't',
+        name: 'x',
+        lat: 10,
+        lon: 10,
+        radiusMeters: 10,
+        eventType: 'delete',
+      } as any;
+      const result = validateIncidentEvent(bad);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(
+        expect.arrayContaining(['eventType must be one of: create, update, reindex']),
+      );
+    });
+
+    it('accepts coordinates with exactly max decimal precision', () => {
+      const event = {
+        tenantId: 't',
+        name: 'precise',
+        lat: 10.123456,
+        lon: -20.654321,
+        radiusMeters: 10,
+      } as const;
+      const result = validateIncidentEvent(event);
+      expect(result.isValid).toBe(true);
+    });
+
+    it('handles circular metadata by ignoring size error and remaining valid', () => {
+      const meta: any = { a: 1 };
+      meta.self = meta; // circular reference -> JSON.stringify throws
+      const event = {
+        tenantId: 't',
+        name: 'circular',
+        lat: 10,
+        lon: 10,
+        radiusMeters: 10,
+        metadata: meta,
+      } as any;
+      const result = validateIncidentEvent(event);
+      expect(result.isValid).toBe(true);
+    });
   });
 
   describe('validateLocationEvent', () => {
@@ -242,6 +311,27 @@ describe('Event Validators', () => {
       expect(result.isValid).toBe(false);
       expect(result.errors).toEqual(expect.arrayContaining(['metadata exceeds maximum size']));
     });
+
+    it('rejects coordinates exactly at (0, 0) for location events', () => {
+      const bad = { userId: 'u', lat: 0, lon: 0 };
+      const result = validateLocationEvent(bad as any);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['Coordinates (0, 0) are not allowed']));
+    });
+
+    it('accepts coordinates with exactly max decimal precision for location', () => {
+      const ok = { userId: 'u', lat: 1.234567, lon: -2.345678 };
+      const result = validateLocationEvent(ok);
+      expect(result.isValid).toBe(true);
+    });
+
+    it('handles circular metadata gracefully (no size error)', () => {
+      const meta: any = { x: 1 };
+      meta.loop = meta;
+      const ok = { userId: 'u', lat: 1, lon: 1, metadata: meta } as any;
+      const result = validateLocationEvent(ok);
+      expect(result.isValid).toBe(true);
+    });
   });
 
   describe('validateLoiUpdateEvent', () => {
@@ -327,6 +417,26 @@ describe('Event Validators', () => {
       expect(result.errors).toEqual(
         expect.arrayContaining(['radiusMeters/proximityKm exceeds maximum allowed value']),
       );
+    });
+
+    it('rejects coordinates exactly at (0, 0) for LOI', () => {
+      const bad = { loiId: 'l', userId: 'u', lat: 0, lon: 0, radiusMeters: 10, enabled: true };
+      const result = validateLoiUpdateEvent(bad as any);
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual(expect.arrayContaining(['Coordinates (0, 0) are not allowed']));
+    });
+
+    it('accepts coordinates with exactly max decimal precision for LOI', () => {
+      const ok = {
+        loiId: 'l',
+        userId: 'u',
+        lat: 10.123456,
+        lon: -10.654321,
+        radiusMeters: 10,
+        enabled: true,
+      };
+      const result = validateLoiUpdateEvent(ok);
+      expect(result.isValid).toBe(true);
     });
   });
 });

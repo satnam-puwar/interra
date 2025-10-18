@@ -49,7 +49,7 @@ const MAX_PROXIMITY_KM = parsePositiveFloat(
 
 function countDecimalPlaces(n: number): number {
   if (!Number.isFinite(n)) return 0;
-  const s = n.toFixed(20).replace(/\.?0+$/, '');
+  const s = String(n);
   const idx = s.indexOf('.');
   if (idx < 0) return 0;
   return s.length - idx - 1;

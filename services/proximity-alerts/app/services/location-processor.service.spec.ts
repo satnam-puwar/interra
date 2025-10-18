@@ -44,7 +44,10 @@ describe('LocationProcessorService', () => {
       hSet: vi.fn(async () => Promise.resolve(1)),
       client: { expire: vi.fn(async () => Promise.resolve(1)) },
     },
-    cosmosService: { shouldEnqueue: vi.fn(async () => Promise.resolve(true)) },
+    cosmosService: {
+      shouldEnqueue: vi.fn(async () => Promise.resolve(true)),
+      enqueueNotification: vi.fn(async () => Promise.resolve()),
+    },
     perimeterStateService: {
       checkPerimeterTransition: vi.fn(async () => Promise.resolve([])),
     },
@@ -72,6 +75,9 @@ describe('LocationProcessorService', () => {
     },
     notificationQueueService: {
       enqueueTransitions: vi.fn(async () => Promise.resolve({ attempted: 1, enqueued: 1 })),
+    },
+    loiUpdateProcessorService: {
+      processLoiUpdate: vi.fn(async () => Promise.resolve()),
     },
   } as any;
 
@@ -191,5 +197,138 @@ describe('LocationProcessorService', () => {
       Promise.reject(new Error('down')),
     );
     await expect(svc.healthCheck()).rejects.toThrow('health check failed');
+  });
+
+  it('executes catch-up path and enqueues notifications based on transitions', async () => {
+    // No previous state -> force catch-up branch
+    container.redisService.hGetAll = vi.fn(async () => Promise.resolve({}));
+    // Return a recent incident from catch-up query
+    container.incidentPerimeterService.findRecentIncidentsWithinPerimeter = vi.fn(async () =>
+      Promise.resolve([
+        { incidentId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'), distanceMeters: 50 },
+        { incidentId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'), distanceMeters: 80 },
+      ]),
+    );
+    // Incident repo resolves both
+    container.incidentRepository.getById = vi.fn(async () =>
+      Promise.resolve({ radiusMeters: 500, incidentId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1') }),
+    );
+    // Transitions: one notify, one no-op
+    container.perimeterStateService.checkPerimeterTransition = vi.fn(async () =>
+      Promise.resolve([
+        {
+          shouldNotify: true,
+          notificationType: 'ENTER',
+          incidentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+        },
+        { shouldNotify: false, incidentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2' },
+      ]),
+    );
+    container.cosmosService.shouldEnqueue = vi.fn(async () => true);
+    container.cosmosService.enqueueNotification = vi.fn(async () => Promise.resolve());
+
+    // @ts-ignore private access for test
+    await (svc as any).processLocationEvents(
+      [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }],
+      { partitionId: '0' },
+    );
+
+    expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).toHaveBeenCalled();
+    expect(container.perimeterStateService.checkPerimeterTransition).toHaveBeenCalled();
+    expect(container.cosmosService.shouldEnqueue).toHaveBeenCalledTimes(1);
+    expect(container.cosmosService.enqueueNotification).toHaveBeenCalledTimes(1);
+    // Catch-up state updated and TTL set
+    expect(container.redisService.hSet).toHaveBeenCalledWith(expect.stringContaining('user:catchup:'), 'lat', '1');
+    expect(container.redisService.client.expire).toHaveBeenCalled();
+  });
+
+  it('handles error during catch-up transition processing without failing batch', async () => {
+    container.redisService.hGetAll = vi.fn(async () => Promise.resolve({}));
+    container.incidentPerimeterService.findRecentIncidentsWithinPerimeter = vi.fn(async () =>
+      Promise.resolve([{ incidentId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), distanceMeters: 30 }]),
+    );
+    container.incidentRepository.getById = vi.fn(async () =>
+      Promise.resolve({ radiusMeters: 500, incidentId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') }),
+    );
+    container.perimeterStateService.checkPerimeterTransition = vi.fn(async () =>
+      Promise.resolve([
+        {
+          shouldNotify: true,
+          notificationType: 'EXIT',
+          incidentId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        },
+      ]),
+    );
+    container.cosmosService.shouldEnqueue = vi.fn(async () => true);
+    container.cosmosService.enqueueNotification = vi.fn(async () => Promise.reject(new Error('fail')));
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    // @ts-ignore private access for test
+    await expect(
+      (svc as any).processLocationEvents(
+        [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }],
+        { partitionId: '0' },
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(errSpy).toHaveBeenCalledWith(
+      'Error processing catch-up incident for user',
+      expect.objectContaining({ userId: '00000000-0000-0000-0000-000000000000' }),
+    );
+    errSpy.mockRestore();
+  });
+
+  it('returns early and skips downstream work when no incidents within proximity', async () => {
+    container.incidentPerimeterService.findIncidentsWithinPerimeter = vi.fn(async () =>
+      Promise.resolve([]),
+    );
+    // Reset calls
+    container.redisService.geoAdd.mockClear();
+    container.rgiIndexService.computeIncidentsForLoi.mockClear();
+    container.redisService.hSet.mockClear();
+
+    // @ts-ignore private access
+    await (svc as any).processLocationEvents(
+      [{ body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } }],
+      { partitionId: '0' },
+    );
+
+    expect(container.redisService.geoAdd).not.toHaveBeenCalled();
+    expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
+    // Catch-up updates may have written to hSet, but location storage should not
+    const hsetCalls: unknown[][] = container.redisService.hSet.mock.calls;
+    expect(
+      hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:')),
+    ).toBe(false);
+  });
+
+  it('processes LOI events when enabled in location stream', async () => {
+    // Create a new service instance with LOI enabled
+    const svc2 = new LocationProcessorService(
+      { ...config, enableLoiEventsInLocationStream: true },
+      container,
+    );
+    // Make location validator invalid so LOI path is used
+    const locSpy = vi
+      .spyOn(validators, 'validateLocationEvent')
+      .mockReturnValue({ isValid: false, errors: ['invalid'] } as any);
+    const loiPayload = {
+      loiId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      userId: '00000000-0000-0000-0000-000000000000',
+      lat: 1,
+      lon: 2,
+      radiusMeters: 25,
+      enabled: true,
+    };
+    const loiSpy = vi
+      .spyOn(validators, 'validateLoiUpdateEvent')
+      .mockReturnValue({ isValid: true, data: loiPayload } as any);
+
+    // @ts-ignore private access
+    await (svc2 as any).processLocationEvents([{ body: loiPayload }], { partitionId: '0' });
+    expect(container.loiUpdateProcessorService.processLoiUpdate).toHaveBeenCalledWith(loiPayload);
+
+    locSpy.mockRestore();
+    loiSpy.mockRestore();
   });
 });
