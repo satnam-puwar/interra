@@ -38,6 +38,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
+  getLogoutUrl(): string {
+    return `${this.config.baseUrl}/oauth2/logout`;
+  }
+
   async exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse> {
     try {
       const body = new URLSearchParams({
