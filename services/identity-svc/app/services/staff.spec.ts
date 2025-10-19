@@ -51,6 +51,7 @@ function mockGroupRepo(): MockedObject<IGroupRepository> {
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
     createAuthExternalUser: vi.fn(),
+    getLogoutUrl: vi.fn(),
     createAuthExternalStaff: vi.fn(),
     createAuthExternalTenant: vi.fn(),
     getAuthUrl: vi.fn(),

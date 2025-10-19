@@ -59,6 +59,7 @@ function buildFastifyWithUserService(
   const fastify = buildFastifyTestServer();
   const mockExternalUserService: IOauth2Service = {
     externalAuthUrl: vi.fn(),
+    getLogoutUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
@@ -66,6 +67,7 @@ function buildFastifyWithUserService(
   const mockExternalAuthRepo: Partial<IOauth2Repository> = {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
+    getLogoutUrl: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),

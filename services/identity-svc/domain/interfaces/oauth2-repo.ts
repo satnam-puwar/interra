@@ -60,6 +60,7 @@ export interface AuthTenantResponseData {
 
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
+  getLogoutUrl(): string;
   exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse>;
   decodeIdToken(idToken: string): Promise<AuthUserData>;
   createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
