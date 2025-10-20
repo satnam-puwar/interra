@@ -1,0 +1,334 @@
+// Attachment Service Database Schema
+// Generated for dbdiagram.io
+// Use this schema at: https://dbdiagram.io/d
+
+Table attachments {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant context for the attachment']
+  storage_uri text [not null, note: 'URI of the storage blob in Azure Blob Storage']
+  file_name text [not null, note: 'The name of this file to be used when accessing this file']
+  file_description text [null, note: 'Optional description of the attachment']
+  file_size bigint [not null, note: 'File size in bytes']
+  file_hash text [not null, note: 'SHA-256 hash of the file contents for integrity verification']
+  content_type text [not null, note: 'The content_type of the file i.e. application/json, application/octet-stream']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null, note: 'User who created the attachment']
+  modified_at timestamptz [not null, default: `now()`]
+  modified_by uuid [not null, note: 'User who last modified the attachment']
+  version int [not null, default: 1, note: 'Version number for optimistic locking']
+  deleted bool [not null, default: false, note: 'Soft deletion flag']
+
+  // Indexes for optimal query performance
+  Indexes {
+    (tenant_id, created_at) [name: 'idx_attachments_tenant_date']
+    (tenant_id, deleted) [name: 'idx_attachments_tenant_deleted']
+    file_hash [name: 'idx_attachments_file_hash']
+    content_type [name: 'idx_attachments_content_type']
+    created_by [name: 'idx_attachments_created_by']
+    (file_size, content_type) [name: 'idx_attachments_size_type']
+  }
+
+  Note: '''
+  Attachments table stores metadata about files uploaded to Azure Blob Storage.
+  
+  Key Design Decisions:
+  - UUID primary keys for global uniqueness
+  - Tenant isolation through tenant_id
+  - File integrity verification through SHA-256 hashes
+  - Soft deletion for compliance and recovery
+  - Optimistic locking with version field
+  - Comprehensive indexing for multi-dimensional queries
+  
+  Performance Considerations:
+  - Partitioning by tenant_id recommended for large datasets
+  - Consider archival strategy for deleted attachments
+  - File hash index enables duplicate detection
+  - Content type index supports file type filtering
+  
+  Security Features:
+  - Tenant isolation enforced at database level
+  - File integrity verification
+  - Audit trail with created_by/modified_by
+  - Soft deletion preserves audit history
+  '''
+}
+
+Table attachment_links {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant context for the link']
+  attachment_id uuid [not null, ref: > attachments.id, note: 'Reference to the attachment']
+  entity_type text [not null, note: 'captures the object type this attachment links to IncidentReport, MediaReport, etc.']
+  entity_id uuid [not null, note: 'the PK of the entity that this attachment is linked to']
+  metadata jsonb [null, note: 'optional storage of metadata for this attachment link to the entity']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null, note: 'User who created the link']
+  modified_at timestamptz [not null, default: `now()`]
+  modified_by uuid [not null, note: 'User who last modified the link']
+  version int [not null, default: 1, note: 'Version number for optimistic locking']
+  deleted bool [not null, default: false, note: 'Soft deletion flag']
+
+  // Indexes for optimal query performance
+  Indexes {
+    (tenant_id, entity_type, entity_id) [name: 'idx_attachment_links_tenant_entity']
+    (attachment_id, deleted) [name: 'idx_attachment_links_attachment_deleted']
+    (tenant_id, created_at) [name: 'idx_attachment_links_tenant_date']
+    entity_type [name: 'idx_attachment_links_entity_type']
+    (entity_type, entity_id) [name: 'idx_attachment_links_entity']
+    created_by [name: 'idx_attachment_links_created_by']
+  }
+
+  Note: '''
+  Attachment Links table maintains relationships between attachments and entities.
+  
+  Key Design Decisions:
+  - Many-to-many relationship between attachments and entities
+  - Flexible entity typing with string identifiers
+  - JSONB metadata for extensible link properties
+  - Tenant isolation enforced consistently
+  - Soft deletion preserves relationship history
+  
+  Performance Considerations:
+  - Composite index on tenant_id, entity_type, entity_id for entity lookups
+  - Attachment_id index for reverse lookups
+  - JSONB indexes may be added based on metadata query patterns
+  
+  Business Rules:
+  - One attachment can link to multiple entities
+  - One entity can have multiple attachments
+  - Links are tenant-scoped for security
+  - Metadata enables attachment categorization and workflow
+  '''
+}
+
+// File processing status for upload tracking
+Table file_processing_status {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant context']
+  attachment_id uuid [null, ref: > attachments.id, note: 'Reference to created attachment']
+  upload_id varchar(255) [not null, unique, note: 'Unique upload identifier']
+  status varchar(50) [not null, default: 'uploading', note: 'uploading, processing, completed, failed']
+  file_name text [not null, note: 'Original filename']
+  file_size bigint [not null, note: 'Expected file size']
+  content_type text [not null, note: 'File content type']
+  error_message text [null, note: 'Error details if processing failed']
+  virus_scan_status varchar(50) [null, note: 'clean, infected, scanning, failed']
+  processing_started_at timestamptz [null, note: 'When processing began']
+  processing_completed_at timestamptz [null, note: 'When processing completed']
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    upload_id [unique, name: 'idx_file_processing_upload_id']
+    (tenant_id, status) [name: 'idx_file_processing_tenant_status']
+    status [name: 'idx_file_processing_status']
+    created_at [name: 'idx_file_processing_created_at']
+  }
+
+  Note: '''
+  File Processing Status tracks the lifecycle of file uploads.
+  Enables async processing, virus scanning, and error handling.
+  Provides upload progress and status information to clients.
+  '''
+}
+
+// Allowed file types per tenant
+Table allowed_file_types {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant this configuration applies to']
+  content_type text [not null, note: 'MIME type that is allowed']
+  max_file_size bigint [not null, default: 104857600, note: 'Maximum file size in bytes (default: 100MB)']
+  description text [null, note: 'Human-readable description of file type']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  Indexes {
+    (tenant_id, content_type) [unique, name: 'idx_allowed_file_types_tenant_type']
+    tenant_id [name: 'idx_allowed_file_types_tenant']
+    is_active [name: 'idx_allowed_file_types_active']
+  }
+
+  Note: '''
+  Allowed File Types configuration per tenant.
+  Enables tenant-specific file type restrictions and size limits.
+  Supports compliance with industry-specific requirements.
+  '''
+}
+
+// Storage usage tracking for billing and quotas
+Table storage_usage {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant for usage tracking']
+  entity_type text [null, note: 'Optional entity type breakdown']
+  total_files bigint [not null, default: 0, note: 'Total number of files']
+  total_size_bytes bigint [not null, default: 0, note: 'Total storage used in bytes']
+  last_calculated_at timestamptz [not null, default: `now()`]
+  calculation_period varchar(20) [not null, default: 'daily', note: 'daily, weekly, monthly']
+
+  Indexes {
+    (tenant_id, calculation_period, last_calculated_at) [name: 'idx_storage_usage_tenant_period']
+    tenant_id [name: 'idx_storage_usage_tenant']
+    last_calculated_at [name: 'idx_storage_usage_date']
+  }
+
+  Note: '''
+  Storage Usage tracking for billing and quota management.
+  Aggregated by background processes for performance.
+  Supports both tenant-level and entity-type-level tracking.
+  '''
+}
+
+// Attachment access logs for audit and security
+Table attachment_access_logs {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant context']
+  attachment_id uuid [not null, ref: > attachments.id, note: 'Attachment that was accessed']
+  user_id uuid [not null, note: 'User who accessed the attachment']
+  access_type varchar(50) [not null, note: 'download, view_metadata, delete']
+  entity_type text [null, note: 'Entity type context for access']
+  entity_id uuid [null, note: 'Entity ID context for access']
+  ip_address inet [null, note: 'IP address of the access']
+  user_agent text [null, note: 'User agent string']
+  accessed_at timestamptz [not null, default: `now()`]
+  download_url_expires_at timestamptz [null, note: 'When download URL expires (for download access)']
+
+  Indexes {
+    (tenant_id, accessed_at) [name: 'idx_attachment_access_tenant_date']
+    (attachment_id, accessed_at) [name: 'idx_attachment_access_attachment_date']
+    (user_id, accessed_at) [name: 'idx_attachment_access_user_date']
+    access_type [name: 'idx_attachment_access_type']
+    accessed_at [name: 'idx_attachment_access_date']
+  }
+
+  Note: '''
+  Attachment Access Logs provide comprehensive audit trail.
+  Tracks all access patterns for security and compliance.
+  Enables breach detection and usage analytics.
+  Supports forensic investigation capabilities.
+  '''
+}
+
+// File type validation rules
+Table file_validation_rules {
+  id uuid [primary key, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, note: 'Tenant this rule applies to']
+  content_type text [not null, note: 'MIME type this rule applies to']
+  validation_type varchar(50) [not null, note: 'file_signature, content_scan, custom']
+  validation_config jsonb [not null, note: 'Configuration for the validation type']
+  is_required boolean [not null, default: true, note: 'Whether this validation is mandatory']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  Indexes {
+    (tenant_id, content_type, validation_type) [name: 'idx_file_validation_tenant_type_validation']
+    tenant_id [name: 'idx_file_validation_tenant']
+    is_active [name: 'idx_file_validation_active']
+  }
+
+  Note: '''
+  File Validation Rules define security and integrity checks.
+  Supports file signature validation, content scanning, and custom rules.
+  Enables tenant-specific security policies.
+  Configurable validation pipeline for uploaded files.
+  '''
+}
+
+// Database schema metadata and versioning
+Table schema_migrations {
+  version bigint [primary key, note: 'Migration version number']
+  name varchar(255) [not null, note: 'Migration file name']
+  executed_at timestamptz [not null, default: `now()`]
+  execution_time_ms int [not null, note: 'Migration execution time in milliseconds']
+
+  Note: '''
+  Standard migration tracking table.
+  Used by Kysely migration system.
+  '''
+}
+
+// Relationships
+Ref: attachment_links.attachment_id > attachments.id [delete: restrict]
+Ref: file_processing_status.attachment_id > attachments.id [delete: set null]
+Ref: attachment_access_logs.attachment_id > attachments.id [delete: cascade]
+
+// Enum definitions for reference
+Enum processing_status {
+  uploading
+  processing
+  virus_scanning
+  completed
+  failed
+  virus_detected
+}
+
+Enum access_types {
+  download
+  view_metadata
+  delete
+  create_link
+  remove_link
+}
+
+Enum validation_types {
+  file_signature
+  content_scan
+  virus_scan
+  custom
+}
+
+// Table Notes
+Note attachments_partitioning: '''
+Recommended Partitioning Strategy:
+- Partition by tenant_id for large multi-tenant deployments
+- Consider time-based partitioning for attachment_access_logs
+- Hash partitioning for file_processing_status by upload_id
+'''
+
+Note performance_tuning: '''
+Performance Optimization:
+1. Enable parallel query execution
+2. Tune PostgreSQL settings for JSONB operations
+3. Consider BRIN indexes for time-series data (access logs)
+4. Implement connection pooling (pgBouncer)
+5. Use read replicas for analytics queries
+6. Cache frequently accessed file metadata
+'''
+
+Note security_considerations: '''
+Security Features:
+1. Row Level Security (RLS) for tenant isolation
+2. Encrypt sensitive metadata in JSONB fields
+3. Audit all file operations
+4. Regular security updates and patches
+5. Database access logging and monitoring
+6. File integrity verification with hashes
+7. Virus scanning integration
+8. Content type validation and sanitization
+'''
+
+Note storage_considerations: '''
+Azure Blob Storage Integration:
+1. Container structure: attachments/{tenant_id}/{attachment_id}/{sanitized_filename}
+2. Immediate URI generation at attachment creation time
+3. Entity-independent storage for flexible linking
+4. Lifecycle management for cost optimization
+5. Geo-redundancy for disaster recovery
+6. Access tier optimization (Hot/Cool/Archive)
+7. CDN integration for frequently accessed files
+8. Managed identity for secure authentication
+'''
+
+Note compliance_features: '''
+Compliance and Governance:
+1. Comprehensive audit logs for all operations
+2. Soft deletion with configurable retention
+3. GDPR compliance with data export/erasure
+4. Industry-specific file type restrictions
+5. Storage usage tracking for billing
+6. Data residency controls via Azure regions
+7. Encryption at rest and in transit
+'''
