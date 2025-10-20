@@ -27,6 +27,7 @@ export type * from './notification-repo';
 export type * from './notification-service';
 export type * from './email-service';
 export type * from './permission-repo';
+export type * from './staff-tenant-repo';
 export type * from './user-2fa-repo';
 export type * from './user-2fa-service';
 /* v8 ignore end */
