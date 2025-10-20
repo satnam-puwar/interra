@@ -58,6 +58,7 @@ export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
 }
+
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
   exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse>;
