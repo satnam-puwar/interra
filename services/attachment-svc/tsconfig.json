@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": ".",
+    "baseUrl": ".",
+    "paths": {
+      "@domain/*": ["./domain/*"],
+      "@app/*": ["./app/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@adapters/*": ["./adapters/*"],
+      "@intterra/shared-domain": ["../../lib/shared-domain"],
+      "@intterra/errors": ["../../lib/errors"],
+      "@intterra/http": ["../../lib/http"],
+      "@intterra/authz": ["../../lib/authz"]
+    }
+  },
+  "include": ["./**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}
