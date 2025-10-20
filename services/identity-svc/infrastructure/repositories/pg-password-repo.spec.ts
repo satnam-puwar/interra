@@ -179,7 +179,7 @@ describe('PgPasswordRepo', () => {
       expect(after!.updatedAt.getTime()).toBeGreaterThan(after!.createdAt.getTime());
     });
 
-    it('throws when tenantId/id mismatch (different existing policy)', async () => {
+    it('throws when tenantId/id mismatch (nonexistent policy id)', async () => {
       const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const otherId = new UUID();
       await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
@@ -192,6 +192,49 @@ describe('PgPasswordRepo', () => {
         .where('id', '=', existingId.attributes.value)
         .executeTakeFirst();
       expect(row?.minLength).toBe(8);
+    });
+
+    it('prevents cross-tenant updates (policy exists for different tenant)', async () => {
+      // Create a second tenant
+      const otherTenantId = new UUID();
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: otherTenantId.attributes.value,
+          name: 'Tenant Two',
+          contactEmail: 'tenant2@example.com',
+          contactNumber: null,
+          address: null,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Insert a policy for the other tenant
+      const otherTenantPolicyId = await insertPolicyRow({
+        tenantId: otherTenantId.attributes.value,
+        minLength: 6,
+        maxLength: 10,
+      });
+
+      // Try to update the other tenant's policy using current tenant's attributes
+      await expect(
+        repo.save(
+          buildAttrs({ minLength: 15 }), // This uses current tenantId internally
+          systemUserId,
+          otherTenantPolicyId, // But tries to update other tenant's policy
+        ),
+      ).rejects.toThrow(/do not match/i);
+
+      // Verify the other tenant's policy remains unchanged
+      const unchangedRow = await db
+        .selectFrom('identity.password_policies')
+        .selectAll()
+        .where('id', '=', otherTenantPolicyId.attributes.value)
+        .executeTakeFirst();
+      expect(unchangedRow?.minLength).toBe(6);
+      expect(unchangedRow?.maxLength).toBe(10);
     });
   });
 

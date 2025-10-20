@@ -34,7 +34,7 @@ describe('PasswordPolicyService', () => {
 
   beforeEach(() => {
     repo = {
-      update: vi.fn(),
+      save: vi.fn(),
       getByTenantId: vi.fn(),
     } as unknown as IPasswordRepository;
     authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
@@ -59,12 +59,12 @@ describe('PasswordPolicyService', () => {
         'password-policy:update',
         expect.objectContaining({
           kind: 'tenant',
-          tenant: tenantId.attributes.value,
+          tenant: tenantId,
           uri: `tenant/${tenantId.attributes.value}/tenant`,
         }),
       );
       expect(repo.save).toHaveBeenCalled();
-      // Check attributes passed to repo.update
+      // Check attributes passed to repo.save
       const [[savedAttrs]] = (repo.save as any).mock.calls;
       expect(savedAttrs.minLength).toBe(payload.minLength);
       expect(savedAttrs.maxLength).toBe(payload.maxLength);
@@ -146,7 +146,8 @@ describe('PasswordPolicyService', () => {
         'tenant:read',
         expect.objectContaining({
           kind: 'tenant',
-          tenant: tenantId.attributes.value,
+          tenant: tenantId,
+          service: 'identity',
           uri: `tenant/${tenantId.attributes.value}/tenant`,
         }),
       );
