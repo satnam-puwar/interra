@@ -12,7 +12,7 @@ import type {
   AuthUserCreatePayloadData,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
-import { UnauthorizedError } from '@intterra/errors';
+import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
@@ -369,11 +369,16 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  // method to change user password (refactored to use payload object)
+  // method to change user password
   async changeUserPassword(payload: ChangePasswordPayload): Promise<void> {
     const { authId, loginId, currentPassword, newPassword } = payload;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    let timeout = setTimeout(() => controller.abort(), 8000);
+
+    const { apiKey } = this.config;
+    if (typeof apiKey !== 'string' || apiKey.trim() === '') {
+      throw new ConfigurationError('API key is not configured or is invalid');
+    }
 
     try {
       // change password
@@ -381,7 +386,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: this.config.apiKey!,
+          Authorization: apiKey,
         },
         body: JSON.stringify({
           loginId,
@@ -396,15 +401,26 @@ export class ExternalAuthRepository implements IOauth2Repository {
         const errorText = await response.text();
         throw new Error(`Password change failed (${response.status}): ${errorText}`);
       }
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        throw new Error('Password change failed: timeout');
+      }
+      console.error('Password change request failed:', e);
+      throw new Error(e instanceof Error ? e.message : 'Password change failed');
+    } finally {
+      clearTimeout(timeout);
+    }
 
+    try {
       // send password change notification email
+      timeout = setTimeout(() => controller.abort(), 8000);
       const templateId = this.config.passwordChangeTemplateId;
-      if (Boolean(templateId) && typeof templateId === 'string' && templateId.trim() !== '') {
+      if (templateId !== undefined && typeof templateId === 'string' && templateId.trim() !== '') {
         try {
           const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
             method: 'POST',
             headers: {
-              Authorization: this.config.apiKey!,
+              Authorization: apiKey,
               'Content-Type': 'application/json',
             },
             body: JSON.stringify({
@@ -421,10 +437,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') {
-        throw new Error('Password change failed: timeout');
+        throw new Error('Password change email failed: timeout');
       }
-      console.error('Password change request failed:', e);
-      throw new Error(e instanceof Error ? e.message : 'Password change failed');
+      console.error('Password change email failed:', e);
+      throw new Error(e instanceof Error ? e.message : 'Password change email failed');
     } finally {
       clearTimeout(timeout);
     }
