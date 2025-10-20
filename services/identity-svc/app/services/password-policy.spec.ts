@@ -49,7 +49,7 @@ describe('PasswordPolicyService', () => {
 
   describe('updatePasswordPolicy', () => {
     it('creates a password policy (with explicit values) when none exists', async () => {
-      (repo.update as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+      (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
       const payload = buildPayload();
 
       const result = await service.updatePasswordPolicy(payload, principal, tenantId);
@@ -63,9 +63,9 @@ describe('PasswordPolicyService', () => {
           uri: `tenant/${tenantId.attributes.value}/tenant`,
         }),
       );
-      expect(repo.update).toHaveBeenCalled();
+      expect(repo.save).toHaveBeenCalled();
       // Check attributes passed to repo.update
-      const [[savedAttrs]] = (repo.update as any).mock.calls;
+      const [[savedAttrs]] = (repo.save as any).mock.calls;
       expect(savedAttrs.minLength).toBe(payload.minLength);
       expect(savedAttrs.maxLength).toBe(payload.maxLength);
       expect(savedAttrs.enforceHistory).toBe(true);
@@ -78,7 +78,7 @@ describe('PasswordPolicyService', () => {
     });
 
     it('applies defaults when optional fields omitted and disabled features zero out related values', async () => {
-      (repo.update as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+      (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
       const payload = buildPayload({
         maxLength: undefined as any, // will be set to minLength by service
         history: { enabled: false, count: 10 }, // count should be forced to 0
@@ -87,7 +87,7 @@ describe('PasswordPolicyService', () => {
       });
 
       await service.updatePasswordPolicy(payload, principal, tenantId);
-      const [[savedAttrs]] = (repo.update as any).mock.calls;
+      const [[savedAttrs]] = (repo.save as any).mock.calls;
       expect(savedAttrs.maxLength).toBe(payload.minLength); // defaulted
       expect(savedAttrs.enforceHistory).toBe(false);
       expect(savedAttrs.historyCount).toBe(null);

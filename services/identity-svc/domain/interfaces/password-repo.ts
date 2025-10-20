@@ -2,6 +2,6 @@ import type { PasswordPolicy, PasswordAttributes } from '@domain/entities/passwo
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface IPasswordRepository {
-  update(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy>;
+  save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy>;
   getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null>;
 }

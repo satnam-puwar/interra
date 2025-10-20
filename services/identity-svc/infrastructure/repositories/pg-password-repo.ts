@@ -1,9 +1,9 @@
-import { sql, type Kysely } from 'kysely';
-import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import { PasswordPolicy, type PasswordAttributes } from '@domain/entities/password-policy';
+import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { sql, type Kysely, type Selectable } from 'kysely';
 
 export class PgPasswordRepo implements IPasswordRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -15,39 +15,37 @@ export class PgPasswordRepo implements IPasswordRepository {
   // Keeps construction logic (including metadata conversions) in one place to avoid duplication.
   // Row shape returned by Kysely for identity.password_policies
   // (Using a minimal structural type instead of any for lint compliance.)
-  private static mapToPasswordPolicy(row: PasswordPolicyRow): PasswordPolicy {
+  private static reconstructPasswordPolicy(
+    data: Selectable<IdentityDatabase['identity.password_policies']>,
+  ): PasswordPolicy {
     return new PasswordPolicy(
       {
-        tenantId: row.tenantId,
-        minLength: row.minLength,
-        maxLength: row.maxLength,
-        requireUppercase: row.requireUppercase,
-        requireLowercase: row.requireLowercase,
-        requireNumber: row.requireNumber,
-        requireSpecialChar: row.requireSpecialChar,
-        enforceHistory: row.enforceHistory,
-        historyCount: row.historyCount,
-        enableMaxAge: row.enableMaxAge,
-        maxAgeDays: row.maxAgeDays,
-        enableMinAge: row.enableMinAge,
-        minAgeDays: row.minAgeDays,
-        requireChangeOnFirstLogin: row.requireChangeOnFirstLogin,
+        tenantId: data.tenantId,
+        minLength: data.minLength,
+        maxLength: data.maxLength,
+        requireUppercase: data.requireUppercase,
+        requireLowercase: data.requireLowercase,
+        requireNumber: data.requireNumber,
+        requireSpecialChar: data.requireSpecialChar,
+        enforceHistory: data.enforceHistory,
+        historyCount: data.historyCount,
+        enableMaxAge: data.enableMaxAge,
+        maxAgeDays: data.maxAgeDays,
+        enableMinAge: data.enableMinAge,
+        minAgeDays: data.minAgeDays,
+        requireChangeOnFirstLogin: data.requireChangeOnFirstLogin,
       },
       {
-        id: new UUID(row.id),
-        createdAt: new Date(row.createdAt),
-        updatedAt: new Date(row.updatedAt),
-        createdBy: new UUID(row.createdBy),
-        updatedBy: new UUID(row.updatedBy),
+        id: new UUID(data.id),
+        createdAt: new Date(data.createdAt),
+        updatedAt: new Date(data.updatedAt),
+        createdBy: new UUID(data.createdBy),
+        updatedBy: new UUID(data.updatedBy),
       },
     );
   }
 
-  async update(
-    passwordPolicy: PasswordAttributes,
-    userId: UUID,
-    id: UUID,
-  ): Promise<PasswordPolicy> {
+  async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
     const policyDetails = await this.getByTenantId(new UUID(passwordPolicy.tenantId));
     if (policyDetails && policyDetails.id?.attributes.value !== id.attributes.value) {
       throw new BadValueError(`Tenant ID and Policy ID do not match.`);
@@ -79,7 +77,7 @@ export class PgPasswordRepo implements IPasswordRepository {
     if (!updatedPolicy) {
       throw new BadValueError(`Password policy could not be updated.`);
     }
-    return PgPasswordRepo.mapToPasswordPolicy(updatedPolicy as PasswordPolicyRow);
+    return PgPasswordRepo.reconstructPasswordPolicy(updatedPolicy);
   }
 
   async getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null> {
@@ -93,30 +91,6 @@ export class PgPasswordRepo implements IPasswordRepository {
     if (!policy) {
       return null;
     }
-    return PgPasswordRepo.mapToPasswordPolicy(policy as PasswordPolicyRow);
+    return PgPasswordRepo.reconstructPasswordPolicy(policy);
   }
 }
-
-// Extracted structural type describing a row from identity.password_policies
-// (Helps avoid using 'any' and keeps mapping strongly typed.)
-type PasswordPolicyRow = {
-  id: string;
-  tenantId: string;
-  minLength: number;
-  maxLength: number;
-  requireUppercase: boolean;
-  requireLowercase: boolean;
-  requireNumber: boolean;
-  requireSpecialChar: boolean;
-  enforceHistory: boolean;
-  historyCount: number | null;
-  enableMaxAge: boolean;
-  maxAgeDays: number | null;
-  enableMinAge: boolean;
-  minAgeDays: number | null;
-  requireChangeOnFirstLogin: boolean;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  createdBy: string;
-  updatedBy: string;
-};
