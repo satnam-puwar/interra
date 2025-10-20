@@ -80,7 +80,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
 
     // if maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
-    const result = await this._passwordPolicyRepo.update(
+    const result = await this._passwordPolicyRepo.save(
       {
         minLength: payload.minLength,
         maxLength: payload.maxLength,
