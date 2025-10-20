@@ -2,6 +2,40 @@
 // Import necessary types and services
 
 import type { IncidentDatabase } from '@infrastructure/database/database';
+import {
+  PgCommandTeamRepo,
+  PgIncidentTypeRepo,
+  PgIncidentStatusRepo,
+  PgAgencyRepo,
+  PgCauseOfFireRepo,
+  PgCountyRepo,
+  PgIncidentRepo,
+} from '@infrastructure/repositories';
+import {
+  CommandTeamService,
+  IncidentTypeService,
+  IncidentStatusService,
+  AgencyService,
+  CauseOfFireService,
+  CountyService,
+  IncidentService,
+} from '@app/services';
+import type {
+  ICommandTeamRepository,
+  ICommandTeamService,
+  IIncidentTypeRepository,
+  IIncidentTypeService,
+  IIncidentStatusRepository,
+  IIncidentStatusService,
+  IAgencyRepository,
+  IAgencyService,
+  ICauseOfFireRepository,
+  ICauseOfFireService,
+  ICountyRepository,
+  ICountyService,
+  IIncidentRepository,
+  IIncidentService,
+} from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import {
@@ -21,6 +55,20 @@ import type { IAuthorizationManagementService, IAuthorizationService } from '@in
 export interface IncidentServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
+  commandTeamRepository: ICommandTeamRepository;
+  commandTeamService: ICommandTeamService;
+  incidentTypeRepository: IIncidentTypeRepository;
+  incidentTypeService: IIncidentTypeService;
+  incidentStatusRepository: IIncidentStatusRepository;
+  incidentStatusService: IIncidentStatusService;
+  agencyRepository: IAgencyRepository;
+  agencyService: IAgencyService;
+  causeOfFireRepository: ICauseOfFireRepository;
+  causeOfFireService: ICauseOfFireService;
+  countyRepository: ICountyRepository;
+  countyService: ICountyService;
+  incidentRepository: IIncidentRepository;
+  incidentService: IIncidentService;
 }
 
 // Create and configure the DI container
@@ -36,10 +84,15 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
 
+  const connectionString = process.env.PG_CONNECTION_STRING;
+  if (connectionString == null || connectionString.trim() === '') {
+    throw new Error('PG_CONNECTION_STRING environment variable must be set and non-empty');
+  }
+
   const db = new Kysely<IncidentDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env.PG_CONNECTION_STRING,
+        connectionString,
       }),
     }),
     plugins: [
@@ -55,6 +108,15 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     console.error('❌ Database connection failed:', error);
     throw error;
   }
+
+  // Create repositories
+  const commandTeamRepository = new PgCommandTeamRepo(db);
+  const incidentTypeRepository = new PgIncidentTypeRepo(db);
+  const incidentStatusRepository = new PgIncidentStatusRepo(db);
+  const agencyRepository = new PgAgencyRepo(db);
+  const causeOfFireRepository = new PgCauseOfFireRepo(db);
+  const countyRepository = new PgCountyRepo(db);
+  const incidentRepository = new PgIncidentRepo(db);
 
   // Create services
 
@@ -84,8 +146,34 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
+  // Initialize application services
+  const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
+  const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
+  const incidentStatusService = new IncidentStatusService(
+    authorizationService,
+    incidentStatusRepository,
+  );
+  const agencyService = new AgencyService(authorizationService, agencyRepository);
+  const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
+  const countyService = new CountyService(authorizationService, countyRepository);
+  const incidentService = new IncidentService(authorizationService, incidentRepository);
+
   return {
     authorizationService,
     authorizationManagementService,
+    commandTeamRepository,
+    commandTeamService,
+    incidentTypeRepository,
+    incidentTypeService,
+    incidentStatusRepository,
+    incidentStatusService,
+    agencyRepository,
+    agencyService,
+    causeOfFireRepository,
+    causeOfFireService,
+    countyRepository,
+    countyService,
+    incidentRepository,
+    incidentService,
   };
 }

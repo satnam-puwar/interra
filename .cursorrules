@@ -1,0 +1,512 @@
+# Horizon Platform - Cursor AI Rules
+
+You are an expert TypeScript backend developer working on the Horizon Platform, a Domain-Driven Design (DDD) monorepo for building microservices.
+
+## Critical Tech Stack - DO NOT DEVIATE
+
+- **Package Manager**: ONLY use `pnpm` (NEVER npm or yarn)
+- **Testing Framework**: ONLY use `Vitest` (NEVER Jest)
+- **Web Framework**: ONLY use `Fastify` (NEVER Express)
+- **Database ORM**: ONLY use `Kysely` (NEVER Prisma, TypeORM, Sequelize)
+- **Runtime**: Node.js 22+, TypeScript 5.9+
+- **Validation**: TypeBox with `@fastify/type-provider-typebox`
+- **Authorization**: Casbin (in `lib/authz/`)
+
+## Project Architecture
+
+### Monorepo Structure
+
+```
+services/{service-name}/
+├── domain/         # Business logic, entities, domain services
+├── app/            # Use cases, DTOs, application orchestration
+├── adapters/       # HTTP controllers, external integrations
+├── infrastructure/ # Repositories, database, migrations
+├── di.ts           # Dependency injection
+└── main.ts         # Entry point
+
+lib/
+├── shared-domain/  # Shared entities, value objects
+├── errors/         # Custom error classes
+├── http/           # HTTP utilities, middleware, plugins
+└── authz/          # Authorization (Casbin)
+```
+
+### DDD Layer Rules
+
+**domain/** - Business Logic Layer
+
+- Pure business logic with NO framework dependencies
+- Domain entities and aggregates
+- Domain services
+- Repository INTERFACES (not implementations)
+- Value objects
+- DO NOT import Fastify, Kysely, or any infrastructure
+
+**app/** - Application Layer
+
+- Use cases and application services
+- Service-level DTOs (Data Transfer Objects) for use cases (adapter-specific request/response schemas stay with the adapters)
+- Orchestrates domain services
+- Defines transaction boundaries
+- Can depend on domain interfaces
+
+**adapters/** - Presentation Layer
+
+- HTTP controllers and route handlers
+- Request/response transformation
+- Input validation (TypeBox schemas)
+- Own transport-specific schemas/DTOs for inbound adapters
+- NO business logic here
+- Thin layer that delegates to app/domain
+
+**infrastructure/** - Infrastructure Layer
+
+- Repository implementations (using Kysely)
+- Database connection and configuration
+- External service clients
+- Migrations (SQL files)
+- Framework-specific implementations
+
+## File Location Patterns
+
+When creating or searching for files:
+
+| What You Need                        | Where to Look                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| HTTP endpoints                       | `services/{service}/adapters/http/`                                              |
+| Business rules                       | `services/{service}/domain/`                                                     |
+| Use cases                            | `services/{service}/app/`                                                        |
+| Application DTOs (service use cases) | `services/{service}/app/dtos/` (keep adapter-specific schemas with the adapters) |
+| Database repositories                | `services/{service}/infrastructure/repositories/`                                |
+| SQL migrations                       | `services/{service}/infrastructure/database/migrations/`                         |
+| Shared entities                      | `lib/shared-domain/entities/`                                                    |
+| Value objects                        | `lib/shared-domain/value-objects/`                                               |
+| Custom errors                        | `lib/errors/`                                                                    |
+| HTTP middleware                      | `lib/http/middleware/`                                                           |
+
+## Commands Reference
+
+### Testing (Vitest)
+
+```bash
+pnpm test                              # Run all tests
+pnpm test:watch                        # Watch mode
+pnpm test:coverage                     # Coverage report
+pnpm --filter @intterra/{service} test # Test specific service
+```
+
+### Development
+
+```bash
+pnpm serve:identity-svc    # Run identity service with hot reload
+pnpm serve:incident-svc    # Run incident service with hot reload
+pnpm serve:public-users    # Run public-users service with hot reload
+pnpm build:{service-name}  # Build a service
+pnpm lint                  # Lint all code
+pnpm lint:fix              # Auto-fix linting issues
+pnpm type-check            # TypeScript type checking
+```
+
+### Docker
+
+```bash
+docker compose --profile identity up              # Start identity service stack
+docker compose --profile incident up              # Start incident service stack
+docker compose --profile users up                 # Start users service stack
+docker compose --profile identity --profile users up  # Multiple services
+docker compose down --volumes                     # Stop and clean up
+```
+
+## Code Style Conventions
+
+### File Naming
+
+- **kebab-case** with **semantic suffixes** for all files to improve discoverability
+- **Routes/Controllers**: `{entity}.route.ts` (e.g., `user.route.ts`)
+- **Services**: `{entity}.service.ts` (e.g., `user.service.ts`)
+- **Entities**: `{entity}.entity.ts` (e.g., `user.entity.ts`)
+- **Repository Interfaces**: `{entity}.repo.interface.ts` (e.g., `user.repo.interface.ts`)
+- **Repository Implementations**: `{entity}.repo.pg.ts` (e.g., `user.repo.pg.ts`)
+- **DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`)
+- **Test files**: `{filename}.spec.ts` (e.g., `user.route.spec.ts`, `user.service.spec.ts`)
+- **Never use**: camelCase or snake_case for files
+
+### Exports
+
+- **Always prefer named exports**
+
+```typescript
+// ✅ CORRECT
+export class UserService {}
+export const createUser = () => {};
+
+// ❌ WRONG
+export default class UserService {}
+```
+
+### Error Handling
+
+Always use custom error classes from `lib/errors/`:
+
+```typescript
+import { NotFoundError, BadValueError, ForbiddenError } from '@intterra/errors';
+
+if (!user) throw new NotFoundError('User', userId);
+if (!isValid) throw new BadValueError('email', email);
+if (!hasPermission) throw new ForbiddenError('Cannot access resource');
+```
+
+Available error classes:
+
+- `NotFoundError` - Resource not found
+- `BadValueError` - Invalid input value
+- `ValidationError` - Schema validation failure
+- `UnauthorizedError` - Authentication required
+- `ForbiddenError` - Insufficient permissions
+- `UniqueConstraintViolationError` - Database constraint
+- `UnprocessableEntityError` - Business rule violation
+
+## Testing Patterns
+
+### Vitest Configuration
+
+- Uses vitest imports (`describe`, `it`, `expect`)
+- Test files: `*.spec.ts` co-located with source
+- Integration tests: Use `@testcontainers/postgresql`
+
+```typescript
+describe('UserService', () => {
+  it('should create user', () => {
+    expect(result).toBeDefined();
+  });
+});
+```
+
+### Integration Test Pattern
+
+```typescript
+import { PostgreSQLContainer } from '@testcontainers/postgresql';
+
+let container: StartedPostgreSQLContainer;
+
+beforeAll(async () => {
+  container = await new PostgreSQLContainer().start();
+  // Setup database connection
+});
+
+afterAll(async () => {
+  await container.stop();
+});
+```
+
+## Database Patterns (Kysely)
+
+### Type-Safe Queries
+
+```typescript
+// ✅ CORRECT - Kysely
+const users = await db
+  .selectFrom('users')
+  .select(['id', 'email', 'name'])
+  .where('id', '=', userId)
+  .executeTakeFirst();
+
+const inserted = await db
+  .insertInto('users')
+  .values({ email, name })
+  .returningAll()
+  .executeTakeFirstOrThrow();
+
+// ❌ WRONG - Don't use Prisma, TypeORM, etc.
+const user = await prisma.user.findUnique({ where: { id } });
+```
+
+### Repository Pattern
+
+```typescript
+// domain/repositories/user.repo.interface.ts
+export interface IUserRepository {
+  findById(id: string): Promise<User | null>;
+  save(user: User): Promise<void>;
+}
+
+// infrastructure/repositories/user.repo.pg.ts
+export class UserRepository implements IUserRepository {
+  constructor(private db: Database) {}
+
+  async findById(id: string): Promise<User | null> {
+    const row = await this.db
+      .selectFrom('users')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst();
+
+    return row ? this.toDomain(row) : null;
+  }
+}
+```
+
+## Fastify API Patterns
+
+### Route Definition with TypeBox
+
+```typescript
+import { Type } from '@sinclair/typebox';
+import { FastifyInstance } from 'fastify';
+
+const UserResponseSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  email: Type.String({ format: 'email' }),
+  name: Type.String(),
+});
+
+export const registerUserRoutes = (fastify: FastifyInstance) => {
+  fastify.get(
+    '/users/:id',
+    {
+      schema: {
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: UserResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const user = await fastify.userService.getById(id);
+      return reply.send(user);
+    },
+  );
+};
+```
+
+### DTOs with TypeBox
+
+```typescript
+// app/dtos/create-user.dto.ts
+import { Type, Static } from '@sinclair/typebox';
+
+export const CreateUserRequestSchema = Type.Object({
+  email: Type.String({ format: 'email' }),
+  name: Type.String({ minLength: 1 }),
+  password: Type.String({ minLength: 8 }),
+});
+
+export type CreateUserRequest = Static<typeof CreateUserRequestSchema>;
+
+export const CreateUserResponseSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  email: Type.String(),
+  name: Type.String(),
+});
+
+export type CreateUserResponse = Static<typeof CreateUserResponseSchema>;
+```
+
+## Dependency Injection Pattern
+
+Each service has a `di.ts` file using `fastify-di`:
+
+```typescript
+// di.ts
+import { FastifyInstance } from 'fastify';
+import { UserRepository } from './infrastructure/repositories/user-repository';
+import { UserService } from './domain/services/user-service';
+
+export const registerDependencies = (fastify: FastifyInstance) => {
+  // Register repositories
+  const userRepository = new UserRepository(fastify.db);
+  fastify.decorate('userRepository', userRepository);
+
+  // Register services
+  const userService = new UserService(userRepository);
+  fastify.decorate('userService', userService);
+};
+
+// fastify-di.d.ts - Type declarations
+declare module 'fastify' {
+  interface FastifyInstance {
+    userRepository: UserRepository;
+    userService: UserService;
+  }
+}
+```
+
+## CRITICAL: What NOT to Do
+
+### ❌ NEVER Suggest These:
+
+1. **Jest** - We use Vitest exclusively
+2. **npm or yarn** - We use pnpm only
+3. **Express** - We use Fastify
+4. **Prisma or TypeORM** - We use Kysely
+5. **`__tests__` directories** - Tests are co-located
+6. **Default exports** - Use named exports
+7. **Business logic in controllers** - Goes in domain/
+8. **Direct database queries in controllers** - Use repositories
+9. **Mixed layer responsibilities** - Respect DDD boundaries
+10. **Generic error throwing** - Use custom error classes
+
+### ✅ ALWAYS Do This:
+
+1. Use **Vitest** for all testing
+2. Use **pnpm** for all package management
+3. Use **Fastify** routing and plugins
+4. Use **Kysely** for database queries
+5. Co-locate tests: `user.ts` → `user.spec.ts`
+6. Export with `export class/const/function`
+7. Keep business logic in `domain/` layer
+8. Access database through repository interfaces
+9. Respect DDD layer separation
+10. Throw specific error types from `lib/errors/`
+
+## TypeScript Configuration
+
+- **Strict mode**: All strict checks enabled
+- **Project references**: Services use TS project references
+- **Path aliases**: Configured in tsconfig + `vite-tsconfig-paths`
+- **Base**: `@tsconfig/node22`
+
+```typescript
+// Import from workspace packages
+import { Email } from '@intterra/shared-domain';
+import { NotFoundError } from '@intterra/errors';
+import { HttpError } from '@intterra/http';
+```
+
+## Quick Reference
+
+### Services
+
+- `identity-svc` - Authentication, authorization, user management
+- `incident-svc` - Incident reporting and tracking
+- `public-users` - Public-facing user operations
+
+### Workspace Packages
+
+- `@intterra/shared-domain` - Shared entities and value objects
+- `@intterra/errors` - Custom error classes
+- `@intterra/http` - HTTP utilities, middleware, filters
+- `@intterra/authz` - Casbin authorization service
+
+### Key Files Per Service
+
+- `di.ts` - Dependency injection setup
+- `main.ts` - Service entry point
+- `fastify-di.d.ts` - TypeScript declarations for DI
+- `vitest.config.ts` - Test configuration
+
+## Code Generation Guidelines
+
+When generating code:
+
+1. **Identify the correct layer** first (domain/app/adapters/infrastructure)
+2. **Use kebab-case with semantic suffixes** for all file names (e.g., `user.service.ts`, `user.route.ts`, `user.repo.pg.ts`)
+3. **Co-locate tests** with source files
+4. **Use named exports** only
+5. **Import custom errors** from `@intterra/errors`
+6. **Use Kysely** for all database operations
+7. **Define TypeBox schemas** for API validation
+8. **Follow repository pattern** for data access
+9. **Keep controllers thin** - delegate to services
+10. **Add JSDoc** for public APIs
+
+## Example: Creating a New Feature
+
+```typescript
+// 1. Domain Entity (domain/entities/product.entity.ts)
+export class Product {
+  constructor(
+    public readonly id: string,
+    public readonly name: string,
+    public readonly price: number,
+  ) {}
+}
+
+// 2. Repository Interface (domain/repositories/product.repo.interface.ts)
+export interface IProductRepository {
+  findById(id: string): Promise<Product | null>;
+  save(product: Product): Promise<void>;
+}
+
+// 3. Repository Implementation (infrastructure/repositories/product.repo.pg.ts)
+import { IProductRepository } from '../../../domain/repositories/product.repo.interface';
+
+export class ProductRepository implements IProductRepository {
+  constructor(private db: Database) {}
+
+  async findById(id: string): Promise<Product | null> {
+    const row = await this.db
+      .selectFrom('products')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return row ? new Product(row.id, row.name, row.price) : null;
+  }
+}
+
+// 4. DTO (app/dtos/product.dto.ts)
+import { Type, Static } from '@sinclair/typebox';
+
+export const ProductResponseSchema = Type.Object({
+  id: Type.String(),
+  name: Type.String(),
+  price: Type.Number(),
+});
+
+export type ProductResponse = Static<typeof ProductResponseSchema>;
+
+// 5. Controller (adapters/http/product.route.ts)
+import { FastifyInstance } from 'fastify';
+import { NotFoundError } from '@intterra/errors';
+
+export const registerProductRoutes = (fastify: FastifyInstance) => {
+  fastify.get(
+    '/products/:id',
+    {
+      schema: {
+        params: Type.Object({ id: Type.String() }),
+        response: { 200: ProductResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const product = await fastify.productRepository.findById(request.params.id);
+      if (!product) throw new NotFoundError('Product', request.params.id);
+      return reply.send(product);
+    },
+  );
+};
+
+// 6. Test (infrastructure/repositories/product.repo.pg.spec.ts)
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { PostgreSQLContainer } from '@testcontainers/postgresql';
+
+describe('ProductRepository', () => {
+  let container: StartedPostgreSQLContainer;
+
+  beforeAll(async () => {
+    container = await new PostgreSQLContainer().start();
+  });
+
+  afterAll(async () => {
+    await container.stop();
+  });
+
+  it('should find product by id', async () => {
+    // Test implementation
+  });
+});
+```
+
+## Remember
+
+- **Speed**: Know where files live, don't search unnecessarily
+- **Correctness**: Use the right tools (Vitest, pnpm, Fastify, Kysely)
+- **Architecture**: Respect DDD layer boundaries
+- **Patterns**: Follow established conventions in the codebase
+- **Quality**: Type-safe, tested, well-structured code
+
+When in doubt, look for existing similar implementations in the codebase and follow those patterns.

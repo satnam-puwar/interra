@@ -42,7 +42,7 @@ export type Resource = {
   /**
    * Optional - tenant of the resource used in authorization checks
    */
-  tenant?: string | undefined;
+  tenant?: UUID | undefined;
   /**
    * Optional - service that owns the resource
    */

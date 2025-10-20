@@ -32,6 +32,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     phoneNumber: '+1234567890',
     isActive: true,
     isDeleted: false,
+    emailVerified: true,
+    emailVerificationToken: null,
     ...overrides,
   };
 
@@ -49,6 +51,7 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
+    getLogoutUrl: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
@@ -56,6 +59,7 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
 }
 

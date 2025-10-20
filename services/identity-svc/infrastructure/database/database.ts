@@ -20,10 +20,16 @@ import type { InvitationsTable } from './schemas/invitations-table';
 import type { InvitationRolesTable } from './schemas/invitation-roles-table';
 import type { InvitationLinkGroupsTable } from './schemas/invitation-groups-table';
 import type { InvitationUsagesTable } from './schemas/invitation-usage-table';
+import type { NotificationCategory } from './schemas/notification-category';
+import type { UserResolvedNotificationPrefs } from './schemas/user-resolved-notification-prefs';
+import type { UserNotificationGlobalPrefs } from './schemas/user-notification-global-prefs';
+import type { NotificationPrefAudits } from './schemas/notification-pref-audits';
+import type { UserNotificationCategoryPrefs } from './schemas/user-notification-category-prefs';
 import type { GuestInvitationsTable } from './schemas/guest-invitations-table';
 import type { GuestInvitationEventsTable } from './schemas/guest-invitation-events-table';
 import type { GuestInvitationRolesTable } from './schemas/guest-invitation-roles-table';
 import type { GuestInvitationGroupsTable } from './schemas/guest-invitation-groups-table';
+import type { StaffTenantsTable } from './schemas/staff-tenants-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -46,8 +52,14 @@ export interface IdentityDatabase {
   'identity.invitation_roles': InvitationRolesTable;
   'identity.invitation_groups': InvitationLinkGroupsTable;
   'identity.invitation_usages': InvitationUsagesTable;
+  'identity.notification_categories': NotificationCategory;
+  'identity.user_resolved_notification_prefs': UserResolvedNotificationPrefs;
+  'identity.user_notification_global_prefs': UserNotificationGlobalPrefs;
+  'identity.notification_pref_audits': NotificationPrefAudits;
+  'identity.user_notification_category_prefs': UserNotificationCategoryPrefs;
   'identity.guest_invitations': GuestInvitationsTable;
   'identity.guest_invitation_events': GuestInvitationEventsTable;
   'identity.guest_invitation_roles': GuestInvitationRolesTable;
   'identity.guest_invitation_groups': GuestInvitationGroupsTable;
+  'identity.staff_tenants': StaffTenantsTable;
 }

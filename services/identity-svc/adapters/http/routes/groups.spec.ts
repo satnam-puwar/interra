@@ -109,9 +109,12 @@ describe('group routes', () => {
       authorizationManagementService: {} as any,
       moduleService: {} as any,
       userMfaService: {} as any,
+      user2FaService: {} as any, // Added mock user2FaService to satisfy the DI container
       staffService: {} as any,
       passwordPolicy: {} as any,
       invitationService: {} as any,
+      notificationService: {} as any, // Added mock notificationService
+      staffTenantRepo: {} as any,
     };
 
     // Mock getAuthenticatedUser function

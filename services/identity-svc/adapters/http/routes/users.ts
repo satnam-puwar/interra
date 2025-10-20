@@ -1,27 +1,17 @@
 import { transformUserListToDTO, transformUserToDTO } from '@app/dtos';
-import {
-  transformInvitationToDTO,
-  transformGuestInvitationResponseToDTO,
-  transformGuestInvitationListToDTO,
-  transformUserInvitationListToDTO,
-} from '@app/dtos/invitation';
-import type { GuestInvitationServiceQuery } from '@domain/interfaces/invitation-service';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import {
   createEntitySchema,
-  describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
+  tenantResolutionMiddleware,
 } from '@intterra/http';
 import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { UserInvitationRepoQuery } from '@domain/interfaces';
-import type { Resource } from '@intterra/authz';
-import { SERVICE_NAME } from 'service-name';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -162,253 +152,9 @@ const userListResponseSchema = Type.Object({
   }),
 });
 
-export const createInvitationSchema = Type.Object({
-  purpose: Type.Optional(Type.String()),
-  targetAudience: Type.Union([
-    Type.Literal('MY_AGENCY_USERS'),
-    Type.Literal('EXTERNAL_INTERRA_USERS'),
-    Type.Literal('ANY_AUTHENTICATED_USER'),
-  ]),
-  expiresAt: Type.String({ format: 'date-time' }),
-  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-});
-
-export const createGuestInvitationSchema = Type.Object({
-  emails: Type.Array(Type.String({ format: 'email' }), {
-    minItems: 1,
-    maxItems: 100,
-    uniqueItems: true,
-  }),
-  linkExpiresAt: Type.String({ format: 'date-time' }),
-  accountExpiresAt: Type.String({ format: 'date-time' }),
-  purpose: Type.Optional(Type.String({ maxLength: 512 })),
-  roleIds: Type.Optional(
-    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
-  ),
-  groupIds: Type.Optional(
-    Type.Array(Type.String({ format: 'uuid' }), { uniqueItems: true, maxItems: 50 }),
-  ),
-});
-
-const invitationResponseSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-  updatedBy: Type.String({ format: 'uuid' }),
-  attributes: Type.Object({
-    tenantId: Type.String({ format: 'uuid' }),
-    purpose: Type.Union([Type.String(), Type.Null()]),
-    token: Type.String(),
-    invitationUrl: Type.String(),
-    targetAudience: Type.String(),
-    expiresAt: Type.String({ format: 'date-time' }),
-    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-    lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    roleIds: Type.Array(Type.String({ format: 'uuid' })),
-    groupIds: Type.Array(Type.String({ format: 'uuid' })),
-  }),
-});
-
-const guestInvitationItemSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-  updatedBy: Type.String({ format: 'uuid' }),
-  attributes: Type.Object({
-    tenantId: Type.String({ format: 'uuid' }),
-    email: Type.String({ format: 'email' }),
-    token: Type.String(),
-    linkExpiresAt: Type.String({ format: 'date-time' }),
-    accountExpiresAt: Type.String({ format: 'date-time' }),
-    purpose: Type.Union([Type.String(), Type.Null()]),
-    acceptedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    acceptedUserId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-    roleIds: Type.Array(Type.String({ format: 'uuid' })),
-    groupIds: Type.Array(Type.String({ format: 'uuid' })),
-  }),
-});
-
-const guestInvitationResponseSchema = Type.Object({
-  guestInvitations: Type.Array(guestInvitationItemSchema),
-  invitationUrls: Type.Array(
-    Type.Object({
-      email: Type.String({ format: 'email' }),
-      url: Type.String(),
-    }),
-  ),
-});
-
-// get the list of guest users invitations
-const guestInvitationApiQuerySchema = Type.Object({
-  // Pagination
-  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
-  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
-
-  // Sorting
-  sortBy: Type.Optional(
-    Type.Union([
-      Type.Literal('email'),
-      Type.Literal('createdAt'),
-      Type.Literal('linkExpiresAt'),
-      Type.Literal('accountExpiresAt'),
-      Type.Literal('acceptedAt'),
-    ]),
-  ),
-  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
-
-  // Filters
-  status: Type.Optional(
-    Type.Array(
-      Type.Union([
-        Type.Literal('pending'),
-        Type.Literal('accepted'),
-        Type.Literal('revoked'),
-        Type.Literal('expired'),
-      ]),
-    ),
-  ),
-  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  email: Type.Optional(Type.String({ format: 'email' })),
-
-  // Search
-  search: Type.Optional(Type.String({ minLength: 1 })),
-});
-
-const guestInvitationApiItemSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  attributes: Type.Object({
-    email: Type.String({ format: 'email' }),
-    purpose: Type.Union([Type.String(), Type.Null()]),
-    linkExpiresAt: Type.String({ format: 'date-time' }),
-    accountExpiresAt: Type.String({ format: 'date-time' }),
-    status: Type.Union([
-      Type.Literal('pending'),
-      Type.Literal('accepted'),
-      Type.Literal('revoked'),
-      Type.Literal('expired'),
-    ]),
-    acceptedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    acceptedUserId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-    roles: Type.Array(
-      Type.Object({
-        id: Type.String({ format: 'uuid' }),
-        name: Type.String(),
-        description: Type.Union([Type.String(), Type.Null()]),
-      }),
-    ),
-    groups: Type.Array(
-      Type.Object({
-        id: Type.String({ format: 'uuid' }),
-        name: Type.String(),
-        description: Type.Union([Type.String(), Type.Null()]),
-      }),
-    ),
-  }),
-});
-
-const guestInvitationApiResponseSchema = Type.Object({
-  guestInvitations: Type.Array(guestInvitationApiItemSchema),
-  pagination: Type.Object({
-    total: Type.Integer({ minimum: 0 }),
-    page: Type.Integer({ minimum: 1 }),
-    limit: Type.Integer({ minimum: 1 }),
-  }),
-  analytics: Type.Object({
-    totalInvitations: Type.Integer({ minimum: 0 }),
-    pending: Type.Integer({ minimum: 0 }),
-    accepted: Type.Integer({ minimum: 0 }),
-    expired: Type.Integer({ minimum: 0 }),
-  }),
-});
-
-const userInvitationApiQuerySchema = Type.Object({
-  // Pagination
-  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
-  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
-
-  // Sorting
-  sortBy: Type.Optional(
-    Type.Union([Type.Literal('expiresAt'), Type.Literal('createdAt'), Type.Literal('lastUsedAt')]),
-  ),
-  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
-
-  // Filters
-  status: Type.Optional(
-    Type.Array(
-      Type.Union([Type.Literal('pending'), Type.Literal('revoked'), Type.Literal('expired')]),
-    ),
-  ),
-  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-
-  // Search
-  search: Type.Optional(Type.String({ minLength: 1 })),
-});
-
-// it will be same as UserInvitationListResponseDTO mentioned in the app/dtos/invitation.ts
-const userInvitationApiResponseSchema = Type.Object({
-  userInvitations: Type.Array(
-    Type.Object({
-      id: Type.String({ format: 'uuid' }),
-      attributes: Type.Object({
-        tenantId: Type.String({ format: 'uuid' }),
-        purpose: Type.Union([Type.String(), Type.Null()]),
-        token: Type.String(),
-        targetAudience: Type.Union([
-          Type.Literal('MY_AGENCY_USERS'),
-          Type.Literal('EXTERNAL_INTERRA_USERS'),
-          Type.Literal('ANY_AUTHENTICATED_USER'),
-        ]),
-        expiresAt: Type.String({ format: 'date-time' }),
-        revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-        revokedBy: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-        lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-        createdAt: Type.String({ format: 'date-time' }),
-        roles: Type.Array(
-          Type.Object({
-            id: Type.String({ format: 'uuid' }),
-            name: Type.String(),
-            description: Type.Union([Type.String(), Type.Null()]),
-          }),
-        ),
-        groups: Type.Array(
-          Type.Object({
-            id: Type.String({ format: 'uuid' }),
-            name: Type.String(),
-            description: Type.Union([Type.String(), Type.Null()]),
-          }),
-        ),
-      }),
-    }),
-  ),
-  pagination: Type.Object({
-    total: Type.Integer({ minimum: 0 }),
-    page: Type.Integer({ minimum: 1 }),
-    limit: Type.Integer({ minimum: 1 }),
-  }),
-  analytics: Type.Object({
-    totalInvitations: Type.Integer({ minimum: 0 }),
-    active: Type.Integer({ minimum: 0 }),
-    revoked: Type.Integer({ minimum: 0 }),
-    expired: Type.Integer({ minimum: 0 }),
-    expiring: Type.Integer({ minimum: 0 }),
-    unused: Type.Integer({ minimum: 0 }),
-    totalUsers: Type.Integer({ minimum: 0 }),
-  }),
-});
-
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService, invitationService, externalAuthRepo } = fastify.diContainer;
+  const { userService, externalAuthRepo } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -450,6 +196,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Users'],
         querystring: userListQuerySchema,
@@ -462,8 +209,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (req, reply) => {
-      const userPayload = getAuthenticatedUser(req);
-      const { tenantId } = userPayload;
+      const { resolvedTenantId } = req;
       const queryParams = req.query;
 
       const queryBuilder = new QueryBuilder({
@@ -482,10 +228,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         maxLimit: 100,
       });
 
-      const processedQuery = queryBuilder.addRequiredField('tenantId', tenantId).build(queryParams);
+      const processedQuery = queryBuilder
+        // Ensure filters.tenantId is a string UUID, not a UUID value object
+        .addRequiredField('tenantId', resolvedTenantId.attributes.value)
+        .build(queryParams);
 
       const query: UserListQuery = {
-        tenantId,
+        tenantId: resolvedTenantId,
         pagination: processedQuery.pagination,
         filters: processedQuery.filters,
       };
@@ -663,256 +412,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // create invitation link
-  fastify.post<{
-    Body: Static<typeof createInvitationSchema>;
-    Reply: Static<typeof invitationResponseSchema>;
-  }>(
-    '/invitations',
-    {
-      schema: {
-        tags: ['Users'],
-        summary: 'Create user invitations',
-        description:
-          'Create an invitation link that can be shared with users to join the tenant. The invitation link can be configured with specific roles and groups, and it expires after a set duration.',
-        body: createInvitationSchema,
-        response: {
-          201: invitationResponseSchema,
-          400: errorResponseSchemas[400],
-          401: errorResponseSchemas[401],
-          403: errorResponseSchemas[403],
-        },
-      },
-    },
-    async (req, reply) => {
-      const payload = req.body;
-      const userPayload = getAuthenticatedUser(req);
-
-      const invitationPayload = {
-        tenantId: userPayload.tenantId.attributes.value,
-        targetAudience: payload.targetAudience,
-        expiresAt: payload.expiresAt,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
-        ...(payload.purpose !== undefined &&
-          payload.purpose !== null && { purpose: payload.purpose }),
-        ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
-        ...(payload.groupIds && { groupIds: payload.groupIds.map((id: string) => new UUID(id)) }),
-      };
-
-      const invitationResponse = await invitationService.createInvitationLink(invitationPayload);
-
-      const invitationDTO = transformInvitationToDTO(
-        invitationResponse.invitationData,
-        invitationResponse.invitationUrl,
-      );
-
-      return reply.status(201).send(invitationDTO);
-    },
-  );
-
-  // create invitation links for guest users
-  fastify.post<{
-    Body: Static<typeof createGuestInvitationSchema>;
-    Reply: Static<typeof guestInvitationResponseSchema>;
-  }>(
-    '/invitations/guests',
-    {
-      schema: {
-        tags: ['Users'],
-        summary: 'Create guest user invitations',
-        description:
-          'Create invitation links for multiple guest users by providing their email addresses. Each invitation link allows the recipient to register as a guest user within the tenant.',
-        body: createGuestInvitationSchema,
-        response: {
-          201: guestInvitationResponseSchema,
-          400: errorResponseSchemas[400],
-          401: errorResponseSchemas[401],
-          403: errorResponseSchemas[403],
-          404: errorResponseSchemas[404],
-        },
-      },
-    },
-    async (req, reply) => {
-      const payload = req.body;
-      const userPayload = getAuthenticatedUser(req);
-
-      const guestInvitationPayload = {
-        tenantId: userPayload.tenantId.attributes.value,
-        emails: payload.emails,
-        linkExpiresAt: payload.linkExpiresAt,
-        accountExpiresAt: payload.accountExpiresAt,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
-        ...(payload.purpose !== undefined &&
-          payload.purpose !== null && { purpose: payload.purpose }),
-        ...(payload.roleIds && { roleIds: payload.roleIds.map((id: string) => new UUID(id)) }),
-        ...(payload.groupIds && { groupIds: payload.groupIds.map((id: string) => new UUID(id)) }),
-      };
-
-      const guestInvitationResponse =
-        await invitationService.createGuestInvitations(guestInvitationPayload);
-
-      const responseDTO = transformGuestInvitationResponseToDTO(guestInvitationResponse);
-
-      return reply.status(201).send(responseDTO);
-    },
-  );
-
-  // Get invitation links for guest users with filtering, sorting, and pagination. Analytics also included.
-  fastify.get<{
-    Querystring: Static<typeof guestInvitationApiQuerySchema>;
-  }>(
-    '/invitations/guests',
-    {
-      schema: {
-        tags: ['Users'],
-        summary: 'Get the list of guest user invitations for the tenant',
-        description:
-          "Retrieve a paginated list of guest user invitations associated with the authenticated user's tenant. Supports filtering, sorting, and searching.",
-        querystring: guestInvitationApiQuerySchema,
-        response: {
-          200: guestInvitationApiResponseSchema,
-          400: errorResponseSchemas[400],
-          401: errorResponseSchemas[401],
-          403: errorResponseSchemas[403],
-        },
-      },
-      config: {
-        auth: {
-          requires: [
-            {
-              action: 'user:read',
-              resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'user', SERVICE_NAME);
-              },
-            },
-          ],
-        },
-      },
-    },
-    async (req, reply) => {
-      const { principal } = req;
-      const { tenantId } = principal;
-      const queryParams = req.query;
-
-      const queryBuilder = new QueryBuilder({
-        allowedSortFields: [
-          'email',
-          'createdAt',
-          'linkExpiresAt',
-          'accountExpiresAt',
-          'acceptedAt',
-        ],
-        allowedFilterFields: ['status', 'roleIds', 'groupIds', 'email'],
-        defaultPage: 1,
-        defaultLimit: 20,
-        maxLimit: 100,
-      });
-
-      const processedQuery = queryBuilder
-        .addRequiredField('tenantId', tenantId.attributes.value)
-        .build(queryParams);
-
-      const serviceQuery: GuestInvitationServiceQuery = {
-        tenantId: tenantId.attributes.value,
-        pagination: processedQuery.pagination,
-        filters: processedQuery.filters,
-        ...(queryParams.search != null && { search: queryParams.search }),
-      };
-
-      if (processedQuery.sort) {
-        serviceQuery.sort = {
-          field: processedQuery.sort.field as
-            | 'email'
-            | 'createdAt'
-            | 'linkExpiresAt'
-            | 'accountExpiresAt'
-            | 'acceptedAt',
-          direction: processedQuery.sort.direction,
-        };
-      }
-
-      const result = await invitationService.getGuestInvitations(serviceQuery);
-
-      const transformedResult = transformGuestInvitationListToDTO(result);
-
-      return reply.status(200).send(transformedResult);
-    },
-  );
-
-  // Get list of links and associated details for normal user invitations with analytics
-  fastify.get<{ Querystring: Static<typeof userInvitationApiQuerySchema> }>(
-    '/invitations',
-    {
-      schema: {
-        tags: ['Users'],
-        summary: 'Get the list of user invitations for the tenant(Intterra users)',
-        description:
-          'Retrieve a list of user invitations accross all the tenants. The response includes details about each invitation, such as its purpose, target audience, expiration date, and associated roles and groups.',
-        querystring: userInvitationApiQuerySchema,
-        response: {
-          200: userInvitationApiResponseSchema,
-          400: errorResponseSchemas[400],
-          401: errorResponseSchemas[401],
-          403: errorResponseSchemas[403],
-        },
-      },
-      config: {
-        auth: {
-          requires: [
-            {
-              action: 'user:read',
-              resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'user', SERVICE_NAME);
-              },
-            },
-          ],
-        },
-      },
-    },
-    async (req, reply) => {
-      const queryParams = req.query;
-      const { principal } = req;
-      const { tenantId } = principal;
-
-      const queryBuilder = new QueryBuilder({
-        allowedSortFields: ['createdAt', 'lastUsedAt', 'expiresAt'],
-        allowedFilterFields: ['status', 'roleIds', 'groupIds'],
-        defaultPage: 1,
-        defaultLimit: 20,
-        maxLimit: 100,
-      });
-
-      const processedQuery = queryBuilder
-        .addRequiredField('tenantId', tenantId.attributes.value)
-        .build(queryParams);
-
-      const serviceQuery: UserInvitationRepoQuery = {
-        tenantId: tenantId.attributes.value,
-        pagination: {
-          ...processedQuery.pagination,
-          offset: (processedQuery.pagination.page - 1) * processedQuery.pagination.limit,
-        },
-        filters: processedQuery.filters,
-        ...(queryParams.search != null && { search: queryParams.search }),
-      };
-
-      if (processedQuery.sort) {
-        serviceQuery.sort = {
-          field: processedQuery.sort.field as 'expiresAt' | 'createdAt' | 'lastUsedAt',
-          direction: processedQuery.sort.direction,
-        };
-      }
-
-      const result = await invitationService.getUserInvitations(serviceQuery);
-
-      const transformedResult = transformUserInvitationListToDTO(result);
-
-      return reply.status(200).send(transformedResult);
-    },
-  );
-
   // change user password
   fastify.post(
     '/me/change-password',
@@ -959,12 +458,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (!Boolean(currentValid)) {
         throw new IncorrectCurrentPasswordError('incorrect_current_password');
       }
-
-      await externalAuthRepo.changeUserPassword(
-        internalUser.attributes.email,
+      await externalAuthRepo.changeUserPassword({
+        authId: internalUser.attributes.authId,
+        loginId: internalUser.attributes.email,
         currentPassword,
         newPassword,
-      );
+      });
 
       return reply.status(200).send({
         message: 'Password updated successfully.',

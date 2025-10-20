@@ -1,9 +1,9 @@
 import type {
-  CreatePasswordPolicyPayload,
+  UpdatePasswordPolicyPayload,
   IPasswordPolicyService,
 } from '@domain/interfaces/password-service';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { PasswordPolicy } from '@domain/entities/password-policy';
 import { BadValueError } from '@intterra/errors';
 import type {
@@ -20,25 +20,18 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     this.authz = authz;
   }
 
-  async createPasswordPolicy(
-    payload: CreatePasswordPolicyPayload,
+  async updatePasswordPolicy(
+    payload: UpdatePasswordPolicyPayload,
     principal: Principal,
     tenantId: UUID,
   ): Promise<PasswordPolicy> {
-    await this.authz.enforceOrThrow(principal, 'tenant:create', {
+    await this.authz.enforceOrThrow(principal, 'password-policy:update', {
       kind: 'tenant',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
 
-    // If password policy already exists for the tenant then throw error
-    const existingPolicy = await this._passwordPolicyRepo.getByTenantId(tenantId);
-    if (existingPolicy) {
-      throw new BadValueError(
-        `Password policy already exists for tenant ${tenantId.attributes.value}`,
-      );
-    }
     if (payload.maxLength && payload.maxLength < payload.minLength)
       throw new BadValueError('Password maximum length should be more than minimum length');
 
@@ -75,9 +68,15 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         'Maximum validity days of a password must be greater than minimum validity days',
       );
 
-    if (!payload.history.enabled) payload.history.count = 0;
-    if (!payload.maxAge.enabled) payload.maxAge.days = 0;
-    if (!payload.minAge.enabled) payload.minAge.days = 0;
+    const historyCount: number | null = payload.history.enabled
+      ? (payload.history.count as number)
+      : null;
+    const maxAgeDays: number | null = payload.maxAge.enabled
+      ? (payload.maxAge.days as number)
+      : null;
+    const minAgeDays: number | null = payload.minAge.enabled
+      ? (payload.minAge.days as number)
+      : null;
 
     // if maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
@@ -90,15 +89,16 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         requireNumber: payload.requireNumber,
         requireSpecialChar: payload.requireSpecialChar,
         enforceHistory: payload.history.enabled,
-        historyCount: payload.history.count ?? 0,
+        historyCount,
         enableMaxAge: payload.maxAge.enabled,
-        maxAgeDays: payload.maxAge.days ?? 0,
+        maxAgeDays,
         enableMinAge: payload.minAge.enabled,
-        minAgeDays: payload.minAge.days ?? 0,
+        minAgeDays,
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
         tenantId: tenantId.attributes.value,
       },
       principal.userId,
+      new UUID(payload.id),
     );
     return result;
   }
@@ -109,7 +109,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
   ): Promise<PasswordPolicy | null> {
     await this.authz.enforceOrThrow(principal, 'tenant:read', {
       kind: 'tenant',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });

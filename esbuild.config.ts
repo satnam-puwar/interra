@@ -18,6 +18,11 @@ const serviceName = serviceArg ? serviceArg.split('=')[1] : 'identity-svc';
 
 // Service configuration
 const serviceConfig = {
+  'public-users': {
+    entryPoint: 'services/public-users/main.ts',
+    outfile: 'dist/public-users.cjs',
+    tsconfig: 'services/public-users/tsconfig.json',
+  },
   'identity-svc': {
     entryPoint: 'services/identity-svc/main.ts',
     outfile: 'dist/identity-svc.cjs',
@@ -33,16 +38,19 @@ const serviceConfig = {
     outfile: 'dist/event-log-svc.cjs',
     tsconfig: 'services/event-log-svc/tsconfig.json',
   },
-};
+} as const;
 
-const config = serviceConfig[serviceName];
+type ServiceName = keyof typeof serviceConfig;
+const typedServiceName = serviceName as ServiceName;
+
+const config = serviceConfig[typedServiceName];
 
 if (!config) {
   console.error(`Unknown service: ${serviceName}`);
-  console.error(`Available services: ${Object.keys(serviceConfig).join(', ')}`);
   process.exit(1);
 }
 
+// build the service
 build({
   entryPoints: [config.entryPoint],
   bundle: true,

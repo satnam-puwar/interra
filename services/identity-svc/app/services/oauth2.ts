@@ -37,6 +37,10 @@ export class ExternalAuthUserService implements IOauth2Service {
     };
   }
 
+  getLogoutUrl(): string {
+    return this.authRepo.getLogoutUrl();
+  }
+
   async handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData> {
     try {
       const externalauthResponse = await this.authRepo.exchangeCodeForTokens(payload.code);

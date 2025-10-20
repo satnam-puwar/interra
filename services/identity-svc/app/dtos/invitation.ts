@@ -4,6 +4,7 @@ import type {
   GuestInvitationResponse,
   GuestInvitationServiceResponse,
   UserInvitationServiceResponse,
+  UserInvitationDetails,
 } from '@domain/interfaces/invitation-service';
 
 export interface InvitationDTO {
@@ -65,11 +66,11 @@ export interface GuestInvitationDTO {
     token: string;
     linkExpiresAt: string;
     accountExpiresAt: string;
-    purpose: string | null;
-    acceptedAt: string | null;
-    acceptedUserId: string | null;
-    revokedAt: string | null;
-    revokedBy: string | null;
+    purpose?: string;
+    acceptedAt?: string;
+    acceptedUserId?: string;
+    revokedAt?: string;
+    revokedBy?: string;
     roleIds: string[];
     groupIds: string[];
   };
@@ -80,28 +81,51 @@ export interface GuestInvitationResponseDTO {
   invitationUrls: { email: string; url: string }[];
 }
 
+// Helper functions to get optional values (from the previous answer)
+const getOptionalDate = (dateField: Date | undefined | null): string | undefined => {
+  return dateField ? dateField.toISOString() : undefined;
+};
+
+const getOptionalId = (
+  idField: { attributes: { value: string } } | undefined | null,
+): string | undefined => {
+  return idField ? idField.attributes.value : undefined;
+};
+
+// New Transformer Function
 export function transformGuestInvitationToDTO(
   guestInvitation: GuestInvitationData,
 ): GuestInvitationDTO {
+  const purpose = guestInvitation.purpose ?? undefined;
+  const acceptedAt = getOptionalDate(guestInvitation.acceptedAt);
+  const revokedAt = getOptionalDate(guestInvitation.revokedAt);
+  const acceptedUserId = getOptionalId(guestInvitation.acceptedUserId);
+  const revokedBy = getOptionalId(guestInvitation.revokedBy);
+
   return {
-    id: guestInvitation.id,
+    id: guestInvitation.id.attributes.value,
     createdAt: guestInvitation.createdAt.toISOString(),
     updatedAt: guestInvitation.updatedAt.toISOString(),
-    createdBy: guestInvitation.createdBy,
-    updatedBy: guestInvitation.updatedBy,
+    createdBy: guestInvitation.createdBy.attributes.value,
+    updatedBy: guestInvitation.updatedBy.attributes.value,
+
+    // 👇 FIX: Conditionally build the attributes object
     attributes: {
-      tenantId: guestInvitation.tenantId,
+      tenantId: guestInvitation.tenantId.attributes.value,
       email: guestInvitation.email,
       token: guestInvitation.token,
       linkExpiresAt: guestInvitation.linkExpiresAt.toISOString(),
       accountExpiresAt: guestInvitation.accountExpiresAt.toISOString(),
-      purpose: guestInvitation.purpose,
-      acceptedAt: guestInvitation.acceptedAt?.toISOString() ?? null,
-      acceptedUserId: guestInvitation.acceptedUserId,
-      revokedAt: guestInvitation.revokedAt?.toISOString() ?? null,
-      revokedBy: guestInvitation.revokedBy,
-      roleIds: guestInvitation.roles.map(role => role.id),
-      groupIds: guestInvitation.groups.map(group => group.id),
+
+      roleIds: guestInvitation.roles.map(role => role.id.attributes.value),
+      groupIds: guestInvitation.groups.map(group => group.id.attributes.value),
+
+      // Use the spread operator to include properties ONLY if they are defined
+      ...(purpose != null && { purpose: purpose }),
+      ...(acceptedAt != null && { acceptedAt: acceptedAt }),
+      ...(revokedAt != null && { revokedAt: revokedAt }),
+      ...(acceptedUserId != null && { acceptedUserId: acceptedUserId }),
+      ...(revokedBy != null && { revokedBy: revokedBy }),
     },
   };
 }
@@ -123,6 +147,36 @@ export interface GuestInvitationListItemDTO {
     linkExpiresAt: string;
     accountExpiresAt: string;
     status: 'pending' | 'accepted' | 'revoked' | 'expired';
+    acceptedAt: string | null;
+    acceptedUserId: string | null;
+    revokedAt: string | null;
+    revokedBy: string | null;
+    roles: Array<{
+      id: string;
+      name: string;
+      description: string | null;
+    }>;
+    groups: Array<{
+      id: string;
+      name: string;
+      description: string | null;
+    }>;
+  };
+}
+
+export interface GuestInvitationDetailsDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
+    email: string;
+    token: string;
+    linkExpiresAt: string;
+    accountExpiresAt: string;
+    purpose: string | null;
     acceptedAt: string | null;
     acceptedUserId: string | null;
     revokedAt: string | null;
@@ -213,7 +267,7 @@ export function transformGuestInvitationListToDTO(
       }
 
       return {
-        id: invitation.id,
+        id: invitation.id.attributes.value,
         attributes: {
           email: invitation.email,
           purpose: invitation.purpose,
@@ -221,16 +275,16 @@ export function transformGuestInvitationListToDTO(
           accountExpiresAt: invitation.accountExpiresAt.toISOString(),
           status,
           acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
-          acceptedUserId: invitation.acceptedUserId,
+          acceptedUserId: invitation.acceptedUserId?.attributes.value ?? null,
           revokedAt: invitation.revokedAt?.toISOString() ?? null,
-          revokedBy: invitation.revokedBy,
+          revokedBy: invitation.revokedBy?.attributes.value ?? null,
           roles: invitation.roles.map(role => ({
-            id: role.id,
+            id: role.id.attributes.value,
             name: role.name,
             description: role.description,
           })),
           groups: invitation.groups.map(group => ({
-            id: group.id,
+            id: group.id.attributes.value,
             name: group.name,
             description: group.description,
           })),
@@ -274,5 +328,111 @@ export function transformUserInvitationListToDTO(
     }),
     pagination: response.pagination,
     analytics: response.analytics,
+  };
+}
+
+// Invitation details (single) DTO for GET /invitations/:id
+export interface InvitationDetailsDTO {
+  id: string;
+  createdAt: string;
+  attributes: {
+    tenantId: string;
+    purpose: string | null;
+    token: string;
+    targetAudience: InvitationTargetAudience;
+    expiresAt: string;
+    revokedAt: string | null;
+    lastUsedAt: string | null;
+    isDeleted: boolean;
+    roles: Array<{ id: string; name: string; description: string | null }>;
+    groups: Array<{ id: string; name: string; description: string | null }>;
+    analytics: {
+      totalUsage: number;
+      lastUsedAt: string | null;
+      daysLeftToExpire: number | null;
+    };
+    recentUsages: Array<{ usedAt: string; location: string | null; count: number }>;
+  };
+}
+
+export function transformIntoInvitationDetailsDTO(
+  invitation: UserInvitationDetails,
+): InvitationDetailsDTO {
+  return {
+    id: invitation.invitationDetails.id.attributes.value,
+    createdAt: new Date(invitation.invitationDetails.createdAt).toISOString(),
+    attributes: {
+      tenantId: invitation.invitationDetails.tenantId.attributes.value,
+      purpose: invitation.invitationDetails.purpose,
+      token: invitation.invitationDetails.token,
+      targetAudience: invitation.invitationDetails.targetAudience,
+      expiresAt: new Date(invitation.invitationDetails.expiresAt).toISOString(),
+      revokedAt:
+        invitation.invitationDetails.revokedAt != null
+          ? new Date(invitation.invitationDetails.revokedAt).toISOString()
+          : null,
+      lastUsedAt:
+        invitation.invitationDetails.lastUsedAt != null
+          ? new Date(invitation.invitationDetails.lastUsedAt).toISOString()
+          : null,
+      isDeleted: invitation.invitationDetails.isDeleted,
+      roles: invitation.invitationDetails.roles.map(r => ({
+        id: r.id,
+        name: r.name,
+        description: r.description ?? null,
+      })),
+      groups: invitation.invitationDetails.groups.map(g => ({
+        id: g.id,
+        name: g.name,
+        description: g.description ?? null,
+      })),
+      analytics: {
+        totalUsage: invitation.analytics.totalUsage,
+        lastUsedAt:
+          invitation.analytics.lastUsedAt != null
+            ? new Date(invitation.analytics.lastUsedAt).toISOString()
+            : null,
+        daysLeftToExpire: invitation.analytics.daysLeftToExpire,
+      },
+      recentUsages: invitation.recentUsages.map(u => ({
+        usedAt: new Date(u.usedAt).toISOString(),
+        location: u.location ?? null,
+        count: u.count,
+      })),
+    },
+  };
+}
+
+export function transformGuestInvitationToDetailsDTO(
+  guestInvitation: GuestInvitationData,
+): GuestInvitationDetailsDTO {
+  return {
+    id: guestInvitation.id.attributes.value,
+    createdAt: guestInvitation.createdAt.toISOString(),
+    updatedAt: guestInvitation.updatedAt.toISOString(),
+    createdBy: guestInvitation.createdBy.attributes.value,
+    updatedBy: guestInvitation.updatedBy.attributes.value,
+    attributes: {
+      tenantId: guestInvitation.tenantId.attributes.value,
+      email: guestInvitation.email,
+      token: guestInvitation.token,
+      linkExpiresAt: guestInvitation.linkExpiresAt.toISOString(),
+      accountExpiresAt: guestInvitation.accountExpiresAt.toISOString(),
+      purpose: guestInvitation.purpose,
+      acceptedAt: guestInvitation.acceptedAt?.toISOString() ?? null,
+      acceptedUserId: guestInvitation.acceptedUserId?.attributes.value ?? null,
+      revokedAt: guestInvitation.revokedAt?.toISOString() ?? null,
+      revokedBy: guestInvitation.revokedBy?.attributes.value ?? null,
+      roles: guestInvitation.roles.map(role => ({
+        id: role.id.attributes.value,
+        name: role.name,
+        description: role.description,
+      })),
+      groups: guestInvitation.groups.map(group => ({
+        id: group.id.attributes.value,
+        name: group.name,
+        description: group.description,
+      })),
+    },
   };
 }
