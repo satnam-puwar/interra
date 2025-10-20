@@ -140,6 +140,7 @@ function buildFastifyWithTenantService(
   };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
   fastify.decorate('diContainer', {
     tenantService,
@@ -160,6 +161,7 @@ function buildFastifyWithTenantService(
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any, // <-- Add this line to satisfy the DI contract
+    staffTenantRepo: {} as any,
   });
 
   fastify.decorateRequest('diContainer', {
@@ -182,6 +184,7 @@ function buildFastifyWithTenantService(
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any, // <-- Add this line to satisfy the DI contract
+      staffTenantRepo: {} as any,
     }),
   });
   fastify.decorateRequest('userPayload', {
