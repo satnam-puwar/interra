@@ -21,7 +21,7 @@
     "start:incident-svc": "tsx --tsconfig ./services/incident-svc/tsconfig.json services/incident-svc/main.ts",
     "start:proximity-alerts": "tsx --tsconfig ./services/proximity-alerts/tsconfig.json services/proximity-alerts/main.ts",
     "build:af2-di": "esbuild services/proximity-alerts/app/di.ts --bundle --platform=node --format=cjs --outfile=services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js --tsconfig=services/proximity-alerts/tsconfig.json",
-  "build:af2-func": "esbuild services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.ts --platform=node --format=cjs --outfile=services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.js --tsconfig=services/proximity-alerts/tsconfig.json",
+    "build:af2-func": "esbuild services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.ts --platform=node --format=cjs --outfile=services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.js --tsconfig=services/proximity-alerts/tsconfig.json",
     "build:public-users": "tsx esbuild.config.ts --service=public-users",
     "build:identity-svc": "tsx esbuild.config.ts --service=identity-svc",
     "build:incident-svc": "tsx esbuild.config.ts --service=incident-svc",
@@ -33,7 +33,6 @@
     "test:proximity:all": "bash ./scripts/test-proximity-all.sh"
   },
   "keywords": [],
-  
   "engines": {
     "node": ">=22.0.0"
   },
@@ -70,17 +69,16 @@
     ]
   },
   "dependencies": {
+    "@azure/event-hubs": "^5.12.2",
     "@fastify/swagger": "^9.5.1",
     "@fastify/swagger-ui": "^5.2.3",
     "@fastify/type-provider-typebox": "^5.2.0",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.40",
-    "@azure/event-hubs": "^5.12.2",
     "fastify": "^5.5.0",
+    "handlebars": "^4.7.7",
     "kysely": "^0.28.5",
     "pg": "^8.16.3",
-    "uuid": "^11.1.0",
-    "handlebars": "^4.7.7",
-    "awilix": "^10.0.1"
+    "uuid": "^11.1.0"
   }
 }
