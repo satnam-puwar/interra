@@ -46,10 +46,6 @@ export class PgPasswordRepo implements IPasswordRepository {
   }
 
   async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
-    const policyDetails = await this.getByTenantId(new UUID(passwordPolicy.tenantId));
-    if (policyDetails && policyDetails.id?.attributes.value !== id.attributes.value) {
-      throw new BadValueError(`Tenant ID and Policy ID do not match.`);
-    }
     const updatedPolicy = await this._client
       .updateTable('identity.password_policies')
       .set({
@@ -70,12 +66,13 @@ export class PgPasswordRepo implements IPasswordRepository {
         updatedAt: sql`NOW()`,
       })
       .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', passwordPolicy.tenantId)
       .returningAll()
       .executeTakeFirst();
 
-    // If no rows were updated, throw an error
+    // If no rows were updated, it means either the policy doesn't exist or tenant/ID don't match
     if (!updatedPolicy) {
-      throw new BadValueError(`Password policy could not be updated.`);
+      throw new BadValueError(`Tenant ID and Policy ID do not match.`);
     }
     return PgPasswordRepo.reconstructPasswordPolicy(updatedPolicy);
   }
