@@ -37,6 +37,7 @@ describe('ExternalAuthRepository', () => {
       apiKey: 'test-api-key',
       magicLoginTemplateId: 'tmpl-123',
       passwordResetTemplateId: 'pr-tpl-123',
+      passwordChangeTemplateId: 'pwd-change-tpl-123',
       loginNotificationTemplateId: 'login-template-id',
     };
     mockGetConfig.mockReturnValue(mockConfig);
@@ -633,7 +634,12 @@ describe('ExternalAuthRepository', () => {
     it('succeeds when API responds ok', async () => {
       mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old123!', 'New123!'),
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old123!',
+          newPassword: 'New123!',
+        }),
       ).resolves.toBeUndefined();
       expect(mockFetch).toHaveBeenCalledWith(
         'https://test-auth.example.com/api/user/change-password',
@@ -643,7 +649,12 @@ describe('ExternalAuthRepository', () => {
 
     it('includes applicationId in the request body', async () => {
       mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
-      await repository.changeUserPassword('user@example.com', 'Old123!', 'New123!');
+      await repository.changeUserPassword({
+        authId: { attributes: { value: 'uuid-1' } } as any,
+        loginId: 'user@example.com',
+        currentPassword: 'Old123!',
+        newPassword: 'New123!',
+      });
       const [, options] = mockFetch.mock.calls[0] as any;
       const parsed = JSON.parse(options.body);
       expect(parsed.applicationId).toBe('test-client-id');
@@ -653,77 +664,233 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValue({
         ok: false,
         status: 400,
-        json: vi.fn().mockResolvedValue({ error: 'bad' }),
+        text: vi.fn().mockResolvedValue(JSON.stringify({ error: 'bad' })),
       } as unknown as Response);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old', 'New'),
-      ).rejects.toThrowError(/Password change failed: 400/);
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrowError(/Password change failed \(400\)/);
     });
 
     it('throws when API returns error without body', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
         status: 500,
-        json: vi.fn().mockRejectedValue(''),
+        text: vi.fn().mockResolvedValue(''),
       } as any);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old', 'New'),
-      ).rejects.toThrowError(/Password change failed: 500/);
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrowError(/Password change failed \(500\)/);
     });
 
     it('throws error on 409', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
         status: 409,
-        json: vi.fn().mockResolvedValue({ message: 'Incorrect current password' }),
+        text: vi.fn().mockResolvedValue('Incorrect current password'),
       } as any);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old', 'New'),
-      ).rejects.toThrowError(/Password change failed: 409/);
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrowError(/Password change failed \(409\)/);
     });
 
     it('throws error on 401', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 401, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 401,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old', 'New'),
-      ).rejects.toThrowError(/Password change failed: 401/);
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrowError(/Password change failed \(401\)/);
     });
 
     it('throws error on 403', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 403, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 403,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old', 'New'),
-      ).rejects.toThrowError(/Password change failed: 403/);
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrowError(/Password change failed \(403\)/);
     });
 
     it('throws error on 404', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 404, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old', 'New'),
-      ).rejects.toThrowError(/Password change failed: 404/);
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrowError(/Password change failed \(404\)/);
     });
 
     it('throws error on 422', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 422, json: vi.fn() } as any);
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 422,
+        text: vi.fn().mockResolvedValue(''),
+      } as any);
       await expect(
-        repository.changeUserPassword('user@example.com', 'Old', 'New'),
-      ).rejects.toThrowError(/Password change failed: 422/);
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrowError(/Password change failed \(422\)/);
     });
 
     it('throws on network error', async () => {
       mockFetch.mockRejectedValue(new Error('net down'));
-      await expect(repository.changeUserPassword('user@example.com', 'Old', 'New')).rejects.toThrow(
-        'Password change failed',
-      );
+      await expect(
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrow('net down');
     });
 
     it('throws on timeout (AbortError)', async () => {
       const abortErr = new Error('aborted');
       (abortErr as any).name = 'AbortError';
       mockFetch.mockRejectedValue(abortErr);
-      await expect(repository.changeUserPassword('user@example.com', 'Old', 'New')).rejects.toThrow(
-        'Password change failed: timeout',
+      await expect(
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrow('Password change failed: timeout');
+    });
+
+    it('sends password change email when template configured', async () => {
+      // First call: password change success
+      mockFetch.mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+      // Second call: email send success
+      mockFetch.mockResolvedValueOnce({ ok: true } as any);
+
+      await expect(
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old123!',
+          newPassword: 'New123!',
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        1,
+        'https://test-auth.example.com/api/user/change-password',
+        expect.any(Object),
       );
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        2,
+        'https://test-auth.example.com/api/email/send/pwd-change-tpl-123',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    it('does not throw if password change email fails', async () => {
+      // First call: password change success
+      mockFetch.mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+      // Second call: email send failure
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        text: vi.fn().mockResolvedValue('err'),
+      } as any);
+
+      await expect(
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old123!',
+          newPassword: 'New123!',
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        1,
+        'https://test-auth.example.com/api/user/change-password',
+        expect.any(Object),
+      );
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        2,
+        'https://test-auth.example.com/api/email/send/pwd-change-tpl-123',
+        expect.any(Object),
+      );
+    });
+
+    it('sends correct body fields to change-password endpoint', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+      mockFetch.mockResolvedValueOnce({ ok: true } as any); // email call
+
+      await repository.changeUserPassword({
+        authId: { attributes: { value: 'auth-xyz' } } as any,
+        loginId: 'person@example.com',
+        currentPassword: 'OldPass123!',
+        newPassword: 'NewPass123!',
+      });
+
+      const [, reqInit] = mockFetch.mock.calls[0] as any; // first call
+      const body = JSON.parse(reqInit.body);
+      expect(body).toMatchObject({
+        loginId: 'person@example.com',
+        currentPassword: 'OldPass123!',
+        password: 'NewPass123!',
+        applicationId: 'test-client-id',
+      });
+    });
+
+    it('includes authId in email send userIds array', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+      mockFetch.mockResolvedValueOnce({ ok: true } as any); // email
+
+      await repository.changeUserPassword({
+        authId: { attributes: { value: 'auth-12345' } } as any,
+        loginId: 'another@example.com',
+        currentPassword: 'Old!2345',
+        newPassword: 'New!2345',
+      });
+
+      const [, emailReqInit] = mockFetch.mock.calls[1] as any; // second call (email)
+      const emailBody = JSON.parse(emailReqInit.body);
+      expect(emailBody.userIds).toEqual(['auth-12345']);
     });
   });
 

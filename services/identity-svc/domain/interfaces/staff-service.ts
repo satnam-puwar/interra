@@ -1,6 +1,7 @@
-// domain/interfaces/user-service.ts
-
 import type { User } from '@domain/entities/user';
+import type { StaffTenantData } from './staff-tenant-repo';
+import type { Principal } from '@intterra/authz';
+import type { UUID } from 'crypto';
 
 export type StaffStatus = 'active' | 'suspended' | 'disabled';
 export type SortStaffDirection = 'asc' | 'desc';
@@ -90,6 +91,11 @@ export interface CreateStaffPayload {
   roleIds?: string[];
   groupIds?: string[];
 }
+export interface CreateTenantStaffPayload {
+  userId: UUID;
+  tenantIds: UUID[];
+  selectAll: boolean;
+}
 
 export type UpdateStaffPayload = Partial<
   Omit<CreateStaffPayload, 'authId' | 'email' | 'username' | 'tenantId'>
@@ -97,4 +103,8 @@ export type UpdateStaffPayload = Partial<
 
 export interface IStaffService {
   createStaff(payload: CreateStaffPayload): Promise<User>;
+  assignTenantsToStaff(
+    payload: CreateTenantStaffPayload,
+    principal: Principal,
+  ): Promise<StaffTenantData[]>;
 }

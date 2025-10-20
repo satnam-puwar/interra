@@ -52,8 +52,16 @@ export interface Oauth2CreateResponseData {
   email: string;
 }
 
+export interface ChangePasswordPayload {
+  authId: UUID;
+  loginId: string;
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
+  getLogoutUrl(): string;
   exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse>;
   decodeIdToken(idToken: string): Promise<AuthUserData>;
   createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
@@ -62,6 +70,6 @@ export interface IOauth2Repository {
   createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
   verifyUserPassword(loginId: string, password: string): Promise<boolean>;
-  changeUserPassword(loginId: string, currentPassword: string, newPassword: string): Promise<void>;
+  changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
 }
