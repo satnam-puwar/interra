@@ -141,6 +141,7 @@ function buildFastifyWithUserService(
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
+    getLogoutUrl: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
   };
   const mockExternalAuthRepo: IOauth2Repository = {
@@ -149,6 +150,7 @@ function buildFastifyWithUserService(
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
+    getLogoutUrl: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
     verifyUserPassword: vi.fn(),
@@ -207,6 +209,7 @@ function buildFastifyWithUserService(
   };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
   // Add a mock notificationService to satisfy the DI container type
   const mockNotificationService = {
@@ -234,6 +237,7 @@ function buildFastifyWithUserService(
     termsAndConditionsService: {} as any,
     userMfaService: mockUserMfa,
     notificationService: mockNotificationService,
+    staffTenantRepo: {} as any,
     user2FaService: {} as any,
   } as IdentityServiceDIContainer;
 
