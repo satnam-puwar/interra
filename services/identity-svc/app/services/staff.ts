@@ -214,7 +214,9 @@ export class StaffService implements IStaffService {
     if (Boolean(assignAll)) {
       desiredTenantIds = [];
     } else {
-      desiredTenantIds = [...new Set(tenantIds)].filter(id => id !== new UUID(defaultTenantId));
+      desiredTenantIds = [...new Set(tenantIds)].filter(
+        id => id.attributes.value !== defaultTenantId,
+      );
       const tenants = await Promise.all(
         desiredTenantIds.map(async id => this.tenantRepo.getById(id)),
       );
