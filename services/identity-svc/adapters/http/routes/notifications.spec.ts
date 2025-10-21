@@ -53,6 +53,7 @@ describe('notification routes', () => {
       userMfaService: stub,
       user2FaService: stub,
       staffService: stub,
+      staffTenantRepo: stub,
       invitationService: stub,
       notificationService,
       termsAndConditionsService: stub,

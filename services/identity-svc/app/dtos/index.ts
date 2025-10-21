@@ -9,3 +9,4 @@ export * from './user-mfa';
 export * from './invitation';
 export * from './notifications';
 export * from './staff';
+export * from './staff-tenant';

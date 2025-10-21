@@ -8,9 +8,10 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponse,
   ForgetPasswordPayload,
+  ChangePasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
-import { UnauthorizedError } from '@intterra/errors';
+import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
@@ -36,6 +37,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
     } catch {
       throw new UnauthorizedError('Failed to retrieve authorization URL');
     }
+  }
+
+  getLogoutUrl(): string {
+    return `${this.config.baseUrl}/oauth2/logout`;
   }
 
   async exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse> {
@@ -363,18 +368,24 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   // method to change user password
-  async changeUserPassword(
-    loginId: string,
-    currentPassword: string,
-    newPassword: string,
-  ): Promise<void> {
+  async changeUserPassword(payload: ChangePasswordPayload): Promise<void> {
+    const { authId, loginId, currentPassword, newPassword } = payload;
+
+    const { apiKey } = this.config;
+    if (typeof apiKey !== 'string' || apiKey.trim() === '') {
+      throw new ConfigurationError('API key is not configured or is invalid');
+    }
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    let response: Response;
     try {
-      response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
+      // change password
+      const response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: apiKey,
+        },
         body: JSON.stringify({
           loginId,
           currentPassword,
@@ -383,19 +394,50 @@ export class ExternalAuthRepository implements IOauth2Repository {
         }),
         signal: controller.signal,
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Password change failed (${response.status}): ${errorText}`);
+      }
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') {
         throw new Error('Password change failed: timeout');
       }
-      throw new Error('Password change failed');
+      console.error('Password change request failed:', e);
+      throw new Error(e instanceof Error ? e.message : 'Password change failed');
     } finally {
       clearTimeout(timeout);
     }
 
-    if (!response.ok) {
-      throw new Error(`Password change failed: ${response.status}`);
+    // send password change notification email (best-effort)
+    const templateId = this.config.passwordChangeTemplateId;
+    if (typeof templateId === 'string' && templateId.trim() !== '') {
+      const emailController = new AbortController();
+      const emailTimeout = setTimeout(() => emailController.abort(), 8000);
+      try {
+        const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
+          method: 'POST',
+          headers: {
+            Authorization: apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ userIds: [authId.attributes.value] }),
+          signal: emailController.signal,
+        });
+        if (!emailRes.ok) {
+          // Avoid logging full body to reduce PII risk
+          console.warn('Password change email failed:', emailRes.status);
+        }
+      } catch (emailErr) {
+        if (emailErr instanceof Error && emailErr.name === 'AbortError') {
+          console.warn('Password change email timeout');
+        } else {
+          console.warn('Password change email send threw:', emailErr);
+        }
+      } finally {
+        clearTimeout(emailTimeout);
+      }
     }
-    return Promise.resolve();
   }
 
   // Sends an account re-enabled notification email via FusionAuth template

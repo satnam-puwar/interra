@@ -30,6 +30,7 @@ import type { GuestInvitationsTable } from './schemas/guest-invitations-table';
 import type { GuestInvitationEventsTable } from './schemas/guest-invitation-events-table';
 import type { GuestInvitationRolesTable } from './schemas/guest-invitation-roles-table';
 import type { GuestInvitationGroupsTable } from './schemas/guest-invitation-groups-table';
+import type { StaffTenantsTable } from './schemas/staff-tenants-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;

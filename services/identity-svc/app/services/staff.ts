@@ -1,33 +1,39 @@
 import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { CreateStaffPayload, IStaffRepository } from '@domain/interfaces/staff-repo';
-// import type { ITenantService } from '@domain/interfaces/tenant-service';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type {
+  CreateStaffPayload,
+  CreateTenantStaffPayload,
+  IStaffService,
+} from '@domain/interfaces/staff-service';
 import type { IEntraService, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   NotFoundError,
   UniqueConstraintViolationError,
   ConfigurationError,
+  UnauthorizedError,
+  BadValueError,
 } from '@intterra/errors';
 import type { Role } from '@domain/entities';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
-import { UnauthorizedError } from '@intterra/errors';
+import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 
-export class StaffService {
+export class StaffService implements IStaffService {
   private readonly config: ExternalauthConfig;
 
   constructor(
+    private readonly authz: IAuthorizationService,
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
-    private readonly staffRepo: IStaffRepository,
+    private readonly groupRepo: IGroupRepository,
+    private readonly staffTenantRepo: IStaffTenantRepository,
     private readonly tenantRepo: ITenantRepository,
-    // private readonly tenantService: ITenantService,
     private readonly entraUserService: IEntraService,
-    private readonly authz: IAuthorizationService,
   ) {
     this.config = getExternalauthConfig();
   }
@@ -141,13 +147,14 @@ export class StaffService {
 
     await Promise.all(
       uniqueTenantIds.map(async tenantId =>
-        this.staffRepo.saveStaffTenant({
-          userId: savedUser.id,
-          tenantId,
-          isActive: true,
-          createdBy: payload.createdBy,
-          updatedBy: payload.updatedBy,
-        }),
+        this.staffTenantRepo.save(
+          {
+            userId: savedUser.id,
+            tenantId,
+            isActive: true,
+          },
+          payload.createdBy,
+        ),
       ),
     );
 
@@ -183,5 +190,60 @@ export class StaffService {
     }
 
     return savedUser;
+  }
+
+  async assignTenantsToStaff(
+    payload: CreateTenantStaffPayload,
+    principal: Principal,
+  ): Promise<StaffTenantData[]> {
+    const { userId, tenantIds = [], selectAll: assignAll } = payload;
+    await this.authz.enforceOrThrow(principal, 'tenant-staff:update', {
+      kind: 'user',
+      id: principal.userId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `staff/${principal.userId.attributes.value}/tenant`,
+    });
+
+    if (!Boolean(assignAll) && tenantIds.length === 0) {
+      throw new BadValueError('Tenant not selected');
+    }
+    // Ensure user exists
+    const user = await this.userRepo.getById(new UUID(userId));
+    if (!user) throw new NotFoundError('User not found');
+
+    const defaultTenantId = user.attributes.tenantId.attributes.value;
+    let desiredTenantIds: string[];
+    if (Boolean(assignAll)) {
+      desiredTenantIds = [];
+    } else {
+      desiredTenantIds = [...new Set(tenantIds)].filter(id => id !== defaultTenantId);
+      const tenants = await Promise.all(
+        desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
+      );
+      const tenantsNotFound = desiredTenantIds.filter((_, i) => !tenants[i]);
+      if (tenantsNotFound.length > 0) {
+        throw new NotFoundError('Tenants not found');
+      }
+    }
+
+    const tenantsDetails = await this.staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable(
+      new UUID(userId),
+      desiredTenantIds.map(id => new UUID(id)),
+      defaultTenantId,
+      Boolean(assignAll),
+    );
+    // Upsert plain assignments for final keep set
+    return Promise.all(
+      tenantsDetails.map(async tenantId =>
+        this.staffTenantRepo.save(
+          {
+            userId: new UUID(userId),
+            tenantId: new UUID(tenantId),
+            isActive: true,
+          },
+          principal.userId,
+        ),
+      ),
+    );
   }
 }

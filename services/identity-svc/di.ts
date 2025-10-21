@@ -29,7 +29,6 @@ import {
   PgUserRepo,
   PgPasswordRepo,
 } from '@infrastructure/repositories';
-import { PgStaffRepo } from '@infrastructure/repositories/pg-staff-repo';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -70,6 +69,7 @@ import { PermissionRepository } from '@infrastructure/repositories/permission-re
 import { PermissionService } from '@app/services/permission';
 import { NotificationService } from '@app/services/notifications';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
+import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
 // Define the DI container interface
@@ -92,6 +92,7 @@ export interface IdentityServiceDIContainer {
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
+  staffTenantRepo: PgStaffTenantRepo;
   user2FaService: IUser2FaService;
 }
 
@@ -140,8 +141,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
+  const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
-  const staffRepo = new PgStaffRepo(db);
   const user2FaRepo = new PgUser2FaRepo(db);
 
   // Create services
@@ -189,12 +190,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(
+    authorizationService,
     userRepo,
     roleRepo,
-    staffRepo,
+    groupRepo,
+    staffTenantRepo,
     tenantRepo,
     entraUserService,
-    authorizationService,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
@@ -255,6 +257,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     termsAndConditionsService,
     invitationService,
     notificationService,
+    staffTenantRepo,
     user2FaService,
   };
 }
