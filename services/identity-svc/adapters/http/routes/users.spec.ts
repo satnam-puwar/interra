@@ -239,8 +239,8 @@ function buildFastifyWithUserService(
     termsAndConditionsService: {} as any,
     userMfaService: mockUserMfa,
     notificationService: mockNotificationService,
-    user2FaService: {} as any,
     staffTenantRepo: {} as any,
+    user2FaService: {} as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);

@@ -10,9 +10,9 @@ export interface ExternalauthConfig {
   loginNotificationTemplateId?: string | null;
   passwordResetTemplateId?: string | null;
   superKey: string;
+  passwordChangeTemplateId?: string | null;
   accountReenabledTemplateId?: string | null;
   accountDisabledTemplateId?: string | null;
-  passwordChangeTemplateId?: string | null;
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {

@@ -69,9 +69,9 @@ import { PermissionRepository } from '@infrastructure/repositories/permission-re
 import { PermissionService } from '@app/services/permission';
 import { NotificationService } from '@app/services/notifications';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
+import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
-import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -92,8 +92,8 @@ export interface IdentityServiceDIContainer {
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
-  user2FaService: IUser2FaService;
   staffTenantRepo: PgStaffTenantRepo;
+  user2FaService: IUser2FaService;
 }
 
 // Create and configure the DI container
@@ -141,9 +141,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
+  const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
   const user2FaRepo = new PgUser2FaRepo(db);
-  const staffTenantRepo = new PgStaffTenantRepo(db);
 
   // Create services
 
@@ -263,7 +263,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     termsAndConditionsService,
     invitationService,
     notificationService,
-    user2FaService,
     staffTenantRepo,
+    user2FaService,
   };
 }
