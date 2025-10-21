@@ -8,6 +8,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createAttachmentServiceContainer } from '../../di';
 import healthRoutes from './routes/health.route';
+import { attachmentRoutes } from './routes/attachment.route';
+import { attachmentLinkRoutes } from './routes/attachment-link.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -68,11 +70,6 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Create dependency injection container
   const diContainer = await createAttachmentServiceContainer();
 
-  // Decorate Fastify instance with services
-  fastify.decorate('attachmentService', diContainer.attachmentService);
-  fastify.decorate('attachmentLinkService', diContainer.attachmentLinkService);
-  fastify.decorate('fileValidationService', diContainer.fileValidationService);
-
   // Set custom error handler plugin for handling errors
   fastify.setErrorHandler(errorHandlerPlugin);
 
@@ -110,12 +107,10 @@ export async function buildServer(): Promise<FastifyInstance> {
     authorizationService: diContainer.authorizationService,
   });
 
-  // Register application routes
+  // Register application routes - pass services as parameters
   fastify.register(healthRoutes);
-  
-  // TODO: Register attachment routes
-  // fastify.register(attachmentRoutes, { prefix: '/attachments' });
-  // fastify.register(entityAttachmentRoutes, { prefix: '/entities' });
+  fastify.register(attachmentRoutes(diContainer.attachmentService), { prefix: '/attachments' });
+  fastify.register(attachmentLinkRoutes(diContainer.attachmentLinkService), { prefix: '/attachments' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();
