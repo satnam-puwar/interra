@@ -184,8 +184,8 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       } = req;
 
       const payload = {
-        userId,
-        tenantIds: body.tenantIds,
+        userId: new UUID(userId),
+        tenantIds: body.tenantIds.map(id => new UUID(id)),
         selectAll: body.selectAll,
       };
       const result = await staffService.assignTenantsToStaff(
