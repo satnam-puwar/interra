@@ -80,7 +80,7 @@ export class AttachmentService implements IAttachmentService {
           tenantId: targetTenant,
           storageUri: uploadResult.storageUri,
           fileHash,
-        } as any;
+        };
 
       attachment = await this.attachmentRepository.create(attachmentRequest, principal);
     }

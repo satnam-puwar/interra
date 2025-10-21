@@ -6,7 +6,7 @@ export interface AttachmentLinksTable {
   attachmentId: string;
   entityType: string;
   entityId: string;
-  metadata: Record<string, unknown> | null;
+  metadata: string | null; // Stored as JSON string in database
   createdAt: Generated<Date>;
   createdBy: string;
   modifiedAt: Generated<Date>;

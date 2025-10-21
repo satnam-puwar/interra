@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
@@ -8,6 +8,7 @@ import type {
   AttachmentLink,
   CreateAttachmentLinkRequest,
 } from '../../domain/entities/attachment-link.entity';
+import type { AttachmentLinksTable } from '../database/schemas/attachment-links-table';
 
 export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
@@ -92,18 +93,14 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .execute();
   }
 
-  private mapToEntity(row: any): AttachmentLink {
+  private mapToEntity(row: Selectable<AttachmentLinksTable>): AttachmentLink {
     return {
       id: new UUIDClass(row.id),
       tenantId: new UUIDClass(row.tenantId),
       attachmentId: new UUIDClass(row.attachmentId),
       entityType: row.entityType,
       entityId: new UUIDClass(row.entityId),
-      metadata: row.metadata
-        ? typeof row.metadata === 'string'
-          ? JSON.parse(row.metadata)
-          : row.metadata
-        : undefined,
+      metadata: row.metadata ? JSON.parse(row.metadata) : undefined,
       createdAt: new Date(row.createdAt),
       createdBy: new UUIDClass(row.createdBy),
       modifiedAt: new Date(row.modifiedAt),

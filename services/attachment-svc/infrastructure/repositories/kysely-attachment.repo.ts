@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
@@ -10,6 +10,7 @@ import type {
   AttachmentSearchCriteria,
 } from '../../domain/entities/attachment.entity';
 import type { PaginatedResult } from '../../domain/entities/paginated-result';
+import type { AttachmentsTable } from '../database/schemas/attachments-table';
 
 export class KyselyAttachmentRepository implements IAttachmentRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
@@ -17,16 +18,21 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
   async create(request: CreateAttachmentRequest, _principal: Principal): Promise<Attachment> {
     const id = new UUIDClass();
 
+    // Ensure storageUri and fileHash are set by the caller
+    if (!('storageUri' in request) || !('fileHash' in request)) {
+      throw new Error('storageUri and fileHash must be set by caller before creating attachment');
+    }
+
     const result = await this.db
       .insertInto('attachment.attachments')
       .values({
         id: id.attributes.value,
         tenantId: request.tenantId.attributes.value,
-        storageUri: request.storageUri as any, // Will be set by caller
+        storageUri: (request as CreateAttachmentRequest & { storageUri: string }).storageUri,
         fileName: request.fileName,
         fileDescription: request.fileDescription ?? null,
         fileSize: request.fileBuffer.length,
-        fileHash: request.fileHash as any, // Will be set by caller
+        fileHash: (request as CreateAttachmentRequest & { fileHash: string }).fileHash,
         contentType: request.contentType,
         createdBy: request.createdBy.attributes.value,
         modifiedBy: request.createdBy.attributes.value,
@@ -139,14 +145,20 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
   }
 
   async update(id: UUID, updates: Partial<Attachment>, principal: Principal): Promise<Attachment> {
-    const updateData: any = {};
+    const updateData: Partial<AttachmentsTable> & {
+      modifiedBy: string;
+      modifiedAt: Date;
+      version: ReturnType<
+        ReturnType<ReturnType<Kysely<AttachmentDatabase>['fn']>['$castTo']>['$notNull']>['plus']
+      >;
+    } = {
+      modifiedBy: principal.userId.attributes.value,
+      modifiedAt: new Date(),
+      version: this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1),
+    };
 
     if (updates.fileDescription !== undefined) updateData.fileDescription = updates.fileDescription;
     if (updates.deleted !== undefined) updateData.deleted = updates.deleted;
-
-    updateData.modifiedBy = principal.userId.attributes.value;
-    updateData.modifiedAt = new Date();
-    updateData.version = this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1);
 
     const result = await this.db
       .updateTable('attachment.attachments')
@@ -187,7 +199,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     return result ? this.mapToEntity(result) : null;
   }
 
-  private mapToEntity(row: any): Attachment {
+  private mapToEntity(row: Selectable<AttachmentsTable>): Attachment {
     return {
       id: new UUIDClass(row.id),
       tenantId: new UUIDClass(row.tenantId),
