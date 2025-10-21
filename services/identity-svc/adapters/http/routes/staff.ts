@@ -91,7 +91,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       preHandler: [tenantResolutionMiddleware],
       schema: {
         description: 'Add a new staff user',
-        tags: ['staff'],
+        tags: ['Staff'],
         headers: tenantHeaderSchema,
         body: createStaffSchema,
         response: {

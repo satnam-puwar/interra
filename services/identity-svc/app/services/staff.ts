@@ -41,7 +41,7 @@ export class StaffService implements IStaffService {
       kind: 'create-staff',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}`,
+      uri: `/staff`,
     });
     // Check if user already exists by email
     const existingUser = await this.userRepo.getByEmail(payload.email);
