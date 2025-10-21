@@ -30,5 +30,4 @@ export type * from './permission-repo';
 export type * from './staff-tenant-repo';
 export type * from './user-2fa-repo';
 export type * from './user-2fa-service';
-export type * from './staff-tenant-repo';
 /* v8 ignore end */

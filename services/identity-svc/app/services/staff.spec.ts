@@ -297,7 +297,7 @@ describe('StaffService', () => {
       );
       userRepo.getById.mockResolvedValue(existingUser);
       const tenantId = new UUID().attributes.value;
-      tenantRepo.getById.mockResolvedValue({} as any);
+      tenantRepo.getById.mockResolvedValue({ attributes: {} } as any);
       staffTenantRepo.save.mockImplementation(
         async (
           { userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean },
@@ -317,7 +317,7 @@ describe('StaffService', () => {
       ]);
 
       await service.assignTenantsToStaff(
-        { userId: baseUserId, tenantIds: [tenantId], selectAll: false } as any,
+        { userId: new UUID(baseUserId), tenantIds: [new UUID(tenantId)], selectAll: false } as any,
         principal,
       );
 
@@ -347,7 +347,7 @@ describe('StaffService', () => {
       userRepo.getById.mockResolvedValue(null);
       await expect(
         service.assignTenantsToStaff(
-          { userId: baseUserId, tenantIds: [new UUID().attributes.value], selectAll: false } as any,
+          { userId: new UUID(baseUserId), tenantIds: [new UUID()], selectAll: false } as any,
           principal,
         ),
       ).rejects.toThrow(NotFoundError);
@@ -378,7 +378,7 @@ describe('StaffService', () => {
       userRepo.getById.mockResolvedValue(existingUser);
       const t1 = new UUID().attributes.value;
       const t2 = new UUID().attributes.value;
-      const tenantIds = [t1, t2, t1, t2, defaultTenant.attributes.value];
+      const tenantIds = [new UUID(t1), new UUID(t2), new UUID(t1), new UUID(t2), defaultTenant];
       tenantRepo.getById.mockResolvedValue({} as any);
       staffTenantRepo.save.mockImplementation(
         async (
@@ -400,7 +400,7 @@ describe('StaffService', () => {
       ]);
 
       const result = await service.assignTenantsToStaff(
-        { userId: baseUserId, tenantIds, selectAll: false } as any,
+        { userId: new UUID(baseUserId), tenantIds, selectAll: false } as any,
         principal,
       );
 
@@ -445,7 +445,11 @@ describe('StaffService', () => {
 
       await expect(
         service.assignTenantsToStaff(
-          { userId: baseUserId, tenantIds: [missingTenantId], selectAll: false } as any,
+          {
+            userId: new UUID(baseUserId),
+            tenantIds: [new UUID(missingTenantId)],
+            selectAll: false,
+          } as any,
           principal,
         ),
       ).rejects.toThrow(NotFoundError);
@@ -481,7 +485,11 @@ describe('StaffService', () => {
 
       await expect(
         service.assignTenantsToStaff(
-          { userId: baseUserId, tenantIds: [missing1, missing2], selectAll: false } as any,
+          {
+            userId: new UUID(baseUserId),
+            tenantIds: [new UUID(missing1), new UUID(missing2)],
+            selectAll: false,
+          } as any,
           principal,
         ),
       ).rejects.toThrow(NotFoundError);
@@ -535,7 +543,7 @@ describe('StaffService', () => {
       );
 
       const result = await service.assignTenantsToStaff(
-        { userId: existingUser.id.attributes.value, tenantIds: [], selectAll: true } as any,
+        { userId: existingUser.id, tenantIds: [], selectAll: true } as any,
         principal,
       );
 

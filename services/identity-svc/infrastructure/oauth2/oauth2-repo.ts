@@ -471,8 +471,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
         tenantName: data.tenant.name,
       };
     } catch (error) {
-      console.error('Error creating external auth tenant:', error);
-      throw new UnauthorizedError('Failed to create external auth tenant');
+      throw new UnauthorizedError(
+        `Failed to create external auth tenant: ${error instanceof Error ? error.message : ''}`,
+      );
     }
   }
 

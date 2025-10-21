@@ -308,8 +308,8 @@ describe('staff routes', () => {
       expect(body).toHaveLength(tenantIds.length);
       expect(staffService.assignTenantsToStaff).toHaveBeenCalledWith(
         {
-          userId,
-          tenantIds,
+          userId: expect.any(UUID),
+          tenantIds: Array(tenantIds.length).fill(expect.any(UUID)),
           selectAll: false,
         },
         expect.anything(),

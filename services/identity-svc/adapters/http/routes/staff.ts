@@ -12,6 +12,7 @@ import { NotFoundError } from '@intterra/errors';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 //=== SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -180,8 +181,8 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       } = req;
 
       const payload = {
-        userId,
-        tenantIds: body.tenantIds,
+        userId: new UUID(userId),
+        tenantIds: body.tenantIds.map(id => new UUID(id)),
         selectAll: body.selectAll,
       };
       const result = await staffService.assignTenantsToStaff(

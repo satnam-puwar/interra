@@ -1,7 +1,7 @@
 import type { User } from '@domain/entities/user';
 import type { StaffTenantData } from './staff-tenant-repo';
 import type { Principal } from '@intterra/authz';
-import type { UUID } from 'crypto';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type StaffStatus = 'active' | 'suspended' | 'disabled';
 export type SortStaffDirection = 'asc' | 'desc';
