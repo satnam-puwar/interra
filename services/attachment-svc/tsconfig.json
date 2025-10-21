@@ -6,6 +6,7 @@
     "paths": {
       "@domain/*": ["./domain/*"],
       "@app/*": ["./app/*"],
+      "@config/*": ["./config/*"],
       "@infrastructure/*": ["./infrastructure/*"],
       "@adapters/*": ["./adapters/*"],
       "@intterra/shared-domain": ["../../lib/shared-domain"],

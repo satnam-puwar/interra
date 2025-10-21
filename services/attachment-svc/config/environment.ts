@@ -20,10 +20,11 @@ interface EnvironmentConfig {
   azureStorageAccountName?: string;
   azureStorageContainerName: string;
   azureStorageConnectionString?: string;
+  azureStorageUseMock: boolean;
 
   // Authorization Configuration
   casbinIgnoreAuthorization: boolean;
-  casbinRedis?: string;
+  casbinRedis?: string | undefined;
 
   // File Upload Configuration
   maxFileSize: number;
@@ -47,54 +48,70 @@ interface EnvironmentConfig {
 export function loadEnvironment(): EnvironmentConfig {
   // Required variables
   const jwtSecret = process.env.JWT_SECRET?.trim();
-  if (!jwtSecret) {
+  if (jwtSecret == null) {
     throw new ConfigurationError('JWT_SECRET must be set');
   }
 
   const pgConnectionString = process.env.PG_CONNECTION_STRING?.trim();
-  if (!pgConnectionString) {
+  if (pgConnectionString == null) {
     throw new ConfigurationError('PG_CONNECTION_STRING must be set');
   }
 
-  const azureStorageContainerName = process.env.AZURE_STORAGE_CONTAINER_NAME?.trim() || 'attachments';
+  const azureStorageContainerName =
+    process.env.AZURE_STORAGE_CONTAINER_NAME?.trim() != null
+      ? process.env.AZURE_STORAGE_CONTAINER_NAME.trim()
+      : 'attachments';
+
+  const azureStorageAccountName = process.env.AZURE_STORAGE_ACCOUNT_NAME?.trim();
+  if (azureStorageAccountName == null) {
+    throw new ConfigurationError('AZURE_STORAGE_ACCOUNT_NAME must be set');
+  }
+
+  const azureStorageConnectionString = process.env.AZURE_STORAGE_CONNECTION_STRING?.trim();
+  if (azureStorageConnectionString == null) {
+    throw new ConfigurationError('AZURE_STORAGE_CONNECTION_STRING must be set');
+  }
+
+  const azureStorageUseMock = process.env.AZURE_STORAGE_USE_MOCK?.trim() === 'true';
 
   // Parse port with validation
-  const port = parseInt(process.env.PORT || '3004', 10);
+  const port = parseInt(process.env.PORT ?? '3004', 10);
   if (isNaN(port) || port < 1 || port > 65535) {
     throw new ConfigurationError(`Invalid PORT: ${process.env.PORT}`);
   }
 
   // Parse file size with validation
-  const maxFileSize = parseInt(process.env.MAX_FILE_SIZE || '104857600', 10);
+  const maxFileSize = parseInt(process.env.MAX_FILE_SIZE ?? '104857600', 10);
   if (isNaN(maxFileSize) || maxFileSize < 1) {
     throw new ConfigurationError(`Invalid MAX_FILE_SIZE: ${process.env.MAX_FILE_SIZE}`);
   }
 
   // Parse allowed file types
   const allowedFileTypesRaw = process.env.ALLOWED_FILE_TYPES?.trim();
-  const allowedFileTypes = allowedFileTypesRaw
-    ? allowedFileTypesRaw.split(',').map((t) => t.trim()).filter(Boolean)
-    : [
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-        'image/gif',
-        'text/plain',
-        'application/json',
-      ];
+  const allowedFileTypes =
+    allowedFileTypesRaw != null
+      ? allowedFileTypesRaw
+          .split(',')
+          .map(t => t.trim())
+          .filter(Boolean)
+      : [
+          'application/pdf',
+          'image/jpeg',
+          'image/png',
+          'image/gif',
+          'text/plain',
+          'application/json',
+        ];
 
   // Parse download URL expiry settings
-  const defaultDownloadUrlExpiry = parseInt(
-    process.env.DEFAULT_DOWNLOAD_URL_EXPIRY || '3600',
-    10,
-  );
+  const defaultDownloadUrlExpiry = parseInt(process.env.DEFAULT_DOWNLOAD_URL_EXPIRY ?? '3600', 10);
   if (isNaN(defaultDownloadUrlExpiry) || defaultDownloadUrlExpiry < 60) {
     throw new ConfigurationError(
       `Invalid DEFAULT_DOWNLOAD_URL_EXPIRY: ${process.env.DEFAULT_DOWNLOAD_URL_EXPIRY}`,
     );
   }
 
-  const maxDownloadUrlExpiry = parseInt(process.env.MAX_DOWNLOAD_URL_EXPIRY || '86400', 10);
+  const maxDownloadUrlExpiry = parseInt(process.env.MAX_DOWNLOAD_URL_EXPIRY ?? '86400', 10);
   if (isNaN(maxDownloadUrlExpiry) || maxDownloadUrlExpiry < defaultDownloadUrlExpiry) {
     throw new ConfigurationError(
       `Invalid MAX_DOWNLOAD_URL_EXPIRY: ${process.env.MAX_DOWNLOAD_URL_EXPIRY}`,
@@ -105,7 +122,7 @@ export function loadEnvironment(): EnvironmentConfig {
   const rawOrigins = process.env.ALLOWED_ORIGINS?.trim() ?? '';
   const allowedOrigins = rawOrigins
     .split(',')
-    .map((o) => o.trim())
+    .map(o => o.trim())
     .filter(Boolean);
 
   // Parse authorization settings
@@ -115,7 +132,7 @@ export function loadEnvironment(): EnvironmentConfig {
   return {
     // Server Configuration
     port,
-    nodeEnv: process.env.NODE_ENV?.trim() || 'development',
+    nodeEnv: process.env.NODE_ENV?.trim() != null ? process.env.NODE_ENV.trim() : 'development',
 
     // Database Configuration
     pgConnectionString,
@@ -124,9 +141,10 @@ export function loadEnvironment(): EnvironmentConfig {
     jwtSecret,
 
     // Azure Blob Storage Configuration
-    azureStorageAccountName: process.env.AZURE_STORAGE_ACCOUNT_NAME?.trim(),
+    azureStorageAccountName,
     azureStorageContainerName,
-    azureStorageConnectionString: process.env.AZURE_STORAGE_CONNECTION_STRING?.trim(),
+    azureStorageConnectionString,
+    azureStorageUseMock,
 
     // Authorization Configuration
     casbinIgnoreAuthorization,
@@ -144,7 +162,7 @@ export function loadEnvironment(): EnvironmentConfig {
     allowedOrigins,
 
     // Logging
-    logLevel: process.env.LOG_LEVEL?.trim() || 'info',
+    logLevel: process.env.LOG_LEVEL?.trim() != null ? process.env.LOG_LEVEL.trim() : 'info',
   };
 }
 
@@ -156,9 +174,7 @@ let environmentInstance: EnvironmentConfig | null = null;
  * Loads configuration on first call and caches for subsequent calls.
  */
 export function getEnvironment(): EnvironmentConfig {
-  if (!environmentInstance) {
-    environmentInstance = loadEnvironment();
-  }
+  environmentInstance ??= loadEnvironment();
   return environmentInstance;
 }
 
