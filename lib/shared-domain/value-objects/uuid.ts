@@ -15,7 +15,8 @@ export class UUID extends ValueObject<UUIDProps> {
    */
   constructor(id?: string) {
     const value = id ?? uuidv4();
-    if (!validateUuid(value)) throw new BadValueError(`Invalid UUID: ${value}`);
+    const isValid: boolean = validateUuid(value) === true;
+    if (!isValid) throw new BadValueError(`Invalid UUID: ${value}`);
     super({ value });
   }
 }
