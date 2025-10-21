@@ -101,7 +101,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       schema: {
         summary: 'Create staff user',
-        description: 'Creates a staff user after verifying the email exists in Microsoft Entra ID.',
+        description: 'Creates a staff user after verifying the user exists in internal IdP.',
         tags: ['Staff'],
         security: [{ bearerAuth: [] }],
         body: createUserSchema,
