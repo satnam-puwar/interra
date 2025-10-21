@@ -298,8 +298,10 @@ describe('staff routes', () => {
       expect(body).toHaveLength(tenantIds.length);
       expect(staffService.assignTenantsToStaff).toHaveBeenCalledWith(
         {
-          userId,
-          tenantIds,
+          userId: expect.objectContaining({ attributes: { value: userId } }),
+          tenantIds: expect.arrayContaining(
+            tenantIds.map(tid => expect.objectContaining({ attributes: { value: tid } })),
+          ),
           selectAll: false,
         },
         expect.anything(),
