@@ -1,4 +1,5 @@
 import type { Kysely, Selectable } from 'kysely';
+import { sql } from 'kysely';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
@@ -42,7 +43,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return this.mapToEntity(result);
+    return KyselyAttachmentRepository.mapToEntity(result);
   }
 
   async findById(id: UUID, _principal: Principal): Promise<Attachment | null> {
@@ -53,7 +54,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .where('deleted', '=', false)
       .executeTakeFirst();
 
-    return result ? this.mapToEntity(result) : null;
+    return result ? KyselyAttachmentRepository.mapToEntity(result) : null;
   }
 
   async findMany(
@@ -95,7 +96,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     }
 
     if (criteria.cursor !== undefined && criteria.cursor !== null) {
-      const cursorData = this.decodeCursor(criteria.cursor);
+      const cursorData = KyselyAttachmentRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
         query = query.where(eb =>
           eb.or([
@@ -123,11 +124,11 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     const results = await query.limit(limit + 1).execute();
 
     const hasMore = results.length > limit;
-    const data = results.slice(0, limit).map(r => this.mapToEntity(r));
+    const data = results.slice(0, limit).map(r => KyselyAttachmentRepository.mapToEntity(r));
 
     const nextCursor =
       hasMore && data.length > 0
-        ? this.encodeCursor({
+        ? KyselyAttachmentRepository.encodeCursor({
             createdAt: data[data.length - 1].createdAt,
             id: data[data.length - 1].id.attributes.value,
           })
@@ -145,29 +146,25 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
   }
 
   async update(id: UUID, updates: Partial<Attachment>, principal: Principal): Promise<Attachment> {
-    const updateData: Partial<AttachmentsTable> & {
-      modifiedBy: string;
-      modifiedAt: Date;
-      version: ReturnType<
-        ReturnType<ReturnType<Kysely<AttachmentDatabase>['fn']>['$castTo']>['$notNull']>['plus']
-      >;
-    } = {
-      modifiedBy: principal.userId.attributes.value,
-      modifiedAt: new Date(),
-      version: this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1),
-    };
-
-    if (updates.fileDescription !== undefined) updateData.fileDescription = updates.fileDescription;
-    if (updates.deleted !== undefined) updateData.deleted = updates.deleted;
-
-    const result = await this.db
+    let query = this.db
       .updateTable('attachment.attachments')
-      .set(updateData)
-      .where('id', '=', id.attributes.value)
-      .returningAll()
-      .executeTakeFirstOrThrow();
+      .set({
+        modifiedBy: principal.userId.attributes.value,
+        modifiedAt: sql`now()`,
+        version: sql`version + 1`,
+      })
+      .where('id', '=', id.attributes.value);
 
-    return this.mapToEntity(result);
+    if (updates.fileDescription !== undefined) {
+      query = query.set({ fileDescription: updates.fileDescription });
+    }
+    if (updates.deleted !== undefined) {
+      query = query.set({ deleted: updates.deleted });
+    }
+
+    const result = await query.returningAll().executeTakeFirstOrThrow();
+
+    return KyselyAttachmentRepository.mapToEntity(result);
   }
 
   async softDelete(id: UUID, principal: Principal): Promise<void> {
@@ -176,8 +173,8 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .set({
         deleted: true,
         modifiedBy: principal.userId.attributes.value,
-        modifiedAt: new Date(),
-        version: this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1),
+        modifiedAt: sql`now()`,
+        version: sql`version + 1`,
       })
       .where('id', '=', id.attributes.value)
       .execute();
@@ -196,16 +193,15 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .where('deleted', '=', false)
       .executeTakeFirst();
 
-    return result ? this.mapToEntity(result) : null;
+    return result ? KyselyAttachmentRepository.mapToEntity(result) : null;
   }
 
-  private mapToEntity(row: Selectable<AttachmentsTable>): Attachment {
-    return {
+  private static mapToEntity(row: Selectable<AttachmentsTable>): Attachment {
+    const entity: Attachment = {
       id: new UUIDClass(row.id),
       tenantId: new UUIDClass(row.tenantId),
       storageUri: row.storageUri,
       fileName: row.fileName,
-      fileDescription: row.fileDescription,
       fileSize: Number(row.fileSize),
       fileHash: row.fileHash,
       contentType: row.contentType,
@@ -216,9 +212,15 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       version: row.version,
       deleted: row.deleted,
     };
+
+    if (row.fileDescription !== null) {
+      entity.fileDescription = row.fileDescription;
+    }
+
+    return entity;
   }
 
-  private encodeCursor(data: { createdAt: Date; id: string }): string {
+  private static encodeCursor(data: { createdAt: Date; id: string }): string {
     return Buffer.from(
       JSON.stringify({
         createdAt: data.createdAt.toISOString(),
@@ -227,7 +229,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     ).toString('base64');
   }
 
-  private decodeCursor(cursor: string): { createdAt: Date; id: string } {
+  private static decodeCursor(cursor: string): { createdAt: Date; id: string } {
     const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf-8'));
     return {
       createdAt: new Date(decoded.createdAt),

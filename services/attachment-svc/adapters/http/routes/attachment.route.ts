@@ -117,7 +117,7 @@ export function attachmentRoutes(
     handler: async (req, reply) => {
       // Handle multipart file upload
       const data = await req.file();
-      if (data === undefined || data.file === null) {
+      if (data?.file === undefined || data?.file === null) {
         return reply.code(400).send({ error: 'No file uploaded' });
       }
 

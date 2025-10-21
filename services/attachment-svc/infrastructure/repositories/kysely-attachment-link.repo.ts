@@ -36,7 +36,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return this.mapToEntity(result);
+    return KyselyAttachmentLinkRepository.mapToEntity(result);
   }
 
   async findById(id: UUID, _principal: Principal): Promise<AttachmentLink | null> {
@@ -47,7 +47,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .where('deleted', '=', false)
       .executeTakeFirst();
 
-    return result ? this.mapToEntity(result) : null;
+    return result ? KyselyAttachmentLinkRepository.mapToEntity(result) : null;
   }
 
   async findByEntity(
@@ -66,7 +66,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return results.map(r => this.mapToEntity(r));
+    return results.map(r => KyselyAttachmentLinkRepository.mapToEntity(r));
   }
 
   async findByAttachment(attachmentId: UUID, _principal: Principal): Promise<AttachmentLink[]> {
@@ -77,7 +77,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .where('deleted', '=', false)
       .execute();
 
-    return results.map(r => this.mapToEntity(r));
+    return results.map(r => KyselyAttachmentLinkRepository.mapToEntity(r));
   }
 
   async softDelete(id: UUID, principal: Principal): Promise<void> {
@@ -93,14 +93,14 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .execute();
   }
 
-  private mapToEntity(row: Selectable<AttachmentLinksTable>): AttachmentLink {
+  private static mapToEntity(row: Selectable<AttachmentLinksTable>): AttachmentLink {
     return {
       id: new UUIDClass(row.id),
       tenantId: new UUIDClass(row.tenantId),
       attachmentId: new UUIDClass(row.attachmentId),
       entityType: row.entityType,
       entityId: new UUIDClass(row.entityId),
-      metadata: row.metadata ? JSON.parse(row.metadata) : undefined,
+      metadata: row.metadata !== null ? JSON.parse(row.metadata) : {},
       createdAt: new Date(row.createdAt),
       createdBy: new UUIDClass(row.createdBy),
       modifiedAt: new Date(row.modifiedAt),

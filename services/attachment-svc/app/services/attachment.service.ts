@@ -31,7 +31,7 @@ export class AttachmentService implements IAttachmentService {
     principal: Principal,
     tenantId?: UUID,
   ): Promise<{ attachment: Attachment; link?: AttachmentLink }> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     // Enforce authorization
     await this.enforceAttachmentCreate(principal, targetTenant);
@@ -87,7 +87,12 @@ export class AttachmentService implements IAttachmentService {
 
     // Create entity link if requested
     let link: AttachmentLink | undefined;
-    if (request.entityType && request.entityId) {
+    if (
+      request.entityType !== undefined &&
+      request.entityType !== null &&
+      request.entityId !== undefined &&
+      request.entityId !== null
+    ) {
       await this.enforceAttachmentLinkCreate(
         principal,
         request.entityType,
@@ -112,7 +117,7 @@ export class AttachmentService implements IAttachmentService {
   }
 
   async getAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<Attachment | null> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentRead(principal, id, targetTenant);
 
     return await this.attachmentRepository.findById(id, principal);
@@ -124,7 +129,7 @@ export class AttachmentService implements IAttachmentService {
     principal: Principal,
     tenantId?: UUID,
   ): Promise<{ downloadUrl: string; expiresAt: Date; attachment: Attachment }> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentRead(principal, id, targetTenant);
 
     const attachment = await this.attachmentRepository.findById(id, principal);
@@ -144,7 +149,7 @@ export class AttachmentService implements IAttachmentService {
   }
 
   async deleteAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<void> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentDelete(principal, id, targetTenant);
 
     const attachment = await this.attachmentRepository.findById(id, principal);
@@ -169,7 +174,7 @@ export class AttachmentService implements IAttachmentService {
     principal: Principal,
     tenantId?: UUID,
   ): Promise<PaginatedResult<Attachment>> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentRead(principal, undefined, targetTenant);
 
     const tenantScopedCriteria = {
@@ -185,6 +190,7 @@ export class AttachmentService implements IAttachmentService {
       kind: 'attachment',
       tenant: tenantId,
       service: SERVICE_NAME,
+      uri: `/tenant/${tenantId.attributes.value}/attachments/`,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment:create', resource);
   }
@@ -199,6 +205,7 @@ export class AttachmentService implements IAttachmentService {
       id: attachmentId?.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
+      uri: `/tenant/${tenantId.attributes.value}/attachments/${attachmentId?.attributes.value}`,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
   }
@@ -213,6 +220,7 @@ export class AttachmentService implements IAttachmentService {
       id: attachmentId.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
+      uri: `/tenant/${tenantId.attributes.value}/attachments/${attachmentId.attributes.value}`,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment:delete', resource);
   }
@@ -228,6 +236,7 @@ export class AttachmentService implements IAttachmentService {
       id: `${entityType}:${entityId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
+      uri: `/tenant/${tenantId.attributes.value}/attachment-links`,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment-link:create', resource);
   }
