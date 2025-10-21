@@ -1,5 +1,5 @@
-import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
-import { Type, type Static } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import { Type } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   describeResource,
@@ -78,43 +78,42 @@ const searchResponseSchema = Type.Object({
   }),
 });
 
-export function attachmentRoutes(attachmentService: IAttachmentService): FastifyPluginCallback {
-  return (fastify: FastifyInstance, _opts, done) => {
+export function attachmentRoutes(
+  fastify: FastifyInstance,
+  attachmentService: IAttachmentService,
+): RouteOptions[] {
+  return [
     // POST /attachments - Upload a new file
-    fastify.post<{
-      Body: Static<typeof uploadAttachmentSchema>;
-      Reply: Static<typeof uploadResponseSchema>;
-    }>(
-      '/',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachments'],
-          summary: 'Upload a file attachment',
-          description: 'Upload a file and create an attachment record. Optionally link to an entity.',
-          headers: tenantHeaderSchema,
-          body: uploadAttachmentSchema,
-          response: {
-            201: uploadResponseSchema,
-            400: errorResponseSchemas[400],
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment:create',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'POST',
+      url: '/',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachments'],
+        summary: 'Upload a file attachment',
+        description: 'Upload a file and create an attachment record. Optionally link to an entity.',
+        headers: tenantHeaderSchema,
+        body: uploadAttachmentSchema,
+        response: {
+          201: uploadResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
-      async (req, reply) => {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment:create',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req, reply) => {
         // Handle multipart file upload
         const data = await req.file();
         if (!data) {
@@ -169,45 +168,42 @@ export function attachmentRoutes(attachmentService: IAttachmentService): Fastify
             : undefined,
         });
       },
-    );
+    },
 
     // GET /attachments/:id - Get attachment metadata
-    fastify.get<{
-      Params: { id: string };
-      Reply: Static<typeof attachmentResponseSchema>;
-    }>(
-      '/:id',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachments'],
-          summary: 'Get attachment metadata',
-          description: 'Retrieve metadata for a specific attachment',
-          headers: tenantHeaderSchema,
-          params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
-          response: {
-            200: attachmentResponseSchema,
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-            404: errorResponseSchemas[404],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment:read',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'GET',
+      url: '/:id',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachments'],
+        summary: 'Get attachment metadata',
+        description: 'Retrieve metadata for a specific attachment',
+        headers: tenantHeaderSchema,
+        params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+        response: {
+          200: attachmentResponseSchema,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
-      async (req, reply) => {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req, reply) => {
+        const { id } = req.params as { id: string };
         const attachment = await attachmentService.getAttachment(
-          new UUID(req.params.id),
+          new UUID(id),
           req.principal,
         );
 
@@ -231,51 +227,47 @@ export function attachmentRoutes(attachmentService: IAttachmentService): Fastify
           deleted: attachment.deleted,
         };
       },
-    );
+    },
 
     // GET /attachments/:id/download - Get download URL
-    fastify.get<{
-      Params: { id: string };
-      Querystring: { expiresIn?: number };
-      Reply: Static<typeof downloadUrlResponseSchema>;
-    }>(
-      '/:id/download',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachments'],
-          summary: 'Get file download URL',
-          description: 'Generate a temporary download URL for an attachment',
-          headers: tenantHeaderSchema,
-          params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
-          querystring: Type.Object({
-            expiresIn: Type.Optional(Type.Integer({ minimum: 60, maximum: 86400, default: 3600 })),
-          }),
-          response: {
-            200: downloadUrlResponseSchema,
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-            404: errorResponseSchemas[404],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment:read',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'GET',
+      url: '/:id/download',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachments'],
+        summary: 'Get file download URL',
+        description: 'Generate a temporary download URL for an attachment',
+        headers: tenantHeaderSchema,
+        params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+        querystring: Type.Object({
+          expiresIn: Type.Optional(Type.Integer({ minimum: 60, maximum: 86400, default: 3600 })),
+        }),
+        response: {
+          200: downloadUrlResponseSchema,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
-      async (req, reply) => {
-        const expiresIn = req.query.expiresIn || 3600;
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const { expiresIn = 3600 } = req.query as { expiresIn?: number };
 
         const result = await attachmentService.generateDownloadUrl(
-          new UUID(req.params.id),
+          new UUID(id),
           expiresIn,
           req.principal,
         );
@@ -300,92 +292,87 @@ export function attachmentRoutes(attachmentService: IAttachmentService): Fastify
           },
         };
       },
-    );
+    },
 
     // DELETE /attachments/:id - Delete attachment
-    fastify.delete<{
-      Params: { id: string };
-    }>(
-      '/:id',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachments'],
-          summary: 'Delete attachment',
-          description: 'Soft delete an attachment (must have no active links)',
-          headers: tenantHeaderSchema,
-          params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
-          response: {
-            204: Type.Null(),
-            400: errorResponseSchemas[400],
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-            404: errorResponseSchemas[404],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment:delete',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'DELETE',
+      url: '/:id',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachments'],
+        summary: 'Delete attachment',
+        description: 'Soft delete an attachment (must have no active links)',
+        headers: tenantHeaderSchema,
+        params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+        response: {
+          204: Type.Null(),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
-      async (req, reply) => {
-        await attachmentService.deleteAttachment(new UUID(req.params.id), req.principal);
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req, reply) => {
+        const { id } = req.params as { id: string };
+        await attachmentService.deleteAttachment(new UUID(id), req.principal);
         return reply.code(204).send();
       },
-    );
+    },
 
     // GET /attachments - Search attachments
-    fastify.get<{
-      Querystring: Static<typeof searchQuerySchema>;
-      Reply: Static<typeof searchResponseSchema>;
-    }>(
-      '/',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachments'],
-          summary: 'Search attachments',
-          description: 'Search and filter attachments with pagination',
-          headers: tenantHeaderSchema,
-          querystring: searchQuerySchema,
-          response: {
-            200: searchResponseSchema,
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment:read',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'GET',
+      url: '/',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachments'],
+        summary: 'Search attachments',
+        description: 'Search and filter attachments with pagination',
+        headers: tenantHeaderSchema,
+        querystring: searchQuerySchema,
+        response: {
+          200: searchResponseSchema,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
-      async (req) => {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req) => {
+        const query = req.query as any;
         const result = await attachmentService.searchAttachments(
           {
             tenantId: req.principal.tenantId,
-            contentType: req.query.contentType,
-            fromDate: req.query.fromDate ? new Date(req.query.fromDate) : undefined,
-            toDate: req.query.toDate ? new Date(req.query.toDate) : undefined,
-            includeDeleted: req.query.includeDeleted || false,
-            limit: req.query.limit || 100,
-            cursor: req.query.cursor,
-            sortOrder: (req.query.sortOrder as 'asc' | 'desc') || 'desc',
+            contentType: query.contentType,
+            fromDate: query.fromDate ? new Date(query.fromDate) : undefined,
+            toDate: query.toDate ? new Date(query.toDate) : undefined,
+            includeDeleted: query.includeDeleted || false,
+            limit: query.limit || 100,
+            cursor: query.cursor,
+            sortOrder: (query.sortOrder as 'asc' | 'desc') || 'desc',
           },
           req.principal,
         );
@@ -413,8 +400,6 @@ export function attachmentRoutes(attachmentService: IAttachmentService): Fastify
           },
         };
       },
-    );
-
-    done();
-  };
+    },
+  ];
 }

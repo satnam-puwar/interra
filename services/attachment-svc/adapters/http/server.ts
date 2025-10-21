@@ -109,8 +109,18 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register application routes - pass services as parameters
   fastify.register(healthRoutes);
-  fastify.register(attachmentRoutes(diContainer.attachmentService), { prefix: '/attachments' });
-  fastify.register(attachmentLinkRoutes(diContainer.attachmentLinkService), { prefix: '/attachments' });
+  
+  // Register attachment routes using route options array pattern
+  const attachmentRoutesList = attachmentRoutes(fastify, diContainer.attachmentService);
+  for (const route of attachmentRoutesList) {
+    fastify.route({ ...route, url: `/attachments${route.url}` });
+  }
+
+  // Register attachment link routes using route options array pattern
+  const attachmentLinkRoutesList = attachmentLinkRoutes(fastify, diContainer.attachmentLinkService);
+  for (const route of attachmentLinkRoutesList) {
+    fastify.route(route);
+  }
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

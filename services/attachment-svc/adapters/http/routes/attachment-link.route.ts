@@ -1,5 +1,5 @@
-import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
-import { Type, type Static } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import { Type } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   describeResource,
@@ -53,51 +53,52 @@ const entityAttachmentsResponseSchema = Type.Object({
   attachments: Type.Array(attachmentWithLinkSchema),
 });
 
-export function attachmentLinkRoutes(attachmentLinkService: IAttachmentLinkService): FastifyPluginCallback {
-  return (fastify: FastifyInstance, _opts, done) => {
+export function attachmentLinkRoutes(
+  fastify: FastifyInstance,
+  attachmentLinkService: IAttachmentLinkService,
+): RouteOptions[] {
+  return [
     // POST /attachments/:attachmentId/links - Create a link
-    fastify.post<{
-      Params: { attachmentId: string };
-      Body: Static<typeof createLinkSchema>;
-      Reply: Static<typeof linkResponseSchema>;
-    }>(
-      '/:attachmentId/links',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachment Links'],
-          summary: 'Link attachment to entity',
-          description: 'Create a link between an attachment and an entity',
-          headers: tenantHeaderSchema,
-          params: Type.Object({ attachmentId: Type.String({ format: 'uuid' }) }),
-          body: createLinkSchema,
-          response: {
-            201: linkResponseSchema,
-            400: errorResponseSchemas[400],
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-            404: errorResponseSchemas[404],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment-link:create',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment-link', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'POST',
+      url: '/attachments/:attachmentId/links',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachment Links'],
+        summary: 'Link attachment to entity',
+        description: 'Create a link between an attachment and an entity',
+        headers: tenantHeaderSchema,
+        params: Type.Object({ attachmentId: Type.String({ format: 'uuid' }) }),
+        body: createLinkSchema,
+        response: {
+          201: linkResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
-      async (req, reply) => {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment-link:create',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment-link', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req, reply) => {
+        const { attachmentId } = req.params as { attachmentId: string };
+        const body = req.body as { entityType: string; entityId: string; metadata?: any };
+
         const link = await attachmentLinkService.createAttachmentLink(
-          new UUID(req.params.attachmentId),
-          req.body.entityType,
-          new UUID(req.body.entityId),
-          req.body.metadata,
+          new UUID(attachmentId),
+          body.entityType,
+          new UUID(body.entityId),
+          body.metadata,
           req.principal,
         );
 
@@ -112,94 +113,89 @@ export function attachmentLinkRoutes(attachmentLinkService: IAttachmentLinkServi
           createdBy: link.createdBy.attributes.value,
         });
       },
-    );
+    },
 
     // DELETE /attachments/:attachmentId/links/:linkId - Remove a link
-    fastify.delete<{
-      Params: { attachmentId: string; linkId: string };
-    }>(
-      '/:attachmentId/links/:linkId',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachment Links'],
-          summary: 'Remove attachment link',
-          description: 'Remove a link between an attachment and an entity',
-          headers: tenantHeaderSchema,
-          params: Type.Object({
-            attachmentId: Type.String({ format: 'uuid' }),
-            linkId: Type.String({ format: 'uuid' }),
-          }),
-          response: {
-            204: Type.Null(),
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-            404: errorResponseSchemas[404],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment-link:delete',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment-link', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'DELETE',
+      url: '/attachments/:attachmentId/links/:linkId',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachment Links'],
+        summary: 'Remove attachment link',
+        description: 'Remove a link between an attachment and an entity',
+        headers: tenantHeaderSchema,
+        params: Type.Object({
+          attachmentId: Type.String({ format: 'uuid' }),
+          linkId: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          204: Type.Null(),
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
         },
       },
-      async (req, reply) => {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment-link:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment-link', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req, reply) => {
+        const { attachmentId, linkId } = req.params as { attachmentId: string; linkId: string };
         await attachmentLinkService.removeAttachmentLink(
-          new UUID(req.params.attachmentId),
-          new UUID(req.params.linkId),
+          new UUID(attachmentId),
+          new UUID(linkId),
           req.principal,
         );
         return reply.code(204).send();
       },
-    );
+    },
 
     // GET /entities/:entityType/:entityId/attachments - Get all attachments for an entity
-    fastify.get<{
-      Params: { entityType: string; entityId: string };
-      Reply: Static<typeof entityAttachmentsResponseSchema>;
-    }>(
-      '/entities/:entityType/:entityId/attachments',
-      {
-        preHandler: [tenantResolutionMiddleware],
-        schema: {
-          tags: ['Attachment Links'],
-          summary: 'Get entity attachments',
-          description: 'Retrieve all attachments linked to a specific entity',
-          headers: tenantHeaderSchema,
-          params: Type.Object({
-            entityType: Type.String({ minLength: 1 }),
-            entityId: Type.String({ format: 'uuid' }),
-          }),
-          response: {
-            200: entityAttachmentsResponseSchema,
-            401: errorResponseSchemas[401],
-            403: errorResponseSchemas[403],
-          },
-        },
-        config: {
-          auth: {
-            requires: [
-              {
-                action: 'attachment-link:read',
-                resource: (req: FastifyRequest): Resource => {
-                  return describeResource(req, 'attachment-link', SERVICE_NAME);
-                },
-              },
-            ],
-          },
+    {
+      method: 'GET',
+      url: '/entities/:entityType/:entityId/attachments',
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Attachment Links'],
+        summary: 'Get entity attachments',
+        description: 'Retrieve all attachments linked to a specific entity',
+        headers: tenantHeaderSchema,
+        params: Type.Object({
+          entityType: Type.String({ minLength: 1 }),
+          entityId: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: entityAttachmentsResponseSchema,
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
         },
       },
-      async (req) => {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'attachment-link:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'attachment-link', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+      handler: async (req) => {
+        const { entityType, entityId } = req.params as { entityType: string; entityId: string };
         const results = await attachmentLinkService.getEntityAttachments(
-          req.params.entityType,
-          new UUID(req.params.entityId),
+          entityType,
+          new UUID(entityId),
           req.principal,
         );
 
@@ -233,8 +229,6 @@ export function attachmentLinkRoutes(attachmentLinkService: IAttachmentLinkServi
           })),
         };
       },
-    );
-
-    done();
-  };
+    },
+  ];
 }
