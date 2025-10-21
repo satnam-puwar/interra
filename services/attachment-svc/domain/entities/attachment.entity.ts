@@ -1,6 +1,8 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export interface Attachment {
-  id: string;
-  tenantId: string;
+  id: UUID;
+  tenantId: UUID;
   storageUri: string;
   fileName: string;
   fileDescription?: string;
@@ -8,29 +10,29 @@ export interface Attachment {
   fileHash: string;
   contentType: string;
   createdAt: Date;
-  createdBy: string;
+  createdBy: UUID;
   modifiedAt: Date;
-  modifiedBy: string;
+  modifiedBy: UUID;
   version: number;
   deleted: boolean;
 }
 
 export interface CreateAttachmentRequest {
-  tenantId: string;
+  tenantId: UUID;
   fileName: string;
   fileDescription?: string;
   fileBuffer: Buffer;
   contentType: string;
-  createdBy: string;
+  createdBy: UUID;
   entityType?: string;
-  entityId?: string;
+  entityId?: UUID;
   linkMetadata?: Record<string, unknown>;
 }
 
 export interface AttachmentSearchCriteria {
-  tenantId: string;
+  tenantId: UUID;
   entityType?: string;
-  entityId?: string;
+  entityId?: UUID;
   contentType?: string;
   fromDate?: Date;
   toDate?: Date;

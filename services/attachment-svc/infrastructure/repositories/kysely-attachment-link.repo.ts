@@ -1,27 +1,28 @@
 import type { Kysely } from 'kysely';
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { AttachmentDatabase } from '../database/database';
 import type { IAttachmentLinkRepository } from '../../domain/repositories/attachment-link.repo.interface';
 import type { AttachmentLink, CreateAttachmentLinkRequest } from '../../domain/entities/attachment-link.entity';
-import { randomUUID } from 'crypto';
 
 export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository {
   constructor(private db: Kysely<AttachmentDatabase>) {}
 
-  async create(request: CreateAttachmentLinkRequest, principal: Principal): Promise<AttachmentLink> {
-    const id = randomUUID();
+  async create(request: CreateAttachmentLinkRequest, _principal: Principal): Promise<AttachmentLink> {
+    const id = new UUIDClass();
 
     const result = await this.db
       .insertInto('attachment.attachment_links')
       .values({
-        id,
-        tenantId: request.tenantId,
-        attachmentId: request.attachmentId,
+        id: id.attributes.value,
+        tenantId: request.tenantId.attributes.value,
+        attachmentId: request.attachmentId.attributes.value,
         entityType: request.entityType,
-        entityId: request.entityId,
+        entityId: request.entityId.attributes.value,
         metadata: request.metadata ? JSON.stringify(request.metadata) : null,
-        createdBy: request.createdBy,
-        modifiedBy: request.createdBy,
+        createdBy: request.createdBy.attributes.value,
+        modifiedBy: request.createdBy.attributes.value,
         version: 1,
         deleted: false,
       })
@@ -31,11 +32,11 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
     return this.mapToEntity(result);
   }
 
-  async findById(id: string, principal: Principal): Promise<AttachmentLink | null> {
+  async findById(id: UUID, _principal: Principal): Promise<AttachmentLink | null> {
     const result = await this.db
       .selectFrom('attachment.attachment_links')
       .selectAll()
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .where('deleted', '=', false)
       .executeTakeFirst();
 
@@ -44,16 +45,16 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
 
   async findByEntity(
     entityType: string,
-    entityId: string,
-    tenantId: string,
-    principal: Principal,
+    entityId: UUID,
+    tenantId: UUID,
+    _principal: Principal,
   ): Promise<AttachmentLink[]> {
     const results = await this.db
       .selectFrom('attachment.attachment_links')
       .selectAll()
       .where('entityType', '=', entityType)
-      .where('entityId', '=', entityId)
-      .where('tenantId', '=', tenantId)
+      .where('entityId', '=', entityId.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('deleted', '=', false)
       .orderBy('createdAt', 'desc')
       .execute();
@@ -61,41 +62,42 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
     return results.map((r) => this.mapToEntity(r));
   }
 
-  async findByAttachment(attachmentId: string, principal: Principal): Promise<AttachmentLink[]> {
+  async findByAttachment(attachmentId: UUID, _principal: Principal): Promise<AttachmentLink[]> {
     const results = await this.db
       .selectFrom('attachment.attachment_links')
       .selectAll()
-      .where('attachmentId', '=', attachmentId)
+      .where('attachmentId', '=', attachmentId.attributes.value)
       .where('deleted', '=', false)
       .execute();
 
     return results.map((r) => this.mapToEntity(r));
   }
 
-  async softDelete(id: string, principal: Principal): Promise<void> {
+  async softDelete(id: UUID, principal: Principal): Promise<void> {
     await this.db
       .updateTable('attachment.attachment_links')
       .set({
         deleted: true,
-        modifiedBy: principal.userId,
-        version: this.db.raw('version + 1'),
+        modifiedBy: principal.userId.attributes.value,
+        modifiedAt: new Date(),
+        version: this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1),
       })
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .execute();
   }
 
   private mapToEntity(row: any): AttachmentLink {
     return {
-      id: row.id,
-      tenantId: row.tenantId,
-      attachmentId: row.attachmentId,
+      id: new UUIDClass(row.id),
+      tenantId: new UUIDClass(row.tenantId),
+      attachmentId: new UUIDClass(row.attachmentId),
       entityType: row.entityType,
-      entityId: row.entityId,
+      entityId: new UUIDClass(row.entityId),
       metadata: row.metadata ? (typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata) : undefined,
       createdAt: new Date(row.createdAt),
-      createdBy: row.createdBy,
+      createdBy: new UUIDClass(row.createdBy),
       modifiedAt: new Date(row.modifiedAt),
-      modifiedBy: row.modifiedBy,
+      modifiedBy: new UUIDClass(row.modifiedBy),
       version: row.version,
       deleted: row.deleted,
     };

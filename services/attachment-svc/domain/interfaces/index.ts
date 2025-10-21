@@ -1,4 +1,5 @@
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   Attachment,
   CreateAttachmentRequest,
@@ -11,49 +12,49 @@ export interface IAttachmentService {
   createAttachment(
     request: CreateAttachmentRequest,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<{ attachment: Attachment; link?: AttachmentLink }>;
 
-  getAttachment(id: string, principal: Principal, tenantId?: string): Promise<Attachment | null>;
+  getAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<Attachment | null>;
 
   generateDownloadUrl(
-    id: string,
+    id: UUID,
     expiresInSeconds: number,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<{ downloadUrl: string; expiresAt: Date; attachment: Attachment }>;
 
-  deleteAttachment(id: string, principal: Principal, tenantId?: string): Promise<void>;
+  deleteAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<void>;
 
   searchAttachments(
     criteria: AttachmentSearchCriteria,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<PaginatedResult<Attachment>>;
 }
 
 export interface IAttachmentLinkService {
   createAttachmentLink(
-    attachmentId: string,
+    attachmentId: UUID,
     entityType: string,
-    entityId: string,
+    entityId: UUID,
     metadata: Record<string, unknown> | undefined,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<AttachmentLink>;
 
   getEntityAttachments(
     entityType: string,
-    entityId: string,
+    entityId: UUID,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<Array<{ attachment: Attachment; link: AttachmentLink }>>;
 
   removeAttachmentLink(
-    attachmentId: string,
-    linkId: string,
+    attachmentId: UUID,
+    linkId: UUID,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<void>;
 }
 
@@ -63,6 +64,6 @@ export interface IFileValidationService {
     filename: string;
     mimetype: string;
     size: number;
-    tenantId?: string;
+    tenantId?: UUID;
   }): Promise<void>;
 }

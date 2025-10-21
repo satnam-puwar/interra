@@ -1,5 +1,6 @@
 import type { Principal } from '@intterra/authz';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IAttachmentLinkService } from '../../domain/interfaces';
 import type { IAttachmentRepository } from '../../domain/repositories/attachment.repo.interface';
@@ -17,21 +18,21 @@ export class AttachmentLinkService implements IAttachmentLinkService {
   ) {}
 
   async createAttachmentLink(
-    attachmentId: string,
+    attachmentId: UUID,
     entityType: string,
-    entityId: string,
+    entityId: UUID,
     metadata: Record<string, unknown> | undefined,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<AttachmentLink> {
-    const targetTenant = tenantId || principal.tenantId.value;
+    const targetTenant = tenantId || principal.tenantId;
 
     await this.enforceAttachmentLinkCreate(principal, entityType, entityId, targetTenant);
 
     // Verify attachment exists and is accessible
     const attachment = await this.attachmentRepository.findById(attachmentId, principal);
     if (!attachment) {
-      throw new NotFoundError('Attachment', attachmentId);
+      throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
     }
 
     return await this.attachmentLinkRepository.create(
@@ -40,7 +41,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
         attachmentId,
         entityType,
         entityId,
-        metadata,
+        metadata: metadata || undefined,
         createdBy: principal.userId,
       },
       principal,
@@ -49,11 +50,11 @@ export class AttachmentLinkService implements IAttachmentLinkService {
 
   async getEntityAttachments(
     entityType: string,
-    entityId: string,
+    entityId: UUID,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<Array<{ attachment: Attachment; link: AttachmentLink }>> {
-    const targetTenant = tenantId || principal.tenantId.value;
+    const targetTenant = tenantId || principal.tenantId;
 
     await this.enforceEntityAttachmentsRead(principal, entityType, entityId, targetTenant);
 
@@ -75,16 +76,16 @@ export class AttachmentLinkService implements IAttachmentLinkService {
   }
 
   async removeAttachmentLink(
-    attachmentId: string,
-    linkId: string,
+    attachmentId: UUID,
+    linkId: UUID,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<void> {
-    const targetTenant = tenantId || principal.tenantId.value;
+    const targetTenant = tenantId || principal.tenantId;
 
     const link = await this.attachmentLinkRepository.findById(linkId, principal);
-    if (!link || link.attachmentId !== attachmentId) {
-      throw new NotFoundError('AttachmentLink', linkId);
+    if (!link || link.attachmentId.attributes.value !== attachmentId.attributes.value) {
+      throw new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`);
     }
 
     await this.enforceAttachmentLinkDelete(principal, link.entityType, link.entityId, targetTenant);
@@ -95,12 +96,12 @@ export class AttachmentLinkService implements IAttachmentLinkService {
   private async enforceAttachmentLinkCreate(
     principal: Principal,
     entityType: string,
-    entityId: string,
-    tenantId: string,
+    entityId: UUID,
+    tenantId: UUID,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
-      id: `${entityType}:${entityId}`,
+      id: `${entityType}:${entityId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
     };
@@ -110,12 +111,12 @@ export class AttachmentLinkService implements IAttachmentLinkService {
   private async enforceEntityAttachmentsRead(
     principal: Principal,
     entityType: string,
-    entityId: string,
-    tenantId: string,
+    entityId: UUID,
+    tenantId: UUID,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
-      id: `${entityType}:${entityId}`,
+      id: `${entityType}:${entityId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
     };
@@ -125,12 +126,12 @@ export class AttachmentLinkService implements IAttachmentLinkService {
   private async enforceAttachmentLinkDelete(
     principal: Principal,
     entityType: string,
-    entityId: string,
-    tenantId: string,
+    entityId: UUID,
+    tenantId: UUID,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
-      id: `${entityType}:${entityId}`,
+      id: `${entityType}:${entityId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
     };

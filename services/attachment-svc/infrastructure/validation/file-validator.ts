@@ -1,4 +1,5 @@
 import { BadValueError } from '@intterra/errors';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IFileValidationService } from '../../domain/interfaces';
 
 export class FileValidationService implements IFileValidationService {
@@ -26,7 +27,7 @@ export class FileValidationService implements IFileValidationService {
     filename: string;
     mimetype: string;
     size: number;
-    tenantId?: string;
+    tenantId?: UUID;
   }): Promise<void> {
     // Validate file size
     await this.validateFileSize(request);
@@ -43,7 +44,7 @@ export class FileValidationService implements IFileValidationService {
     filename: string;
     mimetype: string;
     size: number;
-    tenantId?: string;
+    tenantId?: UUID;
   }): Promise<void> {
     const maxSize = await this.getMaxFileSize(request.mimetype, request.tenantId);
 
@@ -63,7 +64,7 @@ export class FileValidationService implements IFileValidationService {
     filename: string;
     mimetype: string;
     size: number;
-    tenantId?: string;
+    tenantId?: UUID;
   }): Promise<void> {
     const isAllowed = await this.isFileTypeAllowed(request.mimetype, request.tenantId);
 
@@ -79,7 +80,7 @@ export class FileValidationService implements IFileValidationService {
     filename: string;
     mimetype: string;
     size: number;
-    tenantId?: string;
+    tenantId?: UUID;
   }): Promise<void> {
     // Basic file signature validation
     // For production, use file-type library to detect actual file type from content
@@ -114,13 +115,13 @@ export class FileValidationService implements IFileValidationService {
     }
   }
 
-  private async getMaxFileSize(_contentType: string, _tenantId?: string): Promise<number> {
+  private async getMaxFileSize(_contentType: string, _tenantId?: UUID): Promise<number> {
     // For now, return default size
     // In production, query the allowed_file_types table for tenant-specific limits
     return this.defaultMaxFileSize;
   }
 
-  private async isFileTypeAllowed(contentType: string, _tenantId?: string): Promise<boolean> {
+  private async isFileTypeAllowed(contentType: string, _tenantId?: UUID): Promise<boolean> {
     // For now, use default allowed types
     // In production, query the allowed_file_types table for tenant-specific configuration
     return this.defaultAllowedTypes.includes(contentType);

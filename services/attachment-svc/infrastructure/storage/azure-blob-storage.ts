@@ -1,5 +1,6 @@
 import { DefaultAzureCredential } from '@azure/identity';
 import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
 
 export interface UploadResult {
@@ -39,8 +40,8 @@ export class AzureBlobStorageClient {
   }
 
   async uploadFile(
-    tenantId: string,
-    attachmentId: string,
+    tenantId: UUID,
+    attachmentId: UUID,
     fileName: string,
     fileBuffer: Buffer,
     contentType: string,
@@ -61,8 +62,8 @@ export class AzureBlobStorageClient {
         blobContentMD5: contentMd5,
       },
       metadata: {
-        tenantId,
-        attachmentId,
+        tenantId: tenantId.attributes.value,
+        attachmentId: attachmentId.attributes.value,
         originalFileName: fileName,
       },
     });
@@ -107,8 +108,8 @@ export class AzureBlobStorageClient {
   }
 
   private mockUploadFile(
-    tenantId: string,
-    attachmentId: string,
+    tenantId: UUID,
+    attachmentId: UUID,
     fileName: string,
     fileBuffer: Buffer,
     _contentType: string,
@@ -124,9 +125,9 @@ export class AzureBlobStorageClient {
     };
   }
 
-  private generateBlobName(tenantId: string, attachmentId: string, fileName: string): string {
+  private generateBlobName(tenantId: UUID, attachmentId: UUID, fileName: string): string {
     const sanitizedFileName = this.sanitizeFilename(fileName);
-    return `${tenantId}/${attachmentId}/${sanitizedFileName}`;
+    return `${tenantId.attributes.value}/${attachmentId.attributes.value}/${sanitizedFileName}`;
   }
 
   private sanitizeFilename(filename: string): string {

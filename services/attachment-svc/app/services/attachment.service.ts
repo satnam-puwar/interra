@@ -1,5 +1,7 @@
 import type { Principal } from '@intterra/authz';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, BadValueError } from '@intterra/errors';
 import type {
   IAttachmentService,
@@ -17,7 +19,6 @@ import type { PaginatedResult } from '../../domain/entities/paginated-result';
 import type { AzureBlobStorageClient } from '../../infrastructure/storage/azure-blob-storage';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from '../../service-name';
-import crypto from 'crypto';
 
 export class AttachmentService implements IAttachmentService {
   constructor(
@@ -31,9 +32,9 @@ export class AttachmentService implements IAttachmentService {
   async createAttachment(
     request: CreateAttachmentRequest,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<{ attachment: Attachment; link?: AttachmentLink }> {
-    const targetTenant = tenantId || principal.tenantId.value;
+    const targetTenant = tenantId || principal.tenantId;
 
     // Enforce authorization
     await this.enforceAttachmentCreate(principal, targetTenant);
@@ -64,7 +65,7 @@ export class AttachmentService implements IAttachmentService {
       attachment = existingAttachment;
     } else {
       // Generate attachment ID
-      const attachmentId = this.generateAttachmentId();
+      const attachmentId = new UUIDClass();
 
       // Upload to storage
       const uploadResult = await this.storageClient.uploadFile(
@@ -81,7 +82,7 @@ export class AttachmentService implements IAttachmentService {
         tenantId: targetTenant,
         storageUri: uploadResult.storageUri,
         fileHash,
-      };
+      } as any;
 
       attachment = await this.attachmentRepository.create(attachmentRequest, principal);
     }
@@ -97,35 +98,35 @@ export class AttachmentService implements IAttachmentService {
           attachmentId: attachment.id,
           entityType: request.entityType,
           entityId: request.entityId,
-          metadata: request.linkMetadata,
+          metadata: request.linkMetadata || undefined,
           createdBy: principal.userId,
         },
         principal,
       );
     }
 
-    return { attachment, link };
+    return { attachment, link: link || undefined };
   }
 
-  async getAttachment(id: string, principal: Principal, tenantId?: string): Promise<Attachment | null> {
-    const targetTenant = tenantId || principal.tenantId.value;
+  async getAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<Attachment | null> {
+    const targetTenant = tenantId || principal.tenantId;
     await this.enforceAttachmentRead(principal, id, targetTenant);
 
     return await this.attachmentRepository.findById(id, principal);
   }
 
   async generateDownloadUrl(
-    id: string,
+    id: UUID,
     expiresInSeconds: number,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<{ downloadUrl: string; expiresAt: Date; attachment: Attachment }> {
-    const targetTenant = tenantId || principal.tenantId.value;
+    const targetTenant = tenantId || principal.tenantId;
     await this.enforceAttachmentRead(principal, id, targetTenant);
 
     const attachment = await this.attachmentRepository.findById(id, principal);
     if (!attachment) {
-      throw new NotFoundError('Attachment', id);
+      throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
 
     const downloadUrl = await this.storageClient.generateDownloadUrl(attachment.storageUri, {
@@ -139,13 +140,13 @@ export class AttachmentService implements IAttachmentService {
     return { downloadUrl, expiresAt, attachment };
   }
 
-  async deleteAttachment(id: string, principal: Principal, tenantId?: string): Promise<void> {
-    const targetTenant = tenantId || principal.tenantId.value;
+  async deleteAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<void> {
+    const targetTenant = tenantId || principal.tenantId;
     await this.enforceAttachmentDelete(principal, id, targetTenant);
 
     const attachment = await this.attachmentRepository.findById(id, principal);
     if (!attachment) {
-      throw new NotFoundError('Attachment', id);
+      throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
 
     // Check for active links
@@ -163,9 +164,9 @@ export class AttachmentService implements IAttachmentService {
   async searchAttachments(
     criteria: AttachmentSearchCriteria,
     principal: Principal,
-    tenantId?: string,
+    tenantId?: UUID,
   ): Promise<PaginatedResult<Attachment>> {
-    const targetTenant = tenantId || principal.tenantId.value;
+    const targetTenant = tenantId || principal.tenantId;
     await this.enforceAttachmentRead(principal, undefined, targetTenant);
 
     const tenantScopedCriteria = {
@@ -176,7 +177,7 @@ export class AttachmentService implements IAttachmentService {
     return await this.attachmentRepository.findMany(tenantScopedCriteria, principal);
   }
 
-  private async enforceAttachmentCreate(principal: Principal, tenantId: string): Promise<void> {
+  private async enforceAttachmentCreate(principal: Principal, tenantId: UUID): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
       tenant: tenantId,
@@ -185,37 +186,33 @@ export class AttachmentService implements IAttachmentService {
     await this.authorizationService.enforceOrThrow(principal, 'attachment:create', resource);
   }
 
-  private async enforceAttachmentRead(principal: Principal, attachmentId: string | undefined, tenantId: string): Promise<void> {
+  private async enforceAttachmentRead(principal: Principal, attachmentId: UUID | undefined, tenantId: UUID): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
-      id: attachmentId,
+      id: attachmentId?.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
   }
 
-  private async enforceAttachmentDelete(principal: Principal, attachmentId: string, tenantId: string): Promise<void> {
+  private async enforceAttachmentDelete(principal: Principal, attachmentId: UUID, tenantId: UUID): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
-      id: attachmentId,
+      id: attachmentId.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment:delete', resource);
   }
 
-  private async enforceAttachmentLinkCreate(principal: Principal, entityType: string, entityId: string, tenantId: string): Promise<void> {
+  private async enforceAttachmentLinkCreate(principal: Principal, entityType: string, entityId: UUID, tenantId: UUID): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
-      id: `${entityType}:${entityId}`,
+      id: `${entityType}:${entityId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment-link:create', resource);
-  }
-
-  private generateAttachmentId(): string {
-    return crypto.randomUUID();
   }
 }

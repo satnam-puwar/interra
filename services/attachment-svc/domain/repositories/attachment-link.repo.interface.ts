@@ -1,15 +1,16 @@
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentLink, CreateAttachmentLinkRequest } from '../entities/attachment-link.entity';
 
 export interface IAttachmentLinkRepository {
   create(request: CreateAttachmentLinkRequest, principal: Principal): Promise<AttachmentLink>;
-  findById(id: string, principal: Principal): Promise<AttachmentLink | null>;
+  findById(id: UUID, principal: Principal): Promise<AttachmentLink | null>;
   findByEntity(
     entityType: string,
-    entityId: string,
-    tenantId: string,
+    entityId: UUID,
+    tenantId: UUID,
     principal: Principal,
   ): Promise<AttachmentLink[]>;
-  findByAttachment(attachmentId: string, principal: Principal): Promise<AttachmentLink[]>;
-  softDelete(id: string, principal: Principal): Promise<void>;
+  findByAttachment(attachmentId: UUID, principal: Principal): Promise<AttachmentLink[]>;
+  softDelete(id: UUID, principal: Principal): Promise<void>;
 }

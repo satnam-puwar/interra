@@ -1,5 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { AttachmentDatabase } from '../database/database';
 import type { IAttachmentRepository } from '../../domain/repositories/attachment.repo.interface';
 import type {
@@ -8,28 +10,27 @@ import type {
   AttachmentSearchCriteria,
 } from '../../domain/entities/attachment.entity';
 import type { PaginatedResult } from '../../domain/entities/paginated-result';
-import { randomUUID } from 'crypto';
 
 export class KyselyAttachmentRepository implements IAttachmentRepository {
   constructor(private db: Kysely<AttachmentDatabase>) {}
 
-  async create(request: CreateAttachmentRequest, principal: Principal): Promise<Attachment> {
-    const id = randomUUID();
+  async create(request: CreateAttachmentRequest, _principal: Principal): Promise<Attachment> {
+    const id = new UUIDClass();
     const now = new Date();
 
     const result = await this.db
       .insertInto('attachment.attachments')
       .values({
-        id,
-        tenantId: request.tenantId,
-        storageUri: request.storageUri as string, // Will be set by caller
+        id: id.attributes.value,
+        tenantId: request.tenantId.attributes.value,
+        storageUri: request.storageUri as any, // Will be set by caller
         fileName: request.fileName,
         fileDescription: request.fileDescription ?? null,
         fileSize: request.fileBuffer.length,
-        fileHash: request.fileHash as string, // Will be set by caller
+        fileHash: request.fileHash as any, // Will be set by caller
         contentType: request.contentType,
-        createdBy: request.createdBy,
-        modifiedBy: request.createdBy,
+        createdBy: request.createdBy.attributes.value,
+        modifiedBy: request.createdBy.attributes.value,
         version: 1,
         deleted: false,
       })
@@ -39,11 +40,11 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     return this.mapToEntity(result);
   }
 
-  async findById(id: string, principal: Principal): Promise<Attachment | null> {
+  async findById(id: UUID, _principal: Principal): Promise<Attachment | null> {
     const result = await this.db
       .selectFrom('attachment.attachments')
       .selectAll()
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .where('deleted', '=', false)
       .executeTakeFirst();
 
@@ -52,12 +53,12 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
 
   async findMany(
     criteria: AttachmentSearchCriteria,
-    principal: Principal,
+    _principal: Principal,
   ): Promise<PaginatedResult<Attachment>> {
     let query = this.db
       .selectFrom('attachment.attachments')
       .selectAll()
-      .where('tenantId', '=', criteria.tenantId);
+      .where('tenantId', '=', criteria.tenantId.attributes.value);
 
     if (!criteria.includeDeleted) {
       query = query.where('deleted', '=', false);
@@ -80,30 +81,32 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       query = query
         .innerJoin('attachment.attachment_links as al', 'al.attachmentId', 'attachment.attachments.id')
         .where('al.entityType', '=', criteria.entityType)
-        .where('al.entityId', '=', criteria.entityId)
+        .where('al.entityId', '=', criteria.entityId.attributes.value)
         .where('al.deleted', '=', false);
     }
 
     if (criteria.cursor) {
       const cursorData = this.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query
-          .where('createdAt', '>', cursorData.createdAt)
-          .orWhere((eb) =>
+        query = query.where((eb) => 
+          eb.or([
+            eb('createdAt', '>', cursorData.createdAt),
             eb.and([
               eb('createdAt', '=', cursorData.createdAt),
               eb('id', '>', cursorData.id),
             ]),
-          );
+          ])
+        );
       } else {
-        query = query
-          .where('createdAt', '<', cursorData.createdAt)
-          .orWhere((eb) =>
+        query = query.where((eb) =>
+          eb.or([
+            eb('createdAt', '<', cursorData.createdAt),
             eb.and([
               eb('createdAt', '=', cursorData.createdAt),
               eb('id', '<', cursorData.id),
             ]),
-          );
+          ])
+        );
       }
     }
 
@@ -117,14 +120,12 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     const hasMore = results.length > limit;
     const data = results.slice(0, limit).map((r) => this.mapToEntity(r));
 
-    let nextCursor: string | undefined;
-    if (hasMore && data.length > 0) {
-      const lastItem = data[data.length - 1];
-      nextCursor = this.encodeCursor({
-        createdAt: lastItem.createdAt,
-        id: lastItem.id,
-      });
-    }
+    const nextCursor = hasMore && data.length > 0 
+      ? this.encodeCursor({
+          createdAt: data[data.length - 1].createdAt,
+          id: data[data.length - 1].id.attributes.value,
+        })
+      : undefined;
 
     return {
       data,
@@ -137,39 +138,45 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     };
   }
 
-  async update(id: string, updates: Partial<Attachment>, principal: Principal): Promise<Attachment> {
+  async update(id: UUID, updates: Partial<Attachment>, principal: Principal): Promise<Attachment> {
+    const updateData: any = {};
+    
+    if (updates.fileDescription !== undefined) updateData.fileDescription = updates.fileDescription;
+    if (updates.deleted !== undefined) updateData.deleted = updates.deleted;
+    
+    updateData.modifiedBy = principal.userId.attributes.value;
+    updateData.modifiedAt = new Date();
+    updateData.version = this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1);
+
     const result = await this.db
       .updateTable('attachment.attachments')
-      .set({
-        ...updates,
-        modifiedBy: principal.userId,
-        version: this.db.raw('version + 1'),
-      })
-      .where('id', '=', id)
+      .set(updateData)
+      .where('id', '=', id.attributes.value)
       .returningAll()
       .executeTakeFirstOrThrow();
 
     return this.mapToEntity(result);
   }
 
-  async softDelete(id: string, principal: Principal): Promise<void> {
+  async softDelete(id: UUID, principal: Principal): Promise<void> {
     await this.db
       .updateTable('attachment.attachments')
       .set({
         deleted: true,
-        modifiedBy: principal.userId,
-        version: this.db.raw('version + 1'),
+        modifiedBy: principal.userId.attributes.value,
+        modifiedAt: new Date(),
+        version: this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1),
       })
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .execute();
   }
 
-  async findByHash(hash: string, tenantId: string, principal: Principal): Promise<Attachment | null> {
+  async findByHash(hash: string, tenantId: UUID, _principal: Principal): Promise<Attachment | null> {
     const result = await this.db
       .selectFrom('attachment.attachments')
       .selectAll()
       .where('fileHash', '=', hash)
-      .where('tenantId', '=', tenantId)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('deleted', '=', false)
       .executeTakeFirst();
 
@@ -178,8 +185,8 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
 
   private mapToEntity(row: any): Attachment {
     return {
-      id: row.id,
-      tenantId: row.tenantId,
+      id: new UUIDClass(row.id),
+      tenantId: new UUIDClass(row.tenantId),
       storageUri: row.storageUri,
       fileName: row.fileName,
       fileDescription: row.fileDescription,
@@ -187,9 +194,9 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       fileHash: row.fileHash,
       contentType: row.contentType,
       createdAt: new Date(row.createdAt),
-      createdBy: row.createdBy,
+      createdBy: new UUIDClass(row.createdBy),
       modifiedAt: new Date(row.modifiedAt),
-      modifiedBy: row.modifiedBy,
+      modifiedBy: new UUIDClass(row.modifiedBy),
       version: row.version,
       deleted: row.deleted,
     };
