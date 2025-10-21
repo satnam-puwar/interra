@@ -24,6 +24,7 @@ import type {
   IModuleService,
   IStaffService,
   IUserMfaService,
+  IStaffTenantRepository,
 } from '@domain/interfaces';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
@@ -122,11 +123,11 @@ function buildFastifyWithUserService(
     getAllModules: vi.fn(),
     getModuleById: vi.fn(),
   };
-  const mockStaffTenantRepo = {
+  const mockStaffTenantRepo: MockedObject<IStaffTenantRepository> = {
     save: vi.fn(),
     getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
     saveStaffTenant: vi.fn(),
-  } as any;
+  };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
     getMfaByUserId: vi.fn(),
@@ -150,7 +151,7 @@ function buildFastifyWithUserService(
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any,
-    staffTenantRepo: mockStaffTenantRepo,
+    staffTenantRepo: mockStaffTenantRepo as any,
   } as IdentityServiceDIContainer;
 
   fastify.decorate('diContainer', diContainer);
