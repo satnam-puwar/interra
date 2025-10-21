@@ -7,9 +7,7 @@ import { CosmosClient } from '@azure/cosmos';
 
 // Parse from connection string if available, otherwise use individual env vars
 let endpoint = process.env.COSMOS_ENDPOINT || 'https://localhost:8081';
-let key =
-  process.env.COSMOS_KEY ||
-  'cosmosKeyPlaceholder=='; // Default for local emulator, must be overridden in prod/dev
+let key = process.env.COSMOS_KEY || 'cosmosKeyPlaceholder=='; // Default for local emulator, must be overridden in prod/dev
 
 const connStr = process.env.COSMOS_CONNECTION_STRING;
 if (connStr) {
@@ -55,12 +53,12 @@ async function main() {
       const { resources } = await container.items
         .query('SELECT * FROM c ORDER BY c.deliveredAt DESC OFFSET 0 LIMIT 50')
         .fetchAll();
-      
+
       if (resources.length === 0) {
         console.log('No history records found.');
       } else {
         console.log(`Found ${resources.length} history record(s):\n`);
-        resources.forEach((record: any, idx) => {
+        resources.forEach((record: any, idx: any) => {
           console.log(`${idx + 1}. ID: ${record.id}`);
           console.log(`   User: ${record.userId}`);
           console.log(`   Incident: ${record.incidentId}`);
@@ -86,12 +84,12 @@ async function main() {
       const { resources } = await container.items
         .query('SELECT * FROM c ORDER BY c.createdAt DESC OFFSET 0 LIMIT 50')
         .fetchAll();
-      
+
       if (resources.length === 0) {
         console.log('No jobs found.');
       } else {
         console.log(`Found ${resources.length} job(s):\n`);
-        resources.forEach((job: any, idx) => {
+        resources.forEach((job: any, idx: any) => {
           console.log(`${idx + 1}. ID: ${job.id}`);
           console.log(`   User: ${job.userId}`);
           console.log(`   Incident: ${job.incidentId}`);
@@ -116,22 +114,23 @@ async function main() {
   try {
     const container = database.container('notification_jobs');
     let query = 'SELECT * FROM c WHERE c.userId = @userId ORDER BY c.createdAt DESC';
-    const parameters: Array<{ name: string; value: string }> = [{ name: '@userId', value: userId! }];
+    const parameters: Array<{ name: string; value: string }> = [
+      { name: '@userId', value: userId! },
+    ];
 
     if (incidentId) {
-      query = 'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId ORDER BY c.createdAt DESC';
+      query =
+        'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId ORDER BY c.createdAt DESC';
       parameters.push({ name: '@incidentId', value: incidentId });
     }
 
-    const { resources } = await container.items
-      .query({ query, parameters })
-      .fetchAll();
+    const { resources } = await container.items.query({ query, parameters }).fetchAll();
 
     if (resources.length === 0) {
       console.log('No jobs found for this user' + (incidentId ? ' and incident' : '') + '.');
     } else {
       console.log(`Found ${resources.length} job(s):\n`);
-      resources.forEach((job: any, idx) => {
+      resources.forEach((job: any, idx:any) => {
         console.log(`${idx + 1}. ID: ${job.id}`);
         console.log(`   Incident: ${job.incidentId}`);
         console.log(`   Status: ${job.status}`);
@@ -159,22 +158,25 @@ async function main() {
   try {
     const container = database.container('notification_history');
     let query = 'SELECT * FROM c WHERE c.userId = @userId ORDER BY c.deliveredAt DESC';
-    const parameters: Array<{ name: string; value: string }> = [{ name: '@userId', value: userId! }];
+    const parameters: Array<{ name: string; value: string }> = [
+      { name: '@userId', value: userId! },
+    ];
 
     if (incidentId) {
-      query = 'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId ORDER BY c.deliveredAt DESC';
+      query =
+        'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId ORDER BY c.deliveredAt DESC';
       parameters.push({ name: '@incidentId', value: incidentId });
     }
 
-    const { resources } = await container.items
-      .query({ query, parameters })
-      .fetchAll();
+    const { resources } = await container.items.query({ query, parameters }).fetchAll();
 
     if (resources.length === 0) {
-      console.log('No history records found for this user' + (incidentId ? ' and incident' : '') + '.');
+      console.log(
+        'No history records found for this user' + (incidentId ? ' and incident' : '') + '.',
+      );
     } else {
       console.log(`Found ${resources.length} history record(s):\n`);
-      resources.forEach((record: any, idx) => {
+      resources.forEach((record: any, idx:any) => {
         console.log(`${idx + 1}. ID: ${record.id}`);
         console.log(`   Incident: ${record.incidentId}`);
         console.log(`   Status: ${record.status}`);

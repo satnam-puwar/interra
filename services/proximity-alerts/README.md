@@ -248,7 +248,7 @@ A focused integration test spins up ephemeral PostGIS + Redis containers (via Te
 Run it (from repo root or with pnpm filter):
 
 ```bash
-pnpm --filter @intterra/proximity-alerts-service test:integration
+pnpm --filter @intterra/proximity-alerts test:integration
 ```
 
 What it validates:

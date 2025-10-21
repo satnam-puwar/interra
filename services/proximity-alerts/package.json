@@ -1,5 +1,5 @@
 {
-  "name": "@intterra/proximity-alerts-service",
+  "name": "@intterra/proximity-alerts",
   "version": "1.0.0",
   "description": "Proximity alerts service for location-based notifications",
   "main": "index.js",

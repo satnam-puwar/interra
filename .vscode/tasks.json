@@ -43,7 +43,7 @@
 		{
 			"label": "proximity-alerts: coverage",
 			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts-service test:coverage",
+			"command": "pnpm --filter @intterra/proximity-alerts test:coverage",
 			"isBackground": false,
 			"problemMatcher": [
 				"$tsc",
