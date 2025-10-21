@@ -66,7 +66,9 @@ const searchQuerySchema = Type.Object({
   includeDeleted: Type.Optional(Type.Boolean({ default: false })),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000, default: 100 })),
   cursor: Type.Optional(Type.String()),
-  sortOrder: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')], { default: 'desc' })),
+  sortOrder: Type.Optional(
+    Type.Union([Type.Literal('asc'), Type.Literal('desc')], { default: 'desc' }),
+  ),
 });
 
 const searchResponseSchema = Type.Object({
@@ -115,24 +117,25 @@ export function attachmentRoutes(
     handler: async (req, reply) => {
       // Handle multipart file upload
       const data = await req.file();
-      if (!data) {
+      if (data === undefined || data.file === null) {
         return reply.code(400).send({ error: 'No file uploaded' });
       }
 
       const fileBuffer = await data.toBuffer();
-      const body = data.fields as any;
+      const body = req.body as typeof uploadAttachmentSchema.static;
 
       const result = await attachmentService.createAttachment(
         {
           tenantId: req.principal.tenantId,
-          fileName: (body.fileName?.value as string) || data.filename,
-          fileDescription: body.fileDescription?.value as string | undefined,
+          fileName: body.fileName,
+          fileDescription: body.fileDescription,
           fileBuffer,
           contentType: data.mimetype,
           createdBy: req.principal.userId,
-          entityType: body.entityType?.value as string | undefined,
-          entityId: body.entityId?.value ? new UUID(body.entityId.value as string) : undefined,
-          linkMetadata: body.linkMetadata?.value ? JSON.parse(body.linkMetadata.value as string) : undefined,
+          entityType: body.entityType,
+          entityId: body.entityId !== null ? new UUID(body.entityId as string) : undefined,
+          linkMetadata:
+            body.linkMetadata !== null ? JSON.parse(body.linkMetadata as string) : undefined,
         },
         req.principal,
       );
@@ -142,7 +145,7 @@ export function attachmentRoutes(
           id: result.attachment.id.attributes.value,
           tenantId: result.attachment.tenantId.attributes.value,
           fileName: result.attachment.fileName,
-          fileDescription: result.attachment.fileDescription || null,
+          fileDescription: result.attachment.fileDescription ?? null,
           fileSize: result.attachment.fileSize,
           fileHash: result.attachment.fileHash,
           contentType: result.attachment.contentType,
@@ -201,10 +204,7 @@ export function attachmentRoutes(
     },
     handler: async (req, reply) => {
       const { id } = req.params as { id: string };
-      const attachment = await attachmentService.getAttachment(
-        new UUID(id),
-        req.principal,
-      );
+      const attachment = await attachmentService.getAttachment(new UUID(id), req.principal);
 
       if (!attachment) {
         return reply.code(404).send({ error: 'Attachment not found' });
@@ -214,7 +214,7 @@ export function attachmentRoutes(
         id: attachment.id.attributes.value,
         tenantId: attachment.tenantId.attributes.value,
         fileName: attachment.fileName,
-        fileDescription: attachment.fileDescription || null,
+        fileDescription: attachment.fileDescription ?? null,
         fileSize: attachment.fileSize,
         fileHash: attachment.fileHash,
         contentType: attachment.contentType,
@@ -261,7 +261,7 @@ export function attachmentRoutes(
         ],
       },
     },
-    handler: async (req, reply) => {
+    handler: async (req, _reply) => {
       const { id } = req.params as { id: string };
       const { expiresIn = 3600 } = req.query as { expiresIn?: number };
 
@@ -278,7 +278,7 @@ export function attachmentRoutes(
           id: result.attachment.id.attributes.value,
           tenantId: result.attachment.tenantId.attributes.value,
           fileName: result.attachment.fileName,
-          fileDescription: result.attachment.fileDescription || null,
+          fileDescription: result.attachment.fileDescription ?? null,
           fileSize: result.attachment.fileSize,
           fileHash: result.attachment.fileHash,
           contentType: result.attachment.contentType,
@@ -360,16 +360,17 @@ export function attachmentRoutes(
         ],
       },
     },
-    handler: async (req) => {
-      const query = req.query as any;
+    handler: async req => {
+      const query = req.query as typeof searchQuerySchema.static;
+      const { resolvedTenantId } = req;
       const result = await attachmentService.searchAttachments(
         {
-          tenantId: req.principal.tenantId,
+          tenantId: resolvedTenantId,
           contentType: query.contentType,
-          fromDate: query.fromDate ? new Date(query.fromDate) : undefined,
-          toDate: query.toDate ? new Date(query.toDate) : undefined,
-          includeDeleted: query.includeDeleted || false,
-          limit: query.limit || 100,
+          fromDate: query.fromDate != null ? new Date(query.fromDate) : undefined,
+          toDate: query.toDate != null ? new Date(query.toDate) : undefined,
+          includeDeleted: query.includeDeleted ?? false,
+          limit: query.limit ?? 100,
           cursor: query.cursor,
           sortOrder: (query.sortOrder as 'asc' | 'desc') || 'desc',
         },
@@ -377,11 +378,11 @@ export function attachmentRoutes(
       );
 
       return {
-        data: result.data.map((attachment) => ({
+        data: result.data.map(attachment => ({
           id: attachment.id.attributes.value,
           tenantId: attachment.tenantId.attributes.value,
           fileName: attachment.fileName,
-          fileDescription: attachment.fileDescription || null,
+          fileDescription: attachment.fileDescription ?? null,
           fileSize: attachment.fileSize,
           fileHash: attachment.fileHash,
           contentType: attachment.contentType,

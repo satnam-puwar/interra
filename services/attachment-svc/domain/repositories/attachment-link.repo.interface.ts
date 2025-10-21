@@ -1,6 +1,9 @@
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { AttachmentLink, CreateAttachmentLinkRequest } from '../entities/attachment-link.entity';
+import type {
+  AttachmentLink,
+  CreateAttachmentLinkRequest,
+} from '../entities/attachment-link.entity';
 
 export interface IAttachmentLinkRepository {
   create(request: CreateAttachmentLinkRequest, principal: Principal): Promise<AttachmentLink>;

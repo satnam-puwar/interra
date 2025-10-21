@@ -12,9 +12,9 @@ import { SERVICE_NAME } from '../../service-name';
 
 export class AttachmentLinkService implements IAttachmentLinkService {
   constructor(
-    private attachmentRepository: IAttachmentRepository,
-    private attachmentLinkRepository: IAttachmentLinkRepository,
-    private authorizationService: IAuthorizationService,
+    private readonly attachmentRepository: IAttachmentRepository,
+    private readonly attachmentLinkRepository: IAttachmentLinkRepository,
+    private readonly authorizationService: IAuthorizationService,
   ) {}
 
   async createAttachmentLink(
@@ -25,7 +25,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     principal: Principal,
     tenantId?: UUID,
   ): Promise<AttachmentLink> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     await this.enforceAttachmentLinkCreate(principal, entityType, entityId, targetTenant);
 
@@ -41,7 +41,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
         attachmentId,
         entityType,
         entityId,
-        metadata: metadata || undefined,
+        metadata: metadata,
         createdBy: principal.userId,
       },
       principal,
@@ -54,7 +54,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     principal: Principal,
     tenantId?: UUID,
   ): Promise<Array<{ attachment: Attachment; link: AttachmentLink }>> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     await this.enforceEntityAttachmentsRead(principal, entityType, entityId, targetTenant);
 
@@ -66,13 +66,13 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     );
 
     const results = await Promise.all(
-      links.map(async (link) => {
+      links.map(async link => {
         const attachment = await this.attachmentRepository.findById(link.attachmentId, principal);
         return { attachment: attachment!, link };
       }),
     );
 
-    return results.filter((result) => result.attachment !== null);
+    return results.filter(result => result.attachment !== null);
   }
 
   async removeAttachmentLink(
@@ -81,7 +81,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     principal: Principal,
     tenantId?: UUID,
   ): Promise<void> {
-    const targetTenant = tenantId || principal.tenantId;
+    const targetTenant = tenantId ?? principal.tenantId;
 
     const link = await this.attachmentLinkRepository.findById(linkId, principal);
     if (!link || link.attachmentId.attributes.value !== attachmentId.attributes.value) {

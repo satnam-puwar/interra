@@ -3,10 +3,7 @@ import type { IAuthorizationService } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, BadValueError } from '@intterra/errors';
-import type {
-  IAttachmentService,
-  IFileValidationService,
-} from '../../domain/interfaces';
+import type { IAttachmentService, IFileValidationService } from '../../domain/interfaces';
 import type { IAttachmentRepository } from '../../domain/repositories/attachment.repo.interface';
 import type { IAttachmentLinkRepository } from '../../domain/repositories/attachment-link.repo.interface';
 import type {
@@ -22,11 +19,11 @@ import { SERVICE_NAME } from '../../service-name';
 
 export class AttachmentService implements IAttachmentService {
   constructor(
-    private attachmentRepository: IAttachmentRepository,
-    private attachmentLinkRepository: IAttachmentLinkRepository,
-    private authorizationService: IAuthorizationService,
-    private storageClient: AzureBlobStorageClient,
-    private fileValidationService: IFileValidationService,
+    private readonly attachmentRepository: IAttachmentRepository,
+    private readonly attachmentLinkRepository: IAttachmentLinkRepository,
+    private readonly authorizationService: IAuthorizationService,
+    private readonly storageClient: AzureBlobStorageClient,
+    private readonly fileValidationService: IFileValidationService,
   ) {}
 
   async createAttachment(
@@ -77,12 +74,13 @@ export class AttachmentService implements IAttachmentService {
       );
 
       // Create attachment record with storage URI and hash
-      const attachmentRequest: CreateAttachmentRequest & { storageUri: string; fileHash: string } = {
-        ...request,
-        tenantId: targetTenant,
-        storageUri: uploadResult.storageUri,
-        fileHash,
-      } as any;
+      const attachmentRequest: CreateAttachmentRequest & { storageUri: string; fileHash: string } =
+        {
+          ...request,
+          tenantId: targetTenant,
+          storageUri: uploadResult.storageUri,
+          fileHash,
+        } as any;
 
       attachment = await this.attachmentRepository.create(attachmentRequest, principal);
     }
@@ -90,7 +88,12 @@ export class AttachmentService implements IAttachmentService {
     // Create entity link if requested
     let link: AttachmentLink | undefined;
     if (request.entityType && request.entityId) {
-      await this.enforceAttachmentLinkCreate(principal, request.entityType, request.entityId, targetTenant);
+      await this.enforceAttachmentLinkCreate(
+        principal,
+        request.entityType,
+        request.entityId,
+        targetTenant,
+      );
 
       link = await this.attachmentLinkRepository.create(
         {
@@ -98,14 +101,14 @@ export class AttachmentService implements IAttachmentService {
           attachmentId: attachment.id,
           entityType: request.entityType,
           entityId: request.entityId,
-          metadata: request.linkMetadata || undefined,
+          metadata: request.linkMetadata,
           createdBy: principal.userId,
         },
         principal,
       );
     }
 
-    return { attachment, link: link || undefined };
+    return { attachment, link };
   }
 
   async getAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<Attachment | null> {
@@ -186,7 +189,11 @@ export class AttachmentService implements IAttachmentService {
     await this.authorizationService.enforceOrThrow(principal, 'attachment:create', resource);
   }
 
-  private async enforceAttachmentRead(principal: Principal, attachmentId: UUID | undefined, tenantId: UUID): Promise<void> {
+  private async enforceAttachmentRead(
+    principal: Principal,
+    attachmentId: UUID | undefined,
+    tenantId: UUID,
+  ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
       id: attachmentId?.attributes.value,
@@ -196,7 +203,11 @@ export class AttachmentService implements IAttachmentService {
     await this.authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
   }
 
-  private async enforceAttachmentDelete(principal: Principal, attachmentId: UUID, tenantId: UUID): Promise<void> {
+  private async enforceAttachmentDelete(
+    principal: Principal,
+    attachmentId: UUID,
+    tenantId: UUID,
+  ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
       id: attachmentId.attributes.value,
@@ -206,7 +217,12 @@ export class AttachmentService implements IAttachmentService {
     await this.authorizationService.enforceOrThrow(principal, 'attachment:delete', resource);
   }
 
-  private async enforceAttachmentLinkCreate(principal: Principal, entityType: string, entityId: UUID, tenantId: UUID): Promise<void> {
+  private async enforceAttachmentLinkCreate(
+    principal: Principal,
+    entityType: string,
+    entityId: UUID,
+    tenantId: UUID,
+  ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
       id: `${entityType}:${entityId.attributes.value}`,

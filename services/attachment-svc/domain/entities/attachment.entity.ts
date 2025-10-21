@@ -20,24 +20,24 @@ export interface Attachment {
 export interface CreateAttachmentRequest {
   tenantId: UUID;
   fileName: string;
-  fileDescription?: string;
+  fileDescription?: string | undefined;
   fileBuffer: Buffer;
   contentType: string;
   createdBy: UUID;
-  entityType?: string;
-  entityId?: UUID;
-  linkMetadata?: Record<string, unknown>;
+  entityType?: string | undefined;
+  entityId?: UUID | undefined;
+  linkMetadata?: Record<string, unknown> | undefined;
 }
 
 export interface AttachmentSearchCriteria {
   tenantId: UUID;
-  entityType?: string;
-  entityId?: UUID;
-  contentType?: string;
-  fromDate?: Date;
-  toDate?: Date;
-  includeDeleted?: boolean;
+  entityType?: string | undefined;
+  entityId?: UUID | undefined;
+  contentType?: string | undefined;
+  fromDate?: Date | undefined;
+  toDate?: Date | undefined;
+  includeDeleted?: boolean | undefined;
   limit: number;
-  cursor?: string;
+  cursor?: string | undefined;
   sortOrder: 'asc' | 'desc';
 }

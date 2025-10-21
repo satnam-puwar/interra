@@ -91,7 +91,11 @@ export function attachmentLinkRoutes(
     },
     handler: async (req, reply) => {
       const { attachmentId } = req.params as { attachmentId: string };
-      const body = req.body as { entityType: string; entityId: string; metadata?: any };
+      const body = req.body as {
+        entityType: string;
+        entityId: string;
+        metadata?: Record<string, unknown>;
+      };
 
       const link = await attachmentLinkService.createAttachmentLink(
         new UUID(attachmentId),
@@ -190,7 +194,7 @@ export function attachmentLinkRoutes(
         ],
       },
     },
-    handler: async (req) => {
+    handler: async req => {
       const { entityType, entityId } = req.params as { entityType: string; entityId: string };
       const results = await attachmentLinkService.getEntityAttachments(
         entityType,
@@ -199,12 +203,12 @@ export function attachmentLinkRoutes(
       );
 
       return {
-        attachments: results.map((result) => ({
+        attachments: results.map(result => ({
           attachment: {
             id: result.attachment.id.attributes.value,
             tenantId: result.attachment.tenantId.attributes.value,
             fileName: result.attachment.fileName,
-            fileDescription: result.attachment.fileDescription || null,
+            fileDescription: result.attachment.fileDescription ?? null,
             fileSize: result.attachment.fileSize,
             fileHash: result.attachment.fileHash,
             contentType: result.attachment.contentType,

@@ -3,8 +3,8 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IFileValidationService } from '../../domain/interfaces';
 
 export class FileValidationService implements IFileValidationService {
-  private defaultMaxFileSize = 104857600; // 100MB
-  private defaultAllowedTypes = [
+  private readonly defaultMaxFileSize = 104857600; // 100MB
+  private readonly defaultAllowedTypes = [
     'application/pdf',
     'image/jpeg',
     'image/jpg',
@@ -84,7 +84,7 @@ export class FileValidationService implements IFileValidationService {
   }): Promise<void> {
     // Basic file signature validation
     // For production, use file-type library to detect actual file type from content
-    
+
     // Check for common file signatures
     const fileSignatures: Record<string, Buffer[]> = {
       'application/pdf': [Buffer.from([0x25, 0x50, 0x44, 0x46])], // %PDF
@@ -103,14 +103,16 @@ export class FileValidationService implements IFileValidationService {
 
     const signatures = fileSignatures[request.mimetype];
     if (signatures && request.buffer.length >= 4) {
-      const matchesSignature = signatures.some((sig) => {
+      const matchesSignature = signatures.some(sig => {
         return request.buffer.subarray(0, sig.length).equals(sig);
       });
 
-      if (!matchesSignature && request.mimetype !== 'text/plain' && request.mimetype !== 'application/json') {
-        throw new BadValueError(
-          `File content does not match declared type '${request.mimetype}'`,
-        );
+      if (
+        !matchesSignature &&
+        request.mimetype !== 'text/plain' &&
+        request.mimetype !== 'application/json'
+      ) {
+        throw new BadValueError(`File content does not match declared type '${request.mimetype}'`);
       }
     }
   }

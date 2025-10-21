@@ -12,11 +12,10 @@ import type {
 import type { PaginatedResult } from '../../domain/entities/paginated-result';
 
 export class KyselyAttachmentRepository implements IAttachmentRepository {
-  constructor(private db: Kysely<AttachmentDatabase>) {}
+  constructor(private readonly db: Kysely<AttachmentDatabase>) {}
 
   async create(request: CreateAttachmentRequest, _principal: Principal): Promise<Attachment> {
     const id = new UUIDClass();
-    const now = new Date();
 
     const result = await this.db
       .insertInto('attachment.attachments')
@@ -60,11 +59,11 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .selectAll()
       .where('tenantId', '=', criteria.tenantId.attributes.value);
 
-    if (!criteria.includeDeleted) {
+    if (!(criteria.includeDeleted ?? false)) {
       query = query.where('deleted', '=', false);
     }
 
-    if (criteria.contentType) {
+    if (criteria.contentType !== null && criteria.contentType !== undefined) {
       query = query.where('contentType', '=', criteria.contentType);
     }
 
@@ -76,56 +75,57 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       query = query.where('createdAt', '<=', criteria.toDate);
     }
 
-    if (criteria.entityType && criteria.entityId) {
+    if (criteria.entityType !== undefined && criteria.entityType !== null && criteria.entityId) {
       // Join with attachment_links to filter by entity
       query = query
-        .innerJoin('attachment.attachment_links as al', 'al.attachmentId', 'attachment.attachments.id')
+        .innerJoin(
+          'attachment.attachment_links as al',
+          'al.attachmentId',
+          'attachment.attachments.id',
+        )
         .where('al.entityType', '=', criteria.entityType)
         .where('al.entityId', '=', criteria.entityId.attributes.value)
         .where('al.deleted', '=', false);
     }
 
-    if (criteria.cursor) {
+    if (criteria.cursor !== undefined && criteria.cursor !== null) {
       const cursorData = this.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where((eb) => 
+        query = query.where(eb =>
           eb.or([
             eb('createdAt', '>', cursorData.createdAt),
-            eb.and([
-              eb('createdAt', '=', cursorData.createdAt),
-              eb('id', '>', cursorData.id),
-            ]),
-          ])
+            eb.and([eb('createdAt', '=', cursorData.createdAt), eb('id', '>', cursorData.id)]),
+          ]),
         );
       } else {
-        query = query.where((eb) =>
+        query = query.where(eb =>
           eb.or([
             eb('createdAt', '<', cursorData.createdAt),
-            eb.and([
-              eb('createdAt', '=', cursorData.createdAt),
-              eb('id', '<', cursorData.id),
-            ]),
-          ])
+            eb.and([eb('createdAt', '=', cursorData.createdAt), eb('id', '<', cursorData.id)]),
+          ]),
         );
       }
     }
 
     // Apply ordering
-    query = query.orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc').orderBy('id', 'asc');
+    query = query
+      .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc')
+      .orderBy('id', 'asc');
 
     // Fetch one more than limit to check if there are more results
     const limit = Math.min(criteria.limit, 1000);
     const results = await query.limit(limit + 1).execute();
 
     const hasMore = results.length > limit;
-    const data = results.slice(0, limit).map((r) => this.mapToEntity(r));
+    const data = results.slice(0, limit).map(r => this.mapToEntity(r));
 
-    const nextCursor = hasMore && data.length > 0 
-      ? this.encodeCursor({
-          createdAt: data[data.length - 1].createdAt,
-          id: data[data.length - 1].id.attributes.value,
-        })
-      : undefined;
+    const nextCursor =
+      hasMore && data.length > 0
+        ? this.encodeCursor({
+            createdAt: data[data.length - 1].createdAt,
+            id: data[data.length - 1].id.attributes.value,
+          })
+        : undefined;
 
     return {
       data,
@@ -140,10 +140,10 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
 
   async update(id: UUID, updates: Partial<Attachment>, principal: Principal): Promise<Attachment> {
     const updateData: any = {};
-    
+
     if (updates.fileDescription !== undefined) updateData.fileDescription = updates.fileDescription;
     if (updates.deleted !== undefined) updateData.deleted = updates.deleted;
-    
+
     updateData.modifiedBy = principal.userId.attributes.value;
     updateData.modifiedAt = new Date();
     updateData.version = this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1);
@@ -171,7 +171,11 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .execute();
   }
 
-  async findByHash(hash: string, tenantId: UUID, _principal: Principal): Promise<Attachment | null> {
+  async findByHash(
+    hash: string,
+    tenantId: UUID,
+    _principal: Principal,
+  ): Promise<Attachment | null> {
     const result = await this.db
       .selectFrom('attachment.attachments')
       .selectAll()

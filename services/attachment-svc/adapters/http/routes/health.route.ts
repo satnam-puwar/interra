@@ -101,7 +101,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       // TODO: Add blob storage connectivity check
 
-      const allHealthy = Object.values(checks).every((status) => status === 'healthy');
+      const allHealthy = Object.values(checks).every(status => status === 'healthy');
 
       if (!allHealthy) {
         return reply.code(503).send({

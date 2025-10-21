@@ -100,7 +100,7 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register application routes - pass services as parameters
   fastify.register(healthRoutes);
-  
+
   // Register attachment routes
   attachmentRoutes(fastify, diContainer.attachmentService);
 

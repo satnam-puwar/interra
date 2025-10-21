@@ -4,12 +4,18 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { AttachmentDatabase } from '../database/database';
 import type { IAttachmentLinkRepository } from '../../domain/repositories/attachment-link.repo.interface';
-import type { AttachmentLink, CreateAttachmentLinkRequest } from '../../domain/entities/attachment-link.entity';
+import type {
+  AttachmentLink,
+  CreateAttachmentLinkRequest,
+} from '../../domain/entities/attachment-link.entity';
 
 export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository {
-  constructor(private db: Kysely<AttachmentDatabase>) {}
+  constructor(private readonly db: Kysely<AttachmentDatabase>) {}
 
-  async create(request: CreateAttachmentLinkRequest, _principal: Principal): Promise<AttachmentLink> {
+  async create(
+    request: CreateAttachmentLinkRequest,
+    _principal: Principal,
+  ): Promise<AttachmentLink> {
     const id = new UUIDClass();
 
     const result = await this.db
@@ -59,7 +65,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return results.map((r) => this.mapToEntity(r));
+    return results.map(r => this.mapToEntity(r));
   }
 
   async findByAttachment(attachmentId: UUID, _principal: Principal): Promise<AttachmentLink[]> {
@@ -70,7 +76,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .where('deleted', '=', false)
       .execute();
 
-    return results.map((r) => this.mapToEntity(r));
+    return results.map(r => this.mapToEntity(r));
   }
 
   async softDelete(id: UUID, principal: Principal): Promise<void> {
@@ -93,7 +99,11 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       attachmentId: new UUIDClass(row.attachmentId),
       entityType: row.entityType,
       entityId: new UUIDClass(row.entityId),
-      metadata: row.metadata ? (typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata) : undefined,
+      metadata: row.metadata
+        ? typeof row.metadata === 'string'
+          ? JSON.parse(row.metadata)
+          : row.metadata
+        : undefined,
       createdAt: new Date(row.createdAt),
       createdBy: new UUIDClass(row.createdBy),
       modifiedAt: new Date(row.modifiedAt),

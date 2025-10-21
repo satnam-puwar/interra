@@ -3,7 +3,7 @@ export interface PaginatedResult<T> {
   pagination: {
     limit: number;
     hasMore: boolean;
-    nextCursor?: string;
-    totalCount?: number;
+    nextCursor?: string | undefined;
+    totalCount?: number | undefined;
   };
 }
