@@ -16,8 +16,8 @@ export type StaffSortField =
 
 export interface StaffListFilters {
   status?: StaffStatus[];
-  roleIds?: string[];
-  groupIds?: string[];
+  roleIds?: UUID[];
+  tenantIds?: UUID[];
   search?: string; // Search by username, name, or email
 }
 
@@ -39,27 +39,26 @@ export interface StaffListQuery {
 }
 
 export interface StaffListItem {
-  id: string;
+  id: UUID;
   username: string;
   firstName: string;
   lastName: string;
   email: string;
-  phoneNumber: string;
   status: StaffStatus;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
   roles: {
-    id: string;
+    id: UUID;
     name: string;
     description: string | null;
     source: 'direct' | 'group'; // Whether role is assigned directly or inherited via group
     groupName?: string; // If source is 'group', which group it comes from
   }[];
-  groups: {
-    id: string;
+  tenants: {
+    id: UUID;
     name: string;
-    description: string | null;
+    email: string;
   }[];
 }
 
@@ -85,8 +84,8 @@ export interface CreateStaffPayload {
 }
 
 export interface CreateTenantStaffPayload {
-  userId: string;
-  tenantIds: string[];
+  userId: UUID;
+  tenantIds: UUID[];
   selectAll: boolean;
 }
 

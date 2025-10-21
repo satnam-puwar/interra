@@ -206,17 +206,17 @@ export class StaffService implements IStaffService {
       throw new BadValueError('Tenant not selected');
     }
     // Ensure user exists
-    const user = await this.userRepo.getById(new UUID(userId));
+    const user = await this.userRepo.getById(userId);
     if (!user) throw new NotFoundError('User not found');
 
     const defaultTenantId = user.attributes.tenantId.attributes.value;
-    let desiredTenantIds: string[];
+    let desiredTenantIds: UUID[];
     if (Boolean(assignAll)) {
       desiredTenantIds = [];
     } else {
-      desiredTenantIds = [...new Set(tenantIds)].filter(id => id !== defaultTenantId);
+      desiredTenantIds = [...new Set(tenantIds)].filter(id => id !== new UUID(defaultTenantId));
       const tenants = await Promise.all(
-        desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
+        desiredTenantIds.map(async id => this.tenantRepo.getById(id)),
       );
       const tenantsNotFound = desiredTenantIds.filter((_, i) => !tenants[i]);
       if (tenantsNotFound.length > 0) {
@@ -225,8 +225,8 @@ export class StaffService implements IStaffService {
     }
 
     const tenantsDetails = await this.staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable(
-      new UUID(userId),
-      desiredTenantIds.map(id => new UUID(id)),
+      userId,
+      desiredTenantIds.map(id => id),
       defaultTenantId,
       Boolean(assignAll),
     );
@@ -235,7 +235,7 @@ export class StaffService implements IStaffService {
       tenantsDetails.map(async tenantId =>
         this.staffTenantRepo.save(
           {
-            userId: new UUID(userId),
+            userId: userId,
             tenantId: new UUID(tenantId),
             isActive: true,
           },
