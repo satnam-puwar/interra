@@ -16,6 +16,7 @@ import locationRoutes from './routes/location';
 import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
 import notificationRoutes from './routes/notification-settings';
+import locationUpdateRoute from './routes/location-update';
 import { validateToken } from './validate-token';
 
 // Function to build and configure the Fastify server
@@ -132,6 +133,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(policiesRoutes, { prefix: '/policies' });
   fastify.register(locationRoutes, { prefix: '/user' });
   fastify.register(notificationRoutes, { prefix: '/user' });
+  fastify.register(locationUpdateRoute, { prefix: '/user' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

@@ -9,3 +9,4 @@ export type * from './auth-service';
 export type * from './firebase-auth-service';
 export type * from './policies-repo';
 export type * from './token-store';
+export type * from './location-event-publisher.interface';

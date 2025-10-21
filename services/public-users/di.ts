@@ -33,6 +33,8 @@ import {
 } from '@intterra/authz';
 import pg from 'pg';
 import { ConfigurationError } from '@intterra/errors';
+import { AzureEventHubLocationPublisher } from '@infrastructure/event-publishers/azure-eventhub-location-publisher';
+import type { ILocationEventPublisher } from '@domain/interfaces';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -50,6 +52,7 @@ export interface PublicUsersAPIDIContainer {
   notificationSettingsService: INotificationSettingsService;
   pushNotificationDeviceService: IPushNotificationDeviceService;
   authorizationService: IAuthorizationService;
+  locationEventPublisher: ILocationEventPublisher;
 }
 
 // Create and configure the DI container
@@ -159,6 +162,17 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 
   const locationService = new LocationService(locationRepo);
 
+  // Initialize Azure Event Hub publisher for location updates
+  const eventHubConnectionString = process.env.EH_CONN;
+  if (eventHubConnectionString == null) {
+    throw new ConfigurationError('EH_CONN must be set');
+  }
+  const eventHubName = process.env.EH_LOCATIONS ?? 'locations-eh';
+  const locationEventPublisher = new AzureEventHubLocationPublisher(
+    eventHubConnectionString,
+    eventHubName,
+  );
+
   // Create use cases
   const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 
@@ -189,6 +203,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     notificationSettingsService,
     pushNotificationDeviceService,
     authorizationService,
+    locationEventPublisher,
   };
 }
 
@@ -197,4 +212,5 @@ export async function closePublicUsersAPIContainer(
   container: PublicUsersAPIDIContainer,
 ): Promise<void> {
   await container.cacheService.disconnect();
+  await container.locationEventPublisher.close();
 }
