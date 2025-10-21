@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
@@ -56,12 +56,11 @@ const entityAttachmentsResponseSchema = Type.Object({
 export function attachmentLinkRoutes(
   fastify: FastifyInstance,
   attachmentLinkService: IAttachmentLinkService,
-): RouteOptions[] {
-  return [
-    // POST /attachments/:attachmentId/links - Create a link
-    {
-      method: 'POST',
-      url: '/attachments/:attachmentId/links',
+): void {
+  // POST /attachments/:attachmentId/links - Create a link
+  fastify.route({
+    method: 'POST',
+    url: '/attachments/:attachmentId/links',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachment Links'],
@@ -114,11 +113,12 @@ export function attachmentLinkRoutes(
         });
       },
     },
+  });
 
-    // DELETE /attachments/:attachmentId/links/:linkId - Remove a link
-    {
-      method: 'DELETE',
-      url: '/attachments/:attachmentId/links/:linkId',
+  // DELETE /attachments/:attachmentId/links/:linkId - Remove a link
+  fastify.route({
+    method: 'DELETE',
+    url: '/attachments/:attachmentId/links/:linkId',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachment Links'],
@@ -158,11 +158,12 @@ export function attachmentLinkRoutes(
         return reply.code(204).send();
       },
     },
+  });
 
-    // GET /entities/:entityType/:entityId/attachments - Get all attachments for an entity
-    {
-      method: 'GET',
-      url: '/entities/:entityType/:entityId/attachments',
+  // GET /entities/:entityType/:entityId/attachments - Get all attachments for an entity
+  fastify.route({
+    method: 'GET',
+    url: '/entities/:entityType/:entityId/attachments',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachment Links'],
@@ -230,5 +231,5 @@ export function attachmentLinkRoutes(
         };
       },
     },
-  ];
+  });
 }

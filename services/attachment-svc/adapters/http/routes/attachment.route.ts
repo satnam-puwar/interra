@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
@@ -81,12 +81,11 @@ const searchResponseSchema = Type.Object({
 export function attachmentRoutes(
   fastify: FastifyInstance,
   attachmentService: IAttachmentService,
-): RouteOptions[] {
-  return [
-    // POST /attachments - Upload a new file
-    {
-      method: 'POST',
-      url: '/',
+): void {
+  // POST /attachments - Upload a new file
+  fastify.route({
+    method: 'POST',
+    url: '/attachments',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachments'],
@@ -169,11 +168,12 @@ export function attachmentRoutes(
         });
       },
     },
+  });
 
-    // GET /attachments/:id - Get attachment metadata
-    {
-      method: 'GET',
-      url: '/:id',
+  // GET /attachments/:id - Get attachment metadata
+  fastify.route({
+    method: 'GET',
+    url: '/attachments/:id',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachments'],
@@ -228,11 +228,12 @@ export function attachmentRoutes(
         };
       },
     },
+  });
 
-    // GET /attachments/:id/download - Get download URL
-    {
-      method: 'GET',
-      url: '/:id/download',
+  // GET /attachments/:id/download - Get download URL
+  fastify.route({
+    method: 'GET',
+    url: '/attachments/:id/download',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachments'],
@@ -293,11 +294,12 @@ export function attachmentRoutes(
         };
       },
     },
+  });
 
-    // DELETE /attachments/:id - Delete attachment
-    {
-      method: 'DELETE',
-      url: '/:id',
+  // DELETE /attachments/:id - Delete attachment
+  fastify.route({
+    method: 'DELETE',
+    url: '/attachments/:id',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachments'],
@@ -331,11 +333,12 @@ export function attachmentRoutes(
         return reply.code(204).send();
       },
     },
+  });
 
-    // GET /attachments - Search attachments
-    {
-      method: 'GET',
-      url: '/',
+  // GET /attachments - Search attachments
+  fastify.route({
+    method: 'GET',
+    url: '/attachments',
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Attachments'],
@@ -401,5 +404,5 @@ export function attachmentRoutes(
         };
       },
     },
-  ];
+  });
 }
