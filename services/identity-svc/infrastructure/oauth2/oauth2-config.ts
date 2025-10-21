@@ -12,6 +12,7 @@ export interface ExternalauthConfig {
   superKey: string;
   accountReenabledTemplateId?: string | null;
   accountDisabledTemplateId?: string | null;
+  passwordChangeTemplateId?: string | null;
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {
@@ -40,6 +41,7 @@ export function getExternalauthConfig(): ExternalauthConfig {
     superKey: process.env.EXTERNALAUTH_SUPER_KEY,
     accountReenabledTemplateId: process.env.ACCOUNT_REENABLED_TEMPLATE_ID ?? null,
     accountDisabledTemplateId: process.env.ACCOUNT_DISABLED_TEMPLATE_ID ?? null,
+    passwordChangeTemplateId: process.env.PASSWORD_CHANGE_TEMPLATE_ID ?? null,
   };
 
   return externalauthConfig;

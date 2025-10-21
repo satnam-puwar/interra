@@ -69,19 +69,6 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   };
 }
 
-function mockTenantRepo(): MockedObject<ITenantRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getTenantModules: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
-    enableModuleForTenant: vi.fn(),
-    delete: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-  } as any;
-}
-
 describe('StaffService', () => {
   let authz: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
@@ -91,7 +78,6 @@ describe('StaffService', () => {
   let tenantRepo: MockedObject<ITenantRepository>;
   let service: StaffService;
   let staffTenantRepo: MockedObject<IStaffTenantRepository>;
-  let tenantRepo: MockedObject<ITenantRepository>;
 
   beforeEach(() => {
     authz = { enforceOrThrow: vi.fn() } as unknown as MockedObject<IAuthorizationService>;
@@ -114,8 +100,8 @@ describe('StaffService', () => {
       roleRepo,
       groupRepo,
       externalAuthRepo,
-      staffTenantRepo,
       tenantRepo,
+      staffTenantRepo,
     );
   });
 

@@ -39,6 +39,7 @@ describe('ExternalAuthRepository', () => {
       // new config values used by createAuthExternalStaff and sendForgotPasswordUrl
       magicLoginTemplateId: 'tmpl-123',
       passwordResetTemplateId: 'pr-tpl-123',
+      passwordChangeTemplateId: 'pwd-change-tpl-123',
       loginNotificationTemplateId: 'login-template-id',
     };
     mockGetConfig.mockReturnValue(mockConfig);

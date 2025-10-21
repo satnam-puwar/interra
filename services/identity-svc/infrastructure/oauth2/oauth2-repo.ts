@@ -10,6 +10,7 @@ import type {
   ForgetPasswordPayload,
   AuthTenantResponseData,
   AuthUserCreatePayloadData,
+  ChangePasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
