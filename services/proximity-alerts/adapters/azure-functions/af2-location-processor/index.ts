@@ -2,24 +2,31 @@
 // - Builds to index.cjs via esbuild (CommonJS) for the Functions host
 // - index.js (loader shim) will require this compiled output or run TS under tsx in dev
 
-// Use CommonJS requires at runtime to avoid ESM pitfalls in the Functions host
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { app, trigger } = require('@azure/functions');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const pino = require('pino');
+// Use TypeScript ESM-style imports; esbuild will transpile to CJS for the Functions host
+import { app, trigger, type InvocationContext } from '@azure/functions';
+import pino from 'pino';
+
+// Direct import of DI container creation function
+import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '../../../app/di.ts';
 
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
   base: { service: 'proximity-alerts-af2' },
 });
 
-let container: any = null;
+let container: ProximityAlertsDIContainer | null = null;
 
-export async function processLocationEventsHandler(events: any[], context: any) {
+export async function processLocationEventsHandler(
+  events: unknown[],
+  context: InvocationContext,
+) {
   try {
-    const partitionId =
-      (context && (context.partitionId || context?.bindingData?.partitionContext?.partitionId)) ||
-      undefined;
+    // InvocationContext doesn't strongly type Event Hubs fields; narrow via a local shape for safe access
+    const ctxAny = context as unknown as {
+      partitionId?: string;
+      bindingData?: { partitionContext?: { partitionId?: string } };
+    };
+    const partitionId = ctxAny?.partitionId ?? ctxAny?.bindingData?.partitionContext?.partitionId ?? undefined;
 
     logger.info(
       { count: Array.isArray(events) ? events.length : 0, partitionId },
@@ -34,9 +41,7 @@ export async function processLocationEventsHandler(events: any[], context: any) 
     // Lazy-initialize DI container once per instance
     if (!container) {
       try {
-        // Load compiled DI bundle (esbuild output) - path relative to function app root
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { createProximityAlertsContainer } = require('./dist/di.js');
+        // Direct call to DI container creation function - no compiled bundle needed
         container = await createProximityAlertsContainer();
         logger.info('Proximity alerts container initialized');
       } catch (error: any) {
@@ -49,7 +54,7 @@ export async function processLocationEventsHandler(events: any[], context: any) 
 
     // Use the LocationProcessorService to process events
     await locationProcessorService.processLocationEvents(
-      events.map((e: any) => ({ body: e })),
+      events.map((e: unknown) => ({ body: e })),
       { partitionId: partitionId ?? 'unknown' },
     );
 
@@ -74,5 +79,6 @@ const ehTrigger = trigger.generic({
 
 app.generic('locationProcessor', {
   trigger: ehTrigger,
-  handler: async (events: any[], context: any) => processLocationEventsHandler(events, context),
+  handler: async (events: unknown[], context: InvocationContext) =>
+    processLocationEventsHandler(events, context),
 });
