@@ -23,10 +23,22 @@ function createMockKysely(): any {
   const delExecute = vi.fn();
   const delWhere = vi.fn(() => ({ where: delWhere, execute: delExecute }));
   const deleteFrom = vi.fn(() => ({ where: delWhere, execute: delExecute }));
+
+  // Mock for transaction support (used by saveStaffTenant)
+  const trxExecute = vi.fn();
+  const trxValues = vi.fn(() => ({ execute: trxExecute }));
+  const trxInsertInto = vi.fn(() => ({ values: trxValues }));
+  const trxExecuteCallback = vi.fn(async cb => {
+    const trx = { insertInto: trxInsertInto };
+    return await cb(trx);
+  });
+  const transaction = vi.fn(() => ({ execute: trxExecuteCallback }));
+
   return {
     selectFrom,
     insertInto,
     deleteFrom,
+    transaction,
     _fns: { executeTakeFirst, returningAll, doUpdateSet, columns, onConflict, values },
     _del: { deleteFrom, delWhere, delExecute },
     _sel: {
@@ -38,6 +50,13 @@ function createMockKysely(): any {
       selWhere,
       selSelect,
       selectFrom,
+    },
+    _trx: {
+      transaction,
+      trxExecuteCallback,
+      trxInsertInto,
+      trxValues,
+      trxExecute,
     },
   } as any;
 }
@@ -181,5 +200,95 @@ describe('PgStaffTenantRepo.getAllTenantsAndUpdateStaffTenantTable', () => {
       keep2.attributes.value,
     ]);
     expect(mockDb._del.delExecute).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PgStaffTenantRepo.saveStaffTenant', () => {
+  let mockDb: any;
+  let repo: PgStaffTenantRepo;
+  let userId: UUID;
+  let tenantId: UUID;
+  let createdBy: UUID;
+  let updatedBy: UUID;
+
+  beforeEach(() => {
+    mockDb = createMockKysely();
+    repo = new PgStaffTenantRepo(mockDb);
+    userId = new UUID();
+    tenantId = new UUID();
+    createdBy = new UUID();
+    updatedBy = new UUID();
+  });
+
+  it('should insert a new staff-tenant relationship within a transaction', async () => {
+    mockDb._trx.trxExecute.mockResolvedValueOnce(undefined);
+
+    const payload = {
+      userId,
+      tenantId,
+      isActive: true,
+      createdBy,
+      updatedBy,
+    };
+
+    await expect(repo.saveStaffTenant(payload)).resolves.not.toThrow();
+
+    // Verify transaction was initiated
+    expect(mockDb.transaction).toHaveBeenCalledTimes(1);
+    expect(mockDb._trx.trxExecuteCallback).toHaveBeenCalledTimes(1);
+
+    // Verify insert was called within transaction
+    expect(mockDb._trx.trxInsertInto).toHaveBeenCalledWith('identity.staff_tenants');
+    expect(mockDb._trx.trxValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: userId.attributes.value,
+        tenantId: tenantId.attributes.value,
+        isActive: true,
+        createdBy: createdBy.attributes.value,
+        updatedBy: updatedBy.attributes.value,
+      }),
+    );
+    expect(mockDb._trx.trxExecute).toHaveBeenCalledTimes(1);
+  });
+
+  it('should handle transaction errors appropriately', async () => {
+    const errorMessage = 'Database transaction failed';
+    mockDb._trx.trxExecute.mockRejectedValueOnce(new Error(errorMessage));
+
+    const payload = {
+      userId,
+      tenantId,
+      isActive: true,
+      createdBy,
+      updatedBy,
+    };
+
+    await expect(repo.saveStaffTenant(payload)).rejects.toThrow(errorMessage);
+  });
+
+  it('should correctly map UUID values to string values for database insertion', async () => {
+    mockDb._trx.trxExecute.mockResolvedValueOnce(undefined);
+
+    const payload = {
+      userId,
+      tenantId,
+      isActive: false, // Test with inactive status
+      createdBy,
+      updatedBy,
+    };
+
+    await repo.saveStaffTenant(payload);
+
+    expect(mockDb._trx.trxValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: userId.attributes.value,
+        tenantId: tenantId.attributes.value,
+        isActive: false,
+        createdBy: createdBy.attributes.value,
+        updatedBy: updatedBy.attributes.value,
+        createdAt: expect.any(Date),
+        updatedAt: expect.any(Date),
+      }),
+    );
   });
 });

@@ -193,7 +193,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationService,
     userRepo,
     roleRepo,
-    groupRepo,
     staffTenantRepo,
     tenantRepo,
     entraUserService,

@@ -13,6 +13,31 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     this._client = client;
   }
 
+  async saveStaffTenant(payload: {
+    userId: UUID;
+    tenantId: UUID;
+    isActive: boolean;
+    createdBy: UUID;
+    updatedBy: UUID;
+  }): Promise<void> {
+    const now = new Date();
+
+    return this._client.transaction().execute(async trx => {
+      await trx
+        .insertInto('identity.staff_tenants')
+        .values({
+          userId: payload.userId.attributes.value,
+          tenantId: payload.tenantId.attributes.value,
+          isActive: payload.isActive,
+          createdBy: payload.createdBy.attributes.value,
+          updatedBy: payload.updatedBy.attributes.value,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+    });
+  }
+
   async save(input: CreateStaffTenantData, userId: UUID): Promise<StaffTenantData> {
     const inserted = await this._client
       .insertInto('identity.staff_tenants')

@@ -5,7 +5,6 @@ import { User, Role } from '@domain/entities';
 import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { IEntraService, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
@@ -65,22 +64,8 @@ function mockStaffTenantRepo(): MockedObject<IStaffTenantRepository> {
   return {
     save: vi.fn(),
     getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
+    saveStaffTenant: vi.fn(),
   } as unknown as MockedObject<IStaffTenantRepository>;
-}
-
-function mockGroupRepo(): MockedObject<IGroupRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    getGroupByIdAndTenant: vi.fn(),
-    validateUsersExistAndBelongToTenant: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    isUserMemberOfGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  } as unknown as MockedObject<IGroupRepository>;
 }
 
 function mockTenantRepo(): MockedObject<ITenantRepository> {
@@ -101,7 +86,6 @@ describe('StaffService', () => {
   let authz: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
-  let groupRepo: MockedObject<IGroupRepository>;
   let staffTenantRepo: MockedObject<IStaffTenantRepository>;
   let tenantRepo: MockedObject<ITenantRepository>;
   let entraUserService: MockedObject<IEntraService>;
@@ -124,7 +108,6 @@ describe('StaffService', () => {
     }
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
-    groupRepo = mockGroupRepo();
     staffTenantRepo = mockStaffTenantRepo();
     tenantRepo = mockTenantRepo();
     // Mock Entra service with a successful lookup by default
@@ -151,7 +134,6 @@ describe('StaffService', () => {
       authz,
       userRepo,
       roleRepo,
-      groupRepo,
       staffTenantRepo,
       tenantRepo,
       entraUserService,
@@ -338,7 +320,6 @@ describe('StaffService', () => {
         authz,
         userRepo,
         roleRepo,
-        groupRepo,
         staffTenantRepo,
         tenantRepo,
         entraUserService,
@@ -361,7 +342,6 @@ describe('StaffService', () => {
         authz,
         userRepo,
         roleRepo,
-        groupRepo,
         staffTenantRepo,
         tenantRepo,
         entraUserService,

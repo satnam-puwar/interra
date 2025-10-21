@@ -1,7 +1,6 @@
 import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type {
   CreateStaffPayload,
   CreateTenantStaffPayload,
@@ -30,7 +29,6 @@ export class StaffService implements IStaffService {
     private readonly authz: IAuthorizationService,
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
-    private readonly groupRepo: IGroupRepository,
     private readonly staffTenantRepo: IStaffTenantRepository,
     private readonly tenantRepo: ITenantRepository,
     private readonly entraUserService: IEntraService,
@@ -114,7 +112,7 @@ export class StaffService implements IStaffService {
     const user = User.create(
       {
         authId: new UUID(authId),
-        tenantId: principal.tenantId,
+        tenantId: new UUID('b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f'), //principal.tenantId,
         firstName: firstname,
         middleName: normalizedMiddleName,
         lastName: lastname,
@@ -225,6 +223,7 @@ export class StaffService implements IStaffService {
         throw new NotFoundError('Tenants not found');
       }
     }
+    console.log('Desired Tenant IDs:', desiredTenantIds);
 
     const tenantsDetails = await this.staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable(
       new UUID(userId),

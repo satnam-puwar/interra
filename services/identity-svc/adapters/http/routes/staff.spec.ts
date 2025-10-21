@@ -124,6 +124,8 @@ function buildFastifyWithUserService(
   };
   const mockStaffTenantRepo = {
     save: vi.fn(),
+    getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
+    saveStaffTenant: vi.fn(),
   } as any;
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
