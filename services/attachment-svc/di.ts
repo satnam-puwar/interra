@@ -9,6 +9,7 @@ import {
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 
+import { getEnvironment } from './config/environment';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type {
   IAttachmentService,
@@ -34,11 +35,13 @@ export interface AttachmentServiceDIContainer {
 
 // Create and configure the DI container
 export async function createAttachmentServiceContainer(): Promise<AttachmentServiceDIContainer> {
+  const env = getEnvironment();
+
   // Create database connection with PostgreSQL
   const db = new Kysely<AttachmentDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env.PG_CONNECTION_STRING,
+        connectionString: env.pgConnectionString,
       }),
     }),
     plugins: [
@@ -64,10 +67,8 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
   const fileValidationService = new FileValidationService();
 
   // Create authorization service
-  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-
   let authorizationService: IAuthorizationService;
-  if (ignoreAuthorization) {
+  if (env.casbinIgnoreAuthorization) {
     console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
   } else {

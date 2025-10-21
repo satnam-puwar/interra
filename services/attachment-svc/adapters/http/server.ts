@@ -1,22 +1,19 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { ConfigurationError } from '@intterra/errors';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createAttachmentServiceContainer } from '../../di';
+import { getEnvironment } from '../../config/environment';
 import healthRoutes from './routes/health.route';
 import { attachmentRoutes } from './routes/attachment.route';
 import { attachmentLinkRoutes } from './routes/attachment-link.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
-  const jwtSecret = process.env.JWT_SECRET?.trim();
-  if (jwtSecret == null) {
-    throw new ConfigurationError('JWT_SECRET must be set');
-  }
+  const env = getEnvironment();
 
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
@@ -49,7 +46,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (env.nodeEnv !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -62,7 +59,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Register multipart for file uploads
   await fastify.register(import('@fastify/multipart'), {
     limits: {
-      fileSize: parseInt(process.env.MAX_FILE_SIZE || '104857600', 10), // Default 100MB
+      fileSize: env.maxFileSize,
       files: 1, // One file at a time
     },
   });
@@ -74,13 +71,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  const rawOrigins = process.env.ALLOWED_ORIGINS ?? '';
-  const corsOrigins = rawOrigins
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-  
-  if (corsOrigins.length === 0) {
+  if (env.allowedOrigins.length === 0) {
     console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
     // For development, allow all origins
     await fastify.register(import('@fastify/cors'), {
@@ -89,7 +80,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     });
   } else {
     await fastify.register(import('@fastify/cors'), {
-      origin: corsOrigins,
+      origin: env.allowedOrigins,
       credentials: true,
     });
   }
