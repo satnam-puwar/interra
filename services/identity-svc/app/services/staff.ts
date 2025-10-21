@@ -112,7 +112,7 @@ export class StaffService implements IStaffService {
     const user = User.create(
       {
         authId: new UUID(authId),
-        tenantId: new UUID('b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f'), //principal.tenantId,
+        tenantId: principal.tenantId,
         firstName: firstname,
         middleName: normalizedMiddleName,
         lastName: lastname,
@@ -223,7 +223,6 @@ export class StaffService implements IStaffService {
         throw new NotFoundError('Tenants not found');
       }
     }
-    console.log('Desired Tenant IDs:', desiredTenantIds);
 
     const tenantsDetails = await this.staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable(
       new UUID(userId),

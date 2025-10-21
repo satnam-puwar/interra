@@ -26,6 +26,7 @@ export interface SaveStaffTenantPayload {
   createdBy: UUID;
   updatedBy: UUID;
 }
+
 export interface IStaffTenantRepository {
   save(input: CreateStaffTenantData, userId: UUID): Promise<StaffTenantData>;
   getAllTenantsAndUpdateStaffTenantTable(
