@@ -8,6 +8,7 @@ import pino from 'pino';
 
 // Direct import of DI container creation function
 import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '../../../app/di.ts';
+import { ConfigurationError } from '@intterra/errors';
 
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
@@ -50,7 +51,15 @@ export async function processLocationEventsHandler(
       }
     }
 
-    const { locationProcessorService } = container;
+    // Guarded resolution to satisfy strictNullChecks
+    const resolvedContainer = container;
+    if (!resolvedContainer) {
+      throw new ConfigurationError(
+        'Proximity Alerts DI container was not initialized after attempted initialization in AF2 handler',
+      );
+    }
+
+    const { locationProcessorService } = resolvedContainer;
 
     // Use the LocationProcessorService to process events
     await locationProcessorService.processLocationEvents(
