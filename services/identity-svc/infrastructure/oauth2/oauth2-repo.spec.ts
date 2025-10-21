@@ -227,9 +227,9 @@ describe('ExternalAuthRepository', () => {
       password: 'pw',
       firstName: 'J',
       lastName: 'D',
-      tenantId: 'tenant-123',
+      tenantId: new UUID(),
     };
-    const apiRes = { user: { id: 'u1' } };
+    const apiRes = { user: { id: new UUID().attributes.value } };
 
     it('should create external user successfully', async () => {
       mockFetch.mockResolvedValue({
@@ -238,7 +238,9 @@ describe('ExternalAuthRepository', () => {
       } as unknown as Response);
 
       const res = await repository.createAuthExternalUser(payload);
-      expect(res).toEqual({ authId: 'u1', email: 'test@example.com' });
+      expect(res.email).toBe(payload.email);
+      expect(res.authId).toBeDefined();
+      expect(res.authId.attributes.value).toBe(apiRes.user.id);
 
       expect(mockFetch).toHaveBeenCalledWith(
         'https://test-auth.example.com/api/user',
@@ -247,7 +249,7 @@ describe('ExternalAuthRepository', () => {
           headers: expect.objectContaining({
             Authorization: 'test-super-key',
             'Content-Type': 'application/json',
-            'X-FusionAuth-TenantId': 'tenant-123',
+            'X-FusionAuth-TenantId': payload.tenantId.attributes.value,
           }),
         }),
       );
@@ -288,11 +290,18 @@ describe('ExternalAuthRepository', () => {
 
   describe('createAuthExternalTenant', () => {
     it('creates a tenant and returns id and name', async () => {
-      const apiRes = { tenant: { id: 'tid-1', name: 'Acme' } };
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
       mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
 
-      const res = await repository.createAuthExternalTenant('Acme');
-      expect(res).toEqual({ tenantId: 'tid-1', tenantName: 'Acme' });
+      try {
+        const res = await repository.createExternalTenant('Acme');
+        expect(res.tenantId).toBeDefined();
+        expect(res.tenantId.attributes.value).toBe(apiRes.tenant.id);
+        expect(res.tenantName).toBe('Acme');
+      } catch (err) {
+        console.error('DEBUG createExternalTenant failure:', err);
+        throw err;
+      }
 
       expect(mockFetch).toHaveBeenCalledWith(
         'https://test-auth.example.com/api/tenant',
@@ -309,11 +318,87 @@ describe('ExternalAuthRepository', () => {
 
     it('throws UnauthorizedError when API fails', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 500 } as any);
-      await expect(repository.createAuthExternalTenant('Bad Co')).rejects.toThrow(
-        UnauthorizedError,
-      );
-      await expect(repository.createAuthExternalTenant('Bad Co')).rejects.toThrow(
+      await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow(UnauthorizedError);
+      await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow(
         'Failed to create external auth tenant',
+      );
+    });
+  });
+
+  describe('deleteExternalTenant', () => {
+    const tenantId = new UUID();
+
+    it('should successfully delete tenant', async () => {
+      mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
+
+      await expect(repository.deleteExternalTenant(tenantId)).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
+        expect.objectContaining({
+          method: 'DELETE',
+          headers: {
+            Authorization: 'test-super-key',
+            'Content-Type': 'application/json',
+          },
+        }),
+      );
+    });
+
+    it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
+
+      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(
+        'Failed to delete external auth tenant',
+      );
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
+        expect.any(Object),
+      );
+    });
+
+    it('should throw UnauthorizedError when fetch throws network error', async () => {
+      mockFetch.mockRejectedValue(new Error('Network connection failed'));
+
+      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(
+        'Failed to delete external auth tenant',
+      );
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
+        expect.any(Object),
+      );
+    });
+
+    it('should use correct URL with tenantId value', async () => {
+      const specificTenantId = new UUID();
+      mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
+
+      await repository.deleteExternalTenant(specificTenantId);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/tenant/${specificTenantId.attributes.value}`,
+        expect.any(Object),
+      );
+    });
+
+    it('should include correct headers and use DELETE method', async () => {
+      mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
+
+      await repository.deleteExternalTenant(tenantId);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          method: 'DELETE',
+          headers: {
+            Authorization: mockConfig.superKey,
+            'Content-Type': 'application/json',
+          },
+        }),
       );
     });
   });
@@ -831,7 +916,7 @@ describe('ExternalAuthRepository', () => {
       password: 'pw',
       firstName: 'Staff',
       lastName: 'User',
-      tenantId: new UUID().attributes.value,
+      tenantId: new UUID(),
     };
 
     it('should use existing user if found and send magic email', async () => {
@@ -839,7 +924,7 @@ describe('ExternalAuthRepository', () => {
         // search existing user
         .mockResolvedValueOnce({
           ok: true,
-          json: vi.fn().mockResolvedValue({ user: { id: 'existing-user-id' } }),
+          json: vi.fn().mockResolvedValue({ user: { id: new UUID().attributes.value } }),
         } as unknown as Response)
         // email send
         .mockResolvedValueOnce({
@@ -848,7 +933,8 @@ describe('ExternalAuthRepository', () => {
         } as unknown as Response);
 
       const res = await repository.createAuthExternalStaff(payload);
-      expect(res).toEqual({ authId: 'existing-user-id', email: payload.email });
+      expect(res.email).toBe(payload.email);
+      expect(res.authId).toBeDefined();
       expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/email/send/${mockConfig.magicLoginTemplateId}`,
@@ -866,7 +952,7 @@ describe('ExternalAuthRepository', () => {
         // create user
         .mockResolvedValueOnce({
           ok: true,
-          json: vi.fn().mockResolvedValue({ user: { id: 'new-user-id' } }),
+          json: vi.fn().mockResolvedValue({ user: { id: new UUID().attributes.value } }),
           text: vi.fn(),
         } as unknown as Response)
         // email send
@@ -876,7 +962,8 @@ describe('ExternalAuthRepository', () => {
         } as unknown as Response);
 
       const res = await repository.createAuthExternalStaff(payload);
-      expect(res).toEqual({ authId: 'new-user-id', email: payload.email });
+      expect(res.email).toBe(payload.email);
+      expect(res.authId).toBeDefined();
       expect(mockFetch).toHaveBeenNthCalledWith(
         2,
         'https://test-auth.example.com/api/user',

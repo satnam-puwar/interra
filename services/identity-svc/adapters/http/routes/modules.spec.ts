@@ -101,7 +101,7 @@ function buildFastifyWithModuleService(
     externalAuthUserCreate: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
   };
-  const mockExternalAuthRepo: Partial<IOauth2Repository> = {
+  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
     getAuthUrl: vi.fn(),
     getLogoutUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
@@ -114,6 +114,8 @@ function buildFastifyWithModuleService(
     changeUserPassword: vi.fn(),
     verifyUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),

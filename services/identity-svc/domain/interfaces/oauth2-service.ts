@@ -1,3 +1,5 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export interface CodePayload {
   code: string;
   state: string;
@@ -32,11 +34,11 @@ export interface Oauth2CreatePayload {
   password: string;
   firstName: string;
   lastName: string;
-  tenantId: string;
+  tenantId: UUID;
 }
 
 export interface Oauth2CreateResponse {
-  authId: string;
+  authId: UUID;
   email: string;
 }
 

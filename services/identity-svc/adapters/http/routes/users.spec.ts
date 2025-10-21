@@ -156,8 +156,9 @@ function buildFastifyWithUserService(
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendForgotPasswordUrl: vi.fn(),
-    createAuthExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),

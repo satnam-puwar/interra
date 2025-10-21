@@ -1,5 +1,5 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach, vi } from 'vitest';
-import { Kysely, PostgresDialect, sql } from 'kysely';
+import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
+import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -11,7 +11,6 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgUserRepo } from './pg-user-repo';
 import { CamelCasePlugin } from 'kysely';
 import type { UserListQuery } from '@domain/interfaces/user-service';
-import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 
 const systemUserId = new UUID();
 const authId = new UUID();
@@ -72,7 +71,6 @@ function createMockGroup(overrides = {}): Group {
 describe('PgUserRepo', async () => {
   let db: Kysely<IdentityDatabase>;
   let userRepo: PgUserRepo;
-  let externalAuthMock: Partial<ExternalAuthRepository>;
   const snapshot = await setupDatabaseSnapshot();
   const { pgContainer } = snapshot;
 
@@ -92,10 +90,7 @@ describe('PgUserRepo', async () => {
       }),
       plugins: [new CamelCasePlugin()],
     });
-    externalAuthMock = {
-      createAuthExternalTenant: vi.fn(),
-    };
-    userRepo = new PgUserRepo(db, externalAuthMock as ExternalAuthRepository);
+    userRepo = new PgUserRepo(db);
 
     // Setup test data
     await setupTestData();
@@ -111,7 +106,7 @@ describe('PgUserRepo', async () => {
         contactEmail: 'tenant@example.com',
         contactNumber: null,
         address: null,
-        fusionAuthId: new UUID().attributes.value,
+        externalAuthId: new UUID().attributes.value,
         isActive: true,
         createdBy: systemUserId.attributes.value,
         updatedBy: systemUserId.attributes.value,
@@ -1178,103 +1173,5 @@ describe('PgUserRepo', async () => {
     });
   });
 
-  describe('getFusionAuthTenantId', () => {
-    it('should return existing fusionAuthId without calling external auth', async () => {
-      // Arrange existing fusionAuthId on tenant
-      const existingFusionAuthId = new UUID();
-      await db
-        .updateTable('identity.tenants')
-        .set({ fusionAuthId: existingFusionAuthId.attributes.value })
-        .where('id', '=', tenantId.attributes.value)
-        .execute();
-
-      const mockExternal: Partial<ExternalAuthRepository> = {
-        createAuthExternalTenant: vi.fn(),
-      };
-      const repoWithMock = new PgUserRepo(db, mockExternal as ExternalAuthRepository);
-
-      // Act
-      const result = await repoWithMock.getFusionAuthTenantId(tenantId);
-
-      // Assert
-      expect(result.tenantId).toBeInstanceOf(UUID);
-      expect(result.tenantId.attributes.value).toBe(existingFusionAuthId.attributes.value);
-      expect(mockExternal.createAuthExternalTenant).not.toHaveBeenCalled();
-    });
-
-    it('should create external tenant and update DB when fusionAuthId is null', async () => {
-      // Ensure fusionAuthId is null for the seeded tenant
-      await sql`update identity.tenants set fusion_auth_id = null where id = ${tenantId.attributes.value}`.execute(
-        db,
-      );
-      const generatedFusionAuthId = new UUID();
-      const mockExternal: Partial<ExternalAuthRepository> = {
-        createAuthExternalTenant: vi.fn().mockResolvedValue({
-          tenantId: generatedFusionAuthId.attributes.value,
-          tenantName: 'Test Tenant',
-        }),
-      };
-      const repoWithMock = new PgUserRepo(db, mockExternal as ExternalAuthRepository);
-
-      // Act
-      const result = await repoWithMock.getFusionAuthTenantId(tenantId);
-
-      // Assert result value
-      expect(result.tenantId).toBeInstanceOf(UUID);
-      expect(result.tenantId.attributes.value).toBe(generatedFusionAuthId.attributes.value);
-      expect(mockExternal.createAuthExternalTenant).toHaveBeenCalledWith('Test Tenant');
-
-      // Assert DB updated with new fusionAuthId
-      const updatedTenant = await db
-        .selectFrom('identity.tenants')
-        .select(['fusionAuthId'])
-        .where('id', '=', tenantId.attributes.value)
-        .executeTakeFirst();
-      expect(updatedTenant?.fusionAuthId).toBe(generatedFusionAuthId.attributes.value);
-    });
-
-    it('should handle race: return existing fusionAuthId if another writer set it first', async () => {
-      // Ensure fusionAuthId is null initially
-      await sql`update identity.tenants set fusion_auth_id = null where id = ${tenantId.attributes.value}`.execute(
-        db,
-      );
-
-      const otherWriterId = new UUID();
-      const mockExternal: Partial<ExternalAuthRepository> = {
-        createAuthExternalTenant: vi.fn().mockImplementation(async (tenantName: string) => {
-          // Simulate another writer winning the race
-          await sql`update identity.tenants set fusion_auth_id = ${otherWriterId.attributes.value} where id = ${tenantId.attributes.value}`.execute(
-            db,
-          );
-          // Return a different id than otherWriterId to ensure we don't blindly use our generated one
-          return { tenantId: new UUID().attributes.value, tenantName };
-        }),
-      };
-      const repoWithMock = new PgUserRepo(db, mockExternal as ExternalAuthRepository);
-
-      const result = await repoWithMock.getFusionAuthTenantId(tenantId);
-
-      expect(result.tenantId).toBeInstanceOf(UUID);
-      expect(result.tenantId.attributes.value).toBe(otherWriterId.attributes.value);
-
-      const updatedTenant = await db
-        .selectFrom('identity.tenants')
-        .select(['fusionAuthId'])
-        .where('id', '=', tenantId.attributes.value)
-        .executeTakeFirst();
-      expect(updatedTenant?.fusionAuthId).toBe(otherWriterId.attributes.value);
-    });
-
-    it('should throw when tenant is not found', async () => {
-      const nonExistentTenantId = new UUID();
-      const mockExternal: Partial<ExternalAuthRepository> = {
-        createAuthExternalTenant: vi.fn(),
-      };
-      const repoWithMock = new PgUserRepo(db, mockExternal as ExternalAuthRepository);
-
-      await expect(repoWithMock.getFusionAuthTenantId(nonExistentTenantId)).rejects.toThrow(
-        new RegExp(`Tenant with ID ${nonExistentTenantId.attributes.value} not found\.`),
-      );
-    });
-  });
+  // getFusionAuthTenantId removed from repository; tests moved to service layer
 });

@@ -83,5 +83,4 @@ export interface IUserRepository {
   getByUsername(username: string): Promise<User | null>;
   delete(id: UUID): Promise<void>;
   getUsers(query: UserListQueryData): Promise<UserListData>;
-  getFusionAuthTenantId(tenantId: UUID): Promise<{ tenantId: UUID }>;
 }

@@ -33,7 +33,7 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       address: '123 Test Street',
       isActive: true,
       isPublic: false,
-      fusionAuthId: null,
+      externalAuthId: null,
       ...overrides,
     },
     {
@@ -103,8 +103,9 @@ function buildFastifyWithTenantService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
-    createAuthExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -282,11 +283,11 @@ describe('tenant routes', () => {
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
-
+      const moduleId = new UUID().attributes.value;
       const payload = {
         name: 'Minimal Tenant',
         contactEmail: 'contact@minimal.com',
-        modules: [],
+        modules: [moduleId],
         initialAdmin: {
           email: 'admin@minimal.com',
           temporaryPassword: 'tempPass123',
@@ -311,7 +312,7 @@ describe('tenant routes', () => {
         expect.objectContaining({
           name: 'Minimal Tenant',
           contactEmail: 'contact@minimal.com',
-          modules: [],
+          modules: [moduleId],
           createdBy: userId.attributes.value,
           initialAdmin: expect.objectContaining({
             email: 'admin@minimal.com',

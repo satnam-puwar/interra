@@ -31,7 +31,7 @@ import type { InvitationNotifier } from '../notifications/invitation-notifier';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateGuestUserDTO } from '@app/dtos';
-import type { IOauth2Repository, IUserRepository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
 import type { Group, Role } from '@domain/entities';
 import { User } from '@domain/entities';
 
@@ -46,6 +46,7 @@ export class InvitationService implements IInvitationService {
     private readonly authz: IAuthorizationService,
     private readonly externalAuthRepository: IOauth2Repository,
     private readonly userRepo: IUserRepository,
+    private readonly tenantRepo: ITenantRepository,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
     if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
@@ -450,17 +451,23 @@ export class InvitationService implements IInvitationService {
     let createdUser: User | undefined;
     const emailVerificationToken = randomBytes(32).toString('hex');
     try {
-      const tenantDetails = await this.userRepo.getFusionAuthTenantId(enrichedInvitation.tenantId);
+      const tenantDetails = await this.tenantRepo.getById(enrichedInvitation.tenantId);
+      if (tenantDetails === null) {
+        throw new NotFoundError(`Tenant not found in the system`);
+      }
+      if (tenantDetails.attributes.externalAuthId === null) {
+        throw new NotFoundError(`External Auth Tenant ID not found`);
+      }
       // Create external auth user
       const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
         email: payload.email,
         password: payload.password,
         firstName: payload.firstName,
         lastName: payload.lastName,
-        tenantId: tenantDetails.tenantId.attributes.value,
+        tenantId: new UUID(tenantDetails.attributes.externalAuthId),
       });
       isExternalUserCreated = true;
-      externalAuthUserId = externalauthUser.authId;
+      externalAuthUserId = externalauthUser.authId.attributes.value;
 
       createdUser = User.create(
         {

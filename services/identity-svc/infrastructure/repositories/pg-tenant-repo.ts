@@ -27,7 +27,7 @@ function reconstructTenant(tenantData: {
   updatedAt: Date;
   createdBy: string;
   updatedBy: string;
-  fusionAuthId: string | null;
+  externalAuthId: string | null;
 }): Tenant {
   return new Tenant(
     {
@@ -37,7 +37,7 @@ function reconstructTenant(tenantData: {
       contactNumber: tenantData.contactNumber,
       isActive: tenantData.isActive,
       isPublic: tenantData.isPublic,
-      fusionAuthId: tenantData.fusionAuthId ?? null,
+      externalAuthId: tenantData.externalAuthId ?? null,
     },
     {
       id: new UUID(tenantData.id),
@@ -98,7 +98,7 @@ export class PgTenantRepo implements ITenantRepository {
           isPublic: tenant.attributes.isPublic,
           createdBy: tenant.createdBy.attributes.value,
           updatedBy: tenant.updatedBy.attributes.value,
-          fusionAuthId: tenant.attributes.fusionAuthId,
+          externalAuthId: tenant.attributes.externalAuthId,
         })
         .returningAll()
         .executeTakeFirstOrThrow();

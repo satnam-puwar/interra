@@ -5,7 +5,7 @@ import type { IStaffService } from '@domain/interfaces/staff-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IOauth2Repository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import type { CreateStaffPayload } from '@domain/interfaces/staff-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
@@ -17,6 +17,7 @@ export class StaffService implements IStaffService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+    private readonly tenantRepo: ITenantRepository,
   ) {}
 
   async createStaff(payload: CreateStaffPayload): Promise<User> {
@@ -72,42 +73,61 @@ export class StaffService implements IStaffService {
       }
     }
 
-    const fusionAuthTenantId = await this.userRepo.getFusionAuthTenantId(
-      new UUID(payload.tenantId),
-    );
+    const fusionAuthTenantId = await this.tenantRepo.getById(new UUID(payload.tenantId));
 
-    const externalAuthUser = await this.externalAuthRepository.createAuthExternalStaff({
-      email: payload.email,
-      password: payload.password,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-      tenantId: fusionAuthTenantId.tenantId.attributes.value,
-    });
-
-    // CREATE entity in domain layer using the authId from external auth
-    const user = User.create(
-      {
-        authId: new UUID(externalAuthUser.authId),
-        tenantId: new UUID(payload.tenantId),
-        firstName: payload.firstName,
-        middleName: payload.middleName ?? null,
-        lastName: payload.lastName,
-        email: payload.email,
-        username: payload.username,
-        ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
-        isActive: payload.isActive,
-      },
-      roles,
-      new UUID(payload.createdBy),
-      new UUID(payload.updatedBy),
-    );
-
-    // Assign groups if any
-    if (groups.length > 0) {
-      user.setGroups(groups);
+    if (fusionAuthTenantId === null) {
+      throw new NotFoundError(`Tenant not found in the system`);
     }
-    const savedUser = await this.userRepo.save(user);
 
-    return savedUser;
+    if (fusionAuthTenantId.attributes.externalAuthId === null) {
+      throw new NotFoundError(`External Auth Tenant ID not found`);
+    }
+
+    let externalAuthUserId = null;
+    let internalUserId = null;
+    try {
+      const externalAuthUser = await this.externalAuthRepository.createAuthExternalStaff({
+        email: payload.email,
+        password: payload.password,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        tenantId: new UUID(fusionAuthTenantId.attributes.externalAuthId),
+      });
+      externalAuthUserId = externalAuthUser.authId;
+
+      // CREATE entity in domain layer using the authId from external auth
+      const user = User.create(
+        {
+          authId: externalAuthUser.authId,
+          tenantId: new UUID(payload.tenantId),
+          firstName: payload.firstName,
+          middleName: payload.middleName ?? null,
+          lastName: payload.lastName,
+          email: payload.email,
+          username: payload.username,
+          ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
+          isActive: payload.isActive,
+        },
+        roles,
+        new UUID(payload.createdBy),
+        new UUID(payload.updatedBy),
+      );
+
+      // Assign groups if any
+      if (groups.length > 0) {
+        user.setGroups(groups);
+      }
+      const savedUser = await this.userRepo.save(user);
+      internalUserId = savedUser.id;
+
+      return savedUser;
+    } catch (error) {
+      if (internalUserId === null) {
+        if (externalAuthUserId !== null) {
+          await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
+        }
+      }
+      throw error;
+    }
   }
 }

@@ -5,7 +5,7 @@ import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IOauth2Repository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import type {
   CreateUserPayload,
   UpdateUserPayload,
@@ -24,6 +24,7 @@ export class UserService implements IUserService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+    private readonly tenantRepo: ITenantRepository,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
@@ -87,44 +88,64 @@ export class UserService implements IUserService {
       }
     }
 
-    // Get from DB or from fusion auth after setting up tenant
-    const fusionAuthTenantId = await this.userRepo.getFusionAuthTenantId(
-      new UUID(payload.tenantId),
-    );
+    // Get from DB or from external auth after setting up tenant
+    const externalAuthTenantId = await this.tenantRepo.getById(new UUID(payload.tenantId));
 
-    const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
-      email: payload.email,
-      password: payload.password,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-      tenantId: fusionAuthTenantId.tenantId.attributes.value,
-    });
-
-    // CREATE entity in domain layer using the authId from external auth
-    const user = User.create(
-      {
-        authId: new UUID(externalAuthUser.authId),
-        tenantId: new UUID(payload.tenantId),
-        firstName: payload.firstName,
-        middleName: payload.middleName ?? null,
-        lastName: payload.lastName,
-        email: payload.email,
-        username: payload.username,
-        ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
-        isActive: payload.isActive,
-      },
-      roles,
-      new UUID(payload.createdBy),
-      new UUID(payload.createdBy),
-    );
-
-    // Assign groups if any
-    if (groups.length > 0) {
-      user.setGroups(groups);
+    if (externalAuthTenantId === null) {
+      throw new NotFoundError(`Tenant not found in the system`);
     }
-    const savedUser = await this.userRepo.save(user);
 
-    return savedUser;
+    if (externalAuthTenantId.attributes.externalAuthId === null) {
+      throw new NotFoundError(`External Auth Tenant ID not found`);
+    }
+
+    let externalAuthUserId = null;
+    let internalUserId = null;
+    try {
+      // Create user in external auth system
+      const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
+        email: payload.email,
+        password: payload.password,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        tenantId: new UUID(externalAuthTenantId.attributes.externalAuthId),
+      });
+      externalAuthUserId = externalAuthUser.authId;
+
+      // CREATE entity in domain layer using the authId from external auth
+      const user = User.create(
+        {
+          authId: externalAuthUser.authId,
+          tenantId: new UUID(payload.tenantId),
+          firstName: payload.firstName,
+          middleName: payload.middleName ?? null,
+          lastName: payload.lastName,
+          email: payload.email,
+          username: payload.username,
+          ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
+          isActive: payload.isActive,
+        },
+        roles,
+        new UUID(payload.createdBy),
+        new UUID(payload.createdBy),
+      );
+
+      // Assign groups if any
+      if (groups.length > 0) {
+        user.setGroups(groups);
+      }
+      const savedUser = await this.userRepo.save(user);
+      internalUserId = savedUser.id;
+
+      return savedUser;
+    } catch (error) {
+      if (internalUserId === null) {
+        if (externalAuthUserId !== null) {
+          await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
+        }
+      }
+      throw error;
+    }
   }
 
   async getUserById(id: string): Promise<User | null> {

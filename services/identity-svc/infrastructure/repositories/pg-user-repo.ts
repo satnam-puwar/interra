@@ -11,8 +11,6 @@ import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
 import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
-import type { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
-import { NotFoundError } from '@intterra/errors';
 
 type PrefixedUserColumn = `identity.users.${Extract<
   keyof IdentityDatabase['identity.users'],
@@ -48,11 +46,9 @@ function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']
 
 export class PgUserRepo implements IUserRepository {
   private readonly _client: Kysely<IdentityDatabase>;
-  private readonly externalAuthRepository: ExternalAuthRepository;
 
-  constructor(client: Kysely<IdentityDatabase>, externalAuthRepository: ExternalAuthRepository) {
+  constructor(client: Kysely<IdentityDatabase>) {
     this._client = client;
-    this.externalAuthRepository = externalAuthRepository;
   }
 
   // Unified save method (handles both insert and update)
@@ -635,49 +631,5 @@ export class PgUserRepo implements IUserRepository {
       )
       .onConflict(oc => oc.columns(['userId', 'categoryId']).doNothing())
       .execute();
-  }
-
-  async getFusionAuthTenantId(tenantId: UUID): Promise<{ tenantId: UUID }> {
-    const record = await this._client
-      .selectFrom('identity.tenants')
-      .select(['fusionAuthId', 'name'])
-      .where('id', '=', tenantId.attributes.value)
-      .executeTakeFirst();
-
-    if (record === undefined) {
-      throw new NotFoundError(`Tenant with ID ${tenantId.attributes.value} not found.`);
-    }
-
-    // If already exists, return it
-    if (record.fusionAuthId !== null) {
-      return { tenantId: new UUID(record.fusionAuthId) };
-    }
-
-    // Create the external tenant WITHOUT holding a DB lock
-    const generatedFusionAuthId = await this.externalAuthRepository.createAuthExternalTenant(
-      record.name,
-    );
-
-    // Now do a conditional update - only succeeds if still null
-    const updateResult = await this._client
-      .updateTable('identity.tenants')
-      .set({ fusionAuthId: generatedFusionAuthId.tenantId })
-      .where('id', '=', tenantId.attributes.value)
-      .where('fusionAuthId', 'is', null)
-      .executeTakeFirst();
-
-    // If update succeeded (we won the race), return our ID
-    if (updateResult.numUpdatedRows > 0n) {
-      return { tenantId: new UUID(generatedFusionAuthId.tenantId) };
-    }
-
-    // If update failed (someone else won), re-query to get their ID
-    const updatedRecord = await this._client
-      .selectFrom('identity.tenants')
-      .select('fusionAuthId')
-      .where('id', '=', tenantId.attributes.value)
-      .executeTakeFirstOrThrow();
-
-    return { tenantId: new UUID(updatedRecord.fusionAuthId!) };
   }
 }

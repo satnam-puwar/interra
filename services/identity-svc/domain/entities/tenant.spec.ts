@@ -12,7 +12,7 @@ describe('Tenant Entity', () => {
         contactEmail: 'ADMIN@ACME.COM',
         contactNumber: '  +1-555-1234  ',
         address: '  123 Main St  ',
-        fusionAuthId: new UUID().attributes.value,
+        externalAuthId: new UUID().attributes.value,
       },
       creator,
       creator,
@@ -28,7 +28,7 @@ describe('Tenant Entity', () => {
     // defaults
     expect(tenant.attributes.isActive).toBe(true);
     expect(tenant.attributes.isPublic).toBe(false);
-    expect(typeof tenant.attributes.fusionAuthId).toBe('string');
+    expect(typeof tenant.attributes.externalAuthId).toBe('string');
 
     // metadata
     expect(tenant.createdBy.attributes.value).toBe(creator.attributes.value);
@@ -44,7 +44,7 @@ describe('Tenant Entity', () => {
         contactEmail: 'a@b.com',
         contactNumber: null,
         address: null,
-        fusionAuthId: new UUID().attributes.value,
+        externalAuthId: new UUID().attributes.value,
       },
       creator,
       creator,
@@ -60,7 +60,7 @@ describe('Tenant Entity', () => {
         {
           name: 'Acme',
           contactEmail: 'invalid-email',
-          fusionAuthId: new UUID().attributes.value,
+          externalAuthId: new UUID().attributes.value,
         },
         creator,
         creator,
@@ -74,7 +74,7 @@ describe('Tenant Entity', () => {
         {
           name: '   ',
           contactEmail: 'a@b.com',
-          fusionAuthId: new UUID().attributes.value,
+          externalAuthId: new UUID().attributes.value,
         },
         creator,
         creator,
@@ -85,7 +85,7 @@ describe('Tenant Entity', () => {
   it('deactivate and activate update status and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Acme', contactEmail: 'a@b.com', fusionAuthId: new UUID().attributes.value },
+      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
       creator,
       creator,
     );
@@ -106,7 +106,7 @@ describe('Tenant Entity', () => {
   it('renameTenant updates name and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Old', contactEmail: 'a@b.com', fusionAuthId: new UUID().attributes.value },
+      { name: 'Old', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
       creator,
       creator,
     );
@@ -120,7 +120,7 @@ describe('Tenant Entity', () => {
   it('updateContactDetails updates values and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Acme', contactEmail: 'a@b.com', fusionAuthId: new UUID().attributes.value },
+      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
       creator,
       creator,
     );
@@ -137,7 +137,7 @@ describe('Tenant Entity', () => {
   it('setPublicStatus updates isPublic and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Acme', contactEmail: 'a@b.com', fusionAuthId: new UUID().attributes.value },
+      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
       creator,
       creator,
     );

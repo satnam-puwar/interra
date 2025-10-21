@@ -130,7 +130,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   // Create repositories
   // Initialize the user repository using the database connection.
   const externalAuthRepository = new ExternalAuthRepository();
-  const userRepo = new PgUserRepo(db, externalAuthRepository);
+  const userRepo = new PgUserRepo(db);
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
   const roleRepo = new PgRoleRepo(db);
@@ -177,7 +177,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const userService = new UserService(
+    userRepo,
+    roleRepo,
+    groupRepo,
+    externalAuthRepository,
+    tenantRepo,
+  );
   const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const permissionRepo = new PermissionRepository(db);
@@ -185,7 +191,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleService = new RoleService(roleRepo, permissionService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
-  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const staffService = new StaffService(
+    userRepo,
+    roleRepo,
+    groupRepo,
+    externalAuthRepository,
+    tenantRepo,
+  );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
@@ -224,6 +236,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationService,
     externalAuthRepository,
     userRepo,
+    tenantRepo,
   );
   // Return configured container
   // Provide the initialized services in the DI container.
