@@ -124,7 +124,11 @@ export class StaffService implements IStaffService {
     } catch (error) {
       if (internalUserId === null) {
         if (externalAuthUserId !== null) {
-          await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
+          try {
+            await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
+          } catch (rollbackError) {
+            console.error('Failed to rollback external auth user:', rollbackError);
+          }
         }
       }
       throw error;
