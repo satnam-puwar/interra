@@ -59,10 +59,11 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
-        summary: 'List roles',
-        description: 'List all roles for the current tenant.',
-        tags: ['roles'],
+        tags: ['Roles'],
         security: [{ bearerAuth: [] }],
+        summary: 'List roles for the tenant',
+        description:
+          "Retrieves a list of all roles associated with the authenticated user's tenant.",
         response: {
           200: Type.Array(roleSchema),
           400: errorResponseSchemas[400],
@@ -83,11 +84,10 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
-        summary: 'Get role by ID',
-        description:
-          "Retrieve role details by ID. Include 'permissions' via ?include=permissions to fetch permissions.",
-        tags: ['roles'],
+        tags: ['Roles'],
         security: [{ bearerAuth: [] }],
+        summary: 'Get role by ID',
+        description: 'Retrieves a specific role by its ID.',
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),

@@ -28,6 +28,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     phoneNumber: '+1234567890',
     isActive: true,
     isDeleted: false,
+    emailVerificationToken: null,
+    emailVerified: true,
     ...overrides,
   };
 
@@ -164,12 +166,14 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
+    getLogoutUrl: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
 }
 
@@ -221,34 +225,82 @@ describe('UserService', () => {
   });
 
   describe('activateUser', () => {
-    it('activates an inactive user', async () => {
+    it('activates an inactive user and sends re-enabled email', async () => {
       const inactiveUser = createMockUser({ isActive: false });
       const activatedUser = createMockUser({ isActive: true });
       const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(inactiveUser);
       userRepo.save.mockResolvedValue(activatedUser);
+      externalAuthRepo.sendAccountStatusEmail.mockResolvedValue();
 
       const result = await service.setUserStatus(inactiveUser.id.attributes.value, true, actorId);
 
       expect(result.attributes.isActive).toBe(true);
       expect(userRepo.save).toHaveBeenCalledOnce();
+      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(
+        inactiveUser.attributes.authId,
+        true, // status flag added
+      );
+    });
+
+    it('continues activation even if re-enabled email fails', async () => {
+      const inactiveUser = createMockUser({ isActive: false });
+      const activatedUser = createMockUser({ isActive: true });
+      const actorId = new UUID().attributes.value;
+
+      userRepo.getById.mockResolvedValue(inactiveUser);
+      userRepo.save.mockResolvedValue(activatedUser);
+      externalAuthRepo.sendAccountStatusEmail.mockRejectedValue(new Error('Email failure'));
+
+      const result = await service.setUserStatus(inactiveUser.id.attributes.value, true, actorId);
+
+      expect(result.attributes.isActive).toBe(true);
+      expect(userRepo.save).toHaveBeenCalled();
+      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(
+        inactiveUser.attributes.authId,
+        true,
+      );
     });
   });
 
   describe('deactivateUser', () => {
-    it('deactivates an active user', async () => {
+    it('deactivates an active user and sends disabled email', async () => {
       const activeUser = createMockUser({ isActive: true });
       const deactivatedUser = createMockUser({ isActive: false });
       const actorId = new UUID().attributes.value;
 
       userRepo.getById.mockResolvedValue(activeUser);
       userRepo.save.mockResolvedValue(deactivatedUser);
+      externalAuthRepo.sendAccountStatusEmail.mockResolvedValue();
 
       const result = await service.setUserStatus(activeUser.id.attributes.value, false, actorId);
 
       expect(result.attributes.isActive).toBe(false);
       expect(userRepo.save).toHaveBeenCalledOnce();
+      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(
+        activeUser.attributes.authId,
+        false, // status flag added
+      );
+    });
+
+    it('continues deactivation even if disabled email fails', async () => {
+      const activeUser = createMockUser({ isActive: true });
+      const deactivatedUser = createMockUser({ isActive: false });
+      const actorId = new UUID().attributes.value;
+
+      userRepo.getById.mockResolvedValue(activeUser);
+      userRepo.save.mockResolvedValue(deactivatedUser);
+      externalAuthRepo.sendAccountStatusEmail.mockRejectedValue(new Error('Email failure'));
+
+      const result = await service.setUserStatus(activeUser.id.attributes.value, false, actorId);
+
+      expect(result.attributes.isActive).toBe(false);
+      expect(userRepo.save).toHaveBeenCalled();
+      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(
+        activeUser.attributes.authId,
+        false,
+      );
     });
   });
 

@@ -45,7 +45,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       username: 'johndoe',
       phoneNumber: '+1234567890',
       isActive: true,
-
+      emailVerified: true,
       ...overrides,
     },
     {
@@ -141,6 +141,7 @@ function buildFastifyWithUserService(
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
+    getLogoutUrl: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
   };
   const mockExternalAuthRepo: IOauth2Repository = {
@@ -149,11 +150,13 @@ function buildFastifyWithUserService(
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
+    getLogoutUrl: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendForgotPasswordUrl: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -206,6 +209,7 @@ function buildFastifyWithUserService(
   };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
   // Add a mock notificationService to satisfy the DI container type
   const mockNotificationService = {
@@ -233,6 +237,7 @@ function buildFastifyWithUserService(
     termsAndConditionsService: {} as any,
     userMfaService: mockUserMfa,
     notificationService: mockNotificationService,
+    staffTenantRepo: {} as any,
     user2FaService: {} as any,
   } as IdentityServiceDIContainer;
 
@@ -278,6 +283,11 @@ describe('user routes', () => {
       extendInvitationExpiration: vi.fn(),
       revokeInvitations: vi.fn(),
       deleteInvitations: vi.fn(),
+      getInvitationById: vi.fn(),
+      getGuestInvitationById: vi.fn(),
+      revokeGuestInvitation: vi.fn(),
+      getGuestInvitationByToken: vi.fn(),
+      acceptGuestInvitation: vi.fn(),
     };
 
     // TODO: create a method to create an AppTokenPayload
@@ -487,7 +497,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -526,7 +536,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 2, limit: 10 },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -555,7 +565,7 @@ describe('user routes', () => {
         tenantId,
         pagination: { page: 1, limit: 20 },
         sort: { field: 'lastName', direction: 'desc' },
-        filters: { tenantId },
+        filters: { tenantId: tenantId.attributes.value },
       });
     });
 
@@ -579,7 +589,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, status: ['active', 'disabled'] },
+        filters: { tenantId: tenantId.attributes.value, status: ['active', 'disabled'] },
       });
     });
 
@@ -605,7 +615,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, roleIds: [roleId1, roleId2] },
+        filters: { tenantId: tenantId.attributes.value, roleIds: [roleId1, roleId2] },
       });
     });
 
@@ -631,7 +641,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, groupIds: [groupId1, groupId2] },
+        filters: { tenantId: tenantId.attributes.value, groupIds: [groupId1, groupId2] },
       });
     });
 
@@ -659,7 +669,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, search: 'john' },
+        filters: { tenantId: tenantId.attributes.value, search: 'john' },
       });
     });
 
@@ -691,7 +701,7 @@ describe('user routes', () => {
         pagination: { page: 2, limit: 5 },
         sort: { field: 'username', direction: 'asc' },
         filters: {
-          tenantId,
+          tenantId: tenantId.attributes.value,
           status: ['active'],
           roleIds: [roleId],
           groupIds: [groupId],
@@ -1048,7 +1058,7 @@ describe('user routes', () => {
       expect(userService.getUsers).toHaveBeenCalledWith({
         tenantId,
         pagination: { page: 1, limit: 20 },
-        filters: { tenantId, notInGroup },
+        filters: { tenantId: tenantId.attributes.value, notInGroup },
       });
     });
   });
@@ -1105,7 +1115,7 @@ describe('user routes', () => {
     });
   });
 
-  describe('PUT /:id/profile', () => {
+  describe('PUT /:id', () => {
     it('updates user profile successfully', async ({
       userPayload,
     }: {
@@ -1643,1659 +1653,6 @@ describe('user routes', () => {
     });
   });
 
-  describe('POST /invitations', () => {
-    it('should create an invitation link successfully', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockInvitationResponse = {
-        invitationData: {
-          id: new UUID().attributes.value,
-          tenantId: userPayload.tenantId.attributes.value,
-          purpose: 'Test invitation',
-          token: 'test-token-12345',
-          targetAudience: 'MY_AGENCY_USERS' as const,
-          expiresAt: new Date('2025-12-31T23:59:59.999Z'),
-          revokedAt: null,
-          revokedBy: null,
-          lastUsedAt: null,
-          createdAt: new Date('2025-09-04T10:00:00.000Z'),
-          updatedAt: new Date('2025-09-04T10:00:00.000Z'),
-          createdBy: userPayload.userId.attributes.value,
-          updatedBy: userPayload.userId.attributes.value,
-          isDeleted: false,
-          roleIds: [],
-          groupIds: [],
-        },
-        invitationUrl: 'http://localhost:3000/invite/test-token-12345',
-      };
-
-      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Test invitation',
-        targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-        roleIds: [],
-        groupIds: [],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-      expect(invitationService.createInvitationLink).toHaveBeenCalledTimes(1);
-
-      const [[callArgs]] = invitationService.createInvitationLink.mock.calls;
-      expect(callArgs).toEqual(
-        expect.objectContaining({
-          purpose: 'Test invitation',
-          targetAudience: 'MY_AGENCY_USERS',
-          expiresAt: '2025-12-31T23:59:59.999Z',
-          roleIds: [],
-          groupIds: [],
-          tenantId: userPayload.tenantId.attributes.value,
-          createdBy: userId.attributes.value,
-          updatedBy: userId.attributes.value,
-        }),
-      );
-
-      const response = JSON.parse(res.body);
-      expect(response).toEqual({
-        id: mockInvitationResponse.invitationData.id,
-        createdAt: '2025-09-04T10:00:00.000Z',
-        updatedAt: '2025-09-04T10:00:00.000Z',
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
-        attributes: {
-          tenantId: userPayload.tenantId.attributes.value,
-          purpose: 'Test invitation',
-          token: 'test-token-12345',
-          invitationUrl: 'http://localhost:3000/invite/test-token-12345',
-          targetAudience: 'MY_AGENCY_USERS',
-          expiresAt: '2025-12-31T23:59:59.999Z',
-          revokedAt: null,
-          revokedBy: null,
-          lastUsedAt: null,
-          roleIds: [],
-          groupIds: [],
-        },
-      });
-    });
-
-    it('should create invitation with roles and groups', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const roleId1 = new UUID().attributes.value;
-      const roleId2 = new UUID().attributes.value;
-      const groupId1 = new UUID().attributes.value;
-      const groupId2 = new UUID().attributes.value;
-
-      const mockInvitationResponse = {
-        invitationData: {
-          id: new UUID().attributes.value,
-          tenantId: userPayload.tenantId.attributes.value,
-          purpose: 'Team invitation',
-          token: 'team-token-67890',
-          targetAudience: 'EXTERNAL_INTERRA_USERS' as const,
-          expiresAt: new Date('2025-12-31T23:59:59.999Z'),
-          revokedAt: null,
-          revokedBy: null,
-          lastUsedAt: null,
-          createdAt: new Date('2025-09-04T10:00:00.000Z'),
-          updatedAt: new Date('2025-09-04T10:00:00.000Z'),
-          createdBy: userPayload.userId.attributes.value,
-          updatedBy: userPayload.userId.attributes.value,
-          isDeleted: false,
-          roleIds: [new UUID(roleId1), new UUID(roleId2)],
-          groupIds: [new UUID(groupId1), new UUID(groupId2)],
-        },
-        invitationUrl: 'http://localhost:3000/invite/team-token-67890',
-      };
-
-      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Team invitation',
-        targetAudience: 'EXTERNAL_INTERRA_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-        roleIds: [roleId1, roleId2],
-        groupIds: [groupId1, groupId2],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-      expect(invitationService.createInvitationLink).toHaveBeenCalledWith(
-        expect.objectContaining({
-          purpose: 'Team invitation',
-          targetAudience: 'EXTERNAL_INTERRA_USERS',
-          roleIds: [
-            expect.objectContaining({ attributes: { value: roleId1 } }),
-            expect.objectContaining({ attributes: { value: roleId2 } }),
-          ],
-          groupIds: [
-            expect.objectContaining({ attributes: { value: groupId1 } }),
-            expect.objectContaining({ attributes: { value: groupId2 } }),
-          ],
-        }),
-      );
-
-      const response = JSON.parse(res.body);
-      expect(response.attributes.roleIds).toEqual([roleId1, roleId2]);
-      expect(response.attributes.groupIds).toEqual([groupId1, groupId2]);
-    });
-
-    it('should validate required fields', async () => {
-      const mockPayload = createMockUserPayload();
-      const testFastify = buildFastifyWithUserService(userService, invitationService, mockPayload);
-      await testFastify.ready();
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const invalidPayload = {
-        purpose: 'Test invitation',
-        // Missing required targetAudience and expiresAt
-      };
-
-      const res = await testFastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload: invalidPayload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate targetAudience enum values', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Test invitation',
-        targetAudience: 'INVALID_AUDIENCE',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate date-time format for expiresAt', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Test invitation',
-        targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: 'invalid-date',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate UUID format for roleIds', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Test invitation',
-        targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-        roleIds: ['invalid-uuid'],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate UUID format for groupIds', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Test invitation',
-        targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-        groupIds: ['invalid-uuid'],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should handle optional purpose field', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockInvitationResponse = {
-        invitationData: {
-          id: new UUID().attributes.value,
-          tenantId: userPayload.tenantId.attributes.value,
-          purpose: null,
-          token: 'no-purpose-token',
-          targetAudience: 'ANY_AUTHENTICATED_USER' as const,
-          expiresAt: new Date('2025-12-31T23:59:59.999Z'),
-          revokedAt: null,
-          revokedBy: null,
-          lastUsedAt: null,
-          createdAt: new Date('2025-09-04T10:00:00.000Z'),
-          updatedAt: new Date('2025-09-04T10:00:00.000Z'),
-          createdBy: userPayload.userId.attributes.value,
-          updatedBy: userPayload.userId.attributes.value,
-          isDeleted: false,
-          roleIds: [],
-          groupIds: [],
-        },
-        invitationUrl: 'http://localhost:3000/invite/no-purpose-token',
-      };
-
-      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        targetAudience: 'ANY_AUTHENTICATED_USER',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-      const response = JSON.parse(res.body);
-      expect(response.attributes.purpose).toBeNull();
-    });
-
-    it('should handle service errors', async () => {
-      invitationService.createInvitationLink.mockRejectedValue(new Error('Service error'));
-
-      const { userId } = createMockUserPayload();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Test invitation',
-        targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(500);
-      expect(invitationService.createInvitationLink).toHaveBeenCalledTimes(1);
-    });
-
-    it('should return proper DTO format matching other APIs', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const invitationId = new UUID().attributes.value;
-      const mockInvitationResponse = {
-        invitationData: {
-          id: invitationId,
-          tenantId: userPayload.tenantId.attributes.value,
-          purpose: 'Format test',
-          token: 'format-test-token',
-          targetAudience: 'MY_AGENCY_USERS' as const,
-          expiresAt: new Date('2025-12-31T23:59:59.999Z'),
-          revokedAt: null,
-          revokedBy: null,
-          lastUsedAt: null,
-          createdAt: new Date('2025-09-04T10:00:00.000Z'),
-          updatedAt: new Date('2025-09-04T11:00:00.000Z'),
-          createdBy: userPayload.userId.attributes.value,
-          updatedBy: userPayload.userId.attributes.value,
-          isDeleted: false,
-          roleIds: [],
-          groupIds: [],
-        },
-        invitationUrl: 'http://localhost:3000/invite/format-test-token',
-      };
-
-      invitationService.createInvitationLink.mockResolvedValue(mockInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        purpose: 'Format test',
-        targetAudience: 'MY_AGENCY_USERS',
-        expiresAt: '2025-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-      const response = JSON.parse(res.body);
-
-      // Verify top-level structure matches other APIs
-      expect(response).toHaveProperty('id');
-      expect(response).toHaveProperty('createdAt');
-      expect(response).toHaveProperty('updatedAt');
-      expect(response).toHaveProperty('createdBy');
-      expect(response).toHaveProperty('updatedBy');
-      expect(response).toHaveProperty('attributes');
-
-      // Verify attributes structure
-      expect(response.attributes).toHaveProperty('tenantId');
-      expect(response.attributes).toHaveProperty('purpose');
-      expect(response.attributes).toHaveProperty('token');
-      expect(response.attributes).toHaveProperty('invitationUrl');
-      expect(response.attributes).toHaveProperty('targetAudience');
-      expect(response.attributes).toHaveProperty('expiresAt');
-      expect(response.attributes).toHaveProperty('roleIds');
-      expect(response.attributes).toHaveProperty('groupIds');
-
-      // Verify proper ISO date format
-      expect(response.createdAt).toBe('2025-09-04T10:00:00.000Z');
-      expect(response.updatedAt).toBe('2025-09-04T11:00:00.000Z');
-      expect(response.attributes.expiresAt).toBe('2025-12-31T23:59:59.999Z');
-    });
-  });
-
-  describe('POST /invitations/guests', () => {
-    it('should create guest invitations successfully', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockGuestInvitationResponse = {
-        guestInvitations: [
-          {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
-            email: 'guest1@example.com',
-            token: 'guest-token-123',
-            linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
-            accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
-            purpose: 'Guest access',
-            acceptedAt: null,
-            acceptedUserId: null,
-            revokedAt: null,
-            revokedBy: null,
-            createdAt: new Date('2025-09-12T10:00:00.000Z'),
-            updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
-            isDeleted: false,
-            roleIds: [],
-            groupIds: [],
-            roles: [],
-            groups: [],
-          },
-          {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
-            email: 'guest2@example.com',
-            token: 'guest-token-456',
-            linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
-            accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
-            purpose: 'Guest access',
-            acceptedAt: null,
-            acceptedUserId: null,
-            revokedAt: null,
-            revokedBy: null,
-            createdAt: new Date('2025-09-12T10:00:00.000Z'),
-            updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
-            isDeleted: false,
-            roleIds: [],
-            groupIds: [],
-            roles: [],
-            groups: [],
-          },
-        ],
-        invitationUrls: [
-          {
-            email: 'guest1@example.com',
-            url: 'http://localhost:3000/guest-invite/guest-token-123',
-          },
-          {
-            email: 'guest2@example.com',
-            url: 'http://localhost:3000/guest-invite/guest-token-456',
-          },
-        ],
-      };
-
-      invitationService.createGuestInvitations.mockResolvedValue(mockGuestInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['guest1@example.com', 'guest2@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-        purpose: 'Guest access',
-        roleIds: [],
-        groupIds: [],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-      expect(invitationService.createGuestInvitations).toHaveBeenCalledTimes(1);
-
-      const [[callArgs]] = invitationService.createGuestInvitations.mock.calls;
-      expect(callArgs).toEqual(
-        expect.objectContaining({
-          emails: ['guest1@example.com', 'guest2@example.com'],
-          linkExpiresAt: '2025-12-31T23:59:59.999Z',
-          accountExpiresAt: '2026-12-31T23:59:59.999Z',
-          purpose: 'Guest access',
-          roleIds: [],
-          groupIds: [],
-          tenantId: userPayload.tenantId.attributes.value,
-          createdBy: userId.attributes.value,
-          updatedBy: userId.attributes.value,
-        }),
-      );
-
-      const response = JSON.parse(res.body);
-      expect(response).toEqual({
-        guestInvitations: expect.arrayContaining([
-          expect.objectContaining({
-            id: expect.any(String),
-            attributes: expect.objectContaining({
-              email: 'guest1@example.com',
-              token: 'guest-token-123',
-              linkExpiresAt: '2025-12-31T23:59:59.999Z',
-              accountExpiresAt: '2026-12-31T23:59:59.999Z',
-              purpose: 'Guest access',
-            }),
-          }),
-          expect.objectContaining({
-            id: expect.any(String),
-            attributes: expect.objectContaining({
-              email: 'guest2@example.com',
-              token: 'guest-token-456',
-              linkExpiresAt: '2025-12-31T23:59:59.999Z',
-              accountExpiresAt: '2026-12-31T23:59:59.999Z',
-              purpose: 'Guest access',
-            }),
-          }),
-        ]),
-        invitationUrls: [
-          {
-            email: 'guest1@example.com',
-            url: 'http://localhost:3000/guest-invite/guest-token-123',
-          },
-          {
-            email: 'guest2@example.com',
-            url: 'http://localhost:3000/guest-invite/guest-token-456',
-          },
-        ],
-      });
-    });
-
-    it('should create guest invitations with roles and groups', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const roleId1 = new UUID().attributes.value;
-      const groupId1 = new UUID().attributes.value;
-
-      const mockGuestInvitationResponse = {
-        guestInvitations: [
-          {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
-            email: 'privileged.guest@example.com',
-            token: 'privileged-guest-token-789',
-            linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
-            accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
-            purpose: 'Privileged guest access',
-            acceptedAt: null,
-            acceptedUserId: null,
-            revokedAt: null,
-            revokedBy: null,
-            createdAt: new Date('2025-09-12T10:00:00.000Z'),
-            updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
-            isDeleted: false,
-            roleIds: [new UUID(roleId1)],
-            groupIds: [new UUID(groupId1)],
-            roles: [{ id: roleId1, name: 'Test Role', description: 'Test Role Description' }],
-            groups: [{ id: groupId1, name: 'Test Group', description: 'Test Group Description' }],
-          },
-        ],
-        invitationUrls: [
-          {
-            email: 'privileged.guest@example.com',
-            url: 'http://localhost:3000/guest-invite/privileged-guest-token-789',
-          },
-        ],
-      };
-
-      invitationService.createGuestInvitations.mockResolvedValue(mockGuestInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['privileged.guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-        purpose: 'Privileged guest access',
-        roleIds: [roleId1],
-        groupIds: [groupId1],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-      expect(invitationService.createGuestInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          emails: ['privileged.guest@example.com'],
-          roleIds: [expect.objectContaining({ attributes: { value: roleId1 } })],
-          groupIds: [expect.objectContaining({ attributes: { value: groupId1 } })],
-        }),
-      );
-
-      const response = JSON.parse(res.body);
-      expect(response.guestInvitations[0].attributes.roleIds).toEqual([roleId1]);
-      expect(response.guestInvitations[0].attributes.groupIds).toEqual([groupId1]);
-    });
-
-    it('should validate required fields', async () => {
-      const mockPayload = createMockUserPayload();
-      const testFastify = buildFastifyWithUserService(userService, invitationService, mockPayload);
-      await testFastify.ready();
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const invalidPayload = {
-        emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        // Missing required accountExpiresAt
-      };
-
-      const res = await testFastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload: invalidPayload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate email format', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['invalid-email'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate emails array is not empty', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: [],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate date-time format for linkExpiresAt', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['guest@example.com'],
-        linkExpiresAt: 'invalid-date',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate date-time format for accountExpiresAt', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: 'invalid-date',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate UUID format for roleIds', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-        roleIds: ['invalid-uuid'],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should validate UUID format for groupIds', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-        groupIds: ['invalid-uuid'],
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(400);
-      const error = JSON.parse(res.body);
-      expect(error).toHaveProperty('message');
-    });
-
-    it('should handle optional purpose field', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockGuestInvitationResponse = {
-        guestInvitations: [
-          {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
-            email: 'guest@example.com',
-            token: 'no-purpose-guest-token',
-            linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
-            accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
-            purpose: null,
-            acceptedAt: null,
-            acceptedUserId: null,
-            revokedAt: null,
-            revokedBy: null,
-            createdAt: new Date('2025-09-12T10:00:00.000Z'),
-            updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
-            isDeleted: false,
-            roleIds: [],
-            groupIds: [],
-            roles: [],
-            groups: [],
-          },
-        ],
-        invitationUrls: [
-          {
-            email: 'guest@example.com',
-            url: 'http://localhost:3000/guest-invite/no-purpose-guest-token',
-          },
-        ],
-      };
-
-      invitationService.createGuestInvitations.mockResolvedValue(mockGuestInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-      const response = JSON.parse(res.body);
-      expect(response.guestInvitations[0].attributes.purpose).toBeNull();
-    });
-
-    it('should handle service errors', async () => {
-      invitationService.createGuestInvitations.mockRejectedValue(new Error('Service error'));
-
-      const { userId } = createMockUserPayload();
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails: ['guest@example.com'],
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-        purpose: 'Test guest invitation',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(500);
-      expect(invitationService.createGuestInvitations).toHaveBeenCalledTimes(1);
-    });
-
-    it('should handle multiple email addresses', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const emails = [
-        'guest1@example.com',
-        'guest2@example.com',
-        'guest3@example.com',
-        'guest4@example.com',
-        'guest5@example.com',
-      ];
-
-      const mockGuestInvitations = emails.map((email, index) => ({
-        id: new UUID().attributes.value,
-        tenantId: userPayload.tenantId.attributes.value,
-        email,
-        token: `bulk-guest-token-${index + 1}`,
-        linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
-        accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
-        purpose: 'Bulk guest invitation',
-        acceptedAt: null,
-        acceptedUserId: null,
-        revokedAt: null,
-        revokedBy: null,
-        createdAt: new Date('2025-09-12T10:00:00.000Z'),
-        updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
-        isDeleted: false,
-        roleIds: [],
-        groupIds: [],
-        roles: [],
-        groups: [],
-      }));
-
-      const mockInvitationUrls = emails.map((email, index) => ({
-        email,
-        url: `http://localhost:3000/guest-invite/bulk-guest-token-${index + 1}`,
-      }));
-
-      const mockGuestInvitationResponse = {
-        guestInvitations: mockGuestInvitations,
-        invitationUrls: mockInvitationUrls,
-      };
-
-      invitationService.createGuestInvitations.mockResolvedValue(mockGuestInvitationResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const payload = {
-        emails,
-        linkExpiresAt: '2025-12-31T23:59:59.999Z',
-        accountExpiresAt: '2026-12-31T23:59:59.999Z',
-        purpose: 'Bulk guest invitation',
-      };
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/guests',
-        payload,
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(201);
-
-      const [[callArgs]] = invitationService.createGuestInvitations.mock.calls;
-      expect(callArgs.emails).toEqual(emails);
-
-      const response = JSON.parse(res.body);
-      expect(response.guestInvitations).toHaveLength(5);
-      expect(response.invitationUrls).toHaveLength(5);
-
-      // Verify each email has a corresponding invitation
-      emails.forEach(email => {
-        expect(response.invitationUrls.some((urlObj: any) => urlObj.email === email)).toBe(true);
-      });
-    });
-  });
-  describe('GET /invitations/guests', () => {
-    it('should return guest invitations list with default pagination', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockGuestInvitations = {
-        guestInvitations: [
-          {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
-            email: 'guest1@example.com',
-            token: 'guest-token-123',
-            linkExpiresAt: new Date('2025-12-31T23:59:59.999Z'),
-            accountExpiresAt: new Date('2026-12-31T23:59:59.999Z'),
-            purpose: 'Guest access',
-            acceptedAt: null,
-            acceptedUserId: null,
-            revokedAt: null,
-            revokedBy: null,
-            createdAt: new Date('2025-09-12T10:00:00.000Z'),
-            updatedAt: new Date('2025-09-12T10:00:00.000Z'),
-            createdBy: userPayload.userId.attributes.value,
-            updatedBy: userPayload.userId.attributes.value,
-            isDeleted: false,
-            roleIds: [],
-            groupIds: [],
-            roles: [],
-            groups: [],
-          },
-        ],
-        pagination: { total: 1, page: 1, limit: 20 },
-        analytics: {
-          totalInvitations: 1,
-          pending: 1,
-          accepted: 0,
-          expired: 0,
-        },
-      };
-
-      invitationService.getGuestInvitations.mockResolvedValue(mockGuestInvitations);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests',
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const response = JSON.parse(res.body);
-
-      // Update: assert parts instead of strict equality and include analytics presence
-      expect(response.guestInvitations).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            id: expect.any(String),
-            attributes: expect.objectContaining({
-              email: 'guest1@example.com',
-              purpose: 'Guest access',
-              linkExpiresAt: expect.any(String),
-              accountExpiresAt: expect.any(String),
-              acceptedAt: null,
-              revokedAt: null,
-              roles: expect.any(Array),
-              groups: expect.any(Array),
-            }),
-          }),
-        ]),
-      );
-      expect(response.pagination).toEqual({ total: 1, page: 1, limit: 20 });
-      expect(response).toHaveProperty('analytics');
-
-      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: userPayload.tenantId.attributes.value,
-          pagination: { page: 1, limit: 20 },
-          filters: { tenantId: userPayload.tenantId.attributes.value },
-        }),
-      );
-    });
-
-    it('should handle pagination parameters', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockResponse = {
-        guestInvitations: [],
-        pagination: {
-          total: 50,
-          page: 2,
-          limit: 10,
-        },
-        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
-      };
-
-      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests?page=2&limit=10',
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const response = JSON.parse(res.body);
-
-      expect(response.pagination).toEqual({
-        total: 50,
-        page: 2,
-        limit: 10,
-      });
-
-      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: userPayload.tenantId.attributes.value,
-          pagination: { page: 2, limit: 10 },
-          filters: { tenantId: userPayload.tenantId.attributes.value },
-        }),
-      );
-    });
-
-    it('should handle sorting parameters', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockResponse = {
-        guestInvitations: [],
-        pagination: {
-          total: 0,
-          page: 1,
-          limit: 20,
-        },
-        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
-      };
-
-      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests?sortBy=email&sortDir=asc',
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-
-      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: userPayload.tenantId.attributes.value,
-          pagination: { page: 1, limit: 20 },
-          filters: { tenantId: userPayload.tenantId.attributes.value },
-          sort: { field: 'email', direction: 'asc' },
-        }),
-      );
-    });
-
-    it('should handle status filter', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
-      const mockResponse = {
-        guestInvitations: [],
-        pagination: {
-          total: 0,
-          page: 1,
-          limit: 20,
-        },
-        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
-      };
-
-      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests?status=pending&status=accepted',
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-
-      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: userPayload.tenantId.attributes.value,
-          pagination: { page: 1, limit: 20 },
-          filters: {
-            tenantId: userPayload.tenantId.attributes.value,
-            status: ['pending', 'accepted'],
-          },
-        }),
-      );
-    });
-
-    it('should handle email filter', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
-      const mockResponse = {
-        guestInvitations: [],
-        pagination: {
-          total: 0,
-          page: 1,
-          limit: 20,
-        },
-        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
-      };
-
-      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests?email=guest@example.com',
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-
-      expect(invitationService.getGuestInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: userPayload.tenantId.attributes.value,
-          pagination: { page: 1, limit: 20 },
-          filters: {
-            tenantId: userPayload.tenantId.attributes.value,
-            email: 'guest@example.com',
-          },
-        }),
-      );
-    });
-
-    it('should handle search parameter', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockResponse = {
-        guestInvitations: [],
-        pagination: {
-          total: 0,
-          page: 1,
-          limit: 20,
-        },
-        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
-      };
-
-      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests?search=team',
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-    });
-
-    it('should validate pagination and sort parameters', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      // invalid pagination
-      const res1 = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests?page=0&limit=101',
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res1.statusCode).toBe(400);
-
-      // invalid sort
-      const res2 = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests?sortBy=invalidField&sortDir=invalidDir',
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res2.statusCode).toBe(400);
-    });
-
-    it('should handle service errors', async () => {
-      invitationService.getGuestInvitations.mockRejectedValue(new Error('Database error'));
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(500);
-    });
-
-    it('should return empty list when no guest invitations found', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockResponse = {
-        guestInvitations: [],
-        pagination: {
-          total: 0,
-          page: 1,
-          limit: 20,
-        },
-        analytics: {
-          totalInvitations: 0,
-          pending: 0,
-          accepted: 0,
-          expired: 0,
-        },
-      };
-
-      invitationService.getGuestInvitations.mockResolvedValue(mockResponse);
-
-      const { userId } = userPayload;
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations/guests',
-        headers: {
-          authorization: `Bearer ${token}`,
-        },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const response = JSON.parse(res.body);
-
-      expect(response.guestInvitations).toEqual([]);
-      expect(response.pagination.total).toBe(0);
-    });
-  });
-
-  // New tests for GET /invitations (user invitations)
-  describe('GET /invitations', () => {
-    it('should return user invitations with default pagination and analytics', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const mockResponse = {
-        userInvitations: [
-          {
-            id: new UUID().attributes.value,
-            tenantId: userPayload.tenantId.attributes.value,
-            purpose: 'Team invite',
-            token: 'token-123',
-            targetAudience: 'MY_AGENCY_USERS' as const,
-            expiresAt: new Date('2025-12-31T23:59:59.999Z'),
-            revokedAt: null,
-            revokedBy: null,
-            lastUsedAt: null,
-            createdAt: new Date('2025-09-12T10:00:00.000Z'),
-            roles: [],
-            groups: [],
-          },
-        ],
-        pagination: { total: 1, page: 1, limit: 20 },
-        analytics: {
-          totalInvitations: 1,
-          active: 1,
-          revoked: 0,
-          expired: 0,
-          expiring: 0,
-          unused: 1,
-          totalUsers: 1,
-        },
-      };
-
-      invitationService.getUserInvitations.mockResolvedValue(mockResponse);
-
-      const token = generateAuthToken(userPayload.userId);
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const response = JSON.parse(res.body);
-
-      expect(response.userInvitations).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            id: expect.any(String),
-            attributes: expect.objectContaining({
-              purpose: 'Team invite',
-              targetAudience: 'MY_AGENCY_USERS',
-              roles: expect.any(Array),
-              groups: expect.any(Array),
-            }),
-          }),
-        ]),
-      );
-      expect(response.pagination).toEqual({ total: 1, page: 1, limit: 20 });
-      expect(response.analytics).toEqual(
-        expect.objectContaining({
-          totalInvitations: 1,
-          active: 1,
-          revoked: 0,
-          expired: 0,
-          expiring: 0,
-          unused: 1,
-          totalUsers: 1,
-        }),
-      );
-
-      expect(invitationService.getUserInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: userPayload.tenantId.attributes.value,
-          pagination: expect.objectContaining({ limit: 20, offset: 0 }),
-          filters: { tenantId: userPayload.tenantId.attributes.value },
-        }),
-      );
-    });
-
-    it('should handle pagination and compute offset', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      invitationService.getUserInvitations.mockResolvedValue({
-        userInvitations: [],
-        pagination: { total: 50, page: 2, limit: 10 },
-        analytics: {
-          totalInvitations: 50,
-          active: 25,
-          revoked: 5,
-          expired: 10,
-          expiring: 5,
-          unused: 5,
-          totalUsers: 30,
-        },
-      });
-
-      const token = generateAuthToken(userPayload.userId);
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations?page=2&limit=10',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      expect(invitationService.getUserInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: userPayload.tenantId.attributes.value,
-          pagination: expect.objectContaining({ limit: 10, offset: 10 }),
-          filters: { tenantId: userPayload.tenantId.attributes.value },
-        }),
-      );
-    });
-
-    it('should handle sorting parameters', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      invitationService.getUserInvitations.mockResolvedValue({
-        userInvitations: [],
-        pagination: { total: 0, page: 1, limit: 20 },
-        analytics: {
-          totalInvitations: 0,
-          active: 0,
-          revoked: 0,
-          expired: 0,
-          expiring: 0,
-          unused: 0,
-          totalUsers: 0,
-        },
-      });
-
-      const token = generateAuthToken(userPayload.userId);
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations?sortBy=expiresAt&sortDir=desc',
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res.statusCode).toBe(200);
-
-      expect(invitationService.getUserInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sort: { field: 'expiresAt', direction: 'desc' },
-        }),
-      );
-    });
-
-    it('should handle filters (status, roleIds, groupIds)', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      invitationService.getUserInvitations.mockResolvedValue({
-        userInvitations: [],
-        pagination: { total: 0, page: 1, limit: 20 },
-        analytics: {
-          totalInvitations: 0,
-          active: 0,
-          revoked: 0,
-          expired: 0,
-          expiring: 0,
-          unused: 0,
-          totalUsers: 0,
-        },
-      });
-
-      const roleId = new UUID().attributes.value;
-      const groupId = new UUID().attributes.value;
-      const token = generateAuthToken(userPayload.userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: `/invitations?status=pending&roleIds=${roleId}&groupIds=${groupId}`,
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      expect(invitationService.getUserInvitations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          filters: expect.objectContaining({
-            tenantId: userPayload.tenantId.attributes.value,
-            status: ['pending'],
-            roleIds: [roleId],
-            groupIds: [groupId],
-          }),
-        }),
-      );
-    });
-
-    it('should handle search parameter', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      invitationService.getUserInvitations.mockResolvedValue({
-        userInvitations: [],
-        pagination: { total: 0, page: 1, limit: 20 },
-        analytics: {
-          totalInvitations: 0,
-          active: 0,
-          revoked: 0,
-          expired: 0,
-          expiring: 0,
-          unused: 0,
-          totalUsers: 0,
-        },
-      });
-
-      const token = generateAuthToken(userPayload.userId);
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations?search=team',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-    });
-
-    it('should validate pagination and sort parameters', async () => {
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      // invalid pagination
-      const res1 = await fastify.inject({
-        method: 'GET',
-        url: '/invitations?page=0&limit=101',
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res1.statusCode).toBe(400);
-
-      // invalid sort
-      const res2 = await fastify.inject({
-        method: 'GET',
-        url: '/invitations?sortBy=invalidField&sortDir=invalidDir',
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res2.statusCode).toBe(400);
-    });
-
-    it('should handle service errors', async () => {
-      invitationService.getUserInvitations.mockRejectedValue(new Error('DB error'));
-      const userId = new UUID();
-      const token = generateAuthToken(userId);
-
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(500);
-    });
-
-    it('should return empty list when no user invitations found', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      invitationService.getUserInvitations.mockResolvedValue({
-        userInvitations: [],
-        pagination: { total: 0, page: 1, limit: 20 },
-        analytics: {
-          totalInvitations: 0,
-          active: 0,
-          revoked: 0,
-          expired: 0,
-          expiring: 0,
-          unused: 0,
-          totalUsers: 0,
-        },
-      });
-
-      const token = generateAuthToken(userPayload.userId);
-      const res = await fastify.inject({
-        method: 'GET',
-        url: '/invitations',
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const response = JSON.parse(res.body);
-      expect(response.userInvitations).toEqual([]);
-      expect(response.pagination.total).toBe(0);
-    });
-  });
-
   describe('POST /me/change-password', () => {
     it('changes password successfully', async ({
       userPayload,
@@ -3332,9 +1689,11 @@ describe('user routes', () => {
       expect(body).toEqual({ message: 'Password updated successfully.' });
       expect(repo.verifyUserPassword).toHaveBeenCalledWith('john.doe@example.com', 'OldPass123!');
       expect(repo.changeUserPassword).toHaveBeenCalledWith(
-        'john.doe@example.com',
-        'OldPass123!',
-        'NewPass123!',
+        expect.objectContaining({
+          loginId: 'john.doe@example.com',
+          currentPassword: 'OldPass123!',
+          newPassword: 'NewPass123!',
+        }),
       );
     });
 
@@ -3412,6 +1771,8 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(409);
+      expect(repo.verifyUserPassword).toHaveBeenCalledTimes(1);
+      expect(repo.changeUserPassword).not.toHaveBeenCalled();
     });
 
     it('returns 400 when user not found internally', async ({
@@ -3437,6 +1798,11 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
+      // should not attempt to verify or change password
+      const repoInstance = fastify.diContainer
+        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      expect(repoInstance.verifyUserPassword).not.toHaveBeenCalled();
+      expect(repoInstance.changeUserPassword).not.toHaveBeenCalled();
     });
 
     it('validates newPassword minimum length', async ({
@@ -3461,287 +1827,55 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(400);
     });
-  });
-  describe('POST /invitations/extend', () => {
-    it('extends invitation expiration successfully', async ({
+
+    it('returns 400 when confirmNewPassword is missing', async ({
       userPayload,
     }: {
       userPayload: AppTokenPayload;
     }) => {
-      // ensure instance uses provided payload
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
-      (invitationService.extendInvitationExpiration as any).mockResolvedValueOnce(undefined);
+      userService.getUserById.mockResolvedValue(createMockUser({ email: 'john.doe@example.com' }));
 
       const token = generateAuthToken(userPayload.userId);
-      const body = {
-        newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10), // date format
-        invitationIds: [new UUID().attributes.value, new UUID().attributes.value],
-      };
-
       const res = await fastify.inject({
         method: 'POST',
-        url: '/invitations/extend',
-        payload: body,
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const json = JSON.parse(res.body);
-      expect(json).toEqual({ message: 'Invitation expiration extended successfully' });
-      expect(invitationService.extendInvitationExpiration).toHaveBeenCalledWith(
-        expect.any(Date),
-        expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
-        expect.objectContaining({ tenantId: userPayload.tenantId }),
-      );
-    });
-
-    it('validates date format for newExpiresAt', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/extend',
-        payload: { newExpiresAt: 'invalid-date', invitationIds: [new UUID().attributes.value] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res.statusCode).toBe(400);
-      expect(invitationService.extendInvitationExpiration).not.toHaveBeenCalled();
-    });
-
-    it('validates UUIDs in invitationIds', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/extend',
-        payload: { newExpiresAt: new Date().toISOString().slice(0, 10), invitationIds: ['bad'] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res.statusCode).toBe(400);
-      expect(invitationService.extendInvitationExpiration).not.toHaveBeenCalled();
-    });
-
-    it('propagates service errors', async () => {
-      (invitationService.extendInvitationExpiration as any).mockRejectedValueOnce(
-        new Error('Service failure'),
-      );
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/extend',
+        url: '/me/change-password',
         payload: {
-          newExpiresAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-          invitationIds: [new UUID().attributes.value],
+          currentPassword: 'OldPass123!',
+          newPassword: 'NewPass123!',
+          // confirmNewPassword missing
         },
         headers: { authorization: `Bearer ${token}` },
       });
-      expect(res.statusCode).toBe(500);
-    });
-  });
 
-  describe('POST /invitations/revoke', () => {
-    it('should revoke invitations successfully', async ({
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 when newPassword is missing', async ({
       userPayload,
     }: {
       userPayload: AppTokenPayload;
     }) => {
-      const id1 = new UUID().attributes.value;
-      const id2 = new UUID().attributes.value;
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
 
-      // Success path
-      invitationService.revokeInvitations.mockResolvedValue(undefined as any);
-
-      const token = generateAuthToken(userPayload.userId);
-      const { tenantId } = userPayload;
-
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/revoke',
-        payload: { invitationIds: [id1, id2] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const body = JSON.parse(res.body);
-      expect(body).toEqual({ message: 'Invitations revoked successfully' });
-
-      // Assert service call with UUID objects and principal
-      expect(invitationService.revokeInvitations).toHaveBeenCalledTimes(1);
-      const [[callIds, callTenantId, callPrincipal]] =
-        invitationService.revokeInvitations.mock.calls;
-      expect(Array.isArray(callIds)).toBe(true);
-      expect(callIds).toHaveLength(2);
-      expect(callIds[0]).toEqual(
-        expect.objectContaining({ attributes: expect.objectContaining({ value: id1 }) }),
-      );
-      expect(callIds[1]).toEqual(
-        expect.objectContaining({ attributes: expect.objectContaining({ value: id2 }) }),
-      );
-      expect(callTenantId).toEqual(tenantId);
-      expect(callPrincipal).toEqual(
-        expect.objectContaining({
-          authenticated: true,
-          userId: userPayload.userId,
-          tenantId: userPayload.tenantId,
-        }),
-      );
-    });
-
-    it('should validate UUID format for invitationIds', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/revoke',
-        payload: { invitationIds: ['invalid-uuid'] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(400);
-      expect(invitationService.revokeInvitations).not.toHaveBeenCalled();
-    });
-
-    it('should require at least one invitation id', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/revoke',
-        payload: { invitationIds: [] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(400);
-      expect(invitationService.revokeInvitations).not.toHaveBeenCalled();
-    });
-
-    it('should validate required field invitationIds', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/revoke',
-        payload: {},
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(400);
-      expect(invitationService.revokeInvitations).not.toHaveBeenCalled();
-    });
-
-    it('should handle service errors', async () => {
-      invitationService.revokeInvitations.mockRejectedValue(new Error('Service error'));
-
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'POST',
-        url: '/invitations/revoke',
-        payload: { invitationIds: [new UUID().attributes.value] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(500);
-      expect(invitationService.revokeInvitations).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('DELETE /invitations', () => {
-    it('should delete invitations successfully', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
-      const id1 = new UUID().attributes.value;
-      const id2 = new UUID().attributes.value;
-
-      // Success path
-      invitationService.deleteInvitations.mockResolvedValue(undefined as any);
+      userService.getUserById.mockResolvedValue(createMockUser({ email: 'john.doe@example.com' }));
 
       const token = generateAuthToken(userPayload.userId);
-      const { tenantId } = userPayload;
-
       const res = await fastify.inject({
-        method: 'DELETE',
-        url: '/invitations',
-        payload: { invitationIds: [id1, id2] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(200);
-      const body = JSON.parse(res.body);
-      expect(body).toEqual({ message: 'Invitations deleted successfully' });
-
-      // Assert service call with UUID objects and principal
-      expect(invitationService.deleteInvitations).toHaveBeenCalledTimes(1);
-      const [[callIds, callTenantId, callPrincipal]] =
-        invitationService.deleteInvitations.mock.calls;
-      expect(Array.isArray(callIds)).toBe(true);
-      expect(callIds).toHaveLength(2);
-      expect(callIds[0]).toEqual(
-        expect.objectContaining({ attributes: expect.objectContaining({ value: id1 }) }),
-      );
-      expect(callIds[1]).toEqual(
-        expect.objectContaining({ attributes: expect.objectContaining({ value: id2 }) }),
-      );
-      expect(callTenantId).toEqual(tenantId);
-      expect(callPrincipal).toEqual(
-        expect.objectContaining({
-          authenticated: true,
-          userId: userPayload.userId,
-          tenantId: userPayload.tenantId,
-        }),
-      );
-    });
-
-    it('should validate UUID format for invitationIds', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'DELETE',
-        url: '/invitations',
-        payload: { invitationIds: ['invalid-uuid'] },
+        method: 'POST',
+        url: '/me/change-password',
+        payload: {
+          currentPassword: 'OldPass123!',
+          // newPassword missing
+          confirmNewPassword: 'NewPass123!',
+        },
         headers: { authorization: `Bearer ${token}` },
       });
 
       expect(res.statusCode).toBe(400);
-      expect(invitationService.deleteInvitations).not.toHaveBeenCalled();
-    });
-
-    it('should require at least one invitation id', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'DELETE',
-        url: '/invitations',
-        payload: { invitationIds: [] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(400);
-      expect(invitationService.deleteInvitations).not.toHaveBeenCalled();
-    });
-
-    it('should validate required field invitationIds', async () => {
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'DELETE',
-        url: '/invitations',
-        payload: {},
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(400);
-      expect(invitationService.deleteInvitations).not.toHaveBeenCalled();
-    });
-
-    it('should handle service errors', async () => {
-      invitationService.deleteInvitations.mockRejectedValue(new Error('Service error'));
-
-      const token = generateAuthToken(new UUID());
-      const res = await fastify.inject({
-        method: 'DELETE',
-        url: '/invitations',
-        payload: { invitationIds: [new UUID().attributes.value] },
-        headers: { authorization: `Bearer ${token}` },
-      });
-
-      expect(res.statusCode).toBe(500);
-      expect(invitationService.deleteInvitations).toHaveBeenCalledTimes(1);
     });
   });
 });

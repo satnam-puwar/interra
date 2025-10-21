@@ -19,7 +19,7 @@ export class IncidentStatusService implements IIncidentStatusService {
   ): Promise<IncidentStatusListResponse> {
     await this.authz.enforceOrThrow(principal, 'incident-status:read', {
       kind: 'incident-status',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/incident-status`,
     });

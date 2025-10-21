@@ -14,6 +14,10 @@ const authUrlSchemaResponse = Type.Object({
   authUrl: Type.String(),
 });
 
+const logoutUrlSchemaResponse = Type.Object({
+  logoutUrl: Type.String(),
+});
+
 export const forgotPasswordSchema = Type.Object({
   email: Type.String({ format: 'email' }),
 });
@@ -63,6 +67,33 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       return {
         authUrl: result.authUrl,
+      };
+    },
+  );
+
+  fastify.get<{
+    Reply: { logoutUrl: string };
+  }>(
+    '/logout',
+    {
+      config: {
+        auth: allowAnonymous,
+      },
+      schema: {
+        response: {
+          200: logoutUrlSchemaResponse,
+        },
+      },
+    },
+    async (_request, reply) => {
+      const logoutUrl = externalUserService.getLogoutUrl();
+      const cookieName = 'accessToken';
+      // Fallback: manually set an expired cookie
+      const expiredCookie = `${cookieName}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; SameSite=Lax`;
+      reply.header('Set-Cookie', expiredCookie);
+
+      return {
+        logoutUrl,
       };
     },
   );

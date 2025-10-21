@@ -1,5 +1,5 @@
 import { transformPasswordPolicyToDTO } from '@app/dtos/passwordPolicy';
-import type { CreatePasswordPolicyPayload } from '@domain/interfaces/password-service';
+import type { UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import type { Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
@@ -8,7 +8,7 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 
-const createPasswordPolicyRequestDTO = Type.Object({
+const updatePasswordPolicyRequestDTO = Type.Object({
   minLength: Type.Number({ minimum: 8 }),
   maxLength: Type.Number({ minimum: 8, maximum: 256 }),
 
@@ -33,31 +33,33 @@ const createPasswordPolicyRequestDTO = Type.Object({
   }),
 
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
+  id: Type.String({ format: 'uuid' }),
 });
 
-const passwordPolicyDetails = createEntitySchema(createPasswordPolicyRequestDTO);
+const passwordPolicyDetails = createEntitySchema(updatePasswordPolicyRequestDTO);
 
 const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { passwordPolicy } = fastify.diContainer;
 
-  // === Create Password Policy ===
-  fastify.post<{
-    Body: CreatePasswordPolicyPayload;
+  // === Update Password Policy ===
+  fastify.put<{
+    Body: UpdatePasswordPolicyPayload;
     Params: { tenantId: string };
   }>(
     '/',
     {
       schema: {
-        summary: 'Create a new password policy',
-        description: 'Creates a new password policy with the provided details.',
+        summary: 'Update password policy',
+        description:
+          'Updates an existing password policy. Note: A default policy is automatically created on first GET if none exists.',
         tags: ['Password Policy'],
         security: [{ bearerAuth: [] }],
-        body: createPasswordPolicyRequestDTO,
+        body: updatePasswordPolicyRequestDTO,
         params: Type.Object({
           tenantId: Type.String({ format: 'uuid' }),
         }),
         response: {
-          201: passwordPolicyDetails,
+          200: passwordPolicyDetails,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -67,7 +69,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
         auth: {
           requires: [
             {
-              action: 'tenant:create',
+              action: 'password-policy:update',
               resource: (req: FastifyRequest): Resource =>
                 describeResource(req, 'passwordPolicy', SERVICE_NAME),
             },
@@ -79,13 +81,13 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
       const { principal } = request;
       const { tenantId } = request.params;
       const payload = request.body;
-      const result = await passwordPolicy.createPasswordPolicy(
+      const result = await passwordPolicy.updatePasswordPolicy(
         payload,
         principal,
         new UUID(tenantId),
       );
 
-      return reply.code(201).send(transformPasswordPolicyToDTO(result));
+      return reply.code(200).send(transformPasswordPolicyToDTO(result));
     },
   );
 
