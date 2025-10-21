@@ -180,7 +180,7 @@ export class PgTenantRepo implements ITenantRepository {
         oc.columns(['tenantId', 'moduleId']).doUpdateSet({
           isActive: payload.status,
           updatedBy: payload.actorId.attributes.value,
-          updatedAt: sql`NOW()`,
+          updatedAt: new Date(),
         }),
       )
       .execute();
