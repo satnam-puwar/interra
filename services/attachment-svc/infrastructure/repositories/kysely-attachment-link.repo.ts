@@ -1,4 +1,5 @@
 import type { Kysely, Selectable } from 'kysely';
+import { sql } from 'kysely';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
@@ -87,7 +88,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
         deleted: true,
         modifiedBy: principal.userId.attributes.value,
         modifiedAt: new Date(),
-        version: this.db.fn('version', ['version']).$castTo<number>().$notNull().plus(1),
+        version: sql`version + 1`,
       })
       .where('id', '=', id.attributes.value)
       .execute();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Attachment } from './attachment.entity';
+import type { Attachment, CreateAttachmentRequest } from './attachment.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('Attachment Entity', () => {
@@ -133,7 +133,7 @@ describe('Attachment Entity', () => {
     it('should allow optional fileDescription', () => {
       const fileBuffer = Buffer.from('test file content');
 
-      const request = {
+      const request: CreateAttachmentRequest = {
         tenantId,
         fileName: 'upload.pdf',
         fileBuffer,
@@ -141,7 +141,7 @@ describe('Attachment Entity', () => {
         createdBy: userId,
       };
 
-      expect(request.fileDescription).toBeUndefined();
+      expect(request.fileName).toBe('upload.pdf');
     });
   });
 

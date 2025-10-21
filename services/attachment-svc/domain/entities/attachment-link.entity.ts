@@ -6,7 +6,7 @@ export interface AttachmentLink {
   attachmentId: UUID;
   entityType: string;
   entityId: UUID;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | null;
   createdAt: Date;
   createdBy: UUID;
   modifiedAt: Date;
@@ -20,6 +20,6 @@ export interface CreateAttachmentLinkRequest {
   attachmentId: UUID;
   entityType: string;
   entityId: UUID;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | null | undefined;
   createdBy: UUID;
 }

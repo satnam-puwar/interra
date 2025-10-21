@@ -41,7 +41,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
         attachmentId,
         entityType,
         entityId,
-        metadata: metadata,
+        metadata,
         createdBy: principal.userId,
       },
       principal,

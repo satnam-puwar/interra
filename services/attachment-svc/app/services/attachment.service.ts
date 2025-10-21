@@ -113,7 +113,10 @@ export class AttachmentService implements IAttachmentService {
       );
     }
 
-    return { attachment, link };
+    if (link) {
+      return { attachment, link };
+    }
+    return { attachment };
   }
 
   async getAttachment(id: UUID, principal: Principal, tenantId?: UUID): Promise<Attachment | null> {

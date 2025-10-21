@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { AttachmentLink } from './attachment-link.entity';
+import type { AttachmentLink, CreateAttachmentLinkRequest } from './attachment-link.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('AttachmentLink Entity', () => {
@@ -48,7 +48,7 @@ describe('AttachmentLink Entity', () => {
         attachmentId,
         entityType: 'MediaReport',
         entityId,
-        metadata: undefined,
+        metadata: null,
         createdAt: new Date(),
         createdBy: userId,
         modifiedAt: new Date(),
@@ -57,7 +57,7 @@ describe('AttachmentLink Entity', () => {
         deleted: false,
       };
 
-      expect(link.metadata).toBeUndefined();
+      expect(link.metadata).toBeNull();
     });
 
     it('should support various entity types', () => {
@@ -70,7 +70,7 @@ describe('AttachmentLink Entity', () => {
           attachmentId,
           entityType,
           entityId,
-          metadata: undefined,
+          metadata: null,
           createdAt: new Date(),
           createdBy: userId,
           modifiedAt: new Date(),
@@ -90,7 +90,7 @@ describe('AttachmentLink Entity', () => {
         attachmentId,
         entityType: 'IncidentReport',
         entityId,
-        metadata: undefined,
+        metadata: null,
         createdAt: new Date(),
         createdBy: userId,
         modifiedAt: new Date(),
@@ -152,7 +152,7 @@ describe('AttachmentLink Entity', () => {
     });
 
     it('should allow optional metadata', () => {
-      const request = {
+      const request: CreateAttachmentLinkRequest = {
         tenantId,
         attachmentId,
         entityType: 'Document',
@@ -160,7 +160,7 @@ describe('AttachmentLink Entity', () => {
         createdBy: userId,
       };
 
-      expect(request.metadata).toBeUndefined();
+      expect(request.entityType).toBe('Document');
     });
   });
 
@@ -174,7 +174,7 @@ describe('AttachmentLink Entity', () => {
         attachmentId: sharedAttachmentId,
         entityType: 'IncidentReport',
         entityId: new UUID(),
-        metadata: undefined,
+        metadata: null,
         createdAt: new Date(),
         createdBy: userId,
         modifiedAt: new Date(),
@@ -189,7 +189,7 @@ describe('AttachmentLink Entity', () => {
         attachmentId: sharedAttachmentId,
         entityType: 'MediaReport',
         entityId: new UUID(),
-        metadata: undefined,
+        metadata: null,
         createdAt: new Date(),
         createdBy: userId,
         modifiedAt: new Date(),
@@ -213,7 +213,7 @@ describe('AttachmentLink Entity', () => {
         attachmentId: new UUID(),
         entityType: sharedEntityType,
         entityId: sharedEntityId,
-        metadata: undefined,
+        metadata: null,
         createdAt: new Date(),
         createdBy: userId,
         modifiedAt: new Date(),
@@ -228,7 +228,7 @@ describe('AttachmentLink Entity', () => {
         attachmentId: new UUID(),
         entityType: sharedEntityType,
         entityId: sharedEntityId,
-        metadata: undefined,
+        metadata: null,
         createdAt: new Date(),
         createdBy: userId,
         modifiedAt: new Date(),

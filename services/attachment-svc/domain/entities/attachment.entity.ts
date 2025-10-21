@@ -5,7 +5,7 @@ export interface Attachment {
   tenantId: UUID;
   storageUri: string;
   fileName: string;
-  fileDescription?: string;
+  fileDescription?: string | null;
   fileSize: number;
   fileHash: string;
   contentType: string;
@@ -20,13 +20,13 @@ export interface Attachment {
 export interface CreateAttachmentRequest {
   tenantId: UUID;
   fileName: string;
-  fileDescription?: string | undefined;
+  fileDescription?: string | null | undefined;
   fileBuffer: Buffer;
   contentType: string;
   createdBy: UUID;
-  entityType?: string | undefined;
-  entityId?: UUID | undefined;
-  linkMetadata?: Record<string, unknown> | undefined;
+  entityType?: string | null | undefined;
+  entityId?: UUID | null | undefined;
+  linkMetadata?: Record<string, unknown> | null | undefined;
 }
 
 export interface AttachmentSearchCriteria {

@@ -176,4 +176,10 @@ export class AzureBlobStorageClient {
     hash.update(buffer);
     return hash.digest();
   }
+
+  calculateSHA256(buffer: Buffer): Promise<string> {
+    const hash = crypto.createHash('sha256');
+    hash.update(buffer);
+    return Promise.resolve(hash.digest('hex'));
+  }
 }
