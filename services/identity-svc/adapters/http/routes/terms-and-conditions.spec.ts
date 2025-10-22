@@ -128,8 +128,8 @@ function buildFastifyWithTermsService(
   };
 
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesPaginated: vi.fn(),
   };
 
   const mockAuthorizationService: MockedObject<IAuthorizationService> = {
