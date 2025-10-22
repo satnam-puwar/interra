@@ -567,6 +567,40 @@ describe('UserService', () => {
       expect(userRepo.getByEmail).toHaveBeenCalledWith(payloadWithMultipleGroups.email);
       expect(userRepo.getByUsername).toHaveBeenCalledWith(payloadWithMultipleGroups.username);
     });
+
+    it('should throw NotFoundError when tenant not found', async () => {
+      const payload = { ...validPayload, roleIds: [], groupIds: [] };
+
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      tenantRepo.getById.mockResolvedValue(null);
+
+      await expect(service.createUser(payload)).rejects.toThrow(NotFoundError);
+      await expect(service.createUser(payload)).rejects.toThrow('Tenant not found');
+      expect(tenantRepo.getById).toHaveBeenCalledWith(new UUID(payload.tenantId));
+      expect(externalAuthRepo.createAuthExternalUser).not.toHaveBeenCalled();
+    });
+
+    it('should rollback external auth creation when saving internal user fails', async () => {
+      const payload = { ...validPayload, roleIds: [], groupIds: [] };
+      const fusionTenant = new UUID();
+      const mockAuthResponse = { authId: new UUID(), email: payload.email } as any;
+
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      tenantRepo.getById.mockResolvedValue({
+        attributes: { externalAuthId: fusionTenant.attributes.value },
+      } as any);
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
+      // Simulate save failing after external user created
+      userRepo.save.mockRejectedValue(new Error('DB save failed'));
+      externalAuthRepo.deleteAuthExternalUser.mockResolvedValue(undefined);
+
+      await expect(service.createUser(payload)).rejects.toThrow('DB save failed');
+
+      // ensure external user is rolled back
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(mockAuthResponse.authId);
+    });
   });
 
   describe('getUsers', () => {
@@ -762,6 +796,15 @@ describe('UserService', () => {
 
       expect(result).toEqual(mockResponse);
       expect(userRepo.getUsers).toHaveBeenCalledWith(query);
+    });
+
+    it('should validate notInGroup UUID format', async () => {
+      const badQuery: any = {
+        tenantId: new UUID(),
+        filters: { notInGroup: 'not-a-uuid' },
+      };
+
+      await expect(service.getUsers(badQuery)).rejects.toThrow('Invalid group IDs: not-a-uuid');
     });
 
     it('should preserve original query object', async () => {
