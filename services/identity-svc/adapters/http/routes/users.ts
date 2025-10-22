@@ -2,6 +2,7 @@ import { transformUserListToDTO, transformUserToDTO } from '@app/dtos';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import {
   createEntitySchema,
+  describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
   tenantResolutionMiddleware,
@@ -10,8 +11,10 @@ import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@in
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Resource } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -470,6 +473,55 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       });
     },
   );
-};
 
+  // Extend account expiry of users at once
+  fastify.patch<{
+    Body: {
+      userIds: string[];
+      newExpiryDate: Date;
+    };
+    Reply: { message: string };
+  }>(
+    '/extend-account-expiry',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users'],
+        body: Type.Object({
+          userIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
+          newExpiryDate: Type.String({ format: 'date' }),
+        }),
+        response: {
+          200: Type.Object({ message: Type.String() }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:update',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { userIds, newExpiryDate } = req.body;
+      const { principal } = req;
+      await userService.extendAccountExpiry(
+        userIds.map(id => new UUID(id)),
+        new Date(newExpiryDate),
+        principal,
+      );
+      return reply.status(200).send({ message: 'Account expiry extended successfully.' });
+    },
+  );
+};
 export default userRoutes;

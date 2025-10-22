@@ -83,4 +83,6 @@ export interface IUserRepository {
   getByUsername(username: string): Promise<User | null>;
   delete(id: UUID): Promise<void>;
   getUsers(query: UserListQueryData): Promise<UserListData>;
+  getUsersByIds(userIds: UUID[], tenantId: UUID): Promise<User[]>;
+  extendAccountExpiry(userIds: UUID[], newExpiry: Date, updatedBy: UUID): Promise<void>;
 }

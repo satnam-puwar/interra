@@ -474,6 +474,7 @@ export class InvitationService implements IInvitationService {
           middleName: null,
           isActive: true,
           emailVerified: false,
+          accountExpiry: enrichedInvitation.accountExpiresAt,
         },
         roles,
         enrichedInvitation.createdBy,

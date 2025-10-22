@@ -69,6 +69,7 @@ export class PgUserRepo implements IUserRepository {
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
           isEmailVerified: user.attributes.emailVerified,
+          accountExpiry: user.attributes.accountExpiry ?? null,
           isDeleted: user.isDeleted,
           createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
@@ -630,6 +631,32 @@ export class PgUserRepo implements IUserRepository {
           ),
       )
       .onConflict(oc => oc.columns(['userId', 'categoryId']).doNothing())
+      .execute();
+  }
+
+  async getUsersByIds(userIds: UUID[], tenantId: UUID): Promise<User[]> {
+    const ids = userIds.map(id => id.attributes.value);
+    const users = await this._client
+      .selectFrom('identity.users')
+      .where('identity.users.tenantId', '=', tenantId.attributes.value)
+      .where('identity.users.id', 'in', ids)
+      .where('identity.users.isDeleted', '=', false)
+      .selectAll()
+      .execute();
+
+    return users.map(userData => reconstructUser(userData));
+  }
+
+  async extendAccountExpiry(userIds: UUID[], newExpiry: Date, updatedBy: UUID): Promise<void> {
+    const ids = userIds.map(id => id.attributes.value);
+    await this._client
+      .updateTable('identity.users')
+      .set({
+        accountExpiry: newExpiry,
+        updatedBy: updatedBy.attributes.value,
+        updatedAt: new Date(),
+      })
+      .where('id', 'in', ids)
       .execute();
   }
 }
