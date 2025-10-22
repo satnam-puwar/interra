@@ -1223,13 +1223,14 @@ export class PgInvitationRepo implements IInvitationRepository {
         .where('acceptedAt', 'is', null)
         .where('accountExpiresAt', '>=', newExpiry)
         .where('linkExpiresAt', '<', newExpiry)
-        .executeTakeFirst();
-      if (Number(res?.numUpdatedRows ?? 0) === 0) {
+        .returning('id')
+        .execute();
+      if (res.length === 0) {
         throw new NotFoundError('No eligible guest invitation found to extend');
       }
       // Log events in bulk
-      const eventInserts = ids.map(id => ({
-        guestInvitationId: id.attributes.value,
+      const eventInserts = res.map(invitation => ({
+        guestInvitationId: invitation.id,
         eventType: 'EXTENDED',
         occurredAt: new Date(),
         actorId: updatedBy.attributes.value,

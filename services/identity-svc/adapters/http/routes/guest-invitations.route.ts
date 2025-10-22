@@ -600,9 +600,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const { principal } = req;
 
       // Call the service to extend the expiry
-      const expiryDate = /^\d{2}-\d{2}-\d{4}$/.test(newExpiry)
+      const expiryDate = /^\d{4}-\d{2}-\d{2}$/.test(newExpiry)
         ? ((): Date => {
-            const [day, month, year] = newExpiry.split('-').map(Number);
+            const [year, month, day] = newExpiry.split('-').map(Number);
             return new Date(Date.UTC(year, month - 1, day));
           })()
         : new Date(newExpiry);
