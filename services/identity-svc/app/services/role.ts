@@ -37,15 +37,13 @@ export class RoleService implements IRoleService {
     return { role: roleResult.role, permissions };
   }
 
-  async getRolesPaginated(query: RoleListQuery, principal?: Principal): Promise<RoleListResponse> {
-    if (principal) {
-      await this.authz.enforceOrThrow(principal, 'get-roles:read', {
-        kind: 'get-roles',
-        id: principal.userId.attributes.value,
-        service: SERVICE_NAME,
-        uri: `user/${principal.userId.attributes.value}/roles/`,
-      });
-    }
+  async getRolesPaginated(query: RoleListQuery, principal: Principal): Promise<RoleListResponse> {
+    await this.authz.enforceOrThrow(principal, 'get-roles:read', {
+      kind: 'get-roles',
+      id: principal.userId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `user/${principal.userId.attributes.value}/roles/`,
+    });
 
     // Normalize pagination at service layer
     const pageInput = Number(query.page);

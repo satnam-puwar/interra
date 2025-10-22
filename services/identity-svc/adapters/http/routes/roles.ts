@@ -6,7 +6,6 @@ import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
 import type { PermissionAttributes } from '@domain/interfaces/role-repo';
-import type { Principal } from '@intterra/authz';
 
 // Define role attribute schema (parallel to group pattern)
 const roleAttributes = Type.Object({
@@ -139,7 +138,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           isActive: isActive ?? true,
           search: search ?? '',
         },
-        principal as Principal,
+        principal,
       );
       return reply.status(200).send({
         roles: result.roles.map(transformRoleToDTO),
