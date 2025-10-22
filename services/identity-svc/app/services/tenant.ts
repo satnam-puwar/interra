@@ -23,6 +23,8 @@ import {
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -53,6 +55,8 @@ export class TenantService implements ITenantService {
   private readonly roleRepository: IRoleRepository;
 
   constructor(
+    private readonly authz: IAuthorizationService,
+
     tenantRepo: ITenantRepository,
     userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository,
@@ -244,7 +248,17 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void> {
+  async setTenantModuleStatus(
+    payload: TenantModuleStatusPayload,
+    principal: Principal,
+  ): Promise<void> {
+    // implement enforceOrThrow
+    await this.authz.enforceOrThrow(principal, 'tenant-module-status:update', {
+      kind: 'tenant-module-status',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${payload.tenant_id.attributes.value}/tenant-module-status`,
+    });
     await this.tenantRepository.setTenantModuleStatus(payload);
   }
 

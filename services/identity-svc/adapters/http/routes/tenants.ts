@@ -1,9 +1,11 @@
 import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
 import { transformTenantToDTO } from '@app/dtos/tenant';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
+import type { Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import {
   createEntitySchema,
+  describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
   tenantResolutionMiddleware,
@@ -13,7 +15,8 @@ import { QueryBuilder } from '@intterra/http/filters/filter';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
+import { SERVICE_NAME } from 'service-name';
 
 // === SCHEMAS ===
 const tenantAttributes = Type.Object({
@@ -198,6 +201,17 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/:id/activate',
     {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'tenant-module-status:update',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'tenant-module-status:update', SERVICE_NAME),
+            },
+          ],
+        },
+      },
       schema: {
         tags: ['Tenant'],
         params: Type.Object({
@@ -226,6 +240,17 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   }>(
     '/:id/deactivate',
     {
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'tenant-module-status:update',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'tenant-module-status:update', SERVICE_NAME),
+            },
+          ],
+        },
+      },
       schema: {
         tags: ['Tenant'],
         params: Type.Object({
@@ -268,12 +293,15 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      await tenantService.setTenantModuleStatus({
-        tenant_id: new UUID(request.params.id),
-        module_id: new UUID(request.params.moduleId),
-        status: true,
-        actorId: principal.userId,
-      });
+      await tenantService.setTenantModuleStatus(
+        {
+          tenant_id: new UUID(request.params.id),
+          module_id: new UUID(request.params.moduleId),
+          status: true,
+          actorId: principal.userId,
+        },
+        principal as Principal,
+      );
       return reply.code(204).send();
     },
   );
@@ -299,12 +327,15 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      await tenantService.setTenantModuleStatus({
-        tenant_id: new UUID(request.params.id),
-        module_id: new UUID(request.params.moduleId),
-        status: false,
-        actorId: principal.userId,
-      });
+      await tenantService.setTenantModuleStatus(
+        {
+          tenant_id: new UUID(request.params.id),
+          module_id: new UUID(request.params.moduleId),
+          status: false,
+          actorId: principal.userId,
+        },
+        principal as Principal,
+      );
       return reply.code(204).send();
     },
   );

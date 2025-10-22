@@ -13,6 +13,7 @@ import type {
 } from '@domain/interfaces/tenant-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   const attributes: TenantAttributes = {
@@ -88,6 +89,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
 }
 
 describe('TenantService', () => {
+  let authz: MockedObject<IAuthorizationService>;
   let tenantRepo: MockedObject<ITenantRepository>;
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
@@ -95,11 +97,15 @@ describe('TenantService', () => {
   let service: TenantService;
 
   beforeEach(() => {
+    authz = {
+      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+      can: vi.fn(),
+    } as unknown as MockedObject<IAuthorizationService>;
     tenantRepo = mockTenantRepo();
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     externalAuthRepo = mockExternalAuthRepo();
-    service = new TenantService(tenantRepo, userRepo, externalAuthRepo, roleRepo);
+    service = new TenantService(authz, tenantRepo, userRepo, externalAuthRepo, roleRepo);
   });
 
   describe('createTenant', () => {
@@ -402,13 +408,30 @@ describe('TenantService', () => {
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
       const actorId = new UUID();
-      await service.setTenantModuleStatus({
-        tenant_id: tenant.id,
-        module_id: moduleId,
-        status: true,
-        actorId,
-      });
+      const testPrincipal: Principal = {
+        authenticated: true,
+        userId: actorId,
+        tenantId: tenant.id,
+      } as Principal;
 
+      await service.setTenantModuleStatus(
+        {
+          tenant_id: tenant.id,
+          module_id: moduleId,
+          status: true,
+          actorId,
+        },
+        testPrincipal,
+      );
+
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        testPrincipal,
+        'tenant-module-status:update',
+        expect.objectContaining({
+          kind: 'tenant-module-status',
+          tenant: testPrincipal.tenantId,
+        }),
+      );
       expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith({
         tenant_id: tenant.id,
         module_id: moduleId,
@@ -430,13 +453,30 @@ describe('TenantService', () => {
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
       const actorId = new UUID();
-      await service.setTenantModuleStatus({
-        tenant_id: tenant.id,
-        module_id: moduleId,
-        status: false,
-        actorId,
-      });
+      const testPrincipal: Principal = {
+        authenticated: true,
+        userId: actorId,
+        tenantId: tenant.id,
+      } as Principal;
 
+      await service.setTenantModuleStatus(
+        {
+          tenant_id: tenant.id,
+          module_id: moduleId,
+          status: false,
+          actorId,
+        },
+        testPrincipal,
+      );
+
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        testPrincipal,
+        'tenant-module-status:update',
+        expect.objectContaining({
+          kind: 'tenant-module-status',
+          tenant: testPrincipal.tenantId,
+        }),
+      );
       expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith({
         tenant_id: tenant.id,
         module_id: moduleId,
@@ -1293,13 +1333,22 @@ describe('TenantService', () => {
 
       tenantRepo.setTenantModuleStatus.mockRejectedValue(error);
 
+      const testPrincipal: Principal = {
+        authenticated: true,
+        userId: new UUID(),
+        tenantId: new UUID(),
+      } as Principal;
+
       await expect(
-        service.setTenantModuleStatus({
-          tenant_id: new UUID(tenantId),
-          module_id: new UUID(moduleId),
-          status: true,
-          actorId: new UUID(),
-        }),
+        service.setTenantModuleStatus(
+          {
+            tenant_id: new UUID(tenantId),
+            module_id: new UUID(moduleId),
+            status: true,
+            actorId: new UUID(),
+          },
+          testPrincipal,
+        ),
       ).rejects.toThrow(error);
     });
 
