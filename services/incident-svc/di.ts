@@ -9,6 +9,7 @@ import {
   PgAgencyRepo,
   PgCauseOfFireRepo,
   PgCountyRepo,
+  PgIncidentRepo,
 } from '@infrastructure/repositories';
 import {
   CommandTeamService,
@@ -17,6 +18,7 @@ import {
   AgencyService,
   CauseOfFireService,
   CountyService,
+  IncidentService,
 } from '@app/services';
 import type {
   ICommandTeamRepository,
@@ -31,6 +33,8 @@ import type {
   ICauseOfFireService,
   ICountyRepository,
   ICountyService,
+  IIncidentRepository,
+  IIncidentService,
 } from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -63,6 +67,8 @@ export interface IncidentServiceDIContainer {
   causeOfFireService: ICauseOfFireService;
   countyRepository: ICountyRepository;
   countyService: ICountyService;
+  incidentRepository: IIncidentRepository;
+  incidentService: IIncidentService;
 }
 
 // Create and configure the DI container
@@ -110,6 +116,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   const agencyRepository = new PgAgencyRepo(db);
   const causeOfFireRepository = new PgCauseOfFireRepo(db);
   const countyRepository = new PgCountyRepo(db);
+  const incidentRepository = new PgIncidentRepo(db);
 
   // Create services
 
@@ -149,6 +156,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   const agencyService = new AgencyService(authorizationService, agencyRepository);
   const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
   const countyService = new CountyService(authorizationService, countyRepository);
+  const incidentService = new IncidentService(authorizationService, incidentRepository);
 
   return {
     authorizationService,
@@ -165,5 +173,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     causeOfFireService,
     countyRepository,
     countyService,
+    incidentRepository,
+    incidentService,
   };
 }

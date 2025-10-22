@@ -45,6 +45,7 @@ export interface ForgetPasswordPayload {
 
 export interface IOauth2Service {
   externalAuthUrl(sate: string): Promise<AuthUrlResponseData>;
+  getLogoutUrl(): string;
   handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData>;
   externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse>;
   sendForgotPasswordLink(payload: ForgetPasswordPayload): Promise<void>;
