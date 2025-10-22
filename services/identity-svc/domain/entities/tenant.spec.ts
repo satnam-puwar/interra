@@ -28,7 +28,7 @@ describe('Tenant Entity', () => {
     // defaults
     expect(tenant.attributes.isActive).toBe(true);
     expect(tenant.attributes.isPublic).toBe(false);
-    expect(typeof tenant.attributes.externalAuthId).toBe('string');
+    expect(typeof tenant.attributes.externalAuthId).toBe('object');
 
     // metadata
     expect(tenant.createdBy.attributes.value).toBe(creator.attributes.value);

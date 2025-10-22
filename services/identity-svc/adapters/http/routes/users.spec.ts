@@ -354,7 +354,7 @@ describe('user routes', () => {
           username: 'johndoe',
           phoneNumber: '+1234567890',
           password: 'password123',
-          tenantId: payload.tenantId,
+          tenantId: new UUID(payload.tenantId),
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
           isActive: true,
