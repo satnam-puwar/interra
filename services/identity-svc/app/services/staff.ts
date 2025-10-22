@@ -21,6 +21,8 @@ import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import type { Kysely } from 'kysely';
+import type { IdentityDatabase } from '@infrastructure/database/database';
 
 export class StaffService implements IStaffService {
   private readonly config: ExternalauthConfig;
@@ -32,6 +34,7 @@ export class StaffService implements IStaffService {
     private readonly staffTenantRepo: IStaffTenantRepository,
     private readonly tenantRepo: ITenantRepository,
     private readonly entraUserService: IEntraService,
+    private readonly db: Kysely<IdentityDatabase>,
   ) {
     this.config = getExternalauthConfig();
   }
@@ -41,12 +44,12 @@ export class StaffService implements IStaffService {
       kind: 'create-staff',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
-      uri: `/staff`,
+      uri: `tenant/${principal.tenantId.attributes.value}/staff`,
     });
     // Check if user already exists by email
     const existingUser = await this.userRepo.getByEmail(payload.email);
     if (existingUser) {
-      throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
+      throw new UniqueConstraintViolationError(`User with email already exists`);
     }
 
     // #region Check Email exist in Entra
@@ -58,7 +61,7 @@ export class StaffService implements IStaffService {
       entraLookup.id.trim() === ''
     ) {
       throw new NotFoundError(
-        `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
+        `User with email not found in Microsoft Entra ID or missing external ID`,
       );
     }
 
@@ -78,21 +81,15 @@ export class StaffService implements IStaffService {
     if (payload.roleIds && payload.roleIds.length > 0) {
       const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(roleId));
       const roleResults = await Promise.all(rolePromises);
-
-      // Check for missing roles
-      const missingRoleIds: string[] = [];
-      roleResults.forEach((role, index) => {
-        if (!role) {
-          missingRoleIds.push(payload.roleIds![index].attributes.value);
-        } else {
-          roles.push(role);
-        }
-      });
-
-      if (missingRoleIds.length > 0) {
-        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
-      }
+      console.log('roleResults:', roleResults);
+      // Only keep valid and active roles, ignore missing or inactive ones
+      roles.push(
+        ...roleResults.filter(
+          (role): role is Role => role !== null && role.attributes.isActive === true,
+        ),
+      );
     }
+    console.log('Validated roles to assign:', roles);
 
     // Re-validate and narrow values without non-null assertions
     const { firstname, lastname, middlename } = entraLookup;
@@ -109,52 +106,75 @@ export class StaffService implements IStaffService {
     const normalizedMiddleName =
       typeof middlename === 'string' && middlename.trim() === '' ? null : (middlename ?? null);
 
-    const user = User.create(
-      {
-        authId: new UUID(authId),
-        tenantId: principal.tenantId,
-        firstName: firstname,
-        middleName: normalizedMiddleName,
-        lastName: lastname,
-        email: payload.email,
-        username: payload.email,
-        isActive: true,
-      },
-      roles,
-      payload.createdBy,
-      payload.updatedBy,
-    );
-    const savedUser = await this.userRepo.save(user);
+    // Execute user creation and staff-tenant assignments in a single transaction
+    const savedUser = await this.db.transaction().execute(async trx => {
+      // 1. Create and save user
+      const user = User.create(
+        {
+          authId: new UUID(authId),
+          tenantId: new UUID('c126717e-761f-4e61-bb7f-fd85b854135e'), //principal.tenantId,
+          firstName: firstname,
+          middleName: normalizedMiddleName,
+          lastName: lastname,
+          email: payload.email,
+          username: payload.email,
+          isActive: true,
+        },
+        roles,
+        payload.createdBy,
+        payload.updatedBy,
+      );
+      const savedUser = await this.userRepo.save(user);
 
-    const uniqueTenantIds: UUID[] = [];
-    const seen = new Set<string>();
-    const addTenant = (id: UUID): void => {
-      const key = id.attributes.value;
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueTenantIds.push(id);
+      // 2. Build unique tenant IDs
+      const uniqueTenantIds: UUID[] = [];
+      const seen = new Set<string>();
+      const addTenant = (id: UUID): void => {
+        const key = id.attributes.value;
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueTenantIds.push(id);
+        }
+      };
+
+      if (payload.selectAll === true) {
+        const tenantsList = await this.tenantRepo.getAllTenants();
+        for (const t of tenantsList) {
+          addTenant(new UUID(t.id.attributes.value));
+        }
+      } else {
+        if (payload.tenantIds) for (const id of payload.tenantIds) addTenant(id);
       }
-    };
-    if (Array.isArray(payload.tenantIds)) {
-      for (const id of payload.tenantIds) addTenant(id);
-    } else if (payload.tenantIds === 'ALL') {
-      // Fetch all tenants and include them
-      const tenantsList = await this.tenantRepo.getAllTenants();
-      for (const t of tenantsList) addTenant(new UUID(t.id.attributes.value));
-    }
 
-    await Promise.all(
-      uniqueTenantIds.map(async tenantId =>
-        this.staffTenantRepo.save(
-          {
-            userId: savedUser.id,
-            tenantId,
-            isActive: true,
-          },
-          payload.createdBy,
-        ),
-      ),
-    );
+      // 3. Save all staff-tenant relationships within transaction
+      if (uniqueTenantIds.length > 0) {
+        await Promise.all(
+          uniqueTenantIds.map(async tenantId =>
+            trx
+              .insertInto('identity.staff_tenants')
+              .values({
+                userId: savedUser.id.attributes.value,
+                tenantId: tenantId.attributes.value,
+                isActive: true,
+                createdBy: payload.createdBy.attributes.value,
+                updatedBy: payload.createdBy.attributes.value,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+              })
+              .onConflict(oc =>
+                oc.columns(['userId', 'tenantId']).doUpdateSet({
+                  isActive: true,
+                  updatedBy: payload.createdBy.attributes.value,
+                  updatedAt: new Date(),
+                }),
+              )
+              .execute(),
+          ),
+        );
+      }
+
+      return savedUser;
+    });
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const { apiKey } = this.config;

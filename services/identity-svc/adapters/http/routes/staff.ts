@@ -19,9 +19,8 @@ import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service'
 export const createStaffSchema = Type.Object({
   email: Type.String({ format: 'email' }),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  tenantIds: Type.Optional(
-    Type.Union([Type.Array(Type.String({ format: 'uuid' })), Type.Literal('ALL')]),
-  ),
+  tenantIds: Type.Optional(Type.Union([Type.Array(Type.String({ format: 'uuid' }))])),
+  selectAll: Type.Boolean(),
 });
 
 const roleSchema = Type.Object({
@@ -127,11 +126,10 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           ...(payload.roleIds !== undefined
             ? { roleIds: payload.roleIds.map(id => new UUID(id)) }
             : {}),
-          ...(payload.tenantIds === 'ALL'
-            ? { tenantIds: 'ALL' as const }
-            : payload.tenantIds !== undefined
-              ? { tenantIds: payload.tenantIds.map(id => new UUID(id)) }
-              : {}),
+          selectAll: payload.selectAll,
+          ...(payload.tenantIds !== undefined && payload.tenantIds.length > 0
+            ? { tenantIds: payload.tenantIds.map(id => new UUID(id)) }
+            : {}),
         },
         principal as Principal,
       );

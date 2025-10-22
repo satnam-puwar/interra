@@ -210,6 +210,107 @@ describe('staff routes', () => {
   });
 
   describe('POST /', () => {
+    it<CustomTestContext>('creates staff with selectAll true', async ({ userPayload }) => {
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      const now = new Date();
+      const mockUser = {
+        id: new UUID(),
+        createdAt: now,
+        updatedAt: now,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
+        attributes: {
+          authId: new UUID(),
+          tenantId: userPayload.tenantId,
+          firstName: 'Jane',
+          middleName: null,
+          lastName: 'Smith',
+          email: 'jane.smith@example.com',
+          username: 'jane.smith@example.com',
+          phoneNumber: null,
+          isActive: true,
+        },
+        roles: [],
+        tenants: [],
+      };
+
+      staffService.createStaff.mockResolvedValue(mockUser as any);
+
+      const payload = {
+        email: 'jane.smith@example.com',
+        selectAll: true,
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(staffService.createStaff).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'jane.smith@example.com',
+          selectAll: true,
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('creates staff with specific tenantIds', async ({ userPayload }) => {
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      const now = new Date();
+      const tenantIds = [new UUID().attributes.value, new UUID().attributes.value];
+      const mockUser = {
+        id: new UUID(),
+        createdAt: now,
+        updatedAt: now,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
+        attributes: {
+          authId: new UUID(),
+          tenantId: userPayload.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: 'john.doe@example.com',
+          username: 'john.doe@example.com',
+          phoneNumber: null,
+          isActive: true,
+        },
+        roles: [],
+        tenants: [],
+      };
+
+      staffService.createStaff.mockResolvedValue(mockUser as any);
+
+      const payload = {
+        email: 'john.doe@example.com',
+        selectAll: false,
+        tenantIds,
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(staffService.createStaff).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'john.doe@example.com',
+          selectAll: false,
+          tenantIds: expect.arrayContaining(
+            tenantIds.map(tid => expect.objectContaining({ attributes: { value: tid } })),
+          ),
+        }),
+        expect.anything(),
+      );
+    });
+
     it<CustomTestContext>('returns 404 when staffService reports Entra email missing', async ({
       userPayload,
     }) => {
@@ -223,6 +324,7 @@ describe('staff routes', () => {
 
       const payload = {
         email: 'jane.smith@example.com',
+        selectAll: false,
       };
 
       const res = await fastify.inject({
@@ -252,7 +354,7 @@ describe('staff routes', () => {
       const res = await fastify.inject({
         method: 'POST',
         url: '/',
-        payload: { email: 'notfound@example.com' },
+        payload: { email: 'notfound@example.com', selectAll: false },
         headers: { authorization: `Bearer ${token}` },
       });
 

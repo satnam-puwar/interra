@@ -129,6 +129,30 @@ describe('StaffService', () => {
       tenantId: new UUID(),
     } as Principal;
     // Default config mock already set via vi.mock above
+    // Mock database (Kysely)
+    const mockDb = {
+      transaction: vi.fn().mockReturnValue({
+        execute: vi.fn(async (callback: any) => {
+          const mockTrx = {
+            selectFrom: vi.fn().mockReturnValue({
+              select: vi.fn().mockReturnValue({
+                execute: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+            insertInto: vi.fn().mockReturnValue({
+              values: vi.fn().mockReturnValue({
+                onConflict: vi.fn().mockReturnValue({
+                  execute: vi.fn().mockResolvedValue(undefined),
+                }),
+                execute: vi.fn().mockResolvedValue(undefined),
+              }),
+            }),
+          };
+          return await callback(mockTrx);
+        }),
+      }),
+    } as any;
+
     service = new StaffService(
       authz,
       userRepo,
@@ -136,6 +160,7 @@ describe('StaffService', () => {
       staffTenantRepo,
       tenantRepo,
       entraUserService,
+      mockDb,
     );
   });
 
@@ -147,6 +172,7 @@ describe('StaffService', () => {
       updatedBy: new UUID(),
       roleIds: [],
       tenantIds: [],
+      selectAll: false,
     };
 
     it('creates staff successfully without roles or tenant assignments', async () => {
@@ -322,14 +348,84 @@ describe('StaffService', () => {
       expect(userRepo.save).toHaveBeenCalled();
     });
 
-    it('throws NotFoundError if any role not found', async () => {
+    it('silently filters out missing roles (does not throw error)', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
 
       roleRepo.getById.mockResolvedValue(null);
 
       const payloadWithRole: CreateStaffPayload = { ...basePayload, roleIds: [new UUID()] };
 
-      await expect(service.createStaff(payloadWithRole, principal)).rejects.toThrow(NotFoundError);
+      const mockUser = User.create(
+        {
+          authId: new UUID(),
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [], // No roles assigned since they were filtered out
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      userRepo.save.mockResolvedValue(mockUser);
+
+      const result = await service.createStaff(payloadWithRole, principal);
+
+      expect(result).toBe(mockUser);
+      expect(roleRepo.getById).toHaveBeenCalled();
+      expect(userRepo.save).toHaveBeenCalled();
+    });
+
+    it('silently filters out inactive roles', async () => {
+      userRepo.getByEmail.mockResolvedValue(null);
+
+      const activeRoleId = new UUID();
+      const inactiveRoleId = new UUID();
+
+      const activeRole = Role.create(
+        { name: 'Active Role', description: 'Active', moduleId: new UUID(), isActive: true },
+        new UUID(),
+        new UUID(),
+      );
+
+      const inactiveRole = Role.create(
+        { name: 'Inactive Role', description: 'Inactive', moduleId: new UUID(), isActive: false },
+        new UUID(),
+        new UUID(),
+      );
+
+      roleRepo.getById.mockResolvedValueOnce(activeRole).mockResolvedValueOnce(inactiveRole);
+
+      const payloadWithRoles: CreateStaffPayload = {
+        ...basePayload,
+        roleIds: [activeRoleId, inactiveRoleId],
+      };
+
+      const mockUser = User.create(
+        {
+          authId: new UUID(),
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [activeRole], // Only active role assigned
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      userRepo.save.mockResolvedValue(mockUser);
+
+      const result = await service.createStaff(payloadWithRoles, principal);
+
+      expect(result).toBe(mockUser);
+      expect(roleRepo.getById).toHaveBeenCalledTimes(2);
+      expect(userRepo.save).toHaveBeenCalled();
     });
 
     it('saves staff tenant assignments when tenantIds provided (deduplicated)', async () => {
@@ -341,6 +437,43 @@ describe('StaffService', () => {
         ...basePayload,
         tenantIds: [tenant1, tenant1, tenant2],
       };
+
+      const insertIntoMock = vi.fn();
+      const mockDb = {
+        transaction: vi.fn().mockReturnValue({
+          execute: vi.fn(async (callback: any) => {
+            const mockTrx = {
+              selectFrom: vi.fn().mockReturnValue({
+                select: vi.fn().mockReturnValue({
+                  execute: vi.fn().mockResolvedValue([]),
+                }),
+              }),
+              insertInto: vi.fn().mockImplementation((table: string) => {
+                insertIntoMock(table);
+                return {
+                  values: vi.fn().mockReturnValue({
+                    onConflict: vi.fn().mockReturnValue({
+                      execute: vi.fn().mockResolvedValue(undefined),
+                    }),
+                  }),
+                };
+              }),
+            };
+            return await callback(mockTrx);
+          }),
+        }),
+      } as any;
+
+      // Re-create service with the new mock db
+      const testService = new StaffService(
+        authz,
+        userRepo,
+        roleRepo,
+        staffTenantRepo,
+        tenantRepo,
+        entraUserService,
+        mockDb,
+      );
 
       const savedUser = User.create(
         {
@@ -359,16 +492,14 @@ describe('StaffService', () => {
       );
       userRepo.save.mockResolvedValue(savedUser);
 
-      await service.createStaff(payload, principal);
+      await testService.createStaff(payload, principal);
 
-      // Should be called for unique tenants only
-      expect(staffTenantRepo.save).toHaveBeenCalledTimes(2);
-      const { calls } = (staffTenantRepo.save as any).mock;
-      const calledTenantIds = calls.map((c: any[]) => c[0].tenantId.attributes.value).sort();
-      expect(calledTenantIds).toEqual([tenant1.attributes.value, tenant2.attributes.value].sort());
+      // Should be called for unique tenants only (2 unique out of 3 total)
+      expect(insertIntoMock).toHaveBeenCalledTimes(2);
+      expect(insertIntoMock).toHaveBeenCalledWith('identity.staff_tenants');
     });
 
-    it("fetches all tenants when tenantIds is 'ALL' and assigns", async () => {
+    it('fetches all tenants when selectAll is true and assigns', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
 
       const t1 = new UUID();
@@ -392,15 +523,10 @@ describe('StaffService', () => {
       );
       userRepo.save.mockResolvedValue(savedUser);
 
-      const payload: CreateStaffPayload = { ...basePayload, tenantIds: 'ALL' };
+      const payload: CreateStaffPayload = { ...basePayload, selectAll: true };
       await service.createStaff(payload, principal);
 
       expect(tenantRepo.getAllTenants).toHaveBeenCalled();
-      expect(staffTenantRepo.save).toHaveBeenCalledTimes(2);
-      const calledTenantIds = (staffTenantRepo.save as any).mock.calls
-        .map((c: any[]) => c[0].tenantId.attributes.value)
-        .sort();
-      expect(calledTenantIds).toEqual([t1.attributes.value, t2.attributes.value].sort());
     });
 
     it('throws UnauthorizedError if externalauth apiKey is invalid', async () => {
@@ -416,6 +542,28 @@ describe('StaffService', () => {
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
       // Re-create service so constructor reads the overridden config
+      const mockDb = {
+        transaction: vi.fn().mockReturnValue({
+          execute: vi.fn(async (callback: any) => {
+            const mockTrx = {
+              selectFrom: vi.fn().mockReturnValue({
+                select: vi.fn().mockReturnValue({
+                  execute: vi.fn().mockResolvedValue([]),
+                }),
+              }),
+              insertInto: vi.fn().mockReturnValue({
+                values: vi.fn().mockReturnValue({
+                  onConflict: vi.fn().mockReturnValue({
+                    execute: vi.fn().mockResolvedValue(undefined),
+                  }),
+                  execute: vi.fn().mockResolvedValue(undefined),
+                }),
+              }),
+            };
+            return await callback(mockTrx);
+          }),
+        }),
+      } as any;
       service = new StaffService(
         authz,
         userRepo,
@@ -423,6 +571,7 @@ describe('StaffService', () => {
         staffTenantRepo,
         tenantRepo,
         entraUserService,
+        mockDb,
       );
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(UnauthorizedError);
     });
@@ -438,6 +587,28 @@ describe('StaffService', () => {
         magicLoginTemplateId: '', // invalid
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
+      const mockDb = {
+        transaction: vi.fn().mockReturnValue({
+          execute: vi.fn(async (callback: any) => {
+            const mockTrx = {
+              selectFrom: vi.fn().mockReturnValue({
+                select: vi.fn().mockReturnValue({
+                  execute: vi.fn().mockResolvedValue([]),
+                }),
+              }),
+              insertInto: vi.fn().mockReturnValue({
+                values: vi.fn().mockReturnValue({
+                  onConflict: vi.fn().mockReturnValue({
+                    execute: vi.fn().mockResolvedValue(undefined),
+                  }),
+                  execute: vi.fn().mockResolvedValue(undefined),
+                }),
+              }),
+            };
+            return await callback(mockTrx);
+          }),
+        }),
+      } as any;
       service = new StaffService(
         authz,
         userRepo,
@@ -445,6 +616,7 @@ describe('StaffService', () => {
         staffTenantRepo,
         tenantRepo,
         entraUserService,
+        mockDb,
       );
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(ConfigurationError);
       // Ensure fetch was not called

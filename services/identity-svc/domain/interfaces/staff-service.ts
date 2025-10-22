@@ -77,10 +77,11 @@ export interface StaffListResponse {
 export interface CreateStaffPayload {
   email: string;
   tenantId: UUID;
+  selectAll: boolean;
   createdBy: UUID;
   updatedBy: UUID;
   roleIds?: UUID[];
-  tenantIds?: UUID[] | 'ALL';
+  tenantIds?: UUID[];
 }
 
 export interface CreateTenantStaffPayload {
