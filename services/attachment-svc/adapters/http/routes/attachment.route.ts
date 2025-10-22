@@ -98,6 +98,7 @@ export function attachmentRoutes(
       summary: 'Upload a file attachment',
       description:
         'Upload a file and create an attachment record. Optionally link to an entity. Accepts multipart/form-data with fields: file (required), fileName (required), fileDescription (optional), entityType (optional), entityId (optional), linkMetadata (optional JSON string).',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       consumes: ['multipart/form-data'],
       body: {
@@ -256,6 +257,7 @@ export function attachmentRoutes(
       tags: ['Attachments'],
       summary: 'Get attachment metadata',
       description: 'Retrieve metadata for a specific attachment',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentIdParamsSchema,
       response: {
@@ -318,6 +320,7 @@ export function attachmentRoutes(
       tags: ['Attachments'],
       summary: 'Get file download URL',
       description: 'Generate a temporary download URL for an attachment',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentIdParamsSchema,
       querystring: downloadQuerySchema,
@@ -384,6 +387,7 @@ export function attachmentRoutes(
       tags: ['Attachments'],
       summary: 'Delete attachment',
       description: 'Soft delete an attachment (must have no active links)',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentIdParamsSchema,
       response: {
@@ -424,6 +428,7 @@ export function attachmentRoutes(
       tags: ['Attachments'],
       summary: 'Search attachments',
       description: 'Search and filter attachments with pagination',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       querystring: searchQuerySchema,
       response: {

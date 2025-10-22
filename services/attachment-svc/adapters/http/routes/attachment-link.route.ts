@@ -80,6 +80,7 @@ export function attachmentLinkRoutes(
       tags: ['Attachment Links'],
       summary: 'Get attachment links',
       description: 'Retrieve all entity links for a specific attachment',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentIdParamsSchema,
       response: {
@@ -135,6 +136,7 @@ export function attachmentLinkRoutes(
       tags: ['Attachment Links'],
       summary: 'Link attachment to entity',
       description: 'Create a link between an attachment and an entity',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentIdParamsSchema,
       body: createLinkSchema,
@@ -194,6 +196,7 @@ export function attachmentLinkRoutes(
       tags: ['Attachment Links'],
       summary: 'Remove attachment link',
       description: 'Remove a link between an attachment and an entity',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentLinkParamsSchema,
       response: {
@@ -238,6 +241,7 @@ export function attachmentLinkRoutes(
       tags: ['Attachment Links'],
       summary: 'Get entity attachments',
       description: 'Retrieve all attachments linked to a specific entity',
+      security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: entityParamsSchema,
       response: {

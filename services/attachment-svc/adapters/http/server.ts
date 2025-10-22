@@ -52,6 +52,12 @@ export async function buildServer(): Promise<FastifyInstance> {
       uiConfig: {
         docExpansion: 'none',
         deepLinking: false,
+        persistAuthorization: true,
+        syntaxHighlight: {
+          theme: 'monokai',
+          activate: true,
+        },
+        tryItOutEnabled: true,
       },
     });
   }

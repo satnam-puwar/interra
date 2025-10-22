@@ -13,6 +13,7 @@ export class FileValidationService implements IFileValidationService {
     'image/webp',
     'text/plain',
     'text/csv',
+    'application/octet-stream',
     'application/json',
     'application/xml',
     'application/msword',
