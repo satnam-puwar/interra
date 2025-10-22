@@ -112,7 +112,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   // Register application routes - pass services as parameters
-  healthRoutes(fastify, diContainer.db);
+  healthRoutes(fastify, diContainer.db, diContainer.storageClient);
 
   // Register attachment routes
   attachmentRoutes(fastify, diContainer.attachmentService);
