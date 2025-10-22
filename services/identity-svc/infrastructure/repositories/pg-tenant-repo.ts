@@ -1,8 +1,9 @@
-import type { Kysely, SelectQueryBuilder } from 'kysely';
+import { type Kysely, type SelectQueryBuilder } from 'kysely';
 import type {
   ITenantRepository,
   TenantListQueryData,
   TenantListResponseData,
+  TenantModuleStatusPayload,
   TenantSortFieldData,
 } from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
@@ -168,12 +169,24 @@ export class PgTenantRepo implements ITenantRepository {
     return modules.map(module => ({ ...module, id: new UUID(module.id) }));
   }
 
-  async setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void> {
+  // Upsert tenant module status so it works when the entry does not exist
+  async setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void> {
     await this._client
-      .updateTable('identity.tenant_modules')
-      .set({ isActive: status })
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('moduleId', '=', moduleId.attributes.value)
+      .insertInto('identity.tenant_modules')
+      .values({
+        tenantId: payload.tenant_id.attributes.value,
+        moduleId: payload.module_id.attributes.value,
+        isActive: payload.status,
+        createdBy: payload.actorId.attributes.value,
+        updatedBy: payload.actorId.attributes.value,
+      })
+      .onConflict(oc =>
+        oc.columns(['tenantId', 'moduleId']).doUpdateSet({
+          isActive: payload.status,
+          updatedBy: payload.actorId.attributes.value,
+          updatedAt: new Date(),
+        }),
+      )
       .execute();
   }
 

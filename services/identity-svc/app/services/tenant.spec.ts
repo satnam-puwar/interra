@@ -13,6 +13,7 @@ import type {
 } from '@domain/interfaces/tenant-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   const attributes: TenantAttributes = {
@@ -92,6 +93,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
 }
 
 describe('TenantService', () => {
+  let authz: MockedObject<IAuthorizationService>;
   let tenantRepo: MockedObject<ITenantRepository>;
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
@@ -99,11 +101,15 @@ describe('TenantService', () => {
   let service: TenantService;
 
   beforeEach(() => {
+    authz = {
+      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+      can: vi.fn(),
+    } as unknown as MockedObject<IAuthorizationService>;
     tenantRepo = mockTenantRepo();
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
     externalAuthRepo = mockExternalAuthRepo();
-    service = new TenantService(tenantRepo, userRepo, externalAuthRepo, roleRepo);
+    service = new TenantService(authz, tenantRepo, userRepo, externalAuthRepo, roleRepo);
   });
 
   describe('createTenant', () => {
@@ -423,16 +429,40 @@ describe('TenantService', () => {
         { id: moduleId, name: 'Module 1', description: null, isCoreModule: false, isActive: true },
       ];
 
-      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined);
+      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined as any);
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
+      const actorId = new UUID();
+      const testPrincipal: Principal = {
+        authenticated: true,
+        userId: actorId,
+        tenantId: tenant.id,
+      } as Principal;
+
       await service.setTenantModuleStatus(
-        tenant.id.attributes.value,
-        moduleId.attributes.value,
-        true,
+        {
+          tenant_id: tenant.id,
+          module_id: moduleId,
+          status: true,
+          actorId,
+        },
+        testPrincipal,
       );
 
-      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(tenant.id, moduleId, true);
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        testPrincipal,
+        'tenant-module:update',
+        expect.objectContaining({
+          kind: 'tenant-module',
+          tenant: testPrincipal.tenantId,
+        }),
+      );
+      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith({
+        tenant_id: tenant.id,
+        module_id: moduleId,
+        status: true,
+        actorId,
+      });
     });
   });
 
@@ -444,16 +474,40 @@ describe('TenantService', () => {
         { id: moduleId, name: 'Module 1', description: null, isCoreModule: false, isActive: false },
       ];
 
-      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined);
+      tenantRepo.setTenantModuleStatus.mockResolvedValue(undefined as any);
       tenantRepo.getTenantModules.mockResolvedValue(modules);
 
+      const actorId = new UUID();
+      const testPrincipal: Principal = {
+        authenticated: true,
+        userId: actorId,
+        tenantId: tenant.id,
+      } as Principal;
+
       await service.setTenantModuleStatus(
-        tenant.id.attributes.value,
-        moduleId.attributes.value,
-        false,
+        {
+          tenant_id: tenant.id,
+          module_id: moduleId,
+          status: false,
+          actorId,
+        },
+        testPrincipal,
       );
 
-      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith(tenant.id, moduleId, false);
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        testPrincipal,
+        'tenant-module:update',
+        expect.objectContaining({
+          kind: 'tenant-module',
+          tenant: testPrincipal.tenantId,
+        }),
+      );
+      expect(tenantRepo.setTenantModuleStatus).toHaveBeenCalledWith({
+        tenant_id: tenant.id,
+        module_id: moduleId,
+        status: false,
+        actorId,
+      });
     });
   });
 
@@ -1338,7 +1392,23 @@ describe('TenantService', () => {
 
       tenantRepo.setTenantModuleStatus.mockRejectedValue(error);
 
-      await expect(service.setTenantModuleStatus(tenantId, moduleId, true)).rejects.toThrow(error);
+      const testPrincipal: Principal = {
+        authenticated: true,
+        userId: new UUID(),
+        tenantId: new UUID(),
+      } as Principal;
+
+      await expect(
+        service.setTenantModuleStatus(
+          {
+            tenant_id: new UUID(tenantId),
+            module_id: new UUID(moduleId),
+            status: true,
+            actorId: new UUID(),
+          },
+          testPrincipal,
+        ),
+      ).rejects.toThrow(error);
     });
 
     it('handles repository errors in searchTenantsWithModules', async () => {

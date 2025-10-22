@@ -7,6 +7,7 @@ import type {
   TenantPayload,
   UpdateTenantPayload,
 } from '@domain/interfaces/tenant-service';
+import type { TenantModuleStatusPayload } from '@domain/interfaces/tenant-repo';
 import type { ITenantRepository, TenantListQueryData } from '@domain/interfaces/tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -23,6 +24,8 @@ import {
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -53,6 +56,8 @@ export class TenantService implements ITenantService {
   private readonly roleRepository: IRoleRepository;
 
   constructor(
+    private readonly authz: IAuthorizationService,
+
     tenantRepo: ITenantRepository,
     userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository,
@@ -280,10 +285,18 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void> {
-    const tenantUuid = new UUID(tenantId);
-    const moduleUuid = new UUID(moduleId);
-    await this.tenantRepository.setTenantModuleStatus(tenantUuid, moduleUuid, status);
+  async setTenantModuleStatus(
+    payload: TenantModuleStatusPayload,
+    principal: Principal,
+  ): Promise<void> {
+    // implement enforceOrThrow
+    await this.authz.enforceOrThrow(principal, 'tenant-module:update', {
+      kind: 'tenant-module',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${payload.tenant_id.attributes.value}/tenant-module`,
+    });
+    await this.tenantRepository.setTenantModuleStatus(payload);
   }
 
   async searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse> {
