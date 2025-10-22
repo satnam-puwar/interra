@@ -29,7 +29,6 @@ export interface TenantDTO {
     address: string | null;
     isActive: boolean;
     isPublic: boolean;
-    status: 'active' | 'inactive';
   };
 }
 
@@ -47,7 +46,7 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
       address: tenant.attributes.address,
       isActive: tenant.attributes.isActive,
       isPublic: tenant.attributes.isPublic,
-      status: tenant.attributes.isActive ? 'active' : 'inactive',
+      // status: tenant.attributes.isActive ? 'active' : 'inactive',
     },
   };
 }

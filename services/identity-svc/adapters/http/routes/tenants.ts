@@ -17,7 +17,6 @@ const tenantAttributes = Type.Object({
   address: Type.Union([Type.String(), Type.Null()]),
   isActive: Type.Boolean(),
   isPublic: Type.Boolean(),
-  status: Type.Union([Type.Literal('active'), Type.Literal('inactive')]),
 });
 
 // Define the Tenant schema.
@@ -34,7 +33,6 @@ const tenantListItemSchema = Type.Object({
     address: Type.Union([Type.String(), Type.Null()]),
     isActive: Type.Boolean(),
     isPublic: Type.Boolean(),
-    status: Type.Union([Type.Literal('active'), Type.Literal('inactive')]),
     modules: Type.Array(
       Type.Object({
         id: Type.String({ format: 'uuid' }),
@@ -69,7 +67,7 @@ const tenantListQuerySchema = Type.Object({
   sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
 
   // Filters
-  status: Type.Optional(Type.Array(Type.Union([Type.Literal('active'), Type.Literal('inactive')]))),
+  isActive: Type.Optional(Type.Boolean()),
 
   // Search
   search: Type.Optional(Type.String({ minLength: 1 })),
@@ -147,6 +145,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async request => {
       const { id } = request.params;
+      console.log(id);
       const tenant = await tenantService.getTenantById(id);
 
       if (tenant === null) throw new NotFoundError(`Tenant with ID ${id} not found`);
@@ -311,7 +310,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const queryBuilder = new QueryBuilder({
         allowedSortFields: ['createdAt', 'updatedAt', 'isActive'],
-        allowedFilterFields: ['status'],
+        allowedFilterFields: ['isActive'],
         defaultPage: 1,
         defaultLimit: 20,
         maxLimit: 100,
@@ -350,7 +349,6 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             address: tenant.address ?? null,
             isActive: tenant.isActive,
             isPublic: tenant.isPublic,
-            status: tenant.status,
             modules: tenant.modules,
           },
         })),
