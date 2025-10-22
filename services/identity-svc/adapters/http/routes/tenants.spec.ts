@@ -121,7 +121,7 @@ function buildFastifyWithTenantService(
     checkUserByEmail: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
+    getRolesPaginated: vi.fn(),
     getRoleById: vi.fn(),
   };
 
