@@ -101,4 +101,6 @@ export interface IStorageClient {
   deleteFile(storageUri: string): Promise<void>;
 
   calculateSHA256(buffer: Buffer): Promise<string>;
+
+  isHealthy(): Promise<boolean>;
 }

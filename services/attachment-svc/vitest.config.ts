@@ -8,7 +8,7 @@ export default defineConfig({
     environment: 'node',
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
+      reporter: ['lcov', 'text', 'json', 'html'],
       exclude: [
         'node_modules/**',
         'dist/**',
@@ -17,7 +17,14 @@ export default defineConfig({
         'main.ts',
         'di.ts',
         'infrastructure/database/migrations/**',
+        'vitest.config.ts',
       ],
+      thresholds: {
+        statements: 85,
+        branches: 85,
+        functions: 85,
+        lines: 85,
+      },
     },
   },
 });

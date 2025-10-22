@@ -248,7 +248,12 @@ describe('AttachmentService', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       storageClient.generateDownloadUrl.mockResolvedValue('https://download.url/test.pdf');
 
-      const result = await service.generateDownloadUrl(attachmentId, expiresInSeconds, principal);
+      const result = await service.generateDownloadUrl(
+        attachmentId,
+        expiresInSeconds,
+        'attachment',
+        principal,
+      );
 
       expect(result.downloadUrl).toBe('https://download.url/test.pdf');
       expect(result.attachment).toEqual(mockAttachment);
@@ -257,6 +262,7 @@ describe('AttachmentService', () => {
         mockAttachment.storageUri,
         expect.objectContaining({
           expiresInSeconds,
+          contentDisposition: 'attachment; filename="test.pdf"',
         }),
       );
     });
@@ -266,9 +272,9 @@ describe('AttachmentService', () => {
 
       attachmentRepository.findById.mockResolvedValue(null);
 
-      await expect(service.generateDownloadUrl(attachmentId, 3600, principal)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        service.generateDownloadUrl(attachmentId, 3600, 'attachment', principal),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 

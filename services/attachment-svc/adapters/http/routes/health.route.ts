@@ -1,6 +1,9 @@
 import { allowAnonymous } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import type { IStorageClient } from '@src/domain/interfaces';
+import type { AttachmentDatabase } from '@src/infrastructure/database/database';
+import type { FastifyInstance } from 'fastify';
+import type { Kysely } from 'kysely';
 
 // Define the health check response schema
 const healthSchema = Type.Object({
@@ -30,7 +33,11 @@ const livenessSchema = Type.Object({
 // Shared config for public (anonymous) routes
 export const PUBLIC_ROUTE_CONFIG = { config: { auth: allowAnonymous } } as const;
 
-const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+export function healthRoutes(
+  fastify: FastifyInstance,
+  db: Kysely<AttachmentDatabase>,
+  storageClient: IStorageClient,
+): void {
   // Basic health endpoint
   fastify.get<{
     Reply: {
@@ -75,14 +82,7 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         security: [],
         response: {
           200: readinessSchema,
-          503: Type.Object({
-            status: Type.Literal('not_ready'),
-            checks: Type.Object({
-              database: Type.String(),
-              blob_storage: Type.String(),
-            }),
-            timestamp: Type.String({ format: 'date-time' }),
-          }),
+          503: readinessSchema,
         },
       },
     },
@@ -92,14 +92,21 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         blob_storage: 'healthy',
       };
 
-      // TODO: Add actual database connectivity check
-      // try {
-      //   await fastify.db.selectFrom('attachment.attachments').selectAll().limit(1).execute();
-      // } catch (error) {
-      //   checks.database = 'unhealthy';
-      // }
+      // database connectivity check
+      try {
+        await db.selectFrom('attachment.attachments').selectAll().limit(1).execute();
+      } catch {
+        checks.database = 'unhealthy';
+      }
 
-      // TODO: Add blob storage connectivity check
+      try {
+        const isHealthy = await storageClient.isHealthy();
+        if (isHealthy === false) {
+          checks.blob_storage = 'unhealthy';
+        }
+      } catch {
+        checks.blob_storage = 'unhealthy';
+      }
 
       const allHealthy = Object.values(checks).every(status => status === 'healthy');
 
@@ -148,6 +155,4 @@ const healthRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       };
     },
   );
-};
-
-export default healthRoutes;
+}

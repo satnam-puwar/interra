@@ -41,6 +41,25 @@ export class AzureBlobStorageClient implements IStorageClient {
     }
   }
 
+  async isHealthy(): Promise<boolean> {
+    if (this.useMock) {
+      return true;
+    }
+
+    if (this.blobServiceClient == null) {
+      return false;
+    }
+
+    try {
+      // Try to list containers as a health check
+      const iter = this.blobServiceClient.listContainers().byPage({ maxPageSize: 1 });
+      const { done } = await iter.next();
+      return !(done ?? false);
+    } catch {
+      return false;
+    }
+  }
+
   async uploadFile(
     tenantId: UUID,
     attachmentId: UUID,

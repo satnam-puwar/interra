@@ -15,6 +15,7 @@ import type {
   IAttachmentService,
   IAttachmentLinkService,
   IFileValidationService,
+  IStorageClient,
 } from '@domain/interfaces';
 
 import { KyselyAttachmentRepository } from '@infrastructure/repositories/kysely-attachment.repo';
@@ -30,6 +31,7 @@ export interface AttachmentServiceDIContainer {
   attachmentService: IAttachmentService;
   attachmentLinkService: IAttachmentLinkService;
   fileValidationService: IFileValidationService;
+  storageClient: IStorageClient;
   db: Kysely<AttachmentDatabase>;
 }
 
@@ -98,6 +100,7 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
     attachmentService,
     attachmentLinkService,
     fileValidationService,
+    storageClient,
     db,
   };
 }
