@@ -155,14 +155,14 @@ export class StaffService implements IStaffService {
                 tenantId: tenantId.attributes.value,
                 isActive: true,
                 createdBy: payload.createdBy.attributes.value,
-                updatedBy: payload.createdBy.attributes.value,
+                updatedBy: payload.updatedBy.attributes.value,
                 createdAt: new Date(),
                 updatedAt: new Date(),
               })
               .onConflict(oc =>
                 oc.columns(['userId', 'tenantId']).doUpdateSet({
                   isActive: true,
-                  updatedBy: payload.createdBy.attributes.value,
+                  updatedBy: payload.updatedBy.attributes.value,
                   updatedAt: new Date(),
                 }),
               )

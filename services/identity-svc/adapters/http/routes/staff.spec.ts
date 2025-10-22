@@ -158,20 +158,23 @@ function buildFastifyWithUserService(
   fastify.decorateRequest('diContainer', {
     getter: () => diContainer,
   });
-  fastify.decorateRequest('userPayload', { getter: () => userPayload });
-  // Provide a minimal principal so tenantResolutionMiddleware can resolve tenant without auth plugins
+  fastify.decorateRequest('userPayload', {
+    getter: () => userPayload,
+  });
+
+  // Decorate request with principal for tenant resolution middleware
   fastify.decorateRequest('principal', {
     getter: () => ({
       authenticated: true,
       userId: userPayload.userId,
       tenantId: userPayload.tenantId,
     }),
-  } as any);
+  });
+
   fastify.register(staffRoutes);
   return fastify;
 }
 
-// --- Tests ---
 describe('staff routes', () => {
   let userService: MockedObject<IUserService>;
   let staffService: MockedObject<IStaffService>;
@@ -196,9 +199,11 @@ describe('staff routes', () => {
       assignTenantsToStaff: vi.fn(),
     } as any;
     context.userPayload = createMockUserPayload();
-    // set mocked getAuthenticatedUser return
+
+    // Mock getAuthenticatedUser to return the userPayload
     const { getAuthenticatedUser } = await import('@intterra/http');
     (getAuthenticatedUser as any).mockReturnValue(context.userPayload);
+
     fastify = buildFastifyWithUserService(
       userService,
       entraUserService,
