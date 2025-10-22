@@ -894,6 +894,7 @@ describe('InvitationService', () => {
     it('extends link expiry for provided ids', async () => {
       const id = new UUID();
       const date = new Date(Date.now() + 3600_000);
+      const newExpiry = new Date(Date.now() + 3800_000);
       // Mock repo to return the invitation(s) for the provided ids
       invitationRepo.getGuestInvitationsById = vi.fn().mockResolvedValue([
         {
@@ -905,10 +906,10 @@ describe('InvitationService', () => {
         },
       ]) as any;
 
-      await service.extendGuestInvitationExpiry([id], date, principal);
+      await service.extendGuestInvitationExpiry([id], newExpiry, principal);
       expect(invitationRepo.extendGuestInvitationLinkExpiry).toHaveBeenCalledWith(
         [id],
-        date,
+        newExpiry,
         principal.userId,
         principal.tenantId,
       );
@@ -917,20 +918,21 @@ describe('InvitationService', () => {
     it('extends account expiry for provided ids', async () => {
       const id = new UUID();
       const date = new Date(Date.now() + 3600_000);
+      const newExpiry = new Date(Date.now() + 3800_000);
       invitationRepo.getGuestInvitationsById = vi.fn().mockResolvedValue([
         {
           id,
           linkExpiresAt: date.toISOString(),
-          accountExpiresAt: date.toISOString(),
+          accountExpiresAt: newExpiry.toISOString(),
           revokedAt: null,
           acceptedAt: null,
         },
       ]) as any;
 
-      await service.extendGuestInvitationExpiry([id], date, principal);
+      await service.extendGuestInvitationExpiry([id], newExpiry, principal);
       expect(invitationRepo.extendGuestInvitationLinkExpiry).toHaveBeenCalledWith(
         [id],
-        date,
+        newExpiry,
         principal.userId,
         principal.tenantId,
       );

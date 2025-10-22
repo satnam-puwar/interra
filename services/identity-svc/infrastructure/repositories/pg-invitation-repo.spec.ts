@@ -3101,6 +3101,11 @@ describe('PgInvitationRepo', async () => {
           })
           .where('id', '=', created.id)
           .execute();
+
+        // assert rejection for accepted invitation
+        await expect(
+          invitationRepo.extendGuestInvitationLinkExpiry([id], newLink, systemUserId, tenantId),
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
 
       it('rejects when invitation not found', async () => {

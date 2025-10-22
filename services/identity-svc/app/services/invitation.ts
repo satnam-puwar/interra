@@ -604,7 +604,7 @@ export class InvitationService implements IInvitationService {
 
     // validate each invitation's current link expiry
     for (const invitation of guestInvitations) {
-      if (invitation.linkExpiresAt > newExpiry.toISOString()) {
+      if (newExpiry.getTime() <= new Date(invitation.linkExpiresAt).getTime()) {
         throw new BadValueError(
           `New link expiry date must be later than the current link expiry for ${invitation.email}`,
         );
@@ -651,7 +651,7 @@ export class InvitationService implements IInvitationService {
     );
 
     if (!existingInvitation) {
-      throw new BadValueError('Guest invitation not found or does not belong to the tenant');
+      throw new NotFoundError('Guest invitation not found or does not belong to the tenant');
     }
     if (existingInvitation.isDeleted) {
       throw new BadValueError('Guest invitation is already deleted');

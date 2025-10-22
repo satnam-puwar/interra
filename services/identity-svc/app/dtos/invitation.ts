@@ -231,6 +231,7 @@ export interface UserInvitationsDTO {
       name: string;
       description: string | null;
     }[];
+    link: string;
   };
 }
 
