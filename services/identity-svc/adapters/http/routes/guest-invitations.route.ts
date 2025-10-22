@@ -586,7 +586,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         auth: {
           requires: [
             {
-              action: 'guest-invitation:extend',
+              action: 'guest-invitation:update',
               resource: (req: FastifyRequest): Resource => {
                 return describeResource(req, 'guest-invitation', SERVICE_NAME);
               },
