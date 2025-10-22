@@ -627,6 +627,130 @@ describe('KyselyAttachmentRepository', () => {
       expect(result.data.some(a => a.deleted)).toBe(true);
     });
 
+    it('should filter by entityType and entityId', async () => {
+      const principal = createMockPrincipal();
+      const entityId = new UUID();
+
+      // Create an attachment and link it to an entity
+      const attachmentRequest = createMockAttachmentRequest({ fileHash: 'linked-attachment' });
+      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+
+      // Create a link to the attachment
+      await db
+        .insertInto('attachment.attachment_links')
+        .values({
+          id: new UUID().attributes.value,
+          tenantId: testTenantId,
+          attachmentId: attachment.id.attributes.value,
+          entityType: 'incident',
+          entityId: entityId.attributes.value,
+          metadata: null,
+          deleted: false,
+          createdBy: systemUserId,
+          createdAt: new Date(),
+          modifiedBy: systemUserId,
+          modifiedAt: new Date(),
+        })
+        .execute();
+
+      // Search by entityType and entityId
+      const result = await attachmentRepo.findMany(
+        {
+          tenantId: new UUID(testTenantId),
+          entityType: 'incident',
+          entityId: entityId,
+          limit: 10,
+          sortOrder: 'desc',
+        },
+        principal,
+      );
+
+      expect(result.data.length).toBe(1);
+      expect(result.data[0].id.attributes.value).toBe(attachment.id.attributes.value);
+    });
+
+    it('should filter by entityType and entityId with no results', async () => {
+      const principal = createMockPrincipal();
+      const nonExistentEntityId = new UUID();
+
+      const result = await attachmentRepo.findMany(
+        {
+          tenantId: new UUID(testTenantId),
+          entityType: 'incident',
+          entityId: nonExistentEntityId,
+          limit: 10,
+          sortOrder: 'desc',
+        },
+        principal,
+      );
+
+      expect(result.data.length).toBe(0);
+    });
+
+    it('should use cursor with ascending sort order', async () => {
+      const principal = createMockPrincipal();
+
+      const firstPage = await attachmentRepo.findMany(
+        {
+          tenantId: new UUID(testTenantId),
+          limit: 1,
+          sortOrder: 'asc',
+        },
+        principal,
+      );
+
+      expect(firstPage.data.length).toBe(1);
+      expect(firstPage.pagination.hasMore).toBe(true);
+      expect(firstPage.pagination.nextCursor).toBeDefined();
+
+      const secondPage = await attachmentRepo.findMany(
+        {
+          tenantId: new UUID(testTenantId),
+          limit: 1,
+          cursor: firstPage.pagination.nextCursor,
+          sortOrder: 'asc',
+        },
+        principal,
+      );
+
+      expect(secondPage.data.length).toBe(1);
+      expect(secondPage.data[0].createdAt.getTime()).toBeGreaterThanOrEqual(
+        firstPage.data[0].createdAt.getTime(),
+      );
+    });
+
+    it('should use cursor with descending sort order', async () => {
+      const principal = createMockPrincipal();
+
+      const firstPage = await attachmentRepo.findMany(
+        {
+          tenantId: new UUID(testTenantId),
+          limit: 1,
+          sortOrder: 'desc',
+        },
+        principal,
+      );
+
+      expect(firstPage.data.length).toBe(1);
+      expect(firstPage.pagination.hasMore).toBe(true);
+      expect(firstPage.pagination.nextCursor).toBeDefined();
+
+      const secondPage = await attachmentRepo.findMany(
+        {
+          tenantId: new UUID(testTenantId),
+          limit: 1,
+          cursor: firstPage.pagination.nextCursor,
+          sortOrder: 'desc',
+        },
+        principal,
+      );
+
+      expect(secondPage.data.length).toBe(1);
+      expect(secondPage.data[0].createdAt.getTime()).toBeLessThanOrEqual(
+        firstPage.data[0].createdAt.getTime(),
+      );
+    });
+
     it('should respect limit constraint', async () => {
       const principal = createMockPrincipal();
 

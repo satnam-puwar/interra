@@ -18,6 +18,7 @@ export default defineConfig({
         'di.ts',
         'infrastructure/database/migrations/**',
         'vitest.config.ts',
+        'adapters/http/tests/server-factory.ts',
       ],
       thresholds: {
         statements: 85,

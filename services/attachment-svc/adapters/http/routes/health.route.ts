@@ -23,6 +23,16 @@ const readinessSchema = Type.Object({
   timestamp: Type.String({ format: 'date-time' }),
 });
 
+// Define the not ready response schema
+const notReadySchema = Type.Object({
+  status: Type.Literal('not_ready'),
+  checks: Type.Object({
+    database: Type.String(),
+    blob_storage: Type.String(),
+  }),
+  timestamp: Type.String({ format: 'date-time' }),
+});
+
 // Define the liveness check response schema
 const livenessSchema = Type.Object({
   status: Type.Literal('alive'),
@@ -82,7 +92,7 @@ export function healthRoutes(
         security: [],
         response: {
           200: readinessSchema,
-          503: readinessSchema,
+          503: notReadySchema,
         },
       },
     },

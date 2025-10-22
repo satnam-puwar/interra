@@ -63,23 +63,23 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
   ): Promise<PaginatedResult<Attachment>> {
     let query = this.db
       .selectFrom('attachment.attachments')
-      .selectAll()
-      .where('tenantId', '=', criteria.tenantId.attributes.value);
+      .selectAll('attachment.attachments')
+      .where('attachment.attachments.tenantId', '=', criteria.tenantId.attributes.value);
 
     if (!(criteria.includeDeleted ?? false)) {
-      query = query.where('deleted', '=', false);
+      query = query.where('attachment.attachments.deleted', '=', false);
     }
 
     if (criteria.contentType !== null && criteria.contentType !== undefined) {
-      query = query.where('contentType', '=', criteria.contentType);
+      query = query.where('attachment.attachments.contentType', '=', criteria.contentType);
     }
 
     if (criteria.fromDate) {
-      query = query.where('createdAt', '>=', criteria.fromDate);
+      query = query.where('attachment.attachments.createdAt', '>=', criteria.fromDate);
     }
 
     if (criteria.toDate) {
-      query = query.where('createdAt', '<=', criteria.toDate);
+      query = query.where('attachment.attachments.createdAt', '<=', criteria.toDate);
     }
 
     if (criteria.entityType !== undefined && criteria.entityType !== null && criteria.entityId) {
@@ -100,15 +100,21 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       if (criteria.sortOrder === 'asc') {
         query = query.where(eb =>
           eb.or([
-            eb('createdAt', '>', cursorData.createdAt),
-            eb.and([eb('createdAt', '=', cursorData.createdAt), eb('id', '>', cursorData.id)]),
+            eb('attachment.attachments.createdAt', '>', cursorData.createdAt),
+            eb.and([
+              eb('attachment.attachments.createdAt', '=', cursorData.createdAt),
+              eb('attachment.attachments.id', '>', cursorData.id),
+            ]),
           ]),
         );
       } else {
         query = query.where(eb =>
           eb.or([
-            eb('createdAt', '<', cursorData.createdAt),
-            eb.and([eb('createdAt', '=', cursorData.createdAt), eb('id', '<', cursorData.id)]),
+            eb('attachment.attachments.createdAt', '<', cursorData.createdAt),
+            eb.and([
+              eb('attachment.attachments.createdAt', '=', cursorData.createdAt),
+              eb('attachment.attachments.id', '<', cursorData.id),
+            ]),
           ]),
         );
       }
@@ -116,8 +122,8 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
 
     // Apply ordering
     query = query
-      .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc')
-      .orderBy('id', 'asc');
+      .orderBy('attachment.attachments.createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc')
+      .orderBy('attachment.attachments.id', 'asc');
 
     // Fetch one more than limit to check if there are more results
     const limit = Math.min(criteria.limit, 1000);

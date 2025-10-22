@@ -47,6 +47,27 @@ describe('Environment Configuration', () => {
         expect(() => loadEnvironment()).toThrow('AZURE_STORAGE_ACCOUNT_NAME must be set');
       });
 
+      it('should throw ConfigurationError when AZURE_STORAGE_ACCOUNT_NAME is empty', () => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('AZURE_STORAGE_ACCOUNT_NAME', '   ');
+        vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('AZURE_STORAGE_ACCOUNT_NAME must be set');
+      });
+
+      it('should throw ConfigurationError when AZURE_STORAGE_CONTAINER_NAME is empty', () => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('AZURE_STORAGE_ACCOUNT_NAME', 'testaccount');
+        vi.stubEnv('AZURE_STORAGE_CONTAINER_NAME', '   ');
+        vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('AZURE_STORAGE_CONTAINER_NAME must be set');
+      });
+
       it('should not throw ConfigurationError when AZURE_STORAGE_CONNECTION_STRING is missing', () => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
@@ -95,6 +116,13 @@ describe('Environment Configuration', () => {
 
       it('should use default NODE_ENV as development when not set', () => {
         vi.stubEnv('NODE_ENV', '');
+        const config = loadEnvironment();
+        expect(config.nodeEnv).toBe('development');
+      });
+
+      it('should use default NODE_ENV as development when undefined', () => {
+        // Explicitly delete NODE_ENV to test undefined case
+        delete process.env.NODE_ENV;
         const config = loadEnvironment();
         expect(config.nodeEnv).toBe('development');
       });

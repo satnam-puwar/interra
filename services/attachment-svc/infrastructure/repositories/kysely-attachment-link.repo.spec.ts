@@ -649,6 +649,49 @@ describe('KyselyAttachmentLinkRepository', () => {
       expect(found?.createdAt.getTime()).toBe(created.createdAt.getTime());
       expect(found?.modifiedAt.getTime()).toBe(created.modifiedAt.getTime());
     });
+
+    it('should handle metadata stored as JSON string in database', async () => {
+      const principal = createMockPrincipal();
+      const attachmentRequest = createMockAttachmentRequest();
+      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+
+      const metadata = { category: 'test', priority: 'high' };
+      const linkRequest = createMockLinkRequest(attachment.id, { metadata });
+      const created = await linkRepo.create(linkRequest, principal);
+
+      // Manually update metadata as a JSON string to simulate certain driver behaviors
+      await db
+        .updateTable('attachment.attachment_links')
+        .set({ metadata: JSON.stringify(metadata) as any })
+        .where('id', '=', created.id.attributes.value)
+        .execute();
+
+      // Fetch the link - should parse the JSON string correctly
+      const found = await linkRepo.findById(created.id, principal);
+
+      expect(found?.metadata).toEqual(metadata);
+    });
+
+    it('should handle metadata as null', async () => {
+      const principal = createMockPrincipal();
+      const attachmentRequest = createMockAttachmentRequest();
+      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+
+      const linkRequest = createMockLinkRequest(attachment.id, { metadata: { test: 'data' } });
+      const created = await linkRepo.create(linkRequest, principal);
+
+      // Manually update metadata to null
+      await db
+        .updateTable('attachment.attachment_links')
+        .set({ metadata: null })
+        .where('id', '=', created.id.attributes.value)
+        .execute();
+
+      // Should return empty object when metadata is null
+      const found = await linkRepo.findById(created.id, principal);
+
+      expect(found?.metadata).toEqual({});
+    });
   });
 
   describe('query operations', () => {
