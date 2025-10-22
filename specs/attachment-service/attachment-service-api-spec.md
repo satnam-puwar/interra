@@ -265,15 +265,22 @@ Get secure download URL for attachment.
 
 **Query Parameters**:
 - `expires_in` (integer, optional): URL expiry time in seconds (default: 3600, max: 86400)
+- `content_disposition` (string, optional): Content disposition type - either `inline` (display in browser) or `attachment` (download file). Default: `attachment`
 
 **Headers**:
 - `X-Tenant-Id` (string, optional): Tenant UUID. If not provided, uses authenticated user's tenant.
 
 **Authorization**: Requires `attachments:read` permission on specific attachment resource
 
-**Example Request**:
+**Example Request** (Download):
 ```bash
-GET /attachments/550e8400-e29b-41d4-a716-446655440000/download?expires_in=7200
+GET /attachments/550e8400-e29b-41d4-a716-446655440000/download?expires_in=7200&content_disposition=attachment
+X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc
+```
+
+**Example Request** (View in browser):
+```bash
+GET /attachments/550e8400-e29b-41d4-a716-446655440000/download?expires_in=7200&content_disposition=inline
 X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc
 ```
 
@@ -371,6 +378,56 @@ Create a link between an attachment and an entity.
   }
 }
 ```
+
+#### GET /attachments/{id}/links
+Get all entity links for a specific attachment.
+
+**Path Parameters**:
+- `id` (string, required): Attachment UUID
+
+**Headers**:
+- `X-Tenant-Id` (string, optional): Tenant UUID. If not provided, uses authenticated user's tenant.
+
+**Authorization**: Requires `attachment-links:read` permission
+
+**Example Request**:
+```bash
+GET /attachments/550e8400-e29b-41d4-a716-446655440000/links
+X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc
+```
+
+**Response**: 200 OK
+```json
+{
+  "success": true,
+  "data": {
+    "links": [
+      {
+        "id": "550e8400-e29b-41d4-a716-446655440002",
+        "tenant_id": "987fcdeb-51d2-43f8-b123-123456789abc",
+        "attachment_id": "550e8400-e29b-41d4-a716-446655440000",
+        "entity_type": "IncidentReport",
+        "entity_id": "550e8400-e29b-41d4-a716-446655440000",
+        "metadata": {
+          "attachment_category": "evidence",
+          "priority": "high"
+        },
+        "created_at": "2025-10-20T10:30:00Z",
+        "created_by": "123e4567-e89b-12d3-a456-426614174000"
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2025-10-20T10:30:00Z",
+    "correlation_id": "api-123e4567-e89b-12d3-a456-426614174000"
+  }
+}
+```
+
+**Error Responses**:
+- `404 Not Found`: Attachment not found
+- `401 Unauthorized`: Missing or invalid JWT token
+- `403 Forbidden`: Insufficient permissions
 
 #### GET /entities/{entity_type}/{entity_id}/attachments
 Get all attachments linked to a specific entity.
@@ -631,7 +688,13 @@ curl -X POST "https://attachment-svc.intterra.io/attachments" \
 
 ### Get Download URL
 ```bash
-curl -X GET "https://attachment-svc.intterra.io/attachments/550e8400-e29b-41d4-a716-446655440000/download?expires_in=7200" \
+# Download file (default behavior)
+curl -X GET "https://attachment-svc.intterra.io/attachments/550e8400-e29b-41d4-a716-446655440000/download?expires_in=7200&content_disposition=attachment" \
+  -H "Authorization: Bearer your_jwt_token" \
+  -H "X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc"
+
+# View in browser
+curl -X GET "https://attachment-svc.intterra.io/attachments/550e8400-e29b-41d4-a716-446655440000/download?expires_in=7200&content_disposition=inline" \
   -H "Authorization: Bearer your_jwt_token" \
   -H "X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc"
 ```
@@ -665,10 +728,17 @@ const attachment = await client.createAttachment({
   tenantId: '987fcdeb-51d2-43f8-b123-123456789abc'
 });
 
-// Get download URL
+// Get download URL (download file)
 const downloadUrl = await client.getDownloadUrl(
   attachment.id,
-  { expiresIn: 7200 },
+  { expiresIn: 7200, contentDisposition: 'attachment' },
+  { tenantId: '987fcdeb-51d2-43f8-b123-123456789abc' }
+);
+
+// Get download URL (view in browser)
+const viewUrl = await client.getDownloadUrl(
+  attachment.id,
+  { expiresIn: 7200, contentDisposition: 'inline' },
   { tenantId: '987fcdeb-51d2-43f8-b123-123456789abc' }
 );
 

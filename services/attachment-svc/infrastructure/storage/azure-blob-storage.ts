@@ -1,22 +1,12 @@
 import { DefaultAzureCredential } from '@azure/identity';
-import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
+import { BlobSASPermissions, BlobServiceClient } from '@azure/storage-blob';
+import { getEnvironment } from '@config/environment';
+import type { DownloadUrlOptions, IStorageClient, UploadResult } from '@domain/interfaces';
+import { ConfigurationError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import crypto from 'crypto';
-import { getEnvironment } from '@config/environment';
-import { ConfigurationError } from '@intterra/errors';
 
-export interface UploadResult {
-  storageUri: string;
-  contentMd5: string;
-  eTag: string;
-}
-
-export interface DownloadUrlOptions {
-  expiresInSeconds: number;
-  permissions: 'read' | 'read-write';
-}
-
-export class AzureBlobStorageClient {
+export class AzureBlobStorageClient implements IStorageClient {
   private readonly blobServiceClient?: BlobServiceClient | null = null;
   private readonly containerName: string;
   private readonly useMock: boolean;
@@ -30,11 +20,17 @@ export class AzureBlobStorageClient {
 
     if (!this.useMock) {
       try {
-        const credential = new DefaultAzureCredential();
-        this.blobServiceClient = new BlobServiceClient(
-          `https://${env.azureStorageAccountName}.blob.core.windows.net`,
-          credential,
-        );
+        if (env.azureStorageConnectionString != null && env.azureStorageConnectionString !== '') {
+          this.blobServiceClient = BlobServiceClient.fromConnectionString(
+            env.azureStorageConnectionString,
+          );
+        } else {
+          const credential = new DefaultAzureCredential();
+          this.blobServiceClient = new BlobServiceClient(
+            `https://${env.azureStorageAccountName}.blob.core.windows.net`,
+            credential,
+          );
+        }
       } catch (error) {
         console.warn(
           'Failed to initialize Azure Blob Storage client, using mock implementation:',
@@ -97,19 +93,43 @@ export class AzureBlobStorageClient {
       throw new ConfigurationError('BlobServiceClient is not initialized');
     }
 
-    // Real implementation would use SAS token generation
+    // Parse the storageUri to get container and blob name
+    const url = new URL(storageUri);
+    const [, containerName, ...blobPathParts] = url.pathname.split('/');
+    const blobName = blobPathParts.join('/');
+
+    if (!containerName || !blobName) {
+      throw new ConfigurationError('Invalid storageUri format');
+    }
+
+    const containerClient = this.blobServiceClient.getContainerClient(containerName);
+    const blobClient = containerClient.getBlobClient(blobName);
+
+    // Set permissions
+    const permissions = new BlobSASPermissions();
+    permissions.read = true;
+
+    // Set expiry
     const expiresOn = new Date();
     expiresOn.setSeconds(expiresOn.getSeconds() + options.expiresInSeconds);
 
-    const permissions = new BlobSASPermissions();
-    permissions.read = true;
-    if (options.permissions === 'read-write') {
-      permissions.write = true;
+    // Generate SAS token
+    const sasOptions: Parameters<typeof blobClient.generateSasUrl>[0] = {
+      permissions,
+      expiresOn,
+    };
+
+    if (options.contentType !== undefined) {
+      sasOptions.contentType = options.contentType;
     }
 
-    // Note: This is a simplified implementation
-    // Real implementation would need the blob client and proper credentials
-    return Promise.resolve(`${storageUri}?sig=sas-token&se=${expiresOn.toISOString()}`);
+    if (options.contentDisposition !== undefined) {
+      sasOptions.contentDisposition = options.contentDisposition;
+    }
+
+    const sasUrl = await blobClient.generateSasUrl(sasOptions);
+
+    return sasUrl;
   }
 
   async deleteFile(storageUri: string): Promise<void> {
@@ -137,6 +157,13 @@ export class AzureBlobStorageClient {
     const blobClient = containerClient.getBlobClient(blobName);
 
     await blobClient.delete();
+  }
+
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
+  async calculateSHA256(buffer: Buffer): Promise<string> {
+    const hash = crypto.createHash('sha256');
+    hash.update(buffer);
+    return Promise.resolve(hash.digest('hex'));
   }
 
   private mockUploadFile(
@@ -175,11 +202,5 @@ export class AzureBlobStorageClient {
     const hash = crypto.createHash('md5');
     hash.update(buffer);
     return hash.digest();
-  }
-
-  calculateSHA256(buffer: Buffer): Promise<string> {
-    const hash = crypto.createHash('sha256');
-    hash.update(buffer);
-    return Promise.resolve(hash.digest('hex'));
   }
 }

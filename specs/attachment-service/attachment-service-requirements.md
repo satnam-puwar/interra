@@ -141,11 +141,15 @@ Container: attachments
   - Multipart form data with file and metadata
   - Returns attachment metadata and upload confirmation
 - **GET /attachments/{id}**: Retrieve attachment metadata (supports X-Tenant-Id header)
-- **GET /attachments/{id}/download**: Get secure download URL (supports X-Tenant-Id header)
+- **GET /attachments/{id}/download**: Get secure download URL with optional content disposition control (supports X-Tenant-Id header)
+  - Query Parameters:
+    - `expires_in`: URL expiry time in seconds (default: 3600, max: 86400)
+    - `content_disposition`: Content disposition type - `inline` (view in browser) or `attachment` (download file, default)
 - **DELETE /attachments/{id}**: Delete attachment and file (supports X-Tenant-Id header)
 
 ##### Entity-Attachment Links
 - **POST /attachments/{id}/links**: Link attachment to entity (supports X-Tenant-Id header)
+- **GET /attachments/{id}/links**: Get all entity links for an attachment (supports X-Tenant-Id header)
 - **GET /entities/{entity_type}/{entity_id}/attachments**: Get all attachments for entity (supports X-Tenant-Id header)
 - **DELETE /attachments/{id}/links/{link_id}**: Remove entity-attachment link (supports X-Tenant-Id header)
 

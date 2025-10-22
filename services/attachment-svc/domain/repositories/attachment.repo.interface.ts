@@ -4,8 +4,8 @@ import type {
   Attachment,
   CreateAttachmentRequest,
   AttachmentSearchCriteria,
-} from '../entities/attachment.entity';
-import type { PaginatedResult } from '../entities/paginated-result';
+} from '@domain/entities/attachment.entity';
+import type { PaginatedResult } from '@domain/entities/paginated-result';
 
 export interface IAttachmentRepository {
   create(request: CreateAttachmentRequest, principal: Principal): Promise<Attachment>;

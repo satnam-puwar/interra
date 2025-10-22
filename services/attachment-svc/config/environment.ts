@@ -47,31 +47,28 @@ interface EnvironmentConfig {
  */
 export function loadEnvironment(): EnvironmentConfig {
   // Required variables
-  const jwtSecret = process.env.JWT_SECRET?.trim();
-  if (jwtSecret == null) {
+  const jwtSecret = process.env.JWT_SECRET?.trim() ?? '';
+  if (jwtSecret === '') {
     throw new ConfigurationError('JWT_SECRET must be set');
   }
 
-  const pgConnectionString = process.env.PG_CONNECTION_STRING?.trim();
-  if (pgConnectionString == null) {
+  const pgConnectionString = process.env.PG_CONNECTION_STRING?.trim() ?? '';
+  if (pgConnectionString === '') {
     throw new ConfigurationError('PG_CONNECTION_STRING must be set');
   }
 
   const azureStorageContainerName =
-    process.env.AZURE_STORAGE_CONTAINER_NAME?.trim() != null
-      ? process.env.AZURE_STORAGE_CONTAINER_NAME.trim()
-      : 'attachments';
+    process.env.AZURE_STORAGE_CONTAINER_NAME?.trim() ?? 'attachments';
+  if (azureStorageContainerName === '') {
+    throw new ConfigurationError('AZURE_STORAGE_CONTAINER_NAME must be set');
+  }
 
-  const azureStorageAccountName = process.env.AZURE_STORAGE_ACCOUNT_NAME?.trim();
-  if (azureStorageAccountName == null) {
+  const azureStorageAccountName = process.env.AZURE_STORAGE_ACCOUNT_NAME?.trim() ?? '';
+  if (azureStorageAccountName === '') {
     throw new ConfigurationError('AZURE_STORAGE_ACCOUNT_NAME must be set');
   }
 
   const azureStorageConnectionString = process.env.AZURE_STORAGE_CONNECTION_STRING?.trim();
-  if (azureStorageConnectionString == null) {
-    throw new ConfigurationError('AZURE_STORAGE_CONNECTION_STRING must be set');
-  }
-
   const azureStorageUseMock = process.env.AZURE_STORAGE_USE_MOCK?.trim() === 'true';
 
   // Parse port with validation
@@ -129,10 +126,15 @@ export function loadEnvironment(): EnvironmentConfig {
   const casbinIgnoreAuthorization =
     (process.env.CASBIN_IGNORE_AUTHORIZATION?.trim() ?? 'true') === 'true';
 
+  let nodeEnv = process.env.NODE_ENV?.trim() ?? '';
+  if (nodeEnv === '') {
+    nodeEnv = 'development';
+  }
+
   return {
     // Server Configuration
     port,
-    nodeEnv: process.env.NODE_ENV?.trim() != null ? process.env.NODE_ENV.trim() : 'development',
+    nodeEnv,
 
     // Database Configuration
     pgConnectionString,

@@ -1,12 +1,12 @@
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
 import type {
   Attachment,
-  CreateAttachmentRequest,
   AttachmentSearchCriteria,
-} from '../entities/attachment.entity';
-import type { AttachmentLink } from '../entities/attachment-link.entity';
-import type { PaginatedResult } from '../entities/paginated-result';
+  CreateAttachmentRequest,
+} from '@domain/entities/attachment.entity';
+import type { PaginatedResult } from '@domain/entities/paginated-result';
 
 export interface IAttachmentService {
   createAttachment(
@@ -20,6 +20,7 @@ export interface IAttachmentService {
   generateDownloadUrl(
     id: UUID,
     expiresInSeconds: number,
+    contentDisposition: 'inline' | 'attachment',
     principal: Principal,
     tenantId?: UUID,
   ): Promise<{ downloadUrl: string; expiresAt: Date; attachment: Attachment }>;
@@ -42,6 +43,12 @@ export interface IAttachmentLinkService {
     principal: Principal,
     tenantId?: UUID,
   ): Promise<AttachmentLink>;
+
+  getAttachmentLinks(
+    attachmentId: UUID,
+    principal: Principal,
+    tenantId?: UUID,
+  ): Promise<AttachmentLink[]>;
 
   getEntityAttachments(
     entityType: string,
@@ -66,4 +73,32 @@ export interface IFileValidationService {
     size: number;
     tenantId?: UUID;
   }): Promise<void>;
+}
+
+export interface UploadResult {
+  storageUri: string;
+  contentMd5: string;
+  eTag: string;
+}
+
+export interface DownloadUrlOptions {
+  expiresInSeconds: number;
+  contentType?: string;
+  contentDisposition?: string;
+}
+
+export interface IStorageClient {
+  uploadFile(
+    tenantId: UUID,
+    attachmentId: UUID,
+    fileName: string,
+    fileBuffer: Buffer,
+    contentType: string,
+  ): Promise<UploadResult>;
+
+  generateDownloadUrl(storageUri: string, options: DownloadUrlOptions): Promise<string>;
+
+  deleteFile(storageUri: string): Promise<void>;
+
+  calculateSHA256(buffer: Buffer): Promise<string>;
 }

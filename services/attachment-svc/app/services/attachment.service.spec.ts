@@ -1,14 +1,13 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { AttachmentService } from './attachment.service';
-import type { IAttachmentRepository } from '../../domain/repositories/attachment.repo.interface';
-import type { IAttachmentLinkRepository } from '../../domain/repositories/attachment-link.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import type { AzureBlobStorageClient } from '../../infrastructure/storage/azure-blob-storage';
-import type { IFileValidationService } from '../../domain/interfaces';
+import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Attachment, CreateAttachmentRequest } from '../../domain/entities/attachment.entity';
-import type { AttachmentLink } from '../../domain/entities/attachment-link.entity';
+import type { Attachment, CreateAttachmentRequest } from '@domain/entities/attachment.entity';
+import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
 import { NotFoundError, BadValueError } from '@intterra/errors';
 
 function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
@@ -63,7 +62,7 @@ describe('AttachmentService', () => {
   let attachmentRepository: MockedObject<IAttachmentRepository>;
   let attachmentLinkRepository: MockedObject<IAttachmentLinkRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
-  let storageClient: MockedObject<AzureBlobStorageClient>;
+  let storageClient: MockedObject<IStorageClient>;
   let fileValidationService: MockedObject<IFileValidationService>;
   let principal: Principal;
 
@@ -92,7 +91,7 @@ describe('AttachmentService', () => {
       calculateSHA256: vi.fn(),
       uploadFile: vi.fn(),
       generateDownloadUrl: vi.fn(),
-    } as unknown as MockedObject<AzureBlobStorageClient>;
+    } as unknown as MockedObject<IStorageClient>;
 
     fileValidationService = {
       validateFile: vi.fn(),
@@ -258,7 +257,6 @@ describe('AttachmentService', () => {
         mockAttachment.storageUri,
         expect.objectContaining({
           expiresInSeconds,
-          permissions: 'read',
         }),
       );
     });
@@ -268,9 +266,9 @@ describe('AttachmentService', () => {
 
       attachmentRepository.findById.mockResolvedValue(null);
 
-      await expect(
-        service.generateDownloadUrl(attachmentId, 3600, principal),
-      ).rejects.toThrow(NotFoundError);
+      await expect(service.generateDownloadUrl(attachmentId, 3600, principal)).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 

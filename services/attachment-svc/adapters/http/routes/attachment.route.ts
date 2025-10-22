@@ -1,23 +1,27 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { Type } from '@sinclair/typebox';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IAttachmentService } from '@domain/interfaces';
+import type { Resource } from '@intterra/authz';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 import {
   describeResource,
   errorResponseSchemas,
-  tenantResolutionMiddleware,
   tenantHeaderSchema,
+  tenantResolutionMiddleware,
 } from '@intterra/http';
-import type { Resource } from '@intterra/authz';
-import { SERVICE_NAME } from '../../../service-name';
-import type { IAttachmentService } from '../../../domain/interfaces';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { Type } from '@sinclair/typebox';
+import { SERVICE_NAME } from '@src/service-name';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 
-// Schema for upload request (via multipart)
-const uploadAttachmentSchema = Type.Object({
-  fileName: Type.String({ minLength: 1, maxLength: 255 }),
-  fileDescription: Type.Optional(Type.String({ maxLength: 1000 })),
-  entityType: Type.Optional(Type.String({ minLength: 1, maxLength: 100 })),
-  entityId: Type.Optional(Type.String({ format: 'uuid' })),
-  linkMetadata: Type.Optional(Type.Any()),
+// Request schemas
+const attachmentIdParamsSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+});
+
+const downloadQuerySchema = Type.Object({
+  expiresIn: Type.Optional(Type.Integer({ minimum: 60, maximum: 86400, default: 3600 })),
+  contentDisposition: Type.Optional(
+    Type.Union([Type.Literal('inline'), Type.Literal('attachment')], { default: 'attachment' }),
+  ),
 });
 
 // Response schemas
@@ -92,15 +96,58 @@ export function attachmentRoutes(
     schema: {
       tags: ['Attachments'],
       summary: 'Upload a file attachment',
-      description: 'Upload a file and create an attachment record. Optionally link to an entity.',
+      description:
+        'Upload a file and create an attachment record. Optionally link to an entity. Accepts multipart/form-data with fields: file (required), fileName (required), fileDescription (optional), entityType (optional), entityId (optional), linkMetadata (optional JSON string).',
       headers: tenantHeaderSchema,
-      body: uploadAttachmentSchema,
+      consumes: ['multipart/form-data'],
+      body: {
+        type: 'object',
+        required: ['file', 'fileName'],
+        properties: {
+          file: {
+            type: 'string',
+            format: 'binary',
+            description: 'The file to upload',
+          },
+          fileName: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 255,
+            description: 'Name for the attachment',
+          },
+          fileDescription: {
+            type: 'string',
+            maxLength: 1000,
+            description: 'Optional description of the file',
+          },
+          entityType: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 100,
+            description: 'Optional entity type to link to (e.g., "incident")',
+          },
+          entityId: {
+            type: 'string',
+            format: 'uuid',
+            description: 'Optional entity UUID to link to',
+          },
+          linkMetadata: {
+            type: 'string',
+            description: 'Optional JSON string containing link metadata',
+          },
+        },
+      },
       response: {
         201: uploadResponseSchema,
         400: errorResponseSchemas[400],
         401: errorResponseSchemas[401],
         403: errorResponseSchemas[403],
       },
+    },
+    // Skip JSON schema validation for multipart/form-data
+    // The body schema above is only for Swagger UI documentation
+    validatorCompiler: (): (() => true) => {
+      return () => true;
     },
     config: {
       auth: {
@@ -115,29 +162,57 @@ export function attachmentRoutes(
       },
     },
     handler: async (req, reply) => {
+      const { principal, resolvedTenantId } = req;
+
       // Handle multipart file upload
       const data = await req.file();
       if (data?.file === undefined || data?.file === null) {
-        return reply.code(400).send({ error: 'No file uploaded' });
+        req.log.warn('No file uploaded in the request');
+        throw new BadValueError('No file uploaded');
       }
 
       const fileBuffer = await data.toBuffer();
-      const body = req.body as typeof uploadAttachmentSchema.static;
+
+      // Extract form fields from multipart data
+      // Fields in @fastify/multipart come as Multipart objects with a 'value' property for strings
+      const getFieldValue = (fieldName: string): string | undefined => {
+        const field = data.fields[fieldName];
+        if (!field) return undefined;
+        if (Array.isArray(field)) return undefined;
+        return 'value' in field ? (field.value as string) : undefined;
+      };
+
+      const fileName = getFieldValue('fileName');
+      const fileDescription = getFieldValue('fileDescription');
+      const entityType = getFieldValue('entityType');
+      const entityId = getFieldValue('entityId');
+      const linkMetadata = getFieldValue('linkMetadata');
+
+      // Validate required fields
+      if (fileName === undefined || fileName === null || fileName === '') {
+        req.log.warn('fileName is required but missing in the request');
+        throw new BadValueError('fileName is required');
+      }
 
       const result = await attachmentService.createAttachment(
         {
-          tenantId: req.principal.tenantId,
-          fileName: body.fileName,
-          fileDescription: body.fileDescription,
+          tenantId: resolvedTenantId,
+          fileName,
+          fileDescription: fileDescription ?? undefined,
           fileBuffer,
           contentType: data.mimetype,
-          createdBy: req.principal.userId,
-          entityType: body.entityType,
-          entityId: body.entityId !== null ? new UUID(body.entityId as string) : undefined,
+          createdBy: principal.userId,
+          entityType: entityType ?? undefined,
+          entityId:
+            entityId !== undefined && entityId != null && entityId !== ''
+              ? new UUID(entityId)
+              : undefined,
           linkMetadata:
-            body.linkMetadata !== null ? JSON.parse(body.linkMetadata as string) : undefined,
+            linkMetadata !== undefined && linkMetadata != null && linkMetadata !== ''
+              ? JSON.parse(linkMetadata)
+              : undefined,
         },
-        req.principal,
+        principal,
       );
 
       return reply.code(201).send({
@@ -182,7 +257,7 @@ export function attachmentRoutes(
       summary: 'Get attachment metadata',
       description: 'Retrieve metadata for a specific attachment',
       headers: tenantHeaderSchema,
-      params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+      params: attachmentIdParamsSchema,
       response: {
         200: attachmentResponseSchema,
         401: errorResponseSchemas[401],
@@ -202,12 +277,18 @@ export function attachmentRoutes(
         ],
       },
     },
-    handler: async (req, reply) => {
-      const { id } = req.params as { id: string };
-      const attachment = await attachmentService.getAttachment(new UUID(id), req.principal);
+    handler: async req => {
+      const { principal, resolvedTenantId } = req;
+      const { id } = req.params as typeof attachmentIdParamsSchema.static;
+
+      const attachment = await attachmentService.getAttachment(
+        new UUID(id),
+        principal,
+        resolvedTenantId,
+      );
 
       if (!attachment) {
-        return reply.code(404).send({ error: 'Attachment not found' });
+        throw new NotFoundError(`Attachment not found for id: ${id}`);
       }
 
       return {
@@ -238,10 +319,8 @@ export function attachmentRoutes(
       summary: 'Get file download URL',
       description: 'Generate a temporary download URL for an attachment',
       headers: tenantHeaderSchema,
-      params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
-      querystring: Type.Object({
-        expiresIn: Type.Optional(Type.Integer({ minimum: 60, maximum: 86400, default: 3600 })),
-      }),
+      params: attachmentIdParamsSchema,
+      querystring: downloadQuerySchema,
       response: {
         200: downloadUrlResponseSchema,
         401: errorResponseSchemas[401],
@@ -262,13 +341,16 @@ export function attachmentRoutes(
       },
     },
     handler: async (req, _reply) => {
-      const { id } = req.params as { id: string };
-      const { expiresIn = 3600 } = req.query as { expiresIn?: number };
+      const params = req.params as typeof attachmentIdParamsSchema.static;
+      const query = req.query as typeof downloadQuerySchema.static;
+      const { principal, resolvedTenantId } = req;
 
       const result = await attachmentService.generateDownloadUrl(
-        new UUID(id),
-        expiresIn,
-        req.principal,
+        new UUID(params.id),
+        query.expiresIn ?? 3600,
+        query.contentDisposition ?? 'attachment',
+        principal,
+        resolvedTenantId,
       );
 
       return {
@@ -303,7 +385,7 @@ export function attachmentRoutes(
       summary: 'Delete attachment',
       description: 'Soft delete an attachment (must have no active links)',
       headers: tenantHeaderSchema,
-      params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+      params: attachmentIdParamsSchema,
       response: {
         204: Type.Null(),
         400: errorResponseSchemas[400],
@@ -325,8 +407,10 @@ export function attachmentRoutes(
       },
     },
     handler: async (req, reply) => {
-      const { id } = req.params as { id: string };
-      await attachmentService.deleteAttachment(new UUID(id), req.principal);
+      const { principal, resolvedTenantId } = req;
+      const { id } = req.params as typeof attachmentIdParamsSchema.static;
+
+      await attachmentService.deleteAttachment(new UUID(id), principal, resolvedTenantId);
       return reply.code(204).send();
     },
   });
@@ -362,7 +446,7 @@ export function attachmentRoutes(
     },
     handler: async req => {
       const query = req.query as typeof searchQuerySchema.static;
-      const { resolvedTenantId } = req;
+      const { principal, resolvedTenantId } = req;
       const result = await attachmentService.searchAttachments(
         {
           tenantId: resolvedTenantId,
@@ -374,7 +458,8 @@ export function attachmentRoutes(
           cursor: query.cursor,
           sortOrder: (query.sortOrder as 'asc' | 'desc') || 'desc',
         },
-        req.principal,
+        principal,
+        resolvedTenantId,
       );
 
       return {

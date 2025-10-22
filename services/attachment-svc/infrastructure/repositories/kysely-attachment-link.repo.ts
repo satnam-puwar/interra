@@ -1,15 +1,15 @@
 import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
 import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
-import type { AttachmentDatabase } from '../database/database';
-import type { IAttachmentLinkRepository } from '../../domain/repositories/attachment-link.repo.interface';
+import type { AttachmentDatabase } from '@infrastructure/database/database';
+import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
 import type {
   AttachmentLink,
   CreateAttachmentLinkRequest,
-} from '../../domain/entities/attachment-link.entity';
-import type { AttachmentLinksTable } from '../database/schemas/attachment-links-table';
+} from '@domain/entities/attachment-link.entity';
+import type { AttachmentLinksTable } from '@infrastructure/database/schemas/attachment-links-table';
 
 export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
@@ -28,7 +28,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
         attachmentId: request.attachmentId.attributes.value,
         entityType: request.entityType,
         entityId: request.entityId.attributes.value,
-        metadata: request.metadata ? JSON.stringify(request.metadata) : null,
+        metadata: JSON.stringify(request.metadata ?? {}),
         createdBy: request.createdBy.attributes.value,
         modifiedBy: request.createdBy.attributes.value,
         version: 1,
@@ -95,17 +95,28 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
   }
 
   private static mapToEntity(row: Selectable<AttachmentLinksTable>): AttachmentLink {
+    let metadataObj: Record<string, unknown> = {};
+    if (typeof row.metadata === 'string') {
+      try {
+        metadataObj = JSON.parse(row.metadata);
+      } catch {
+        metadataObj = {};
+      }
+    } else if (typeof row.metadata === 'object' && row.metadata !== null) {
+      metadataObj = row.metadata;
+    }
+
     return {
-      id: new UUIDClass(row.id),
-      tenantId: new UUIDClass(row.tenantId),
-      attachmentId: new UUIDClass(row.attachmentId),
+      id: new UUID(row.id),
+      tenantId: new UUID(row.tenantId),
+      attachmentId: new UUID(row.attachmentId),
       entityType: row.entityType,
-      entityId: new UUIDClass(row.entityId),
-      metadata: row.metadata !== null ? JSON.parse(row.metadata) : {},
+      entityId: new UUID(row.entityId),
+      metadata: metadataObj,
       createdAt: new Date(row.createdAt),
-      createdBy: new UUIDClass(row.createdBy),
+      createdBy: new UUID(row.createdBy),
       modifiedAt: new Date(row.modifiedAt),
-      modifiedBy: new UUIDClass(row.modifiedBy),
+      modifiedBy: new UUID(row.modifiedBy),
       version: row.version,
       deleted: row.deleted,
     };

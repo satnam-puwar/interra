@@ -2,13 +2,13 @@ import type { Principal } from '@intterra/authz';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-import type { IAttachmentLinkService } from '../../domain/interfaces';
-import type { IAttachmentRepository } from '../../domain/repositories/attachment.repo.interface';
-import type { IAttachmentLinkRepository } from '../../domain/repositories/attachment-link.repo.interface';
-import type { Attachment } from '../../domain/entities/attachment.entity';
-import type { AttachmentLink } from '../../domain/entities/attachment-link.entity';
+import type { IAttachmentLinkService } from '@domain/interfaces';
+import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
+import type { Attachment } from '@domain/entities/attachment.entity';
+import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
 import type { Resource } from '@intterra/authz';
-import { SERVICE_NAME } from '../../service-name';
+import { SERVICE_NAME } from '@src/service-name';
 
 export class AttachmentLinkService implements IAttachmentLinkService {
   constructor(
@@ -46,6 +46,24 @@ export class AttachmentLinkService implements IAttachmentLinkService {
       },
       principal,
     );
+  }
+
+  async getAttachmentLinks(
+    attachmentId: UUID,
+    principal: Principal,
+    tenantId?: UUID,
+  ): Promise<AttachmentLink[]> {
+    const targetTenant = tenantId ?? principal.tenantId;
+
+    // Verify attachment exists and is accessible
+    const attachment = await this.attachmentRepository.findById(attachmentId, principal);
+    if (!attachment) {
+      throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
+    }
+
+    await this.enforceAttachmentLinksRead(principal, attachmentId, targetTenant);
+
+    return await this.attachmentLinkRepository.findByAttachment(attachmentId, principal);
   }
 
   async getEntityAttachments(
@@ -117,6 +135,20 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     const resource: Resource = {
       kind: 'attachment-link',
       id: `${entityType}:${entityId.attributes.value}`,
+      tenant: tenantId,
+      service: SERVICE_NAME,
+    };
+    await this.authorizationService.enforceOrThrow(principal, 'attachment-link:read', resource);
+  }
+
+  private async enforceAttachmentLinksRead(
+    principal: Principal,
+    attachmentId: UUID,
+    tenantId: UUID,
+  ): Promise<void> {
+    const resource: Resource = {
+      kind: 'attachment-link',
+      id: attachmentId.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
     };

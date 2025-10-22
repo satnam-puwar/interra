@@ -3,15 +3,15 @@ import { sql } from 'kysely';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
-import type { AttachmentDatabase } from '../database/database';
-import type { IAttachmentRepository } from '../../domain/repositories/attachment.repo.interface';
+import type { AttachmentDatabase } from '@infrastructure/database/database';
+import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
 import type {
   Attachment,
   CreateAttachmentRequest,
   AttachmentSearchCriteria,
-} from '../../domain/entities/attachment.entity';
-import type { PaginatedResult } from '../../domain/entities/paginated-result';
-import type { AttachmentsTable } from '../database/schemas/attachments-table';
+} from '@domain/entities/attachment.entity';
+import type { PaginatedResult } from '@domain/entities/paginated-result';
+import type { AttachmentsTable } from '@infrastructure/database/schemas/attachments-table';
 
 export class KyselyAttachmentRepository implements IAttachmentRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}

@@ -11,7 +11,8 @@ services:
   dev-pg-1:
     container_name: horizon-platform-dev-pg-1
     image: postgis/postgis:15-3.5-alpine
-    profiles: ['db', 'migrations', 'users', 'identity', 'incident', 'attachment']
+    profiles:
+      ["db", "migrations", "users", "identity", "incident", "attachment"]
     restart: unless-stopped
     ports:
       - 5433:5432
@@ -24,7 +25,7 @@ services:
     networks:
       - horizon
     healthcheck:
-      test: ['CMD', 'pg_isready', '-q', '-U', 'local-admin', '-d', 'postgres']
+      test: ["CMD", "pg_isready", "-q", "-U", "local-admin", "-d", "postgres"]
       interval: 2s
       timeout: 3s
       retries: 90
@@ -35,7 +36,7 @@ services:
   dev-pg-1-create-databases:
     container_name: horizon-platform-dev-pg-1-create-databases
     image: postgres:15-alpine
-    profiles: ['migrations', 'identity', 'users', 'incident', 'attachment']
+    profiles: ["migrations", "identity", "users", "incident", "attachment"]
     depends_on:
       dev-pg-1:
         condition: service_healthy
@@ -47,20 +48,20 @@ services:
       PG_DATABASES: identity,public_users,authz,incident,attachment
     volumes:
       - ${HOST_PROJECT_PATH:-.}/scripts/create-databases.sh:/scripts/create-databases.sh
-    entrypoint: ['/bin/sh', '/scripts/create-databases.sh']
-    restart: 'no'
+    entrypoint: ["/bin/sh", "/scripts/create-databases.sh"]
+    restart: "no"
     networks:
       - horizon
 
   dev-redis-1:
     container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
-    profiles: ['db', 'identity', 'users']
+    profiles: ["db", "identity", "users", "incident", "attachment"]
     restart: unless-stopped
     ports:
       - 6379:6379
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 1s
     networks:
@@ -71,7 +72,7 @@ services:
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/identity-svc
       dockerfile: Dockerfile.identity-migrations
-    profiles: ['identity', 'migrations']
+    profiles: ["identity", "migrations"]
     environment:
       - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/identity
       - FLYWAY_USER=local-admin
@@ -92,7 +93,7 @@ services:
   identity-svc-api:
     container_name: horizon-platform-identity-svc-api
     image: node:22-alpine
-    profiles: ['identity']
+    profiles: ["identity"]
     working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
@@ -128,7 +129,7 @@ services:
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/public-users
       dockerfile: Dockerfile.public-users-migrations
-    profiles: ['users', 'migrations']
+    profiles: ["users", "migrations"]
     environment:
       - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/public_users
       - FLYWAY_USER=local-admin
@@ -149,13 +150,13 @@ services:
   public-users-svc-api:
     container_name: horizon-platform-public-users-svc-api
     image: node:22-alpine
-    profiles: ['users']
+    profiles: ["users"]
     working_dir: /app
     env_file:
       - ./services/public-users/.env
     ports:
-      - '3002:3000'
-      - '9230:9230'
+      - "3002:3000"
+      - "9230:9230"
     command: >
       sh -c "
       corepack enable &&
@@ -181,7 +182,7 @@ services:
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/incident-svc
       dockerfile: Dockerfile.incident-migrations
-    profiles: ['incident', 'migrations']
+    profiles: ["incident", "migrations"]
     environment:
       - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/incident
       - FLYWAY_USER=local-admin
@@ -202,7 +203,7 @@ services:
   incident-svc-api:
     container_name: horizon-platform-incident-svc-api
     image: node:22-alpine
-    profiles: ['incident']
+    profiles: ["incident"]
     working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
@@ -238,7 +239,7 @@ services:
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/attachment-svc
       dockerfile: Dockerfile.migrations
-    profiles: ['attachment', 'migrations']
+    profiles: ["attachment", "migrations"]
     environment:
       - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/attachment
       - FLYWAY_USER=local-admin
@@ -259,7 +260,7 @@ services:
   attachment-svc-api:
     container_name: horizon-platform-attachment-svc-api
     image: node:22-alpine
-    profiles: ['attachment']
+    profiles: ["attachment"]
     working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps

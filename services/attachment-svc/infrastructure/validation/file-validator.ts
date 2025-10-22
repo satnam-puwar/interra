@@ -1,6 +1,6 @@
 import { BadValueError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IFileValidationService } from '../../domain/interfaces';
+import type { IFileValidationService } from '@domain/interfaces';
 
 export class FileValidationService implements IFileValidationService {
   private readonly defaultMaxFileSize = 104857600; // 100MB

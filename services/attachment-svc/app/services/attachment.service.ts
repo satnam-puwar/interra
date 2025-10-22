@@ -1,28 +1,29 @@
-import type { Principal } from '@intterra/authz';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, BadValueError } from '@intterra/errors';
-import type { IAttachmentService, IFileValidationService } from '../../domain/interfaces';
-import type { IAttachmentRepository } from '../../domain/repositories/attachment.repo.interface';
-import type { IAttachmentLinkRepository } from '../../domain/repositories/attachment-link.repo.interface';
+import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
 import type {
   Attachment,
-  CreateAttachmentRequest,
   AttachmentSearchCriteria,
-} from '../../domain/entities/attachment.entity';
-import type { AttachmentLink } from '../../domain/entities/attachment-link.entity';
-import type { PaginatedResult } from '../../domain/entities/paginated-result';
-import type { AzureBlobStorageClient } from '../../infrastructure/storage/azure-blob-storage';
-import type { Resource } from '@intterra/authz';
-import { SERVICE_NAME } from '../../service-name';
+  CreateAttachmentRequest,
+} from '@domain/entities/attachment.entity';
+import type { PaginatedResult } from '@domain/entities/paginated-result';
+import type {
+  IAttachmentService,
+  IFileValidationService,
+  IStorageClient,
+} from '@domain/interfaces';
+import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import { SERVICE_NAME } from '@src/service-name';
 
 export class AttachmentService implements IAttachmentService {
   constructor(
     private readonly attachmentRepository: IAttachmentRepository,
     private readonly attachmentLinkRepository: IAttachmentLinkRepository,
     private readonly authorizationService: IAuthorizationService,
-    private readonly storageClient: AzureBlobStorageClient,
+    private readonly storageClient: IStorageClient,
     private readonly fileValidationService: IFileValidationService,
   ) {}
 
@@ -129,6 +130,7 @@ export class AttachmentService implements IAttachmentService {
   async generateDownloadUrl(
     id: UUID,
     expiresInSeconds: number,
+    contentDisposition: 'inline' | 'attachment',
     principal: Principal,
     tenantId?: UUID,
   ): Promise<{ downloadUrl: string; expiresAt: Date; attachment: Attachment }> {
@@ -142,7 +144,8 @@ export class AttachmentService implements IAttachmentService {
 
     const downloadUrl = await this.storageClient.generateDownloadUrl(attachment.storageUri, {
       expiresInSeconds,
-      permissions: 'read',
+      contentDisposition: `${contentDisposition}; filename="${attachment.fileName}"`,
+      contentType: attachment.contentType,
     });
 
     const expiresAt = new Date();

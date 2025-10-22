@@ -335,7 +335,7 @@ export interface DownloadUrlOptions {
   permissions: 'read' | 'read-write';
 }
 
-export class AzureBlobStorageClient {
+export class AzureBlobStorageClient implements IStorageClient {
   private blobServiceClient: BlobServiceClient;
   private containerName: string;
 
@@ -696,14 +696,14 @@ export interface PaginatedResult<T> {
 import { IAuthorizationService, Principal } from '@intterra/authz';
 import { AttachmentRepository } from '../../domain/repositories/attachment.repo';
 import { AttachmentAuthorizationClient } from '../../infrastructure/authorization/authorization-client';
-import { AzureBlobStorageClient } from '../../infrastructure/storage/azure-blob-storage';
+import { IStorageClient } from '@domain/interfaces';
 import { FileValidationService } from '../../infrastructure/validation/file-validator';
 
 export class AttachmentService {
   constructor(
     private attachmentRepository: AttachmentRepository,
     private authorizationClient: AttachmentAuthorizationClient,
-    private storageClient: AzureBlobStorageClient,
+    private storageClient: IStorageClient,
     private fileValidationService: FileValidationService,
   ) {}
 
@@ -1401,7 +1401,7 @@ import { createMockPrincipal } from '../../tests/fixtures/principals.fixtures';
 describe('AttachmentService', () => {
   let service: AttachmentService;
   let mockAuthClient: jest.Mocked<AttachmentAuthorizationClient>;
-  let mockStorageClient: jest.Mocked<AzureBlobStorageClient>;
+  let mockStorageClient: jest.Mocked<IStorageClient>;
 
   beforeEach(() => {
     mockAuthClient = createMockAuthorizationClient();
@@ -1574,7 +1574,7 @@ export function createMockAttachment(overrides?: Partial<Attachment>): Attachmen
 }
 
 // tests/fixtures/storage.fixtures.ts
-export function createMockStorageClient(): jest.Mocked<AzureBlobStorageClient> {
+export function createMockStorageClient(): jest.Mocked<IStorageClient> {
   return {
     uploadFile: jest.fn().mockResolvedValue({
       storageUri: 'https://storage.blob.core.windows.net/container/test.pdf',
@@ -1585,7 +1585,7 @@ export function createMockStorageClient(): jest.Mocked<AzureBlobStorageClient> {
       .fn()
       .mockResolvedValue('https://storage.blob.core.windows.net/container/test.pdf?sig=signature'),
     deleteFile: jest.fn().mockResolvedValue(undefined),
-  } as jest.Mocked<AzureBlobStorageClient>;
+  } as jest.Mocked<IStorageClient>;
 }
 ```
 
