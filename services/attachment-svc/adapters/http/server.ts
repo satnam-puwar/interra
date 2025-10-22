@@ -58,6 +58,13 @@ export async function buildServer(): Promise<FastifyInstance> {
           activate: true,
         },
         tryItOutEnabled: true,
+        // control model display in the request/response examples
+        defaultModelExpandDepth: 2,
+        defaultModelRendering: 'example',
+        // control the model display in the schema section
+        defaultModelsExpandDepth: 0,
+        showExtensions: true,
+        showCommonExtensions: true,
       },
     });
   }
