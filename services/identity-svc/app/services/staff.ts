@@ -81,7 +81,6 @@ export class StaffService implements IStaffService {
     if (payload.roleIds && payload.roleIds.length > 0) {
       const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(roleId));
       const roleResults = await Promise.all(rolePromises);
-      console.log('roleResults:', roleResults);
       // Only keep valid and active roles, ignore missing or inactive ones
       roles.push(
         ...roleResults.filter(
@@ -89,7 +88,6 @@ export class StaffService implements IStaffService {
         ),
       );
     }
-    console.log('Validated roles to assign:', roles);
 
     // Re-validate and narrow values without non-null assertions
     const { firstname, lastname, middlename } = entraLookup;
