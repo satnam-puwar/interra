@@ -634,7 +634,6 @@ describe('tenant routes', () => {
             name: tenant1.attributes.name,
             description: null,
             contactEmail: 'test1@example.com',
-            status: 'active' as const,
             isActive: true,
             isPublic: false,
             createdAt: new Date(),
@@ -653,7 +652,6 @@ describe('tenant routes', () => {
             name: tenant2.attributes.name,
             description: null,
             contactEmail: 'test2@example.com',
-            status: 'active' as const,
             isActive: true,
             isPublic: false,
             createdAt: new Date(),
@@ -702,7 +700,6 @@ describe('tenant routes', () => {
               address: null,
               isActive: true,
               isPublic: false,
-              status: 'active',
               modules: [
                 {
                   id: mockResponse.tenants[0].modules[0].id,
@@ -724,7 +721,6 @@ describe('tenant routes', () => {
               address: null,
               isActive: true,
               isPublic: false,
-              status: 'active',
               modules: [
                 {
                   id: mockResponse.tenants[1].modules[0].id,
@@ -754,7 +750,6 @@ describe('tenant routes', () => {
             name: 'Test Tenant',
             description: null,
             contactEmail: 'test@example.com',
-            status: 'active' as const,
             isActive: true,
             isPublic: false,
             createdAt: new Date(),
@@ -796,7 +791,6 @@ describe('tenant routes', () => {
               address: null,
               isActive: true,
               isPublic: false,
-              status: 'active',
               modules: [],
             },
           },
