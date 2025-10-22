@@ -719,7 +719,7 @@ describe('InvitationService', () => {
 
       expect(externalAuth.createAuthExternalUser).toHaveBeenCalled();
       const [[createAuthArg]] = externalAuth.createAuthExternalUser.mock.calls;
-      expect(createAuthArg.tenantId.attributes.value).toBe(faTenantUUID.attributes.value);
+      expect(createAuthArg.tenantId).toBe(faTenantUUID.attributes.value);
       expect(userRepo.save).toHaveBeenCalledWith(fakeUser);
       expect(invitationRepo.markGuestInvitationAsAccepted).toHaveBeenCalled();
       expect(notifier.sendGuestUserEmailVerification).toHaveBeenCalledWith(

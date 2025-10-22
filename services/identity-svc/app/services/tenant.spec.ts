@@ -229,7 +229,7 @@ describe('TenantService', () => {
       expect(tenantRepo.save).toHaveBeenCalledTimes(1);
       // Ensure externalAuthId set from external tenant id
       const createdTenant: Tenant = tenantRepo.save.mock.calls[0][0];
-      expect(createdTenant.attributes.externalAuthId).toBe(externalTenantId.attributes.value);
+      expect(createdTenant.attributes.externalAuthId).toBe(externalTenantId);
       // Ensure external user created for that tenant
       expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
         expect.objectContaining({ tenantId: externalTenantId }),

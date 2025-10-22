@@ -447,7 +447,7 @@ export class InvitationService implements IInvitationService {
     });
 
     let isExternalUserCreated = false;
-    let externalAuthUserId: string | undefined;
+    let externalAuthUserId: UUID | undefined;
     let createdUser: User | undefined;
     const emailVerificationToken = randomBytes(32).toString('hex');
     try {
@@ -467,6 +467,7 @@ export class InvitationService implements IInvitationService {
         tenantId: tenantDetails.attributes.externalAuthId,
       });
       isExternalUserCreated = true;
+      externalAuthUserId = externalauthUser.authId;
 
       createdUser = User.create(
         {
@@ -512,14 +513,9 @@ export class InvitationService implements IInvitationService {
         console.error('Failed to send email verification:', error);
       }
     } catch (error) {
-      if (
-        isExternalUserCreated &&
-        externalAuthUserId !== undefined &&
-        externalAuthUserId !== null &&
-        externalAuthUserId !== ''
-      ) {
+      if (isExternalUserCreated && externalAuthUserId != null) {
         // Delete the user from FusionAuth as well
-        await this.externalAuthRepository.deleteAuthExternalUser(new UUID(externalAuthUserId));
+        await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
       }
       if (createdUser) {
         // Roll back the internal user record on failure

@@ -351,7 +351,7 @@ describe('UserService', () => {
       userRepo.getByEmail.mockResolvedValue(null); // User doesn't exist
       userRepo.getByUsername.mockResolvedValue(null); // Username doesn't exist
       tenantRepo.getById.mockResolvedValue({
-        attributes: { externalAuthId: fusionTenant.attributes.value },
+        attributes: { externalAuthId: fusionTenant },
       } as any);
       externalAuthRepo.createAuthExternalUser.mockResolvedValue(mockAuthResponse);
       roleRepo.getById.mockResolvedValue(mockRole);
@@ -369,7 +369,7 @@ describe('UserService', () => {
       expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
         expect.objectContaining({
           email: validPayload.email,
-          tenantId: expect.any(UUID),
+          tenantId: fusionTenant,
         }),
       );
       const [[createAuthArg]] = externalAuthRepo.createAuthExternalUser.mock.calls;
@@ -482,10 +482,10 @@ describe('UserService', () => {
       expect(groupRepo.getById).toHaveBeenCalledTimes(2);
       expect(tenantRepo.getById).toHaveBeenCalledWith(payloadWithMultiple.tenantId);
       expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
-        expect.objectContaining({ tenantId: expect.any(UUID) }),
+        expect.objectContaining({ tenantId: fusionTenant.attributes.value }),
       );
       const [[arg]] = externalAuthRepo.createAuthExternalUser.mock.calls;
-      expect(arg.tenantId.attributes.value).toBe(fusionTenant.attributes.value);
+      expect(arg.tenantId).toBe(fusionTenant.attributes.value);
     });
 
     it('should handle empty role and group arrays', async () => {
@@ -515,10 +515,10 @@ describe('UserService', () => {
       expect(groupRepo.getById).not.toHaveBeenCalled();
       expect(tenantRepo.getById).toHaveBeenCalledWith(payloadWithEmpty.tenantId);
       expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
-        expect.objectContaining({ tenantId: expect.any(UUID) }),
+        expect.objectContaining({ tenantId: fusionTenant.attributes.value }),
       );
       const [[carg]] = externalAuthRepo.createAuthExternalUser.mock.calls;
-      expect(carg.tenantId.attributes.value).toBe(fusionTenant.attributes.value);
+      expect(carg.tenantId).toBe(fusionTenant.attributes.value);
     });
 
     it('should include missing role IDs in error message', async () => {

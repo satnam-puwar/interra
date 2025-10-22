@@ -159,7 +159,7 @@ describe('StaffService', () => {
       expect(result).toBe(mockUser);
       expect(userRepo.getByEmail).toHaveBeenCalledWith(basePayload.email);
       const [[createAuthArg]] = externalAuthRepo.createAuthExternalStaff.mock.calls;
-      expect(createAuthArg.tenantId.attributes.value).toBe(faTenantUUID.attributes.value);
+      expect(createAuthArg.tenantId).toBe(faTenantUUID.attributes.value);
       expect(userRepo.save).toHaveBeenCalled();
     });
 
@@ -201,7 +201,7 @@ describe('StaffService', () => {
 
       expect(roleRepo.getById).toHaveBeenCalledWith(expect.any(UUID));
       const [[createAuthArg2]] = externalAuthRepo.createAuthExternalStaff.mock.calls;
-      expect(createAuthArg2.tenantId.attributes.value).toBe(faTenantUUID.attributes.value);
+      expect(createAuthArg2.tenantId).toBe(faTenantUUID.attributes.value);
       expect(userRepo.save).toHaveBeenCalled();
     });
 
@@ -244,7 +244,7 @@ describe('StaffService', () => {
 
       expect(groupRepo.getById).toHaveBeenCalledWith(expect.any(UUID));
       const [[createAuthArg]] = externalAuthRepo.createAuthExternalStaff.mock.calls;
-      expect(createAuthArg.tenantId.attributes.value).toBe(faTenantUUID.attributes.value);
+      expect(createAuthArg.tenantId).toBe(faTenantUUID.attributes.value);
       expect(userRepo.save).toHaveBeenCalled();
     });
 
