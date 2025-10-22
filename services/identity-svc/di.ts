@@ -131,7 +131,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create repositories
   // Initialize the user repository using the database connection.
-
+  const externalAuthRepository = new ExternalAuthRepository();
   const userRepo = new PgUserRepo(db);
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
@@ -173,7 +173,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
-  const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
 
   // Entra auth (new)
@@ -181,7 +180,13 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const userService = new UserService(
+    userRepo,
+    roleRepo,
+    groupRepo,
+    externalAuthRepository,
+    tenantRepo,
+  );
   const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const permissionRepo = new PermissionRepository(db);
@@ -195,8 +200,8 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     roleRepo,
     groupRepo,
     externalAuthRepository,
-    staffTenantRepo,
     tenantRepo,
+    staffTenantRepo,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
@@ -236,6 +241,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationService,
     externalAuthRepository,
     userRepo,
+    tenantRepo,
   );
   // Return configured container
   // Provide the initialized services in the DI container.

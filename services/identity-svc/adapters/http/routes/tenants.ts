@@ -46,17 +46,17 @@ const tenantListItemSchema = Type.Object({
 });
 
 const createTenantSchema = Type.Object({
-  name: Type.String(),
+  name: Type.String({ minLength: 1 }),
   contactEmail: Type.String({ format: 'email' }),
   contactNumber: Type.Optional(Type.String()),
   address: Type.Optional(Type.String()),
-  modules: Type.Array(Type.String({ format: 'uuid' })),
+  modules: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
   initialAdmin: Type.Object({
     email: Type.String({ format: 'email' }),
-    temporaryPassword: Type.String(),
-    username: Type.String(),
-    firstName: Type.String(),
-    lastName: Type.String(),
+    temporaryPassword: Type.String({ minLength: 1 }),
+    username: Type.String({ minLength: 1 }),
+    firstName: Type.String({ minLength: 1 }),
+    lastName: Type.String({ minLength: 1 }),
     phoneNumber: Type.Optional(Type.String()),
   }),
 });

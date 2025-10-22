@@ -22,6 +22,7 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
     address: '123 Test St',
     isActive: true,
     isPublic: false,
+    externalAuthId: new UUID(),
     ...overrides,
   };
 
@@ -54,6 +55,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
+    // getFusionAuthTenantId removed in this repo mock
     delete: vi.fn(),
     getUsers: vi.fn(),
   };
@@ -72,6 +74,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
 
 function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
   return {
+    createExternalTenant: vi.fn(),
     createAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
     getAuthUrl: vi.fn(),
@@ -84,6 +87,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
   };
 }
 
@@ -200,13 +204,18 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null); // No existing tenant
       userRepo.getByEmail.mockResolvedValue(null); // No existing user with email
       userRepo.getByUsername.mockResolvedValue(null); // No existing user with username
+      const externalTenantId = new UUID();
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: externalTenantId,
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
       tenantRepo.enableModuleForTenant.mockResolvedValue(undefined);
       tenantRepo.getTenantModules.mockResolvedValue(assignedModules);
       externalAuthRepo.createAuthExternalUser.mockResolvedValue({
-        authId: mockUser.attributes.authId.attributes.value,
+        authId: mockUser.attributes.authId,
         email: mockUser.attributes.email,
-      });
+      } as any);
       roleRepo.getRolesByModules.mockResolvedValue(mockAdminRoles); // Mock the admin roles
       userRepo.save.mockResolvedValue(mockUser);
 
@@ -216,7 +225,15 @@ describe('TenantService', () => {
       expect(tenantRepo.getByName).toHaveBeenCalledWith('New Tenant');
       expect(userRepo.getByEmail).toHaveBeenCalledWith('admin@newtenant.com');
       expect(userRepo.getByUsername).toHaveBeenCalledWith('admin');
+      expect(externalAuthRepo.createExternalTenant).toHaveBeenCalledWith('New Tenant');
       expect(tenantRepo.save).toHaveBeenCalledTimes(1);
+      // Ensure externalAuthId set from external tenant id
+      const createdTenant: Tenant = tenantRepo.save.mock.calls[0][0];
+      expect(createdTenant.attributes.externalAuthId).toBe(externalTenantId);
+      // Ensure external user created for that tenant
+      expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: externalTenantId }),
+      );
       expect(tenantRepo.getTenantModules).toHaveBeenCalledWith(tenant.id);
       expect(roleRepo.getRolesByModules).toHaveBeenCalledWith(
         expect.arrayContaining([assignedModules[0].id, assignedModules[1].id]),
@@ -258,12 +275,16 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: new UUID(),
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
       tenantRepo.getTenantModules.mockResolvedValue(assignedModules);
       externalAuthRepo.createAuthExternalUser.mockResolvedValue({
-        authId: new UUID().attributes.value,
+        authId: new UUID(),
         email: payload.initialAdmin.email,
-      });
+      } as any);
       roleRepo.getRolesByModules.mockResolvedValue([]); // Empty roles array
 
       await expect(service.createTenant(payload)).rejects.toThrow(
@@ -297,12 +318,16 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: new UUID(),
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
       tenantRepo.getTenantModules.mockResolvedValue(assignedModules);
       externalAuthRepo.createAuthExternalUser.mockResolvedValue({
-        authId: new UUID().attributes.value,
+        authId: new UUID(),
         email: payload.initialAdmin.email,
-      });
+      } as any);
       roleRepo.getRolesByModules.mockResolvedValue(undefined as any);
 
       await expect(service.createTenant(payload)).rejects.toThrow(
@@ -937,6 +962,10 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: new UUID(),
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
       externalAuthRepo.createAuthExternalUser.mockRejectedValue(
         new Error('External auth service failed'),
@@ -955,7 +984,15 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: new UUID(),
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
+      externalAuthRepo.createAuthExternalUser.mockResolvedValue({
+        authId: new UUID(),
+        email: basePayload.initialAdmin.email,
+      } as any);
       tenantRepo.getTenantModules.mockResolvedValue([]);
 
       await expect(service.createTenant(payloadWithoutModules)).rejects.toThrow(
@@ -1021,6 +1058,10 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: new UUID(),
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
       tenantRepo.getTenantModules.mockResolvedValue([
         {
@@ -1031,9 +1072,9 @@ describe('TenantService', () => {
         },
       ]);
       externalAuthRepo.createAuthExternalUser.mockResolvedValue({
-        authId: mockUser.attributes.authId.attributes.value,
+        authId: mockUser.attributes.authId,
         email: mockUser.attributes.email,
-      });
+      } as any);
       roleRepo.getRolesByModules.mockResolvedValue(mockAdminRoles);
       userRepo.save.mockResolvedValue(mockUser);
 
@@ -1097,6 +1138,10 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: new UUID(),
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
       tenantRepo.getTenantModules.mockResolvedValue([
         {
@@ -1107,15 +1152,29 @@ describe('TenantService', () => {
         },
       ]);
       externalAuthRepo.createAuthExternalUser.mockResolvedValue({
-        authId: mockUser.attributes.authId.attributes.value,
+        authId: mockUser.attributes.authId,
         email: mockUser.attributes.email,
-      });
+      } as any);
       roleRepo.getRolesByModules.mockResolvedValue(mockAdminRoles);
       userRepo.save.mockResolvedValue(mockUser);
 
       const result = await service.createTenant(payloadWithOptionalDetails);
 
       expect(result).toBeDefined();
+    });
+
+    it('handles external tenant creation failure', async () => {
+      tenantRepo.getByName.mockResolvedValue(null);
+      userRepo.getByEmail.mockResolvedValue(null);
+      userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockRejectedValue(
+        new Error('External tenant creation failed'),
+      );
+
+      await expect(service.createTenant(basePayload)).rejects.toThrow(
+        'External tenant creation failed',
+      );
+      expect(tenantRepo.save).not.toHaveBeenCalled();
     });
   });
 
@@ -1315,6 +1374,10 @@ describe('TenantService', () => {
       tenantRepo.getByName.mockResolvedValue(null);
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(null);
+      externalAuthRepo.createExternalTenant.mockResolvedValue({
+        tenantId: new UUID(),
+        tenantName: 'New Tenant',
+      } as any);
       tenantRepo.save.mockResolvedValue(tenant);
       tenantRepo.enableModuleForTenant.mockRejectedValue(new Error('Module enabling failed'));
 
