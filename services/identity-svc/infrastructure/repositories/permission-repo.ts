@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import type { PermissionAttributes } from '@domain/interfaces/role-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import type { IPermissionRepository } from '@domain/interfaces/permission-repo';
@@ -18,36 +18,18 @@ export class PermissionRepository implements IPermissionRepository {
         'identity.role_permissions.permissionId',
         'identity.permissions.id',
       )
-      .select([
-        'identity.permissions.id',
-        'identity.permissions.name',
-        'identity.permissions.description',
-        'identity.permissions.isActive',
-        'identity.permissions.createdAt',
-        'identity.permissions.updatedAt',
-        'identity.permissions.createdBy',
-        'identity.permissions.updatedBy',
-      ])
+      .selectAll('identity.permissions')
       .where('identity.role_permissions.roleId', '=', roleId.attributes.value)
       .where('identity.role_permissions.isActive', '=', true)
       .where('identity.permissions.isActive', '=', true)
       .orderBy('identity.permissions.name', 'asc')
       .execute();
-    return reConstructPermissions(permissions ?? []);
+    return reConstructPermissions(permissions);
   }
 }
 
 function reConstructPermissions(
-  permissions: Array<{
-    id: string;
-    name: string;
-    description: string | null;
-    isActive: boolean;
-    createdAt: Date;
-    updatedAt: Date;
-    createdBy: string;
-    updatedBy: string;
-  }>,
+  permissions: Selectable<IdentityDatabase['identity.permissions']>[],
 ): PermissionAttributes[] {
   return permissions.map(p => ({
     id: new UUID(p.id),

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
 import { Type, type Static } from '@sinclair/typebox';
-import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
+import { createEntitySchema, errorResponseSchemas } from '@intterra/http';
 import { transformRoleToDTO } from '@app/dtos/role';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -33,6 +33,20 @@ const roleWithPermissionsSchema = Type.Intersect([
   Type.Object({ permissions: Type.Array(permissionAttributesSchema) }),
 ]);
 
+function transformPermissionToDTO(
+  p: PermissionAttributes,
+): Static<typeof permissionAttributesSchema> {
+  return {
+    id: p.id.attributes.value,
+    name: p.name,
+    description: p.description,
+    isActive: p.isActive,
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+    createdBy: p.createdBy.attributes.value,
+    updatedBy: p.updatedBy.attributes.value,
+  };
+}
 function transformRoleWithPermissionsToDTO(input: {
   role: Role;
   permissions: PermissionAttributes[];
@@ -40,7 +54,8 @@ function transformRoleWithPermissionsToDTO(input: {
   const dto = transformRoleToDTO(input.role);
   return {
     ...dto,
-    permissions: input.permissions,
+    // permissions: input.permissions,
+    permissions: input.permissions.map(transformPermissionToDTO),
   };
 }
 
@@ -82,16 +97,16 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { roleService } = fastify.diContainer;
 
   // GET /roles - paginated, filtered, sorted role list
-  fastify.get(
+  fastify.get<{ Querystring: Static<typeof roleListQuerySchema> }>(
     '/',
     {
       schema: {
-        tags: ['roles'],
-        querystring: roleListQuerySchema,
+        tags: ['Roles'],
         security: [{ bearerAuth: [] }],
         summary: 'List roles for the tenant',
         description:
           "Retrieves a list of all roles associated with the authenticated user's tenant.",
+        querystring: roleListQuerySchema,
         response: {
           200: roleListResponseSchema,
           400: errorResponseSchemas[400],
@@ -101,8 +116,9 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const userPayload = getAuthenticatedUser(request);
-      const { tenantId } = userPayload;
+      const { principal } = request;
+      const tenantId =
+        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const {
         page = 1,
         limit = 20,
@@ -110,16 +126,20 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         sortDir = 'asc',
         isActive,
         search,
-      } = request.query as Static<typeof roleListQuerySchema>;
-      const result = await roleService.getRolesPaginated({
-        tenantId: new UUID(tenantId.attributes.value),
-        page,
-        limit,
-        sortBy,
-        sortDir,
-        isActive: isActive ?? true,
-        search: search ?? '',
-      });
+      } = request.query;
+
+      const result = await roleService.getRolesPaginated(
+        {
+          tenantId,
+          page,
+          limit,
+          sortBy,
+          sortDir,
+          isActive: isActive ?? true,
+          search: search ?? '',
+        },
+        principal,
+      );
       return reply.status(200).send({
         roles: result.roles.map(transformRoleToDTO),
         pagination: result.pagination,

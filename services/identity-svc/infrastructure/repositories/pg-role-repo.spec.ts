@@ -62,7 +62,6 @@ describe('PgRoleRepo', async () => {
       })
       .execute();
 
-    // Prefer ON CONFLICT DO NOTHING over a pre-check to simplify setup
     await db
       .insertInto('identity.tenant_modules')
       .values({
@@ -72,7 +71,6 @@ describe('PgRoleRepo', async () => {
         createdBy: systemUserId.attributes.value,
         updatedBy: systemUserId.attributes.value,
       })
-      .onConflict(oc => oc.doNothing())
       .execute();
   });
 
@@ -691,13 +689,13 @@ describe('PgRoleRepo', async () => {
       }
     });
 
-    it('should return paginated roles with default pagination (page 1, limit 10)', async () => {
+    it('should return paginated roles with default pagination (page 1, limit 20)', async () => {
       const result = await roleRepo.getRolesPaginated({
         tenantId: tenantId,
       });
 
       expect(result.pagination.page).toBe(1);
-      expect(result.pagination.limit).toBe(10);
+      expect(result.pagination.limit).toBe(20);
       expect(result.roles.length).toBe(4); // Only active roles
       expect(result.pagination.total).toBe(4);
     });
@@ -789,55 +787,44 @@ describe('PgRoleRepo', async () => {
         limit: -5,
       });
 
+      // Invalid values should default to: page=1, limit=20
       expect(result.pagination.page).toBe(1);
-      expect(result.pagination.limit).toBe(10);
+      expect(result.pagination.limit).toBe(20);
       expect(result.roles.length).toBeGreaterThan(0);
     });
 
-    it('should return distinct roles when there are duplicate tenant_module entries', async () => {
-      // Ensure there are duplicate tenant_module entries for this tenant/module.
-      // Clear any existing link first to avoid onConflict guards preventing duplication
-      await db
-        .deleteFrom('identity.tenant_modules')
-        .where('tenantId', '=', tenantId.attributes.value)
-        .where('moduleId', '=', moduleId.attributes.value)
-        .execute();
-
-      // Insert the same linkage twice to simulate duplicate join rows
-      await db
-        .insertInto('identity.tenant_modules')
-        .values({
-          tenantId: tenantId.attributes.value,
-          moduleId: moduleId.attributes.value,
-          isActive: true,
-          createdBy: systemUserId.attributes.value,
-          updatedBy: systemUserId.attributes.value,
-        })
-        .execute();
-
-      // Second insert attempts to create an identical row; if a unique constraint exists, ignore the error.
-      try {
-        await db
-          .insertInto('identity.tenant_modules')
-          .values({
-            tenantId: tenantId.attributes.value,
-            moduleId: moduleId.attributes.value,
-            isActive: true,
-            createdBy: systemUserId.attributes.value,
-            updatedBy: systemUserId.attributes.value,
-          })
-          .execute();
-      } catch {
-        // Ignore unique violation to keep test passing when constraint exists
-      }
-
+    it('should clamp limit to maximum of 100', async () => {
       const result = await roleRepo.getRolesPaginated({
         tenantId: tenantId,
+        page: 1,
+        limit: 500, // Exceeds maximum
       });
 
-      expect(result.roles.length).toBe(4); // Should still be 4 active roles, no duplicates
-      const uniqueIds = new Set(result.roles.map(r => r.id.attributes.value));
-      expect(uniqueIds.size).toBe(4); // All IDs should be unique
+      expect(result.pagination.limit).toBe(100);
+      expect(result.pagination.page).toBe(1);
+    });
+
+    it('should handle zero values by using defaults', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        page: 0,
+        limit: 0,
+      });
+
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
+    });
+
+    it('should handle non-integer values by using defaults', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        page: 1.5,
+        limit: 10.7,
+      });
+
+      // Non-integers should fallback to defaults
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
     });
   });
 

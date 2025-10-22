@@ -32,7 +32,7 @@ export interface IRoleService {
     principal: Principal,
     opts?: { includePermissions?: boolean },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null>;
-  getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse>;
+  getRolesPaginated(query: RoleListQuery, principal: Principal): Promise<RoleListResponse>;
 }
 
 export interface RoleListApiQuery {
