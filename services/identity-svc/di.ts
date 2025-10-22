@@ -192,7 +192,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   );
   const permissionRepo = new PermissionRepository(db);
   const permissionService = new PermissionService(permissionRepo);
-  const roleService = new RoleService(roleRepo, permissionService);
+  const roleService = new RoleService(roleRepo, permissionService, authorizationService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(
