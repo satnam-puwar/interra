@@ -451,9 +451,9 @@ describe('TenantService', () => {
 
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         testPrincipal,
-        'tenant-module-status:update',
+        'tenant-module:update',
         expect.objectContaining({
-          kind: 'tenant-module-status',
+          kind: 'tenant-module',
           tenant: testPrincipal.tenantId,
         }),
       );
@@ -496,9 +496,9 @@ describe('TenantService', () => {
 
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         testPrincipal,
-        'tenant-module-status:update',
+        'tenant-module:update',
         expect.objectContaining({
-          kind: 'tenant-module-status',
+          kind: 'tenant-module',
           tenant: testPrincipal.tenantId,
         }),
       );
