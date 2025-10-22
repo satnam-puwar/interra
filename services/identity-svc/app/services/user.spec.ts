@@ -190,7 +190,8 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
     enableModuleForTenant: vi.fn(),
     delete: vi.fn(),
     searchTenantsWithModules: vi.fn(),
-  } as any;
+    getByName: vi.fn(),
+  };
 }
 
 describe('UserService', () => {
