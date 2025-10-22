@@ -8,11 +8,13 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponse,
   ForgetPasswordPayload,
+  AuthTenantResponseData,
+  AuthUserCreatePayloadData,
   ChangePasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
   private readonly config: ExternalauthConfig;
@@ -127,7 +129,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createAuthExternalUser(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
+  async createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponse> {
     try {
       const userData = {
         user: {
@@ -147,8 +149,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
-          Authorization: this.config.apiKey!,
+          Authorization: this.config.superKey,
           'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': payload.tenantId.attributes.value,
         },
         body: JSON.stringify(userData),
       });
@@ -160,7 +163,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const data = await response.json();
 
       return {
-        authId: data.user.id,
+        authId: new UUID(data.user.id),
         email: payload.email,
       };
     } catch (error) {
@@ -304,7 +307,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       return {
-        authId: userId,
+        authId: new UUID(userId),
         email: payload.email,
       };
     } catch (err) {
@@ -440,6 +443,40 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
+  async createExternalTenant(tenantName: string): Promise<AuthTenantResponseData> {
+    try {
+      const tenantData = {
+        tenant: {
+          name: tenantName,
+        },
+      };
+
+      const response = await fetch(`${this.config.baseUrl}/api/tenant`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.superKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(tenantData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      return {
+        tenantId: new UUID(data.tenant.id),
+        tenantName: data.tenant.name,
+      };
+    } catch (error) {
+      throw new UnauthorizedError(
+        `Failed to create external auth tenant: ${error instanceof Error ? error.message : ''}`,
+      );
+    }
+  }
+
   // Sends an account re-enabled notification email via FusionAuth template
   async sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void> {
     const templateId = status
@@ -464,6 +501,29 @@ export class ExternalAuthRepository implements IOauth2Repository {
         console.error(`FusionAuth account ${status ? 're-enabled' : 'disabled'} email error:`, err);
         throw new Error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`);
       }
+    }
+  }
+
+  async deleteExternalTenant(tenantId: UUID): Promise<void> {
+    try {
+      const response = await fetch(
+        `${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: this.config.superKey,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`Could not delete tenant! status: ${response.status}`);
+      }
+
+      return Promise.resolve();
+    } catch {
+      throw new UnauthorizedError('Failed to delete external auth tenant');
     }
   }
 }

@@ -18,6 +18,7 @@ process.env.EXTERNALAUTH_CLIENT_ID = 'test-client-id';
 process.env.EXTERNALAUTH_CLIENT_SECRET = 'test-client-secret';
 process.env.EXTERNALAUTH_REDIRECT_URI = 'http://localhost:9000/callback';
 process.env.EXTERNALAUTH_API_KEY = 'test-api-key';
+process.env.EXTERNALAUTH_SUPER_KEY = 'test-super-key';
 
 // Mock fetch globally
 const fetchMock = vi.fn();
