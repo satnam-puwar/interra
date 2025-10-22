@@ -1,7 +1,4 @@
-import type {
-  GuestInvitationServiceQuery,
-  InvitationExpiryType,
-} from '@domain/interfaces/invitation-service';
+import type { GuestInvitationServiceQuery } from '@domain/interfaces/invitation-service';
 import {
   transformGuestInvitationResponseToDTO,
   transformGuestInvitationListToDTO,
@@ -144,6 +141,7 @@ const guestInvitationApiItemSchema = Type.Object({
         description: Type.Union([Type.String(), Type.Null()]),
       }),
     ),
+    link: Type.String(),
   }),
 });
 
@@ -172,6 +170,20 @@ const guestUserSignupSchema = Type.Object({
   username: Type.String({ minLength: 1 }),
   phoneNumber: Type.Optional(Type.String({ minLength: 1 })),
   title: Type.Optional(Type.String({ minLength: 1 })),
+});
+
+// Guest invitation extend expiry
+const extendExpirySchema = Type.Object({
+  invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+    minItems: 1,
+    uniqueItems: true,
+  }),
+  newExpiry: Type.String({
+    format: 'date',
+    description: 'Date in yyyy-mm-dd format',
+    pattern: '^(\\d{4}-\\d{2}-\\d{2})$',
+    examples: ['2025-12-31'],
+  }),
 });
 
 // Single guest invitation details response schema for GET /invitations/guests/:id
@@ -549,31 +561,18 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
     },
   );
 
-  // Route to extend expiry of guest invitation link and account expiry. The type of expiry will be decided based on the type paramater we get in the query.
+  // Route to extend expiry of guest invitation link
   fastify.patch<{
-    Params: { id: string };
-    Querystring: { type: InvitationExpiryType; newExpiry: string };
+    Body: Static<typeof extendExpirySchema>;
     Reply: { message: string };
   }>(
-    '/:id/extend-expiry',
+    '/extend-expiry',
     {
       schema: {
         tags: ['Guest Invitations'],
-        summary: 'Extend expiry of a guest user invitation link or account',
-        description:
-          'Extend the expiry date of a guest user invitation link or the associated guest user account. Specify the type of expiry to extend (link or account) and provide the new expiry date.',
-        params: Type.Object({
-          id: Type.String({ format: 'uuid' }),
-        }),
-        querystring: Type.Object({
-          type: Type.String({ enum: ['link', 'account'] }),
-          newExpiry: Type.String({
-            format: 'date',
-            description: 'Date in dd-mm-yyyy or yyyy-mm-dd format',
-            pattern: '^(\\d{4}-\\d{2}-\\d{2}|\\d{2}-\\d{2}-\\d{4})$',
-            examples: ['31-12-2025', '2025-12-31'],
-          }),
-        }),
+        summary: 'Extend expiry of a guest user invitation link',
+        description: 'Extend the expiry date of a guest user invitation link.',
+        body: extendExpirySchema,
         response: {
           200: Type.Object({
             message: Type.String(),
@@ -597,8 +596,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       },
     },
     async (req, reply) => {
-      const { id } = req.params;
-      const { type, newExpiry } = req.query;
+      const { invitationIds, newExpiry } = req.body;
       const { principal } = req;
 
       // Call the service to extend the expiry
@@ -610,8 +608,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         : new Date(newExpiry);
 
       await invitationService.extendGuestInvitationExpiry(
-        new UUID(id),
-        type as InvitationExpiryType,
+        invitationIds.map(id => new UUID(id)),
         expiryDate,
         principal,
       );
@@ -664,9 +661,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
 
       await invitationService.deleteGuestInvitation(new UUID(id), principal);
 
-      return reply
-        .status(200)
-        .send({ message: `Guest invitation with ID ${id} deleted successfully` });
+      return reply.status(200).send({ message: `Guest invitation deleted successfully` });
     },
   );
 };

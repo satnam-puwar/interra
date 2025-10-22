@@ -139,10 +139,6 @@ export interface UserInvitationServiceResponse {
   };
 }
 
-export enum InvitationExpiryType {
-  LINK = 'link',
-  ACCOUNT = 'account',
-}
 export interface UserInvitationDetails {
   invitationDetails: {
     id: UUID;
@@ -183,12 +179,7 @@ export interface IInvitationService {
   createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
-  extendGuestInvitationExpiry(
-    id: UUID,
-    type: InvitationExpiryType,
-    newExpiry: Date,
-    principal: Principal,
-  ): Promise<void>;
+  extendGuestInvitationExpiry(ids: UUID[], newExpiry: Date, principal: Principal): Promise<void>;
   deleteGuestInvitation(id: UUID, principal: Principal): Promise<void>;
   revokeInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
   deleteInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
