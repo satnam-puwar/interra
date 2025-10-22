@@ -205,9 +205,9 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'tenant-module-status:update',
+              action: 'tenant-module:update',
               resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'tenant-module-status:update', SERVICE_NAME),
+                describeResource(req, 'tenant-module:update', SERVICE_NAME),
             },
           ],
         },
@@ -244,9 +244,9 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'tenant-module-status:update',
+              action: 'tenant-module:update',
               resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'tenant-module-status:update', SERVICE_NAME),
+                describeResource(req, 'tenant-module:update', SERVICE_NAME),
             },
           ],
         },

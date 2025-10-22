@@ -253,11 +253,11 @@ export class TenantService implements ITenantService {
     principal: Principal,
   ): Promise<void> {
     // implement enforceOrThrow
-    await this.authz.enforceOrThrow(principal, 'tenant-module-status:update', {
-      kind: 'tenant-module-status',
+    await this.authz.enforceOrThrow(principal, 'tenant-module:update', {
+      kind: 'tenant-module',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${payload.tenant_id.attributes.value}/tenant-module-status`,
+      uri: `tenant/${payload.tenant_id.attributes.value}/tenant-module`,
     });
     await this.tenantRepository.setTenantModuleStatus(payload);
   }
