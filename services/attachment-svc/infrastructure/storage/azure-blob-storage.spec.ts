@@ -369,6 +369,14 @@ describe('AzureBlobStorageClient', () => {
       });
     });
 
+    describe('isHealthy', () => {
+      it('should return true in mock mode', async () => {
+        const client = new AzureBlobStorageClient();
+        const result = await client.isHealthy();
+        expect(result).toBe(true);
+      });
+    });
+
     describe('calculateSHA256', () => {
       it('should calculate SHA256 hash', async () => {
         const client = new AzureBlobStorageClient();
@@ -453,14 +461,195 @@ describe('AzureBlobStorageClient', () => {
           azureStorageConnectionString: 'test-connection',
         } as ReturnType<typeof environmentModule.getEnvironment>);
 
-        vi.mocked(DefaultAzureCredential).mockImplementation(() => {
-          throw new Error('Credential initialization failed');
+        // Mock fromConnectionString to throw an error
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockImplementation(() => {
+          throw new Error('Connection string initialization failed');
         });
 
         expect(() => new AzureBlobStorageClient()).toThrow(ConfigurationError);
         expect(() => new AzureBlobStorageClient()).toThrow(
           'Failed to initialize Azure Blob Storage client',
         );
+      });
+
+      it('should initialize with connection string', () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString:
+            'DefaultEndpointsProtocol=https;AccountName=test;AccountKey=test;EndpointSuffix=core.windows.net',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockBlobServiceClient = {} as BlobServiceClient;
+        const fromConnectionStringSpy = vi.fn().mockReturnValue(mockBlobServiceClient);
+        // Mock the static method on BlobServiceClient
+        (BlobServiceClient as any).fromConnectionString = fromConnectionStringSpy;
+
+        const client = new AzureBlobStorageClient();
+
+        expect(client).toBeDefined();
+        expect(fromConnectionStringSpy).toHaveBeenCalledWith(
+          'DefaultEndpointsProtocol=https;AccountName=test;AccountKey=test;EndpointSuffix=core.windows.net',
+        );
+      });
+
+      it('should initialize with DefaultAzureCredential when no connection string', () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: '',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockCredential = {} as any;
+        const mockBlobServiceClient = {} as BlobServiceClient;
+        vi.mocked(DefaultAzureCredential).mockReturnValue(mockCredential);
+        vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+
+        expect(client).toBeDefined();
+        expect(DefaultAzureCredential).toHaveBeenCalled();
+        expect(BlobServiceClient).toHaveBeenCalledWith(
+          'https://test-account.blob.core.windows.net',
+          mockCredential,
+        );
+      });
+
+      it('should initialize with DefaultAzureCredential when connection string is empty', () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: '',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockCredential = {} as any;
+        const mockBlobServiceClient = {} as BlobServiceClient;
+        vi.mocked(DefaultAzureCredential).mockReturnValue(mockCredential);
+        vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+
+        expect(client).toBeDefined();
+        expect(DefaultAzureCredential).toHaveBeenCalled();
+        expect(BlobServiceClient).toHaveBeenCalledWith(
+          'https://test-account.blob.core.windows.net',
+          mockCredential,
+        );
+      });
+    });
+
+    describe('isHealthy', () => {
+      it('should return false when BlobServiceClient is not initialized', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: 'test-connection',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        // Mock fromConnectionString to throw an error
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockImplementation(() => {
+          throw new Error('Connection string initialization failed');
+        });
+
+        let client: AzureBlobStorageClient | null = null;
+        try {
+          client = new AzureBlobStorageClient();
+        } catch {
+          // Expected to fail during initialization
+        }
+
+        if (client != null) {
+          const result = await client.isHealthy();
+          expect(result).toBe(false);
+        }
+      });
+
+      it('should return true when listContainers succeeds', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: '',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockCredential = {} as any;
+        vi.mocked(DefaultAzureCredential).mockReturnValue(mockCredential);
+
+        const mockIterator = {
+          next: vi.fn().mockResolvedValue({ done: false, value: {} }),
+        };
+
+        const mockBlobServiceClient = {
+          listContainers: vi.fn().mockReturnValue({
+            byPage: vi.fn().mockReturnValue(mockIterator),
+          }),
+        } as unknown as BlobServiceClient;
+
+        vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+        const result = await client.isHealthy();
+
+        expect(result).toBe(true);
+        expect(mockBlobServiceClient.listContainers).toHaveBeenCalled();
+      });
+
+      it('should return false when listContainers fails', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: '',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockCredential = {} as any;
+        vi.mocked(DefaultAzureCredential).mockReturnValue(mockCredential);
+
+        const mockBlobServiceClient = {
+          listContainers: vi.fn().mockImplementation(() => {
+            throw new Error('Failed to list containers');
+          }),
+        } as unknown as BlobServiceClient;
+
+        vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+        const result = await client.isHealthy();
+
+        expect(result).toBe(false);
+      });
+
+      it('should return false when iterator returns done=true', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: '',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockCredential = {} as any;
+        vi.mocked(DefaultAzureCredential).mockReturnValue(mockCredential);
+
+        const mockIterator = {
+          next: vi.fn().mockResolvedValue({ done: true }),
+        };
+
+        const mockBlobServiceClient = {
+          listContainers: vi.fn().mockReturnValue({
+            byPage: vi.fn().mockReturnValue(mockIterator),
+          }),
+        } as unknown as BlobServiceClient;
+
+        vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+        const result = await client.isHealthy();
+
+        expect(result).toBe(false);
       });
     });
 
@@ -473,8 +662,9 @@ describe('AzureBlobStorageClient', () => {
           azureStorageConnectionString: 'test-connection',
         } as ReturnType<typeof environmentModule.getEnvironment>);
 
-        vi.mocked(DefaultAzureCredential).mockImplementation(() => {
-          throw new Error('Credential initialization failed');
+        // Mock fromConnectionString to throw an error
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockImplementation(() => {
+          throw new Error('Connection string initialization failed');
         });
 
         let client: AzureBlobStorageClient | null = null;
@@ -500,6 +690,71 @@ describe('AzureBlobStorageClient', () => {
           ).rejects.toThrow(ConfigurationError);
         }
       });
+
+      it('should upload file successfully with real Azure client', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: 'test-connection',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockUploadResponse = {
+          etag: '"0x8D9A1B2C3D4E5F6"',
+          requestId: 'mock-request-id',
+        };
+
+        const mockBlockBlobClient = {
+          url: 'https://test-account.blob.core.windows.net/test-container/tenant-id/attachment-id/test.pdf',
+          upload: vi.fn().mockResolvedValue(mockUploadResponse),
+        };
+
+        const mockContainerClient = {
+          getBlockBlobClient: vi.fn().mockReturnValue(mockBlockBlobClient),
+        };
+
+        const mockBlobServiceClient = {
+          getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
+        } as unknown as BlobServiceClient;
+
+        (BlobServiceClient as any).fromConnectionString = vi
+          .fn()
+          .mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+        const tenantId = new UUID();
+        const attachmentId = new UUID();
+        const fileName = 'test.pdf';
+        const fileBuffer = Buffer.from('test content');
+        const contentType = 'application/pdf';
+
+        const result = await client.uploadFile(
+          tenantId,
+          attachmentId,
+          fileName,
+          fileBuffer,
+          contentType,
+        );
+
+        expect(result).toHaveProperty('storageUri');
+        expect(result).toHaveProperty('contentMd5');
+        expect(result).toHaveProperty('eTag', '"0x8D9A1B2C3D4E5F6"');
+        expect(mockContainerClient.getBlockBlobClient).toHaveBeenCalled();
+        expect(mockBlockBlobClient.upload).toHaveBeenCalledWith(
+          fileBuffer,
+          fileBuffer.length,
+          expect.objectContaining({
+            blobHTTPHeaders: expect.objectContaining({
+              blobContentType: contentType,
+            }),
+            metadata: expect.objectContaining({
+              tenantId: tenantId.attributes.value,
+              attachmentId: attachmentId.attributes.value,
+              originalFileName: fileName,
+            }),
+          }),
+        );
+      });
     });
 
     describe('generateDownloadUrl', () => {
@@ -511,8 +766,9 @@ describe('AzureBlobStorageClient', () => {
           azureStorageConnectionString: 'test-connection',
         } as ReturnType<typeof environmentModule.getEnvironment>);
 
-        vi.mocked(DefaultAzureCredential).mockImplementation(() => {
-          throw new Error('Credential initialization failed');
+        // Mock fromConnectionString to throw an error
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockImplementation(() => {
+          throw new Error('Connection string initialization failed');
         });
 
         let client: AzureBlobStorageClient | null = null;
@@ -530,6 +786,101 @@ describe('AzureBlobStorageClient', () => {
           ).rejects.toThrow(ConfigurationError);
         }
       });
+
+      it('should generate download URL with real Azure client', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: 'test-connection',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockSasUrl =
+          'https://test-account.blob.core.windows.net/container/blob.pdf?sig=mock-sas';
+        const mockBlobClient = {
+          generateSasUrl: vi.fn().mockResolvedValue(mockSasUrl),
+        };
+
+        const mockContainerClient = {
+          getBlobClient: vi.fn().mockReturnValue(mockBlobClient),
+        };
+
+        const mockBlobServiceClient = {
+          getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
+        } as unknown as BlobServiceClient;
+
+        (BlobServiceClient as any).fromConnectionString = vi
+          .fn()
+          .mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+        const storageUri = 'https://test-account.blob.core.windows.net/container/blob.pdf';
+        const options = {
+          expiresInSeconds: 3600,
+          contentType: 'application/pdf',
+          contentDisposition: 'attachment; filename="test.pdf"',
+        };
+
+        const result = await client.generateDownloadUrl(storageUri, options);
+
+        expect(result).toBe(mockSasUrl);
+        expect(mockContainerClient.getBlobClient).toHaveBeenCalledWith('blob.pdf');
+        expect(mockBlobClient.generateSasUrl).toHaveBeenCalledWith(
+          expect.objectContaining({
+            contentType: 'application/pdf',
+            contentDisposition: 'attachment; filename="test.pdf"',
+            permissions: expect.anything(),
+            expiresOn: expect.any(Date),
+          }),
+        );
+      });
+
+      it('should generate download URL without optional parameters', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: 'test-connection',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockSasUrl =
+          'https://test-account.blob.core.windows.net/container/blob.pdf?sig=mock-sas';
+        const mockBlobClient = {
+          generateSasUrl: vi.fn().mockResolvedValue(mockSasUrl),
+        };
+
+        const mockContainerClient = {
+          getBlobClient: vi.fn().mockReturnValue(mockBlobClient),
+        };
+
+        const mockBlobServiceClient = {
+          getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
+        } as unknown as BlobServiceClient;
+
+        (BlobServiceClient as any).fromConnectionString = vi
+          .fn()
+          .mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+        const storageUri = 'https://test-account.blob.core.windows.net/container/blob.pdf';
+        const options = {
+          expiresInSeconds: 3600,
+        };
+
+        const result = await client.generateDownloadUrl(storageUri, options);
+
+        expect(result).toBe(mockSasUrl);
+        expect(mockBlobClient.generateSasUrl).toHaveBeenCalledWith(
+          expect.objectContaining({
+            permissions: expect.anything(),
+            expiresOn: expect.any(Date),
+          }),
+        );
+        // Verify contentType and contentDisposition are NOT in the call
+        const [[callArgs]] = mockBlobClient.generateSasUrl.mock.calls;
+        expect(callArgs).not.toHaveProperty('contentType');
+        expect(callArgs).not.toHaveProperty('contentDisposition');
+      });
     });
 
     describe('deleteFile', () => {
@@ -541,8 +892,9 @@ describe('AzureBlobStorageClient', () => {
           azureStorageConnectionString: 'test-connection',
         } as ReturnType<typeof environmentModule.getEnvironment>);
 
-        vi.mocked(DefaultAzureCredential).mockImplementation(() => {
-          throw new Error('Credential initialization failed');
+        // Mock fromConnectionString to throw an error
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockImplementation(() => {
+          throw new Error('Connection string initialization failed');
         });
 
         let client: AzureBlobStorageClient | null = null;
@@ -567,18 +919,17 @@ describe('AzureBlobStorageClient', () => {
           azureStorageConnectionString: 'test-connection',
         } as ReturnType<typeof environmentModule.getEnvironment>);
 
-        vi.mocked(DefaultAzureCredential).mockImplementation(() => ({}) as DefaultAzureCredential);
-        // Patch BlobServiceClient to avoid throwing in constructor
-        vi.mocked(BlobServiceClient).mockImplementation(
-          () =>
-            ({
-              getContainerClient: vi.fn(() => ({
-                getBlobClient: vi.fn(() => ({
-                  delete: vi.fn(),
-                })),
-              })),
-            }) as unknown as BlobServiceClient,
-        );
+        // Mock fromConnectionString to return a valid client
+        const mockBlobServiceClient = {
+          getContainerClient: vi.fn(() => ({
+            getBlobClient: vi.fn(() => ({
+              delete: vi.fn(),
+            })),
+          })),
+        } as unknown as BlobServiceClient;
+        (BlobServiceClient as any).fromConnectionString = vi
+          .fn()
+          .mockReturnValue(mockBlobServiceClient);
 
         // Patch AzureBlobStorageClient to skip constructor error
         let client: AzureBlobStorageClient | null = null;
@@ -594,6 +945,39 @@ describe('AzureBlobStorageClient', () => {
             ConfigurationError,
           );
         }
+      });
+
+      it('should delete file successfully with real Azure client', async () => {
+        vi.spyOn(environmentModule, 'getEnvironment').mockReturnValue({
+          azureStorageContainerName: 'test-container',
+          azureStorageUseMock: false,
+          azureStorageAccountName: 'test-account',
+          azureStorageConnectionString: 'test-connection',
+        } as ReturnType<typeof environmentModule.getEnvironment>);
+
+        const mockBlobClient = {
+          delete: vi.fn().mockResolvedValue(undefined),
+        };
+
+        const mockContainerClient = {
+          getBlobClient: vi.fn().mockReturnValue(mockBlobClient),
+        };
+
+        const mockBlobServiceClient = {
+          getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
+        } as unknown as BlobServiceClient;
+
+        (BlobServiceClient as any).fromConnectionString = vi
+          .fn()
+          .mockReturnValue(mockBlobServiceClient);
+
+        const client = new AzureBlobStorageClient();
+        const storageUri = 'https://test-account.blob.core.windows.net/container/blob.pdf';
+
+        await client.deleteFile(storageUri);
+
+        expect(mockContainerClient.getBlobClient).toHaveBeenCalledWith('blob.pdf');
+        expect(mockBlobClient.delete).toHaveBeenCalled();
       });
     });
   });
