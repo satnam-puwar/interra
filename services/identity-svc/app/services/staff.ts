@@ -110,7 +110,7 @@ export class StaffService implements IStaffService {
       const user = User.create(
         {
           authId: new UUID(authId),
-          tenantId: new UUID('c126717e-761f-4e61-bb7f-fd85b854135e'), //principal.tenantId,
+          tenantId: principal.tenantId,
           firstName: firstname,
           middleName: normalizedMiddleName,
           lastName: lastname,
