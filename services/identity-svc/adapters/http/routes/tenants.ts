@@ -1,7 +1,7 @@
 import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
 import { transformTenantToDTO } from '@app/dtos/tenant';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
-import { NotFoundError, UnprocessableEntityError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, errorResponseSchemas, getAuthenticatedUser } from '@intterra/http';
 import type { QueryOptions } from '@intterra/http/filters/filter';
 import { QueryBuilder } from '@intterra/http/filters/filter';
@@ -53,10 +53,10 @@ const createTenantSchema = Type.Object({
   modules: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
   initialAdmin: Type.Object({
     email: Type.String({ format: 'email' }),
-    temporaryPassword: Type.String(),
-    username: Type.String(),
-    firstName: Type.String(),
-    lastName: Type.String(),
+    temporaryPassword: Type.String({ minLength: 1 }),
+    username: Type.String({ minLength: 1 }),
+    firstName: Type.String({ minLength: 1 }),
+    lastName: Type.String({ minLength: 1 }),
     phoneNumber: Type.Optional(Type.String()),
   }),
 });
@@ -116,18 +116,6 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const userPayload = getAuthenticatedUser(request);
-      if (request.body.initialAdmin.temporaryPassword.trim() === '') {
-        throw new UnprocessableEntityError('Temporary password cannot be empty');
-      }
-      if (request.body.initialAdmin.username.trim() === '') {
-        throw new UnprocessableEntityError('Username cannot be empty');
-      }
-      if (request.body.initialAdmin.firstName.trim() === '') {
-        throw new UnprocessableEntityError('First name cannot be empty');
-      }
-      if (request.body.initialAdmin.lastName.trim() === '') {
-        throw new UnprocessableEntityError('Last name cannot be empty');
-      }
 
       const result = await tenantService.createTenant({
         ...request.body,

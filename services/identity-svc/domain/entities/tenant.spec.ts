@@ -12,7 +12,7 @@ describe('Tenant Entity', () => {
         contactEmail: 'ADMIN@ACME.COM',
         contactNumber: '  +1-555-1234  ',
         address: '  123 Main St  ',
-        externalAuthId: new UUID().attributes.value,
+        externalAuthId: new UUID(),
       },
       creator,
       creator,
@@ -44,7 +44,7 @@ describe('Tenant Entity', () => {
         contactEmail: 'a@b.com',
         contactNumber: null,
         address: null,
-        externalAuthId: new UUID().attributes.value,
+        externalAuthId: new UUID(),
       },
       creator,
       creator,
@@ -60,7 +60,7 @@ describe('Tenant Entity', () => {
         {
           name: 'Acme',
           contactEmail: 'invalid-email',
-          externalAuthId: new UUID().attributes.value,
+          externalAuthId: new UUID(),
         },
         creator,
         creator,
@@ -74,7 +74,7 @@ describe('Tenant Entity', () => {
         {
           name: '   ',
           contactEmail: 'a@b.com',
-          externalAuthId: new UUID().attributes.value,
+          externalAuthId: new UUID(),
         },
         creator,
         creator,
@@ -85,7 +85,7 @@ describe('Tenant Entity', () => {
   it('deactivate and activate update status and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
+      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID() },
       creator,
       creator,
     );
@@ -106,7 +106,7 @@ describe('Tenant Entity', () => {
   it('renameTenant updates name and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Old', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
+      { name: 'Old', contactEmail: 'a@b.com', externalAuthId: new UUID() },
       creator,
       creator,
     );
@@ -120,7 +120,7 @@ describe('Tenant Entity', () => {
   it('updateContactDetails updates values and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
+      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID() },
       creator,
       creator,
     );
@@ -137,7 +137,7 @@ describe('Tenant Entity', () => {
   it('setPublicStatus updates isPublic and metadata', () => {
     const actor = new UUID();
     const tenant = Tenant.create(
-      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID().attributes.value },
+      { name: 'Acme', contactEmail: 'a@b.com', externalAuthId: new UUID() },
       creator,
       creator,
     );

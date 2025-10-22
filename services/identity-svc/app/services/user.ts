@@ -89,7 +89,7 @@ export class UserService implements IUserService {
     }
 
     // Get from DB or from external auth after setting up tenant
-    const externalAuthTenantId = await this.tenantRepo.getById(new UUID(payload.tenantId));
+    const externalAuthTenantId = await this.tenantRepo.getById(payload.tenantId);
 
     if (externalAuthTenantId === null) {
       throw new NotFoundError(`Tenant not found in the system`);
@@ -108,7 +108,7 @@ export class UserService implements IUserService {
         password: payload.password,
         firstName: payload.firstName,
         lastName: payload.lastName,
-        tenantId: new UUID(externalAuthTenantId.attributes.externalAuthId),
+        tenantId: externalAuthTenantId.attributes.externalAuthId,
       });
       externalAuthUserId = externalAuthUser.authId;
 
@@ -116,7 +116,7 @@ export class UserService implements IUserService {
       const user = User.create(
         {
           authId: externalAuthUser.authId,
-          tenantId: new UUID(payload.tenantId),
+          tenantId: payload.tenantId,
           firstName: payload.firstName,
           middleName: payload.middleName ?? null,
           lastName: payload.lastName,
@@ -139,10 +139,8 @@ export class UserService implements IUserService {
 
       return savedUser;
     } catch (error) {
-      if (internalUserId === null) {
-        if (externalAuthUserId !== null) {
-          await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
-        }
+      if (internalUserId === null && externalAuthUserId !== null) {
+        await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
       }
       throw error;
     }

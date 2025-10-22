@@ -22,7 +22,7 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
     address: '123 Test St',
     isActive: true,
     isPublic: false,
-    externalAuthId: new UUID().attributes.value,
+    externalAuthId: new UUID(),
     ...overrides,
   };
 

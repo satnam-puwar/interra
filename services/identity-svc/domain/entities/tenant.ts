@@ -8,7 +8,7 @@ export interface TenantAttributes {
   address: string | null;
   isActive: boolean;
   isPublic: boolean;
-  externalAuthId: string | null;
+  externalAuthId: UUID | null;
 }
 
 export class Tenant extends Entity<TenantAttributes> {
@@ -20,7 +20,7 @@ export class Tenant extends Entity<TenantAttributes> {
       contactNumber?: string | null;
       address?: string | null;
       isActive?: boolean;
-      externalAuthId: string | null;
+      externalAuthId: UUID | null;
     },
     createdBy: UUID,
     updatedBy: UUID,

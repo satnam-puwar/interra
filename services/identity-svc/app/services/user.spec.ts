@@ -326,7 +326,7 @@ describe('UserService', () => {
   describe('createUser', () => {
     const validPayload: CreateUserPayload = {
       authId: new UUID().attributes.value,
-      tenantId: new UUID().attributes.value,
+      tenantId: new UUID(),
       firstName: 'John',
       middleName: 'A',
       lastName: 'Doe',
@@ -365,7 +365,7 @@ describe('UserService', () => {
       expect(userRepo.getByUsername).toHaveBeenCalledWith(validPayload.username);
       expect(roleRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.roleIds![0]));
       expect(groupRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.groupIds![0]));
-      expect(tenantRepo.getById).toHaveBeenCalledWith(new UUID(validPayload.tenantId));
+      expect(tenantRepo.getById).toHaveBeenCalledWith(validPayload.tenantId);
       expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
         expect.objectContaining({
           email: validPayload.email,
@@ -480,7 +480,7 @@ describe('UserService', () => {
       expect(userRepo.getByUsername).toHaveBeenCalledWith(payloadWithMultiple.username);
       expect(roleRepo.getById).toHaveBeenCalledTimes(2);
       expect(groupRepo.getById).toHaveBeenCalledTimes(2);
-      expect(tenantRepo.getById).toHaveBeenCalledWith(new UUID(payloadWithMultiple.tenantId));
+      expect(tenantRepo.getById).toHaveBeenCalledWith(payloadWithMultiple.tenantId);
       expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
         expect.objectContaining({ tenantId: expect.any(UUID) }),
       );
@@ -513,7 +513,7 @@ describe('UserService', () => {
       expect(userRepo.getByUsername).toHaveBeenCalledWith(payloadWithEmpty.username);
       expect(roleRepo.getById).not.toHaveBeenCalled();
       expect(groupRepo.getById).not.toHaveBeenCalled();
-      expect(tenantRepo.getById).toHaveBeenCalledWith(new UUID(payloadWithEmpty.tenantId));
+      expect(tenantRepo.getById).toHaveBeenCalledWith(payloadWithEmpty.tenantId);
       expect(externalAuthRepo.createAuthExternalUser).toHaveBeenCalledWith(
         expect.objectContaining({ tenantId: expect.any(UUID) }),
       );
@@ -578,7 +578,7 @@ describe('UserService', () => {
 
       await expect(service.createUser(payload)).rejects.toThrow(NotFoundError);
       await expect(service.createUser(payload)).rejects.toThrow('Tenant not found');
-      expect(tenantRepo.getById).toHaveBeenCalledWith(new UUID(payload.tenantId));
+      expect(tenantRepo.getById).toHaveBeenCalledWith(payload.tenantId);
       expect(externalAuthRepo.createAuthExternalUser).not.toHaveBeenCalled();
     });
 

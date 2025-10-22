@@ -113,12 +113,12 @@ describe('StaffService', () => {
       username: 'johndoe',
       password: 'Password123',
       phoneNumber: '+1234567890',
-      tenantId: new UUID().attributes.value,
-      createdBy: new UUID().attributes.value,
-      updatedBy: new UUID().attributes.value,
+      tenantId: new UUID(),
+      createdBy: new UUID(),
+      updatedBy: new UUID(),
       isActive: true,
-      roleIds: [] as string[],
-      groupIds: [] as string[],
+      roleIds: [],
+      groupIds: [],
     };
 
     it('creates staff successfully without roles or groups', async () => {
@@ -134,7 +134,7 @@ describe('StaffService', () => {
       const mockUser = new User(
         {
           authId: new UUID(),
-          tenantId: new UUID(basePayload.tenantId),
+          tenantId: basePayload.tenantId,
           firstName: basePayload.firstName,
           middleName: null,
           lastName: basePayload.lastName,
@@ -148,8 +148,8 @@ describe('StaffService', () => {
           id: new UUID(),
           createdAt: new Date(),
           updatedAt: new Date(),
-          createdBy: new UUID(basePayload.createdBy),
-          updatedBy: new UUID(basePayload.updatedBy),
+          createdBy: basePayload.createdBy,
+          updatedBy: basePayload.updatedBy,
         },
       );
       userRepo.save.mockResolvedValue(mockUser);
@@ -179,7 +179,7 @@ describe('StaffService', () => {
         attributes: { externalAuthId: faTenantUUID.attributes.value },
       } as any);
 
-      const roleId = new UUID().attributes.value;
+      const roleId = new UUID();
       const mockRole = Role.create(
         { name: 'Manager', description: 'Manages things', moduleId: new UUID(), isActive: true },
         new UUID(),
@@ -210,7 +210,7 @@ describe('StaffService', () => {
 
       roleRepo.getById.mockResolvedValue(null);
 
-      const payloadWithRole = { ...basePayload, roleIds: [new UUID().attributes.value] };
+      const payloadWithRole = { ...basePayload, roleIds: [new UUID()] };
 
       await expect(service.createStaff(payloadWithRole)).rejects.toThrow(NotFoundError);
     });
@@ -222,7 +222,7 @@ describe('StaffService', () => {
         attributes: { externalAuthId: faTenantUUID.attributes.value },
       } as any);
 
-      const groupId = new UUID().attributes.value;
+      const groupId = new UUID();
       const mockGroup = Group.create(
         { name: 'Team A', description: 'Test group', tenantId: new UUID(), isActive: true },
         new UUID(),
@@ -253,7 +253,7 @@ describe('StaffService', () => {
 
       groupRepo.getById.mockResolvedValue(null);
 
-      const payloadWithGroup = { ...basePayload, groupIds: [new UUID().attributes.value] };
+      const payloadWithGroup = { ...basePayload, groupIds: [new UUID()] };
 
       await expect(service.createStaff(payloadWithGroup)).rejects.toThrow(NotFoundError);
     });

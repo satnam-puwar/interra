@@ -464,14 +464,13 @@ export class InvitationService implements IInvitationService {
         password: payload.password,
         firstName: payload.firstName,
         lastName: payload.lastName,
-        tenantId: new UUID(tenantDetails.attributes.externalAuthId),
+        tenantId: tenantDetails.attributes.externalAuthId,
       });
       isExternalUserCreated = true;
-      externalAuthUserId = externalauthUser.authId.attributes.value;
 
       createdUser = User.create(
         {
-          authId: new UUID(externalAuthUserId),
+          authId: externalauthUser.authId,
           tenantId: enrichedInvitation.tenantId,
           firstName: payload.firstName,
           lastName: payload.lastName,

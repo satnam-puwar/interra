@@ -102,7 +102,7 @@ export class TenantService implements ITenantService {
           contactNumber: payload.contactNumber ?? null,
           address: payload.address ?? null,
           isActive: true,
-          externalAuthId: externalAuthTenant.tenantId.attributes.value,
+          externalAuthId: externalAuthTenant.tenantId,
         },
         new UUID(payload.createdBy),
         new UUID(payload.createdBy),
