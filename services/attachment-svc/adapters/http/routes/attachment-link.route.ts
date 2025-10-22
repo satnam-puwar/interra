@@ -44,7 +44,7 @@ const linkResponseSchema = Type.Object({
   createdBy: Type.String({ format: 'uuid' }),
 });
 
-const attachmentWithLinkSchema = Type.Object({
+const attachmentWithLinksSchema = Type.Object({
   attachment: Type.Object({
     id: Type.String({ format: 'uuid' }),
     tenantId: Type.String({ format: 'uuid' }),
@@ -60,11 +60,11 @@ const attachmentWithLinkSchema = Type.Object({
     version: Type.Number(),
     deleted: Type.Boolean(),
   }),
-  link: linkResponseSchema,
+  links: Type.Array(linkResponseSchema),
 });
 
 const entityAttachmentsResponseSchema = Type.Object({
-  attachments: Type.Array(attachmentWithLinkSchema),
+  attachments: Type.Array(attachmentWithLinksSchema),
 });
 
 export function attachmentLinkRoutes(
@@ -290,16 +290,16 @@ export function attachmentLinkRoutes(
             version: result.attachment.version,
             deleted: result.attachment.deleted,
           },
-          link: {
-            id: result.link.id.attributes.value,
-            tenantId: result.link.tenantId.attributes.value,
-            attachmentId: result.link.attachmentId.attributes.value,
-            entityType: result.link.entityType,
-            entityId: result.link.entityId.attributes.value,
-            metadata: result.link.metadata,
-            createdAt: result.link.createdAt.toISOString(),
-            createdBy: result.link.createdBy.attributes.value,
-          },
+          links: result.links.map(link => ({
+            id: link.id.attributes.value,
+            tenantId: link.tenantId.attributes.value,
+            attachmentId: link.attachmentId.attributes.value,
+            entityType: link.entityType,
+            entityId: link.entityId.attributes.value,
+            metadata: link.metadata,
+            createdAt: link.createdAt.toISOString(),
+            createdBy: link.createdBy.attributes.value,
+          })),
         })),
       };
     },

@@ -165,7 +165,7 @@ describe('AttachmentLinkService', () => {
   });
 
   describe('getEntityAttachments', () => {
-    it('should return attachments linked to entity', async () => {
+    it('should return attachments linked to entity grouped by attachment', async () => {
       const entityId = new UUID();
       const entityType = 'IncidentReport';
 
@@ -190,9 +190,39 @@ describe('AttachmentLinkService', () => {
       const result = await service.getEntityAttachments(entityType, entityId, principal);
 
       expect(result).toHaveLength(2);
-      expect(result[0]).toEqual({ attachment: attachment1, link: link1 });
-      expect(result[1]).toEqual({ attachment: attachment2, link: link2 });
+      expect(result[0]).toEqual({ attachment: attachment1, links: [link1] });
+      expect(result[1]).toEqual({ attachment: attachment2, links: [link2] });
       expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
+    });
+
+    it('should group multiple links for the same attachment', async () => {
+      const entityId = new UUID();
+      const entityType = 'IncidentReport';
+
+      const attachment = createMockAttachment();
+      const link1 = createMockAttachmentLink({
+        attachmentId: attachment.id,
+        entityId,
+        entityType,
+        metadata: { category: 'evidence' },
+      });
+      const link2 = createMockAttachmentLink({
+        attachmentId: attachment.id,
+        entityId,
+        entityType,
+        metadata: { category: 'report' },
+      });
+
+      attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
+      attachmentRepository.findById.mockResolvedValue(attachment);
+
+      const result = await service.getEntityAttachments(entityType, entityId, principal);
+
+      expect(result).toHaveLength(1);
+      expect(result[0].attachment).toEqual(attachment);
+      expect(result[0].links).toHaveLength(2);
+      expect(result[0].links).toContain(link1);
+      expect(result[0].links).toContain(link2);
     });
 
     it('should filter out null attachments', async () => {
@@ -213,7 +243,7 @@ describe('AttachmentLinkService', () => {
       const result = await service.getEntityAttachments(entityType, entityId, principal);
 
       expect(result).toHaveLength(1);
-      expect(result[0]).toEqual({ attachment: attachment1, link: link1 });
+      expect(result[0]).toEqual({ attachment: attachment1, links: [link1] });
     });
 
     it('should return empty array when no links exist', async () => {

@@ -468,14 +468,24 @@ X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc
         "created_at": "2025-10-20T10:30:00Z",
         "created_by": "123e4567-e89b-12d3-a456-426614174000"
       },
-      "link": {
-        "id": "550e8400-e29b-41d4-a716-446655440001",
-        "metadata": {
-          "attachment_category": "evidence",
-          "priority": "high"
+      "links": [
+        {
+          "id": "550e8400-e29b-41d4-a716-446655440001",
+          "metadata": {
+            "attachment_category": "evidence",
+            "priority": "high"
+          },
+          "created_at": "2025-10-20T10:30:00Z"
         },
-        "created_at": "2025-10-20T10:30:00Z"
-      }
+        {
+          "id": "550e8400-e29b-41d4-a716-446655440002",
+          "metadata": {
+            "attachment_category": "photo",
+            "priority": "medium"
+          },
+          "created_at": "2025-10-20T10:31:00Z"
+        }
+      ]
     }
   ],
   "pagination": {
@@ -489,6 +499,8 @@ X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc
   }
 }
 ```
+
+**Note**: Attachments are grouped by their ID. Each attachment includes an array of `links` representing all the links that associate this attachment with the specified entity. This eliminates duplicate attachment data when a single file is linked to an entity multiple times with different metadata.
 
 #### DELETE /attachments/{attachment_id}/links/{link_id}
 Remove a link between an attachment and an entity.
@@ -663,6 +675,24 @@ interface DownloadUrlResponse {
 }
 ```
 
+### Entity Attachments Response
+```typescript
+interface EntityAttachmentsResponse {
+  attachments: Array<{
+    attachment: Attachment;      // Attachment metadata
+    links: AttachmentLink[];     // Array of links for this attachment
+  }>;
+  pagination?: {
+    limit: number;
+    has_more: boolean;
+    next_cursor?: string;
+    total_count?: number;
+  };
+}
+```
+
+**Note**: When retrieving entity attachments, the response groups attachments by their ID. Each attachment includes an array of all links that associate it with the entity. This design eliminates duplicate attachment data when a single file has multiple links to the same entity with different metadata or categories.
+
 ### Pagination Cursor
 Cursors are base64-encoded JSON objects containing:
 ```json
@@ -742,12 +772,21 @@ const viewUrl = await client.getDownloadUrl(
   { tenantId: '987fcdeb-51d2-43f8-b123-123456789abc' }
 );
 
-// Get entity attachments
+// Get entity attachments (grouped by attachment with links array)
 const entityAttachments = await client.getEntityAttachments(
   'IncidentReport',
   '550e8400-e29b-41d4-a716-446655440000',
   { tenantId: '987fcdeb-51d2-43f8-b123-123456789abc' }
 );
+
+// Access attachments and their associated links
+entityAttachments.attachments.forEach(item => {
+  console.log(`Attachment: ${item.attachment.file_name}`);
+  console.log(`Number of links: ${item.links.length}`);
+  item.links.forEach(link => {
+    console.log(`  Link ID: ${link.id}, Metadata: ${JSON.stringify(link.metadata)}`);
+  });
+});
 
 // Search attachments
 const attachments = await client.searchAttachments({

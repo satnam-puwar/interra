@@ -469,8 +469,8 @@ describe('attachment-link routes', () => {
       const link2 = createMockAttachmentLink({ entityId, attachmentId: attachment2.id });
 
       attachmentLinkService.getEntityAttachments.mockResolvedValue([
-        { attachment: attachment1, link: link1 },
-        { attachment: attachment2, link: link2 },
+        { attachment: attachment1, links: [link1] },
+        { attachment: attachment2, links: [link2] },
       ]);
 
       const response = await fastify.inject({
@@ -483,7 +483,8 @@ describe('attachment-link routes', () => {
       expect(body.attachments).toHaveLength(2);
       expect(body.attachments[0].attachment.id).toBe(attachment1.id.attributes.value);
       expect(body.attachments[0].attachment.fileName).toBe('test.pdf');
-      expect(body.attachments[0].link.id).toBe(link1.id.attributes.value);
+      expect(body.attachments[0].links).toHaveLength(1);
+      expect(body.attachments[0].links[0].id).toBe(link1.id.attributes.value);
       expect(body.attachments[1].attachment.id).toBe(attachment2.id.attributes.value);
       expect(attachmentLinkService.getEntityAttachments).toHaveBeenCalledWith(
         'IncidentReport',
@@ -545,7 +546,7 @@ describe('attachment-link routes', () => {
       });
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, link }]);
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -567,7 +568,7 @@ describe('attachment-link routes', () => {
       const attachment = createMockAttachment({ fileDescription: null });
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, link }]);
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -588,7 +589,7 @@ describe('attachment-link routes', () => {
         metadata: { category: 'photo', importance: 'high' },
       });
 
-      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, link }]);
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -597,7 +598,11 @@ describe('attachment-link routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].link.metadata).toEqual({ category: 'photo', importance: 'high' });
+      expect(body.attachments[0].links).toHaveLength(1);
+      expect(body.attachments[0].links[0].metadata).toEqual({
+        category: 'photo',
+        importance: 'high',
+      });
     });
 
     it('should handle entity type with special characters', async () => {
@@ -616,6 +621,38 @@ describe('attachment-link routes', () => {
         mockPrincipal,
         mockPrincipal.tenantId,
       );
+    });
+
+    it('should group multiple links for the same attachment', async () => {
+      const entityId = new UUID();
+      const attachment = createMockAttachment();
+      const link1 = createMockAttachmentLink({
+        entityId,
+        attachmentId: attachment.id,
+        metadata: { category: 'evidence' },
+      });
+      const link2 = createMockAttachmentLink({
+        entityId,
+        attachmentId: attachment.id,
+        metadata: { category: 'report' },
+      });
+
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([
+        { attachment, links: [link1, link2] },
+      ]);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.attachments).toHaveLength(1);
+      expect(body.attachments[0].attachment.id).toBe(attachment.id.attributes.value);
+      expect(body.attachments[0].links).toHaveLength(2);
+      expect(body.attachments[0].links[0].metadata).toEqual({ category: 'evidence' });
+      expect(body.attachments[0].links[1].metadata).toEqual({ category: 'report' });
     });
   });
 
@@ -676,7 +713,7 @@ describe('attachment-link routes', () => {
       const attachment = createMockAttachment();
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, link }]);
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -688,11 +725,12 @@ describe('attachment-link routes', () => {
       expect(body).toHaveProperty('attachments');
       expect(Array.isArray(body.attachments)).toBe(true);
       expect(body.attachments[0]).toHaveProperty('attachment');
-      expect(body.attachments[0]).toHaveProperty('link');
+      expect(body.attachments[0]).toHaveProperty('links');
+      expect(Array.isArray(body.attachments[0].links)).toBe(true);
       expect(body.attachments[0].attachment).toHaveProperty('id');
       expect(body.attachments[0].attachment).toHaveProperty('fileName');
-      expect(body.attachments[0].link).toHaveProperty('id');
-      expect(body.attachments[0].link).toHaveProperty('entityType');
+      expect(body.attachments[0].links[0]).toHaveProperty('id');
+      expect(body.attachments[0].links[0]).toHaveProperty('entityType');
     });
   });
 

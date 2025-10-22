@@ -55,7 +55,7 @@ export interface IAttachmentLinkService {
     entityId: UUID,
     principal: Principal,
     tenantId?: UUID,
-  ): Promise<Array<{ attachment: Attachment; link: AttachmentLink }>>;
+  ): Promise<Array<{ attachment: Attachment; links: AttachmentLink[] }>>;
 
   removeAttachmentLink(
     attachmentId: UUID,

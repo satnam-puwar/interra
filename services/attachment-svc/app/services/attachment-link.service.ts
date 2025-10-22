@@ -71,7 +71,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     entityId: UUID,
     principal: Principal,
     tenantId?: UUID,
-  ): Promise<Array<{ attachment: Attachment; link: AttachmentLink }>> {
+  ): Promise<Array<{ attachment: Attachment; links: AttachmentLink[] }>> {
     const targetTenant = tenantId ?? principal.tenantId;
 
     await this.enforceEntityAttachmentsRead(principal, entityType, entityId, targetTenant);
@@ -83,14 +83,29 @@ export class AttachmentLinkService implements IAttachmentLinkService {
       principal,
     );
 
-    const results = await Promise.all(
-      links.map(async link => {
-        const attachment = await this.attachmentRepository.findById(link.attachmentId, principal);
-        return { attachment: attachment!, link };
-      }),
-    );
+    // Group links by attachment ID
+    const attachmentMap = new Map<string, { attachment: Attachment; links: AttachmentLink[] }>();
 
-    return results.filter(result => result.attachment !== null);
+    for (const link of links) {
+      const attachmentIdStr = link.attachmentId.attributes.value;
+
+      if (!attachmentMap.has(attachmentIdStr)) {
+        const attachment = await this.attachmentRepository.findById(link.attachmentId, principal);
+        if (attachment) {
+          attachmentMap.set(attachmentIdStr, {
+            attachment,
+            links: [],
+          });
+        }
+      }
+
+      const entry = attachmentMap.get(attachmentIdStr);
+      if (entry) {
+        entry.links.push(link);
+      }
+    }
+
+    return Array.from(attachmentMap.values());
   }
 
   async removeAttachmentLink(
