@@ -15,6 +15,6 @@ export interface IRoleService {
     tenantId: UUID,
     roleId: UUID,
     principal: Principal,
-    opts?: { includePermissions?: boolean },
+    opts?: { include?: string[] },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null>;
 }

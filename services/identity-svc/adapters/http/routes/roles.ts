@@ -33,15 +33,26 @@ const roleWithPermissionsSchema = Type.Intersect([
   Type.Object({ permissions: Type.Array(permissionAttributesSchema) }),
 ]);
 
+type RoleWithPermissions = Static<typeof roleWithPermissionsSchema>;
+
 function transformRoleWithPermissionsToDTO(input: {
   role: Role;
   permissions: PermissionAttributes[];
-}): object {
+}): RoleWithPermissions {
   const dto = transformRoleToDTO(input.role);
   return {
     ...dto,
-    permissions: input.permissions,
-  };
+    permissions: input.permissions.map(p => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isActive: p.isActive,
+      createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
+      updatedAt: p.updatedAt instanceof Date ? p.updatedAt.toISOString() : p.updatedAt,
+      createdBy: p.createdBy,
+      updatedBy: p.updatedBy,
+    })),
+  } as RoleWithPermissions;
 }
 
 const roleIdQuerySchema = Type.Object({
@@ -93,7 +104,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         }),
         querystring: roleIdQuerySchema,
         response: {
-          200: { oneOf: [roleSchema, roleWithPermissionsSchema] },
+          200: roleWithPermissionsSchema, // Always use the fuller schema
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -107,18 +118,29 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const tenantId =
         request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const { id } = request.params;
-      const { include } = request.query; // include?: 'permissions'
-      const result = await roleService.getRoleById(tenantId, new UUID(id), principal, {
-        includePermissions: Boolean(include?.includes('permissions')),
-      });
+      const { include } = request.query;
+
+      const result = await roleService.getRoleById(
+        tenantId,
+        new UUID(id),
+        principal,
+        include ? { include } : undefined,
+      );
       if (result === null) {
         throw new NotFoundError(`Role with id ${id} not found`);
       }
 
-      if (include?.includes('permissions') ?? false) {
-        return reply.code(200).send(transformRoleWithPermissionsToDTO(result));
+      if (result.permissions.length > 0) {
+        const response = transformRoleWithPermissionsToDTO(result);
+        return reply.code(200).send(response);
       }
-      return reply.code(200).send(transformRoleToDTO(result.role));
+
+      // Return role without permissions (empty array)
+      const responseWithoutPermissions = {
+        ...transformRoleToDTO(result.role),
+        permissions: [],
+      };
+      return reply.code(200).send(responseWithoutPermissions);
     },
   );
 };

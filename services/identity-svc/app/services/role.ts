@@ -14,21 +14,25 @@ export class RoleService implements IRoleService {
   }
 
   async getRolesByTenantId(tenantId: string): Promise<Role[]> {
-    return this._roleRepo.getRolesByTenant(new UUID(tenantId));
+    return await this._roleRepo.getRolesByTenant(new UUID(tenantId));
   }
 
   async getRoleById(
     tenantId: UUID,
     roleId: UUID,
     _principal: Principal,
-    opts?: { includePermissions?: boolean },
+    opts?: { include?: string[] },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
     const roleResult = await this._roleRepo.getRoleById(tenantId, roleId);
     if (!roleResult) return null;
+
     let permissions: PermissionAttributes[] = [];
-    if (opts && opts.includePermissions === true) {
+
+    // Handle include array to determine if permissions should be fetched
+    if (opts?.include?.includes('permissions') === true) {
       permissions = await this._permissionService.getPermissionsByRoleId(roleId);
     }
+
     return { role: roleResult.role, permissions };
   }
 }

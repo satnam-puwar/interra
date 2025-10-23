@@ -76,7 +76,7 @@ describe('RoleService', () => {
       );
       (repo.getRoleById as any).mockResolvedValue({ role: roleEntity });
       const result = await service.getRoleById(tenant1Id, roleId, principal, {
-        includePermissions: true,
+        include: ['permissions'],
       });
       expect(result).not.toBeNull();
       expect(result?.role.attributes.name).toBe('Manager');

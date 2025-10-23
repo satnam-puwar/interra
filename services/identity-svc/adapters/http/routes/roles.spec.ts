@@ -178,7 +178,7 @@ describe('role routes', () => {
   });
 
   describe('GET /roles/:id', () => {
-    it('returns role by id for tenant (default, no permissions)', async () => {
+    it('returns role by id for tenant (default, with empty permissions)', async () => {
       const role = buildMockRole();
       mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
       const res = await fastify.inject({
@@ -189,7 +189,8 @@ describe('role routes', () => {
       const dto = JSON.parse(res.body);
       expect(dto).toHaveProperty('id', role.id.attributes.value);
       expect(dto).toHaveProperty('attributes');
-      expect(dto).not.toHaveProperty('permissions');
+      expect(dto).toHaveProperty('permissions');
+      expect(dto.permissions).toEqual([]);
       expect(dto.attributes).toMatchObject({
         name: 'Admin',
         description: 'Administrator role',
