@@ -204,7 +204,6 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
       )
       .where('tc.tenantId', '=', tenantId.attributes.value)
       .where('tct.locale', '=', locale.toLowerCase())
-      .where('tc.isActive', '=', true)
       .where('tc.isDeleted', '=', false)
       .where('tc.effectiveAt', '<=', new Date())
       .orderBy('tc.effectiveAt', 'desc')
