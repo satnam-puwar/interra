@@ -57,6 +57,7 @@ export class DatabaseService implements IDatabaseService {
     try {
       // Lightweight schema-agnostic query to verify connectivity
       await this._db.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
+      await this._readDb.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
       return true;
     } catch (error) {
       console.error('Database health check failed:', error);

@@ -4,12 +4,15 @@ import path from 'path';
 import { sql } from 'kysely';
 import { createProximityAlertsContainer } from '../../../../app/di';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { Kysely } from 'kysely';
+import type { ProximityDatabase } from '../../../../infrastructure/database/database';
+import { NotFoundError } from '@intterra/errors';
 
 type Values = Record<string, string>;
 
 async function loadLocalSettings(): Promise<void> {
   const p = path.resolve(
-    'services/proximity-alerts/adapters/azure-functions/af2-location-processor/local.settings.json'
+    'services/proximity-alerts/adapters/azure-functions/af2-location-processor/local.settings.json',
   );
   const raw = fs.readFileSync(p, 'utf8');
   const json = JSON.parse(raw) as { Values?: Values };
@@ -18,7 +21,7 @@ async function loadLocalSettings(): Promise<void> {
   }
 }
 
-async function maybeSeedSampleData(db: any) {
+async function maybeSeedSampleData(db: Kysely<ProximityDatabase>) {
   // Seed one 2km incident near SF Financial District
   await sql`
       INSERT INTO proximity.incidents (
@@ -66,7 +69,7 @@ async function getSeededIds(db: any): Promise<{ incidentId: string; loiId: strin
     .executeTakeFirst();
 
   if (!incident || !loi) {
-    throw new Error('Seeded incident/LOI not found. Did seeding fail?');
+    throw new NotFoundError('Seeded incident/LOI not found. Did seeding fail?');  
   }
 
   return { incidentId: incident.incidentId, loiId: loi.loiId };
@@ -83,7 +86,7 @@ async function verifyPostgres(db: any, userId: string) {
 
   console.log('PostgreSQL user_perimeter_state (latest 5):');
   console.table(
-    states.map((s:any) => ({
+    states.map((s: any) => ({
       userId: s.userId,
       incidentId: s.incidentId,
       isInside: s.isInside,
@@ -91,8 +94,8 @@ async function verifyPostgres(db: any, userId: string) {
       enteredAt: s.enteredAt,
       lastNotifiedAt: s.lastNotifiedAt,
       notificationCount: s.notificationCount,
-      updatedAt: s.updatedAt
-    }))
+      updatedAt: s.updatedAt,
+    })),
   );
 }
 
@@ -123,14 +126,14 @@ async function verifyCosmosDedup(
   cosmosService: any,
   queueService: any,
   userId: string,
-  incidentId: string
+  incidentId: string,
 ) {
   // Simulate duplicate enqueue requests for the same (userId, incidentId)
   const first = await queueService.enqueueTransitions([
-    { userId: new UUID(userId), incidentId: new UUID(incidentId), notificationType: 'entry' }
+    { userId: new UUID(userId), incidentId: new UUID(incidentId), notificationType: 'entry' },
   ]);
   const second = await queueService.enqueueTransitions([
-    { userId: new UUID(userId), incidentId: new UUID(incidentId), notificationType: 'entry' }
+    { userId: new UUID(userId), incidentId: new UUID(incidentId), notificationType: 'entry' },
   ]);
 
   console.log('Cosmos enqueue results:', { first, second });
@@ -166,7 +169,7 @@ async function main() {
     if (loiRow) {
       // Parse WKT "POINT(lon lat)" from the geography (depends on driver)
       const wkt = (loiRow.location as unknown as string) || '';
-  const match = /POINT\(([-0-9.]+)\s+([-0-9.]+)\)/.exec(wkt);
+      const match = /POINT\(([-0-9.]+)\s+([-0-9.]+)\)/.exec(wkt);
       const lon = match ? parseFloat(match[1]) : -122.4001;
       const lat = match ? parseFloat(match[2]) : 37.7899;
 
@@ -175,7 +178,7 @@ async function main() {
         new UUID(loiRow.userId as unknown as string),
         lat,
         lon,
-        loiRow.radiusMeters
+        loiRow.radiusMeters,
       );
       console.log('RGI recomputed for LOI');
     }
@@ -192,8 +195,8 @@ async function main() {
         lat: 37.7899,
         lon: -122.4001,
         proximityKm: 2,
-        timestamp: Date.now()
-      }
+        timestamp: Date.now(),
+      },
     },
     {
       body: {
@@ -201,9 +204,9 @@ async function main() {
         lat: 37.7928,
         lon: -122.4075,
         proximityKm: 2,
-        timestamp: Date.now() + 60_000
-      }
-    }
+        timestamp: Date.now() + 60_000,
+      },
+    },
   ];
 
   // LOI update event routed on the same stream (since ENABLE_LOI_EVENTS_IN_LOCATION_STREAM=true)
@@ -215,14 +218,14 @@ async function main() {
       lon: -122.4001,
       radiusMeters: 1000,
       enabled: true,
-      eventType: 'upsert'
-    }
+      eventType: 'upsert',
+    },
   };
 
   // Invoke the AF2 location processor directly
   await container.locationProcessorService.processLocationEvents(
     [...locationEvents, loiUpdateEvent],
-    { partitionId: 'local' }
+    { partitionId: 'local' },
   );
 
   // Verify PostgreSQL/PostGIS state
@@ -236,7 +239,7 @@ async function main() {
     container.cosmosService,
     container.notificationQueueService,
     userId,
-    incidentId
+    incidentId,
   );
 
   console.log('Local AF2 processor test completed.');
