@@ -154,7 +154,6 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async request => {
       const { id } = request.params;
-      console.log(id);
       const tenant = await tenantService.getTenantById(id);
 
       if (tenant === null) throw new NotFoundError(`Tenant with ID ${id} not found`);
