@@ -11,8 +11,8 @@ const termsAndConditionsResponseSchema = Type.Object({
   id: Type.String(),
   createdAt: Type.String({ format: 'date-time' }),
   updatedAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String(),
-  updatedBy: Type.String(),
+  createdBy: Type.String({ format: 'uuid' }),
+  updatedBy: Type.String({ format: 'uuid' }),
   attributes: Type.Object({
     tenantId: Type.String({ format: 'uuid' }),
     version: Type.String(),

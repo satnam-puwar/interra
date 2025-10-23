@@ -8,10 +8,13 @@ import type {
   Oauth2CreatePayload,
   Oauth2CreateResponse,
   ForgetPasswordPayload,
+  AuthTenantResponseData,
+  AuthUserCreatePayloadData,
+  ChangePasswordPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
-import { UnauthorizedError } from '@intterra/errors';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
   private readonly config: ExternalauthConfig;
@@ -36,6 +39,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
     } catch {
       throw new UnauthorizedError('Failed to retrieve authorization URL');
     }
+  }
+
+  getLogoutUrl(): string {
+    return `${this.config.baseUrl}/oauth2/logout`;
   }
 
   async exchangeCodeForTokens(code: string): Promise<ExchangeCodeResponse> {
@@ -122,7 +129,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createAuthExternalUser(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
+  async createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponse> {
     try {
       const userData = {
         user: {
@@ -142,8 +149,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const response = await fetch(`${this.config.baseUrl}/api/user`, {
         method: 'POST',
         headers: {
-          Authorization: this.config.apiKey!,
+          Authorization: this.config.superKey,
           'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': payload.tenantId.attributes.value,
         },
         body: JSON.stringify(userData),
       });
@@ -155,7 +163,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const data = await response.json();
 
       return {
-        authId: data.user.id,
+        authId: new UUID(data.user.id),
         email: payload.email,
       };
     } catch (error) {
@@ -299,7 +307,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       return {
-        authId: userId,
+        authId: new UUID(userId),
         email: payload.email,
       };
     } catch (err) {
@@ -363,18 +371,24 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   // method to change user password
-  async changeUserPassword(
-    loginId: string,
-    currentPassword: string,
-    newPassword: string,
-  ): Promise<void> {
+  async changeUserPassword(payload: ChangePasswordPayload): Promise<void> {
+    const { authId, loginId, currentPassword, newPassword } = payload;
+
+    const { apiKey } = this.config;
+    if (typeof apiKey !== 'string' || apiKey.trim() === '') {
+      throw new ConfigurationError('API key is not configured or is invalid');
+    }
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    let response: Response;
     try {
-      response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
+      // change password
+      const response = await fetch(`${this.config.baseUrl}/api/user/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: this.config.apiKey! },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: apiKey,
+        },
         body: JSON.stringify({
           loginId,
           currentPassword,
@@ -383,19 +397,84 @@ export class ExternalAuthRepository implements IOauth2Repository {
         }),
         signal: controller.signal,
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Password change failed (${response.status}): ${errorText}`);
+      }
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') {
         throw new Error('Password change failed: timeout');
       }
-      throw new Error('Password change failed');
+      console.error('Password change request failed:', e);
+      throw new Error(e instanceof Error ? e.message : 'Password change failed');
     } finally {
       clearTimeout(timeout);
     }
 
-    if (!response.ok) {
-      throw new Error(`Password change failed: ${response.status}`);
+    // send password change notification email (best-effort)
+    const templateId = this.config.passwordChangeTemplateId;
+    if (typeof templateId === 'string' && templateId.trim() !== '') {
+      const emailController = new AbortController();
+      const emailTimeout = setTimeout(() => emailController.abort(), 8000);
+      try {
+        const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
+          method: 'POST',
+          headers: {
+            Authorization: apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ userIds: [authId.attributes.value] }),
+          signal: emailController.signal,
+        });
+        if (!emailRes.ok) {
+          // Avoid logging full body to reduce PII risk
+          console.warn('Password change email failed:', emailRes.status);
+        }
+      } catch (emailErr) {
+        if (emailErr instanceof Error && emailErr.name === 'AbortError') {
+          console.warn('Password change email timeout');
+        } else {
+          console.warn('Password change email send threw:', emailErr);
+        }
+      } finally {
+        clearTimeout(emailTimeout);
+      }
     }
-    return Promise.resolve();
+  }
+
+  async createExternalTenant(tenantName: string): Promise<AuthTenantResponseData> {
+    try {
+      const tenantData = {
+        tenant: {
+          name: tenantName,
+        },
+      };
+
+      const response = await fetch(`${this.config.baseUrl}/api/tenant`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.superKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(tenantData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      return {
+        tenantId: new UUID(data.tenant.id),
+        tenantName: data.tenant.name,
+      };
+    } catch (error) {
+      throw new UnauthorizedError(
+        `Failed to create external auth tenant: ${error instanceof Error ? error.message : ''}`,
+      );
+    }
   }
 
   // Sends an account re-enabled notification email via FusionAuth template
@@ -422,6 +501,29 @@ export class ExternalAuthRepository implements IOauth2Repository {
         console.error(`FusionAuth account ${status ? 're-enabled' : 'disabled'} email error:`, err);
         throw new Error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`);
       }
+    }
+  }
+
+  async deleteExternalTenant(tenantId: UUID): Promise<void> {
+    try {
+      const response = await fetch(
+        `${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: this.config.superKey,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`Could not delete tenant! status: ${response.status}`);
+      }
+
+      return Promise.resolve();
+    } catch {
+      throw new UnauthorizedError('Failed to delete external auth tenant');
     }
   }
 }
