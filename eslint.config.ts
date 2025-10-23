@@ -15,7 +15,6 @@ export default [
       './dist',
   // Ignore compiled Azure Functions JS bundles
   'services/**/dist/**',
-      'services/**/azure-functions/**',
       // Ignore helper scripts under proximity-alerts (used only for local testing)
       'services/proximity-alerts/**/scripts/**',
       './pnpm-store',
@@ -24,8 +23,7 @@ export default [
   {
     files: ['services/**/*.ts', 'lib/**/*.ts'],
     ignores: [
-      'services/**/*.spec.ts',
-      'services/**/__tests__/**',
+      // 'services/**/*.spec.ts',
       'services/**/vitest.config.ts',
     ],
     linterOptions: {
@@ -187,11 +185,13 @@ export default [
       '@typescript-eslint': tseslint.plugin,
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-explicit-any': 'warn',
       // Relax stricter rules in tests for ergonomics and mocking
       '@typescript-eslint/require-await': 'off',
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/class-methods-use-this': 'off',
+      '@typescript-eslint/no-empty-function': 'off',
+      '@typescript-eslint/prefer-destructuring': 'off',
     },
   },
   eslintPluginPrettierRecommended,

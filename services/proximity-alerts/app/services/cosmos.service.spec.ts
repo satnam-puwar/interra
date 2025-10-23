@@ -29,10 +29,12 @@ vi.mock('@azure/cosmos', () => {
     constructor(rows: T[] = []) {
       this.rows = rows;
     }
+
     async create(doc: T) {
       this.rows.push(doc);
       return { resource: doc };
     }
+
     // Public, type-safe replace that encapsulates internal storage
     async replaceById(id: string, doc: T) {
       const idx = this.rows.findIndex(r => r.id === id);
@@ -41,6 +43,7 @@ vi.mock('@azure/cosmos', () => {
       }
       return { resource: doc };
     }
+
     query(q: { query?: string; parameters?: Array<{ name: string; value: unknown }> }) {
       const text: string = q?.query ?? '';
       const params: Array<{ name: string; value: unknown }> = q?.parameters ?? [];
@@ -70,10 +73,11 @@ vi.mock('@azure/cosmos', () => {
   }
   class Container<T extends { id: string }> {
     public items: Items<T>;
-    private byId = new Map<string, T>();
+    private readonly byId = new Map<string, T>();
     constructor(initial: T[] = []) {
       this.items = new Items(initial);
     }
+
     item(id: string, _pk: unknown) {
       return {
         replace: async (doc: T) => {
@@ -83,16 +87,18 @@ vi.mock('@azure/cosmos', () => {
         },
       };
     }
+
     async read() {
       return { resource: { id: 'container' } };
     }
   }
   class Database {
-    private containersMap = new Map<string, Container<any>>();
+    private readonly containersMap = new Map<string, Container<any>>();
     constructor() {
       this.containersMap.set('notification_jobs', new Container<any>());
       this.containersMap.set('notification_history', new Container<any>());
     }
+
     container(name: string) {
       const c = this.containersMap.get(name);
       if (!c) {
@@ -103,12 +109,13 @@ vi.mock('@azure/cosmos', () => {
       }
       return c;
     }
+
     async read() {
       return { resource: { id: 'cosnodb-pub' } };
     }
   }
   class CosmosClient {
-    private databaseInst = new Database();
+    private readonly databaseInst = new Database();
     databases = { createIfNotExists: vi.fn().mockResolvedValue(undefined) } as any;
     database = (_name: string) => this.databaseInst;
   }

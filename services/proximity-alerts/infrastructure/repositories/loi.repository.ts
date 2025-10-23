@@ -16,26 +16,19 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   }
 
   async create(loi: CreateLocationOfInterestPayload): Promise<LocationOfInterest> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const values: any = {
-      userId:
-        (loi.userId as unknown as UUID).attributes?.value ??
-        (loi.userId as unknown as string as string),
-      name: loi.name,
-      description: loi.description ?? null,
-      radiusMeters: loi.radiusMeters,
-      enabled: loi.enabled,
-    };
-
-    if (loi.location != null) {
-      values.location = sql`ST_GeogFromText(${loi.location})`;
-    } else {
-      values.location = null;
-    }
-
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
-      .values(values)
+      .values(() => ({
+        userId:
+          (loi.userId as unknown as UUID).attributes?.value ??
+          (loi.userId as unknown as string as string),
+        name: loi.name,
+        description: loi.description ?? null,
+        radiusMeters: loi.radiusMeters,
+        enabled: loi.enabled,
+        location:
+          loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`,
+      }))
       .returningAll()
       .execute();
 
@@ -79,32 +72,33 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     loiId: UUID,
     updates: UpdateLocationOfInterestPayload,
   ): Promise<LocationOfInterest | null> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const updateData: any = {
-      updatedAt: new Date(),
-    };
-
-    if (updates.userId !== undefined)
-      updateData.userId =
-        (updates.userId as unknown as UUID)?.attributes?.value ??
-        (updates.userId as unknown as string as string);
-    if (updates.name !== undefined) updateData.name = updates.name;
-    if (updates.description !== undefined) updateData.description = updates.description ?? null;
-    if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
-    if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
-    // For incidentCreationTimestamp, treat explicit undefined as a signal to clear (set NULL)
-    if ('incidentCreationTimestamp' in updates) {
-      updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
-    }
-
-    if ('location' in updates) {
-      updateData.location =
-        updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
-    }
-
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
-      .set(updateData)
+      .set(() => ({
+        updatedAt: new Date(),
+        ...(updates.userId !== undefined
+          ? {
+              userId:
+                (updates.userId as unknown as UUID)?.attributes?.value ??
+                (updates.userId as unknown as string as string),
+            }
+          : {}),
+        ...(updates.name !== undefined ? { name: updates.name } : {}),
+        ...(updates.description !== undefined ? { description: updates.description ?? null } : {}),
+        ...(updates.radiusMeters !== undefined ? { radiusMeters: updates.radiusMeters } : {}),
+        ...(updates.enabled !== undefined ? { enabled: updates.enabled } : {}),
+        ...('incidentCreationTimestamp' in updates
+          ? { incidentCreationTimestamp: updates.incidentCreationTimestamp ?? null }
+          : {}),
+        ...('location' in updates
+          ? {
+              location:
+                updates.location != null
+                  ? sql<string>`ST_GeogFromText(${updates.location})`
+                  : sql<string>`NULL`,
+            }
+          : {}),
+      }))
       .where('loiId', '=', loiId.attributes.value as string)
       .returningAll()
       .execute();

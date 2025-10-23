@@ -5,6 +5,6 @@ describe('af2 processLocationEventsHandler', () => {
 
   it('returns early when events array is empty', async () => {
     const { processLocationEventsHandler } = await import('./index.ts');
-    await expect(processLocationEventsHandler([], /** @type any */ ({}))).resolves.toBeUndefined();
+    await expect(processLocationEventsHandler([], /** @type any */ {})).resolves.toBeUndefined();
   });
 });

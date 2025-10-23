@@ -9,16 +9,19 @@ import pino from 'pino';
 // Direct import of DI container creation function
 import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@app/di';
 import { ConfigurationError } from '@intterra/errors';
-import { LocationEvent } from '@src/domain/interfaces';
+import type { LocationEvent } from '@src/domain/interfaces';
 
 const logger = pino({
-  level: process.env.LOG_LEVEL || 'info',
+  level: process.env.LOG_LEVEL ?? 'info',
   base: { service: 'proximity-alerts-af2' },
 });
 
 let container: ProximityAlertsDIContainer | null = null;
 
-export async function processLocationEventsHandler(events: unknown[], context: InvocationContext) {
+export async function processLocationEventsHandler(
+  events: unknown[],
+  context: InvocationContext,
+): Promise<void> {
   try {
     // InvocationContext doesn't strongly type Event Hubs fields; narrow via a local shape for safe access
     const ctxAny = context as unknown as {
@@ -39,14 +42,18 @@ export async function processLocationEventsHandler(events: unknown[], context: I
     }
 
     // Lazy-initialize DI container once per instance
-    if (!container) {
+    if (container == null) {
       try {
         // Direct call to DI container creation function - no compiled bundle needed
         container = await createProximityAlertsContainer();
         logger.info('Proximity alerts container initialized');
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const isErr = error instanceof Error;
         logger.error(
-          { errorMessage: error?.message, stack: error?.stack },
+          {
+            errorMessage: isErr ? error.message : String(error),
+            stack: isErr ? error.stack : undefined,
+          },
           'Failed to initialize container',
         );
         throw error;
@@ -55,7 +62,7 @@ export async function processLocationEventsHandler(events: unknown[], context: I
 
     // Guarded resolution to satisfy strictNullChecks
     const resolvedContainer = container;
-    if (!resolvedContainer) {
+    if (resolvedContainer == null) {
       throw new ConfigurationError(
         'Proximity Alerts DI container was not initialized after attempted initialization in AF2 handler',
       );

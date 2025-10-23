@@ -68,29 +68,24 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   async create(incident: CreateIncidentPayload): Promise<Incident> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const values: any = {
-      tenantId:
-        (incident.tenantId as unknown as UUID).attributes?.value ??
-        (incident.tenantId as unknown as string as string),
-      name: incident.name,
-      description: incident.description ?? null,
-      radiusMeters: incident.radiusMeters,
-      status: incident.status,
-      incidentCreationTimestamp: incident.incidentCreationTimestamp ?? new Date(),
-      endedAt: incident.endedAt ?? null,
-      metadata: incident.metadata ?? null,
-    };
-
-    if (incident.location != null) {
-      values.location = sql`ST_GeogFromText(${incident.location})`;
-    } else {
-      values.location = null;
-    }
-
     const [created] = await this._client
       .insertInto('proximity.incidents')
-      .values(values)
+      .values(() => ({
+        tenantId:
+          (incident.tenantId as unknown as UUID).attributes?.value ??
+          (incident.tenantId as unknown as string as string),
+        name: incident.name,
+        description: incident.description ?? null,
+        radiusMeters: incident.radiusMeters,
+        status: incident.status,
+        incidentCreationTimestamp: incident.incidentCreationTimestamp ?? new Date(),
+        endedAt: incident.endedAt ?? null,
+        metadata: incident.metadata ?? null,
+        location:
+          incident.location != null
+            ? sql<string>`ST_GeogFromText(${incident.location})`
+            : sql<string>`NULL`,
+      }))
       .returningAll()
       .execute();
 
@@ -132,32 +127,35 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   async update(incidentId: UUID, updates: UpdateIncidentPayload): Promise<Incident | null> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const updateData: any = {
-      updatedAt: new Date(),
-    };
-
-    if (updates.tenantId !== undefined)
-      updateData.tenantId =
-        (updates.tenantId as unknown as UUID)?.attributes?.value ??
-        (updates.tenantId as unknown as string as string);
-    if (updates.name !== undefined) updateData.name = updates.name;
-    if (updates.description !== undefined) updateData.description = updates.description ?? null;
-    if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
-    if (updates.status !== undefined) updateData.status = updates.status;
-    if (updates.incidentCreationTimestamp !== undefined)
-      updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp;
-    if (updates.endedAt !== undefined) updateData.endedAt = updates.endedAt ?? null;
-    if (updates.metadata !== undefined) updateData.metadata = updates.metadata ?? null;
-
-    if ('location' in updates) {
-      updateData.location =
-        updates.location != null ? sql`ST_GeogFromText(${updates.location})` : null;
-    }
-
     const [updated] = await this._client
       .updateTable('proximity.incidents')
-      .set(updateData)
+      .set(() => ({
+        updatedAt: new Date(),
+        ...(updates.tenantId !== undefined
+          ? {
+              tenantId:
+                (updates.tenantId as unknown as UUID)?.attributes?.value ??
+                (updates.tenantId as unknown as string as string),
+            }
+          : {}),
+        ...(updates.name !== undefined ? { name: updates.name } : {}),
+        ...(updates.description !== undefined ? { description: updates.description ?? null } : {}),
+        ...(updates.radiusMeters !== undefined ? { radiusMeters: updates.radiusMeters } : {}),
+        ...(updates.status !== undefined ? { status: updates.status } : {}),
+        ...(updates.incidentCreationTimestamp !== undefined
+          ? { incidentCreationTimestamp: updates.incidentCreationTimestamp }
+          : {}),
+        ...(updates.endedAt !== undefined ? { endedAt: updates.endedAt ?? null } : {}),
+        ...(updates.metadata !== undefined ? { metadata: updates.metadata ?? null } : {}),
+        ...('location' in updates
+          ? {
+              location:
+                updates.location != null
+                  ? sql<string>`ST_GeogFromText(${updates.location})`
+                  : sql<string>`NULL`,
+            }
+          : {}),
+      }))
       .where('incidentId', '=', incidentId.attributes.value as string)
       .returningAll()
       .execute();
