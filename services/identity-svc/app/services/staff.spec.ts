@@ -27,6 +27,7 @@ const hoisted = vi.hoisted(() => ({
       clientSecret: 'client-secret',
       redirectUri: 'https://app.local/callback',
       apiKey: 'test-api-key',
+      superKey: 'test-super-key',
       magicLoginTemplateId: 'tmpl-123',
       passwordResetTemplateId: null,
     }),
@@ -55,8 +56,8 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getByName: vi.fn(),
     getRolesByNames: vi.fn(),
     getRoleById: vi.fn(),
-    getRolesPaginated: vi.fn(),
     getRolesByModules: vi.fn(),
+    getRolesPaginated: vi.fn(),
   } as unknown as MockedObject<IRoleRepository>;
 }
 
@@ -314,6 +315,10 @@ describe('StaffService', () => {
 
     it('attaches roles when valid roleIds provided', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      const faTenantUUID = new UUID();
+      tenantRepo.getById.mockResolvedValue({
+        attributes: { externalAuthId: faTenantUUID.attributes.value },
+      } as any);
 
       const roleId = new UUID();
       const mockRole = Role.create(
@@ -430,6 +435,9 @@ describe('StaffService', () => {
 
     it('saves staff tenant assignments when tenantIds provided (deduplicated)', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getById.mockResolvedValue({
+        attributes: { externalAuthId: new UUID().attributes.value },
+      } as any);
 
       const tenant1 = new UUID();
       const tenant2 = new UUID();
@@ -531,13 +539,13 @@ describe('StaffService', () => {
 
     it('throws UnauthorizedError if externalauth apiKey is invalid', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      // Override config for this test case
       hoisted.mockGetExternalauthConfig.mockReturnValueOnce({
         baseUrl: 'x',
         clientId: 'x',
         clientSecret: 'x',
         redirectUri: 'x',
         apiKey: '   ', // invalid
+        superKey: 'valid-super-key',
         magicLoginTemplateId: 'tmpl-123',
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
@@ -584,6 +592,7 @@ describe('StaffService', () => {
         clientSecret: 'client-secret',
         redirectUri: 'https://app.local/callback',
         apiKey: 'valid-key',
+        superKey: 'valid-super-key',
         magicLoginTemplateId: '', // invalid
         passwordResetTemplateId: null,
       } as ExternalauthConfig);

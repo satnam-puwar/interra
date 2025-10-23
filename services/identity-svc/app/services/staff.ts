@@ -204,7 +204,6 @@ export class StaffService implements IStaffService {
       // Handle errors
       console.error('Error sending email:', error);
     }
-
     return savedUser;
   }
 

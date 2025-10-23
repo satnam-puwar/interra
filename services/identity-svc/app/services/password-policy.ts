@@ -32,11 +32,11 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
 
-    if (payload.maxLength && payload.maxLength < payload.minLength)
+    if (payload.maxLength !== null && payload.maxLength < payload.minLength)
       throw new BadValueError('Password maximum length should be more than minimum length');
 
     if (
-      payload.history.enabled &&
+      payload.history.enabled === true &&
       (payload.history.count === undefined ||
         payload.history.count === null ||
         payload.history.count < 1)
@@ -46,13 +46,13 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       );
 
     if (
-      payload.maxAge.enabled &&
+      payload.maxAge.enabled === true &&
       (payload.maxAge.days === undefined || payload.maxAge.days === null || payload.maxAge.days < 1)
     )
       throw new BadValueError('Maximum password age must be at least 1 day when enabled');
 
     if (
-      payload.minAge.enabled &&
+      payload.minAge.enabled === true &&
       (payload.minAge.days === undefined || payload.minAge.days === null || payload.minAge.days < 1)
     )
       throw new BadValueError('Minimum password age must be at least 1 day when enabled');
@@ -68,13 +68,13 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         'Maximum validity days of a password must be greater than minimum validity days',
       );
 
-    const historyCount: number | null = payload.history.enabled
+    const historyCount: number | null = Boolean(payload.history.enabled)
       ? (payload.history.count as number)
       : null;
-    const maxAgeDays: number | null = payload.maxAge.enabled
+    const maxAgeDays: number | null = Boolean(payload.maxAge.enabled)
       ? (payload.maxAge.days as number)
       : null;
-    const minAgeDays: number | null = payload.minAge.enabled
+    const minAgeDays: number | null = Boolean(payload.minAge.enabled)
       ? (payload.minAge.days as number)
       : null;
 
