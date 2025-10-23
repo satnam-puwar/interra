@@ -57,6 +57,13 @@
 			"command": "pnpm -s test -w services/proximity-alerts",
 			"isBackground": false,
 			"group": "build"
+		},
+		{
+			"label": "proximity-alerts: test (vitest)",
+			"type": "shell",
+			"command": "pnpm -s test -w services/proximity-alerts",
+			"isBackground": false,
+			"group": "build"
 		}
 	]
 }

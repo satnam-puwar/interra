@@ -1,4 +1,5 @@
 import { CosmosClient } from '@azure/cosmos';
+import { ExternalServiceError } from '@intterra/errors';
 import type { ICosmosService } from '@domain/interfaces';
 import type { NotificationHistory, NotificationJob } from '@domain/types';
 
@@ -71,7 +72,7 @@ export class CosmosService implements ICosmosService {
           );
           return;
         }
-        throw err;
+        throw new ExternalServiceError('Cosmos auto-provision failed', { cause: err });
       }
     })();
 
@@ -96,7 +97,7 @@ export class CosmosService implements ICosmosService {
         const existingJob = await this.getJobById(job.id);
         return existingJob;
       }
-      throw error;
+      throw new ExternalServiceError('Failed to create notification job', { cause: error });
     }
   }
 
