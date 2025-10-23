@@ -6,7 +6,7 @@ import type {
 } from '@domain/interfaces';
 import type { IPerimeterStateService } from '@domain/interfaces/perimeter-state.interface';
 import type { PerimeterNotificationType, PerimeterTransition } from '@domain/types/events';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PerimeterStateService implements IPerimeterStateService {
   private readonly reminderIntervalMs: number;
@@ -54,36 +54,35 @@ export class PerimeterStateService implements IPerimeterStateService {
   }
 
   async checkPerimeterTransition(
-    userId: string,
+    userId: UUID,
     incidents: Array<{ incident: Incident; distanceMeters: number }>,
   ): Promise<PerimeterTransition[]> {
     const transitions: PerimeterTransition[] = [];
 
     for (const { incident, distanceMeters } of incidents) {
-      const incidentIdStr =
-        typeof (incident.incidentId as unknown) === 'string'
-          ? (incident.incidentId as unknown as string)
-          : ((incident.incidentId as unknown as { attributes?: { value?: string } })?.attributes
-              ?.value ?? String(incident.incidentId as unknown as string));
       const isCurrentlyInside = distanceMeters <= incident.radiusMeters;
 
       // Get previous state from Redis (fast) or PostgreSQL (fallback)
-      const previousState = await this.getPreviousState(userId, incidentIdStr);
+      const previousState = await this.getPreviousState(userId, incident.incidentId);
 
       const transitionType = PerimeterStateService.determineTransitionType(
         previousState?.isInside ?? false,
         isCurrentlyInside,
       );
 
-      const shouldNotify = await this.shouldSendNotification(userId, incidentIdStr, transitionType);
+      const shouldNotify = await this.shouldSendNotification(
+        userId,
+        incident.incidentId,
+        transitionType,
+      );
 
       const notificationType = shouldNotify
         ? PerimeterStateService.getNotificationType(transitionType)
         : undefined;
 
       const transition: PerimeterTransition = {
-        userId,
-        incidentId: incidentIdStr,
+        userId: userId.attributes.value,
+        incidentId: incident.incidentId.attributes.value,
         transitionType,
         shouldNotify,
         distanceMeters,
@@ -95,7 +94,7 @@ export class PerimeterStateService implements IPerimeterStateService {
       // Update state in both PostgreSQL and Redis
       await this.updatePerimeterState(
         userId,
-        incidentIdStr,
+        incident.incidentId,
         isCurrentlyInside,
         distanceMeters,
         transitionType === 'entry',
@@ -107,8 +106,8 @@ export class PerimeterStateService implements IPerimeterStateService {
   }
 
   async updatePerimeterState(
-    userId: string,
-    incidentId: string,
+    userId: UUID,
+    incidentId: UUID,
     isInside: boolean,
     distanceMeters: number,
     isEntry: boolean = false,
@@ -117,14 +116,11 @@ export class PerimeterStateService implements IPerimeterStateService {
     const now = new Date();
 
     // Get current state to determine what to update
-    const currentState = await this.userPerimeterStateRepository.getState(
-      new UUID(userId),
-      new UUID(incidentId),
-    );
+    const currentState = await this.userPerimeterStateRepository.getState(userId, incidentId);
 
     const updateData: Partial<UserPerimeterState> = {
-      userId: new UUID(userId),
-      incidentId: new UUID(incidentId),
+      userId,
+      incidentId,
       isInside,
       distanceMeters,
       enteredAt: isEntry ? now : (currentState?.enteredAt ?? null),
@@ -142,10 +138,10 @@ export class PerimeterStateService implements IPerimeterStateService {
     await this.updateRedisCache(userId, incidentId, updateData);
   }
 
-  async shouldSendReminder(userId: string, incidentId: string): Promise<boolean> {
+  async shouldSendReminder(userId: UUID, incidentId: UUID): Promise<boolean> {
     const state = await this.getPreviousState(userId, incidentId);
 
-    if (!state || !state.isInside || !state.lastNotifiedAt) {
+    if (state?.isInside !== true || state.lastNotifiedAt == null) {
       return false;
     }
 
@@ -154,11 +150,11 @@ export class PerimeterStateService implements IPerimeterStateService {
   }
 
   private async getPreviousState(
-    userId: string,
-    incidentId: string,
+    userId: UUID,
+    incidentId: UUID,
   ): Promise<UserPerimeterState | null> {
     // Try Redis first (fast)
-    const redisKey = `user:perimeter:${userId}:${incidentId}`;
+    const redisKey = `user:perimeter:${userId.attributes.value}:${incidentId.attributes.value}`;
     const cachedState = await this.redisService.hGetAll(redisKey);
 
     if (Object.keys(cachedState).length > 0) {
@@ -166,13 +162,10 @@ export class PerimeterStateService implements IPerimeterStateService {
     }
 
     // Fallback to PostgreSQL
-    const dbState = await this.userPerimeterStateRepository.getState(
-      new UUID(userId),
-      new UUID(incidentId),
-    );
+    const dbState = await this.userPerimeterStateRepository.getState(userId, incidentId);
 
     // Cache in Redis for future reads
-    if (dbState) {
+    if (dbState !== null) {
       await this.updateRedisCache(userId, incidentId, dbState);
     }
 
@@ -180,11 +173,11 @@ export class PerimeterStateService implements IPerimeterStateService {
   }
 
   private async updateRedisCache(
-    userId: string,
-    incidentId: string,
+    userId: UUID,
+    incidentId: UUID,
     state: Partial<UserPerimeterState>,
   ): Promise<void> {
-    const redisKey = `user:perimeter:${userId}:${incidentId}`;
+    const redisKey = `user:perimeter:${userId.attributes.value}:${incidentId.attributes.value}`;
 
     if (state.isInside !== undefined) {
       await this.redisService.hSet(redisKey, 'isInside', state.isInside.toString());
@@ -219,12 +212,12 @@ export class PerimeterStateService implements IPerimeterStateService {
 
   private static parseRedisState(
     cachedData: Record<string, string>,
-    userId: string,
-    incidentId: string,
+    userId: UUID,
+    incidentId: UUID,
   ): UserPerimeterState {
     return {
-      userId: new UUID(userId),
-      incidentId: new UUID(incidentId),
+      userId: userId,
+      incidentId: incidentId,
       isInside: cachedData.isInside === 'true',
       distanceMeters: cachedData.distanceMeters ? parseFloat(cachedData.distanceMeters) : null,
       enteredAt: cachedData.enteredAt ? new Date(cachedData.enteredAt) : null,
@@ -246,8 +239,8 @@ export class PerimeterStateService implements IPerimeterStateService {
   }
 
   private async shouldSendNotification(
-    userId: string,
-    incidentId: string,
+    userId: UUID,
+    incidentId: UUID,
     transitionType: PerimeterTransition['transitionType'],
   ): Promise<boolean> {
     // Always notify on entry

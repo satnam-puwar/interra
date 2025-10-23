@@ -67,7 +67,10 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
+      const transitions = await service.checkPerimeterTransition(
+        new UUID(userId),
+        incidentsWithRadius,
+      );
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -116,7 +119,10 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
+      const transitions = await service.checkPerimeterTransition(
+        new UUID(userId),
+        incidentsWithRadius,
+      );
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -166,7 +172,10 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
+      const transitions = await service.checkPerimeterTransition(
+        new UUID(userId),
+        incidentsWithRadius,
+      );
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -216,7 +225,10 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
+      const transitions = await service.checkPerimeterTransition(
+        new UUID(userId),
+        incidentsWithRadius,
+      );
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -273,7 +285,10 @@ describe('PerimeterStateService', () => {
           }) as UserPerimeterState,
       );
 
-      const transitions = await service.checkPerimeterTransition(userId, incidentsWithRadius);
+      const transitions = await service.checkPerimeterTransition(
+        new UUID(userId),
+        incidentsWithRadius,
+      );
 
       expect(transitions).toHaveLength(2);
 
@@ -319,7 +334,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(state);
 
-      const shouldSend = await service.shouldSendReminder(userId, incidentId);
+      const shouldSend = await service.shouldSendReminder(new UUID(userId), new UUID(incidentId));
       expect(shouldSend).toBe(true);
     });
 
@@ -343,7 +358,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(state);
 
-      const shouldSend = await service.shouldSendReminder(userId, incidentId);
+      const shouldSend = await service.shouldSendReminder(new UUID(userId), new UUID(incidentId));
       expect(shouldSend).toBe(false);
     });
 
@@ -366,7 +381,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(state);
 
-      const shouldSend = await service.shouldSendReminder(userId, incidentId);
+      const shouldSend = await service.shouldSendReminder(new UUID(userId), new UUID(incidentId));
       expect(shouldSend).toBe(false);
     });
   });
