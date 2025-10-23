@@ -197,4 +197,35 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       }
     });
   }
+
+  async replaceForIncident(
+    incidentId: UUID,
+    entries: Array<{
+      loiId: UUID;
+      userId: UUID;
+      distanceMeters: number;
+      incidentCreationTimestamp: Date | null;
+    }>,
+  ): Promise<void> {
+    await this._client.transaction().execute(async trx => {
+      await trx
+        .deleteFrom('proximity.reverse_geofence_index')
+        .where('incident_id', '=', incidentId.attributes.value as string)
+        .execute();
+
+      for (const e of entries) {
+        await trx
+          .insertInto('proximity.reverse_geofence_index')
+          .values({
+            incident_id: incidentId.attributes.value as string,
+            loi_id: e.loiId.attributes.value as string,
+            user_id: e.userId.attributes.value as string,
+            incident_creation_timestamp: e.incidentCreationTimestamp ?? new Date(),
+            distance_meters: e.distanceMeters,
+            created_at: new Date(),
+          })
+          .execute();
+      }
+    });
+  }
 }

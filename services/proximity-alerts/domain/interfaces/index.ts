@@ -104,6 +104,15 @@ export interface IReverseGeofenceIndexRepository {
       incidentCreationTimestamp: Date | null;
     }>,
   ): Promise<void>;
+  replaceForIncident(
+    incidentId: UUID,
+    entries: Array<{
+      loiId: UUID;
+      userId: UUID;
+      distanceMeters: number;
+      incidentCreationTimestamp: Date | null;
+    }>,
+  ): Promise<void>;
 }
 
 export type * from './user-perimeter-state.interface';

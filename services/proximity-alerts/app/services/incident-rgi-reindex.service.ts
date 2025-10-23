@@ -22,9 +22,6 @@ export class IncidentRGIReindexService implements IIncidentRGIReindexService {
       throw new NotFoundError(`Incident not found: ${incidentId.attributes.value}`);
     }
 
-    // Remove existing RGI entries
-    await this.rgiRepository.deleteByIncidentId(incidentId);
-
     // Use incident.location WKT directly to compute distances against LOIs
     const incidentPointWkt = incident.location as unknown as string;
 
@@ -33,18 +30,17 @@ export class IncidentRGIReindexService implements IIncidentRGIReindexService {
       incident.radiusMeters,
     );
 
-    // Create new RGI entries
-    for (const loi of lois) {
-      if (loi.distance <= loi.radiusMeters) {
-        await this.rgiRepository.create({
-          incidentId: incident.incidentId,
-          loiId: loi.loiId,
-          userId: loi.userId,
-          distanceMeters: Math.round(loi.distance),
-          // Persist the incident creation timestamp for partitioning/deduplication
-          incidentCreationTimestamp: incident.incidentCreationTimestamp ?? incident.createdAt,
-        });
-      }
-    }
+    // Build entries array for atomic replace operation
+    const entries = lois
+      .filter(loi => loi.distance <= loi.radiusMeters)
+      .map(loi => ({
+        loiId: loi.loiId,
+        userId: loi.userId,
+        distanceMeters: Math.round(loi.distance),
+        incidentCreationTimestamp: incident.incidentCreationTimestamp ?? incident.createdAt,
+      }));
+
+    // Atomically replace all RGI entries for this incident (delete + batched inserts in transaction)
+    await this.rgiRepository.replaceForIncident(incident.incidentId, entries);
   }
 }
