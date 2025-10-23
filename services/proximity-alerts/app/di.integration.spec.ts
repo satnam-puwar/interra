@@ -16,17 +16,27 @@ async function runMigrations(pgUrl: string) {
   const pgMod = await import('pg');
   const client = new pgMod.Client({ connectionString: pgUrl });
   await client.connect();
-  await client.query(`CREATE SCHEMA IF NOT EXISTS ${PROXIMITY_SCHEMA}`);
   const migrationsDir = path.resolve(__dirname, '../infrastructure/database/migrations');
   const files = fs
     .readdirSync(migrationsDir)
     .filter(f => f.endsWith('.sql'))
     .sort();
-  for (const f of files) {
-    const sql = fs.readFileSync(path.join(migrationsDir, f), 'utf8');
-    await client.query(sql);
+  try {
+    await client.query('BEGIN');
+    await client.query(`CREATE SCHEMA IF NOT EXISTS ${PROXIMITY_SCHEMA}`);
+    for (const f of files) {
+      const sql = fs.readFileSync(path.join(migrationsDir, f), 'utf8');
+      await client.query(sql);
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {}
+    throw err;
+  } finally {
+    await client.end();
   }
-  await client.end();
 }
 
 describe('Integration: Location Processor DI container', () => {
@@ -52,7 +62,7 @@ describe('Integration: Location Processor DI container', () => {
       process.env.REDIS_URL = `redis://${redis.getHost()}:${redis.getMappedPort(6379)}`;
       process.env.COSMOS_ENDPOINT = 'https://dummy.documents.azure.com:443/';
       process.env.COSMOS_KEY = 'dummy-key';
-      process.env.COSMOS_DB = 'cosmosdb-pub';
+      process.env.COSMOS_DB = 'cosnodb-pub';
       process.env.COSMOS_AUTO_PROVISION = 'false';
       process.env.SKIP_COSMOS_VERIFY = 'true';
       process.env.EH_CONN = 'Endpoint=sb://dummy/;SharedAccessKeyName=d;SharedAccessKey=d';
@@ -132,10 +142,10 @@ describe('Integration: Location Processor DI container', () => {
     const container = await createProximityAlertsContainer();
     (global as any).__proximityTestContainer = container;
 
-    const { cosmosService } = container as any;
-    cosmosService.shouldEnqueue = async () => true;
-    cosmosService.enqueueNotification = async () => undefined;
-    const { locationProcessorService, incidentPerimeterService } = container;
+    const { cosmosService, locationProcessorService, incidentPerimeterService } = container;
+    // Use typed spies instead of mutating implementation
+    vi.spyOn(cosmosService, 'shouldEnqueue').mockResolvedValue(true);
+    vi.spyOn(cosmosService, 'enqueueNotification').mockResolvedValue(undefined);
 
     const pgMod = await import('pg');
     const client = new pgMod.Client({

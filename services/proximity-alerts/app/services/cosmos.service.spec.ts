@@ -104,7 +104,7 @@ vi.mock('@azure/cosmos', () => {
       return c;
     }
     async read() {
-      return { resource: { id: 'cosmosdb-pub' } };
+      return { resource: { id: 'cosnodb-pub' } };
     }
   }
   class CosmosClient {
@@ -127,7 +127,7 @@ describe('CosmosService', () => {
   });
 
   it('enqueue + shouldEnqueue gating (history and pending jobs)', async () => {
-    const svc = new CosmosService('http://localhost', 'key', 'cosmosdb-pub');
+    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
 
     // enqueue first job
     await svc.enqueueNotification('u1', 'i1', 'ENTER');
@@ -158,7 +158,7 @@ describe('CosmosService', () => {
   });
 
   it('updateJobStatus updates existing job and preserves shard partition replace', async () => {
-    const svc = new CosmosService('http://localhost', 'key', 'cosmosdb-pub');
+    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
     await svc.createJob({
       id: 'job1',
       userId: 'u',
@@ -177,7 +177,7 @@ describe('CosmosService', () => {
   });
 
   it('updateJobStatus sets errorMessage when provided', async () => {
-    const svc = new CosmosService('http://localhost', 'key', 'cosmosdb-pub');
+    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
     await svc.createJob({
       id: 'job2',
       userId: 'u',
@@ -195,7 +195,7 @@ describe('CosmosService', () => {
   });
 
   it('verifyInfrastructure logs success for db and containers', async () => {
-    const svc = new CosmosService('http://localhost', 'key', 'cosmosdb-pub');
+    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     await svc.verifyInfrastructure();
     expect(logSpy).toHaveBeenCalled();

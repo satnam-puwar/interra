@@ -52,7 +52,7 @@ function main() {
   let connectionString = vals.COSMOS_CONNECTION_STRING ?? '';
   let endpoint = vals.COSMOS_ENDPOINT ?? '';
   let key = vals.COSMOS_KEY ?? '';
-  const db = vals.COSMOS_DB ?? 'cosmosdb-pub';
+  const db = vals.COSMOS_DB ?? 'cosnodb-pub';
 
   if (connectionString && (!endpoint || !key)) {
     const parts = parseConnString(connectionString);

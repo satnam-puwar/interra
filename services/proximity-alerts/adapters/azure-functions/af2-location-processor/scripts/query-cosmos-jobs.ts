@@ -20,7 +20,7 @@ if (connStr) {
   key = parts.AccountKey || parts.Key || key;
 }
 
-const databaseName = process.env.COSMOS_DB || 'cosmosdb-pub';
+const databaseName = process.env.COSMOS_DB || 'cosnodb-pub';
 
 const args = process.argv.slice(2);
 const userId = args.find(arg => arg.startsWith('--user='))?.split('=')[1];

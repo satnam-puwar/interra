@@ -21,7 +21,7 @@ export class CosmosService implements ICosmosService {
   constructor(
     endpoint: string,
     key: string,
-    databaseName: string = 'cosmosdb-pub',
+    databaseName: string = 'cosnodb-pub',
     requestTimeoutMs: number = 10000,
     maxWaitTimeSec: number = 30,
   ) {

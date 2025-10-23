@@ -55,7 +55,7 @@ if (useCosmos) {
     if (endpoint) json.Values.COSMOS_ENDPOINT = endpoint;
     if (key) json.Values.COSMOS_KEY = key;
     // Unified default DB name
-    json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'cosnosdb-pub';
+    json.Values.COSMOS_DB = json.Values.COSMOS_DB || 'cosnodb-pub';
     json.Values.COSMOS_AUTO_PROVISION = json.Values.COSMOS_AUTO_PROVISION || 'false';
   } else {
     console.warn(

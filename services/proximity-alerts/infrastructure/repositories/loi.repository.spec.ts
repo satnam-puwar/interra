@@ -1,187 +1,225 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PgLocationOfInterestRepository } from './loi.repository';
+import type { ProximityDatabase } from '@infrastructure/database';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
+import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
+import { Pool } from 'pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-class QueryStub {
-  constructor(private rowOrRows: any) {}
-  where() {
-    return this;
-  }
-  select() {
-    return this;
-  }
-  selectAll() {
-    return this;
-  }
-  orderBy() {
-    return this;
-  }
-  returningAll() {
-    return this;
-  }
-  set() {
-    return this;
-  }
-  values() {
-    return this;
-  }
-  execute() {
-    return Array.isArray(this.rowOrRows)
-      ? Promise.resolve(this.rowOrRows)
-      : Promise.resolve([this.rowOrRows]);
-  }
-  executeTakeFirst() {
-    return Promise.resolve(Array.isArray(this.rowOrRows) ? this.rowOrRows[0] : this.rowOrRows);
-  }
-}
+describe('PgLocationOfInterestRepository (integration)', () => {
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let db: Kysely<ProximityDatabase>;
+  let repo: PgLocationOfInterestRepository;
 
-class KyselyStub {
-  constructor(private rowOrRows: any) {}
-  selectFrom() {
-    return new QueryStub(this.rowOrRows);
-  }
-  insertInto() {
-    return new QueryStub(this.rowOrRows);
-  }
-  updateTable() {
-    return new QueryStub(this.rowOrRows);
-  }
-  deleteFrom() {
-    return new QueryStub(this.rowOrRows);
-  }
-}
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+  }, 120_000);
 
-describe('PgLocationOfInterestRepository', () => {
-  const baseRow = {
-    loiId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-    userId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
-    name: 'Home',
-    description: 'desc',
-    location: 'POINT(-122.4194 37.7749)',
-    radiusMeters: 1000,
-    enabled: true,
-    incidentCreationTimestamp: null,
-    createdAt: new Date('2023-01-01T00:00:00.000Z'),
-    updatedAt: new Date('2023-01-02T00:00:00.000Z'),
-  };
+  afterAll(async () => {
+    await db?.destroy?.().catch(() => undefined);
+    await snapshot?.pgContainer?.stop();
+  }, 60_000);
 
-  it('maps create result to LocationOfInterest', async () => {
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(baseRow) as any);
+  beforeEach(async () => {
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<ProximityDatabase>({
+      dialect: new PostgresDialect({
+        pool: new Pool(snapshot.connectionConfig),
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgLocationOfInterestRepository(db);
+  });
+
+  afterEach(async () => {
+    await db?.destroy?.().catch(() => undefined);
+  });
+
+  it('create() inserts geography via ST_GeogFromText and returns full row (returningAll)', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1');
+    const wkt = 'POINT(-122.4194 37.7749)';
+
     const created = await repo.create({
-      userId: new UUID(baseRow.userId),
+      userId,
       name: 'Home',
       description: 'desc',
-      location: baseRow.location,
+      location: wkt,
       radiusMeters: 1000,
       enabled: true,
     } as any);
 
-    expect(created.loiId.attributes.value).toBe(baseRow.loiId);
-    expect(created.userId.attributes.value).toBe(baseRow.userId);
+    expect(created.loiId).toBeInstanceOf(UUID);
+    expect(created.userId.attributes.value).toBe(userId.attributes.value);
     expect(created.name).toBe('Home');
     expect(created.enabled).toBe(true);
+    expect(created.createdAt).toBeInstanceOf(Date);
+    expect(created.updatedAt).toBeInstanceOf(Date);
+
+    const row = (await db
+      .selectFrom('proximity.locations_of_interest')
+      .select([sql<string>`ST_AsText(location)`.as('wkt')])
+      .where('loiId', '=', created.loiId.attributes.value as string)
+      .executeTakeFirst()) as unknown as { wkt: string } | undefined;
+    expect(row?.wkt).toBe(wkt);
   });
 
-  it('maps getById result to LocationOfInterest and returns null when missing', async () => {
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(baseRow) as any);
-    const res = await repo.getById(new UUID(baseRow.loiId));
-    expect(res?.loiId.attributes.value).toBe(baseRow.loiId);
-
-    const emptyRepo = new PgLocationOfInterestRepository(new KyselyStub(undefined) as any);
-    const none = await emptyRepo.getById(new UUID(baseRow.loiId));
-    expect(none).toBeNull();
+  it('getById returns null when not found', async () => {
+    const res = await repo.getById(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'));
+    expect(res).toBeNull();
   });
 
-  it('maps getEnabledByUserId and getByUserId to arrays of LocationOfInterest', async () => {
-    const rows = [baseRow, { ...baseRow, loiId: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1' }];
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(rows) as any);
-    const all = await repo.getByUserId(new UUID(baseRow.userId));
-    const enabled = await repo.getEnabledByUserId(new UUID(baseRow.userId));
-    expect(all).toHaveLength(2);
-    expect(enabled).toHaveLength(2);
-  });
-
-  it('maps update result to LocationOfInterest and delete returns boolean', async () => {
-    const updatedRow = { ...baseRow, name: 'Work', description: null };
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(updatedRow) as any);
-    const res = await repo.update(new UUID(baseRow.loiId), {
-      name: 'Work',
-      description: undefined,
-    });
-    expect(res?.name).toBe('Work');
-    expect(res?.description).toBeUndefined();
-
-    const delRepo = new PgLocationOfInterestRepository(new KyselyStub([1]) as any);
-    const deleted = await delRepo.delete(new UUID(baseRow.loiId));
-    expect(deleted).toBe(true);
-  });
-
-  it('create sets null location when not provided', async () => {
-    const createdRow = { ...baseRow, location: null, description: null };
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(createdRow) as any);
-    const created = await repo.create({
-      userId: new UUID(baseRow.userId),
-      name: 'NoLoc',
-      radiusMeters: 500,
+  it('getByUserId returns LOIs ordered by createdAt desc', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2');
+    const first = await repo.create({
+      userId,
+      name: 'Older',
+      location: 'POINT(0 0)',
+      radiusMeters: 100,
       enabled: true,
-      // no location, no description
     } as any);
-    expect(created.location).toBeNull();
-    expect(created.description).toBeUndefined();
+    const second = await repo.create({
+      userId,
+      name: 'Newer',
+      location: 'POINT(1 1)',
+      radiusMeters: 200,
+      enabled: true,
+    } as any);
+
+    // deterministically set createdAt to ensure ordering
+    const baseTime = new Date('2025-01-01T00:00:00.000Z');
+    await db
+      .updateTable('proximity.locations_of_interest')
+      .set({ createdAt: baseTime })
+      .where('loiId', '=', first.loiId.attributes.value as string)
+      .execute();
+    await db
+      .updateTable('proximity.locations_of_interest')
+      .set({ createdAt: new Date(baseTime.getTime() + 1) })
+      .where('loiId', '=', second.loiId.attributes.value as string)
+      .execute();
+
+    const res = await repo.getByUserId(userId);
+    expect(res).toHaveLength(2);
+    expect(res[0].loiId.attributes.value).toBe(second.loiId.attributes.value);
+    expect(res[1].loiId.attributes.value).toBe(first.loiId.attributes.value);
   });
 
-  it('update clears location when null is provided', async () => {
-    const updatedRow = { ...baseRow, location: null };
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(updatedRow) as any);
-    const res = await repo.update(new UUID(baseRow.loiId), { location: null } as any);
-    expect(res?.location).toBeNull();
-  });
+  it('getEnabledByUserId returns only enabled LOIs', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3');
+    await repo.create({
+      userId,
+      name: 'Enabled',
+      location: 'POINT(2 2)',
+      radiusMeters: 50,
+      enabled: true,
+    } as any);
+    await repo.create({
+      userId,
+      name: 'Disabled',
+      location: 'POINT(3 3)',
+      radiusMeters: 50,
+      enabled: false,
+    } as any);
 
-  it('maps findEnabledWithinDistanceOfPoint rows to domain objects', async () => {
-    const rows = [
-      { loiId: baseRow.loiId, userId: baseRow.userId, radiusMeters: 900, distance: 123 },
-    ];
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(rows) as any);
-    const res = await repo.findEnabledWithinDistanceOfPoint('POINT(0 0)', 1000);
+    const res = await repo.getEnabledByUserId(userId);
     expect(res).toHaveLength(1);
-    expect(res[0].loiId.attributes.value).toBe(baseRow.loiId);
-    expect(res[0].userId.attributes.value).toBe(baseRow.userId);
-    expect(res[0].distance).toBe(123);
+    expect(res[0].enabled).toBe(true);
   });
 
-  it('update toggles enabled to false branch', async () => {
-    const updatedRow = { ...baseRow, enabled: false };
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(updatedRow) as any);
-    const res = await repo.update(new UUID(baseRow.loiId), { enabled: false } as any);
-    expect(res?.enabled).toBe(false);
-  });
-
-  it('update sets incidentCreationTimestamp when provided and clears to null when undefined', async () => {
-    // when provided a value
-    const withTsRow = {
-      ...baseRow,
-      incidentCreationTimestamp: new Date('2024-04-01T00:00:00.000Z'),
-    };
-    const repo1 = new PgLocationOfInterestRepository(new KyselyStub(withTsRow) as any);
-    const res1 = await repo1.update(new UUID(baseRow.loiId), {
-      incidentCreationTimestamp: new Date('2024-04-01T00:00:00.000Z'),
+  it('update() updates fields, can clear nullable ones via null, and can clear incidentCreationTimestamp via undefined', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb4');
+    const created = await repo.create({
+      userId,
+      name: 'Mutable',
+      description: 'd',
+      location: 'POINT(0 0)',
+      radiusMeters: 10,
+      enabled: true,
     } as any);
-    expect(res1?.incidentCreationTimestamp?.toISOString()).toBe('2024-04-01T00:00:00.000Z');
 
-    // when provided undefined, repo sets null; mapped field becomes undefined
-    const nullTsRow = { ...baseRow, incidentCreationTimestamp: null };
-    const repo2 = new PgLocationOfInterestRepository(new KyselyStub(nullTsRow) as any);
-    const res2 = await repo2.update(new UUID(baseRow.loiId), {
-      // explicit undefined to traverse branch
+    const ts = new Date('2024-04-01T00:00:00.000Z');
+    const updated = await repo.update(created.loiId, {
+      name: 'Updated',
+      radiusMeters: 20,
+      enabled: false,
+      description: null, // clear
+      incidentCreationTimestamp: ts,
+      location: 'POINT(0.5 0.5)',
+    } as any);
+
+    expect(updated?.name).toBe('Updated');
+    expect(updated?.radiusMeters).toBe(20);
+    expect(updated?.enabled).toBe(false);
+    expect(updated?.description).toBeUndefined();
+    expect(updated?.incidentCreationTimestamp?.toISOString()).toBe('2024-04-01T00:00:00.000Z');
+
+    const row = (await db
+      .selectFrom('proximity.locations_of_interest')
+      .select([sql<string>`ST_AsText(location)`.as('wkt')])
+      .where('loiId', '=', created.loiId.attributes.value as string)
+      .executeTakeFirst()) as unknown as { wkt: string } | undefined;
+    expect(row?.wkt).toBe('POINT(0.5 0.5)');
+
+    // now clear incidentCreationTimestamp by passing explicit undefined
+    const cleared = await repo.update(created.loiId, {
       incidentCreationTimestamp: undefined as unknown as Date,
     } as any);
-    expect(res2?.incidentCreationTimestamp).toBeUndefined();
+    expect(cleared?.incidentCreationTimestamp).toBeUndefined();
   });
 
-  it('update sets location to a specific WKT when provided (non-null branch)', async () => {
-    const updatedRow = { ...baseRow, location: 'POINT(10 20)' };
-    const repo = new PgLocationOfInterestRepository(new KyselyStub(updatedRow) as any);
-    const res = await repo.update(new UUID(baseRow.loiId), { location: 'POINT(10 20)' } as any);
-    expect(res?.location).toBe('POINT(10 20)');
+  it('delete() removes a row and returns true, and false when no row', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb5');
+    const created = await repo.create({
+      userId,
+      name: 'Delete',
+      location: 'POINT(0 0)',
+      radiusMeters: 10,
+      enabled: true,
+    } as any);
+    await expect(repo.delete(created.loiId)).resolves.toBe(true);
+    await expect(repo.delete(created.loiId)).resolves.toBe(false);
+  });
+
+  it('create rejects when location is missing (DB enforces NOT NULL)', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb6');
+    await expect(
+      repo.create({ userId, name: 'NoLoc', radiusMeters: 500, enabled: true } as any),
+    ).rejects.toThrow();
+  });
+
+  it('update rejects when setting location to null (DB enforces NOT NULL)', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb7');
+    const created = await repo.create({
+      userId,
+      name: 'HasLoc',
+      location: 'POINT(9 9)',
+      radiusMeters: 100,
+      enabled: true,
+    } as any);
+    await expect(repo.update(created.loiId, { location: null } as any)).rejects.toThrow();
+  });
+
+  it('findEnabledWithinDistanceOfPoint returns LOIs within max distance with computed distance', async () => {
+    const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb8');
+    const near = await repo.create({
+      userId,
+      name: 'Near',
+      location: 'POINT(-73.9851 40.7589)',
+      radiusMeters: 900,
+      enabled: true,
+    } as any);
+    await repo.create({
+      userId,
+      name: 'Far',
+      location: 'POINT(-0.1278 51.5074)',
+      radiusMeters: 900,
+      enabled: true,
+    } as any);
+
+    const results = await repo.findEnabledWithinDistanceOfPoint('POINT(-73.9852 40.7590)', 2000);
+    const ids = results.map(r => r.loiId.attributes.value);
+    expect(ids).toContain(near.loiId.attributes.value);
+    const first = results.find(r => r.loiId.attributes.value === near.loiId.attributes.value);
+    expect(typeof first?.distance).toBe('number');
   });
 });
