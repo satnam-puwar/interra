@@ -246,6 +246,9 @@ jobs:
             if (ilApproved) {
               // Gate passed. Clear assignees, remove Partner team request.
               phase = "internal"; // mark as internal (completed), gate: passed
+            } else if (ilChanges) {
+              // Internal requested changes → move back to Partner phase
+              phase = "partner";
             } else if (ptlApproved) {
               // Move to Internal phase (if not yet approved internally)
               phase = "internal";
@@ -277,7 +280,7 @@ jobs:
                 await removeTeamRequestIfPresent(IL_SLUG);
               }
 
-              // If internal requested changes, we explicitly reassign to Partner.
+              // If internal requested changes, we explicitly reassign to Partner and dismiss PTL approvals.
               const currentAssignees = await getCurrentAssignees();
 
               // Candidate pool for Partner assignees
@@ -285,9 +288,29 @@ jobs:
               const target = selectAssignees(partnerPool, currentAssignees);
 
               if (triggerReassignToPartner) {
-                // Replace: remove all then add target (no churn when identical)
-                const toRemove = currentAssignees.filter(a => !target.includes(a));
-                const toAdd    = target.filter(a => !currentAssignees.includes(a));
+                // Dismiss all PTL approvals when IL requests changes
+                if (!freezeForSync) {
+                  for (const [login, state] of latestByUser.entries()) {
+                    if (state === "APPROVED" && isPTL(login)) {
+                      const review = reviews.find(r => normalize(r.user.login) === login && r.state === "APPROVED");
+                      if (review) {
+                        try {
+                          await github.rest.pulls.dismissReview({
+                            owner, repo, pull_number: prNumber, review_id: review.id,
+                            message: "Dismissed due to Internal team requesting changes. Please re-review."
+                          });
+                          core.info(`Dismissed PTL approval from: ${login}`);
+                        } catch (e) {
+                          core.warning(`Could not dismiss review by ${login}: ${e.message}`);
+                        }
+                      }
+                    }
+                  }
+                }
+
+                // Replace: remove all assignees then add Partner targets
+                const toRemove = currentAssignees.filter(Boolean);
+                const toAdd    = target;
                 if (!freezeForSync) {
                   await removeAssignees(toRemove);
                   await addAssignees(toAdd);
