@@ -99,10 +99,10 @@ describe('LocationProcessorService', () => {
 
   it('processes valid events and updates services', async () => {
     const events = [
-      { body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 } },
+      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
     ];
     // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents(events, { partitionId: '0' });
+    await (svc as any).processLocationEvents(events, { sourcePartitionId: '0' });
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
     expect(container.redisService.geoAdd).toHaveBeenCalled();
     expect(container.rgiIndexService.computeIncidentsForLoi).toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe('LocationProcessorService', () => {
   it('returns early when no events in batch', async () => {
     // @ts-ignore accessing private for unit test
     await expect(
-      (svc as any).processLocationEvents([], { partitionId: '0' }),
+      (svc as any).processLocationEvents([], { sourcePartitionId: '0' }),
     ).resolves.toBeUndefined();
   });
 
@@ -121,7 +121,7 @@ describe('LocationProcessorService', () => {
       .mockReturnValue({ isValid: false, errors: ['bad'] } as any);
     // @ts-ignore accessing private for unit test
     await expect(
-      (svc as any).processLocationEvents([{ body: {} }], { partitionId: '0' }),
+      (svc as any).processLocationEvents([{}], { sourcePartitionId: '0' }),
     ).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
@@ -131,8 +131,15 @@ describe('LocationProcessorService', () => {
     container.cosmosService.shouldEnqueue = vi.fn(async () => Promise.resolve(false));
     // @ts-ignore accessing private for unit test
     await (svc as any).processLocationEvents(
-      [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
-      { partitionId: '0' },
+      [
+        {
+          userId: '11111111-1111-4111-8111-111111111111',
+          lat: 1,
+          lon: 2,
+          proximityKm: 1,
+        },
+      ],
+      { sourcePartitionId: '0' },
     );
     expect(container.rgiIndexService.computeIncidentsForLoi).toHaveBeenCalled();
     expect(container.redisService.geoAdd).toHaveBeenCalled();
@@ -144,8 +151,15 @@ describe('LocationProcessorService', () => {
     );
     // @ts-ignore accessing private for unit test
     await (svc as any).processLocationEvents(
-      [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
-      { partitionId: '0' },
+      [
+        {
+          userId: '11111111-1111-4111-8111-111111111111',
+          lat: 1,
+          lon: 2,
+          proximityKm: 1,
+        },
+      ],
+      { sourcePartitionId: '0' },
     );
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
   });
@@ -162,8 +176,15 @@ describe('LocationProcessorService', () => {
     );
     // @ts-ignore accessing private for unit test
     await (svc as any).processLocationEvents(
-      [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
-      { partitionId: '0' },
+      [
+        {
+          userId: '11111111-1111-4111-8111-111111111111',
+          lat: 1,
+          lon: 2,
+          proximityKm: 1,
+        },
+      ],
+      { sourcePartitionId: '0' },
     );
     expect(spyRecent).not.toHaveBeenCalled();
     // We still execute the normal perimeter lookup
@@ -177,9 +198,60 @@ describe('LocationProcessorService', () => {
     // @ts-ignore accessing private for unit test
     await expect(
       (svc as any).processLocationEvents(
-        [{ body: { userId: 'u1', lat: 1, lon: 2, proximityKm: 1 } }],
-        { partitionId: '0' },
+        [
+          {
+            userId: '11111111-1111-4111-8111-111111111111',
+            lat: 1,
+            lon: 2,
+            proximityKm: 1,
+          },
+        ],
+        { sourcePartitionId: '0' },
       ),
+    ).resolves.toBeUndefined();
+    expect(errSpy).toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+
+  it('does not compute RGI when reverse geofence returns empty', async () => {
+    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(async () =>
+      Promise.resolve([]),
+    );
+    // @ts-ignore accessing private for unit test
+    await (svc as any).processLocationEvents([{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }], {
+      sourcePartitionId: '0',
+    });
+    expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
+  });
+
+  it('skips catch-up query when movement and interval are below thresholds', async () => {
+    // Simulate a recent last location very close by and very recent timestamp
+    const now = Date.now();
+    container.redisService.hGetAll = vi.fn(async () =>
+      Promise.resolve({ lat: '1.000001', lon: '2.000001', timestamp: String(now - 1000) }),
+    );
+    const spyRecent = vi.spyOn(
+      container.incidentPerimeterService,
+      'findRecentIncidentsWithinPerimeter',
+    );
+    // @ts-ignore accessing private for unit test
+    await (svc as any).processLocationEvents([{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }], {
+      sourcePartitionId: '0',
+    });
+    expect(spyRecent).not.toHaveBeenCalled();
+    // We still execute the normal perimeter lookup
+    expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
+  });
+
+  it('continues processing when an incident lookup returns null (logged and skipped)', async () => {
+    // Force repository to return undefined to trigger the error path inside processLocationEvent
+    container.incidentRepository.getById = vi.fn(async () => undefined);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // @ts-ignore accessing private for unit test
+    await expect(
+      (svc as any).processLocationEvents([{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }], {
+        sourcePartitionId: '0',
+      }),
     ).resolves.toBeUndefined();
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
@@ -232,12 +304,8 @@ describe('LocationProcessorService', () => {
 
     // @ts-ignore private access for test
     await (svc as any).processLocationEvents(
-      [
-        {
-          body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-        },
-      ],
-      { partitionId: '0' },
+      [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
+      { sourcePartitionId: '0' },
     );
 
     expect(
@@ -286,17 +354,8 @@ describe('LocationProcessorService', () => {
     // @ts-ignore private access for test
     await expect(
       (svc as any).processLocationEvents(
-        [
-          {
-            body: {
-              userId: '00000000-0000-0000-0000-000000000000',
-              lat: 1,
-              lon: 2,
-              proximityKm: 1,
-            },
-          },
-        ],
-        { partitionId: '0' },
+        [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
+        { sourcePartitionId: '0' },
       ),
     ).resolves.toBeUndefined();
 
@@ -318,12 +377,8 @@ describe('LocationProcessorService', () => {
 
     // @ts-ignore private access
     await (svc as any).processLocationEvents(
-      [
-        {
-          body: { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-        },
-      ],
-      { partitionId: '0' },
+      [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
+      { sourcePartitionId: '0' },
     );
 
     expect(container.redisService.geoAdd).not.toHaveBeenCalled();
@@ -358,7 +413,7 @@ describe('LocationProcessorService', () => {
       .mockReturnValue({ isValid: true, data: loiPayload } as any);
 
     // @ts-ignore private access
-    await (svc2 as any).processLocationEvents([{ body: loiPayload }], { partitionId: '0' });
+    await (svc2 as any).processLocationEvents([loiPayload], { sourcePartitionId: '0' });
     expect(container.loiUpdateProcessorService.processLoiUpdate).toHaveBeenCalledWith(loiPayload);
 
     locSpy.mockRestore();

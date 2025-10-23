@@ -121,7 +121,7 @@ describe('Integration: Location Processor DI container', () => {
     const { cosmosService } = container as any;
     cosmosService.shouldEnqueue = async () => true;
     cosmosService.enqueueNotification = async () => undefined;
-    const { locationProcessorService, incidentPerimeterService } = container as any;
+    const { locationProcessorService, incidentPerimeterService } = container;
 
     const pgMod = await import('pg');
     const client = new pgMod.Client({
@@ -136,8 +136,10 @@ describe('Integration: Location Processor DI container', () => {
     await client.end();
 
     const testUserId = '11111111-1111-4111-8111-111111111111';
-    const events = [{ body: { userId: testUserId, lat: 37.775, lon: -122.4195 } }];
-    await (locationProcessorService as any).processLocationEvents(events, { partitionId: '0' });
+    const events = [{ userId: testUserId, lat: 37.775, lon: -122.4195 }];
+    await locationProcessorService.processLocationEvents(events, {
+      sourcePartitionId: '0',
+    });
 
     const matches = await incidentPerimeterService.findIncidentsWithinPerimeter(
       37.775,

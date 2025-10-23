@@ -49,7 +49,11 @@ export class LocationProcessorService implements ILocationProcessorService {
       this.subscription = this.consumerClient.subscribe(
         {
           processEvents: async (events, context) => {
-            await this.processLocationEvents(events, context);
+            // Extract event bodies from EventHub ReceivedEventData and pass as LocationEvent[]
+            const locationEvents = events.map(e => e.body) as LocationEvent[];
+            await this.processLocationEvents(locationEvents, {
+              sourcePartitionId: context.partitionId,
+            });
           },
           processError: async (err, context) => {
             // no-op await to satisfy lint rule in async handler
@@ -85,23 +89,22 @@ export class LocationProcessorService implements ILocationProcessorService {
   }
 
   async processLocationEvents(
-    events: Array<{ body?: unknown }>,
-    context: { partitionId: string },
+    events: LocationEvent[],
+    meta?: { sourcePartitionId?: string },
   ): Promise<void> {
     if (events.length === 0) {
       return;
     }
 
-    console.log(
-      `Processing ${events.length} location events from partition ${context.partitionId}`,
-    );
+    const partitionId = meta?.sourcePartitionId ?? 'unknown';
+    console.log(`Processing ${events.length} location events from partition ${partitionId}`);
 
     const validLocationEvents: LocationEvent[] = [];
     const validLoiEvents: LoiUpdateEvent[] = [];
 
     // Validate and route events
     for (const event of events) {
-      const payload: unknown = event.body;
+      const payload: unknown = event;
       try {
         const loc = validateLocationEvent(payload);
         if (loc.isValid === true && loc.data !== undefined) {
@@ -226,7 +229,7 @@ export class LocationProcessorService implements ILocationProcessorService {
           );
 
           const transitions = await perimeterStateService.checkPerimeterTransition(
-            userIdStr,
+            userUUID ?? new UUID(userIdStr),
             incidentsWithRadius,
           );
 
@@ -305,7 +308,7 @@ export class LocationProcessorService implements ILocationProcessorService {
 
     // Check perimeter transitions
     const transitions = await perimeterStateService.checkPerimeterTransition(
-      userIdStr,
+      userUUID ?? new UUID(userIdStr),
       incidentsWithRadius,
     );
 

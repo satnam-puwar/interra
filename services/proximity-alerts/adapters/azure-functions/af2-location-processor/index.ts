@@ -9,6 +9,7 @@ import pino from 'pino';
 // Direct import of DI container creation function
 import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@app/di';
 import { ConfigurationError } from '@intterra/errors';
+import { LocationEvent } from '@src/domain/interfaces';
 
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
@@ -63,10 +64,9 @@ export async function processLocationEventsHandler(events: unknown[], context: I
     const { locationProcessorService } = resolvedContainer;
 
     // Use the LocationProcessorService to process events
-    await locationProcessorService.processLocationEvents(
-      events.map((e: unknown) => ({ body: e })),
-      { partitionId: partitionId ?? 'unknown' },
-    );
+    await locationProcessorService.processLocationEvents(events as LocationEvent[], {
+      sourcePartitionId: partitionId ?? 'unknown',
+    });
 
     logger.info(
       { count: events.length, partitionId, success: true },
