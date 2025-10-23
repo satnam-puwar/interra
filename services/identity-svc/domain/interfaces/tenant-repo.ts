@@ -1,13 +1,12 @@
 import type { Tenant } from '@domain/entities/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export type TenantStatusData = 'active' | 'inactive';
 export type TenantSortDirectionData = 'asc' | 'desc';
 
 export type TenantSortFieldData = 'createdAt' | 'updatedAt' | 'isActive';
 
 export interface TenantListFiltersData {
-  status?: TenantStatusData[];
+  isActive?: boolean;
   search?: string;
 }
 
@@ -34,7 +33,6 @@ export interface TenantListItemData {
   contactEmail: string;
   contactNumber?: string;
   address?: string;
-  status: TenantStatusData;
   isActive: boolean;
   isPublic: boolean;
   createdAt: Date;

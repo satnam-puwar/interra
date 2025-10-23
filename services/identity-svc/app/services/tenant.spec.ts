@@ -804,7 +804,7 @@ describe('TenantService', () => {
     it('searches tenants with filters and sorting', async () => {
       const query: TenantListQuery = {
         filters: {
-          status: ['active'] as any,
+          isActive: true,
           search: 'test',
         },
         sort: {
@@ -826,7 +826,7 @@ describe('TenantService', () => {
       expect(result).toEqual(mockResponse);
       expect(tenantRepo.searchTenantsWithModules).toHaveBeenCalledWith({
         filters: {
-          status: ['active'],
+          isActive: true,
           search: 'test',
         },
         sort: {

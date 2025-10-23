@@ -205,30 +205,8 @@ export class PgTenantRepo implements ITenantRepository {
       let baseQuery = this._client.selectFrom('identity.tenants');
 
       // Apply filters
-      if (filters.status && filters.status.length > 0) {
-        const statusConditions = filters.status.map(status => {
-          switch (status) {
-            case 'active':
-              return ['identity.tenants.isActive', '=', true] as const;
-            case 'inactive':
-              return ['identity.tenants.isActive', '=', false] as const;
-            default:
-              return ['identity.tenants.isActive', '=', true] as const;
-          }
-        });
-
-        if (statusConditions.length === 1) {
-          baseQuery = baseQuery.where(
-            statusConditions[0][0],
-            statusConditions[0][1],
-            statusConditions[0][2],
-          );
-        } else {
-          baseQuery = baseQuery.where(eb => {
-            const condition = eb.or(statusConditions.map(([col, op, val]) => eb(col, op, val)));
-            return condition;
-          });
-        }
+      if (filters.isActive !== undefined) {
+        baseQuery = baseQuery.where('identity.tenants.isActive', '=', filters.isActive);
       }
 
       // Apply search filter
@@ -298,7 +276,6 @@ export class PgTenantRepo implements ITenantRepository {
             tenant.contactNumber.trim() !== '' && { contactNumber: tenant.contactNumber }),
           ...(tenant.address != null &&
             tenant.address.trim() !== '' && { address: tenant.address }),
-          status: (tenant.isActive ? 'active' : 'inactive') as 'active' | 'inactive',
           isActive: tenant.isActive,
           isPublic: tenant.isPublic,
           createdAt: tenant.createdAt,
