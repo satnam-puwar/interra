@@ -1,13 +1,11 @@
+import { encodeGeohash } from '@app/utils/geohash';
 import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
-import type {
-  ILoiUpdateProcessorServiceLike,
-  LocationProcessorDeps,
-} from './location-processor.deps.js';
-import type { LocationEvent, LoiUpdateEvent } from '../../domain/types/events.js';
-import { validateLocationEvent, validateLoiUpdateEvent } from '../../domain/events/validators.js';
-import { encodeGeohash } from '../utils/geohash.js';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { validateLocationEvent, validateLoiUpdateEvent } from '@domain/events/validators';
+import type { ILocationProcessorService, ILoiUpdateProcessorService } from '@domain/interfaces';
+import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 import { NotFoundError, UnprocessableEntityError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { LocationProcessorDeps } from './location-processor.deps';
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -20,17 +18,6 @@ export interface LocationProcessorConfig {
   userLocationsGeohashPrecision: number;
   enableLoiEventsInLocationStream?: boolean;
 }
-
-export interface ILocationProcessorService {
-  start(): Promise<void>;
-  stop(): Promise<void>;
-  processLocationEvents(
-    events: Array<{ body?: unknown }>,
-    context: { partitionId: string },
-  ): Promise<void>;
-  healthCheck(): Promise<void>;
-}
-
 export class LocationProcessorService implements ILocationProcessorService {
   private readonly consumerClient: EventHubConsumerClient;
   private isProcessing = false;
@@ -47,7 +34,7 @@ export class LocationProcessorService implements ILocationProcessorService {
     );
   }
 
-  public setLoiUpdateProcessorService(svc: ILoiUpdateProcessorServiceLike): void {
+  public setLoiUpdateProcessorService(svc: ILoiUpdateProcessorService): void {
     // Attach late-bound dependency safely
     (this.container as LocationProcessorDeps).loiUpdateProcessorService = svc;
   }
@@ -117,14 +104,14 @@ export class LocationProcessorService implements ILocationProcessorService {
       const payload: unknown = event.body;
       try {
         const loc = validateLocationEvent(payload);
-        if (loc.isValid && loc.data) {
+        if (loc.isValid === true && loc.data !== undefined) {
           validLocationEvents.push(loc.data);
           continue;
         }
 
         if (this.config.enableLoiEventsInLocationStream === true) {
           const loi = validateLoiUpdateEvent(payload);
-          if (loi.isValid && loi.data) {
+          if (loi.isValid === true && loi.data !== undefined) {
             validLoiEvents.push(loi.data);
             continue;
           }
@@ -489,7 +476,9 @@ export class LocationProcessorService implements ILocationProcessorService {
       await this.consumerClient.getEventHubProperties();
     } catch (error) {
       throw new UnprocessableEntityError(
-        `Event Hub consumer health check failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        `Event Hub consumer health check failed: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
       );
     }
   }

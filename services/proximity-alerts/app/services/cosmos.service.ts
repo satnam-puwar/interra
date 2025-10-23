@@ -1,7 +1,8 @@
 import { CosmosClient } from '@azure/cosmos';
-import type { NotificationJob, NotificationHistory } from '../../domain/types/jobs.js';
+import type { ICosmosService } from '@domain/interfaces';
+import type { NotificationHistory, NotificationJob } from '@domain/types';
 
-export class CosmosService {
+export class CosmosService implements ICosmosService {
   private readonly _database: ReturnType<CosmosClient['database']>;
   private readonly _jobsContainer: ReturnType<ReturnType<CosmosClient['database']>['container']>;
   private readonly _historyContainer: ReturnType<ReturnType<CosmosClient['database']>['container']>;

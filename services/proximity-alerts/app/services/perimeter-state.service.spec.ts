@@ -1,12 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PerimeterStateService } from './perimeter-state.service';
 import type {
   IUserPerimeterStateRepository,
   Incident,
   UserPerimeterState,
-} from '../../domain/interfaces';
-import type { RedisService } from './redis.service';
+} from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PerimeterStateService } from './perimeter-state.service';
+import type { RedisService } from './redis.service';
 
 // Mock dependencies
 const mockRedisService = {

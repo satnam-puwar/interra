@@ -2,10 +2,23 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "composite": true,
+    "baseUrl": ".",
     "outDir": "dist",
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@src/*": ["./../proximity-alerts/*"],
+      "@domain/*": ["./domain/*"],
+      "@app/*": ["./app/*"],
+      "@config/*": ["./config/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@adapters/*": ["./adapters/*"],
+      "@intterra/shared-domain": ["../../lib/shared-domain"],
+      "@intterra/errors": ["../../lib/errors"],
+    }
   },
   "include": [
     "**/*.ts",
@@ -15,7 +28,6 @@
     "node_modules",
     "dist",
     "__tests__",
-    "**/*.spec.ts",
     "adapters/**/scripts/**",
     "adapters/**/dist/**",
     "vitest.config.ts"

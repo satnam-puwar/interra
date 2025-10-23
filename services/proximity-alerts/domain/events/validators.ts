@@ -1,4 +1,4 @@
-import type { IncidentEvent, LocationEvent, LoiUpdateEvent } from '../types/events.js';
+import type { IncidentEvent, LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 
 export interface ValidationResult<T> {
   isValid: boolean;

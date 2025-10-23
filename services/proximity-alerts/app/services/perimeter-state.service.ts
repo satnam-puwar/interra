@@ -1,17 +1,18 @@
 import type {
+  Incident,
+  IRedisService,
   IUserPerimeterStateRepository,
   UserPerimeterState,
-  Incident,
-} from '../../domain/interfaces/index.js';
-import type { RedisService } from './redis.service.js';
-import type { PerimeterTransition, PerimeterNotificationType } from '../../domain/types/events.js';
+} from '@domain/interfaces';
+import type { IPerimeterStateService } from '@domain/interfaces/perimeter-state.interface';
+import type { PerimeterNotificationType, PerimeterTransition } from '@domain/types/events';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-export class PerimeterStateService {
+export class PerimeterStateService implements IPerimeterStateService {
   private readonly reminderIntervalMs: number;
 
   constructor(
-    private readonly redisService: RedisService,
+    private readonly redisService: IRedisService,
     private readonly userPerimeterStateRepository: IUserPerimeterStateRepository,
   ) {
     this.reminderIntervalMs = PerimeterStateService.parseReminderIntervalMs(

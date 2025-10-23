@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { LoiUpdateProcessorService } from './loi-update-processor.service.js';
+import { LoiUpdateProcessorService } from './loi-update-processor.service';
 
 function makeContainer(overrides: Partial<any> = {}) {
   const reverseGeofenceService = {

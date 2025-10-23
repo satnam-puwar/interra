@@ -1,6 +1,7 @@
+import type { IRedisService } from '@domain/interfaces';
 import { createClient, GeoReplyWith, type RedisClientType } from 'redis';
 
-export class RedisService {
+export class RedisService implements IRedisService {
   private readonly _client: RedisClientType;
 
   constructor(

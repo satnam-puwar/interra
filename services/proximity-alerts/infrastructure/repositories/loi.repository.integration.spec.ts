@@ -1,10 +1,10 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Kysely, PostgresDialect, CamelCasePlugin, sql } from 'kysely';
-import { Pool } from 'pg';
-import type { ProximityDatabase } from '../../infrastructure/database/database.js';
-import { PgLocationOfInterestRepository } from './loi.repository.js';
+import type { ProximityDatabase } from '@infrastructure/database';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { setupDatabaseSnapshot } from '../database/db-testcontainer';
+import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
+import { Pool } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PgLocationOfInterestRepository } from './loi.repository';
 
 let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let db: Kysely<ProximityDatabase>;

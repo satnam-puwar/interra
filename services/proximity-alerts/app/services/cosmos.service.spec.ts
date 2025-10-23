@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { CosmosService } from './cosmos.service.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CosmosService } from './cosmos.service';
 
 // Minimal in-memory fakes for @azure/cosmos Client shape we use
 vi.mock('@azure/cosmos', () => {

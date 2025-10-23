@@ -1,55 +1,71 @@
-import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
-import { Pool } from 'pg';
-import type { ProximityDatabase } from '../infrastructure/database/database.js';
-import { ConfigurationError } from '@intterra/errors';
-import {
-  DatabaseService,
-  RedisService,
-  CosmosService,
-  EventHubService,
-  IncidentPerimeterService,
-  ReverseGeofenceService,
-  RGIIndexService,
-  IncidentRGIReindexService,
-  LocationProcessorService,
-  PerimeterStateService,
-  LoiUpdateProcessorService,
-  NotificationQueueService,
-} from './services';
-import type { IReverseGeofenceService } from '../domain/interfaces/reverse-geofence.interface.js';
-import type { IRGIIndexService } from '../domain/interfaces/rgi-index.interface.js';
+import type {
+  ICosmosService,
+  IDatabaseService,
+  IEventHubService,
+  IIncidentPerimeterService,
+  IIncidentRepository,
+  IIncidentRGIReindexService,
+  ILocationOfInterestRepository,
+  ILocationProcessorService,
+  ILoiUpdateProcessorService,
+  INotificationQueueService,
+  IPerimeterStateService,
+  IRedisService,
+  IReverseGeofenceIndexRepository,
+  IReverseGeofenceService,
+  IRGIIndexService,
+  IUserPerimeterStateRepository,
+} from '@domain/interfaces';
+import type { ProximityDatabase } from '@infrastructure/database/database';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
   PgReverseGeofenceIndexRepository,
   PgUserPerimeterStateRepository,
-} from '../infrastructure/repositories/index.js';
+} from '@infrastructure/repositories';
+import { ConfigurationError } from '@intterra/errors';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import {
+  CosmosService,
+  DatabaseService,
+  EventHubService,
+  IncidentPerimeterService,
+  IncidentRGIReindexService,
+  LocationProcessorService,
+  LoiUpdateProcessorService,
+  NotificationQueueService,
+  PerimeterStateService,
+  RedisService,
+  ReverseGeofenceService,
+  RGIIndexService,
+} from './services';
 
 export interface ProximityAlertsDIContainer {
   // Database
   db: Kysely<ProximityDatabase>;
 
   // Infrastructure Services
-  databaseService: DatabaseService;
-  redisService: RedisService;
-  cosmosService: CosmosService;
-  eventHubService: EventHubService;
+  databaseService: IDatabaseService;
+  redisService: IRedisService;
+  cosmosService: ICosmosService;
+  eventHubService: IEventHubService;
 
   // Repository Services
-  incidentRepository: PgIncidentRepository;
-  locationOfInterestRepository: PgLocationOfInterestRepository;
-  reverseGeofenceIndexRepository: PgReverseGeofenceIndexRepository;
-  userPerimeterStateRepository: PgUserPerimeterStateRepository;
+  incidentRepository: IIncidentRepository;
+  locationOfInterestRepository: ILocationOfInterestRepository;
+  reverseGeofenceIndexRepository: IReverseGeofenceIndexRepository;
+  userPerimeterStateRepository: IUserPerimeterStateRepository;
 
   // Business Logic Services
-  incidentPerimeterService: IncidentPerimeterService;
+  incidentPerimeterService: IIncidentPerimeterService;
   reverseGeofenceService: IReverseGeofenceService;
   rgiIndexService: IRGIIndexService;
-  incidentRGIReindexService: IncidentRGIReindexService;
-  perimeterStateService: PerimeterStateService;
-  locationProcessorService: LocationProcessorService;
-  loiUpdateProcessorService: LoiUpdateProcessorService;
-  notificationQueueService: NotificationQueueService;
+  incidentRGIReindexService: IIncidentRGIReindexService;
+  perimeterStateService: IPerimeterStateService;
+  locationProcessorService: ILocationProcessorService;
+  loiUpdateProcessorService: ILoiUpdateProcessorService;
+  notificationQueueService: INotificationQueueService;
 }
 
 // Create and configure the DI container
@@ -256,7 +272,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     perimeterStateService,
     locationProcessorService,
     notificationQueueService,
-  } as ProximityAlertsDIContainer);
+  } as unknown as ProximityAlertsDIContainer);
 
   // Wire the loiUpdateProcessorService into the location processor deps now that it exists
   locationProcessorService.setLoiUpdateProcessorService(loiUpdateProcessorService);

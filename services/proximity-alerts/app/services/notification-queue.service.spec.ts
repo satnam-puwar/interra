@@ -1,9 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
-import {
-  NotificationQueueService,
-  type NotificationTransitionItem,
-} from './notification-queue.service.js';
+import type { ICosmosService, NotificationTransitionItem } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { describe, expect, it, vi } from 'vitest';
+import { NotificationQueueService } from './notification-queue.service';
 
 describe('NotificationQueueService', () => {
   it('enqueues only items that should be enqueued', async () => {
@@ -14,7 +12,7 @@ describe('NotificationQueueService', () => {
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(true),
       enqueueNotification: vi.fn().mockResolvedValue(undefined),
-    };
+    } as unknown as ICosmosService;
 
     const svc = new NotificationQueueService(cosmosService);
 
@@ -59,7 +57,7 @@ describe('NotificationQueueService', () => {
     const cosmosService = {
       shouldEnqueue: vi.fn().mockResolvedValue(false),
       enqueueNotification: vi.fn().mockResolvedValue(undefined),
-    };
+    } as unknown as ICosmosService;
 
     const svc = new NotificationQueueService(cosmosService);
 
@@ -83,7 +81,7 @@ describe('NotificationQueueService', () => {
       // First call throws, second resolves true
       shouldEnqueue: vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(true),
       enqueueNotification: vi.fn().mockResolvedValue(undefined),
-    };
+    } as unknown as ICosmosService;
 
     const svc = new NotificationQueueService(cosmosService);
 
@@ -132,7 +130,7 @@ describe('NotificationQueueService', () => {
         .fn()
         .mockResolvedValueOnce(undefined)
         .mockRejectedValueOnce(new Error('enqueue-fail')),
-    };
+    } as unknown as ICosmosService;
 
     const svc = new NotificationQueueService(cosmosService);
 

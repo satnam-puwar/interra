@@ -1,15 +1,16 @@
-import type { LoiUpdateEvent } from '../../domain/types/events.js';
-import { validateLoiUpdateEvent } from '../../domain/events/validators.js';
-import type { ProximityAlertsDIContainer } from '../di.js';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { ProximityAlertsDIContainer } from '@app/di';
+import { validateLoiUpdateEvent } from '@domain/events/validators';
+import type { ILoiUpdateProcessorService } from '@domain/interfaces/';
+import type { LoiUpdateEvent } from '@domain/types/events';
 import { NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
-export class LoiUpdateProcessorService {
+export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
   constructor(private readonly container: ProximityAlertsDIContainer) {}
 
   async processLoiUpdate(event: unknown): Promise<void> {
     const validation = validateLoiUpdateEvent(event);
-    if (!validation.isValid) {
+    if (validation.isValid === false) {
       console.error('Invalid LOI update event', { errors: validation.errors });
       return;
     }
@@ -39,7 +40,7 @@ export class LoiUpdateProcessorService {
     const incidentsWithRadius = await Promise.all(
       rgiIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
-        if (!incident) {
+        if (incident === undefined || incident === null) {
           const incId = String(
             (incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
               (incidentId as unknown as string),
@@ -57,7 +58,12 @@ export class LoiUpdateProcessorService {
     );
 
     const queueItems = transitions
-      .filter(t => t.shouldNotify && Boolean(t.notificationType))
+      .filter(
+        t =>
+          t.shouldNotify === true &&
+          typeof t.notificationType !== 'undefined' &&
+          t.notificationType !== null,
+      )
       .map(t => ({
         userId: userUUID,
         incidentId: new UUID(

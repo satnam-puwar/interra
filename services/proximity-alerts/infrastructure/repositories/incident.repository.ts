@@ -1,7 +1,7 @@
-import { sql, type Kysely, type Selectable } from 'kysely';
+import type { IIncidentRepository, Incident } from '@domain/interfaces';
+import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { ProximityDatabase } from '../database/database.js';
-import type { IIncidentRepository, Incident } from '../../domain/interfaces/index.js';
+import { sql, type Kysely, type Selectable } from 'kysely';
 
 export class PgIncidentRepository implements IIncidentRepository {
   private readonly _client: Kysely<ProximityDatabase>;

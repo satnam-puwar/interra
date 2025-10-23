@@ -1,11 +1,8 @@
-import { type Kysely, type Selectable } from 'kysely';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IUserPerimeterStateRepository, UserPerimeterState } from '@domain/interfaces';
+import type { ProximityDatabase } from '@infrastructure/database';
 import { BadValueError } from '@intterra/errors';
-import type { ProximityDatabase } from '../database/database.js';
-import type {
-  IUserPerimeterStateRepository,
-  UserPerimeterState,
-} from '../../domain/interfaces/user-perimeter-state.interface.js';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { type Kysely, type Selectable } from 'kysely';
 
 export class PgUserPerimeterStateRepository implements IUserPerimeterStateRepository {
   private readonly _client: Kysely<ProximityDatabase>;

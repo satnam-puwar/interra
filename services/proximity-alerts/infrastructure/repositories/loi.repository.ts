@@ -1,10 +1,7 @@
-import { sql, type Kysely, type Selectable } from 'kysely';
+import type { ILocationOfInterestRepository, LocationOfInterest } from '@domain/interfaces';
+import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { ProximityDatabase } from '../database/database.js';
-import type {
-  ILocationOfInterestRepository,
-  LocationOfInterest,
-} from '../../domain/interfaces/index.js';
+import { sql, type Kysely, type Selectable } from 'kysely';
 
 export class PgLocationOfInterestRepository implements ILocationOfInterestRepository {
   private readonly _client: Kysely<ProximityDatabase>;

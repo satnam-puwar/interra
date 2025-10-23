@@ -106,8 +106,16 @@ export interface IReverseGeofenceIndexRepository {
   ): Promise<void>;
 }
 
-export type * from './user-perimeter-state.interface.js';
-export type * from './incident-perimeter.interface.js';
-export type * from './reverse-geofence.interface.js';
-export type * from './rgi-index.interface.js';
-export type * from './incident-rgi-reindex.interface.js';
+export type * from './user-perimeter-state.interface';
+export type * from './incident-perimeter.interface';
+export type * from './reverse-geofence.interface';
+export type * from './rgi-index.interface';
+export type * from './incident-rgi-reindex.interface';
+export type * from './cosmos.interface';
+export type * from './database.interface';
+export type * from './event-hub.interface';
+export type * from './redis.interface';
+export type * from './notification-queue.interface';
+export type * from './perimeter-state.interface';
+export type * from './loi-update-processor.interface';
+export type * from './location-processing-service.interface';

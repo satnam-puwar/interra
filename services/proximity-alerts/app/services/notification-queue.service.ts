@@ -1,21 +1,11 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
-export interface NotificationTransitionItem {
-  userId: UUID;
-  incidentId: UUID;
-  notificationType: string;
-}
+import type {
+  ICosmosService,
+  INotificationQueueService,
+  NotificationTransitionItem,
+} from '@domain/interfaces';
 
-export class NotificationQueueService {
-  constructor(
-    private readonly cosmosService: {
-      shouldEnqueue: (userId: string, incidentId: string) => Promise<boolean>;
-      enqueueNotification: (
-        userId: string,
-        incidentId: string,
-        notificationType: string,
-      ) => Promise<void>;
-    },
-  ) {}
+export class NotificationQueueService implements INotificationQueueService {
+  constructor(private readonly cosmosService: ICosmosService) {}
 
   async enqueueTransitions(
     items: NotificationTransitionItem[],
@@ -27,7 +17,7 @@ export class NotificationQueueService {
       const incidentIdStr = item.incidentId.attributes.value;
       try {
         const ok = await this.cosmosService.shouldEnqueue(userIdStr, incidentIdStr);
-        if (!ok) {
+        if (ok !== true) {
           continue;
         }
         await this.cosmosService.enqueueNotification(

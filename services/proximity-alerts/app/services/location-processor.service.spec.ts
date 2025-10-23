@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocationProcessorService } from './location-processor.service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import * as validators from '../../domain/events/validators';
+import * as validators from '@domain/events/validators';
 
 vi.mock('@azure/event-hubs', () => ({
   EventHubConsumerClient: class {

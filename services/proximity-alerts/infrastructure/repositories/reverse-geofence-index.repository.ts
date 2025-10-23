@@ -1,11 +1,7 @@
-import { sql, type Kysely, type Selectable, type Insertable } from 'kysely';
+import type { IReverseGeofenceIndexRepository, ReverseGeofenceIndex } from '@domain/interfaces';
+import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { ProximityDatabase } from '../database/database.js';
-import type {
-  IReverseGeofenceIndexRepository,
-  ReverseGeofenceIndex,
-} from '../../domain/interfaces/index.js';
-
+import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
 export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRepository {
   private readonly _client: Kysely<ProximityDatabase>;
 

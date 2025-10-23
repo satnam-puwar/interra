@@ -114,7 +114,7 @@ describe('Integration: Location Processor DI container', () => {
   }, 60_000);
 
   it('processes a synthetic location event end-to-end', async () => {
-    const { createProximityAlertsContainer } = await import('./di.ts');
+    const { createProximityAlertsContainer } = await import('@app/di');
     const container = await createProximityAlertsContainer();
     (global as any).__proximityTestContainer = container;
 

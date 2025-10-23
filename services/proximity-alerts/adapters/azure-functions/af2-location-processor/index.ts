@@ -7,7 +7,7 @@ import { app, trigger, type InvocationContext } from '@azure/functions';
 import pino from 'pino';
 
 // Direct import of DI container creation function
-import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '../../../app/di.ts';
+import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@app/di';
 import { ConfigurationError } from '@intterra/errors';
 
 const logger = pino({
@@ -17,17 +17,15 @@ const logger = pino({
 
 let container: ProximityAlertsDIContainer | null = null;
 
-export async function processLocationEventsHandler(
-  events: unknown[],
-  context: InvocationContext,
-) {
+export async function processLocationEventsHandler(events: unknown[], context: InvocationContext) {
   try {
     // InvocationContext doesn't strongly type Event Hubs fields; narrow via a local shape for safe access
     const ctxAny = context as unknown as {
       partitionId?: string;
       bindingData?: { partitionContext?: { partitionId?: string } };
     };
-    const partitionId = ctxAny?.partitionId ?? ctxAny?.bindingData?.partitionContext?.partitionId ?? undefined;
+    const partitionId =
+      ctxAny?.partitionId ?? ctxAny?.bindingData?.partitionContext?.partitionId ?? undefined;
 
     logger.info(
       { count: Array.isArray(events) ? events.length : 0, partitionId },
@@ -46,7 +44,10 @@ export async function processLocationEventsHandler(
         container = await createProximityAlertsContainer();
         logger.info('Proximity alerts container initialized');
       } catch (error: any) {
-        logger.error({ errorMessage: error?.message, stack: error?.stack }, 'Failed to initialize container');
+        logger.error(
+          { errorMessage: error?.message, stack: error?.stack },
+          'Failed to initialize container',
+        );
         throw error;
       }
     }
@@ -67,7 +68,10 @@ export async function processLocationEventsHandler(
       { partitionId: partitionId ?? 'unknown' },
     );
 
-    logger.info({ count: events.length, partitionId, success: true }, 'Successfully processed location events');
+    logger.info(
+      { count: events.length, partitionId, success: true },
+      'Successfully processed location events',
+    );
   } catch (err) {
     logger.error({ err }, 'AF2 handler error');
     throw err;

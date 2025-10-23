@@ -1,30 +1,7 @@
 import { EventHubProducerClient } from '@azure/event-hubs';
+import type { IEventHubService, IncidentEvent, LocationEvent } from '@domain/interfaces';
 
-export interface IncidentEvent {
-  incidentId?: string;
-  tenantId: string;
-  name: string;
-  description?: string;
-  lat: number;
-  lon: number;
-  radiusMeters: number;
-  status?: 'active' | 'inactive' | 'resolved';
-  incidentCreationTimestamp?: string;
-  endedAt?: string;
-  metadata?: Record<string, unknown>;
-  eventType?: 'create' | 'update' | 'reindex';
-}
-
-export interface LocationEvent {
-  userId: string;
-  lat: number;
-  lon: number;
-  proximityKm?: number;
-  timestamp?: number;
-  metadata?: Record<string, unknown>;
-}
-
-export class EventHubService {
+export class EventHubService implements IEventHubService {
   private readonly _incidentsProducer: EventHubProducerClient;
   private readonly _locationsProducer: EventHubProducerClient;
 
@@ -81,7 +58,9 @@ export class EventHubService {
       await this._locationsProducer.getEventHubProperties();
     } catch (error) {
       throw new Error(
-        `Event Hub connectivity failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        `Event Hub connectivity failed: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
       );
     }
   }

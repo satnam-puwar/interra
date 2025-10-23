@@ -1,8 +1,9 @@
+import type { IDatabaseService } from '@domain/interfaces';
+import type { ProximityDatabase } from '@infrastructure/database';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
-import type { ProximityDatabase } from '../../infrastructure/database/database.js';
 
-export class DatabaseService {
+export class DatabaseService implements IDatabaseService {
   private readonly _db: Kysely<ProximityDatabase>;
   private readonly _readDb: Kysely<ProximityDatabase>;
 
