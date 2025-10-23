@@ -1,8 +1,9 @@
-import type { Kysely, SelectQueryBuilder } from 'kysely';
+import { type Kysely, type SelectQueryBuilder } from 'kysely';
 import type {
   ITenantRepository,
   TenantListQueryData,
   TenantListResponseData,
+  TenantModuleStatusPayload,
   TenantSortFieldData,
 } from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
@@ -27,6 +28,7 @@ function reconstructTenant(tenantData: {
   updatedAt: Date;
   createdBy: string;
   updatedBy: string;
+  externalAuthId: string | null;
 }): Tenant {
   return new Tenant(
     {
@@ -36,6 +38,8 @@ function reconstructTenant(tenantData: {
       contactNumber: tenantData.contactNumber,
       isActive: tenantData.isActive,
       isPublic: tenantData.isPublic,
+      externalAuthId:
+        tenantData.externalAuthId !== null ? new UUID(tenantData.externalAuthId) : null,
     },
     {
       id: new UUID(tenantData.id),
@@ -96,6 +100,7 @@ export class PgTenantRepo implements ITenantRepository {
           isPublic: tenant.attributes.isPublic,
           createdBy: tenant.createdBy.attributes.value,
           updatedBy: tenant.updatedBy.attributes.value,
+          externalAuthId: tenant.attributes.externalAuthId?.attributes.value,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -164,12 +169,24 @@ export class PgTenantRepo implements ITenantRepository {
     return modules.map(module => ({ ...module, id: new UUID(module.id) }));
   }
 
-  async setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void> {
+  // Upsert tenant module status so it works when the entry does not exist
+  async setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void> {
     await this._client
-      .updateTable('identity.tenant_modules')
-      .set({ isActive: status })
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('moduleId', '=', moduleId.attributes.value)
+      .insertInto('identity.tenant_modules')
+      .values({
+        tenantId: payload.tenant_id.attributes.value,
+        moduleId: payload.module_id.attributes.value,
+        isActive: payload.status,
+        createdBy: payload.actorId.attributes.value,
+        updatedBy: payload.actorId.attributes.value,
+      })
+      .onConflict(oc =>
+        oc.columns(['tenantId', 'moduleId']).doUpdateSet({
+          isActive: payload.status,
+          updatedBy: payload.actorId.attributes.value,
+          updatedAt: new Date(),
+        }),
+      )
       .execute();
   }
 

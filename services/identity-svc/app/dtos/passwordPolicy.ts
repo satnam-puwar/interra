@@ -26,6 +26,7 @@ export interface PasswordPolicyDTO {
       days: number | null;
     };
     requireChangeOnFirstLogin: boolean;
+    id: string;
   };
 }
 
@@ -56,6 +57,7 @@ export function transformPasswordPolicyToDTO(payload: PasswordPolicy): PasswordP
         days: payload.attributes.minAgeDays,
       },
       requireChangeOnFirstLogin: payload.attributes.requireChangeOnFirstLogin,
+      id: payload.id.attributes.value,
     },
   };
 }
