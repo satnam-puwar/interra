@@ -51,9 +51,8 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       }),
     );
 
-    const userIdStr = userUUID.attributes.value;
     const transitions = await perimeterStateService.checkPerimeterTransition(
-      userIdStr,
+      userUUID,
       incidentsWithRadius,
     );
 
@@ -81,7 +80,7 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
     } catch (error) {
       console.error('Failed to enqueue LOI update notifications', {
         loiId: loiUUID.attributes.value,
-        userId: userIdStr,
+        userId: userUUID.attributes.value,
         error,
       });
       throw error;
