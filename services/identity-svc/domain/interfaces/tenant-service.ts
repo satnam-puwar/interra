@@ -6,7 +6,6 @@ import type { TenantModuleStatusPayload } from './tenant-repo';
 import type { Principal } from '@intterra/authz';
 
 export type CreateTenantPayload = Omit<TenantAttributes, 'isActive'>;
-export type TenantStatus = 'active' | 'inactive';
 export type TenantSortDirection = 'asc' | 'desc';
 
 export type TenantSortField = 'createdAt' | 'updatedAt' | 'isActive';
@@ -30,7 +29,7 @@ export interface TenantPayload {
 }
 
 export interface TenantListFilters {
-  status?: TenantStatus[];
+  isActive?: boolean;
   search?: string;
 }
 
@@ -57,7 +56,6 @@ export interface TenantListItem {
   contactEmail: string;
   contactNumber?: string;
   address?: string;
-  status: TenantStatus;
   isActive: boolean;
   isPublic: boolean;
   createdAt: Date;
