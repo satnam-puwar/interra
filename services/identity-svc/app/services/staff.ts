@@ -90,7 +90,7 @@ export class StaffService implements IStaffService {
     }
 
     // Re-validate and narrow values without non-null assertions
-    const { firstname, lastname, middlename } = entraLookup;
+    const { firstname, lastname, middlename, username } = entraLookup;
     if (
       firstname == null ||
       firstname.trim() === '' ||
@@ -104,6 +104,11 @@ export class StaffService implements IStaffService {
     const normalizedMiddleName =
       typeof middlename === 'string' && middlename.trim() === '' ? null : (middlename ?? null);
 
+    const normalizedUsername =
+      typeof username === 'string' && username.trim() !== ''
+        ? username.trim()
+        : payload.email.split('@')[0];
+
     // Execute user creation and staff-tenant assignments in a single transaction
     const savedUser = await this.db.transaction().execute(async trx => {
       // 1. Create and save user
@@ -115,7 +120,7 @@ export class StaffService implements IStaffService {
           middleName: normalizedMiddleName,
           lastName: lastname,
           email: payload.email,
-          username: payload.email,
+          username: normalizedUsername,
           isActive: true,
         },
         roles,

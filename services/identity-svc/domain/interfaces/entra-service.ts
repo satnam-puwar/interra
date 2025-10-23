@@ -5,6 +5,7 @@ export interface EntraCheckUserResponse {
   email?: string;
   id?: string;
   middlename?: string;
+  username?: string;
 }
 
 export interface IEntraRepository {

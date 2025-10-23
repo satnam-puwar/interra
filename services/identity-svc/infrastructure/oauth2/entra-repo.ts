@@ -18,6 +18,7 @@ export class EntraRepository {
     firstname?: string;
     lastname?: string;
     middlename?: string;
+    username?: string;
   }> {
     try {
       console.log('Checking user in Entra:', email);
@@ -43,6 +44,9 @@ export class EntraRepository {
         return { exists: false };
       }
 
+      // Use username from API, or create one from email if not provided
+      const username = data.user.username ?? data.user.email?.split('@')[0] ?? data.user.email;
+
       return {
         exists: true,
         email: data.user.email,
@@ -50,6 +54,7 @@ export class EntraRepository {
         lastname: data.user.lastName,
         middlename: data.user.middleName ?? '',
         id: data.user.id,
+        username,
       };
     } catch (err: unknown) {
       if (err instanceof UnauthorizedError) throw err;

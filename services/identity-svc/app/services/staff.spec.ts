@@ -118,6 +118,7 @@ describe('StaffService', () => {
         id: new UUID().attributes.value,
         firstname: 'John',
         lastname: 'Doe',
+        username: 'john.doe',
       }),
     } as unknown as MockedObject<IEntraService>;
     // Mock authz and principal
@@ -309,6 +310,73 @@ describe('StaffService', () => {
       const result = await service.createStaff(basePayload, principal);
 
       expect(result).toBe(mockUser);
+      expect(userRepo.save).toHaveBeenCalled();
+    });
+
+    it('uses username from Entra when provided', async () => {
+      userRepo.getByEmail.mockResolvedValue(null);
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: new UUID().attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        username: 'jdoe123',
+      });
+
+      const mockUser = User.create(
+        {
+          authId: new UUID(),
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: 'jdoe123',
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      userRepo.save.mockResolvedValue(mockUser);
+
+      const result = await service.createStaff(basePayload, principal);
+
+      expect(result.attributes.username).toBe('jdoe123');
+      expect(userRepo.save).toHaveBeenCalled();
+    });
+
+    it('creates username from email when not provided by Entra', async () => {
+      userRepo.getByEmail.mockResolvedValue(null);
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: new UUID().attributes.value,
+        firstname: 'Jane',
+        lastname: 'Smith',
+        // username not provided
+      });
+
+      const mockUser = User.create(
+        {
+          authId: new UUID(),
+          tenantId: principal.tenantId,
+          firstName: 'Jane',
+          middleName: null,
+          lastName: 'Smith',
+          email: 'jane.smith@example.com',
+          username: 'jane.smith',
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      userRepo.save.mockResolvedValue(mockUser);
+
+      const emailPayload = { ...basePayload, email: 'jane.smith@example.com' };
+      const result = await service.createStaff(emailPayload, principal);
+
+      expect(result.attributes.username).toBe('jane.smith');
       expect(userRepo.save).toHaveBeenCalled();
     });
 
