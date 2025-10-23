@@ -52,7 +52,7 @@ describe('Integration: Location Processor DI container', () => {
       process.env.REDIS_URL = `redis://${redis.getHost()}:${redis.getMappedPort(6379)}`;
       process.env.COSMOS_ENDPOINT = 'https://dummy.documents.azure.com:443/';
       process.env.COSMOS_KEY = 'dummy-key';
-      process.env.COSMOS_DB = 'cosnosdb-pub';
+      process.env.COSMOS_DB = 'cosmosdb-pub';
       process.env.COSMOS_AUTO_PROVISION = 'false';
       process.env.SKIP_COSMOS_VERIFY = 'true';
       process.env.EH_CONN = 'Endpoint=sb://dummy/;SharedAccessKeyName=d;SharedAccessKey=d';
