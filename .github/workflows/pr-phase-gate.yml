@@ -165,7 +165,7 @@ jobs:
               let members = [];
               try {
                 const orgClient = new github.constructor({ auth: process.env.ORG_READ_TOKEN });
-                const pages = await orgClient.paginate(github.rest.teams.listMembersInOrg, {
+                const pages = await orgClient.paginate(orgClient.rest.teams.listMembersInOrg, {
                   org, team_slug: teamSlug, per_page: 100
                 });
                 members = (pages || []).map(u => normalize(u.login));
