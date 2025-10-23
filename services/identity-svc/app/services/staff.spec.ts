@@ -507,21 +507,20 @@ describe('StaffService', () => {
 
     it('saves staff tenant assignments when tenantIds provided (deduplicated)', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      
+
       const tenant1 = new UUID();
       const tenant2 = new UUID();
-      
+
       // Mock tenantRepo.getById to return proper tenant objects
-      tenantRepo.getById.mockImplementation(
-        async (id: UUID) =>
-          ({
-            id,
-            attributes: {
-              name: `Tenant ${id.attributes.value}`,
-              externalAuthId: new UUID().attributes.value,
-              contactEmail: 'contact@example.com',
-            },
-          }) as any,
+      tenantRepo.getById.mockImplementation(async (id: UUID) =>
+        Promise.resolve({
+          id,
+          attributes: {
+            name: `Tenant ${id.attributes.value}`,
+            externalAuthId: new UUID().attributes.value,
+            contactEmail: 'contact@example.com',
+          },
+        } as any),
       );
 
       const payload: CreateStaffPayload = {
@@ -546,7 +545,7 @@ describe('StaffService', () => {
         basePayload.updatedBy,
       );
       userRepo.save.mockResolvedValue(savedUser);
-      
+
       const mockDb = {
         transaction: vi.fn().mockReturnValue({
           execute: vi.fn(async (callback: any) => {
@@ -633,7 +632,7 @@ describe('StaffService', () => {
         magicLoginTemplateId: 'tmpl-123',
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
-      
+
       const mockUser = User.create(
         {
           authId: new UUID(),
@@ -650,7 +649,7 @@ describe('StaffService', () => {
         basePayload.updatedBy,
       );
       userRepo.save.mockResolvedValue(mockUser);
-      
+
       // Re-create service so constructor reads the overridden config
       const mockDb = {
         transaction: vi.fn().mockReturnValue({
@@ -698,7 +697,7 @@ describe('StaffService', () => {
         magicLoginTemplateId: '', // invalid
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
-      
+
       const mockUser = User.create(
         {
           authId: new UUID(),
@@ -715,7 +714,7 @@ describe('StaffService', () => {
         basePayload.updatedBy,
       );
       userRepo.save.mockResolvedValue(mockUser);
-      
+
       const mockDb = {
         transaction: vi.fn().mockReturnValue({
           execute: vi.fn(async (callback: any) => {
