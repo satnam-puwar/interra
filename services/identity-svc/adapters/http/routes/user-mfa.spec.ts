@@ -96,6 +96,7 @@ describe('userMfa routes', () => {
       passwordPolicy: {} as any,
       defaultPasswordPolicy: {} as any,
       notificationService: {} as any,
+      staffTenantRepo: {} as any,
     };
 
     fastify = buildFastifyTestServer();

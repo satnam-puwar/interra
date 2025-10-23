@@ -85,6 +85,7 @@ describe('user2Fa routes', () => {
       passwordPolicy: {} as any,
       defaultPasswordPolicy: {} as any,
       notificationService: {} as any,
+      staffTenantRepo: {} as any,
       userMfaService: {} as any,
     };
 

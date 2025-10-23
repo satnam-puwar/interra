@@ -1,7 +1,12 @@
 import type { CreateGroupRequestDTO, GroupDTO } from '@app/dtos';
 import type { IGroupService } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  NotFoundError,
+  UniqueConstraintViolationError,
+  ForbiddenError,
+} from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -115,6 +120,7 @@ describe('group routes', () => {
       defaultPasswordPolicy: {} as any,
       invitationService: {} as any,
       notificationService: {} as any, // Added mock notificationService
+      staffTenantRepo: {} as any,
     };
 
     // Mock getAuthenticatedUser function
@@ -1805,6 +1811,24 @@ describe('group routes', () => {
       expect([201, 400]).toContain(res.statusCode);
     });
 
+    it('POST /:groupId/member returns 400 for invalid payload', async () => {
+      // missing userIds
+      const res1 = await fastify.inject({
+        method: 'POST',
+        url: `/${validGroupId}/member`,
+        payload: {},
+      });
+      expect(res1.statusCode).toBe(400);
+
+      // userIds not an array
+      const res2 = await fastify.inject({
+        method: 'POST',
+        url: `/${validGroupId}/member`,
+        payload: { userIds: 'not-an-array' },
+      });
+      expect(res2.statusCode).toBe(400);
+    });
+
     it('DELETE /:groupId/members/:userId removes user from group', async () => {
       const res = await fastify.inject({
         method: 'DELETE',
@@ -1832,6 +1856,86 @@ describe('group routes', () => {
       });
       console.log('1839', res.json());
       expect([409, 400]).toContain(res.statusCode);
+    });
+
+    it('DELETE /:groupId/members/:userId returns 500 for unexpected service error', async () => {
+      mockGroupService.removeUserFromGroup.mockRejectedValue(new Error('unexpected'));
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: `/${validGroupId}/members/${validUserId}`,
+      });
+      expect(res.statusCode).toBe(500);
+    });
+
+    it('GET /:groupId/members returns 400 for invalid pagination query', async () => {
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/${validGroupId}/members`,
+        query: { page: 'abc', pageSize: '-1' },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('POST / denies when authorization service forbids action', async () => {
+      // Build a fresh fastify instance to inject a different authorization behavior
+      const server = buildFastifyTestServer();
+      const mockAuthz = {
+        can: vi.fn().mockResolvedValue(false),
+        enforceOrThrow: vi.fn().mockRejectedValue(new ForbiddenError('Forbidden')),
+      } as any;
+
+      const altDi: IdentityServiceDIContainer = {
+        externalUserService: {} as any,
+        termsAndConditionsService: {} as any,
+        externalAuthRepo: {} as any,
+        tenantService: {} as any,
+        userService: {} as any,
+        groupService: mockGroupService,
+        entraAuthRepo: {} as any,
+        entraUserService: {} as any,
+        roleService: {} as any,
+        authorizationService: mockAuthz,
+        authorizationManagementService: {} as any,
+        moduleService: {} as any,
+        userMfaService: {} as any,
+        user2FaService: {} as any,
+        staffService: {} as any,
+        passwordPolicy: {} as any,
+        invitationService: {} as any,
+        notificationService: {} as any,
+        staffTenantRepo: {} as any,
+      };
+
+      server.decorate('diContainer', altDi);
+      // simulate an authenticated user
+      server.addHook('preHandler', async (request, _) => {
+        request.userPayload = mockUserPayload;
+      });
+      server.register(fastifyAuthz, { authorizationService: mockAuthz });
+      server.register(groupRoutes);
+      await server.ready();
+
+      const res = await server.inject({
+        method: 'POST',
+        url: '/',
+        payload: { name: 'X' },
+        headers: { 'content-type': 'application/json' },
+      });
+
+      expect(res.statusCode).toBe(403);
+      await server.close();
+    });
+
+    it('POST /:groupId/members returns 400 when service reports BadValueError', async () => {
+      mockGroupService.addUsersToGroup.mockRejectedValue(new BadValueError('Invalid users'));
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${validGroupId}/member`,
+        payload: { userIds: [validUserId] },
+      });
+      expect(res.statusCode).toBe(400);
+      const body = JSON.parse(res.body);
+      expect(body.message).toBe('Invalid users');
     });
   });
 });

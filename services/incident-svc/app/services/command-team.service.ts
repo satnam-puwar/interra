@@ -16,7 +16,7 @@ export class CommandTeamService implements ICommandTeamService {
   async getCommandTeams(tenantId: UUID, principal: Principal): Promise<CommandTeamListResponse> {
     await this.authz.enforceOrThrow(principal, 'command-team:read', {
       kind: 'command-team',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/command-team`,
     });

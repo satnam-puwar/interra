@@ -46,7 +46,7 @@ function mockCauseOfFireRepo(): MockedObject<ICauseOfFireRepository> {
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -55,7 +55,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('CauseOfFireService', () => {
   let causeOfFireRepo: MockedObject<ICauseOfFireRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: CauseOfFireService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -68,9 +68,9 @@ describe('CauseOfFireService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     causeOfFireRepo = mockCauseOfFireRepo();
-    service = new CauseOfFireService(authService, causeOfFireRepo);
+    service = new CauseOfFireService(authzService, causeOfFireRepo);
   });
 
   describe('getCauseOfFires', () => {
@@ -146,14 +146,14 @@ describe('CauseOfFireService', () => {
 
       await service.getCauseOfFires(validTenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'cause-of-fire:read', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'cause-of-fire:read', {
         kind: 'cause-of-fire',
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `tenant/${validTenantId.attributes.value}/cause-of-fire`,
       });
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should handle repository failure', async () => {
@@ -167,13 +167,13 @@ describe('CauseOfFireService', () => {
     });
 
     it('should handle authorization failure', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow(
         'Unauthorized',
       );
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(causeOfFireRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
@@ -307,7 +307,7 @@ describe('CauseOfFireService', () => {
     it('should call authorization before repository', async () => {
       const executionOrder: string[] = [];
 
-      authService.enforceOrThrow.mockImplementation(async () => {
+      authzService.enforceOrThrow.mockImplementation(async () => {
         executionOrder.push('auth');
         return Promise.resolve();
       });
@@ -323,11 +323,11 @@ describe('CauseOfFireService', () => {
     });
 
     it('should not call repository if authorization fails', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Forbidden'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Forbidden'));
 
       await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow('Forbidden');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(causeOfFireRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
