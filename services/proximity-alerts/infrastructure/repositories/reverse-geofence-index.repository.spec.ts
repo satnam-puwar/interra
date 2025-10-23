@@ -1,188 +1,257 @@
-import { describe, it, expect } from 'vitest';
-import { PgReverseGeofenceIndexRepository } from './reverse-geofence-index.repository';
+import type { ProximityDatabase } from '@infrastructure/database';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PgReverseGeofenceIndexRepository } from './reverse-geofence-index.repository';
+import { PgIncidentRepository } from './incident.repository';
+import type { CreateReverseGeofenceIndexPayload } from '@domain/interfaces';
 
-class QueryStub {
-  constructor(private rows: any[] | any) {}
-  innerJoin() {
-    return this;
-  }
-  select() {
-    return this;
-  }
-  selectAll() {
-    return this;
-  }
-  where() {
-    return this;
-  }
-  returningAll() {
-    return this;
-  }
-  values() {
-    return this;
-  }
-  orderBy() {
-    return this;
-  }
-  execute() {
-    return Array.isArray(this.rows) ? Promise.resolve(this.rows) : Promise.resolve([this.rows]);
-  }
-  executeTakeFirst() {
-    const count = Array.isArray(this.rows)
-      ? this.rows.length
-      : typeof this.rows === 'number'
-        ? this.rows
-        : 1;
-    return Promise.resolve({ numDeletedRows: BigInt(count) });
-  }
-}
+let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+let db: Kysely<ProximityDatabase>;
+let repo: PgReverseGeofenceIndexRepository;
+let incidentRepo: PgIncidentRepository;
 
-class KyselyStub {
-  constructor(private rows: any[] | any) {}
-  selectFrom() {
-    return new QueryStub(this.rows);
-  }
-  insertInto() {
-    return new QueryStub(this.rows);
-  }
-  updateTable() {
-    return new QueryStub(this.rows);
-  }
-  deleteFrom() {
-    return new QueryStub(this.rows);
-  }
-  transaction() {
-    return { execute: (fn: any) => fn(this) };
-  }
-}
+describe('PgReverseGeofenceIndexRepository (integration)', () => {
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+  }, 120_000);
 
-describe('PgReverseGeofenceIndexRepository', () => {
-  it('maps getActiveIncidentsForUser rows to domain objects', async () => {
-    const rows = [
-      {
-        incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-        distance_meters: 42,
-        loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
-      },
-    ];
-    const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(rows) as any);
-    const userId = new UUID('11111111-1111-4111-8111-111111111111');
-    const res = await repo.getActiveIncidentsForUser(userId);
+  afterAll(async () => {
+    await db?.destroy?.().catch(() => undefined);
+    await snapshot?.pgContainer?.stop();
+  }, 60_000);
 
-    expect(res).toHaveLength(1);
-    expect(res[0].incidentId.attributes.value).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1');
-    expect(res[0].loiId.attributes.value).toBe('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1');
-    expect(res[0].distanceMeters).toBe(42);
+  beforeEach(async () => {
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<ProximityDatabase>({
+      dialect: new PostgresDialect({
+        pool: new Pool(snapshot.connectionConfig),
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgReverseGeofenceIndexRepository(db);
+    incidentRepo = new PgIncidentRepository(db);
   });
 
-  it('maps getIncidentsForLoi rows to domain objects', async () => {
-    const rows = [{ incident_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1', distance_meters: 7 }];
-    const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(rows) as any);
-    const res = await repo.getIncidentsForLoi(
-      new UUID('22222222-2222-4222-8222-222222222222'),
-      new UUID('11111111-1111-4111-8111-111111111111'),
-    );
-
-    expect(res).toHaveLength(1);
-    expect(res[0].incidentId.attributes.value).toBe('cccccccc-cccc-4ccc-8ccc-ccccccccccc1');
-    expect(res[0].distanceMeters).toBe(7);
+  afterEach(async () => {
+    await db?.destroy?.().catch(() => undefined);
   });
 
   it('create maps returned row to domain object', async () => {
-    const row = {
-      incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-      loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
-      user_id: '11111111-1111-4111-8111-111111111111',
-      distance_meters: 12,
-      incident_creation_timestamp: new Date('2024-01-02T00:00:00.000Z'),
-      created_at: new Date(),
-      updated_at: new Date(),
-    };
-    const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(row) as any);
-    const created = await repo.create({
-      incidentId: new UUID(row.incident_id),
-      loiId: new UUID(row.loi_id),
-      userId: new UUID(row.user_id),
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa0'),
+      name: 'Inc A',
+      description: undefined,
+      location: 'POINT(-122.4194 37.7749)',
+      radiusMeters: 100,
+      status: 'active',
+    });
+
+    const payload: CreateReverseGeofenceIndexPayload = {
+      incidentId: incident.incidentId,
+      loiId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'),
+      userId: new UUID('11111111-1111-4111-8111-111111111111'),
       distanceMeters: 12,
-      incidentCreationTimestamp: row.incident_creation_timestamp,
-    } as any);
-    expect(created.incidentId.attributes.value).toBe(row.incident_id);
-    expect(created.loiId.attributes.value).toBe(row.loi_id);
-    expect(created.userId.attributes.value).toBe(row.user_id);
+      incidentCreationTimestamp: new Date('2024-01-02T00:00:00.000Z'),
+    };
+
+    const created = await repo.create(payload);
+
+    expect(created.incidentId.attributes.value).toBe(
+      incident.incidentId.attributes.value,
+    );
+    expect(created.loiId.attributes.value).toBe('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1');
+    expect(created.userId.attributes.value).toBe('11111111-1111-4111-8111-111111111111');
     expect(created.distanceMeters).toBe(12);
+    expect(created.createdAt).toBeInstanceOf(Date);
+    expect(created.updatedAt).toBeInstanceOf(Date);
   });
 
-  it('delete methods return affected counts', async () => {
-    const repo = new PgReverseGeofenceIndexRepository(new KyselyStub([1, 2]) as any);
-    await expect(
-      repo.deleteByIncidentId(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1')),
-    ).resolves.toBeGreaterThan(0);
-    await expect(
-      repo.deleteByLoiId(new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1')),
-    ).resolves.toBeGreaterThan(0);
-    await expect(
-      repo.deleteByUserId(new UUID('11111111-1111-4111-8111-111111111111')),
-    ).resolves.toBeGreaterThan(0);
-    await expect(
-      repo.deleteByLoiAndUser(
-        new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'),
-        new UUID('11111111-1111-4111-8111-111111111111'),
-      ),
-    ).resolves.toBeGreaterThan(0);
+  it('create sets default incidentCreationTimestamp when omitted', async () => {
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa21'),
+      name: 'Inc B',
+      location: 'POINT(-73.9851 40.7589)',
+      radiusMeters: 200,
+      status: 'active',
+    });
+
+    const created = await repo.create({
+      incidentId: incident.incidentId,
+      loiId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2'),
+      userId: new UUID('11111111-1111-4111-8111-111111111112'),
+      distanceMeters: 99,
+    });
+
+    expect(created.distanceMeters).toBe(99);
+    expect(created.incidentCreationTimestamp).toBeInstanceOf(Date);
   });
 
   it('getBy* methods map to domain objects', async () => {
-    const rows = [
-      {
-        incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-        loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
-        user_id: '11111111-1111-4111-8111-111111111111',
-        distance_meters: 12,
-        created_at: new Date(),
-        updated_at: new Date(),
-      },
-    ];
-    const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(rows) as any);
-    const byUser = await repo.getByUserId(new UUID('11111111-1111-4111-8111-111111111111'));
-    const byIncident = await repo.getByIncidentId(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'));
-    const byLoi = await repo.getByLoiId(new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'));
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'),
+      name: 'Inc C',
+      location: 'POINT(-118.2437 34.0522)',
+      radiusMeters: 300,
+      status: 'active',
+    });
+
+    const u = new UUID('11111111-1111-4111-8111-111111111113');
+    const l = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3');
+
+    await repo.create({ incidentId: incident.incidentId, loiId: l, userId: u, distanceMeters: 5 });
+
+    const byUser = await repo.getByUserId(u);
+    const byIncident = await repo.getByIncidentId(incident.incidentId);
+    const byLoi = await repo.getByLoiId(l);
+
     expect(byUser).toHaveLength(1);
     expect(byIncident).toHaveLength(1);
     expect(byLoi).toHaveLength(1);
   });
 
-  it('create sets default incidentCreationTimestamp when omitted', async () => {
-    const row = {
-      incident_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa21',
-      loi_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
-      user_id: '11111111-1111-4111-8111-111111111112',
-      distance_meters: 99,
-      incident_creation_timestamp: new Date('2024-01-01T00:00:00.000Z'),
-      created_at: new Date('2024-01-01T00:00:00.000Z'),
-      updated_at: new Date('2024-01-01T00:00:00.000Z'),
-    };
-    const repo = new PgReverseGeofenceIndexRepository(new KyselyStub(row) as any);
-    const created = await repo.create({
-      incidentId: new UUID(row.incident_id),
-      loiId: new UUID(row.loi_id),
-      userId: new UUID(row.user_id),
-      distanceMeters: row.distance_meters,
-    } as any);
-    expect(created.distanceMeters).toBe(99);
+  it('delete methods return affected counts', async () => {
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3'),
+      name: 'Inc D',
+      location: 'POINT(-0.1278 51.5074)',
+      radiusMeters: 400,
+      status: 'active',
+    });
+    const u = new UUID('11111111-1111-4111-8111-111111111114');
+    const l = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb4');
+    await repo.create({ incidentId: incident.incidentId, loiId: l, userId: u, distanceMeters: 10 });
+
+    await expect(repo.deleteByIncidentId(incident.incidentId)).resolves.toBeGreaterThan(0);
+    // Recreate for next delete tests
+    const incident2 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4'),
+      name: 'Inc E',
+      location: 'POINT(2.3522 48.8566)',
+      radiusMeters: 500,
+      status: 'active',
+    });
+    await repo.create({ incidentId: incident2.incidentId, loiId: l, userId: u, distanceMeters: 20 });
+    await expect(repo.deleteByLoiId(l)).resolves.toBeGreaterThan(0);
+
+    const incident3 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa5'),
+      name: 'Inc F',
+      location: 'POINT(151.2093 -33.8688)',
+      radiusMeters: 600,
+      status: 'active',
+    });
+    const u2 = new UUID('11111111-1111-4111-8111-111111111115');
+    await repo.create({ incidentId: incident3.incidentId, loiId: l, userId: u2, distanceMeters: 30 });
+    await expect(repo.deleteByUserId(u2)).resolves.toBeGreaterThan(0);
+
+    // Insert for delete by loi+user
+    const incident4 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa6'),
+      name: 'Inc G',
+      location: 'POINT(-46.6333 -23.5505)',
+      radiusMeters: 700,
+      status: 'active',
+    });
+    const u3 = new UUID('11111111-1111-4111-8111-111111111116');
+    const l3 = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb6');
+    await repo.create({ incidentId: incident4.incidentId, loiId: l3, userId: u3, distanceMeters: 40 });
+    await expect(repo.deleteByLoiAndUser(l3, u3)).resolves.toBeGreaterThan(0);
   });
 
-  it('replaceForLoiUser executes delete and zero inserts for empty entries', async () => {
-    const trx = {
-      deleteFrom: () => ({ where: () => ({ where: () => ({ execute: async () => [] }) }) }),
-      insertInto: () => ({ values: () => ({ execute: async () => [] }) }),
-    } as any;
-    const client = { transaction: () => ({ execute: (fn: any) => fn(trx) }) } as any;
-    const repo = new PgReverseGeofenceIndexRepository(client);
-    await repo.replaceForLoiUser(
-      new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3'),
-      new UUID('11111111-1111-4111-8111-111111111113'),
-      [],
+  it('maps getActiveIncidentsForUser rows to domain objects (joins only active incidents)', async () => {
+    const user = new UUID('11111111-1111-4111-8111-111111111117');
+    const loi = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb7');
+
+    const activeIncident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa7'),
+      name: 'Active',
+      location: 'POINT(-73.935242 40.73061)',
+      radiusMeters: 800,
+      status: 'active',
+    });
+    const endedIncident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8'),
+      name: 'Ended',
+      location: 'POINT(-0.118092 51.509865)',
+      radiusMeters: 800,
+      status: 'inactive',
+      endedAt: new Date('2020-01-01T00:00:00.000Z'),
+    });
+
+    await repo.create({ incidentId: activeIncident.incidentId, loiId: loi, userId: user, distanceMeters: 42 });
+    await repo.create({ incidentId: endedIncident.incidentId, loiId: loi, userId: user, distanceMeters: 99 });
+
+    const res = await repo.getActiveIncidentsForUser(user);
+    expect(res).toHaveLength(1);
+    expect(res[0].incidentId.attributes.value).toBe(activeIncident.incidentId.attributes.value);
+    expect(res[0].loiId.attributes.value).toBe(loi.attributes.value);
+    expect(res[0].distanceMeters).toBe(42);
+  });
+
+  it('maps getIncidentsForLoi rows to domain objects (filters by loi and active only)', async () => {
+    const user = new UUID('11111111-1111-4111-8111-111111111118');
+    const loi = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb8');
+
+    const activeIncident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9'),
+      name: 'Active2',
+      location: 'POINT(-118.243683 34.052235)',
+      radiusMeters: 900,
+      status: 'active',
+    });
+    const endedIncident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab0'),
+      name: 'Ended2',
+      location: 'POINT(139.691711 35.689487)',
+      radiusMeters: 900,
+      status: 'inactive',
+      endedAt: new Date('2020-01-01T00:00:00.000Z'),
+    });
+
+    await repo.create({ incidentId: activeIncident.incidentId, loiId: loi, userId: user, distanceMeters: 7 });
+    await repo.create({ incidentId: endedIncident.incidentId, loiId: loi, userId: user, distanceMeters: 13 });
+
+    const res = await repo.getIncidentsForLoi(loi, user);
+    expect(res).toHaveLength(1);
+    expect(res[0].incidentId.attributes.value).toBe(activeIncident.incidentId.attributes.value);
+    expect(res[0].distanceMeters).toBe(7);
+  });
+
+  it('replaceForLoiUser deletes previous and inserts new entries; supports empty entries', async () => {
+    const loi = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb9');
+    const user = new UUID('11111111-1111-4111-8111-111111111119');
+
+    const inc1 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab1'),
+      name: 'R1',
+      location: 'POINT(12.4924 41.8902)',
+      radiusMeters: 1000,
+      status: 'active',
+    });
+    const inc2 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab2'),
+      name: 'R2',
+      location: 'POINT(103.8198 1.3521)',
+      radiusMeters: 1000,
+      status: 'active',
+    });
+
+    await repo.replaceForLoiUser(loi, user, [
+      { incidentId: inc1.incidentId, distanceMeters: 11, incidentCreationTimestamp: null },
+      { incidentId: inc2.incidentId, distanceMeters: 22, incidentCreationTimestamp: new Date('2024-02-02T00:00:00.000Z') },
+    ]);
+
+    const after = await repo.getByLoiId(loi);
+    expect(after.map(a => a.incidentId.attributes.value).sort()).toEqual(
+      [inc1.incidentId.attributes.value, inc2.incidentId.attributes.value].sort(),
     );
+
+    // Replace with empty set should clear
+    await repo.replaceForLoiUser(loi, user, []);
+    const cleared = await repo.getByLoiId(loi);
+    expect(cleared).toHaveLength(0);
   });
 });

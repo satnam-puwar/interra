@@ -40,11 +40,11 @@ export interface ReverseGeofenceIndex {
 }
 
 export interface IIncidentRepository {
-  create(incident: Omit<Incident, 'incidentId' | 'createdAt' | 'updatedAt'>): Promise<Incident>;
+  create(incident: CreateIncidentPayload): Promise<Incident>;
   getById(incidentId: UUID): Promise<Incident | null>;
   getByTenantId(tenantId: UUID): Promise<Incident[]>;
   getActiveByTenantId(tenantId: UUID): Promise<Incident[]>;
-  update(incidentId: UUID, updates: Partial<Incident>): Promise<Incident | null>;
+  update(incidentId: UUID, updates: UpdateIncidentPayload): Promise<Incident | null>;
   delete(incidentId: UUID): Promise<boolean>;
   // Query helpers
   findActiveWithinPerimeter(
@@ -63,13 +63,11 @@ export interface IIncidentRepository {
 }
 
 export interface ILocationOfInterestRepository {
-  create(
-    loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>,
-  ): Promise<LocationOfInterest>;
+  create(loi: CreateLocationOfInterestPayload): Promise<LocationOfInterest>;
   getById(loiId: UUID): Promise<LocationOfInterest | null>;
   getByUserId(userId: UUID): Promise<LocationOfInterest[]>;
   getEnabledByUserId(userId: UUID): Promise<LocationOfInterest[]>;
-  update(loiId: UUID, updates: Partial<LocationOfInterest>): Promise<LocationOfInterest | null>;
+  update(loiId: UUID, updates: UpdateLocationOfInterestPayload): Promise<LocationOfInterest | null>;
   delete(loiId: UUID): Promise<boolean>;
   // Spatial helper for reindex
   findEnabledWithinDistanceOfPoint(
@@ -79,7 +77,7 @@ export interface ILocationOfInterestRepository {
 }
 
 export interface IReverseGeofenceIndexRepository {
-  create(rgi: Omit<ReverseGeofenceIndex, 'createdAt' | 'updatedAt'>): Promise<ReverseGeofenceIndex>;
+  create(rgi: CreateReverseGeofenceIndexPayload): Promise<ReverseGeofenceIndex>;
   getByUserId(userId: UUID): Promise<ReverseGeofenceIndex[]>;
   getByIncidentId(incidentId: UUID): Promise<ReverseGeofenceIndex[]>;
   getByLoiId(loiId: UUID): Promise<ReverseGeofenceIndex[]>;
@@ -128,3 +126,49 @@ export type * from './notification-queue.interface';
 export type * from './perimeter-state.interface';
 export type * from './loi-update-processor.interface';
 export type * from './location-processing-service.interface';
+// Payload type aliases to avoid inline Omit<> in signatures
+export type CreateIncidentPayload = Omit<
+  Incident,
+  'incidentId' | 'createdAt' | 'updatedAt' | 'incidentCreationTimestamp' | 'location'
+> & {
+  location?: string | null;
+  incidentCreationTimestamp?: Date;
+};
+
+export type CreateLocationOfInterestPayload = Omit<
+  LocationOfInterest,
+  'loiId' | 'createdAt' | 'updatedAt' | 'location'
+> & {
+  location?: string | null;
+};
+
+export type CreateReverseGeofenceIndexPayload = Omit<
+  ReverseGeofenceIndex,
+  'createdAt' | 'updatedAt' | 'incidentCreationTimestamp'
+> & {
+  incidentCreationTimestamp?: Date | null;
+};
+
+// Update payloads allow nullable values for explicit clears
+export type UpdateIncidentPayload = Partial<
+  Omit<
+    Incident,
+    'incidentId' | 'createdAt' | 'updatedAt' | 'location' | 'description' | 'metadata' | 'endedAt'
+  >
+> & {
+  location?: string | null;
+  description?: string | null;
+  metadata?: Record<string, unknown> | null;
+  endedAt?: Date | null;
+};
+
+export type UpdateLocationOfInterestPayload = Partial<
+  Omit<
+    LocationOfInterest,
+    'loiId' | 'createdAt' | 'updatedAt' | 'location' | 'description' | 'incidentCreationTimestamp'
+  >
+> & {
+  location?: string | null;
+  description?: string | null;
+  incidentCreationTimestamp?: Date | null;
+};

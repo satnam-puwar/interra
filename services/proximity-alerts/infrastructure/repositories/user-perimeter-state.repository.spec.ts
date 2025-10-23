@@ -1,137 +1,145 @@
-import { describe, it, expect } from 'vitest';
-import { PgUserPerimeterStateRepository } from './user-perimeter-state.repository';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { ProximityDatabase } from '@infrastructure/database';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { BadValueError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PgUserPerimeterStateRepository } from './user-perimeter-state.repository';
+import { PgIncidentRepository } from './incident.repository';
 
-class QueryStub {
-  constructor(private rowOrRows: any) {}
-  where() {
-    return this;
-  }
-  select() {
-    return this;
-  }
-  selectAll() {
-    return this;
-  }
-  orderBy() {
-    return this;
-  }
-  returningAll() {
-    return this;
-  }
-  columns() {
-    return this;
-  }
-  doUpdateSet() {
-    return this;
-  }
-  onConflict() {
-    return this;
-  }
-  set() {
-    return this;
-  }
-  values() {
-    return this;
-  }
-  execute() {
-    // Return an empty array when there's no data, preserve arrays, wrap single objects
-    if (this.rowOrRows == null) {
-      return Promise.resolve([]);
-    }
-    if (Array.isArray(this.rowOrRows)) {
-      return Promise.resolve(this.rowOrRows);
-    }
-    return Promise.resolve([this.rowOrRows]);
-  }
-  executeTakeFirst() {
-    // Return undefined when no data or empty array; otherwise first element or value
-    if (this.rowOrRows == null) {
-      return Promise.resolve(undefined);
-    }
-    if (Array.isArray(this.rowOrRows)) {
-      return Promise.resolve(this.rowOrRows.length > 0 ? this.rowOrRows[0] : undefined);
-    }
-    return Promise.resolve(this.rowOrRows);
-  }
-}
+let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+let db: Kysely<ProximityDatabase>;
+let repo: PgUserPerimeterStateRepository;
+let incidentRepo: PgIncidentRepository;
 
-class KyselyStub {
-  constructor(private rowOrRows: any) {}
-  selectFrom() {
-    return new QueryStub(this.rowOrRows);
-  }
-  insertInto() {
-    return new QueryStub(this.rowOrRows);
-  }
-  updateTable() {
-    return new QueryStub(this.rowOrRows);
-  }
-  deleteFrom() {
-    return new QueryStub(this.rowOrRows);
-  }
-}
+describe('PgUserPerimeterStateRepository (integration)', () => {
+  const baseUser = new UUID('11111111-1111-4111-8111-111111111111');
 
-describe('PgUserPerimeterStateRepository', () => {
-  const base = {
-    userId: '11111111-1111-4111-8111-111111111111',
-    incidentId: '22222222-2222-4222-8222-222222222222',
-    isInside: true,
-    distanceMeters: 10,
-    enteredAt: new Date('2023-01-01T00:00:00.000Z'),
-    lastNotifiedAt: new Date('2023-01-02T00:00:00.000Z'),
-    notificationCount: 1,
-    createdAt: new Date('2023-01-03T00:00:00.000Z'),
-    updatedAt: new Date('2023-01-04T00:00:00.000Z'),
-  };
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+  }, 120_000);
 
-  it('getState maps row to domain object and returns null when missing', async () => {
-    const repo = new PgUserPerimeterStateRepository(new KyselyStub(base) as any);
-    const res = await repo.getState(new UUID(base.userId), new UUID(base.incidentId));
-    expect(res?.userId.attributes.value).toBe(base.userId);
-    expect(res?.incidentId.attributes.value).toBe(base.incidentId);
+  afterAll(async () => {
+    await db?.destroy?.().catch(() => undefined);
+    await snapshot?.pgContainer?.stop();
+  }, 60_000);
 
-    const noneRepo = new PgUserPerimeterStateRepository(new KyselyStub(undefined) as any);
-    const none = await noneRepo.getState(new UUID(base.userId), new UUID(base.incidentId));
+  beforeEach(async () => {
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<ProximityDatabase>({
+      dialect: new PostgresDialect({
+        pool: new Pool(snapshot.connectionConfig),
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+  repo = new PgUserPerimeterStateRepository(db);
+  incidentRepo = new PgIncidentRepository(db);
+  });
+
+  afterEach(async () => {
+    await db?.destroy?.().catch(() => undefined);
+  });
+
+  it('getState returns row when present and null when missing', async () => {
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001'),
+      name: 'UPS A',
+      location: 'POINT(-122.4194 37.7749)',
+      radiusMeters: 100,
+      status: 'active',
+    });
+
+    await repo.upsertState({ userId: baseUser, incidentId: incident.incidentId, isInside: true });
+
+    const res = await repo.getState(baseUser, incident.incidentId);
+    expect(res?.userId.attributes.value).toBe(baseUser.attributes.value);
+    expect(res?.incidentId.attributes.value).toBe(incident.incidentId.attributes.value);
+
+    const none = await repo.getState(baseUser, new UUID('33333333-3333-4333-8333-333333333333'));
     expect(none).toBeNull();
   });
 
-  it('upsertState inserts or updates and maps to domain', async () => {
-    const repo = new PgUserPerimeterStateRepository(new KyselyStub(base) as any);
-    const res = await repo.upsertState({
-      userId: new UUID(base.userId),
-      incidentId: new UUID(base.incidentId),
-      isInside: true,
+  it('upsertState inserts new then updates existing and maps fields', async () => {
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002'),
+      name: 'UPS B',
+      location: 'POINT(-73.9851 40.7589)',
+      radiusMeters: 200,
+      status: 'active',
     });
-    expect(res.userId.attributes.value).toBe(base.userId);
-    expect(res.isInside).toBe(true);
+
+    const created = await repo.upsertState({
+      userId: baseUser,
+      incidentId: incident.incidentId,
+      isInside: true,
+      distanceMeters: 10,
+      enteredAt: new Date('2023-01-01T00:00:00.000Z'),
+      lastNotifiedAt: new Date('2023-01-02T00:00:00.000Z'),
+      notificationCount: 1,
+    });
+    expect(created.isInside).toBe(true);
+    expect(created.distanceMeters).toBe(10);
+
+    const updated = await repo.upsertState({
+      userId: baseUser,
+      incidentId: incident.incidentId,
+      isInside: false,
+      distanceMeters: 5,
+      notificationCount: 2,
+    });
+
+    expect(updated.isInside).toBe(false);
+    expect(updated.distanceMeters).toBe(5);
+    expect(updated.notificationCount).toBe(2);
+    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(created.updatedAt.getTime());
   });
 
-  it('deleteState returns boolean', async () => {
-    const delRepo = new PgUserPerimeterStateRepository(
-      new KyselyStub([{ numDeletedRows: 1 }]) as any,
-    );
-    const deleted = await delRepo.deleteState(new UUID(base.userId), new UUID(base.incidentId));
+  it('deleteState returns true when a row is deleted', async () => {
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0003'),
+      name: 'UPS C',
+      location: 'POINT(-0.1278 51.5074)',
+      radiusMeters: 300,
+      status: 'active',
+    });
+    await repo.upsertState({ userId: baseUser, incidentId: incident.incidentId, isInside: true });
+    const deleted = await repo.deleteState(baseUser, incident.incidentId);
     expect(deleted).toBe(true);
+    const fetched = await repo.getState(baseUser, incident.incidentId);
+    expect(fetched).toBeNull();
   });
 
-  it('getActiveStatesForUser returns mapped list', async () => {
-    const rows = [base, { ...base, incidentId: '33333333-3333-4333-8333-333333333333' }];
-    const repo = new PgUserPerimeterStateRepository(new KyselyStub(rows) as any);
-    const res = await repo.getActiveStatesForUser(new UUID(base.userId));
-    expect(res).toHaveLength(2);
+  it('getActiveStatesForUser returns only isInside=true states', async () => {
+    const inc1 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0004'),
+      name: 'UPS D1',
+      location: 'POINT(2.3522 48.8566)',
+      radiusMeters: 400,
+      status: 'active',
+    });
+    const inc2 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0005'),
+      name: 'UPS D2',
+      location: 'POINT(151.2093 -33.8688)',
+      radiusMeters: 400,
+      status: 'active',
+    });
+
+    await repo.upsertState({ userId: baseUser, incidentId: inc1.incidentId, isInside: true });
+    await repo.upsertState({ userId: baseUser, incidentId: inc2.incidentId, isInside: false });
+
+    const res = await repo.getActiveStatesForUser(baseUser);
+    expect(res.length).toBe(1);
+    expect(res[0].incidentId.attributes.value).toBe(inc1.incidentId.attributes.value);
     expect(res[0].isInside).toBe(true);
   });
 
   it('upsertState throws when userId or incidentId missing', async () => {
-    const repo = new PgUserPerimeterStateRepository(new KyselyStub(base) as any);
     await expect(repo.upsertState({} as any)).rejects.toThrow(BadValueError);
-    await expect(repo.upsertState({ userId: new UUID(base.userId) } as any)).rejects.toThrow(
+    await expect(repo.upsertState({ userId: baseUser } as any)).rejects.toThrow(BadValueError);
+    await expect(repo.upsertState({ incidentId: new UUID('44444444-4444-4444-8444-444444444444') } as any)).rejects.toThrow(
       BadValueError,
     );
-    await expect(
-      repo.upsertState({ incidentId: new UUID(base.incidentId) } as any),
-    ).rejects.toThrow(BadValueError);
   });
 });

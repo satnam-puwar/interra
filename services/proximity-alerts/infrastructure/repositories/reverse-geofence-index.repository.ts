@@ -1,4 +1,8 @@
-import type { IReverseGeofenceIndexRepository, ReverseGeofenceIndex } from '@domain/interfaces';
+import type {
+  IReverseGeofenceIndexRepository,
+  ReverseGeofenceIndex,
+  CreateReverseGeofenceIndexPayload,
+} from '@domain/interfaces';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
@@ -12,25 +16,31 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async getActiveIncidentsForUser(
     userId: UUID,
   ): Promise<Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>> {
-    type ActiveRow = { incident_id: string; distance_meters: number; loi_id: string };
     const rows = await this._client
       .selectFrom('proximity.reverse_geofence_index as rgi')
-      .innerJoin('proximity.incidents as i', join => join.on(sql`rgi.incident_id = i.incident_id`))
       .select(eb => [
         eb.ref('rgi.incident_id').as('incident_id'),
         eb.ref('rgi.distance_meters').as('distance_meters'),
         eb.ref('rgi.loi_id').as('loi_id'),
       ])
       .where('rgi.user_id', '=', userId.attributes.value as string)
-      .where(sql<boolean>`(i.ended_at IS NULL OR i.ended_at > ${new Date()})`)
+      .where(sql<boolean>`exists (
+        select 1 from proximity.incidents i
+        where i.incident_id = rgi.incident_id
+          and i.status = 'active'
+          and (i.ended_at is null or i.ended_at > ${new Date()})
+      )`)
       .execute();
 
     return rows.map(r => {
-      const rr = r as unknown as ActiveRow;
+      const anyRow = r as unknown as Record<string, unknown>;
+      const incident = (anyRow['incident_id'] as string | undefined) ?? (anyRow['incidentId'] as string | undefined);
+      const distance = (anyRow['distance_meters'] as number | undefined) ?? (anyRow['distanceMeters'] as number | undefined);
+      const loi = (anyRow['loi_id'] as string | undefined) ?? (anyRow['loiId'] as string | undefined);
       return {
-        incidentId: new UUID(rr.incident_id),
-        distanceMeters: rr.distance_meters,
-        loiId: new UUID(rr.loi_id),
+        incidentId: new UUID(incident),
+        distanceMeters: distance as number,
+        loiId: new UUID(loi),
       };
     });
   }
@@ -39,39 +49,41 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     loiId: UUID,
     userId: UUID,
   ): Promise<Array<{ incidentId: UUID; distanceMeters: number }>> {
-    type LoiRow = { incident_id: string; distance_meters: number };
     const rows = await this._client
       .selectFrom('proximity.reverse_geofence_index as rgi')
-      .innerJoin('proximity.incidents as i', join => join.on(sql`rgi.incident_id = i.incident_id`))
       .select(eb => [
         eb.ref('rgi.incident_id').as('incident_id'),
         eb.ref('rgi.distance_meters').as('distance_meters'),
       ])
       .where('rgi.loi_id', '=', loiId.attributes.value as string)
       .where('rgi.user_id', '=', userId.attributes.value as string)
-      .where(sql<boolean>`(i.ended_at IS NULL OR i.ended_at > ${new Date()})`)
+      .where(sql<boolean>`exists (
+        select 1 from proximity.incidents i
+        where i.incident_id = rgi.incident_id
+          and i.status = 'active'
+          and (i.ended_at is null or i.ended_at > ${new Date()})
+      )`)
       .execute();
 
     return rows.map(r => {
-      const rr = r as unknown as LoiRow;
+      const anyRow = r as unknown as Record<string, unknown>;
+      const incident = (anyRow['incident_id'] as string | undefined) ?? (anyRow['incidentId'] as string | undefined);
+      const distance = (anyRow['distance_meters'] as number | undefined) ?? (anyRow['distanceMeters'] as number | undefined);
       return {
-        incidentId: new UUID(rr.incident_id),
-        distanceMeters: rr.distance_meters,
+        incidentId: new UUID(incident),
+        distanceMeters: distance as number,
       };
     });
   }
 
-  async create(
-    rgi: Omit<ReverseGeofenceIndex, 'createdAt' | 'updatedAt'>,
-  ): Promise<ReverseGeofenceIndex> {
+  async create(rgi: CreateReverseGeofenceIndexPayload): Promise<ReverseGeofenceIndex> {
     const insertValuesFull: Insertable<ProximityDatabase['proximity.reverse_geofence_index']> = {
       incident_id: rgi.incidentId.attributes.value as string,
       loi_id: rgi.loiId.attributes.value as string,
       user_id: rgi.userId.attributes.value as string,
       distance_meters: rgi.distanceMeters,
-      ...(rgi.incidentCreationTimestamp != null
-        ? { incident_creation_timestamp: rgi.incidentCreationTimestamp }
-        : {}),
+      // Column is NOT NULL; default to now() when not provided
+      incident_creation_timestamp: rgi.incidentCreationTimestamp ?? new Date(),
     };
 
     const [created] = await this._client
@@ -155,14 +167,25 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   private static mapToReverseGeofenceIndex(
     data: Selectable<ProximityDatabase['proximity.reverse_geofence_index']>,
   ): ReverseGeofenceIndex {
+    // Be tolerant to potential camelCase transforms from plugins
+    const row: any = data as any;
+    const incidentId = row.incident_id ?? row.incidentId;
+    const loiId = row.loi_id ?? row.loiId;
+    const userId = row.user_id ?? row.userId;
+    const distance = row.distance_meters ?? row.distanceMeters;
+    const ict = row.incident_creation_timestamp ?? row.incidentCreationTimestamp ?? null;
+  const createdAt = row.created_at ?? row.createdAt;
+  // Fallback: if the table doesn't have updated_at, use createdAt
+  const updatedAt = (row.updated_at ?? row.updatedAt) ?? createdAt;
+
     return {
-      incidentId: new UUID(data.incident_id),
-      loiId: new UUID(data.loi_id),
-      userId: new UUID(data.user_id),
-      distanceMeters: data.distance_meters,
-      incidentCreationTimestamp: data.incident_creation_timestamp ?? null,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
+      incidentId: new UUID(incidentId),
+      loiId: new UUID(loiId),
+      userId: new UUID(userId),
+      distanceMeters: distance,
+      incidentCreationTimestamp: ict,
+      createdAt,
+      updatedAt,
     };
   }
 
@@ -191,7 +214,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
             user_id: userId.attributes.value as string,
             incident_creation_timestamp: e.incidentCreationTimestamp ?? new Date(),
             distance_meters: e.distanceMeters,
-            created_at: new Date(),
           })
           .execute();
       }
@@ -222,7 +244,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
             user_id: e.userId.attributes.value as string,
             incident_creation_timestamp: e.incidentCreationTimestamp ?? new Date(),
             distance_meters: e.distanceMeters,
-            created_at: new Date(),
           })
           .execute();
       }

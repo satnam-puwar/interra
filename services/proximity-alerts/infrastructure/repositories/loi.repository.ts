@@ -1,4 +1,9 @@
-import type { ILocationOfInterestRepository, LocationOfInterest } from '@domain/interfaces';
+import type {
+  ILocationOfInterestRepository,
+  LocationOfInterest,
+  CreateLocationOfInterestPayload,
+  UpdateLocationOfInterestPayload,
+} from '@domain/interfaces';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
@@ -10,9 +15,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     this._client = client;
   }
 
-  async create(
-    loi: Omit<LocationOfInterest, 'loiId' | 'createdAt' | 'updatedAt'>,
-  ): Promise<LocationOfInterest> {
+  async create(loi: CreateLocationOfInterestPayload): Promise<LocationOfInterest> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const values: any = {
       userId:
@@ -74,7 +77,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
 
   async update(
     loiId: UUID,
-    updates: Partial<LocationOfInterest>,
+    updates: UpdateLocationOfInterestPayload,
   ): Promise<LocationOfInterest | null> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updateData: any = {

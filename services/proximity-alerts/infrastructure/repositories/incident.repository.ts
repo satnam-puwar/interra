@@ -1,4 +1,9 @@
-import type { IIncidentRepository, Incident } from '@domain/interfaces';
+import type {
+  IIncidentRepository,
+  Incident,
+  CreateIncidentPayload,
+  UpdateIncidentPayload,
+} from '@domain/interfaces';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
@@ -58,9 +63,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     }));
   }
 
-  async create(
-    incident: Omit<Incident, 'incidentId' | 'createdAt' | 'updatedAt'>,
-  ): Promise<Incident> {
+  async create(incident: CreateIncidentPayload): Promise<Incident> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const values: any = {
       tenantId:
@@ -124,7 +127,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     return incidents.map(PgIncidentRepository.mapToIncident);
   }
 
-  async update(incidentId: UUID, updates: Partial<Incident>): Promise<Incident | null> {
+  async update(incidentId: UUID, updates: UpdateIncidentPayload): Promise<Incident | null> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updateData: any = {
       updatedAt: new Date(),

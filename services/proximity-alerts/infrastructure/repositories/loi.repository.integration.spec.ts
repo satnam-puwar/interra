@@ -5,6 +5,7 @@ import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PgLocationOfInterestRepository } from './loi.repository';
+import type { CreateLocationOfInterestPayload } from '@domain/interfaces';
 
 let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let db: Kysely<ProximityDatabase>;
@@ -39,14 +40,16 @@ describe('PgLocationOfInterestRepository (integration)', () => {
     const userId = new UUID('00000000-0000-4000-8000-0000000000aa');
     const wkt = 'POINT(-122.4194 37.7749)';
 
-    const created = await repo.create({
+    const createPayload: CreateLocationOfInterestPayload = {
       userId,
       name: 'Home',
       description: undefined,
       location: wkt,
       radiusMeters: 1000,
       enabled: true,
-    } as any);
+    };
+
+    const created = await repo.create(createPayload);
 
     expect(created.loiId).toBeInstanceOf(UUID);
     expect(created.userId.attributes.value).toBe(userId.attributes.value);
@@ -68,13 +71,15 @@ describe('PgLocationOfInterestRepository (integration)', () => {
 
   it('update() sets new location via ST_GeogFromText and returns updated row (returningAll)', async () => {
     const userId = new UUID('00000000-0000-4000-8000-0000000000ab');
-    const created = await repo.create({
+    const createPayload2: CreateLocationOfInterestPayload = {
       userId,
       name: 'Office',
       location: 'POINT(-73.9851 40.7589)',
       radiusMeters: 500,
       enabled: true,
-    } as any);
+    };
+
+    const created = await repo.create(createPayload2);
 
     const prevUpdatedAt = created.updatedAt;
 
@@ -82,7 +87,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       name: 'HQ',
       location: 'POINT(-73.9855 40.7592)',
       radiusMeters: 750,
-    } as any);
+    });
 
     expect(updated?.name).toBe('HQ');
     expect(updated?.radiusMeters).toBe(750);
@@ -104,14 +109,14 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(-122.4194 37.7749)',
       radiusMeters: 1000,
       enabled: true,
-    } as any);
+    });
     await repo.create({
       userId,
       name: 'DisabledOne',
       location: 'POINT(-122.4194 37.7749)',
       radiusMeters: 1000,
       enabled: false,
-    } as any);
+    });
 
     const enabled = await repo.getEnabledByUserId(userId);
     expect(enabled.length).toBe(1);
@@ -126,14 +131,14 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(-73.9851 40.7589)', // Times Square
       radiusMeters: 500,
       enabled: true,
-    } as any);
+    });
     await repo.create({
       userId,
       name: 'Far',
       location: 'POINT(-0.1278 51.5074)', // London
       radiusMeters: 500,
       enabled: true,
-    } as any);
+    });
 
     const point = 'POINT(-73.9852 40.7590)';
     const results = await repo.findEnabledWithinDistanceOfPoint(point, 2000);
@@ -154,15 +159,15 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(-122.4194 37.7749)',
       radiusMeters: 250,
       enabled: true,
-    } as any);
+    });
 
     const ts = new Date('2024-04-01T00:00:00.000Z');
-    const withTs = await repo.update(created.loiId, { incidentCreationTimestamp: ts } as any);
+  const withTs = await repo.update(created.loiId, { incidentCreationTimestamp: ts });
     expect(withTs?.incidentCreationTimestamp?.toISOString()).toBe('2024-04-01T00:00:00.000Z');
 
     const cleared = await repo.update(created.loiId, {
-      incidentCreationTimestamp: undefined as unknown as Date,
-    } as any);
+      incidentCreationTimestamp: null,
+    });
     expect(cleared?.incidentCreationTimestamp).toBeUndefined();
   });
 
@@ -174,7 +179,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(-122.4194 37.7749)',
       radiusMeters: 100,
       enabled: true,
-    } as any);
+    });
 
     const ok = await repo.delete(created.loiId);
     expect(ok).toBe(true);
