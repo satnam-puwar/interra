@@ -8,6 +8,16 @@ export class CosmosService implements ICosmosService {
   private readonly _historyContainer: ReturnType<ReturnType<CosmosClient['database']>['container']>;
   private readonly _ready: Promise<void>;
 
+  // Deterministic 32-bit hash for sharding keys
+  private static hashToInt32(input: string): number {
+    let hash = 0;
+    for (let i = 0; i < input.length; i++) {
+      hash = (hash << 5) - hash + input.charCodeAt(i);
+      hash |= 0; // Convert to 32-bit integer
+    }
+    return hash;
+  }
+
   constructor(
     endpoint: string,
     key: string,
@@ -195,12 +205,19 @@ export class CosmosService implements ICosmosService {
     notificationType: string,
   ): Promise<void> {
     await this._ready;
+    // Determine shard count safely with a sane fallback
+    const rawShardEnv = Number(process.env.COSMOS_JOB_SHARDS);
+    const shards = Number.isFinite(rawShardEnv) && rawShardEnv > 0 ? Math.floor(rawShardEnv) : 10;
+    // Derive a deterministic shardId from a stable key
+    const shardKey = `${userId}:${incidentId}`;
+    const hash = CosmosService.hashToInt32(shardKey);
+    const shardId = ((hash % shards) + shards) % shards; // ensure [0, shards-1]
     const job: NotificationJob = {
       id: `${userId}-${incidentId}-${Date.now()}`,
       userId,
       incidentId,
       status: 'PENDING',
-      shardId: Math.floor(Math.random() * Number(process.env.COSMOS_JOB_SHARDS ?? '10')), // Simple sharding
+      shardId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       metadata: {

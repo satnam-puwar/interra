@@ -3,7 +3,7 @@ import type {
   IIncidentRepository,
   IncidentWithinPerimeter,
 } from '@domain/interfaces';
-import { UUID } from '@intterra/shared-domain/value-objects';
+// UUID no longer needed; repository now returns UUID in results
 
 export class IncidentPerimeterService implements IIncidentPerimeterService {
   constructor(private readonly incidentRepository: IIncidentRepository) {}
@@ -20,8 +20,8 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
     return incidents.map(
       incident =>
         ({
-          incidentId: new UUID(incident.incidentId),
-          distanceMeters: Math.round(incident.distance),
+          incidentId: incident.incidentId,
+          distanceMeters: Math.round(incident.distanceMeters),
         }) satisfies IncidentWithinPerimeter,
     );
   }
@@ -43,8 +43,8 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
     return incidents.map(
       incident =>
         ({
-          incidentId: new UUID(incident.incidentId),
-          distanceMeters: Math.round(incident.distance),
+          incidentId: incident.incidentId,
+          distanceMeters: Math.round(incident.distanceMeters),
         }) satisfies IncidentWithinPerimeter,
     );
   }

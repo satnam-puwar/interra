@@ -50,16 +50,12 @@ export interface IIncidentRepository {
   findActiveWithinPerimeter(
     pointWkt: string,
     radiusMeters: number,
-  ): Promise<
-    Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>
-  >;
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; incidentCreationTimestamp: Date }>>;
   findRecentActiveWithinPerimeter(
     pointWkt: string,
     radiusMeters: number,
     since: Date,
-  ): Promise<
-    Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date | null }>
-  >;
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; incidentCreationTimestamp: Date }>>;
 }
 
 export interface ILocationOfInterestRepository {

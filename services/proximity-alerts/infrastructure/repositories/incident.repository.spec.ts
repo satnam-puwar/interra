@@ -178,10 +178,12 @@ describe('PgIncidentRepository (integration)', () => {
 
     const point = 'POINT(-73.9852 40.7590)';
     const results = await repo.findActiveWithinPerimeter(point, 2000);
-    const ids = results.map(r => r.incidentId);
+    const ids = results.map(r => r.incidentId.attributes.value);
     expect(ids).toContain(i1.incidentId.attributes.value);
-    const first = results.find(r => r.incidentId === i1.incidentId.attributes.value);
-    expect(typeof first?.distance).toBe('number');
+    const first = results.find(
+      r => r.incidentId.attributes.value === i1.incidentId.attributes.value,
+    );
+    expect(typeof first?.distanceMeters).toBe('number');
     expect(first?.incidentCreationTimestamp instanceof Date).toBe(true);
   });
 
@@ -196,7 +198,9 @@ describe('PgIncidentRepository (integration)', () => {
     });
     const since = new Date(Date.now() - 60_000); // 1 min ago
     const results = await repo.findRecentActiveWithinPerimeter('POINT(0 0)', 10_000, since);
-    expect(results.find(r => r.incidentId === created.incidentId.attributes.value)).toBeTruthy();
+    expect(
+      results.find(r => r.incidentId.attributes.value === created.incidentId.attributes.value),
+    ).toBeTruthy();
   });
 
   it('delete() removes a row and returns true, and false when no row', async () => {

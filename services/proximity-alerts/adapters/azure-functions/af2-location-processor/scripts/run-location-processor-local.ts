@@ -14,10 +14,29 @@ async function loadLocalSettings(): Promise<void> {
   const p = path.resolve(
     'services/proximity-alerts/adapters/azure-functions/af2-location-processor/local.settings.json',
   );
-  const raw = fs.readFileSync(p, 'utf8');
-  const json = JSON.parse(raw) as { Values?: Values };
-  for (const [k, v] of Object.entries(json.Values ?? {})) {
-    process.env[k] = v;
+  try {
+    const raw = fs.readFileSync(p, 'utf8');
+    const json = JSON.parse(raw) as { Values?: Values };
+    for (const [k, v] of Object.entries(json.Values ?? {})) {
+      process.env[k] = v;
+    }
+  } catch (e) {
+    const err = e as NodeJS.ErrnoException | SyntaxError | unknown;
+    const reason =
+      typeof err === 'object' && err !== null && 'message' in err
+        ? String((err as { message?: unknown }).message ?? 'unknown error')
+        : String(err);
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : undefined;
+    const msg =
+      code === 'ENOENT'
+        ? `Failed to load local.settings.json: file not found at ${p}`
+        : `Failed to parse local.settings.json at ${p}: ${reason}`;
+    // Log and rethrow so callers fail predictably
+    console.error(msg);
+    throw new Error(msg);
   }
 }
 

@@ -1,8 +1,12 @@
-import type { IUserPerimeterStateRepository, UserPerimeterState } from '@domain/interfaces';
+import type {
+  IUserPerimeterStateRepository,
+  UpsertUserPerimeterStatePayload,
+  UserPerimeterState,
+} from '@domain/interfaces';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { type Kysely, type Selectable } from 'kysely';
+import { sql, type Kysely, type Selectable } from 'kysely';
 
 export class PgUserPerimeterStateRepository implements IUserPerimeterStateRepository {
   private readonly _client: Kysely<ProximityDatabase>;
@@ -22,20 +26,26 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     return state != null ? PgUserPerimeterStateRepository.mapToUserPerimeterState(state) : null;
   }
 
-  async upsertState(state: Partial<UserPerimeterState>): Promise<UserPerimeterState> {
+  async upsertState(state: UpsertUserPerimeterStatePayload): Promise<UserPerimeterState> {
     if (state.userId == null || state.incidentId == null) {
       throw new BadValueError('userId and incidentId are required for upsertState');
     }
 
+    const bump = !!state.bumpNotification;
+    const now = state.now ?? new Date();
+    const explicitCount = (state.notificationCount ?? null) as number | null;
+    const explicitLast = (state.lastNotifiedAt ?? null) as Date | null;
     const upsertData = {
       userId: (state.userId as UUID).attributes.value as string,
       incidentId: (state.incidentId as UUID).attributes.value as string,
-      isInside: state.isInside ?? false,
-      distanceMeters: state.distanceMeters ?? null,
+      isInside: state.isInside,
+      distanceMeters: state.distanceMeters,
+      // When null, preserve existing enteredAt on update via COALESCE
       enteredAt: state.enteredAt ?? null,
-      lastNotifiedAt: state.lastNotifiedAt ?? null,
-      notificationCount: state.notificationCount ?? 0,
-      updatedAt: new Date(),
+      // For insert path: explicit overrides take precedence; otherwise derive from bump
+      lastNotifiedAt: explicitLast ?? (bump ? now : null),
+      notificationCount: explicitCount ?? (bump ? 1 : 0),
+      updatedAt: now,
     };
 
     const [upserted] = await this._client
@@ -45,10 +55,14 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
         oc.columns(['userId', 'incidentId']).doUpdateSet({
           isInside: upsertData.isInside,
           distanceMeters: upsertData.distanceMeters,
-          enteredAt: upsertData.enteredAt,
-          lastNotifiedAt: upsertData.lastNotifiedAt,
-          notificationCount: upsertData.notificationCount,
-          updatedAt: upsertData.updatedAt,
+          enteredAt: sql`COALESCE(EXCLUDED.entered_at, "proximity"."user_perimeter_state".entered_at)`,
+          lastNotifiedAt:
+            explicitLast ??
+            sql`CASE WHEN ${bump} THEN ${now} ELSE "proximity"."user_perimeter_state".last_notified_at END`,
+          notificationCount:
+            explicitCount ??
+            sql`CASE WHEN ${bump} THEN COALESCE("proximity"."user_perimeter_state".notification_count, 0) + 1 ELSE "proximity"."user_perimeter_state".notification_count END`,
+          updatedAt: now,
         }),
       )
       .returningAll()

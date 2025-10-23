@@ -115,27 +115,25 @@ export class PerimeterStateService implements IPerimeterStateService {
   ): Promise<void> {
     const now = new Date();
 
-    // Get current state to determine what to update
-    const currentState = await this.userPerimeterStateRepository.getState(userId, incidentId);
-
-    const updateData: Partial<UserPerimeterState> = {
+    // Atomically update PostgreSQL (source of truth)
+    const upserted = await this.userPerimeterStateRepository.upsertState({
       userId,
       incidentId,
       isInside,
       distanceMeters,
-      enteredAt: isEntry ? now : (currentState?.enteredAt ?? null),
-      lastNotifiedAt: isEntry || didNotify ? now : (currentState?.lastNotifiedAt ?? null),
-      notificationCount:
-        isEntry || didNotify
-          ? (currentState?.notificationCount ?? 0) + 1
-          : (currentState?.notificationCount ?? 0),
-    };
+      enteredAt: isEntry ? now : null, // preserve existing when null
+      bumpNotification: isEntry || didNotify,
+      now,
+    });
 
-    // Update PostgreSQL (source of truth)
-    await this.userPerimeterStateRepository.upsertState(updateData);
-
-    // Update Redis cache
-    await this.updateRedisCache(userId, incidentId, updateData);
+    // Update Redis cache from authoritative DB state
+    await this.updateRedisCache(userId, incidentId, {
+      isInside: upserted.isInside,
+      distanceMeters: upserted.distanceMeters,
+      enteredAt: upserted.enteredAt,
+      lastNotifiedAt: upserted.lastNotifiedAt,
+      notificationCount: upserted.notificationCount,
+    });
   }
 
   async shouldSendReminder(userId: UUID, incidentId: UUID): Promise<boolean> {

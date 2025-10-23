@@ -3,7 +3,7 @@ import type {
   IReverseGeofenceIndexRepository,
   IRGIIndexService,
 } from '@domain/interfaces';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class RGIIndexService implements IRGIIndexService {
   constructor(
@@ -27,14 +27,14 @@ export class RGIIndexService implements IRGIIndexService {
     );
 
     // Wrap the rebuild in a transaction to ensure atomicity
-    const filtered = incidents.filter(i => i.distance <= radiusMeters);
+    const filtered = incidents.filter(i => i.distanceMeters <= radiusMeters);
     await this.rgiRepository.replaceForLoiUser(
       loiId,
       userId,
       filtered.map(i => ({
-        incidentId: new UUID(i.incidentId),
-        distanceMeters: Math.round(i.distance),
-        incidentCreationTimestamp: i.incidentCreationTimestamp ?? null,
+        incidentId: i.incidentId,
+        distanceMeters: Math.round(i.distanceMeters),
+        incidentCreationTimestamp: i.incidentCreationTimestamp,
       })),
     );
   }

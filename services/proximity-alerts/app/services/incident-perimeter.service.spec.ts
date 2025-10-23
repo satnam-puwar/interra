@@ -12,8 +12,8 @@ describe('IncidentPerimeterService', () => {
       findActiveWithinPerimeter: vi.fn(async () =>
         Promise.resolve([
           {
-            incidentId: '11111111-1111-4111-8111-111111111111',
-            distance: 123.6,
+            incidentId: new UUID('11111111-1111-4111-8111-111111111111'),
+            distanceMeters: 123.6,
             incidentCreationTimestamp: new Date(),
           },
         ]),

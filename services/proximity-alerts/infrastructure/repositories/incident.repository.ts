@@ -18,21 +18,23 @@ export class PgIncidentRepository implements IIncidentRepository {
   async findActiveWithinPerimeter(
     pointWkt: string,
     radiusMeters: number,
-  ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date }>> {
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; incidentCreationTimestamp: Date }>> {
     const rows = await this._client
       .selectFrom('proximity.incidents as i')
       .select(eb => [
         eb.ref('i.incidentId').as('incidentId'),
-        eb.ref('i.incidentCreationTimestamp').as('incidentCreationTimestamp'),
-        sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distance'),
+        sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as(
+          'incidentCreationTimestamp',
+        ),
+        sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
       .where(sql<boolean>`ST_DWithin(i.location, ST_GeogFromText(${pointWkt}), ${radiusMeters})`)
       .execute();
 
     return rows.map(r => ({
-      incidentId: r.incidentId as unknown as string,
-      distance: (r as unknown as { distance: number }).distance,
+      incidentId: new UUID(r.incidentId as unknown as string),
+      distanceMeters: (r as unknown as { distanceMeters: number }).distanceMeters,
       incidentCreationTimestamp: (r as unknown as { incidentCreationTimestamp: Date })
         .incidentCreationTimestamp,
     }));
@@ -42,13 +44,15 @@ export class PgIncidentRepository implements IIncidentRepository {
     pointWkt: string,
     radiusMeters: number,
     since: Date,
-  ): Promise<Array<{ incidentId: string; distance: number; incidentCreationTimestamp: Date }>> {
+  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; incidentCreationTimestamp: Date }>> {
     const rows = await this._client
       .selectFrom('proximity.incidents as i')
       .select(eb => [
         eb.ref('i.incidentId').as('incidentId'),
-        eb.ref('i.incidentCreationTimestamp').as('incidentCreationTimestamp'),
-        sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distance'),
+        sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as(
+          'incidentCreationTimestamp',
+        ),
+        sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
       .where(sql<boolean>`ST_DWithin(i.location, ST_GeogFromText(${pointWkt}), ${radiusMeters})`)
@@ -56,8 +60,8 @@ export class PgIncidentRepository implements IIncidentRepository {
       .execute();
 
     return rows.map(r => ({
-      incidentId: r.incidentId as unknown as string,
-      distance: (r as unknown as { distance: number }).distance,
+      incidentId: new UUID(r.incidentId as unknown as string),
+      distanceMeters: (r as unknown as { distanceMeters: number }).distanceMeters,
       incidentCreationTimestamp: (r as unknown as { incidentCreationTimestamp: Date })
         .incidentCreationTimestamp,
     }));
@@ -187,7 +191,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       location: data.location,
       radiusMeters: data.radiusMeters,
       status: data.status as 'active' | 'inactive' | 'resolved',
-      incidentCreationTimestamp: data.incidentCreationTimestamp ?? undefined,
+      incidentCreationTimestamp: data.incidentCreationTimestamp ?? data.createdAt,
       endedAt: data.endedAt ?? undefined,
       metadata: data.metadata ?? undefined,
       createdAt: data.createdAt,
