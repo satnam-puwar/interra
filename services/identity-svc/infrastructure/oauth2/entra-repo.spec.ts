@@ -75,6 +75,7 @@ describe('EntraRepository (Success Cases Only)', () => {
       firstname: undefined,
       lastname: undefined,
       middlename: '',
+      username: 'found',
     });
   });
 });
