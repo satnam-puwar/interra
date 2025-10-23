@@ -62,8 +62,8 @@ describe('role routes', () => {
 
   beforeEach(async () => {
     mockRoleService = {
-      getRolesByTenantId: vi.fn(),
       getRoleById: vi.fn(),
+      getRolesPaginated: vi.fn(),
     };
 
     tenantPayload = {
@@ -98,6 +98,7 @@ describe('role routes', () => {
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any,
+      staffTenantRepo: {} as any,
     };
 
     fastify = buildFastifyTestServer();
@@ -111,70 +112,6 @@ describe('role routes', () => {
 
     fastify.register(roleRoutes, { prefix: '/roles' }); // ensure route prefix for clarity
     await fastify.ready();
-  });
-
-  describe('GET /roles', () => {
-    it('returns roles for tenant', async () => {
-      const role1 = buildMockRole();
-      const role2 = buildMockRole({
-        name: 'Viewer',
-        description: null,
-        isActive: false,
-      });
-      mockRoleService.getRolesByTenantId.mockResolvedValue([role1, role2]);
-
-      const res = await fastify.inject({ method: 'GET', url: '/roles' });
-      expect(res.statusCode).toBe(200);
-      const body = JSON.parse(res.body);
-      expect(Array.isArray(body)).toBe(true);
-      expect(body).toHaveLength(2);
-      expect(body[0]).toMatchObject({
-        attributes: { name: 'Admin', description: 'Administrator role', isActive: true },
-      });
-      expect(body[1]).toMatchObject({
-        attributes: { name: 'Viewer', description: null, isActive: false },
-      });
-      expect(mockRoleService.getRolesByTenantId).toHaveBeenCalledWith(
-        fixedTenantId.attributes.value,
-      );
-    });
-
-    it('returns empty array when no roles exist', async () => {
-      mockRoleService.getRolesByTenantId.mockResolvedValue([]);
-      const res = await fastify.inject({ method: 'GET', url: '/roles' });
-      expect(res.statusCode).toBe(200);
-      expect(JSON.parse(res.body)).toEqual([]);
-    });
-
-    it('structure of role DTO matches contract', async () => {
-      const role = buildMockRole();
-      mockRoleService.getRolesByTenantId.mockResolvedValue([role]);
-      const res = await fastify.inject({ method: 'GET', url: '/roles' });
-      const [dto] = JSON.parse(res.body);
-      expect(dto).toHaveProperty('id');
-      expect(dto).toHaveProperty('createdAt');
-      expect(dto).toHaveProperty('updatedAt');
-      expect(dto).toHaveProperty('createdBy');
-      expect(dto).toHaveProperty('updatedBy');
-      expect(dto).toHaveProperty('attributes');
-      expect(dto.attributes).toEqual(
-        expect.objectContaining({
-          name: expect.any(String),
-          description: expect.anything(),
-          moduleId: expect.any(String),
-          isActive: expect.any(Boolean),
-        }),
-      );
-      // Data type assertions
-      expect(typeof dto.id).toBe('string');
-      expect(typeof dto.createdAt).toBe('string');
-      expect(typeof dto.updatedAt).toBe('string');
-      expect(typeof dto.createdBy).toBe('string');
-      expect(typeof dto.updatedBy).toBe('string');
-      expect(typeof dto.attributes.name).toBe('string');
-      expect(typeof dto.attributes.moduleId).toBe('string');
-      expect(typeof dto.attributes.isActive).toBe('boolean');
-    });
   });
 
   describe('GET /roles/:id', () => {
@@ -239,6 +176,42 @@ describe('role routes', () => {
           description: expect.anything(),
           moduleId: expect.any(String),
           isActive: expect.any(Boolean),
+        }),
+      );
+    });
+  });
+
+  describe('GET /roles', () => {
+    it('returns paginated, sorted, and filtered roles', async () => {
+      const role1 = buildMockRole({ name: 'Alpha', isActive: true });
+      const role3 = buildMockRole({ name: 'Gamma', isActive: true });
+      mockRoleService.getRolesPaginated = vi.fn().mockResolvedValue({
+        roles: [role1, role3],
+        pagination: { total: 2, page: 1, limit: 2 },
+      });
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/roles?page=1&limit=2&sortBy=name&sortDir=asc&isActive=true&search=ma',
+      });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(Array.isArray(body.roles)).toBe(true);
+      expect(body.roles).toHaveLength(2);
+      expect(body.pagination).toEqual({ total: 2, page: 1, limit: 2 });
+      expect(mockRoleService.getRolesPaginated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 1,
+          limit: 2,
+          sortBy: 'name',
+          sortDir: 'asc',
+          isActive: true,
+          search: 'ma',
+          tenantId: expect.any(UUID),
+        }),
+        expect.objectContaining({
+          authenticated: true,
+          userId: expect.any(UUID),
+          tenantId: expect.any(UUID),
         }),
       );
     });

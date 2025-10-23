@@ -16,7 +16,7 @@ export class IncidentTypeService implements IIncidentTypeService {
   async getIncidentTypes(tenantId: UUID, principal: Principal): Promise<IncidentTypeListResponse> {
     await this.authz.enforceOrThrow(principal, 'incident-type:read', {
       kind: 'incident-type',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/incident-type`,
     });

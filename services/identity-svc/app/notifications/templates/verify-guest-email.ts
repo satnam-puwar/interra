@@ -22,7 +22,7 @@ export class VerifyGuestEmailTemplate {
         <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
         <p style="color: #007bff; word-break: break-all;">${data.link}</p>
         <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-        <p style="color: #999; font-size: 12px;">If you didn\'t request this, you can safely ignore this email.</p>
+        <p style="color: #999; font-size: 12px;">If you didn't request this, you can safely ignore this email.</p>
       </div>
     `;
 

@@ -1,3 +1,5 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
 export interface CodePayload {
   code: string;
   state: string;
@@ -32,10 +34,11 @@ export interface Oauth2CreatePayload {
   password: string;
   firstName: string;
   lastName: string;
+  tenantId: UUID;
 }
 
 export interface Oauth2CreateResponse {
-  authId: string;
+  authId: UUID;
   email: string;
 }
 
@@ -45,6 +48,7 @@ export interface ForgetPasswordPayload {
 
 export interface IOauth2Service {
   externalAuthUrl(sate: string): Promise<AuthUrlResponseData>;
+  getLogoutUrl(): string;
   handleCallback(payload: CodePayload): Promise<ExchangeCodeResponseData>;
   externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse>;
   sendForgotPasswordLink(payload: ForgetPasswordPayload): Promise<void>;

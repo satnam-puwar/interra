@@ -33,6 +33,7 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
       address: '123 Test Street',
       isActive: true,
       isPublic: false,
+      externalAuthId: null,
       ...overrides,
     },
     {
@@ -87,6 +88,7 @@ function buildFastifyWithTenantService(
     externalAuthUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
+    getLogoutUrl: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
   };
   const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
@@ -96,11 +98,14 @@ function buildFastifyWithTenantService(
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
+    getLogoutUrl: vi.fn(),
     createAuthExternalStaff: vi.fn(),
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    createExternalTenant: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -119,7 +124,7 @@ function buildFastifyWithTenantService(
     checkUserByEmail: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
+    getRolesPaginated: vi.fn(),
     getRoleById: vi.fn(),
   };
 
@@ -138,6 +143,7 @@ function buildFastifyWithTenantService(
   };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
   fastify.decorate('diContainer', {
     tenantService,
@@ -158,6 +164,7 @@ function buildFastifyWithTenantService(
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any, // <-- Add this line to satisfy the DI contract
+    staffTenantRepo: {} as any,
   });
 
   fastify.decorateRequest('diContainer', {
@@ -180,10 +187,19 @@ function buildFastifyWithTenantService(
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any, // <-- Add this line to satisfy the DI contract
+      staffTenantRepo: {} as any,
     }),
   });
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
+  });
+  // Provide a principal for routes using tenantResolutionMiddleware
+  fastify.decorateRequest('principal', {
+    getter: () => ({
+      authenticated: true,
+      userId: userPayload.userId,
+      tenantId: userPayload.tenantId,
+    }),
   });
   fastify.register(tenantRoutes);
 
@@ -278,11 +294,11 @@ describe('tenant routes', () => {
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
-
+      const moduleId = new UUID().attributes.value;
       const payload = {
         name: 'Minimal Tenant',
         contactEmail: 'contact@minimal.com',
-        modules: [],
+        modules: [moduleId],
         initialAdmin: {
           email: 'admin@minimal.com',
           temporaryPassword: 'tempPass123',
@@ -307,7 +323,7 @@ describe('tenant routes', () => {
         expect.objectContaining({
           name: 'Minimal Tenant',
           contactEmail: 'contact@minimal.com',
-          modules: [],
+          modules: [moduleId],
           createdBy: userId.attributes.value,
           initialAdmin: expect.objectContaining({
             email: 'admin@minimal.com',
@@ -405,6 +421,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/${tenant.id.attributes.value}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);
@@ -419,6 +436,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/${tenantId}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(404);
@@ -449,6 +467,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/${tenantId}/modules`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);
@@ -487,6 +506,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenant.id.attributes.value}/activate`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -508,6 +528,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenant.id.attributes.value}/deactivate`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -528,6 +549,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: { isPublic: true },
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -546,6 +568,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: { isPublic: false },
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(204);
@@ -561,6 +584,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: {}, // Missing isPublic field
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(400);
@@ -573,6 +597,7 @@ describe('tenant routes', () => {
         method: 'PUT',
         url: '/public',
         payload: { isPublic: 'invalid' }, // Invalid type
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(400);
@@ -592,10 +617,26 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenantId}/activate/${moduleId}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(userPayload.userId)}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, true);
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(
+        {
+          tenant_id: new UUID(tenantId),
+          module_id: new UUID(moduleId),
+          status: true,
+          actorId: expect.any(UUID),
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
     });
   });
 
@@ -610,10 +651,26 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'PUT',
         url: `/${tenantId}/deactivate/${moduleId}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(userPayload.userId)}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(tenantId, moduleId, false);
+      expect(tenantService.setTenantModuleStatus).toHaveBeenCalledWith(
+        {
+          tenant_id: new UUID(tenantId),
+          module_id: new UUID(moduleId),
+          status: false,
+          actorId: expect.any(UUID),
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
     });
   });
 
@@ -629,7 +686,6 @@ describe('tenant routes', () => {
             name: tenant1.attributes.name,
             description: null,
             contactEmail: 'test1@example.com',
-            status: 'active' as const,
             isActive: true,
             isPublic: false,
             createdAt: new Date(),
@@ -648,7 +704,6 @@ describe('tenant routes', () => {
             name: tenant2.attributes.name,
             description: null,
             contactEmail: 'test2@example.com',
-            status: 'active' as const,
             isActive: true,
             isPublic: false,
             createdAt: new Date(),
@@ -675,6 +730,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: '/',
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);
@@ -697,7 +753,6 @@ describe('tenant routes', () => {
               address: null,
               isActive: true,
               isPublic: false,
-              status: 'active',
               modules: [
                 {
                   id: mockResponse.tenants[0].modules[0].id,
@@ -719,7 +774,6 @@ describe('tenant routes', () => {
               address: null,
               isActive: true,
               isPublic: false,
-              status: 'active',
               modules: [
                 {
                   id: mockResponse.tenants[1].modules[0].id,
@@ -749,7 +803,6 @@ describe('tenant routes', () => {
             name: 'Test Tenant',
             description: null,
             contactEmail: 'test@example.com',
-            status: 'active' as const,
             isActive: true,
             isPublic: false,
             createdAt: new Date(),
@@ -769,6 +822,7 @@ describe('tenant routes', () => {
       const res = await fastify.inject({
         method: 'GET',
         url: `/?search=${searchQuery}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
       });
 
       expect(res.statusCode).toBe(200);
@@ -791,7 +845,6 @@ describe('tenant routes', () => {
               address: null,
               isActive: true,
               isPublic: false,
-              status: 'active',
               modules: [],
             },
           },
