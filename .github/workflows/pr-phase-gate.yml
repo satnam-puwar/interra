@@ -58,17 +58,7 @@ jobs:
               pending: "gate: pending",
             };
 
-            const sleep = (ms) => new Promise(r => setTimeout(r, ms));
             const normalize = (v) => (v || "").trim().toLowerCase();
-            const uniq = (arr) => Array.from(new Set(arr));
-
-            function csvToArray(csv) {
-              return uniq((csv || "")
-                .split(",")
-                .map(s => normalize(s))
-                .filter(Boolean)
-              );
-            }
 
             async function listAllReviews() {
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
