@@ -168,7 +168,6 @@ describe('StaffService', () => {
   describe('createStaff', () => {
     const basePayload: CreateStaffPayload = {
       email: 'john@example.com',
-      tenantId: new UUID(),
       createdBy: new UUID(),
       updatedBy: new UUID(),
       roleIds: [],

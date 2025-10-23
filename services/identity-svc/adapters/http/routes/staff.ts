@@ -6,7 +6,6 @@ import {
   errorResponseSchemas,
   createEntitySchema,
   tenantResolutionMiddleware,
-  tenantHeaderSchema,
   describeResource,
 } from '@intterra/http';
 import { transformStaffToDTO, transformTenantStaffToDTO } from '@app/dtos';
@@ -44,7 +43,6 @@ const userAttributes = Type.Object({
   username: Type.String(),
   phoneNumber: Type.Optional(Type.String()),
   isActive: Type.Boolean(),
-  tenantId: Type.String({ format: 'uuid' }),
 });
 
 const baseUserSchema = createEntitySchema(userAttributes);
@@ -91,7 +89,6 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       schema: {
         description: 'Add a new staff user',
         tags: ['Staff'],
-        headers: tenantHeaderSchema,
         body: createStaffSchema,
         response: {
           201: userSchema,
@@ -116,17 +113,16 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const payload = req.body;
 
       const userPayload = getAuthenticatedUser(req);
-      const { principal, resolvedTenantId } = req;
+      const { principal } = req;
       const user = await staffService.createStaff(
         {
-          tenantId: resolvedTenantId,
           email: payload.email,
+          selectAll: payload.selectAll,
           createdBy: new UUID(userPayload.userId.attributes.value),
           updatedBy: new UUID(userPayload.userId.attributes.value),
           ...(payload.roleIds !== undefined
             ? { roleIds: payload.roleIds.map(id => new UUID(id)) }
             : {}),
-          selectAll: payload.selectAll,
           ...(payload.tenantIds !== undefined && payload.tenantIds.length > 0
             ? { tenantIds: payload.tenantIds.map(id => new UUID(id)) }
             : {}),
