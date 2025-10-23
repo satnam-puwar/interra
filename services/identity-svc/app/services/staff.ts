@@ -5,7 +5,7 @@ import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type {
-  CreateStaffPayload,
+  CreateStaffRequest,
   CreateTenantStaffPayload,
   IStaffService,
 } from '@domain/interfaces/staff-service';
@@ -23,11 +23,11 @@ export class StaffService implements IStaffService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
-    private readonly staffTenantRepo: IStaffTenantRepository,
     private readonly tenantRepo: ITenantRepository,
+    private readonly staffTenantRepo: IStaffTenantRepository,
   ) {}
 
-  async createStaff(payload: CreateStaffPayload): Promise<User> {
+  async createStaff(payload: CreateStaffRequest): Promise<User> {
     // Check if user already exists by email
     const existingUser = await this.userRepo.getByEmail(payload.email);
     if (existingUser) {
@@ -37,16 +37,15 @@ export class StaffService implements IStaffService {
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
+      const roleResults = await Promise.all(
+        payload.roleIds.map(async roleId => this.roleRepo.getById(roleId)),
       );
-      const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
       const missingRoleIds: string[] = [];
       roleResults.forEach((role, index) => {
         if (!role) {
-          missingRoleIds.push(payload.roleIds![index]);
+          missingRoleIds.push(payload.roleIds![index].attributes.value);
         } else {
           roles.push(role);
         }
@@ -60,16 +59,14 @@ export class StaffService implements IStaffService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(groupId));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
       const missingGroupIds: string[] = [];
       groupResults.forEach((group, index) => {
         if (!group) {
-          missingGroupIds.push(payload.groupIds![index]);
+          missingGroupIds.push(payload.groupIds![index].attributes.value);
         } else {
           groups.push(group);
         }
@@ -80,38 +77,64 @@ export class StaffService implements IStaffService {
       }
     }
 
-    const externalAuthUser = await this.externalAuthRepository.createAuthExternalStaff({
-      email: payload.email,
-      password: payload.password,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-    });
+    const fusionAuthTenantId = await this.tenantRepo.getById(payload.tenantId);
 
-    // CREATE entity in domain layer using the authId from external auth
-    const user = User.create(
-      {
-        authId: new UUID(externalAuthUser.authId),
-        tenantId: new UUID(payload.tenantId),
-        firstName: payload.firstName,
-        middleName: payload.middleName ?? null,
-        lastName: payload.lastName,
-        email: payload.email,
-        username: payload.username,
-        ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
-        isActive: payload.isActive,
-      },
-      roles,
-      new UUID(payload.createdBy),
-      new UUID(payload.updatedBy),
-    );
-
-    // Assign groups if any
-    if (groups.length > 0) {
-      user.setGroups(groups);
+    if (fusionAuthTenantId === null) {
+      throw new NotFoundError(`Tenant not found in the system`);
     }
-    const savedUser = await this.userRepo.save(user);
 
-    return savedUser;
+    if (fusionAuthTenantId.attributes.externalAuthId === null) {
+      throw new NotFoundError(`External Auth Tenant ID not found`);
+    }
+
+    let externalAuthUserId = null;
+    let internalUserId = null;
+    try {
+      const externalAuthUser = await this.externalAuthRepository.createAuthExternalStaff({
+        email: payload.email,
+        password: payload.password,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        tenantId: fusionAuthTenantId.attributes.externalAuthId,
+      });
+      externalAuthUserId = externalAuthUser.authId;
+
+      // CREATE entity in domain layer using the authId from external auth
+      const user = User.create(
+        {
+          authId: externalAuthUser.authId,
+          tenantId: payload.tenantId,
+          firstName: payload.firstName,
+          middleName: payload.middleName ?? null,
+          lastName: payload.lastName,
+          email: payload.email,
+          username: payload.username,
+          ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
+          isActive: payload.isActive,
+        },
+        roles,
+        payload.createdBy,
+        payload.updatedBy,
+      );
+
+      // Assign groups if any
+      if (groups.length > 0) {
+        user.setGroups(groups);
+      }
+      const savedUser = await this.userRepo.save(user);
+      internalUserId = savedUser.id;
+
+      return savedUser;
+    } catch (error) {
+      if (internalUserId === null && externalAuthUserId !== null) {
+        try {
+          await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
+        } catch (rollbackError) {
+          throw rollbackError;
+        }
+      }
+      throw error;
+    }
   }
 
   async assignTenantsToStaff(
@@ -130,7 +153,7 @@ export class StaffService implements IStaffService {
       throw new BadValueError('Tenant not selected');
     }
     // Ensure user exists
-    const user = await this.userRepo.getById(new UUID(userId));
+    const user = await this.userRepo.getById(userId);
     if (!user) throw new NotFoundError('User not found');
 
     const defaultTenantId = user.attributes.tenantId.attributes.value;
@@ -138,7 +161,10 @@ export class StaffService implements IStaffService {
     if (Boolean(assignAll)) {
       desiredTenantIds = [];
     } else {
-      desiredTenantIds = [...new Set(tenantIds)].filter(id => id !== defaultTenantId);
+      // Normalize UUID value objects to string ids
+      desiredTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(
+        id => id !== defaultTenantId,
+      );
       const tenants = await Promise.all(
         desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
       );
@@ -149,7 +175,7 @@ export class StaffService implements IStaffService {
     }
 
     const tenantsDetails = await this.staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable(
-      new UUID(userId),
+      userId,
       desiredTenantIds.map(id => new UUID(id)),
       defaultTenantId,
       Boolean(assignAll),
@@ -159,7 +185,7 @@ export class StaffService implements IStaffService {
       tenantsDetails.map(async tenantId =>
         this.staffTenantRepo.save(
           {
-            userId: new UUID(userId),
+            userId: userId,
             tenantId: new UUID(tenantId),
             isActive: true,
           },

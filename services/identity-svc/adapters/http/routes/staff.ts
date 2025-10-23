@@ -11,7 +11,11 @@ import { transformUserToDTO, transformTenantStaffToDTO } from '@app/dtos';
 import { NotFoundError } from '@intterra/errors';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
-import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
+import type {
+  CreateStaffRequest,
+  CreateTenantStaffPayload,
+} from '@domain/interfaces/staff-service';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 //=== SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -129,13 +133,31 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         );
       }
       const authId = entraLookup.id;
-      const user = await staffService.createStaff({
-        ...payload,
+
+      const createStaffRequest: CreateStaffRequest = {
         authId,
-        createdBy: userPayload.userId.attributes.value,
-        updatedBy: userPayload.userId.attributes.value,
+        tenantId: new UUID(payload.tenantId),
+        firstName: payload.firstName,
+        password: payload.password,
+        lastName: payload.lastName,
+        email: payload.email,
+        username: payload.username,
         isActive: true,
-      });
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
+      };
+
+      if (Array.isArray(payload.roleIds)) {
+        createStaffRequest.roleIds = payload.roleIds.map(id => new UUID(id));
+      }
+      if (Array.isArray(payload.groupIds)) {
+        createStaffRequest.groupIds = payload.groupIds.map(id => new UUID(id));
+      }
+
+      if (payload.middleName !== undefined) createStaffRequest.middleName = payload.middleName;
+      if (payload.phoneNumber !== undefined) createStaffRequest.phoneNumber = payload.phoneNumber;
+
+      const user = await staffService.createStaff(createStaffRequest);
       return reply.status(201).send(transformUserToDTO(user));
     },
   );
@@ -184,8 +206,8 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       } = req;
 
       const payload = {
-        userId,
-        tenantIds: body.tenantIds,
+        userId: new UUID(userId),
+        tenantIds: body.tenantIds.map(id => new UUID(id)),
         selectAll: body.selectAll,
       };
       const result = await staffService.assignTenantsToStaff(

@@ -1,5 +1,2 @@
-# Everything defaults to partner-techleads
-*                                   @intterra-io/capital-numbers-tl-backend
-
-# Granular ownership:
-services/commercial/press-releases  @intterra-io/intterra-tech-leads
+# CODEOWNERS
+*  @intterra-io/capital-numbers-tl-backend  @intterra-io/intterra-tech-leads

@@ -184,6 +184,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const user = await userService.createUser({
         ...payload,
+        tenantId: new UUID(payload.tenantId),
         createdBy: userPayload.userId.attributes.value,
         updatedBy: userPayload.userId.attributes.value,
         isActive: true,
