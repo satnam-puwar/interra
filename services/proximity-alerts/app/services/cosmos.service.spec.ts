@@ -126,7 +126,7 @@ describe('CosmosService', () => {
     process.env = OLD_ENV;
   });
 
-  it('creates and finds jobs idempotently; shouldEnqueue respects history and pending jobs', async () => {
+  it('enqueue + shouldEnqueue gating (history and pending jobs)', async () => {
     const svc = new CosmosService('http://localhost', 'key', 'cosnosdb-pub');
 
     // enqueue first job

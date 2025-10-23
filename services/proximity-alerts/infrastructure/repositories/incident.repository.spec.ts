@@ -81,8 +81,6 @@ describe('PgIncidentRepository (integration)', () => {
       radiusMeters: 100,
       status: 'active',
     });
-    // small delay to ensure createdAt ordering
-    await new Promise(r => setTimeout(r, 10));
     const second = await repo.create({
       tenantId,
       name: 'Newer',
@@ -90,6 +88,19 @@ describe('PgIncidentRepository (integration)', () => {
       radiusMeters: 200,
       status: 'active',
     });
+
+    // Set explicit createdAt timestamps to guarantee deterministic ordering without time-based delays
+    const baseTime = new Date('2025-01-01T00:00:00.000Z');
+    await db
+      .updateTable('proximity.incidents')
+      .set({ createdAt: baseTime })
+      .where('incidentId', '=', first.incidentId.attributes.value as string)
+      .execute();
+    await db
+      .updateTable('proximity.incidents')
+      .set({ createdAt: new Date(baseTime.getTime() + 1) })
+      .where('incidentId', '=', second.incidentId.attributes.value as string)
+      .execute();
 
     const res = await repo.getByTenantId(tenantId);
     expect(res).toHaveLength(2);

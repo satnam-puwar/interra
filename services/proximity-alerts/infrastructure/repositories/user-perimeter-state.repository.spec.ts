@@ -50,7 +50,15 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
       status: 'active',
     });
 
-    await repo.upsertState({ userId: baseUser, incidentId: incident.incidentId, isInside: true });
+    await repo.upsertState({
+      userId: baseUser,
+      incidentId: incident.incidentId,
+      isInside: true,
+      distanceMeters: 10,
+      enteredAt: new Date('2023-01-01T00:00:00.000Z'),
+      bumpNotification: false,
+      now: new Date(),
+    });
 
     const res = await repo.getState(baseUser, incident.incidentId);
     expect(res?.userId.attributes.value).toBe(baseUser.attributes.value);
@@ -77,6 +85,8 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
       enteredAt: new Date('2023-01-01T00:00:00.000Z'),
       lastNotifiedAt: new Date('2023-01-02T00:00:00.000Z'),
       notificationCount: 1,
+      bumpNotification: false,
+      now: new Date(),
     });
     expect(created.isInside).toBe(true);
     expect(created.distanceMeters).toBe(10);
@@ -87,6 +97,9 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
       isInside: false,
       distanceMeters: 5,
       notificationCount: 2,
+      enteredAt: created.enteredAt,
+      bumpNotification: false,
+      now: new Date(),
     });
 
     expect(updated.isInside).toBe(false);
@@ -103,7 +116,15 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
       radiusMeters: 300,
       status: 'active',
     });
-    await repo.upsertState({ userId: baseUser, incidentId: incident.incidentId, isInside: true });
+    await repo.upsertState({
+      userId: baseUser,
+      incidentId: incident.incidentId,
+      isInside: true,
+      distanceMeters: 0,
+      enteredAt: new Date('2023-01-01T00:00:00.000Z'),
+      bumpNotification: false,
+      now: new Date(),
+    });
     const deleted = await repo.deleteState(baseUser, incident.incidentId);
     expect(deleted).toBe(true);
     const fetched = await repo.getState(baseUser, incident.incidentId);
@@ -126,8 +147,24 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
       status: 'active',
     });
 
-    await repo.upsertState({ userId: baseUser, incidentId: inc1.incidentId, isInside: true });
-    await repo.upsertState({ userId: baseUser, incidentId: inc2.incidentId, isInside: false });
+    await repo.upsertState({
+      userId: baseUser,
+      incidentId: inc1.incidentId,
+      isInside: true,
+      distanceMeters: 0,
+      enteredAt: new Date('2023-01-01T00:00:00.000Z'),
+      bumpNotification: false,
+      now: new Date(),
+    });
+    await repo.upsertState({
+      userId: baseUser,
+      incidentId: inc2.incidentId,
+      isInside: false,
+      distanceMeters: 150,
+      enteredAt: new Date('2023-01-03T00:00:00.000Z'),
+      bumpNotification: false,
+      now: new Date(),
+    });
 
     const res = await repo.getActiveStatesForUser(baseUser);
     expect(res.length).toBe(1);
