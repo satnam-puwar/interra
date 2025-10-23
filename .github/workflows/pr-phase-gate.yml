@@ -19,11 +19,6 @@ env:
   PARTNER_TEAM: capital-numbers-tl-backend
   INTERNAL_TEAM: intterra-tech-leads
 
-  # Optional: CSV fallbacks for assignees (recommended unless you add an org-read token).
-  # Provide plain GitHub usernames (no @), comma-separated, lowercase recommended.
-  PARTNER_ASSIGNEES_CSV: ${{ vars.PARTNER_ASSIGNEES_CSV }}
-  INTERNAL_ASSIGNEES_CSV: ${{ vars.INTERNAL_ASSIGNEES_CSV }}
-
 jobs:
   gate:
     name: Phase gate & assignments
@@ -31,11 +26,9 @@ jobs:
     steps:
       - name: Partner↔Internal phase manager, reviewer requests, assignees, and gate
         uses: actions/github-script@v7
-        # If you later add a fine-grained token with "Read organization members",
-        # uncomment the next line and add a repo secret ORG_READ_TOKEN.
-        # with:
-        #   github-token: ${{ secrets.ORG_READ_TOKEN }}
+          
         with:
+          github-token: ${{ secrets.ORG_READ_TOKEN }}
           script: |
             const { owner, repo } = context.repo;
 
@@ -170,27 +163,13 @@ jobs:
             async function getTeamMembers(teamSlug) {
               // 1) Try organization Teams API (needs org read access; may fail with GITHUB_TOKEN)
               let members = [];
-              try {
-                const pages = await github.paginate(github.rest.teams.listMembersInOrg, {
-                  org, team_slug: teamSlug, per_page: 100
-                });
-                members = (pages || []).map(u => normalize(u.login));
-                if (members.length) {
-                  core.info(`Fetched ${members.length} members from team ${org}/${teamSlug}`);
-                }
-              } catch (e) {
-                core.info(`Team member fetch for ${org}/${teamSlug} failed: ${e.message} (will try CSV fallback).`);
+              const pages = await github.paginate(github.rest.teams.listMembersInOrg, {
+                org, team_slug: teamSlug, per_page: 100
+              });
+              members = (pages || []).map(u => normalize(u.login));
+              if (members.length) {
+                core.info(`Fetched ${members.length} members from team ${org}/${teamSlug}`);
               }
-
-              // 2) CSV fallback (repo variable)
-              const csvEnv = (teamSlug === PTL_SLUG) ? process.env.PARTNER_ASSIGNEES_CSV : process.env.INTERNAL_ASSIGNEES_CSV;
-              const csvMembers = csvToArray(csvEnv);
-              if (csvMembers.length) {
-                // Merge (CSV first for stable, then API)
-                const merged = uniq([...csvMembers, ...members]);
-                return merged;
-              }
-              return members;
             }
 
             function selectAssignees(candidates, avoidList) {
