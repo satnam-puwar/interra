@@ -5,6 +5,7 @@ import type {
   UserListData,
   UserListQueryData,
   UserListItems,
+  RepoTransaction,
 } from '@domain/interfaces/user-repo';
 import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
@@ -52,7 +53,10 @@ export class PgUserRepo implements IUserRepository {
   }
 
   // Unified save method (handles both insert and update)
-  async save(user: User, trx?: Transaction<IdentityDatabase>): Promise<User> {
+  async save(user: User, tx?: RepoTransaction): Promise<User> {
+    // Cast opaque domain type to concrete infrastructure type
+    const trx = tx as Transaction<IdentityDatabase> | undefined;
+
     // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
     try {
       // Use provided transaction or fallback to client
