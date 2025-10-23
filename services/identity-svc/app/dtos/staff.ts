@@ -1,4 +1,5 @@
 import type { User } from '@domain/entities';
+import type { Tenant } from '@domain/entities';
 
 export interface StaffDTO {
   id: string;
@@ -37,6 +38,10 @@ export function transformStaffToDTO(user: User): StaffDTO {
     attributes.phoneNumber = user.attributes.phoneNumber;
   }
 
+  // Extract tenants if they exist on the user object (dynamically added)
+  const userWithTenants = user as User & { tenants?: Tenant[] };
+  const tenants = userWithTenants.tenants ?? [];
+
   return {
     id: user.id.attributes.value,
     createdAt: user.createdAt.toISOString(),
@@ -49,7 +54,10 @@ export function transformStaffToDTO(user: User): StaffDTO {
       name: role.attributes.name,
       description: role.attributes.description ?? null,
     })),
-    // Tenants are not loaded here; return empty list for now.
-    tenants: [],
+    tenants: tenants.map(tenant => ({
+      id: tenant.id.attributes.value,
+      name: tenant.attributes.name,
+      email: tenant.attributes.contactEmail ?? null,
+    })),
   };
 }

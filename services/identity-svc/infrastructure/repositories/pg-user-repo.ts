@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from 'kysely';
+import type { Kysely, Selectable, Transaction } from 'kysely';
 import { sql } from 'kysely';
 import type {
   IUserRepository,
@@ -52,10 +52,13 @@ export class PgUserRepo implements IUserRepository {
   }
 
   // Unified save method (handles both insert and update)
-  async save(user: User): Promise<User> {
+  async save(user: User, trx?: Transaction<IdentityDatabase>): Promise<User> {
     // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
     try {
-      const upserted = await this._client
+      // Use provided transaction or fallback to client
+      const executor = trx ?? this._client;
+
+      const upserted = await executor
         .insertInto('identity.users')
         .values({
           id: user.id.attributes.value,
@@ -93,9 +96,9 @@ export class PgUserRepo implements IUserRepository {
 
       // Persist related many-to-many relations
       if (Object.keys(user).length > 0) {
-        await this.saveUserRoles(user);
-        await this.saveUserGroups(user);
-        await this.defaultNotificationPreferences(user);
+        await PgUserRepo.saveUserRoles(user, executor);
+        await PgUserRepo.saveUserGroups(user, executor);
+        await PgUserRepo.defaultNotificationPreferences(user, executor);
       }
 
       return this.reconstructUserData(upserted);
@@ -104,11 +107,14 @@ export class PgUserRepo implements IUserRepository {
     }
   }
 
-  private async saveUserRoles(user: User): Promise<void> {
+  private static async saveUserRoles(
+    user: User,
+    executor: Kysely<IdentityDatabase> | Transaction<IdentityDatabase>,
+  ): Promise<void> {
     const userId = user.id.attributes.value;
 
     // Get current roles from database
-    const existingRoles = await this._client
+    const existingRoles = await executor
       .selectFrom('identity.user_roles')
       .select(['roleId'])
       .where('userId', '=', userId)
@@ -121,7 +127,7 @@ export class PgUserRepo implements IUserRepository {
     // Remove roles that are no longer assigned
     const rolesToRemove = existingRoleIds.filter(roleId => !newRoleIds.includes(roleId));
     if (rolesToRemove.length > 0) {
-      await this._client
+      await executor
         .updateTable('identity.user_roles')
         .set({ isActive: false, updatedAt: new Date() })
         .where('userId', '=', userId)
@@ -140,7 +146,7 @@ export class PgUserRepo implements IUserRepository {
         updatedBy: user.updatedBy.attributes.value,
       }));
 
-      await this._client
+      await executor
         .insertInto('identity.user_roles')
         .values(userRoleValues)
         .onConflict(oc =>
@@ -153,11 +159,14 @@ export class PgUserRepo implements IUserRepository {
     }
   }
 
-  private async saveUserGroups(user: User): Promise<void> {
+  private static async saveUserGroups(
+    user: User,
+    executor: Kysely<IdentityDatabase> | Transaction<IdentityDatabase>,
+  ): Promise<void> {
     const userId = user.id.attributes.value;
 
     // Get current groups from database
-    const existingGroups = await this._client
+    const existingGroups = await executor
       .selectFrom('identity.users_groups')
       .select(['groupId'])
       .where('userId', '=', userId)
@@ -170,7 +179,7 @@ export class PgUserRepo implements IUserRepository {
     // Remove groups that are no longer assigned
     const groupsToRemove = existingGroupIds.filter(groupId => !newGroupIds.includes(groupId));
     if (groupsToRemove.length > 0) {
-      await this._client
+      await executor
         .updateTable('identity.users_groups')
         .set({ isActive: false, updatedAt: new Date() })
         .where('userId', '=', userId)
@@ -189,7 +198,7 @@ export class PgUserRepo implements IUserRepository {
         updatedBy: user.updatedBy.attributes.value,
       }));
 
-      await this._client
+      await executor
         .insertInto('identity.users_groups')
         .values(userGroupValues)
         .onConflict(oc =>
@@ -575,10 +584,13 @@ export class PgUserRepo implements IUserRepository {
       .execute();
   }
 
-  private async defaultNotificationPreferences(user: User): Promise<void> {
+  private static async defaultNotificationPreferences(
+    user: User,
+    executor: Kysely<IdentityDatabase> | Transaction<IdentityDatabase>,
+  ): Promise<void> {
     const userId = user.id.attributes.value;
     // Insert global prefs with defaults if missing
-    await this._client
+    await executor
       .insertInto('identity.user_notification_global_prefs')
       .values({
         userId,
@@ -593,7 +605,7 @@ export class PgUserRepo implements IUserRepository {
 
     // Insert per-category prefs for all active categories user lacks
     const now = new Date();
-    await this._client
+    await executor
       .insertInto('identity.user_notification_category_prefs')
       .columns([
         'userId',

@@ -2,6 +2,8 @@
 
 import type { User } from '@domain/entities/user';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Transaction } from 'kysely';
+import type { IdentityDatabase } from '@infrastructure/database/database';
 // import type { UserListQueryData, UserListData } from './user-service';
 
 export type Status = 'active' | 'suspended' | 'disabled';
@@ -76,7 +78,7 @@ export interface UserListData {
 }
 
 export interface IUserRepository {
-  save(user: User): Promise<User>;
+  save(user: User, trx?: Transaction<IdentityDatabase>): Promise<User>;
   getById(id: UUID): Promise<User | null>;
   getByAuthId(id: UUID): Promise<User | null>;
   getByEmail(email: string): Promise<User | null>;
