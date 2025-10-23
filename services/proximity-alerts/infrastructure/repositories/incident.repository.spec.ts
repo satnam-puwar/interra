@@ -53,8 +53,8 @@ describe('PgIncidentRepository (integration)', () => {
     expect(created.incidentId).toBeInstanceOf(UUID);
     expect(created.tenantId.attributes.value).toBe(tenantId.attributes.value);
     expect(created.name).toBe('Incident Alpha');
-  expect(created.status).toBe('active');
-  // Note: PostgreSQL driver returns GEOGRAPHY as WKB hex; verify with ST_AsText below
+    expect(created.status).toBe('active');
+    // Note: PostgreSQL driver returns GEOGRAPHY as WKB hex; verify with ST_AsText below
     expect(created.createdAt).toBeInstanceOf(Date);
     expect(created.updatedAt).toBeInstanceOf(Date);
 
@@ -99,8 +99,20 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('getActiveByTenantId returns only active incidents', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a3');
-    await repo.create({ tenantId, name: 'Active', location: 'POINT(2 2)', radiusMeters: 50, status: 'active' });
-    await repo.create({ tenantId, name: 'Inactive', location: 'POINT(3 3)', radiusMeters: 50, status: 'inactive' });
+    await repo.create({
+      tenantId,
+      name: 'Active',
+      location: 'POINT(2 2)',
+      radiusMeters: 50,
+      status: 'active',
+    });
+    await repo.create({
+      tenantId,
+      name: 'Inactive',
+      location: 'POINT(3 3)',
+      radiusMeters: 50,
+      status: 'inactive',
+    });
 
     const res = await repo.getActiveByTenantId(tenantId);
     expect(res).toHaveLength(1);
@@ -201,4 +213,3 @@ describe('PgIncidentRepository (integration)', () => {
     await expect(repo.delete(created.incidentId)).resolves.toBe(false);
   });
 });
-

@@ -33,8 +33,8 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
       }),
       plugins: [new CamelCasePlugin()],
     });
-  repo = new PgUserPerimeterStateRepository(db);
-  incidentRepo = new PgIncidentRepository(db);
+    repo = new PgUserPerimeterStateRepository(db);
+    incidentRepo = new PgIncidentRepository(db);
   });
 
   afterEach(async () => {
@@ -138,8 +138,8 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
   it('upsertState throws when userId or incidentId missing', async () => {
     await expect(repo.upsertState({} as any)).rejects.toThrow(BadValueError);
     await expect(repo.upsertState({ userId: baseUser } as any)).rejects.toThrow(BadValueError);
-    await expect(repo.upsertState({ incidentId: new UUID('44444444-4444-4444-8444-444444444444') } as any)).rejects.toThrow(
-      BadValueError,
-    );
+    await expect(
+      repo.upsertState({ incidentId: new UUID('44444444-4444-4444-8444-444444444444') } as any),
+    ).rejects.toThrow(BadValueError);
   });
 });

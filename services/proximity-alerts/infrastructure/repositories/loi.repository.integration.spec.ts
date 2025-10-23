@@ -162,7 +162,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
     });
 
     const ts = new Date('2024-04-01T00:00:00.000Z');
-  const withTs = await repo.update(created.loiId, { incidentCreationTimestamp: ts });
+    const withTs = await repo.update(created.loiId, { incidentCreationTimestamp: ts });
     expect(withTs?.incidentCreationTimestamp?.toISOString()).toBe('2024-04-01T00:00:00.000Z');
 
     const cleared = await repo.update(created.loiId, {

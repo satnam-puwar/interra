@@ -24,19 +24,24 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
         eb.ref('rgi.loi_id').as('loi_id'),
       ])
       .where('rgi.user_id', '=', userId.attributes.value as string)
-      .where(sql<boolean>`exists (
+      .where(
+        sql<boolean>`exists (
         select 1 from proximity.incidents i
         where i.incident_id = rgi.incident_id
           and i.status = 'active'
           and (i.ended_at is null or i.ended_at > ${new Date()})
-      )`)
+      )`,
+      )
       .execute();
 
     return rows.map(r => {
       const anyRow = r as unknown as Record<string, unknown>;
-      const incident = (anyRow['incident_id'] as string | undefined) ?? (anyRow['incidentId'] as string | undefined);
-      const distance = (anyRow['distance_meters'] as number | undefined) ?? (anyRow['distanceMeters'] as number | undefined);
-      const loi = (anyRow['loi_id'] as string | undefined) ?? (anyRow['loiId'] as string | undefined);
+      const incident =
+        (anyRow.incident_id as string | undefined) ?? (anyRow.incidentId as string | undefined);
+      const distance =
+        (anyRow.distance_meters as number | undefined) ??
+        (anyRow.distanceMeters as number | undefined);
+      const loi = (anyRow.loi_id as string | undefined) ?? (anyRow.loiId as string | undefined);
       return {
         incidentId: new UUID(incident),
         distanceMeters: distance as number,
@@ -57,18 +62,23 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       ])
       .where('rgi.loi_id', '=', loiId.attributes.value as string)
       .where('rgi.user_id', '=', userId.attributes.value as string)
-      .where(sql<boolean>`exists (
+      .where(
+        sql<boolean>`exists (
         select 1 from proximity.incidents i
         where i.incident_id = rgi.incident_id
           and i.status = 'active'
           and (i.ended_at is null or i.ended_at > ${new Date()})
-      )`)
+      )`,
+      )
       .execute();
 
     return rows.map(r => {
       const anyRow = r as unknown as Record<string, unknown>;
-      const incident = (anyRow['incident_id'] as string | undefined) ?? (anyRow['incidentId'] as string | undefined);
-      const distance = (anyRow['distance_meters'] as number | undefined) ?? (anyRow['distanceMeters'] as number | undefined);
+      const incident =
+        (anyRow.incident_id as string | undefined) ?? (anyRow.incidentId as string | undefined);
+      const distance =
+        (anyRow.distance_meters as number | undefined) ??
+        (anyRow.distanceMeters as number | undefined);
       return {
         incidentId: new UUID(incident),
         distanceMeters: distance as number,
@@ -167,16 +177,28 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   private static mapToReverseGeofenceIndex(
     data: Selectable<ProximityDatabase['proximity.reverse_geofence_index']>,
   ): ReverseGeofenceIndex {
-    // Be tolerant to potential camelCase transforms from plugins
-    const row: any = data as any;
+    // Be tolerant to potential camelCase transforms from plugins without using `any`
+    type RgiRowCamelCase = {
+      incidentId?: string;
+      loiId?: string;
+      userId?: string;
+      distanceMeters?: number;
+      incidentCreationTimestamp?: Date | null;
+      createdAt?: Date;
+      updatedAt?: Date | null;
+    };
+
+    const row = data as Selectable<ProximityDatabase['proximity.reverse_geofence_index']> &
+      RgiRowCamelCase;
+
     const incidentId = row.incident_id ?? row.incidentId;
     const loiId = row.loi_id ?? row.loiId;
     const userId = row.user_id ?? row.userId;
     const distance = row.distance_meters ?? row.distanceMeters;
     const ict = row.incident_creation_timestamp ?? row.incidentCreationTimestamp ?? null;
-  const createdAt = row.created_at ?? row.createdAt;
-  // Fallback: if the table doesn't have updated_at, use createdAt
-  const updatedAt = (row.updated_at ?? row.updatedAt) ?? createdAt;
+    const createdAt = row.created_at ?? row.createdAt;
+    // Fallback: if the table doesn't have updated_at, use createdAt
+    const updatedAt = row.updated_at ?? row.updatedAt ?? createdAt;
 
     return {
       incidentId: new UUID(incidentId),
