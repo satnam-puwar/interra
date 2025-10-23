@@ -182,17 +182,8 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new NotFoundError(`Role with id ${id} not found`);
       }
 
-      if (result.permissions.length > 0) {
-        const response = transformRoleWithPermissionsToDTO(result);
-        return reply.code(200).send(response);
-      }
-
-      // Return role without permissions (empty array)
-      const responseWithoutPermissions = {
-        ...transformRoleToDTO(result.role),
-        permissions: [],
-      };
-      return reply.code(200).send(responseWithoutPermissions);
+      const response = transformRoleWithPermissionsToDTO(result);
+      return reply.code(200).send(response);
     },
   );
 };
