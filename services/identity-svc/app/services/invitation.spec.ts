@@ -846,6 +846,11 @@ describe('InvitationService', () => {
       (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: 'r' } });
       (groupRepo.getById as any).mockResolvedValue({ id: 'g' });
 
+      const faTenantUUID = new UUID();
+      (tenantRepo.getById as any).mockResolvedValue({
+        attributes: { externalAuthId: faTenantUUID.attributes.value },
+      } as any);
+
       (externalAuth.createAuthExternalUser as any).mockResolvedValue({
         authId: new UUID().attributes.value,
       });
