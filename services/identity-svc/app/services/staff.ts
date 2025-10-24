@@ -149,7 +149,7 @@ export class StaffService implements IStaffService {
 
     // Check if data was saved successfully
     if (savedUser.id == null || !Array.isArray(assignedTenants) || assignedTenants.length === 0) {
-      throw new Error('Failed to save user or assign tenants');
+      throw new ConfigurationError('Failed to save user or assign tenants');
     }
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const { apiKey } = this.config;
