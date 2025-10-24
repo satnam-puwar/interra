@@ -394,28 +394,6 @@ The workflow uses labels to track PR state:
 
 ### ✅ Summary
 
-#### Branch Protection
-
-- Require status check: `approval-gate`
-- Optional: reduce “required reviewers” to 0 in GitHub’s native rule (since approvals are enforced by the workflow).
-
-#### CODEOWNERS
-
-Use CODEOWNERS to auto-request Partner Tech Leads on all PRs:
-
-```txt
-# .github/CODEOWNERS
-# Everything defaults to partner-techleads
-*                                   @intterra-io/capital-numbers-tl-backend
-
-# Granular ownership:
-services/commercial/press-releases  @intterra-io/intterra-tech-leads
-```
-
----
-
-### ✅ Summary
-
 This workflow guarantees:
 
 - Every PR is reviewed by **Partner Tech Leads** first (unless short-circuited by Internal approval).
