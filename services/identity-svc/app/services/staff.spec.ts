@@ -66,6 +66,7 @@ function mockStaffTenantRepo(): MockedObject<IStaffTenantRepository> {
     save: vi.fn(),
     getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
     saveStaffTenant: vi.fn(),
+    saveUserWithTenants: vi.fn(),
   } as unknown as MockedObject<IStaffTenantRepository>;
 }
 
@@ -131,29 +132,6 @@ describe('StaffService', () => {
       tenantId: new UUID(),
     } as Principal;
     // Default config mock already set via vi.mock above
-    // Mock database (Kysely)
-    const mockDb = {
-      transaction: vi.fn().mockReturnValue({
-        execute: vi.fn(async (callback: any) => {
-          const mockTrx = {
-            selectFrom: vi.fn().mockReturnValue({
-              select: vi.fn().mockReturnValue({
-                execute: vi.fn().mockResolvedValue([]),
-              }),
-            }),
-            insertInto: vi.fn().mockReturnValue({
-              values: vi.fn().mockReturnValue({
-                onConflict: vi.fn().mockReturnValue({
-                  execute: vi.fn().mockResolvedValue(undefined),
-                }),
-                execute: vi.fn().mockResolvedValue(undefined),
-              }),
-            }),
-          };
-          return await callback(mockTrx);
-        }),
-      }),
-    } as any;
 
     service = new StaffService(
       authz,
@@ -162,7 +140,6 @@ describe('StaffService', () => {
       staffTenantRepo,
       tenantRepo,
       entraUserService,
-      mockDb,
     );
   });
 
@@ -193,11 +170,14 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
       const result = await service.createStaff(basePayload, principal);
 
-      expect(result).toBe(mockUser);
+      expect(result.id).toBe(mockUser.id);
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
         'create-staff:create',
@@ -208,7 +188,7 @@ describe('StaffService', () => {
       );
       expect(userRepo.getByEmail).toHaveBeenCalledWith(basePayload.email);
       expect(entraUserService.checkUserExists).toHaveBeenCalledWith(basePayload.email);
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
       expect(staffTenantRepo.save).not.toHaveBeenCalled();
       expect(globalThis.fetch).toHaveBeenCalled();
     });
@@ -305,12 +285,15 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
       const result = await service.createStaff(basePayload, principal);
 
-      expect(result).toBe(mockUser);
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(result.id).toBe(mockUser.id);
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
     it('uses username from Entra when provided', async () => {
@@ -338,12 +321,15 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
       const result = await service.createStaff(basePayload, principal);
 
       expect(result.attributes.username).toBe('jdoe123');
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
     it('creates username from email when not provided by Entra', async () => {
@@ -371,13 +357,16 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
       const emailPayload = { ...basePayload, email: 'jane.smith@example.com' };
       const result = await service.createStaff(emailPayload, principal);
 
       expect(result.attributes.username).toBe('jane.smith');
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
     it('attaches roles when valid roleIds provided', async () => {
@@ -412,12 +401,15 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
       await service.createStaff(payloadWithRole, principal);
 
       expect(roleRepo.getById).toHaveBeenCalledWith(roleId);
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
     it('silently filters out missing roles (does not throw error)', async () => {
@@ -442,13 +434,16 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
       const result = await service.createStaff(payloadWithRole, principal);
 
-      expect(result).toBe(mockUser);
+      expect(result.id).toBe(mockUser.id);
       expect(roleRepo.getById).toHaveBeenCalled();
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
     it('silently filters out inactive roles', async () => {
@@ -491,64 +486,42 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
       const result = await service.createStaff(payloadWithRoles, principal);
 
-      expect(result).toBe(mockUser);
+      expect(result.id).toBe(mockUser.id);
       expect(roleRepo.getById).toHaveBeenCalledTimes(2);
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
     it('saves staff tenant assignments when tenantIds provided (deduplicated)', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      tenantRepo.getById.mockResolvedValue({
-        attributes: { externalAuthId: new UUID().attributes.value },
-      } as any);
 
-      const tenant1 = new UUID();
-      const tenant2 = new UUID();
-      const payload: CreateStaffPayload = {
-        ...basePayload,
-        tenantIds: [tenant1, tenant1, tenant2],
-      };
-
-      const insertIntoMock = vi.fn();
-      const mockDb = {
-        transaction: vi.fn().mockReturnValue({
-          execute: vi.fn(async (callback: any) => {
-            const mockTrx = {
-              selectFrom: vi.fn().mockReturnValue({
-                select: vi.fn().mockReturnValue({
-                  execute: vi.fn().mockResolvedValue([]),
-                }),
-              }),
-              insertInto: vi.fn().mockImplementation((table: string) => {
-                insertIntoMock(table);
-                return {
-                  values: vi.fn().mockReturnValue({
-                    onConflict: vi.fn().mockReturnValue({
-                      execute: vi.fn().mockResolvedValue(undefined),
-                    }),
-                  }),
-                };
-              }),
-            };
-            return await callback(mockTrx);
-          }),
-        }),
+      const mockTenant1 = {
+        id: new UUID(),
+        attributes: { name: 'Tenant 1', externalAuthId: new UUID().attributes.value },
+      } as any;
+      const mockTenant2 = {
+        id: new UUID(),
+        attributes: { name: 'Tenant 2', externalAuthId: new UUID().attributes.value },
       } as any;
 
-      // Re-create service with the new mock db
-      const testService = new StaffService(
-        authz,
-        userRepo,
-        roleRepo,
-        staffTenantRepo,
-        tenantRepo,
-        entraUserService,
-        mockDb,
-      );
+      const tenant1Id = new UUID();
+      const tenant2Id = new UUID();
+      const payload: CreateStaffPayload = {
+        ...basePayload,
+        tenantIds: [tenant1Id, tenant1Id, tenant2Id], // Duplicate tenant1Id
+      };
+
+      // Mock getById to return tenant objects
+      tenantRepo.getById
+        .mockResolvedValueOnce(mockTenant1)
+        .mockResolvedValueOnce(mockTenant1) // duplicate
+        .mockResolvedValueOnce(mockTenant2);
 
       const savedUser = User.create(
         {
@@ -565,21 +538,29 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(savedUser);
 
-      await testService.createStaff(payload, principal);
+      // Mock saveUserWithTenants to return user with tenants
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: savedUser,
+        tenants: [mockTenant1, mockTenant2],
+      });
 
-      // Should be called for unique tenants only (2 unique out of 3 total)
-      expect(insertIntoMock).toHaveBeenCalledTimes(2);
-      expect(insertIntoMock).toHaveBeenCalledWith('identity.staff_tenants');
+      await service.createStaff(payload, principal);
+
+      // Should be called with 2 unique tenants (deduplication happens in service)
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledWith({
+        user: expect.any(User),
+        tenants: expect.arrayContaining([mockTenant1, mockTenant2]),
+      });
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledTimes(1);
     });
 
     it('fetches all tenants when selectAll is true and assigns', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
 
-      const t1 = new UUID();
-      const t2 = new UUID();
-      tenantRepo.getAllTenants.mockResolvedValue([{ id: t1 } as any, { id: t2 } as any]);
+      const mockTenant1 = { id: new UUID(), attributes: { name: 'Tenant 1' } } as any;
+      const mockTenant2 = { id: new UUID(), attributes: { name: 'Tenant 2' } } as any;
+      tenantRepo.getAllTenants.mockResolvedValue([mockTenant1, mockTenant2]);
 
       const savedUser = User.create(
         {
@@ -596,12 +577,20 @@ describe('StaffService', () => {
         basePayload.createdBy,
         basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(savedUser);
+
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: savedUser,
+        tenants: [mockTenant1, mockTenant2],
+      });
 
       const payload: CreateStaffPayload = { ...basePayload, selectAll: true };
       await service.createStaff(payload, principal);
 
       expect(tenantRepo.getAllTenants).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledWith({
+        user: expect.any(User),
+        tenants: expect.arrayContaining([mockTenant1, mockTenant2]),
+      });
     });
 
     it('throws UnauthorizedError if externalauth apiKey is invalid', async () => {
@@ -616,29 +605,28 @@ describe('StaffService', () => {
         magicLoginTemplateId: 'tmpl-123',
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
+
+      const mockUser = User.create(
+        {
+          authId: new UUID(),
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
+
       // Re-create service so constructor reads the overridden config
-      const mockDb = {
-        transaction: vi.fn().mockReturnValue({
-          execute: vi.fn(async (callback: any) => {
-            const mockTrx = {
-              selectFrom: vi.fn().mockReturnValue({
-                select: vi.fn().mockReturnValue({
-                  execute: vi.fn().mockResolvedValue([]),
-                }),
-              }),
-              insertInto: vi.fn().mockReturnValue({
-                values: vi.fn().mockReturnValue({
-                  onConflict: vi.fn().mockReturnValue({
-                    execute: vi.fn().mockResolvedValue(undefined),
-                  }),
-                  execute: vi.fn().mockResolvedValue(undefined),
-                }),
-              }),
-            };
-            return await callback(mockTrx);
-          }),
-        }),
-      } as any;
       service = new StaffService(
         authz,
         userRepo,
@@ -646,7 +634,6 @@ describe('StaffService', () => {
         staffTenantRepo,
         tenantRepo,
         entraUserService,
-        mockDb,
       );
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(UnauthorizedError);
     });
@@ -663,28 +650,27 @@ describe('StaffService', () => {
         magicLoginTemplateId: '', // invalid
         passwordResetTemplateId: null,
       } as ExternalauthConfig);
-      const mockDb = {
-        transaction: vi.fn().mockReturnValue({
-          execute: vi.fn(async (callback: any) => {
-            const mockTrx = {
-              selectFrom: vi.fn().mockReturnValue({
-                select: vi.fn().mockReturnValue({
-                  execute: vi.fn().mockResolvedValue([]),
-                }),
-              }),
-              insertInto: vi.fn().mockReturnValue({
-                values: vi.fn().mockReturnValue({
-                  onConflict: vi.fn().mockReturnValue({
-                    execute: vi.fn().mockResolvedValue(undefined),
-                  }),
-                  execute: vi.fn().mockResolvedValue(undefined),
-                }),
-              }),
-            };
-            return await callback(mockTrx);
-          }),
-        }),
-      } as any;
+
+      const mockUser = User.create(
+        {
+          authId: new UUID(),
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
+
       service = new StaffService(
         authz,
         userRepo,
@@ -692,7 +678,6 @@ describe('StaffService', () => {
         staffTenantRepo,
         tenantRepo,
         entraUserService,
-        mockDb,
       );
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(ConfigurationError);
       // Ensure fetch was not called

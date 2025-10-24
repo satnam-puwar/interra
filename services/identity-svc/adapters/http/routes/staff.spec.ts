@@ -129,6 +129,7 @@ function buildFastifyWithUserService(
     save: vi.fn(),
     getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
     saveStaffTenant: vi.fn(),
+    saveUserWithTenants: vi.fn(),
   };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),

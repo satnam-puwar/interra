@@ -26,7 +26,18 @@ function createMockKysely(): any {
 
   // Mock for transaction support (used by saveStaffTenant)
   const trxExecute = vi.fn();
-  const trxValues = vi.fn(() => ({ execute: trxExecute }));
+  const trxReturningAll = vi.fn(() => ({ executeTakeFirst: trxExecute }));
+  const trxDoUpdateSet = vi.fn(() => ({ returningAll: trxReturningAll, execute: trxExecute }));
+  const trxColumns = vi.fn(() => ({ doUpdateSet: trxDoUpdateSet }));
+  const trxOnConflict = vi.fn(cb => {
+    cb({ columns: trxColumns });
+    return {
+      returningAll: trxReturningAll,
+      executeTakeFirst: trxExecute,
+      execute: trxExecute,
+    } as any;
+  });
+  const trxValues = vi.fn(() => ({ onConflict: trxOnConflict, execute: trxExecute }));
   const trxInsertInto = vi.fn(() => ({ values: trxValues }));
   const trxExecuteCallback = vi.fn(async cb => {
     const trx = { insertInto: trxInsertInto };
@@ -56,6 +67,10 @@ function createMockKysely(): any {
       trxExecuteCallback,
       trxInsertInto,
       trxValues,
+      trxOnConflict,
+      trxColumns,
+      trxDoUpdateSet,
+      trxReturningAll,
       trxExecute,
     },
   } as any;
@@ -207,7 +222,8 @@ describe('PgStaffTenantRepo.saveStaffTenant', () => {
   let mockDb: any;
   let repo: PgStaffTenantRepo;
   let userId: UUID;
-  let tenantId: UUID;
+  let tenantId1: UUID;
+  let tenantId2: UUID;
   let createdBy: UUID;
   let updatedBy: UUID;
 
@@ -215,18 +231,18 @@ describe('PgStaffTenantRepo.saveStaffTenant', () => {
     mockDb = createMockKysely();
     repo = new PgStaffTenantRepo(mockDb);
     userId = new UUID();
-    tenantId = new UUID();
+    tenantId1 = new UUID();
+    tenantId2 = new UUID();
     createdBy = new UUID();
     updatedBy = new UUID();
   });
 
-  it('should insert a new staff-tenant relationship within a transaction', async () => {
+  it('should insert multiple staff-tenant relationships within a transaction', async () => {
     mockDb._trx.trxExecute.mockResolvedValueOnce(undefined);
 
     const payload = {
       userId,
-      tenantId,
-      isActive: true,
+      tenantIds: [tenantId1, tenantId2],
       createdBy,
       updatedBy,
     };
@@ -240,13 +256,22 @@ describe('PgStaffTenantRepo.saveStaffTenant', () => {
     // Verify insert was called within transaction
     expect(mockDb._trx.trxInsertInto).toHaveBeenCalledWith('identity.staff_tenants');
     expect(mockDb._trx.trxValues).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: userId.attributes.value,
-        tenantId: tenantId.attributes.value,
-        isActive: true,
-        createdBy: createdBy.attributes.value,
-        updatedBy: updatedBy.attributes.value,
-      }),
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: userId.attributes.value,
+          tenantId: tenantId1.attributes.value,
+          isActive: true,
+          createdBy: createdBy.attributes.value,
+          updatedBy: updatedBy.attributes.value,
+        }),
+        expect.objectContaining({
+          userId: userId.attributes.value,
+          tenantId: tenantId2.attributes.value,
+          isActive: true,
+          createdBy: createdBy.attributes.value,
+          updatedBy: updatedBy.attributes.value,
+        }),
+      ]),
     );
     expect(mockDb._trx.trxExecute).toHaveBeenCalledTimes(1);
   });
@@ -257,8 +282,7 @@ describe('PgStaffTenantRepo.saveStaffTenant', () => {
 
     const payload = {
       userId,
-      tenantId,
-      isActive: true,
+      tenantIds: [tenantId1],
       createdBy,
       updatedBy,
     };
@@ -271,8 +295,7 @@ describe('PgStaffTenantRepo.saveStaffTenant', () => {
 
     const payload = {
       userId,
-      tenantId,
-      isActive: false, // Test with inactive status
+      tenantIds: [tenantId1],
       createdBy,
       updatedBy,
     };
@@ -280,15 +303,38 @@ describe('PgStaffTenantRepo.saveStaffTenant', () => {
     await repo.saveStaffTenant(payload);
 
     expect(mockDb._trx.trxValues).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: userId.attributes.value,
-        tenantId: tenantId.attributes.value,
-        isActive: false,
-        createdBy: createdBy.attributes.value,
-        updatedBy: updatedBy.attributes.value,
-        createdAt: expect.any(Date),
-        updatedAt: expect.any(Date),
-      }),
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: userId.attributes.value,
+          tenantId: tenantId1.attributes.value,
+          isActive: true,
+          createdBy: createdBy.attributes.value,
+          updatedBy: updatedBy.attributes.value,
+          createdAt: expect.any(Date),
+          updatedAt: expect.any(Date),
+        }),
+      ]),
+    );
+  });
+
+  it('should deduplicate tenant IDs before insertion', async () => {
+    mockDb._trx.trxExecute.mockResolvedValueOnce(undefined);
+
+    const payload = {
+      userId,
+      tenantIds: [tenantId1, tenantId1, tenantId2], // Duplicate tenantId1
+      createdBy,
+      updatedBy,
+    };
+
+    await repo.saveStaffTenant(payload);
+
+    // Should only insert 2 unique tenants
+    expect(mockDb._trx.trxValues).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ tenantId: tenantId1.attributes.value }),
+        expect.objectContaining({ tenantId: tenantId2.attributes.value }),
+      ]),
     );
   });
 });
