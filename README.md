@@ -266,31 +266,45 @@ If you encounter authentication issues:
 4. **Repository Names**: Confirm repository names in workflow files match actual repository names
 5. **Azure Configuration**: Verify all Azure-related variables and secrets are properly configured
 
-## 🔒 Pull Request Approval Workflow
+## 🔒 Pull Request Phase Gate Workflow
 
-This repository enforces a **two-stage PR approval process** using a custom GitHub Actions workflow.
+This repository enforces a **two-phase PR review process** using the `pr-phase-gate.yml` GitHub Actions workflow. The workflow intelligently manages reviewer assignments, phase transitions, and approval gates.
 
 ### How it works
 
 1. **Developer opens a PR**
 
-   - The PR is automatically assigned to a **Partner Tech Lead (PTL)**.
-   - PTLs are responsible for the **first layer of review**.
+   - The PR automatically enters the **Partner phase**.
+   - The **Partner Tech Lead (PTL)** team is requested for review.
+   - Individual PTL members are assigned based on availability.
+   - PR is labeled with `phase: partner` and `gate: pending`.
 
-2. **PTL Review**
+2. **Partner Phase Review**
 
+   - PTLs conduct the **first layer of review**.
    - Once a PTL **approves**, the workflow automatically:
+     - Transitions the PR to the **Internal phase** (`phase: internal` label).
      - Requests review from the **Internal Lead (IL)** team.
-     - Reassigns the PR to an Internal Lead for ownership.
+     - Removes the PTL team review request.
+     - Reassigns the PR to Internal Lead members.
 
-3. **Internal Lead Review**
+3. **Internal Phase Review**
 
    - The Internal Lead provides the **final approval**.
-   - Only when **both a PTL and an IL have approved**, the workflow marks the PR as passing the `approval-gate` check.
+   - When an IL **approves**, the workflow:
+     - Marks the PR as `gate: passed`.
+     - Clears all assignees (review complete).
+     - Sets the `approval-gate` status check to **success**.
 
-4. **Merge requirements**
-   - Branch protection rules require the `approval-gate` check to be **successful** before merging.
-   - This ensures **no PR merges without review and approval from both sides**.
+4. **Phase Transitions & Rollback**
+
+   - **IL requests changes**: PR transitions back to `phase: partner`, PTL approvals are dismissed, and PTL members are reassigned.
+   - **PTL requests changes**: PR remains in `phase: partner` with frozen assignments until updates are made.
+   - **Code updates (synchronize)**: Assignments and reviewer requests are frozen to avoid churn during active development.
+
+5. **Merge requirements**
+   - Branch protection rules require the `approval-gate` status check to be **successful** before merging.
+   - This ensures **no PR merges without approval from both Partner and Internal teams**.
 
 ---
 
@@ -298,24 +312,87 @@ This repository enforces a **two-stage PR approval process** using a custom GitH
 
 #### Teams
 
-- Two GitHub teams are used:
-  - Partner Tech Leads (`PARTNER_TEAM_SLUG`)
-  - Internal Leads (`INTERNAL_TEAM_SLUG`)
+Two GitHub teams are used:
 
-#### Variables
+- **Partner Tech Leads** (`capital-numbers-tl-backend`)
+- **Internal Leads** (`intterra-tech-leads`)
 
-The workflow is parameterized with repository variables so it can be reused across projects.  
-Go to: **Settings → Secrets and variables → Variables → Add new variable**  
-Set the following:
+#### Secrets
 
-| Variable Name           | Example Value                 | Purpose                                                       |
-| ----------------------- | ----------------------------- | ------------------------------------------------------------- |
-| `PARTNER_USERS_CSV`     | `lalittecharch`               | CSV list of members of the Partner Tech Lead team (no @ sign) |
-| `INTERNAL_USERS_CSV`    | `jspradlin-intterra,tomeldar` | CSV list of members of the Internal Lead team (no @ sign)     |
-| `PARTNER_TEAM_SLUG`     | `capital-numbers-tl-backend`  | Slug of the Partner Tech Lead team                            |
-| `INTERNAL_TEAM_SLUG`    | `intterra-tech-leads`         | Slug of the Internal Lead team                                |
-| `PTL_ASSIGNEE_FALLBACK` | `lalittecharch`               | Default PTL if no individual reviewer can be inferred         |
-| `IL_ASSIGNEE_FALLBACK`  | `jspradlin-intterra`          | Default IL if no individual reviewer can be inferred          |
+The workflow requires organization-level access to read team memberships:
+
+| Secret Name      | Purpose                                      |
+| ---------------- | -------------------------------------------- |
+| `ORG_READ_TOKEN` | GitHub token with `read:org` permissions     |
+
+**Note**: This token is used to fetch team member lists for intelligent assignee selection.
+
+#### Environment Variables
+
+The workflow is configured via environment variables in the workflow file:
+
+| Variable         | Value                            | Purpose                        |
+| ---------------- | -------------------------------- | ------------------------------ |
+| `ORG`            | `intterra-io`                    | GitHub organization name       |
+| `PARTNER_TEAM`   | `capital-numbers-tl-backend`     | Partner Tech Lead team slug    |
+| `INTERNAL_TEAM`  | `intterra-tech-leads`            | Internal Lead team slug        |
+
+#### Branch Protection
+
+Configure branch protection for the `dev` branch:
+
+- Require status check: `approval-gate`
+- Optional: Set required approvals to 0 (approvals are enforced by the workflow logic).
+
+#### CODEOWNERS
+
+Use CODEOWNERS to auto-request Partner Tech Leads on all PRs:
+
+```txt
+# .github/CODEOWNERS
+# Everything defaults to partner-techleads
+*                                   @intterra-io/capital-numbers-tl-backend
+
+# Granular ownership:
+services/commercial/press-releases  @intterra-io/intterra-tech-leads
+```
+
+---
+
+### 🏷️ Phase Labels
+
+The workflow uses labels to track PR state:
+
+- **Phase labels** (mutually exclusive):
+  - `phase: partner` - PR is in Partner review phase
+  - `phase: internal` - PR has moved to Internal review phase
+
+- **Gate labels**:
+  - `gate: pending` - Awaiting required approvals
+  - `gate: passed` - All required approvals received
+
+### 🔄 Workflow Behavior
+
+#### Intelligent Assignment
+
+- **Partner phase**: Assigns available PTL members (excludes PR author, bots, and current assignees).
+- **Internal phase**: Assigns available IL members when transitioning from Partner phase.
+- **Freeze on synchronize**: Does not change assignments when code is updated.
+- **Freeze on changes requested**: Maintains current assignments until issues are resolved.
+
+#### Short-Circuit Logic
+
+- **Any Internal approval** immediately passes the gate, regardless of Partner approval state.
+- This allows Internal Leads to expedite critical fixes or urgent changes.
+
+#### Dismissal & Rollback
+
+- When an Internal Lead requests changes, all Partner approvals are automatically dismissed.
+- This ensures Partners re-review the updated code before Internal re-approval.
+
+---
+
+### ✅ Summary
 
 #### Branch Protection
 
@@ -341,11 +418,12 @@ services/commercial/press-releases  @intterra-io/intterra-tech-leads
 
 This workflow guarantees:
 
-- Every PR is first reviewed by a **Partner Tech Lead**.
-- Every PR then goes through a **final review by an Internal Lead**.
-- Merges are only possible once **both approvals are present**.
+- Every PR is reviewed by **Partner Tech Leads** first (unless short-circuited by Internal approval).
+- Every PR requires **Internal Lead approval** to pass the gate.
+- Merges are only possible once the `approval-gate` status check passes.
+- Intelligent phase management prevents reviewer churn and ensures efficient collaboration.
 
-This ensures code quality and compliance with our **two-layer review policy** across partner and internal teams.
+This ensures code quality and compliance with our **two-phase review policy** across partner and internal teams.
 
 ---
 
@@ -372,11 +450,11 @@ This repository uses GitHub Actions for automated building, testing, and deploym
   - Deploy to dev, staging, or production environments
   - Input validation and environment-specific configuration
 
-#### `approval-gate.yml`
+#### `pr-phase-gate.yml`
 
-- **Purpose**: Enforces two-stage PR approval process
-- **Triggers**: PR events (opened, synchronize, review submitted)
-- **Features**: Automated reviewer assignment and approval tracking
+- **Purpose**: Enforces two-phase PR review process with intelligent phase management
+- **Triggers**: PR events (opened, reopened, synchronize, ready_for_review, review submitted, edited, dismissed)
+- **Features**: Automated phase transitions, reviewer assignment, approval tracking, and rollback handling
 
 ### Custom Actions
 
