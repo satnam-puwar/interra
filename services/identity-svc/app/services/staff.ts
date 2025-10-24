@@ -111,32 +111,16 @@ export class StaffService implements IStaffService {
             return base.length <= 40 ? base : base.slice(0, 40);
           })();
 
-    // Build unique tenants
-    const uniqueTenants: Tenant[] = [];
-    const seen = new Set<string>();
-    const addTenant = (tenant: Tenant): void => {
-      const key = tenant.id.attributes.value;
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueTenants.push(tenant);
-      }
-    };
+    let tenantsData: Tenant[] = [];
 
     if (payload.selectAll === true) {
-      const tenantsList = await this.tenantRepo.getAllTenants();
-      for (const t of tenantsList) {
-        addTenant(t);
-      }
+      tenantsData = await this.tenantRepo.getAllTenants();
+    } else if (!payload.selectAll && payload.tenantIds && payload.tenantIds.length > 0) {
+      tenantsData = (
+        await Promise.all(payload.tenantIds.map(async id => this.tenantRepo.getById(id)))
+      ).filter((t): t is Tenant => t !== null);
     } else {
-      if (payload.tenantIds) {
-        // Fetch tenant objects for the provided IDs
-        const tenants = await Promise.all(
-          payload.tenantIds.map(async id => this.tenantRepo.getById(id)),
-        );
-        for (const t of tenants) {
-          if (t !== null) addTenant(t);
-        }
-      }
+      throw new BadValueError('Tenants not selected');
     }
 
     // Create user entity
@@ -160,7 +144,7 @@ export class StaffService implements IStaffService {
     const { user: savedUser, tenants: assignedTenants } =
       await this.staffTenantRepo.saveUserWithTenants({
         user,
-        tenants: uniqueTenants,
+        tenants: tenantsData,
       });
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };

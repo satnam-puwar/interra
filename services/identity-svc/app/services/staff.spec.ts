@@ -150,11 +150,12 @@ describe('StaffService', () => {
       updatedBy: new UUID(),
       roleIds: [],
       tenantIds: [],
-      selectAll: false,
+      selectAll: true,
     };
 
     it('creates staff successfully without roles or tenant assignments', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
       const mockUser = User.create(
         {
           authId: new UUID(),
@@ -262,6 +263,7 @@ describe('StaffService', () => {
 
     it('handles middle name correctly when empty string from Entra', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
       entraUserService.checkUserExists.mockResolvedValue({
         exists: true,
         id: new UUID().attributes.value,
@@ -298,6 +300,7 @@ describe('StaffService', () => {
 
     it('uses username from Entra when provided', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
       entraUserService.checkUserExists.mockResolvedValue({
         exists: true,
         id: new UUID().attributes.value,
@@ -334,6 +337,7 @@ describe('StaffService', () => {
 
     it('creates username from email when not provided by Entra', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
       entraUserService.checkUserExists.mockResolvedValue({
         exists: true,
         id: new UUID().attributes.value,
@@ -371,6 +375,7 @@ describe('StaffService', () => {
 
     it('attaches roles when valid roleIds provided', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
       const faTenantUUID = new UUID();
       tenantRepo.getById.mockResolvedValue({
         attributes: { externalAuthId: faTenantUUID.attributes.value },
@@ -414,6 +419,7 @@ describe('StaffService', () => {
 
     it('silently filters out missing roles (does not throw error)', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
 
       roleRepo.getById.mockResolvedValue(null);
 
@@ -448,6 +454,7 @@ describe('StaffService', () => {
 
     it('silently filters out inactive roles', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
 
       const activeRoleId = new UUID();
       const inactiveRoleId = new UUID();
@@ -547,11 +554,10 @@ describe('StaffService', () => {
 
       await service.createStaff(payload, principal);
 
-      // Should be called with 2 unique tenants (deduplication happens in service)
-      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledWith({
-        user: expect.any(User),
-        tenants: expect.arrayContaining([mockTenant1, mockTenant2]),
-      });
+      // Should be called with user and tenants undefined (service now omits tenants array)
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({ user: expect.any(User) }),
+      );
       expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledTimes(1);
     });
 

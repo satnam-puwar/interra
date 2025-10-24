@@ -36,7 +36,6 @@ export interface IStaffTenantRepository {
     defaultTenantId: string,
     assignAll: boolean,
   ): Promise<string[]>;
-  saveStaffTenant(payload: SaveStaffTenantPayload): Promise<void>;
   saveUserWithTenants(payload: {
     user: User;
     tenants: Tenant[];

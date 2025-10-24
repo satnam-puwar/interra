@@ -7,49 +7,12 @@ import type {
   StaffTenantData,
 } from '@domain/interfaces/staff-tenant-repo';
 import type { User } from '@domain/entities/user';
-import type { Role } from '@domain/entities/role';
 import type { Tenant } from '@domain/entities/tenant';
 
 export class PgStaffTenantRepo implements IStaffTenantRepository {
   private readonly _client: Kysely<IdentityDatabase>;
   constructor(client: Kysely<IdentityDatabase>) {
     this._client = client;
-  }
-
-  async saveStaffTenant(payload: {
-    userId: UUID;
-    tenantIds: UUID[];
-    createdBy: UUID;
-    updatedBy: UUID;
-  }): Promise<void> {
-    return this._client.transaction().execute(async trx => {
-      const uniqueTenantIds = Array.from(new Set(payload.tenantIds.map(t => t.attributes.value)));
-
-      if (uniqueTenantIds.length > 0) {
-        // Insert or update staff-tenant relationships
-        await trx
-          .insertInto('identity.staff_tenants')
-          .values(
-            uniqueTenantIds.map(tenantId => ({
-              userId: payload.userId.attributes.value,
-              tenantId,
-              isActive: true,
-              createdBy: payload.createdBy.attributes.value,
-              createdAt: new Date(),
-              updatedBy: payload.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            })),
-          )
-          .onConflict(oc =>
-            oc.columns(['userId', 'tenantId']).doUpdateSet({
-              isActive: true,
-              updatedBy: payload.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            }),
-          )
-          .execute();
-      }
-    });
   }
 
   async saveUserWithTenants(payload: {
@@ -99,14 +62,13 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
         )
         .execute();
 
-      const uniqueRoleIds = Array.from(new Set(roles.map((r: Role) => r.id.attributes.value)));
-      if (uniqueRoleIds.length > 0) {
+      if (roles.length > 0) {
         await trx
           .insertInto('identity.user_roles')
           .values(
-            uniqueRoleIds.map(roleId => ({
+            roles.map(role => ({
               userId: user.id.attributes.value,
-              roleId,
+              roleId: role.id.attributes.value,
               isActive: true,
               createdBy: user.createdBy.attributes.value,
               createdAt: new Date(),
@@ -120,16 +82,12 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
 
       // 2. Save staff-tenant relationships
       if (tenants.length > 0) {
-        const uniqueTenantIds = Array.from(
-          new Set(tenants.map((t: Tenant) => t.id.attributes.value)),
-        );
-
         await trx
           .insertInto('identity.staff_tenants')
           .values(
-            uniqueTenantIds.map(tenantId => ({
+            tenants.map(t => ({
               userId: user.id.attributes.value,
-              tenantId,
+              tenantId: t.id.attributes.value,
               isActive: true,
               createdBy: user.createdBy.attributes.value,
               createdAt: new Date(),
