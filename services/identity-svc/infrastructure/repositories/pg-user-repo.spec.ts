@@ -106,6 +106,7 @@ describe('PgUserRepo', async () => {
         contactEmail: 'tenant@example.com',
         contactNumber: null,
         address: null,
+        externalAuthId: new UUID().attributes.value,
         isActive: true,
         createdBy: systemUserId.attributes.value,
         updatedBy: systemUserId.attributes.value,
@@ -1171,4 +1172,6 @@ describe('PgUserRepo', async () => {
       expect(usernames).toContain('searchable');
     });
   });
+
+  // getFusionAuthTenantId removed from repository; tests moved to service layer
 });

@@ -101,6 +101,8 @@ function buildFastifyWithTermsService(
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
@@ -126,8 +128,8 @@ function buildFastifyWithTermsService(
   };
 
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesPaginated: vi.fn(),
   };
 
   const mockAuthorizationService: MockedObject<IAuthorizationService> = {
