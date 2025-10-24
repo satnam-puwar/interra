@@ -11,7 +11,7 @@ export const countyItemSchema = Type.Object({
 export const countyDetailsSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   name: Type.String(),
-  stateId: Type.String(),
+  stateId: Type.String({ format: 'uuid' }),
 });
 
 export const countyListResponseSchema = Type.Object({

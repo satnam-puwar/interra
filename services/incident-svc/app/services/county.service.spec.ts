@@ -26,6 +26,7 @@ function createMockCounty(overrides: Partial<CountyAttributes> = {}): County {
 function mockCountyRepo(): MockedObject<ICountyRepository> {
   return {
     getAll: vi.fn(),
+    getByIncidentId: vi.fn(),
   };
 }
 

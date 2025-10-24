@@ -42,6 +42,7 @@ function createMockCommandTeam(
 function mockCommandTeamRepo(): MockedObject<ICommandTeamRepository> {
   return {
     getByTenantId: vi.fn(),
+    getById: vi.fn(),
   };
 }
 
