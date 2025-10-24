@@ -25,18 +25,20 @@ export class RoleService implements IRoleService {
   async getRoleById(
     tenantId: UUID,
     roleId: UUID,
-    _principal: Principal,
-    opts?: { include?: string[] },
+    principal: Principal,
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
+    await this.authz.enforceOrThrow(principal, 'get-roles-by-id:read', {
+      kind: 'get-roles-by-id',
+      id: principal.userId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `user/${principal.userId.attributes.value}/roles/${roleId.attributes.value}`,
+    });
     const roleResult = await this._roleRepo.getRoleById(tenantId, roleId);
     if (!roleResult) return null;
 
-    let permissions: PermissionAttributes[] = [];
-
     // Handle include array to determine if permissions should be fetched
-    if (opts?.include?.includes('permissions') === true) {
-      permissions = await this._permissionService.getPermissionsByRoleId(roleId);
-    }
+    const permissions: PermissionAttributes[] =
+      await this._permissionService.getPermissionsByRoleId(roleId);
 
     return { role: roleResult.role, permissions };
   }

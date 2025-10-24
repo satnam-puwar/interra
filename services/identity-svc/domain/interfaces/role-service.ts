@@ -30,7 +30,6 @@ export interface IRoleService {
     tenantId: UUID,
     roleId: UUID,
     principal: Principal,
-    opts?: { include?: string[] },
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null>;
   getRolesPaginated(query: RoleListQuery, principal: Principal): Promise<RoleListResponse>;
 }

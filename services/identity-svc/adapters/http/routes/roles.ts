@@ -82,11 +82,6 @@ const roleListResponseSchema = Type.Object({
   }),
 });
 
-const roleIdQuerySchema = Type.Object({
-  include: Type.Optional(Type.Array(Type.String({ enum: ['permissions'] }))),
-});
-
-type RoleIdQuery = Static<typeof roleIdQuerySchema>;
 type RoleIdParams = { id: string };
 
 const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -143,7 +138,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
   // GET /roles/:id - get specific role by ID
-  fastify.get<{ Params: RoleIdParams; Querystring: RoleIdQuery }>(
+  fastify.get<{ Params: RoleIdParams }>(
     '/:id',
     {
       schema: {
@@ -154,7 +149,6 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
-        querystring: roleIdQuerySchema,
         response: {
           200: roleWithPermissionsSchema, // Always use the fuller schema
           400: errorResponseSchemas[400],
@@ -170,14 +164,8 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const tenantId =
         request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const { id } = request.params;
-      const { include } = request.query;
 
-      const result = await roleService.getRoleById(
-        tenantId,
-        new UUID(id),
-        principal,
-        include ? { include } : undefined,
-      );
+      const result = await roleService.getRoleById(tenantId, new UUID(id), principal);
       if (result === null) {
         throw new NotFoundError(`Role with id ${id} not found`);
       }

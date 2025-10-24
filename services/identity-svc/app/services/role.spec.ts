@@ -61,9 +61,7 @@ describe('RoleService', () => {
           updatedBy: 'user-1',
         },
       ]);
-      const result = await service.getRoleById(tenant1Id, roleId, principal, {
-        include: ['permissions'],
-      });
+      const result = await service.getRoleById(tenant1Id, roleId, principal);
       expect(result).not.toBeNull();
       expect(result?.role.attributes.name).toBe('Manager');
       expect(result?.permissions).toEqual([
