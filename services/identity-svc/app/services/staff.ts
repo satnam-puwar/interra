@@ -105,7 +105,13 @@ export class StaffService implements IStaffService {
     const normalizedUsername =
       typeof username === 'string' && username.trim() !== ''
         ? username.trim()
-        : payload.email.split('@')[0];
+        : (() => {
+            const [localPart = '', domainPart = ''] = payload.email.split('@');
+            const base = `${localPart}.${domainPart}`
+              .toLowerCase()
+              .replace(/[^a-z0-9._-]/g, '');
+            return base.length <= 40 ? base : base.slice(0, 40);
+          })();
 
     // Build unique tenants
     const uniqueTenants: Tenant[] = [];
