@@ -1,14 +1,17 @@
 /* v8 ignore start */
+import { GenericContainer, Network } from 'testcontainers';
 import * as path from 'path';
-import * as fs from 'fs';
-import { Client } from 'pg';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export async function setupDatabaseSnapshot() {
-  // Start a PostgreSQL container (no custom Docker network needed)
+  // Create a shared network for the containers
+  const network = await new Network().start();
+
   const pgContainer = await new PostgreSqlContainer('postgres:15-alpine')
     .withDatabase('identity')
+    .withNetwork(network)
+    .withNetworkAliases('postgres')
     .start();
 
   const connectionConfig = {
@@ -19,37 +22,45 @@ export async function setupDatabaseSnapshot() {
     database: pgContainer.getDatabase(),
   };
 
-  // Run SQL migrations directly via pg client to avoid extra containers/networks
   const migrationsDir = path.resolve(__dirname, 'migrations');
-  const sqlFiles = fs
-    .readdirSync(migrationsDir)
-    .filter(f => f.toLowerCase().endsWith('.sql'))
-    .sort();
+  const flywayContainer = await new GenericContainer('flyway/flyway')
+    .withNetwork(network)
+    .withCommand([
+      '-locations=filesystem:/flyway/sql',
+      // Use the network alias with fixed port 5432 (PostgreSQL's default internal port)
+      `-url=jdbc:postgresql://postgres:5432/${connectionConfig.database}`,
+      `-user=${connectionConfig.user}`,
+      `-password=${connectionConfig.password}`,
+      'migrate',
+    ])
+    .withBindMounts([
+      {
+        source: migrationsDir,
+        target: '/flyway/sql',
+      },
+    ])
+    .start();
 
-  const client = new Client({
-    host: connectionConfig.host,
-    port: connectionConfig.port,
-    user: connectionConfig.user,
-    password: connectionConfig.password,
-    database: connectionConfig.database,
+  // Get and log container logs
+  const logs = await flywayContainer.logs();
+  let logContent = '';
+
+  logs.on('data', chunk => {
+    logContent += chunk.toString();
   });
 
-  try {
-    await client.connect();
-    for (const file of sqlFiles) {
-      const script = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
-      if (script.trim().length === 0) continue;
-      // Split on Flyway-style statement separators is risky; execute as a single script
-      await client.query(script);
-    }
-  } catch (err) {
-    console.error('Migration execution failed:', err);
-    throw err;
-  } finally {
-    await client.end();
+  // Wait for logs to be fully read
+  await new Promise(resolve => {
+    logs.on('end', resolve);
+  });
+
+  // Check for success in logs
+  if (logContent.includes('Successfully applied')) {
+    await pgContainer.snapshot();
+    return { pgContainer, connectionConfig, network };
   }
 
-  // Snapshot the initialized database for fast test restores
-  await pgContainer.snapshot();
-  return { pgContainer, connectionConfig } as const;
+  console.error('Flyway migration failed. Logs:', logContent);
+
+  throw new Error('Flyway migration failed. Check the logs for details.');
 }
