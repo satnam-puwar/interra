@@ -78,12 +78,7 @@ export class AttachmentService implements IAttachmentService {
 
     // Create entity link if requested
     let link: AttachmentLink | undefined;
-    if (
-      request.entityType !== undefined &&
-      request.entityType !== null &&
-      request.entityId !== undefined &&
-      request.entityId !== null
-    ) {
+    if (request.entityType != null && request.entityId != null) {
       await this.enforceAttachmentLinkCreate(
         principal,
         request.entityType,
