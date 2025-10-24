@@ -249,7 +249,7 @@ export function attachmentRoutes(
   });
 
   // GET /attachments/:id - Get attachment metadata
-  fastify.route({
+  fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
     url: '/attachments/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -281,7 +281,7 @@ export function attachmentRoutes(
     },
     handler: async req => {
       const { principal, resolvedTenantId } = req;
-      const { id } = req.params as typeof attachmentIdParamsSchema.static;
+      const { id } = req.params;
 
       const attachment = await attachmentService.getAttachment(
         new UUID(id),
@@ -312,7 +312,10 @@ export function attachmentRoutes(
   });
 
   // GET /attachments/:id/download - Get download URL
-  fastify.route({
+  fastify.route<{
+    Params: typeof attachmentIdParamsSchema.static;
+    Querystring: typeof downloadQuerySchema.static;
+  }>({
     method: 'GET',
     url: '/attachments/:id/download',
     preHandler: [tenantResolutionMiddleware],
@@ -344,14 +347,14 @@ export function attachmentRoutes(
       },
     },
     handler: async (req, _reply) => {
-      const params = req.params as typeof attachmentIdParamsSchema.static;
-      const query = req.query as typeof downloadQuerySchema.static;
+      const { id } = req.params;
+      const { expiresIn, contentDisposition } = req.query;
       const { principal, resolvedTenantId } = req;
 
       const result = await attachmentService.generateDownloadUrl(
-        new UUID(params.id),
-        query.expiresIn ?? 3600,
-        query.contentDisposition ?? 'attachment',
+        new UUID(id),
+        expiresIn ?? 3600,
+        contentDisposition ?? 'attachment',
         principal,
         resolvedTenantId,
       );
@@ -379,7 +382,7 @@ export function attachmentRoutes(
   });
 
   // DELETE /attachments/:id - Delete attachment
-  fastify.route({
+  fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'DELETE',
     url: '/attachments/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -412,7 +415,7 @@ export function attachmentRoutes(
     },
     handler: async (req, reply) => {
       const { principal, resolvedTenantId } = req;
-      const { id } = req.params as typeof attachmentIdParamsSchema.static;
+      const { id } = req.params;
 
       await attachmentService.deleteAttachment(new UUID(id), principal, resolvedTenantId);
       return reply.code(204).send();
@@ -420,7 +423,7 @@ export function attachmentRoutes(
   });
 
   // GET /attachments - Search attachments
-  fastify.route({
+  fastify.route<{ Querystring: typeof searchQuerySchema.static }>({
     method: 'GET',
     url: '/attachments',
     preHandler: [tenantResolutionMiddleware],
@@ -450,18 +453,18 @@ export function attachmentRoutes(
       },
     },
     handler: async req => {
-      const query = req.query as typeof searchQuerySchema.static;
+      const { contentType, fromDate, toDate, includeDeleted, limit, cursor, sortOrder } = req.query;
       const { principal, resolvedTenantId } = req;
       const result = await attachmentService.searchAttachments(
         {
           tenantId: resolvedTenantId,
-          contentType: query.contentType,
-          fromDate: query.fromDate != null ? new Date(query.fromDate) : undefined,
-          toDate: query.toDate != null ? new Date(query.toDate) : undefined,
-          includeDeleted: query.includeDeleted ?? false,
-          limit: query.limit ?? 100,
-          cursor: query.cursor,
-          sortOrder: (query.sortOrder as 'asc' | 'desc') || 'desc',
+          contentType: contentType,
+          fromDate: fromDate != null ? new Date(fromDate) : undefined,
+          toDate: toDate != null ? new Date(toDate) : undefined,
+          includeDeleted: includeDeleted ?? false,
+          limit: limit ?? 100,
+          cursor: cursor,
+          sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
         },
         principal,
         resolvedTenantId,

@@ -72,7 +72,7 @@ export function attachmentLinkRoutes(
   attachmentLinkService: IAttachmentLinkService,
 ): void {
   // GET /attachments/:attachmentId/links - Get all links for an attachment
-  fastify.route({
+  fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
     url: '/attachments/:attachmentId/links',
     preHandler: [tenantResolutionMiddleware],
@@ -104,10 +104,10 @@ export function attachmentLinkRoutes(
     },
     handler: async req => {
       const { principal, resolvedTenantId } = req;
-      const params = req.params as typeof attachmentIdParamsSchema.static;
+      const { attachmentId } = req.params;
 
       const links = await attachmentLinkService.getAttachmentLinks(
-        new UUID(params.attachmentId),
+        new UUID(attachmentId),
         principal,
         resolvedTenantId,
       );
@@ -128,7 +128,10 @@ export function attachmentLinkRoutes(
   });
 
   // POST /attachments/:attachmentId/links - Create a link
-  fastify.route({
+  fastify.route<{
+    Params: typeof attachmentIdParamsSchema.static;
+    Body: typeof createLinkSchema.static;
+  }>({
     method: 'POST',
     url: '/attachments/:attachmentId/links',
     preHandler: [tenantResolutionMiddleware],
@@ -162,14 +165,14 @@ export function attachmentLinkRoutes(
     },
     handler: async (req, reply) => {
       const { principal, resolvedTenantId } = req;
-      const params = req.params as typeof attachmentIdParamsSchema.static;
-      const body = req.body as typeof createLinkSchema.static;
+      const { attachmentId } = req.params;
+      const { entityType, entityId, metadata } = req.body;
 
       const link = await attachmentLinkService.createAttachmentLink(
-        new UUID(params.attachmentId),
-        body.entityType,
-        new UUID(body.entityId),
-        body.metadata,
+        new UUID(attachmentId),
+        entityType,
+        new UUID(entityId),
+        metadata,
         principal,
         resolvedTenantId,
       );
@@ -188,7 +191,7 @@ export function attachmentLinkRoutes(
   });
 
   // DELETE /attachments/:attachmentId/links/:linkId - Remove a link
-  fastify.route({
+  fastify.route<{ Params: typeof attachmentLinkParamsSchema.static }>({
     method: 'DELETE',
     url: '/attachments/:attachmentId/links/:linkId',
     preHandler: [tenantResolutionMiddleware],
@@ -220,11 +223,11 @@ export function attachmentLinkRoutes(
     },
     handler: async (req, reply) => {
       const { principal, resolvedTenantId } = req;
-      const params = req.params as typeof attachmentLinkParamsSchema.static;
+      const { attachmentId, linkId } = req.params;
 
       await attachmentLinkService.removeAttachmentLink(
-        new UUID(params.attachmentId),
-        new UUID(params.linkId),
+        new UUID(attachmentId),
+        new UUID(linkId),
         principal,
         resolvedTenantId,
       );
@@ -233,7 +236,7 @@ export function attachmentLinkRoutes(
   });
 
   // GET /entities/:entityType/:entityId/attachments - Get all attachments for an entity
-  fastify.route({
+  fastify.route<{ Params: typeof entityParamsSchema.static }>({
     method: 'GET',
     url: '/entities/:entityType/:entityId/attachments',
     preHandler: [tenantResolutionMiddleware],
@@ -264,11 +267,11 @@ export function attachmentLinkRoutes(
     },
     handler: async req => {
       const { principal, resolvedTenantId } = req;
-      const params = req.params as typeof entityParamsSchema.static;
+      const { entityType, entityId } = req.params;
 
       const results = await attachmentLinkService.getEntityAttachments(
-        params.entityType,
-        new UUID(params.entityId),
+        entityType,
+        new UUID(entityId),
         principal,
         resolvedTenantId,
       );
