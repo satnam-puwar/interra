@@ -37,8 +37,6 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
           username: user.attributes.username,
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
-          isEmailVerified: user.attributes.emailVerified,
-          isDeleted: user.isDeleted,
           createdBy: user.createdBy.attributes.value,
           createdAt: new Date(),
           updatedBy: user.updatedBy.attributes.value,
@@ -55,55 +53,49 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
             username: user.attributes.username,
             phoneNumber: user.attributes.phoneNumber,
             isActive: user.attributes.isActive,
-            isDeleted: user.isDeleted,
             updatedBy: user.updatedBy.attributes.value,
             updatedAt: new Date(),
           }),
         )
         .execute();
 
-      if (roles.length > 0) {
-        await trx
-          .insertInto('identity.user_roles')
-          .values(
-            roles.map(role => ({
-              userId: user.id.attributes.value,
-              roleId: role.id.attributes.value,
-              isActive: true,
-              createdBy: user.createdBy.attributes.value,
-              createdAt: new Date(),
-              updatedBy: user.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            })),
-          )
-          .onConflict(oc => oc.columns(['userId', 'roleId']).doNothing())
-          .execute();
-      }
+      await trx
+        .insertInto('identity.user_roles')
+        .values(
+          roles.map(role => ({
+            userId: user.id.attributes.value,
+            roleId: role.id.attributes.value,
+            isActive: true,
+            createdBy: user.createdBy.attributes.value,
+            createdAt: new Date(),
+            updatedBy: user.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          })),
+        )
+        .onConflict(oc => oc.columns(['userId', 'roleId']).doNothing())
+        .execute();
 
-      // 2. Save staff-tenant relationships
-      if (tenants.length > 0) {
-        await trx
-          .insertInto('identity.staff_tenants')
-          .values(
-            tenants.map(t => ({
-              userId: user.id.attributes.value,
-              tenantId: t.id.attributes.value,
-              isActive: true,
-              createdBy: user.createdBy.attributes.value,
-              createdAt: new Date(),
-              updatedBy: user.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            })),
-          )
-          .onConflict(oc =>
-            oc.columns(['userId', 'tenantId']).doUpdateSet({
-              isActive: true,
-              updatedBy: user.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            }),
-          )
-          .execute();
-      }
+      await trx
+        .insertInto('identity.staff_tenants')
+        .values(
+          tenants.map(t => ({
+            userId: user.id.attributes.value,
+            tenantId: t.id.attributes.value,
+            isActive: true,
+            createdBy: user.createdBy.attributes.value,
+            createdAt: new Date(),
+            updatedBy: user.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          })),
+        )
+        .onConflict(oc =>
+          oc.columns(['userId', 'tenantId']).doUpdateSet({
+            isActive: true,
+            updatedBy: user.updatedBy.attributes.value,
+            updatedAt: new Date(),
+          }),
+        )
+        .execute();
 
       // Return both user and tenants (tenants already provided from service layer)
       return { user, tenants };
