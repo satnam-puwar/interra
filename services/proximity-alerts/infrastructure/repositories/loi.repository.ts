@@ -20,10 +20,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
       .values(() => ({
-        userId:
-          QueryResultMapper.extractField(loi, 'userId') ??
-          (loi.userId as UUID).attributes?.value ??
-          (loi.userId as string),
+        userId: (loi.userId as UUID).attributes?.value ?? (loi.userId as string),
         name: loi.name,
         description: loi.description ?? null,
         radiusMeters: loi.radiusMeters,

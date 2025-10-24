@@ -18,44 +18,45 @@ interface MockEventHubProducerClient {
   close(): Promise<void>;
 }
 
-const defaultCreateBatch = vi.fn(async (): Promise<MockEventDataBatch> => {
-  await Promise.resolve();
-  return {
-    count: 1,
-    sizeInBytes: 0,
-    maxSizeInBytes: 1024,
-    tryAdd: vi.fn().mockReturnValue(true),
-  };
-});
-
-class EventHubProducerClient implements MockEventHubProducerClient {
-  constructor(
-    public connectionString: string,
-    public name: string,
-  ) {}
-
-  async createBatch(): Promise<MockEventDataBatch> {
-    void this.name;
-    return await defaultCreateBatch();
-  }
-
-  async sendBatch(): Promise<void> {
-    void this.name;
-    await Promise.resolve();
-  }
-
-  async getEventHubProperties(): Promise<{ name: string }> {
-    await Promise.resolve();
-    return { name: this.name };
-  }
-
-  async close(): Promise<void> {
-    void this.name;
-    await Promise.resolve();
-  }
-}
-
+// Mock the EventHub module at the top level
 vi.mock('@azure/event-hubs', () => {
+  const defaultCreateBatch = vi.fn(async (): Promise<MockEventDataBatch> => {
+    await Promise.resolve();
+    return {
+      count: 1,
+      sizeInBytes: 0,
+      maxSizeInBytes: 1024,
+      tryAdd: vi.fn().mockReturnValue(true),
+    };
+  });
+
+  class EventHubProducerClient implements MockEventHubProducerClient {
+    constructor(
+      public connectionString: string,
+      public name: string,
+    ) {}
+
+    async createBatch(): Promise<MockEventDataBatch> {
+      void this.name;
+      return await defaultCreateBatch();
+    }
+
+    async sendBatch(): Promise<void> {
+      void this.name;
+      await Promise.resolve();
+    }
+
+    async getEventHubProperties(): Promise<{ name: string }> {
+      await Promise.resolve();
+      return { name: this.name };
+    }
+
+    async close(): Promise<void> {
+      void this.name;
+      await Promise.resolve();
+    }
+  }
+
   return { EventHubProducerClient };
 });
 
@@ -78,7 +79,7 @@ describe('EventHubService', () => {
   it('throws when incident cannot be added to batch', async () => {
     const mod = await import('@azure/event-hubs');
     vi.spyOn(
-      (mod as unknown as { EventHubProducerClient: typeof EventHubProducerClient })
+      (mod as unknown as { EventHubProducerClient: typeof MockEventHubProducerClient })
         .EventHubProducerClient.prototype,
       'createBatch',
     ).mockResolvedValue({
@@ -101,7 +102,7 @@ describe('EventHubService', () => {
   it('throws when location cannot be added to batch', async () => {
     const mod = await import('@azure/event-hubs');
     vi.spyOn(
-      (mod as unknown as { EventHubProducerClient: typeof EventHubProducerClient })
+      (mod as unknown as { EventHubProducerClient: typeof MockEventHubProducerClient })
         .EventHubProducerClient.prototype,
       'createBatch',
     ).mockResolvedValue({
@@ -122,7 +123,7 @@ describe('EventHubService', () => {
 
     const mod = await import('@azure/event-hubs');
     vi.spyOn(
-      (mod as unknown as { EventHubProducerClient: typeof EventHubProducerClient })
+      (mod as unknown as { EventHubProducerClient: typeof MockEventHubProducerClient })
         .EventHubProducerClient.prototype,
       'getEventHubProperties',
     ).mockRejectedValue(new Error('down'));
@@ -133,7 +134,7 @@ describe('EventHubService', () => {
   it('close closes both producers', async () => {
     const mod = await import('@azure/event-hubs');
     const closeSpy = vi.spyOn(
-      (mod as unknown as { EventHubProducerClient: typeof EventHubProducerClient })
+      (mod as unknown as { EventHubProducerClient: typeof MockEventHubProducerClient })
         .EventHubProducerClient.prototype,
       'close',
     );

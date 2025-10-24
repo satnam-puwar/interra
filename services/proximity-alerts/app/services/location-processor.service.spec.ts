@@ -575,4 +575,152 @@ describe('LocationProcessorService', () => {
     locSpy.mockRestore();
     loiSpy.mockRestore();
   });
+
+  it('handles health check failure', async () => {
+    const container: MockLocationProcessorContainer = {
+      redisService: {
+        geoAdd: vi.fn(),
+        geoSearch: vi.fn(),
+        hSet: vi.fn(),
+        hGet: vi.fn(),
+        hGetAll: vi.fn(),
+        hDel: vi.fn(),
+        incrementWithTtl: vi.fn(),
+        connect: vi.fn(async () => Promise.resolve()),
+        close: vi.fn(async () => Promise.resolve()),
+        healthCheck: vi.fn(async () => Promise.resolve()),
+      },
+      cosmosService: {
+        enqueueNotification: vi.fn(),
+        verifyInfrastructure: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      perimeterStateService: {
+        upsertState: vi.fn(),
+        getState: vi.fn(),
+        deleteState: vi.fn(),
+        getActiveStatesForUser: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      incidentPerimeterService: {
+        findActiveWithinPerimeter: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      reverseGeofenceService: {
+        findActiveIncidentsForUser: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      rgiIndexService: {
+        computeIncidentsForLoi: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      incidentRepository: {
+        getById: vi.fn(),
+        create: vi.fn(),
+        getByTenantId: vi.fn(),
+        getActiveByTenantId: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        findActiveWithinPerimeter: vi.fn(),
+        findRecentActiveWithinPerimeter: vi.fn(),
+      },
+      notificationQueueService: {
+        enqueueTransitions: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      loiUpdateProcessorService: {
+        processLoiUpdate: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+    };
+
+    const svc = new LocationProcessorService(container, {
+      enableLoiEventsInLocationStream: false,
+      shouldEnqueueNotifications: false,
+    });
+
+    // Mock the consumer client to throw an error
+    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
+      vi.fn(() => {
+        throw new Error('Event Hub connection failed');
+      });
+
+    await expect(svc.healthCheck()).rejects.toThrow(
+      'Event Hub consumer health check failed: Event Hub connection failed',
+    );
+  });
+
+  it('handles non-Error objects in health check', async () => {
+    const container: MockLocationProcessorContainer = {
+      redisService: {
+        geoAdd: vi.fn(),
+        geoSearch: vi.fn(),
+        hSet: vi.fn(),
+        hGet: vi.fn(),
+        hGetAll: vi.fn(),
+        hDel: vi.fn(),
+        incrementWithTtl: vi.fn(),
+        connect: vi.fn(async () => Promise.resolve()),
+        close: vi.fn(async () => Promise.resolve()),
+        healthCheck: vi.fn(async () => Promise.resolve()),
+      },
+      cosmosService: {
+        enqueueNotification: vi.fn(),
+        verifyInfrastructure: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      perimeterStateService: {
+        upsertState: vi.fn(),
+        getState: vi.fn(),
+        deleteState: vi.fn(),
+        getActiveStatesForUser: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      incidentPerimeterService: {
+        findActiveWithinPerimeter: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      reverseGeofenceService: {
+        findActiveIncidentsForUser: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      rgiIndexService: {
+        computeIncidentsForLoi: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      incidentRepository: {
+        getById: vi.fn(),
+        create: vi.fn(),
+        getByTenantId: vi.fn(),
+        getActiveByTenantId: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        findActiveWithinPerimeter: vi.fn(),
+        findRecentActiveWithinPerimeter: vi.fn(),
+      },
+      notificationQueueService: {
+        enqueueTransitions: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+      loiUpdateProcessorService: {
+        processLoiUpdate: vi.fn(),
+        close: vi.fn(async () => Promise.resolve()),
+      },
+    };
+
+    const svc = new LocationProcessorService(container, {
+      enableLoiEventsInLocationStream: false,
+      shouldEnqueueNotifications: false,
+    });
+
+    // Mock the consumer client to throw a non-Error object
+    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
+      vi.fn(() => {
+        throw 'String error'; // Non-Error object
+      });
+
+    await expect(svc.healthCheck()).rejects.toThrow(
+      'Event Hub consumer health check failed: Unknown error',
+    );
+  });
 });

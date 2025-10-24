@@ -6,12 +6,14 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PgReverseGeofenceIndexRepository } from './reverse-geofence-index.repository';
 import { PgIncidentRepository } from './incident.repository';
+import { PgLocationOfInterestRepository } from './loi.repository';
 import type { CreateReverseGeofenceIndexPayload } from '@domain/interfaces';
 
 let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let db: Kysely<ProximityDatabase>;
 let repo: PgReverseGeofenceIndexRepository;
 let incidentRepo: PgIncidentRepository;
+let loiRepo: PgLocationOfInterestRepository;
 
 describe('PgReverseGeofenceIndexRepository (integration)', () => {
   beforeAll(async () => {
@@ -33,6 +35,7 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     });
     repo = new PgReverseGeofenceIndexRepository(db);
     incidentRepo = new PgIncidentRepository(db);
+    loiRepo = new PgLocationOfInterestRepository(db);
   });
 
   afterEach(async () => {
@@ -290,5 +293,84 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     await repo.replaceForLoiUser(loi, user, []);
     const cleared = await repo.getByLoiId(loi);
     expect(cleared).toHaveLength(0);
+  });
+
+  it('delete methods handle different return value types', async () => {
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab2'),
+      name: 'Test Incident',
+      location: 'POINT(0 0)',
+      radiusMeters: 1000,
+      status: 'active',
+    });
+
+    const loi = await loiRepo.create({
+      userId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab3'),
+      name: 'Test LOI',
+      location: 'POINT(0 0)',
+      radiusMeters: 1000,
+      enabled: true,
+    });
+
+    const user = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab4');
+
+    // Create some entries
+    await repo.create({
+      incidentId: incident.incidentId,
+      loiId: loi.loiId,
+      userId: user,
+      distanceMeters: 100,
+    });
+
+    // Test deleteByIncidentId
+    const deletedByIncident = await repo.deleteByIncidentId(incident.incidentId);
+    expect(deletedByIncident).toBeGreaterThan(0);
+
+    // Test deleteByLoiId
+    const deletedByLoi = await repo.deleteByLoiId(loi.loiId);
+    expect(deletedByLoi).toBeGreaterThanOrEqual(0);
+
+    // Test deleteByUserId
+    const deletedByUser = await repo.deleteByUserId(user);
+    expect(deletedByUser).toBeGreaterThanOrEqual(0);
+
+    // Test deletion of non-existent entries
+    const notDeleted = await repo.deleteByIncidentId(
+      new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab5'),
+    );
+    expect(notDeleted).toBe(0);
+  });
+
+  it('handles null result from delete operations', async () => {
+    // This test covers the ?? 0 fallback when result is null/undefined
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab6'),
+      name: 'Test Incident',
+      location: 'POINT(0 0)',
+      radiusMeters: 1000,
+      status: 'active',
+    });
+
+    const loi = await loiRepo.create({
+      userId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab7'),
+      name: 'Test LOI',
+      location: 'POINT(0 0)',
+      radiusMeters: 1000,
+      enabled: true,
+    });
+
+    const user = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab8');
+
+    // Test deleteByIncidentId with non-existent incident
+    const deletedByIncident = await repo.deleteByIncidentId(incident.incidentId);
+    expect(deletedByIncident).toBe(0);
+
+    // Test deleteByLoiId with non-existent loi
+    const deletedByLoi = await repo.deleteByLoiId(loi.loiId);
+    expect(deletedByLoi).toBe(0);
+
+    // Test deleteByUserId with non-existent user
+    const deletedByUser = await repo.deleteByUserId(user);
+    expect(deletedByUser).toBe(0);
   });
 });

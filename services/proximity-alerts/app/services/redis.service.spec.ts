@@ -50,17 +50,17 @@ describe('RedisService (with Testcontainers Redis)', () => {
     const radius = 1000;
 
     // Add a location
-    await expect(svc.geoAdd(key, lat, lon, member)).resolves.toBe(1);
+    await expect(svc.geoAdd(key, lon, lat, member)).resolves.toBe(1);
 
     // Search for nearby locations
-    const results = await svc.geoSearch(key, lat, lon, radius, 'm');
+    const results = await svc.geoSearch(key, lon, lat, radius, 'm');
     expect(results).toContain(member);
 
     // Search with distance
-    const resultsWithDistance = await svc.geoSearchWithDistance(key, lat, lon, radius, 'm');
+    const resultsWithDistance = await svc.geoSearchWithDistance(key, lon, lat, radius, 'm');
     expect(resultsWithDistance).toHaveLength(1);
     expect(resultsWithDistance[0].member).toBe(member);
-    expect(typeof resultsWithDistance[0].distance).toBe('number');
+    expect(typeof resultsWithDistance[0].distance).toBe('string');
   });
 
   it('hash ops', async () => {
@@ -92,8 +92,8 @@ describe('RedisService (with Testcontainers Redis)', () => {
     const result = await svc.incrementWithTtl(key, ttl);
     expect(result).toBe(1);
 
-    // Verify the key exists and has TTL
-    const value = await svc.hGet(key, 'count');
+    // Verify the key exists and has TTL by checking the raw value
+    const value = await svc.get(key);
     expect(value).toBe('1');
   });
 

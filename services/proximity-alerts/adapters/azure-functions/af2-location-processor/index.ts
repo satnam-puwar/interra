@@ -19,7 +19,7 @@ const logger = pino({
 
 let container: ProximityAlertsDIContainer | null = null;
 
-const processLocationEventsHandler: AzureFunctionHandler<unknown[], void> = async (
+export const processLocationEventsHandler: AzureFunctionHandler<unknown[], void> = async (
   events: unknown[],
   context: InvocationContext,
 ): Promise<void> => {

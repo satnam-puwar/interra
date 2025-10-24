@@ -227,4 +227,23 @@ describe('PgIncidentRepository (integration)', () => {
     await expect(repo.delete(created.incidentId)).resolves.toBe(true);
     await expect(repo.delete(created.incidentId)).resolves.toBe(false);
   });
+
+  it('handles different numDeletedRows types in delete operation', async () => {
+    const tenantId = new UUID('00000000-0000-4000-8000-0000000000a8');
+    const created = await repo.create({
+      tenantId,
+      name: 'To Delete',
+      location: 'POINT(0 0)',
+      radiusMeters: 10,
+      status: 'active',
+    });
+
+    // Test successful deletion (covers the Number(num) > 0 branch)
+    const deleted = await repo.delete(created.incidentId);
+    expect(deleted).toBe(true);
+
+    // Test deletion of non-existent incident (covers the fallback branch)
+    const notDeleted = await repo.delete(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab9'));
+    expect(notDeleted).toBe(false);
+  });
 });

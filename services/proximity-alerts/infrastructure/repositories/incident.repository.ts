@@ -88,10 +88,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     const [created] = await this._client
       .insertInto('proximity.incidents')
       .values(() => ({
-        tenantId:
-          QueryResultMapper.extractField(incident, 'tenantId') ??
-          (incident.tenantId as UUID).attributes?.value ??
-          (incident.tenantId as string),
+        tenantId: (incident.tenantId as UUID).attributes?.value ?? (incident.tenantId as string),
         name: incident.name,
         description: incident.description ?? null,
         radiusMeters: incident.radiusMeters,
