@@ -21,7 +21,6 @@ export class EntraRepository {
     username?: string;
   }> {
     try {
-      console.log('Checking user in Entra:', email);
       const url = `${this.config.baseUrl}/api/user?email=${encodeURIComponent(email)}`;
 
       const response = await fetch(url, {

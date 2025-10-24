@@ -8,6 +8,7 @@ import type {
 } from '@domain/interfaces/staff-service';
 import type { IEntraService, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Tenant } from '@domain/entities';
 import {
   NotFoundError,
   UniqueConstraintViolationError,
@@ -21,8 +22,6 @@ import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
-import type { Kysely } from 'kysely';
-import type { IdentityDatabase } from '@infrastructure/database/database';
 
 export class StaffService implements IStaffService {
   private readonly config: ExternalauthConfig;
@@ -34,7 +33,6 @@ export class StaffService implements IStaffService {
     private readonly staffTenantRepo: IStaffTenantRepository,
     private readonly tenantRepo: ITenantRepository,
     private readonly entraUserService: IEntraService,
-    private readonly db: Kysely<IdentityDatabase>,
   ) {
     this.config = getExternalauthConfig();
   }
@@ -109,75 +107,57 @@ export class StaffService implements IStaffService {
         ? username.trim()
         : payload.email.split('@')[0];
 
-    // Execute user creation and staff-tenant assignments in a single transaction
-    const savedUser = await this.db.transaction().execute(async trx => {
-      // 1. Create and save user
-      const user = User.create(
-        {
-          authId: new UUID(authId),
-          tenantId: principal.tenantId,
-          firstName: firstname,
-          middleName: normalizedMiddleName,
-          lastName: lastname,
-          email: payload.email,
-          username: normalizedUsername,
-          isActive: true,
-        },
-        roles,
-        payload.createdBy,
-        payload.updatedBy,
-      );
-      const savedUser = await this.userRepo.save(user);
-
-      // 2. Build unique tenant IDs
-      const uniqueTenantIds: UUID[] = [];
-      const seen = new Set<string>();
-      const addTenant = (id: UUID): void => {
-        const key = id.attributes.value;
-        if (!seen.has(key)) {
-          seen.add(key);
-          uniqueTenantIds.push(id);
-        }
-      };
-
-      if (payload.selectAll === true) {
-        const tenantsList = await this.tenantRepo.getAllTenants();
-        for (const t of tenantsList) {
-          addTenant(new UUID(t.id.attributes.value));
-        }
-      } else {
-        if (payload.tenantIds) for (const id of payload.tenantIds) addTenant(id);
+    // Build unique tenants
+    const uniqueTenants: Tenant[] = [];
+    const seen = new Set<string>();
+    const addTenant = (tenant: Tenant): void => {
+      const key = tenant.id.attributes.value;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueTenants.push(tenant);
       }
+    };
 
-      // 3. Save all staff-tenant relationships within transaction
-      if (uniqueTenantIds.length > 0) {
-        await Promise.all(
-          uniqueTenantIds.map(async tenantId =>
-            trx
-              .insertInto('identity.staff_tenants')
-              .values({
-                userId: savedUser.id.attributes.value,
-                tenantId: tenantId.attributes.value,
-                isActive: true,
-                createdBy: payload.createdBy.attributes.value,
-                updatedBy: payload.updatedBy.attributes.value,
-                createdAt: new Date(),
-                updatedAt: new Date(),
-              })
-              .onConflict(oc =>
-                oc.columns(['userId', 'tenantId']).doUpdateSet({
-                  isActive: true,
-                  updatedBy: payload.updatedBy.attributes.value,
-                  updatedAt: new Date(),
-                }),
-              )
-              .execute(),
-          ),
+    if (payload.selectAll === true) {
+      const tenantsList = await this.tenantRepo.getAllTenants();
+      for (const t of tenantsList) {
+        addTenant(t);
+      }
+    } else {
+      if (payload.tenantIds) {
+        // Fetch tenant objects for the provided IDs
+        const tenants = await Promise.all(
+          payload.tenantIds.map(async id => this.tenantRepo.getById(id)),
         );
+        for (const t of tenants) {
+          if (t !== null) addTenant(t);
+        }
       }
+    }
 
-      return savedUser;
-    });
+    // Create user entity
+    const user = User.create(
+      {
+        authId: new UUID(authId),
+        tenantId: new UUID('b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f'), //principal.tenantId,
+        firstName: firstname,
+        middleName: normalizedMiddleName,
+        lastName: lastname,
+        email: payload.email,
+        username: normalizedUsername,
+        isActive: true,
+      },
+      roles,
+      payload.createdBy,
+      payload.updatedBy,
+    );
+
+    // Save user and staff-tenant relationships in a single transaction
+    const { user: savedUser, tenants: assignedTenants } =
+      await this.staffTenantRepo.saveUserWithTenants({
+        user,
+        tenants: uniqueTenants,
+      });
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const { apiKey } = this.config;
@@ -209,7 +189,13 @@ export class StaffService implements IStaffService {
       // Handle errors
       console.error('Error sending email:', error);
     }
-    return savedUser;
+
+    // Attach tenants to the user object for the response
+    const userWithTenants = Object.assign(savedUser, {
+      tenants: assignedTenants,
+    });
+
+    return userWithTenants;
   }
 
   async assignTenantsToStaff(

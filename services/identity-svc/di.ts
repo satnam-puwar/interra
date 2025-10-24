@@ -207,7 +207,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     staffTenantRepo,
     tenantRepo,
     entraUserService,
-    db,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
