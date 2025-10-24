@@ -1180,9 +1180,11 @@ describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
   let db: Kysely<IdentityDatabase>;
   let userRepo: PgUserRepo;
   const snapshotPromise = setupDatabaseSnapshot();
+  let snapshotRef: Awaited<ReturnType<typeof setupDatabaseSnapshot>> | null = null;
 
   beforeEach(async () => {
     const snapshot = await snapshotPromise;
+    snapshotRef = snapshot;
     await snapshot.pgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
@@ -1210,6 +1212,13 @@ describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
 
   afterEach(async () => {
     await db.destroy();
+  });
+
+  afterAll(async () => {
+    if (snapshotRef) {
+      await snapshotRef.pgContainer.stop();
+      snapshotRef = null;
+    }
   });
 
   it('getUsersByIds should return users for the specified tenant and ids', async () => {
