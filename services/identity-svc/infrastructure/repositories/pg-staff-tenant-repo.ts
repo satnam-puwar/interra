@@ -108,7 +108,7 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
               userId: user.id.attributes.value,
               roleId,
               isActive: true,
-              createdBy: user.updatedBy.attributes.value,
+              createdBy: user.createdBy.attributes.value,
               createdAt: new Date(),
               updatedBy: user.updatedBy.attributes.value,
               updatedAt: new Date(),
