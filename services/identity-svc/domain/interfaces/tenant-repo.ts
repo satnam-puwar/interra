@@ -74,5 +74,6 @@ export interface ITenantRepository {
   >;
   setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void>;
   searchTenantsWithModules(query: TenantListQueryData): Promise<TenantListResponseData>;
+  getTenantsByUserId(userId: UUID, query: TenantListQueryData): Promise<TenantListResponseData>;
   delete(id: UUID): Promise<void>;
 }

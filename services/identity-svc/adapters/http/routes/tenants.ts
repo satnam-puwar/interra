@@ -82,6 +82,18 @@ const tenantListQuerySchema = Type.Object({
   search: Type.Optional(Type.String({ minLength: 1 })),
 });
 
+const tenantsByUserQuerySchema = Type.Object({
+  // Pagination
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+
+  // Required filter
+  userId: Type.String({ format: 'uuid' }),
+
+  // Search
+  search: Type.Optional(Type.String({ minLength: 1 })),
+});
+
 const tenantListResponseSchema = Type.Object({
   tenants: Type.Array(tenantListItemSchema),
   pagination: Type.Object({
@@ -435,6 +447,78 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         userPayload.userId.attributes.value,
       );
       return reply.code(204).send();
+    },
+  );
+  // === Get Tenants by User ID (via query parameter) ===
+  fastify.get<{
+    Querystring: Static<typeof tenantsByUserQuerySchema>;
+  }>(
+    '/user-tenants',
+    {
+      schema: {
+        tags: ['Tenant'],
+        querystring: tenantsByUserQuerySchema,
+        response: {
+          200: tenantListResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+    },
+    async req => {
+      const queryParams = req.query as QueryOptions & { userId: string; search?: string };
+
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: [],
+        allowedFilterFields: [],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
+      const processedQuery = queryBuilder.build(queryParams);
+
+      // Build the query with search parameter
+      const query: TenantListQuery = {
+        pagination: processedQuery.pagination,
+        filters: {
+          ...processedQuery.filters,
+          ...(queryParams.search != null &&
+            queryParams.search.trim() !== '' && { search: queryParams.search }),
+        },
+      };
+
+      if (processedQuery.sort) {
+        query.sort = {
+          field: processedQuery.sort.field as TenantListSort['field'],
+          direction: processedQuery.sort.direction,
+        };
+      }
+
+      // Get tenants for specific user
+      const response = await tenantService.getTenantsByUserId(new UUID(queryParams.userId), query);
+
+      // Transform response to match expected schema structure
+      const transformedResponse = {
+        tenants: response.tenants.map(tenant => ({
+          id: tenant.id,
+          createdAt: tenant.createdAt.toISOString(),
+          updatedAt: tenant.updatedAt.toISOString(),
+          attributes: {
+            name: tenant.name,
+            contactEmail: tenant.contactEmail,
+            contactNumber: tenant.contactNumber ?? null,
+            address: tenant.address ?? null,
+            isActive: tenant.isActive,
+            isPublic: tenant.isPublic,
+            modules: tenant.modules,
+          },
+        })),
+        pagination: response.pagination,
+      };
+
+      return transformedResponse;
     },
   );
 };

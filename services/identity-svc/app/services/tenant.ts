@@ -329,4 +329,38 @@ export class TenantService implements ITenantService {
       pagination: data.pagination,
     };
   }
+
+  async getTenantsByUserId(userId: UUID, query: TenantListQuery): Promise<TenantListResponse> {
+    validatePagination(query.pagination);
+
+    // Validate userId format
+    const userUUID = userId;
+
+    // Map service types to repository types
+    const repoQuery: TenantListQueryData = {
+      ...(query.filters && {
+        filters: {
+          ...(query.filters.isActive !== undefined && { isActive: query.filters.isActive }),
+          ...(query.filters.search != null &&
+            query.filters.search.trim() !== '' && { search: query.filters.search }),
+        },
+      }),
+      ...(query.sort && {
+        sort: {
+          field: query.sort.field,
+          direction: query.sort.direction,
+        },
+      }),
+      ...(query.pagination && {
+        pagination: query.pagination,
+      }),
+    };
+
+    const data = await this.tenantRepository.getTenantsByUserId(userUUID, repoQuery);
+
+    return {
+      tenants: data.tenants,
+      pagination: data.pagination,
+    };
+  }
 }

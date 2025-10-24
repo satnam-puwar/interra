@@ -289,6 +289,116 @@ export class PgTenantRepo implements ITenantRepository {
     };
   }
 
+  async getTenantsByUserId(
+    userId: UUID,
+    query: TenantListQueryData,
+  ): Promise<TenantListResponseData> {
+    const { filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
+    const offset = (pagination.page - 1) * pagination.limit;
+
+    // Build base query function to apply common filters
+    // Join with staff_tenants to get only tenants associated with the user
+    const buildBaseQuery = (): SelectQueryBuilder<IdentityDatabase, 'identity.tenants', {}> => {
+      let baseQuery = this._client
+        .selectFrom('identity.tenants')
+        .innerJoin(
+          'identity.staff_tenants',
+          'identity.tenants.id',
+          'identity.staff_tenants.tenantId',
+        )
+        .where('identity.staff_tenants.userId', '=', userId.attributes.value);
+
+      // Apply filters
+      if (filters.isActive !== undefined) {
+        baseQuery = baseQuery.where('identity.tenants.isActive', '=', filters.isActive);
+      }
+
+      // Apply search filter
+      const searchText = filters.search?.trim();
+      if (searchText !== undefined && searchText !== null && searchText.length > 0) {
+        const searchTerm = `%${searchText}%`;
+        baseQuery = baseQuery.where(eb =>
+          eb.or([
+            eb('identity.tenants.name', 'ilike', searchTerm),
+            eb('identity.tenants.contactEmail', 'ilike', searchTerm),
+            eb('identity.tenants.contactNumber', 'ilike', searchTerm),
+            eb('identity.tenants.address', 'ilike', searchTerm),
+          ]),
+        );
+      }
+
+      return baseQuery;
+    };
+
+    // Get total count
+    const totalResult = await buildBaseQuery()
+      .select(({ fn }) => [fn.countAll().as('total')])
+      .executeTakeFirst();
+
+    const total = Number(totalResult?.total ?? 0);
+
+    // Build query for data fetch
+    let dataQuery = buildBaseQuery();
+
+    // Apply sorting
+    if (sort) {
+      const sortColumn = PgTenantRepo.mapSortField(sort.field);
+      dataQuery = dataQuery.orderBy(sortColumn, sort.direction);
+    } else {
+      // Default sort by name
+      dataQuery = dataQuery.orderBy('identity.tenants.name', 'asc');
+    }
+
+    // Apply pagination and select fields
+    const tenants = await dataQuery
+      .select([
+        'identity.tenants.id',
+        'identity.tenants.name',
+        'identity.tenants.contactEmail',
+        'identity.tenants.contactNumber',
+        'identity.tenants.address',
+        'identity.tenants.isActive',
+        'identity.tenants.isPublic',
+        'identity.tenants.createdAt',
+        'identity.tenants.updatedAt',
+      ])
+      .limit(pagination.limit)
+      .offset(offset)
+      .execute();
+
+    // Fetch modules for each tenant
+    const tenantListItems = await Promise.all(
+      tenants.map(async tenant => {
+        const modules = await this.getTenantModulesData(tenant.id);
+
+        return {
+          id: tenant.id,
+          name: tenant.name,
+          description: null, // Not in current schema, but expected by interface
+          contactEmail: tenant.contactEmail,
+          ...(tenant.contactNumber != null &&
+            tenant.contactNumber.trim() !== '' && { contactNumber: tenant.contactNumber }),
+          ...(tenant.address != null &&
+            tenant.address.trim() !== '' && { address: tenant.address }),
+          isActive: tenant.isActive,
+          isPublic: tenant.isPublic,
+          createdAt: tenant.createdAt,
+          updatedAt: tenant.updatedAt,
+          modules,
+        };
+      }),
+    );
+
+    return {
+      tenants: tenantListItems,
+      pagination: {
+        total,
+        page: pagination.page,
+        limit: pagination.limit,
+      },
+    };
+  }
+
   private async getTenantModulesData(tenantId: string): Promise<
     Array<{
       id: string;
