@@ -6,16 +6,16 @@ import { Pool } from 'pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
-import { KyselyAttachmentLinkRepository } from './kysely-attachment-link.repo';
-import { KyselyAttachmentRepository } from './kysely-attachment.repo';
+import { PgAttachmentLinkRepository } from './attachment-link.repo.pg';
+import { PgAttachmentRepository } from './attachment.repo.pg';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { CreateAttachmentLinkRequest } from '@domain/entities/attachment-link.entity';
 import type { CreateAttachmentRequest } from '@domain/entities/attachment.entity';
 
-describe('KyselyAttachmentLinkRepository', () => {
+describe('PgAttachmentLinkRepository ', () => {
   let db: Kysely<AttachmentDatabase>;
-  let linkRepo: KyselyAttachmentLinkRepository;
-  let attachmentRepo: KyselyAttachmentRepository;
+  let linkRepo: PgAttachmentLinkRepository;
+  let attachmentRepo: PgAttachmentRepository;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
@@ -43,8 +43,8 @@ describe('KyselyAttachmentLinkRepository', () => {
       }),
       plugins: [new CamelCasePlugin()],
     });
-    linkRepo = new KyselyAttachmentLinkRepository(db);
-    attachmentRepo = new KyselyAttachmentRepository(db);
+    linkRepo = new PgAttachmentLinkRepository(db);
+    attachmentRepo = new PgAttachmentRepository(db);
   });
 
   function createMockPrincipal(): Principal {
@@ -221,7 +221,7 @@ describe('KyselyAttachmentLinkRepository', () => {
       const linkRequest = createMockLinkRequest(attachment.id);
       const created = await linkRepo.create(linkRequest, principal);
 
-      await linkRepo.softDelete(created.id, principal);
+      await linkRepo.delete(created.id, principal);
 
       const found = await linkRepo.findById(created.id, principal);
 
@@ -351,7 +351,7 @@ describe('KyselyAttachmentLinkRepository', () => {
       const linkRequest = createMockLinkRequest(attachment.id, { entityId });
       const created = await linkRepo.create(linkRequest, principal);
 
-      await linkRepo.softDelete(created.id, principal);
+      await linkRepo.delete(created.id, principal);
 
       const links = await linkRepo.findByEntity(
         'incident',
@@ -436,7 +436,7 @@ describe('KyselyAttachmentLinkRepository', () => {
       const linkRequest = createMockLinkRequest(attachment.id);
       const created = await linkRepo.create(linkRequest, principal);
 
-      await linkRepo.softDelete(created.id, principal);
+      await linkRepo.delete(created.id, principal);
 
       const links = await linkRepo.findByAttachment(attachment.id, principal);
 
@@ -467,7 +467,7 @@ describe('KyselyAttachmentLinkRepository', () => {
     });
   });
 
-  describe('softDelete', () => {
+  describe('delete', () => {
     it('should soft delete a link', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
@@ -476,7 +476,7 @@ describe('KyselyAttachmentLinkRepository', () => {
       const linkRequest = createMockLinkRequest(attachment.id);
       const created = await linkRepo.create(linkRequest, principal);
 
-      await linkRepo.softDelete(created.id, principal);
+      await linkRepo.delete(created.id, principal);
 
       const found = await linkRepo.findById(created.id, principal);
       expect(found).toBeNull();
@@ -490,7 +490,7 @@ describe('KyselyAttachmentLinkRepository', () => {
       const linkRequest = createMockLinkRequest(attachment.id);
       const created = await linkRepo.create(linkRequest, principal);
 
-      await linkRepo.softDelete(created.id, principal);
+      await linkRepo.delete(created.id, principal);
 
       const result = await db
         .selectFrom('attachment.attachment_links')
@@ -510,7 +510,7 @@ describe('KyselyAttachmentLinkRepository', () => {
       const linkRequest = createMockLinkRequest(attachment.id);
       const created = await linkRepo.create(linkRequest, principal);
 
-      await linkRepo.softDelete(created.id, principal);
+      await linkRepo.delete(created.id, principal);
 
       const result = await db
         .selectFrom('attachment.attachment_links')
@@ -531,7 +531,7 @@ describe('KyselyAttachmentLinkRepository', () => {
 
       await new Promise(resolve => setTimeout(resolve, 10));
 
-      await linkRepo.softDelete(created.id, principal);
+      await linkRepo.delete(created.id, principal);
 
       const result = await db
         .selectFrom('attachment.attachment_links')

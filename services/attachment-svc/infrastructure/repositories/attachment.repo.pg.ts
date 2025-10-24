@@ -12,7 +12,7 @@ import type {
 import type { PaginatedResult } from '@domain/entities/paginated-result';
 import type { AttachmentsTable } from '@infrastructure/database/schemas/attachments-table';
 
-export class KyselyAttachmentRepository implements IAttachmentRepository {
+export class PgAttachmentRepository implements IAttachmentRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
 
   async create(request: CreateAttachmentRequest, _principal: Principal): Promise<Attachment> {
@@ -42,7 +42,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return KyselyAttachmentRepository.mapToEntity(result);
+    return PgAttachmentRepository.mapToEntity(result);
   }
 
   async findById(id: UUID, _principal: Principal): Promise<Attachment | null> {
@@ -53,7 +53,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .where('deleted', '=', false)
       .executeTakeFirst();
 
-    return result ? KyselyAttachmentRepository.mapToEntity(result) : null;
+    return result ? PgAttachmentRepository.mapToEntity(result) : null;
   }
 
   async findMany(
@@ -95,7 +95,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     }
 
     if (criteria.cursor !== undefined && criteria.cursor !== null) {
-      const cursorData = KyselyAttachmentRepository.decodeCursor(criteria.cursor);
+      const cursorData = PgAttachmentRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
         query = query.where(eb =>
           eb.or([
@@ -129,11 +129,11 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
     const results = await query.limit(limit + 1).execute();
 
     const hasMore = results.length > limit;
-    const data = results.slice(0, limit).map(r => KyselyAttachmentRepository.mapToEntity(r));
+    const data = results.slice(0, limit).map(r => PgAttachmentRepository.mapToEntity(r));
 
     const nextCursor =
       hasMore && data.length > 0
-        ? KyselyAttachmentRepository.encodeCursor({
+        ? PgAttachmentRepository.encodeCursor({
             createdAt: data[data.length - 1].createdAt,
             id: data[data.length - 1].id.attributes.value,
           })
@@ -169,10 +169,10 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
 
     const result = await query.returningAll().executeTakeFirstOrThrow();
 
-    return KyselyAttachmentRepository.mapToEntity(result);
+    return PgAttachmentRepository.mapToEntity(result);
   }
 
-  async softDelete(id: UUID, principal: Principal): Promise<void> {
+  async delete(id: UUID, principal: Principal): Promise<void> {
     await this.db
       .updateTable('attachment.attachments')
       .set({
@@ -198,7 +198,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
       .where('deleted', '=', false)
       .executeTakeFirst();
 
-    return result ? KyselyAttachmentRepository.mapToEntity(result) : null;
+    return result ? PgAttachmentRepository.mapToEntity(result) : null;
   }
 
   private static mapToEntity(row: Selectable<AttachmentsTable>): Attachment {

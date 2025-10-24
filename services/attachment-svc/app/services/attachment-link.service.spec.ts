@@ -73,7 +73,7 @@ describe('AttachmentLinkService', () => {
       findById: vi.fn(),
       findByEntity: vi.fn(),
       findByAttachment: vi.fn(),
-      softDelete: vi.fn(),
+      delete: vi.fn(),
     } as unknown as MockedObject<IAttachmentLinkRepository>;
 
     authorizationService = {
@@ -268,7 +268,7 @@ describe('AttachmentLinkService', () => {
 
       await service.removeAttachmentLink(attachmentId, linkId, principal);
 
-      expect(attachmentLinkRepository.softDelete).toHaveBeenCalledWith(linkId, principal);
+      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(linkId, principal);
     });
 
     it('should throw NotFoundError when link does not exist', async () => {

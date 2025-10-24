@@ -15,5 +15,5 @@ export interface IAttachmentLinkRepository {
     principal: Principal,
   ): Promise<AttachmentLink[]>;
   findByAttachment(attachmentId: UUID, principal: Principal): Promise<AttachmentLink[]>;
-  softDelete(id: UUID, principal: Principal): Promise<void>;
+  delete(id: UUID, principal: Principal): Promise<void>;
 }

@@ -123,7 +123,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
 
     await this.enforceAttachmentLinkDelete(principal, link.entityType, link.entityId, targetTenant);
 
-    await this.attachmentLinkRepository.softDelete(linkId, principal);
+    await this.attachmentLinkRepository.delete(linkId, principal);
   }
 
   private async enforceAttachmentLinkCreate(

@@ -662,7 +662,7 @@ export interface AttachmentRepository {
     principal: Principal,
   ): Promise<PaginatedResult<Attachment>>;
   update(id: string, updates: Partial<Attachment>, principal: Principal): Promise<Attachment>;
-  softDelete(id: string, principal: Principal): Promise<void>;
+  delete(id: string, principal: Principal): Promise<void>;
   findByHash(hash: string, tenantId: string, principal: Principal): Promise<Attachment | null>;
 }
 
@@ -676,7 +676,7 @@ export interface AttachmentLinkRepository {
     principal: Principal,
   ): Promise<AttachmentLink[]>;
   findByAttachment(attachmentId: string, principal: Principal): Promise<AttachmentLink[]>;
-  softDelete(id: string, principal: Principal): Promise<void>;
+  delete(id: string, principal: Principal): Promise<void>;
 }
 
 export interface PaginatedResult<T> {
@@ -849,7 +849,7 @@ export class AttachmentService {
     }
 
     // Soft delete attachment
-    await this.attachmentRepository.softDelete(id, principal);
+    await this.attachmentRepository.delete(id, principal);
 
     // Schedule physical file deletion (implement as background job)
     await this.scheduleFileCleanup(attachment.storageUri);
@@ -993,7 +993,7 @@ export class AttachmentLinkService {
       targetTenant,
     );
 
-    await this.attachmentLinkRepository.softDelete(linkId, principal);
+    await this.attachmentLinkRepository.delete(linkId, principal);
   }
 }
 ```

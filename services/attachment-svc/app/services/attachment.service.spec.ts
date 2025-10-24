@@ -71,7 +71,7 @@ describe('AttachmentService', () => {
       findById: vi.fn(),
       findByHash: vi.fn(),
       create: vi.fn(),
-      softDelete: vi.fn(),
+      delete: vi.fn(),
       findMany: vi.fn(),
     } as unknown as MockedObject<IAttachmentRepository>;
 
@@ -80,7 +80,7 @@ describe('AttachmentService', () => {
       create: vi.fn(),
       findByEntity: vi.fn(),
       findByAttachment: vi.fn(),
-      softDelete: vi.fn(),
+      delete: vi.fn(),
     } as unknown as MockedObject<IAttachmentLinkRepository>;
 
     authorizationService = {
@@ -288,7 +288,7 @@ describe('AttachmentService', () => {
 
       await service.deleteAttachment(attachmentId, principal);
 
-      expect(attachmentRepository.softDelete).toHaveBeenCalledWith(attachmentId, principal);
+      expect(attachmentRepository.delete).toHaveBeenCalledWith(attachmentId, principal);
     });
 
     it('should throw BadValueError when active links exist', async () => {
@@ -302,7 +302,7 @@ describe('AttachmentService', () => {
       await expect(service.deleteAttachment(attachmentId, principal)).rejects.toThrow(
         BadValueError,
       );
-      expect(attachmentRepository.softDelete).not.toHaveBeenCalled();
+      expect(attachmentRepository.delete).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError when attachment does not exist', async () => {

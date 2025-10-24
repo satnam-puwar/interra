@@ -6,13 +6,13 @@ import { Pool } from 'pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
-import { KyselyAttachmentRepository } from './kysely-attachment.repo';
+import { PgAttachmentRepository } from './attachment.repo.pg';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { CreateAttachmentRequest } from '@domain/entities/attachment.entity';
 
-describe('KyselyAttachmentRepository', () => {
+describe('PgAttachmentRepository ', () => {
   let db: Kysely<AttachmentDatabase>;
-  let attachmentRepo: KyselyAttachmentRepository;
+  let attachmentRepo: PgAttachmentRepository;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
@@ -40,7 +40,7 @@ describe('KyselyAttachmentRepository', () => {
       }),
       plugins: [new CamelCasePlugin()],
     });
-    attachmentRepo = new KyselyAttachmentRepository(db);
+    attachmentRepo = new PgAttachmentRepository(db);
   });
 
   function createMockPrincipal(): Principal {
@@ -197,7 +197,7 @@ describe('KyselyAttachmentRepository', () => {
       const request = createMockAttachmentRequest();
       const created = await attachmentRepo.create(request, principal);
 
-      await attachmentRepo.softDelete(created.id, principal);
+      await attachmentRepo.delete(created.id, principal);
 
       const found = await attachmentRepo.findById(created.id, principal);
 
@@ -269,7 +269,7 @@ describe('KyselyAttachmentRepository', () => {
       const request = createMockAttachmentRequest({ fileHash: 'deleted-hash' });
       const created = await attachmentRepo.create(request, principal);
 
-      await attachmentRepo.softDelete(created.id, principal);
+      await attachmentRepo.delete(created.id, principal);
 
       const found = await attachmentRepo.findByHash(
         'deleted-hash',
@@ -378,13 +378,13 @@ describe('KyselyAttachmentRepository', () => {
     });
   });
 
-  describe('softDelete', () => {
+  describe('delete', () => {
     it('should soft delete an attachment', async () => {
       const principal = createMockPrincipal();
       const request = createMockAttachmentRequest();
       const created = await attachmentRepo.create(request, principal);
 
-      await attachmentRepo.softDelete(created.id, principal);
+      await attachmentRepo.delete(created.id, principal);
 
       const found = await attachmentRepo.findById(created.id, principal);
       expect(found).toBeNull();
@@ -395,7 +395,7 @@ describe('KyselyAttachmentRepository', () => {
       const request = createMockAttachmentRequest();
       const created = await attachmentRepo.create(request, principal);
 
-      await attachmentRepo.softDelete(created.id, principal);
+      await attachmentRepo.delete(created.id, principal);
 
       // Query directly from database to verify deleted flag and version
       const result = await db
@@ -413,7 +413,7 @@ describe('KyselyAttachmentRepository', () => {
       const request = createMockAttachmentRequest();
       const created = await attachmentRepo.create(request, principal);
 
-      await attachmentRepo.softDelete(created.id, principal);
+      await attachmentRepo.delete(created.id, principal);
 
       const result = await db
         .selectFrom('attachment.attachments')
@@ -591,7 +591,7 @@ describe('KyselyAttachmentRepository', () => {
       const request = createMockAttachmentRequest({ fileHash: 'to-delete' });
       const created = await attachmentRepo.create(request, principal);
 
-      await attachmentRepo.softDelete(created.id, principal);
+      await attachmentRepo.delete(created.id, principal);
 
       const result = await attachmentRepo.findMany(
         {
@@ -611,7 +611,7 @@ describe('KyselyAttachmentRepository', () => {
       const request = createMockAttachmentRequest({ fileHash: 'to-delete' });
       const created = await attachmentRepo.create(request, principal);
 
-      await attachmentRepo.softDelete(created.id, principal);
+      await attachmentRepo.delete(created.id, principal);
 
       const result = await attachmentRepo.findMany(
         {

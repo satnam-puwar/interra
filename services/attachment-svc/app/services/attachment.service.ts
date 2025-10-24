@@ -155,7 +155,7 @@ export class AttachmentService implements IAttachmentService {
     }
 
     // Soft delete attachment
-    await this.attachmentRepository.softDelete(id, principal);
+    await this.attachmentRepository.delete(id, principal);
 
     // Note: Physical file deletion should be done via background job for safety
   }

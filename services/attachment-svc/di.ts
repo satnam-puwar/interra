@@ -18,8 +18,8 @@ import type {
   IStorageClient,
 } from '@domain/interfaces';
 
-import { KyselyAttachmentRepository } from '@infrastructure/repositories/kysely-attachment.repo';
-import { KyselyAttachmentLinkRepository } from '@infrastructure/repositories/kysely-attachment-link.repo';
+import { PgAttachmentRepository  } from '@src/infrastructure/repositories/attachment.repo.pg';
+import { PgAttachmentLinkRepository  } from '@src/infrastructure/repositories/attachment-link.repo.pg';
 import { AzureBlobStorageClient } from '@infrastructure/storage/azure-blob-storage';
 import { FileValidationService } from '@infrastructure/validation/file-validator';
 import { AttachmentService } from '@app/services/attachment.service';
@@ -61,8 +61,8 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
   }
 
   // Create repositories
-  const attachmentRepo = new KyselyAttachmentRepository(db);
-  const attachmentLinkRepo = new KyselyAttachmentLinkRepository(db);
+  const attachmentRepo = new PgAttachmentRepository (db);
+  const attachmentLinkRepo = new PgAttachmentLinkRepository (db);
 
   // Create infrastructure services
   const storageClient = new AzureBlobStorageClient();

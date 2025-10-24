@@ -10,7 +10,7 @@ import type {
 } from '@domain/entities/attachment-link.entity';
 import type { AttachmentLinksTable } from '@infrastructure/database/schemas/attachment-links-table';
 
-export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository {
+export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
 
   async create(
@@ -36,7 +36,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return KyselyAttachmentLinkRepository.mapToEntity(result);
+    return PgAttachmentLinkRepository.mapToEntity(result);
   }
 
   async findById(id: UUID, _principal: Principal): Promise<AttachmentLink | null> {
@@ -47,7 +47,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .where('deleted', '=', false)
       .executeTakeFirst();
 
-    return result ? KyselyAttachmentLinkRepository.mapToEntity(result) : null;
+    return result ? PgAttachmentLinkRepository.mapToEntity(result) : null;
   }
 
   async findByEntity(
@@ -66,7 +66,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .orderBy('createdAt', 'desc')
       .execute();
 
-    return results.map(r => KyselyAttachmentLinkRepository.mapToEntity(r));
+    return results.map(r => PgAttachmentLinkRepository.mapToEntity(r));
   }
 
   async findByAttachment(attachmentId: UUID, _principal: Principal): Promise<AttachmentLink[]> {
@@ -77,10 +77,10 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
       .where('deleted', '=', false)
       .execute();
 
-    return results.map(r => KyselyAttachmentLinkRepository.mapToEntity(r));
+    return results.map(r => PgAttachmentLinkRepository.mapToEntity(r));
   }
 
-  async softDelete(id: UUID, principal: Principal): Promise<void> {
+  async delete(id: UUID, principal: Principal): Promise<void> {
     await this.db
       .updateTable('attachment.attachment_links')
       .set({

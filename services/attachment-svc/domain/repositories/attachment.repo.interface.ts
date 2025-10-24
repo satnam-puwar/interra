@@ -15,6 +15,6 @@ export interface IAttachmentRepository {
     principal: Principal,
   ): Promise<PaginatedResult<Attachment>>;
   update(id: UUID, updates: Partial<Attachment>, principal: Principal): Promise<Attachment>;
-  softDelete(id: UUID, principal: Principal): Promise<void>;
+  delete(id: UUID, principal: Principal): Promise<void>;
   findByHash(hash: string, tenantId: UUID, principal: Principal): Promise<Attachment | null>;
 }
