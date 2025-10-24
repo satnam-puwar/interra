@@ -58,43 +58,65 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
   /**
    * Verify connection to Azure Event Hub during application startup
    * Tests ability to retrieve Event Hub properties without publishing data
+   * Implements retry logic to handle transient network failures during startup
    *
-   * Current timeout: ~5 seconds (uses the EventHubProducerClient's configured timeout)
-   * The Azure SDK's getEventHubProperties() will respect the client's retryOptions.timeoutInMs
+   * Timeout behavior:
+   * - Azure SDK default per-operation timeout: ~60 seconds
+   * - With 3 attempts and exponential backoff: max ~3 minutes total
+   * - Controlled by SDK's TryTimeout/OperationTimeout, not retryOptions.timeoutInMs
    *
-   * @throws {Error} If connection check fails
+   * @throws {Error} If connection check fails after all retry attempts
    */
   async checkConnection(): Promise<void> {
-    try {
-      // Get Event Hub properties as a lightweight connection test
-      // This validates credentials and Event Hub existence without sending data
-      // Timeout: Uses client's configured timeoutInMs (5s)
-      const properties = await this._producer.getEventHubProperties();
+    // Use same retry logic as publishing to handle transient failures
+    for (let attempt = 0; attempt < this._retryDelays.length + 1; attempt++) {
+      try {
+        // Get Event Hub properties as a lightweight connection test
+        // This validates credentials and Event Hub existence without sending data
+        const properties = await this._producer.getEventHubProperties();
 
-      this._logger?.info(
-        {
-          eventHubName: this._eventHubName,
-          partitionIds: properties.partitionIds,
-          createdOn: properties.createdOn,
-        },
-        'Event Hub connection verified',
-      );
-    } catch (error) {
-      const err = error as Error & { code?: string };
-      this._logger?.error(
-        {
-          eventHubName: this._eventHubName,
-          code: err?.code,
-          message: err?.message,
-        },
-        'Event Hub connection check failed',
-      );
+        this._logger?.info(
+          {
+            eventHubName: this._eventHubName,
+            partitionIds: properties.partitionIds,
+            createdOn: properties.createdOn,
+          },
+          'Event Hub connection verified',
+        );
 
-      throw new Error(
-        `Failed to connect to Event Hub '${this._eventHubName}': ${
-          err?.message ?? 'Unknown error'
-        }`,
-      );
+        return;
+      } catch (error) {
+        const isLastAttempt = attempt === this._retryDelays.length;
+        const err = error as Error & { retryable?: boolean; code?: string };
+        const retryable = err?.retryable !== false; // default to retry if unknown
+
+        this._logger?.error(
+          {
+            eventHubName: this._eventHubName,
+            attempt: attempt + 1,
+            maxAttempts: this._retryDelays.length + 1,
+            retryable,
+            code: err?.code,
+            message: err?.message,
+          },
+          !retryable || isLastAttempt
+            ? 'Event Hub connection check failed (giving up)'
+            : 'Event Hub connection check failed, retrying...',
+        );
+
+        if (!retryable || isLastAttempt) {
+          throw new Error(
+            `Failed to connect to Event Hub '${this._eventHubName}' after ${attempt + 1} attempts: ${
+              err?.message ?? 'Unknown error'
+            }`,
+          );
+        }
+
+        // Wait before retry with exponential backoff
+        const delayMs = this._retryDelays[attempt];
+        this._logger?.info({ attempt: attempt + 1, delayMs }, 'Waiting before retry');
+        await sleep(delayMs);
+      }
     }
   }
 

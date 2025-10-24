@@ -117,7 +117,7 @@ describe('AzureEventHubLocationPublisher', () => {
       );
     });
 
-    it('should throw error and log when connection check fails', async () => {
+    it('should retry on retryable errors and eventually throw after all attempts fail', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
@@ -125,31 +125,50 @@ describe('AzureEventHubLocationPublisher', () => {
       };
       publisher.setLogger(mockLogger);
 
-      const connectionError = new Error('Connection refused');
-      mockGetEventHubProperties.mockRejectedValueOnce(connectionError);
+      const connectionError = Object.assign(new Error('Connection refused'), { retryable: true });
+      // Mock to fail all 3 attempts
+      mockGetEventHubProperties.mockRejectedValue(connectionError);
 
       await expect(publisher.checkConnection()).rejects.toThrow(
-        `Failed to connect to Event Hub '${eventHubName}': Connection refused`,
+        `Failed to connect to Event Hub '${eventHubName}' after 3 attempts: Connection refused`,
       );
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
+      // Should have attempted 3 times (initial + 2 retries)
+      expect(mockGetEventHubProperties).toHaveBeenCalledTimes(3);
+
+      // Should have logged "Waiting before retry" messages
+      expect(mockLogger.info).toHaveBeenCalledWith(
         expect.objectContaining({
-          eventHubName,
-          message: 'Connection refused',
+          attempt: 1,
+          delayMs: 500,
         }),
-        'Event Hub connection check failed',
+        'Waiting before retry',
+      );
+
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attempt: 2,
+          delayMs: 1000,
+        }),
+        'Waiting before retry',
       );
     });
 
-    it('should handle connection errors with error codes', async () => {
+    it('should not retry on non-retryable errors', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
 
-      const connectionError = Object.assign(new Error('Unauthorized'), { code: 'EAUTH' });
+      const connectionError = Object.assign(new Error('Unauthorized'), {
+        code: 'EAUTH',
+        retryable: false,
+      });
       mockGetEventHubProperties.mockRejectedValueOnce(connectionError);
 
       await expect(publisher.checkConnection()).rejects.toThrow(
-        `Failed to connect to Event Hub '${eventHubName}': Unauthorized`,
+        `Failed to connect to Event Hub '${eventHubName}' after 1 attempts: Unauthorized`,
       );
+
+      // Should only attempt once (no retries for non-retryable errors)
+      expect(mockGetEventHubProperties).toHaveBeenCalledTimes(1);
     });
 
     it('should handle connection check without logger', async () => {
