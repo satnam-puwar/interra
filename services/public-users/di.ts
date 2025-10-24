@@ -163,48 +163,76 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const locationService = new LocationService(locationRepo);
 
   // Initialize Azure Event Hub publisher for location updates
-  const eventHubConnectionString = process.env.EH_CONN;
-  if (eventHubConnectionString == null) {
-    throw new ConfigurationError('EH_CONN must be set');
+  // Declare before initialization to enable cleanup in catch block
+  let locationEventPublisher: ILocationEventPublisher | undefined;
+
+  try {
+    const eventHubConnectionString = process.env.EH_CONN;
+    if (eventHubConnectionString == null) {
+      throw new ConfigurationError('EH_CONN must be set');
+    }
+    const eventHubName = process.env.EH_LOCATIONS ?? 'locations-eh';
+    locationEventPublisher = new AzureEventHubLocationPublisher(
+      eventHubConnectionString,
+      eventHubName,
+    );
+
+    // Create use cases
+    const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
+
+    // Initialize notification settings service
+    const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
+    const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
+    // Initialize push notification device service
+    const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
+    const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
+    const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
+      pushNotificationDevicesRepo,
+      pushNotificationSettingsRepository,
+    );
+
+    // Return configured container only after successful initialization
+    // Provide the initialized services in the DI container.
+    return {
+      userService,
+      otpService,
+      googleAuthService,
+      firebaseAuthService,
+      externalAuthService,
+      policiesService,
+      locationService,
+
+      registerUserUseCase,
+      cacheService,
+      notificationSettingsService,
+      pushNotificationDeviceService,
+      authorizationService,
+      locationEventPublisher,
+    };
+  } catch (error) {
+    // Cleanup partially-initialized resources on error
+    console.error('❌ DI container initialization failed, cleaning up resources...');
+
+    // Close long-lived resources in reverse order of creation
+    if (locationEventPublisher != null) {
+      try {
+        await locationEventPublisher.close();
+        console.log('✅ Event Hub publisher closed');
+      } catch (closeError) {
+        console.error('⚠️ Failed to close Event Hub publisher:', closeError);
+      }
+    }
+
+    try {
+      await cacheService.disconnect();
+      console.log('✅ Cache service disconnected');
+    } catch (closeError) {
+      console.error('⚠️ Failed to disconnect cache service:', closeError);
+    }
+
+    // Rethrow the original error after cleanup
+    throw error;
   }
-  const eventHubName = process.env.EH_LOCATIONS ?? 'locations-eh';
-  const locationEventPublisher = new AzureEventHubLocationPublisher(
-    eventHubConnectionString,
-    eventHubName,
-  );
-
-  // Create use cases
-  const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
-
-  // Initialize notification settings service
-  const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
-  const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
-  // Initialize push notification device service
-  const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
-  const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
-  const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
-    pushNotificationDevicesRepo,
-    pushNotificationSettingsRepository,
-  );
-
-  // Return configured container
-  // Provide the initialized services in the DI container.
-  return {
-    userService,
-    otpService,
-    googleAuthService,
-    firebaseAuthService,
-    externalAuthService,
-    policiesService,
-    locationService,
-
-    registerUserUseCase,
-    cacheService,
-    notificationSettingsService,
-    pushNotificationDeviceService,
-    authorizationService,
-    locationEventPublisher,
-  };
 }
 
 // Graceful shutdown function
