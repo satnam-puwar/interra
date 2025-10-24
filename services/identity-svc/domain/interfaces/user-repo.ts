@@ -3,9 +3,6 @@
 import type { User } from '@domain/entities/user';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-// Opaque transaction type - hides infrastructure details from domain layer
-export type RepoTransaction = unknown;
-
 export type Status = 'active' | 'suspended' | 'disabled';
 export type SortDir = 'asc' | 'desc';
 export type UserSortColumn =
@@ -78,7 +75,7 @@ export interface UserListData {
 }
 
 export interface IUserRepository {
-  save(user: User, tx?: RepoTransaction): Promise<User>;
+  save(user: User): Promise<User>;
   getById(id: UUID): Promise<User | null>;
   getByAuthId(id: UUID): Promise<User | null>;
   getByEmail(email: string): Promise<User | null>;

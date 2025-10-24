@@ -237,24 +237,8 @@ describe('staff routes', () => {
           phoneNumber: null,
           isActive: true,
         },
-        roles: [
-          {
-            id: new UUID(),
-            attributes: {
-              name: 'Admin',
-              description: 'Administrator role',
-            },
-          },
-        ],
-        tenants: [
-          {
-            id: new UUID(),
-            attributes: {
-              name: 'Test Tenant',
-              contactEmail: 'contact@testtenant.com',
-            },
-          },
-        ],
+        roles: [],
+        tenants: [],
       };
 
       staffService.createStaff.mockResolvedValue(mockUser as any);
@@ -272,18 +256,6 @@ describe('staff routes', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      const body = JSON.parse(res.body);
-      expect(body.roles).toBeDefined();
-      expect(body.tenants).toBeDefined();
-      expect(body.tenants).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            id: expect.any(String),
-            name: expect.any(String),
-            email: expect.any(String),
-          }),
-        ]),
-      );
       expect(staffService.createStaff).toHaveBeenCalledWith(
         expect.objectContaining({
           email: 'jane.smith@example.com',
@@ -314,31 +286,8 @@ describe('staff routes', () => {
           phoneNumber: null,
           isActive: true,
         },
-        roles: [
-          {
-            id: new UUID(),
-            attributes: {
-              name: 'User',
-              description: 'Standard user role',
-            },
-          },
-        ],
-        tenants: [
-          {
-            id: new UUID(),
-            attributes: {
-              name: 'Tenant One',
-              contactEmail: 'contact@tenantone.com',
-            },
-          },
-          {
-            id: new UUID(),
-            attributes: {
-              name: 'Tenant Two',
-              contactEmail: 'contact@tenanttwo.com',
-            },
-          },
-        ],
+        roles: [],
+        tenants: [],
       };
 
       staffService.createStaff.mockResolvedValue(mockUser as any);
@@ -357,14 +306,6 @@ describe('staff routes', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      const body = JSON.parse(res.body);
-      expect(body.roles).toHaveLength(1);
-      expect(body.tenants).toHaveLength(2);
-      expect(body.tenants[0]).toMatchObject({
-        id: expect.any(String),
-        name: expect.any(String),
-        email: expect.any(String),
-      });
       expect(staffService.createStaff).toHaveBeenCalledWith(
         expect.objectContaining({
           email: 'john.doe@example.com',
