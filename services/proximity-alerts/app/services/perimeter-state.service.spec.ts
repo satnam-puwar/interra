@@ -276,14 +276,14 @@ describe('PerimeterStateService', () => {
       // Mock no previous state for both incidents
       vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(null);
-      vi.mocked(mockUserPerimeterStateRepository.upsertState).mockImplementation(
-        async state =>
-          ({
-            ...state,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          }) as UserPerimeterState,
-      );
+      vi.mocked(mockUserPerimeterStateRepository.upsertState).mockImplementation(async state => {
+        await Promise.resolve();
+        return {
+          ...state,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        } as UserPerimeterState;
+      });
 
       const transitions = await service.checkPerimeterTransition(
         new UUID(userId),

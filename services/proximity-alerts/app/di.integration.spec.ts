@@ -12,7 +12,7 @@ let containersReady = false;
 
 const PROXIMITY_SCHEMA = 'proximity';
 
-async function runMigrations(pgUrl: string) {
+async function runMigrations(pgUrl: string): Promise<void> {
   const pgMod = await import('pg');
   const client = new pgMod.Client({ connectionString: pgUrl });
   await client.connect();
@@ -77,17 +77,27 @@ describe('Integration: Location Processor DI container', () => {
               public hub: string,
             ) {}
 
-            async createBatch() {
+            async createBatch(): Promise<{ tryAdd: () => boolean; count: number }> {
+              // touch this to satisfy class-methods-use-this
+              void this.hub;
+              await Promise.resolve();
               return { tryAdd: () => true, count: 1 };
             }
 
-            async sendBatch() {}
+            async sendBatch(): Promise<void> {
+              void this.hub;
+              await Promise.resolve();
+            }
 
-            async getEventHubProperties() {
+            async getEventHubProperties(): Promise<{ name: string }> {
+              await Promise.resolve();
               return { name: this.hub };
             }
 
-            async close() {}
+            async close(): Promise<void> {
+              void this.hub;
+              await Promise.resolve();
+            }
           },
           EventHubConsumerClient: class {
             constructor(
@@ -96,15 +106,25 @@ describe('Integration: Location Processor DI container', () => {
               public hub: string,
             ) {}
 
-            subscribe() {
-              return { close: async () => undefined };
+            subscribe(): { close: () => Promise<void> } {
+              // touch this to satisfy class-methods-use-this
+              void this.hub;
+              return {
+                close: async (): Promise<void> => {
+                  await Promise.resolve();
+                },
+              };
             }
 
-            async getEventHubProperties() {
+            async getEventHubProperties(): Promise<{ name: string }> {
+              await Promise.resolve();
               return { name: this.hub };
             }
 
-            async close() {}
+            async close(): Promise<void> {
+              void this.hub;
+              await Promise.resolve();
+            }
           },
         };
       });

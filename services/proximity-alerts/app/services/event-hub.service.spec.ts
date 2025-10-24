@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventHubService } from './event-hub.service';
 
 vi.mock('@azure/event-hubs', () => {
-  const defaultCreateBatch = vi.fn(async () => ({
-    events: [],
-    count: 1,
-    tryAdd: vi.fn().mockReturnValue(true),
-  }));
+  const defaultCreateBatch = vi.fn(async () => {
+    await Promise.resolve();
+    return {
+      events: [],
+      count: 1,
+      tryAdd: vi.fn().mockReturnValue(true),
+    };
+  });
 
   class EventHubProducerClient {
     constructor(
@@ -15,10 +18,12 @@ vi.mock('@azure/event-hubs', () => {
     ) {}
 
     async createBatch(): Promise<unknown> {
+      void this.name;
       return await defaultCreateBatch();
     }
 
     async sendBatch(): Promise<void> {
+      void this.name;
       await Promise.resolve();
     }
 
@@ -28,6 +33,7 @@ vi.mock('@azure/event-hubs', () => {
     }
 
     async close(): Promise<void> {
+      void this.name;
       await Promise.resolve();
     }
   }

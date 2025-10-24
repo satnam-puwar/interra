@@ -42,8 +42,9 @@ function main() {
   let json: Settings = {};
   try {
     json = JSON.parse(readFileSync(settingsPath, 'utf8')) as Settings;
-  } catch (err: any) {
-    console.error(`[extract-cosmos-config] Failed to read/parse ${settingsPath}: ${err?.message ?? String(err)}`);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[extract-cosmos-config] Failed to read/parse ${settingsPath}: ${msg}`);
     // Fail fast to avoid continuing with an empty config
     process.exit(1);
   }

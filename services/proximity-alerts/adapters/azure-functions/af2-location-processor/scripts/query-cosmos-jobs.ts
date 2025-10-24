@@ -5,6 +5,28 @@
  */
 import { CosmosClient } from '@azure/cosmos';
 
+type NotificationHistoryDoc = {
+  id: string;
+  userId: string;
+  incidentId: string;
+  status: string;
+  deliveredAt?: string | number;
+  provider?: string;
+  errorMessage?: string;
+};
+
+type NotificationJobDoc = {
+  id: string;
+  userId: string;
+  incidentId: string;
+  status: string;
+  shardId?: string | number;
+  createdAt?: string | number;
+  updatedAt?: string | number;
+  metadata?: Record<string, unknown>;
+  errorMessage?: string;
+};
+
 // Parse from connection string if available, otherwise use individual env vars
 let endpoint = process.env.COSMOS_ENDPOINT || 'https://localhost:8081';
 let key = process.env.COSMOS_KEY || 'cosmosKeyPlaceholder=='; // Default for local emulator, must be overridden in prod/dev
@@ -51,14 +73,14 @@ async function main() {
     try {
       const container = database.container('notification_history');
       const { resources } = await container.items
-        .query('SELECT * FROM c ORDER BY c.deliveredAt DESC OFFSET 0 LIMIT 50')
+        .query<NotificationHistoryDoc>('SELECT * FROM c ORDER BY c.deliveredAt DESC OFFSET 0 LIMIT 50')
         .fetchAll();
 
       if (resources.length === 0) {
         console.log('No history records found.');
       } else {
         console.log(`Found ${resources.length} history record(s):\n`);
-        resources.forEach((record: any, idx: any) => {
+        resources.forEach((record, idx) => {
           console.log(`${idx + 1}. ID: ${record.id}`);
           console.log(`   User: ${record.userId}`);
           console.log(`   Incident: ${record.incidentId}`);
@@ -71,8 +93,9 @@ async function main() {
           console.log('');
         });
       }
-    } catch (error: any) {
-      console.error(`Error querying history: ${error.message}`);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
+      console.error(`Error querying history: ${msg}`);
     }
     return;
   }
@@ -82,14 +105,14 @@ async function main() {
     try {
       const container = database.container('notification_jobs');
       const { resources } = await container.items
-        .query('SELECT * FROM c ORDER BY c.createdAt DESC OFFSET 0 LIMIT 50')
+        .query<NotificationJobDoc>('SELECT * FROM c ORDER BY c.createdAt DESC OFFSET 0 LIMIT 50')
         .fetchAll();
 
       if (resources.length === 0) {
         console.log('No jobs found.');
       } else {
         console.log(`Found ${resources.length} job(s):\n`);
-        resources.forEach((job: any, idx: any) => {
+        resources.forEach((job, idx) => {
           console.log(`${idx + 1}. ID: ${job.id}`);
           console.log(`   User: ${job.userId}`);
           console.log(`   Incident: ${job.incidentId}`);
@@ -103,8 +126,9 @@ async function main() {
           console.log('');
         });
       }
-    } catch (error: any) {
-      console.error(`Error querying jobs: ${error.message}`);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
+      console.error(`Error querying jobs: ${msg}`);
     }
     return;
   }
@@ -124,21 +148,24 @@ async function main() {
       parameters.push({ name: '@incidentId', value: incidentId });
     }
 
-    const { resources } = await container.items.query({ query, parameters }).fetchAll();
+  const { resources } = await container.items.query<NotificationJobDoc>({ query, parameters }).fetchAll();
 
     if (resources.length === 0) {
       console.log('No jobs found for this user' + (incidentId ? ' and incident' : '') + '.');
     } else {
       console.log(`Found ${resources.length} job(s):\n`);
-      resources.forEach((job: any, idx:any) => {
+      resources.forEach((job, idx) => {
         console.log(`${idx + 1}. ID: ${job.id}`);
         console.log(`   Incident: ${job.incidentId}`);
         console.log(`   Status: ${job.status}`);
         console.log(`   Shard: ${job.shardId}`);
         console.log(`   Created: ${job.createdAt}`);
         console.log(`   Updated: ${job.updatedAt}`);
-        if (job.metadata?.notificationType) {
-          console.log(`   Type: ${job.metadata.notificationType}`);
+        if (job.metadata && typeof job.metadata === 'object' && 'notificationType' in job.metadata) {
+          const notificationType = (job.metadata as { notificationType?: unknown }).notificationType;
+          if (typeof notificationType === 'string') {
+            console.log(`   Type: ${notificationType}`);
+          }
         }
         if (job.errorMessage) {
           console.log(`   Error: ${job.errorMessage}`);
@@ -146,9 +173,14 @@ async function main() {
         console.log('');
       });
     }
-  } catch (error: any) {
-    console.error(`Error querying jobs: ${error.message}`);
-    if (error.code === 404) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`Error querying jobs: ${msg}`);
+    const maybeCode =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    if (typeof maybeCode === 'number' && maybeCode === 404) {
       console.error('Container "notification_jobs" not found. Ensure Cosmos DB is initialized.');
     }
   }
@@ -168,7 +200,7 @@ async function main() {
       parameters.push({ name: '@incidentId', value: incidentId });
     }
 
-    const { resources } = await container.items.query({ query, parameters }).fetchAll();
+  const { resources } = await container.items.query<NotificationHistoryDoc>({ query, parameters }).fetchAll();
 
     if (resources.length === 0) {
       console.log(
@@ -176,7 +208,7 @@ async function main() {
       );
     } else {
       console.log(`Found ${resources.length} history record(s):\n`);
-      resources.forEach((record: any, idx:any) => {
+      resources.forEach((record, idx) => {
         console.log(`${idx + 1}. ID: ${record.id}`);
         console.log(`   Incident: ${record.incidentId}`);
         console.log(`   Status: ${record.status}`);
@@ -188,9 +220,14 @@ async function main() {
         console.log('');
       });
     }
-  } catch (error: any) {
-    console.error(`Error querying history: ${error.message}`);
-    if (error.code === 404) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`Error querying history: ${msg}`);
+    const maybeCode =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    if (typeof maybeCode === 'number' && maybeCode === 404) {
       console.error('Container "notification_history" not found. Ensure Cosmos DB is initialized.');
     }
   }

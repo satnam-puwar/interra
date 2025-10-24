@@ -185,13 +185,7 @@ export default [
       '@typescript-eslint': tseslint.plugin,
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      // Relax stricter rules in tests for ergonomics and mocking
-      '@typescript-eslint/require-await': 'off',
-      '@typescript-eslint/explicit-function-return-type': 'off',
-      '@typescript-eslint/class-methods-use-this': 'off',
-      '@typescript-eslint/no-empty-function': 'off',
-      '@typescript-eslint/prefer-destructuring': 'off',
+      '@typescript-eslint/no-explicit-any': 'off'
     },
   },
   eslintPluginPrettierRecommended,

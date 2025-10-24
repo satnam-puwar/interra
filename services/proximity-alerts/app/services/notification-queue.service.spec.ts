@@ -85,8 +85,8 @@ describe('NotificationQueueService', () => {
 
     const svc = new NotificationQueueService(cosmosService);
 
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const items: NotificationTransitionItem[] = [
       {
@@ -134,8 +134,8 @@ describe('NotificationQueueService', () => {
 
     const svc = new NotificationQueueService(cosmosService);
 
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const items: NotificationTransitionItem[] = [
       {

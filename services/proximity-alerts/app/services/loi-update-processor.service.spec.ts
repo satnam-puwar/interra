@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LoiUpdateProcessorService } from './loi-update-processor.service';
 
-function makeContainer(overrides: Partial<any> = {}) {
+function makeContainer(overrides: Partial<any> = {}): any {
   const reverseGeofenceService = {
     findIncidentsForLoi: vi.fn(),
   };
@@ -118,7 +118,9 @@ describe('LoiUpdateProcessorService', () => {
     } as any);
 
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalledTimes(1);
-    const [items] = container.notificationQueueService.enqueueTransitions.mock.calls[0];
+    const [firstCall] = container.notificationQueueService.enqueueTransitions.mock
+      .calls as unknown as [unknown[]];
+    const [items] = firstCall as [any[]];
     expect(items[0].notificationType).toBe('ENTER');
     expect(items[0].userId.attributes.value).toBe('11111111-1111-4111-8111-111111111111');
     expect(items[0].incidentId.attributes.value).toBe('33333333-3333-4333-8333-333333333333');

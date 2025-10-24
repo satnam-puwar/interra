@@ -71,7 +71,7 @@ async function maybeSeedSampleData(db: Kysely<ProximityDatabase>) {
     `.execute(db);
 }
 
-async function getSeededIds(db: any): Promise<{ incidentId: string; loiId: string }> {
+async function getSeededIds(db: Kysely<ProximityDatabase>): Promise<{ incidentId: string; loiId: string }> {
   const incident = await db
     .selectFrom('proximity.incidents')
     .select(['incidentId'])
@@ -94,7 +94,7 @@ async function getSeededIds(db: any): Promise<{ incidentId: string; loiId: strin
   return { incidentId: incident.incidentId, loiId: loi.loiId };
 }
 
-async function verifyPostgres(db: any, userId: string) {
+async function verifyPostgres(db: Kysely<ProximityDatabase>, userId: string) {
   const states = await db
     .selectFrom('proximity.user_perimeter_state')
     .selectAll()
@@ -105,7 +105,7 @@ async function verifyPostgres(db: any, userId: string) {
 
   console.log('PostgreSQL user_perimeter_state (latest 5):');
   console.table(
-    states.map((s: any) => ({
+    states.map((s) => ({
       userId: s.userId,
       incidentId: s.incidentId,
       isInside: s.isInside,
@@ -118,7 +118,17 @@ async function verifyPostgres(db: any, userId: string) {
   );
 }
 
-async function verifyRedis(redisService: any, userId: string) {
+type RedisClientLike = {
+  keys(pattern: string): Promise<string[]>;
+  geopos(key: string, member: string): Promise<unknown>;
+};
+
+type RedisServiceLike = {
+  hGetAll(key: string): Promise<Record<string, unknown>>;
+  client?: RedisClientLike;
+};
+
+async function verifyRedis(redisService: RedisServiceLike, userId: string) {
   const catchupKey = `user:catchup:${userId}`;
   const catchup = await redisService.hGetAll(catchupKey);
   console.log('Redis catch-up:', catchup);
@@ -129,11 +139,11 @@ async function verifyRedis(redisService: any, userId: string) {
 
   try {
     // This may be disabled in production, fine for local dev
-    const keys: string[] = await (redisService.client as any).keys('user_locations:*');
+    const keys: string[] = (await redisService.client?.keys('user_locations:*')) ?? [];
     console.log('Redis sharded user_locations keys:', keys);
     if (keys.length > 0) {
       // Optionally read positions for the first key
-      const positions = await (redisService.client as any).geopos(keys[0], userId);
+      const positions = await redisService.client?.geopos(keys[0], userId);
       console.log(`GEOPOS for ${userId} in ${keys[0]}:`, positions);
     }
   } catch {
@@ -141,9 +151,16 @@ async function verifyRedis(redisService: any, userId: string) {
   }
 }
 
+type CosmosServiceLike = { jobExists(userId: string, incidentId: string): Promise<boolean> };
+type QueueServiceLike = {
+  enqueueTransitions(
+    items: Array<{ userId: UUID; incidentId: UUID; notificationType: string }>,
+  ): Promise<unknown>;
+};
+
 async function verifyCosmosDedup(
-  cosmosService: any,
-  queueService: any,
+  cosmosService: CosmosServiceLike,
+  queueService: QueueServiceLike,
   userId: string,
   incidentId: string,
 ) {

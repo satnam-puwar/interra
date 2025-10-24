@@ -21,6 +21,14 @@ import path from 'path';
 
 interface CLIOptions { user?: string; lat?: number; lon?: number; file?: string; batchSize?: number; proximityKm?: number; timestamp?: number }
 
+type LocationEvent = {
+  userId: string;
+  lat: number;
+  lon: number;
+  proximityKm?: number;
+  timestamp?: number;
+};
+
 function parseArgs(): CLIOptions {
   const out: CLIOptions = {};
   const args = process.argv.slice(2);
@@ -37,19 +45,31 @@ function parseArgs(): CLIOptions {
   return out;
 }
 
-function coerceEventShape(e: any) {
+function coerceEventShape(e: unknown): LocationEvent {
   if (e == null || typeof e !== 'object') throw new Error('Event must be an object');
-  if (typeof e.userId !== 'string') throw new Error('Event missing string userId');
-  if (typeof e.lat !== 'number') throw new Error('Event missing numeric lat');
-  if (typeof e.lon !== 'number') throw new Error('Event missing numeric lon');
-  if (e.proximityKm != null && typeof e.proximityKm !== 'number') throw new Error('proximityKm must be number');
-  // Accept legacy ts -> normalize to timestamp
-  if (e.timestamp == null && typeof e.ts === 'number') {
-    e.timestamp = e.ts;
-    delete e.ts;
+  const obj = e as Record<string, unknown>;
+
+  const userId = obj.userId;
+  const lat = obj.lat;
+  const lon = obj.lon;
+  const proximityKm = obj.proximityKm;
+  const timestampRaw = obj.timestamp;
+  const legacyTs = (obj as { ts?: unknown }).ts;
+
+  if (typeof userId !== 'string') throw new Error('Event missing string userId');
+  if (typeof lat !== 'number') throw new Error('Event missing numeric lat');
+  if (typeof lon !== 'number') throw new Error('Event missing numeric lon');
+  if (proximityKm != null && typeof proximityKm !== 'number') throw new Error('proximityKm must be number');
+
+  let timestamp: number | undefined;
+  if (timestampRaw == null && typeof legacyTs === 'number') {
+    timestamp = legacyTs;
+  } else if (timestampRaw != null) {
+    if (typeof timestampRaw !== 'number') throw new Error('timestamp must be number');
+    timestamp = timestampRaw;
   }
-  if (e.timestamp != null && typeof e.timestamp !== 'number') throw new Error('timestamp must be number');
-  return e;
+
+  return { userId, lat, lon, proximityKm: proximityKm as number | undefined, timestamp };
 }
 
 function loadEvents(opts: CLIOptions) {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CosmosService } from './cosmos.service';
 
 // Minimal in-memory fakes for @azure/cosmos Client shape we use
+
 vi.mock('@azure/cosmos', () => {
   const classifyQuery = (
     text: string,
@@ -13,7 +14,7 @@ vi.mock('@azure/cosmos', () => {
     | 'byShardAndStatus'
     | 'all' => {
     const norm = text.toLowerCase().replace(/\s+/g, ' ').trim();
-    const has = (n: string) => params.some(p => p.name.toLowerCase() === n.toLowerCase());
+    const has = (n: string): boolean => params.some(p => p.name.toLowerCase() === n.toLowerCase());
 
     if (has('@id') || /\bwhere\s+c\.id\s*=\s*@id\b/.test(norm)) return 'getById';
     if (has('@shardid') && has('@status')) return 'byShardAndStatus';
@@ -30,13 +31,15 @@ vi.mock('@azure/cosmos', () => {
       this.rows = rows;
     }
 
-    async create(doc: T) {
+    async create(doc: T): Promise<{ resource: T }> {
+      await Promise.resolve();
       this.rows.push(doc);
       return { resource: doc };
     }
 
     // Public, type-safe replace that encapsulates internal storage
-    async replaceById(id: string, doc: T) {
+    async replaceById(id: string, doc: T): Promise<{ resource: T }> {
+      await Promise.resolve();
       const idx = this.rows.findIndex(r => r.id === id);
       if (idx >= 0) {
         this.rows[idx] = doc;
@@ -44,12 +47,14 @@ vi.mock('@azure/cosmos', () => {
       return { resource: doc };
     }
 
-    query(q: { query?: string; parameters?: Array<{ name: string; value: unknown }> }) {
+    query(q: { query?: string; parameters?: Array<{ name: string; value: unknown }> }): {
+      fetchNext: () => Promise<{ resources: T[] }>;
+    } {
       const text: string = q?.query ?? '';
       const params: Array<{ name: string; value: unknown }> = q?.parameters ?? [];
-      const get = (n: string) => params.find(p => p.name === n)?.value as unknown;
+      const get = (n: string): unknown => params.find(p => p.name === n)?.value as unknown;
       const queryType = classifyQuery(text, params as Array<{ name: string; value: unknown }>);
-      const resources = this.rows.filter((r: any) => {
+      const resources = this.rows.filter((r: any): boolean => {
         switch (queryType) {
           case 'getById':
             return r.id === get('@id');
@@ -68,7 +73,12 @@ vi.mock('@azure/cosmos', () => {
             return true;
         }
       });
-      return { fetchNext: async () => ({ resources }) };
+      return {
+        fetchNext: async (): Promise<{ resources: T[] }> => {
+          await Promise.resolve();
+          return { resources };
+        },
+      };
     }
   }
   class Container<T extends { id: string }> {
@@ -78,9 +88,10 @@ vi.mock('@azure/cosmos', () => {
       this.items = new Items(initial);
     }
 
-    item(id: string, _pk: unknown) {
+    item(id: string, _pk: unknown): { replace: (doc: T) => Promise<{ resource: T }> } {
       return {
-        replace: async (doc: T) => {
+        replace: async (doc: T): Promise<{ resource: T }> => {
+          await Promise.resolve();
           this.byId.set(id, doc);
           // Use the Items API instead of mutating internals
           return this.items.replaceById(id, doc);
@@ -88,7 +99,10 @@ vi.mock('@azure/cosmos', () => {
       };
     }
 
-    async read() {
+    async read(): Promise<{ resource: { id: string } }> {
+      // touch this to satisfy class-methods-use-this
+      void this.items;
+      await Promise.resolve();
       return { resource: { id: 'container' } };
     }
   }
@@ -99,7 +113,7 @@ vi.mock('@azure/cosmos', () => {
       this.containersMap.set('notification_history', new Container<any>());
     }
 
-    container(name: string) {
+    container(name: string): Container<any> {
       const c = this.containersMap.get(name);
       if (!c) {
         const available = Array.from(this.containersMap.keys());
@@ -110,14 +124,17 @@ vi.mock('@azure/cosmos', () => {
       return c;
     }
 
-    async read() {
+    async read(): Promise<{ resource: { id: string } }> {
+      // touch this to satisfy class-methods-use-this
+      void this.containersMap;
+      await Promise.resolve();
       return { resource: { id: 'cosnodb-pub' } };
     }
   }
   class CosmosClient {
     private readonly databaseInst = new Database();
     databases = { createIfNotExists: vi.fn().mockResolvedValue(undefined) } as any;
-    database = (_name: string) => this.databaseInst;
+    database = (_name: string): Database => this.databaseInst;
   }
   return { CosmosClient };
 });
@@ -203,17 +220,18 @@ describe('CosmosService', () => {
 
   it('verifyInfrastructure logs success for db and containers', async () => {
     const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     await svc.verifyInfrastructure();
     expect(logSpy).toHaveBeenCalled();
     logSpy.mockRestore();
   });
 
   it('verifyInfrastructure warns when database read fails', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const svc = new CosmosService('http://localhost', 'key', 'prox');
     const db = (svc as any)._database;
-    db.read = async () => {
+    db.read = async (): Promise<never> => {
+      await Promise.resolve();
       throw new Error('db down');
     };
     await svc.verifyInfrastructure();
@@ -222,14 +240,15 @@ describe('CosmosService', () => {
   });
 
   it('verifyInfrastructure warns when a container read fails', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const svc = new CosmosService('http://localhost', 'key', 'prox');
     const db = (svc as any)._database;
     const origContainer = db.container.bind(db);
-    db.container = (name: string) => {
+    db.container = (name: string): any => {
       if (name === 'notification_history') {
         return {
-          read: async () => {
+          read: async (): Promise<unknown> => {
+            await Promise.resolve();
             throw new Error('missing');
           },
         } as any;
