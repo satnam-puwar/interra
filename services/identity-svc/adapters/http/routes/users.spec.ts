@@ -156,7 +156,9 @@ function buildFastifyWithUserService(
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendForgotPasswordUrl: vi.fn(),
+    createExternalTenant: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
   };
   const mockTenantService: ITenantService = {
     createTenant: vi.fn(),
@@ -354,7 +356,7 @@ describe('user routes', () => {
           username: 'johndoe',
           phoneNumber: '+1234567890',
           password: 'password123',
-          tenantId: payload.tenantId,
+          tenantId: new UUID(payload.tenantId),
           roleIds: payload.roleIds,
           groupIds: payload.groupIds,
           isActive: true,

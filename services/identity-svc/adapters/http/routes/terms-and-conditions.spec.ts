@@ -101,6 +101,8 @@ function buildFastifyWithTermsService(
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
