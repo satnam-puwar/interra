@@ -4,6 +4,7 @@ import type { ILoiUpdateProcessorService } from '@domain/interfaces/';
 import type { LoiUpdateEvent } from '@domain/types/events';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { extractEventDataValue, createUUIDFromEventData } from '@domain/types';
 
 export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
   constructor(private readonly container: ProximityAlertsDIContainer) {}
@@ -28,8 +29,16 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
     } = this.container;
 
     // Normalize IDs to UUID domain objects
-    const loiUUID = new UUID(String(loiEvent.loiId));
-    const userUUID = new UUID(String(loiEvent.userId));
+    const loiUUID = createUUIDFromEventData(loiEvent.loiId);
+    const userUUID = createUUIDFromEventData(loiEvent.userId);
+
+    if (!loiUUID || !userUUID) {
+      console.error('Invalid LOI or user ID in event', {
+        loiId: extractEventDataValue(loiEvent.loiId),
+        userId: extractEventDataValue(loiEvent.userId),
+      });
+      return;
+    }
 
     const rgiIncidents = await reverseGeofenceService.findIncidentsForLoi(loiUUID, userUUID);
 
@@ -41,10 +50,7 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       rgiIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
         if (incident === undefined || incident === null) {
-          const incId = String(
-            (incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-              (incidentId as unknown as string),
-          );
+          const incId = extractEventDataValue(incidentId);
           throw new NotFoundError(`Incident not found: ${incId}`);
         }
         return { incident, distanceMeters };
@@ -65,12 +71,7 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       )
       .map(t => ({
         userId: userUUID,
-        incidentId: new UUID(
-          String(
-            (t.incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-              (t.incidentId as unknown as string),
-          ),
-        ),
+        incidentId: new UUID(extractEventDataValue(t.incidentId)),
         notificationType: t.notificationType!,
       }));
     try {

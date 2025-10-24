@@ -7,6 +7,7 @@ import type {
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
+import { QueryResultMapper } from '@domain/types';
 
 export class PgIncidentRepository implements IIncidentRepository {
   private readonly _client: Kysely<ProximityDatabase>;
@@ -32,12 +33,20 @@ export class PgIncidentRepository implements IIncidentRepository {
       .where(sql<boolean>`ST_DWithin(i.location, ST_GeogFromText(${pointWkt}), ${radiusMeters})`)
       .execute();
 
-    return rows.map(r => ({
-      incidentId: new UUID(r.incidentId as unknown as string),
-      distanceMeters: (r as unknown as { distanceMeters: number }).distanceMeters,
-      incidentCreationTimestamp: (r as unknown as { incidentCreationTimestamp: Date })
-        .incidentCreationTimestamp,
-    }));
+    return rows.map(r => {
+      const incidentId = QueryResultMapper.extractField(r, 'incidentId') as string;
+      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters') as number;
+      const incidentCreationTimestamp = QueryResultMapper.extractField(
+        r,
+        'incidentCreationTimestamp',
+      ) as Date;
+
+      return {
+        incidentId: new UUID(incidentId),
+        distanceMeters,
+        incidentCreationTimestamp,
+      };
+    });
   }
 
   async findRecentActiveWithinPerimeter(
@@ -59,12 +68,20 @@ export class PgIncidentRepository implements IIncidentRepository {
       .where('i.incidentCreationTimestamp', '>', since)
       .execute();
 
-    return rows.map(r => ({
-      incidentId: new UUID(r.incidentId as unknown as string),
-      distanceMeters: (r as unknown as { distanceMeters: number }).distanceMeters,
-      incidentCreationTimestamp: (r as unknown as { incidentCreationTimestamp: Date })
-        .incidentCreationTimestamp,
-    }));
+    return rows.map(r => {
+      const incidentId = QueryResultMapper.extractField(r, 'incidentId') as string;
+      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters') as number;
+      const incidentCreationTimestamp = QueryResultMapper.extractField(
+        r,
+        'incidentCreationTimestamp',
+      ) as Date;
+
+      return {
+        incidentId: new UUID(incidentId),
+        distanceMeters,
+        incidentCreationTimestamp,
+      };
+    });
   }
 
   async create(incident: CreateIncidentPayload): Promise<Incident> {
@@ -72,8 +89,9 @@ export class PgIncidentRepository implements IIncidentRepository {
       .insertInto('proximity.incidents')
       .values(() => ({
         tenantId:
-          (incident.tenantId as unknown as UUID).attributes?.value ??
-          (incident.tenantId as unknown as string as string),
+          QueryResultMapper.extractField(incident, 'tenantId') ??
+          (incident.tenantId as UUID).attributes?.value ??
+          (incident.tenantId as string),
         name: incident.name,
         description: incident.description ?? null,
         radiusMeters: incident.radiusMeters,
@@ -134,8 +152,9 @@ export class PgIncidentRepository implements IIncidentRepository {
         ...(updates.tenantId !== undefined
           ? {
               tenantId:
-                (updates.tenantId as unknown as UUID)?.attributes?.value ??
-                (updates.tenantId as unknown as string as string),
+                QueryResultMapper.extractField(updates, 'tenantId') ??
+                (updates.tenantId as UUID)?.attributes?.value ??
+                (updates.tenantId as string),
             }
           : {}),
         ...(updates.name !== undefined ? { name: updates.name } : {}),

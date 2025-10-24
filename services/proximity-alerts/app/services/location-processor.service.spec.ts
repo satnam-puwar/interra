@@ -3,6 +3,70 @@ import { LocationProcessorService } from './location-processor.service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import * as validators from '@domain/events/validators';
 
+// Type definitions for Location Processor mock interfaces
+interface MockRedisService {
+  hGetAll(): Promise<Record<string, string>>;
+  geoAdd(): Promise<number>;
+  hSet(): Promise<number>;
+  client: {
+    expire(): Promise<number>;
+  };
+}
+
+interface MockCosmosService {
+  shouldEnqueue(): Promise<boolean>;
+  enqueueNotification(): Promise<void>;
+}
+
+interface MockPerimeterStateService {
+  checkPerimeterTransition(): Promise<unknown[]>;
+}
+
+interface MockIncidentPerimeterService {
+  findIncidentsWithinPerimeter(): Promise<Array<{ incidentId: UUID; distanceMeters: number }>>;
+  findRecentIncidentsWithinPerimeter(): Promise<unknown[]>;
+}
+
+interface MockReverseGeofenceService {
+  findActiveIncidentsForUser(): Promise<Array<{ loiId: UUID }>>;
+}
+
+interface MockRgiIndexService {
+  computeIncidentsForLoi(): Promise<void>;
+}
+
+interface MockIncidentRepository {
+  getById(): Promise<{ radiusMeters: number; incidentId: UUID } | undefined>;
+}
+
+interface MockNotificationQueueService {
+  enqueueTransitions(): Promise<{ attempted: number; enqueued: number }>;
+}
+
+interface MockLoiUpdateProcessorService {
+  processLoiUpdate(): Promise<void>;
+}
+
+interface MockLocationProcessorContainer {
+  redisService: MockRedisService;
+  cosmosService: MockCosmosService;
+  perimeterStateService: MockPerimeterStateService;
+  incidentPerimeterService: MockIncidentPerimeterService;
+  reverseGeofenceService: MockReverseGeofenceService;
+  rgiIndexService: MockRgiIndexService;
+  incidentRepository: MockIncidentRepository;
+  notificationQueueService: MockNotificationQueueService;
+  loiUpdateProcessorService: MockLoiUpdateProcessorService;
+}
+
+// Type for accessing private methods in tests
+interface LocationProcessorServicePrivate {
+  processLocationEvents(events: unknown[], context: { sourcePartitionId: string }): Promise<void>;
+  consumerClient: {
+    getEventHubProperties(): Promise<{ name: string }>;
+  };
+}
+
 vi.mock('@azure/event-hubs', () => ({
   EventHubConsumerClient: class {
     constructor(
@@ -37,7 +101,7 @@ describe('LocationProcessorService', () => {
     userLocationsGeohashPrecision: 5,
   };
 
-  const container = {
+  const container: MockLocationProcessorContainer = {
     redisService: {
       hGetAll: vi.fn(async () => {
         await Promise.resolve();
@@ -117,7 +181,7 @@ describe('LocationProcessorService', () => {
         await Promise.resolve();
       }),
     },
-  } as any;
+  };
 
   let svc: LocationProcessorService;
 
@@ -139,27 +203,33 @@ describe('LocationProcessorService', () => {
     const events = [
       { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
     ];
-    // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents(events, { sourcePartitionId: '0' });
+    // Access private method for unit test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(events, {
+      sourcePartitionId: '0',
+    });
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
     expect(container.redisService.geoAdd).toHaveBeenCalled();
     expect(container.rgiIndexService.computeIncidentsForLoi).toHaveBeenCalled();
   });
 
   it('returns early when no events in batch', async () => {
-    // @ts-ignore accessing private for unit test
+    // Access private method for unit test
     await expect(
-      (svc as any).processLocationEvents([], { sourcePartitionId: '0' }),
+      (svc as unknown as LocationProcessorServicePrivate).processLocationEvents([], {
+        sourcePartitionId: '0',
+      }),
     ).resolves.toBeUndefined();
   });
 
   it('skips invalid events', async () => {
     const spy = vi
       .spyOn(validators, 'validateLocationEvent')
-      .mockReturnValue({ isValid: false, errors: ['bad'] } as any);
-    // @ts-ignore accessing private for unit test
+      .mockReturnValue({ isValid: false, errors: ['bad'] });
+    // Access private method for unit test
     await expect(
-      (svc as any).processLocationEvents([{}], { sourcePartitionId: '0' }),
+      (svc as unknown as LocationProcessorServicePrivate).processLocationEvents([{}], {
+        sourcePartitionId: '0',
+      }),
     ).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
@@ -170,8 +240,8 @@ describe('LocationProcessorService', () => {
       await Promise.resolve();
       return false;
     });
-    // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents(
+    // Access private method for unit test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [
         {
           userId: '11111111-1111-4111-8111-111111111111',
@@ -191,8 +261,8 @@ describe('LocationProcessorService', () => {
       await Promise.resolve();
       return [] as unknown[];
     });
-    // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents(
+    // Access private method for unit test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [
         {
           userId: '11111111-1111-4111-8111-111111111111',
@@ -221,8 +291,8 @@ describe('LocationProcessorService', () => {
       container.incidentPerimeterService,
       'findRecentIncidentsWithinPerimeter',
     );
-    // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents(
+    // Access private method for unit test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [
         {
           userId: '11111111-1111-4111-8111-111111111111',
@@ -245,9 +315,9 @@ describe('LocationProcessorService', () => {
       return undefined;
     });
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    // @ts-ignore accessing private for unit test
+    // Access private method for unit test
     await expect(
-      (svc as any).processLocationEvents(
+      (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
         [
           {
             userId: '11111111-1111-4111-8111-111111111111',
@@ -268,10 +338,13 @@ describe('LocationProcessorService', () => {
       await Promise.resolve();
       return [] as unknown[];
     });
-    // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents([{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }], {
-      sourcePartitionId: '0',
-    });
+    // Access private method for unit test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
+      [{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }],
+      {
+        sourcePartitionId: '0',
+      },
+    );
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
   });
 
@@ -290,10 +363,13 @@ describe('LocationProcessorService', () => {
       container.incidentPerimeterService,
       'findRecentIncidentsWithinPerimeter',
     );
-    // @ts-ignore accessing private for unit test
-    await (svc as any).processLocationEvents([{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }], {
-      sourcePartitionId: '0',
-    });
+    // Access private method for unit test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
+      [{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }],
+      {
+        sourcePartitionId: '0',
+      },
+    );
     expect(spyRecent).not.toHaveBeenCalled();
     // We still execute the normal perimeter lookup
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
@@ -306,11 +382,14 @@ describe('LocationProcessorService', () => {
       return undefined;
     });
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    // @ts-ignore accessing private for unit test
+    // Access private method for unit test
     await expect(
-      (svc as any).processLocationEvents([{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }], {
-        sourcePartitionId: '0',
-      }),
+      (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
+        [{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }],
+        {
+          sourcePartitionId: '0',
+        },
+      ),
     ).resolves.toBeUndefined();
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
@@ -323,10 +402,9 @@ describe('LocationProcessorService', () => {
   });
 
   it('healthCheck throws when consumer fails', async () => {
-    // @ts-ignore reach into private consumer for test
-    (svc as any).consumerClient.getEventHubProperties = vi.fn(async () =>
-      Promise.reject(new Error('down')),
-    );
+    // Access private consumer for test
+    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
+      vi.fn(async () => Promise.reject(new Error('down')));
     await expect(svc.healthCheck()).rejects.toThrow('health check failed');
   });
 
@@ -373,8 +451,8 @@ describe('LocationProcessorService', () => {
       return undefined;
     });
 
-    // @ts-ignore private access for test
-    await (svc as any).processLocationEvents(
+    // Access private method for test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
       { sourcePartitionId: '0' },
     );
@@ -426,9 +504,9 @@ describe('LocationProcessorService', () => {
     });
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    // @ts-ignore private access for test
+    // Access private method for test
     await expect(
-      (svc as any).processLocationEvents(
+      (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
         [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
         { sourcePartitionId: '0' },
       ),
@@ -451,8 +529,8 @@ describe('LocationProcessorService', () => {
     container.rgiIndexService.computeIncidentsForLoi.mockClear();
     container.redisService.hSet.mockClear();
 
-    // @ts-ignore private access
-    await (svc as any).processLocationEvents(
+    // Access private method for test
+    await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
       { sourcePartitionId: '0' },
     );
@@ -475,7 +553,7 @@ describe('LocationProcessorService', () => {
     // Make location validator invalid so LOI path is used
     const locSpy = vi
       .spyOn(validators, 'validateLocationEvent')
-      .mockReturnValue({ isValid: false, errors: ['invalid'] } as any);
+      .mockReturnValue({ isValid: false, errors: ['invalid'] });
     const loiPayload = {
       loiId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       userId: '00000000-0000-0000-0000-000000000000',
@@ -486,10 +564,12 @@ describe('LocationProcessorService', () => {
     };
     const loiSpy = vi
       .spyOn(validators, 'validateLoiUpdateEvent')
-      .mockReturnValue({ isValid: true, data: loiPayload } as any);
+      .mockReturnValue({ isValid: true, data: loiPayload });
 
-    // @ts-ignore private access
-    await (svc2 as any).processLocationEvents([loiPayload], { sourcePartitionId: '0' });
+    // Access private method for test
+    await (svc2 as unknown as LocationProcessorServicePrivate).processLocationEvents([loiPayload], {
+      sourcePartitionId: '0',
+    });
     expect(container.loiUpdateProcessorService.processLoiUpdate).toHaveBeenCalledWith(loiPayload);
 
     locSpy.mockRestore();

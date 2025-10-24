@@ -272,7 +272,8 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     perimeterStateService,
     locationProcessorService,
     notificationQueueService,
-  } as unknown as ProximityAlertsDIContainer);
+    loiUpdateProcessorService: undefined, // Will be set after creation
+  } as ProximityAlertsDIContainer);
 
   // Wire the loiUpdateProcessorService into the location processor deps now that it exists
   locationProcessorService.setLoiUpdateProcessorService(loiUpdateProcessorService);

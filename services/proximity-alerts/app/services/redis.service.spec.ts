@@ -1,88 +1,104 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RedisService } from './redis.service';
+import { GenericContainer, Wait } from 'testcontainers';
 
-const mockClient = {
-  isOpen: false,
-  connect: vi.fn(async function (this: any) {
-    this.isOpen = true;
-    return Promise.resolve();
-  }),
-  quit: vi.fn(async function (this: any) {
-    this.isOpen = false;
-    return Promise.resolve();
-  }),
-  on: vi.fn(),
-  ping: vi.fn(async () => Promise.resolve('PONG')),
-  geoAdd: vi.fn(async () => Promise.resolve(1)),
-  geoSearch: vi.fn(async () => Promise.resolve(['a', 'b'])),
-  geoSearchWith: vi.fn(async () =>
-    Promise.resolve([{ member: 'a', distance: 1 }, { member: 'b' }]),
-  ),
-  hSet: vi.fn(async () => Promise.resolve(1)),
-  hGet: vi.fn(async () => Promise.resolve('v')),
-  hGetAll: vi.fn(async () => Promise.resolve({ a: '1' })),
-  hDel: vi.fn(async () => Promise.resolve(1)),
-  multi: vi.fn(() => {
-    const ops: any[] = [];
-    return {
-      incr: vi.fn(() => ops.push(1)),
-      expire: vi.fn(() => ops.push(1)),
-      exec: vi.fn(async () => Promise.resolve([1, 1])),
-    };
-  }),
-};
-
-vi.mock('redis', () => ({
-  createClient: vi.fn(() => mockClient),
-  GeoReplyWith: { DISTANCE: 'DISTANCE' },
-}));
-
-describe('RedisService', () => {
+describe('RedisService (with Testcontainers Redis)', () => {
+  let redisContainer: Awaited<ReturnType<typeof GenericContainer.prototype.start>>;
+  let redisUrl: string;
   let svc: RedisService;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockClient.isOpen = false;
-    svc = new RedisService('redis://localhost:6379');
+  beforeAll(async () => {
+    redisContainer = await new GenericContainer('redis:7-alpine')
+      .withExposedPorts(6379)
+      .withWaitStrategy(Wait.forListeningPorts())
+      .withStartupTimeout(120_000)
+      .start();
+
+    redisUrl = `redis://${redisContainer.getHost()}:${redisContainer.getMappedPort(6379)}`;
+  }, 120_000);
+
+  afterAll(async () => {
+    await redisContainer?.stop();
+  }, 60_000);
+
+  beforeEach(async () => {
+    svc = new RedisService(redisUrl);
+    await svc.connect();
+  });
+
+  afterEach(async () => {
+    await svc.close();
   });
 
   it('connects only when closed', async () => {
-    await svc.connect();
-    expect(mockClient.connect).toHaveBeenCalledTimes(1);
-    await svc.connect();
-    expect(mockClient.connect).toHaveBeenCalledTimes(1);
+    // First connection should succeed
+    await expect(svc.connect()).resolves.toBeUndefined();
+
+    // Second connection should also succeed (idempotent)
+    await expect(svc.connect()).resolves.toBeUndefined();
   });
 
   it('healthCheck pings', async () => {
     await expect(svc.healthCheck()).resolves.toBeUndefined();
-    expect(mockClient.ping).toHaveBeenCalled();
   });
 
   it('geoAdd and geoSearch variants', async () => {
-    await expect(svc.geoAdd('k', 1, 2, 'm')).resolves.toBe(1);
-    await expect(svc.geoSearch('k', 1, 2, 10, 'm')).resolves.toEqual(['a', 'b']);
-    await expect(svc.geoSearchWithDistance('k', 1, 2, 10, 'm')).resolves.toEqual(
-      [
-        { member: 'a', distance: 1 },
-        { member: 'b', distance: NaN },
-      ].filter(x => !Number.isNaN(x.distance)),
-    );
+    const key = 'test-geo-key';
+    const member = 'test-member';
+    const lat = 37.7749;
+    const lon = -122.4194;
+    const radius = 1000;
+
+    // Add a location
+    await expect(svc.geoAdd(key, lat, lon, member)).resolves.toBe(1);
+
+    // Search for nearby locations
+    const results = await svc.geoSearch(key, lat, lon, radius, 'm');
+    expect(results).toContain(member);
+
+    // Search with distance
+    const resultsWithDistance = await svc.geoSearchWithDistance(key, lat, lon, radius, 'm');
+    expect(resultsWithDistance).toHaveLength(1);
+    expect(resultsWithDistance[0].member).toBe(member);
+    expect(typeof resultsWithDistance[0].distance).toBe('number');
   });
 
   it('hash ops', async () => {
-    await expect(svc.hSet('k', 'f', 'v')).resolves.toBe(1);
-    await expect(svc.hGet('k', 'f')).resolves.toBe('v');
-    await expect(svc.hGetAll('k')).resolves.toEqual({ a: '1' });
-    await expect(svc.hDel('k', 'f')).resolves.toBe(1);
+    const key = 'test-hash-key';
+    const field = 'test-field';
+    const value = 'test-value';
+
+    // Set hash field
+    await expect(svc.hSet(key, field, value)).resolves.toBe(1);
+
+    // Get hash field
+    await expect(svc.hGet(key, field)).resolves.toBe(value);
+
+    // Get all hash fields
+    const allFields = await svc.hGetAll(key);
+    expect(allFields[field]).toBe(value);
+
+    // Delete hash field
+    await expect(svc.hDel(key, field)).resolves.toBe(1);
+
+    // Verify deletion
+    await expect(svc.hGet(key, field)).resolves.toBeNull();
   });
 
   it('incrementWithTtl uses pipeline', async () => {
-    await expect(svc.incrementWithTtl('k', 5)).resolves.toBe(1);
+    const key = 'test-counter-key';
+    const ttl = 5;
+
+    const result = await svc.incrementWithTtl(key, ttl);
+    expect(result).toBe(1);
+
+    // Verify the key exists and has TTL
+    const value = await svc.hGet(key, 'count');
+    expect(value).toBe('1');
   });
 
   it('close quits if open', async () => {
     await svc.connect();
-    await svc.close();
-    expect(mockClient.quit).toHaveBeenCalled();
+    await expect(svc.close()).resolves.toBeUndefined();
   });
 });

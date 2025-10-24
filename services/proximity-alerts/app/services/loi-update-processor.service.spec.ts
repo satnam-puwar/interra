@@ -1,17 +1,64 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LoiUpdateProcessorService } from './loi-update-processor.service';
 
-function makeContainer(overrides: Partial<any> = {}): any {
-  const reverseGeofenceService = {
+// Type definitions for LOI Update Processor mock interfaces
+interface MockReverseGeofenceService {
+  findIncidentsForLoi(): Promise<Array<{ incidentId: string; distanceMeters: number }>>;
+}
+
+interface MockIncidentRepository {
+  getById(): Promise<{
+    incidentId: { attributes: { value: string } };
+    tenantId: { attributes: { value: string } };
+    name: string;
+    radiusMeters: number;
+    status: string;
+    createdAt: Date;
+    updatedAt: Date;
+  } | null>;
+}
+
+interface MockPerimeterStateService {
+  checkPerimeterTransition(): Promise<
+    Array<{
+      incidentId: string;
+      shouldNotify: boolean;
+      notificationType?: string;
+    }>
+  >;
+}
+
+interface MockNotificationQueueService {
+  enqueueTransitions(): Promise<void>;
+}
+
+interface MockLoiUpdateContainer {
+  reverseGeofenceService: MockReverseGeofenceService;
+  incidentRepository: MockIncidentRepository;
+  perimeterStateService: MockPerimeterStateService;
+  notificationQueueService: MockNotificationQueueService;
+}
+
+interface LoiUpdateEvent {
+  userId: string;
+  loiId: string;
+  enabled: boolean;
+  lat: number;
+  lon: number;
+  radiusMeters: number;
+}
+
+function makeContainer(overrides: Partial<MockLoiUpdateContainer> = {}): MockLoiUpdateContainer {
+  const reverseGeofenceService: MockReverseGeofenceService = {
     findIncidentsForLoi: vi.fn(),
   };
-  const incidentRepository = {
+  const incidentRepository: MockIncidentRepository = {
     getById: vi.fn(),
   };
-  const perimeterStateService = {
+  const perimeterStateService: MockPerimeterStateService = {
     checkPerimeterTransition: vi.fn(),
   };
-  const notificationQueueService = {
+  const notificationQueueService: MockNotificationQueueService = {
     enqueueTransitions: vi.fn(),
   };
   return {
@@ -20,7 +67,7 @@ function makeContainer(overrides: Partial<any> = {}): any {
     perimeterStateService,
     notificationQueueService,
     ...overrides,
-  } as any;
+  };
 }
 
 describe('LoiUpdateProcessorService', () => {
@@ -28,7 +75,7 @@ describe('LoiUpdateProcessorService', () => {
 
   it('returns early on invalid event', async () => {
     const svc = new LoiUpdateProcessorService(makeContainer());
-    await svc.processLoiUpdate({ bogus: true } as any);
+    await svc.processLoiUpdate({ bogus: true } as LoiUpdateEvent);
     expect(true).toBe(true);
   });
 
@@ -42,7 +89,7 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    } as any);
+    } as LoiUpdateEvent);
     expect(container.reverseGeofenceService.findIncidentsForLoi).not.toHaveBeenCalled();
   });
 
@@ -58,7 +105,7 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    } as any);
+    } as LoiUpdateEvent);
 
     expect(container.reverseGeofenceService.findIncidentsForLoi).toHaveBeenCalled();
     expect(container.incidentRepository.getById).not.toHaveBeenCalled();
@@ -81,7 +128,7 @@ describe('LoiUpdateProcessorService', () => {
         lat: 37.1,
         lon: -122.1,
         radiusMeters: 1000,
-      } as any),
+      } as LoiUpdateEvent),
     ).rejects.toThrow(/Incident not found/);
   });
 
@@ -115,12 +162,18 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    } as any);
+    } as LoiUpdateEvent);
 
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalledTimes(1);
     const [firstCall] = container.notificationQueueService.enqueueTransitions.mock
       .calls as unknown as [unknown[]];
-    const [items] = firstCall as [any[]];
+    const [items] = firstCall as [
+      Array<{
+        notificationType: string;
+        userId: { attributes: { value: string } };
+        incidentId: { attributes: { value: string } };
+      }>,
+    ];
     expect(items[0].notificationType).toBe('ENTER');
     expect(items[0].userId.attributes.value).toBe('11111111-1111-4111-8111-111111111111');
     expect(items[0].incidentId.attributes.value).toBe('33333333-3333-4333-8333-333333333333');
@@ -152,7 +205,7 @@ describe('LoiUpdateProcessorService', () => {
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    } as any);
+    } as LoiUpdateEvent);
 
     expect(container.notificationQueueService.enqueueTransitions).not.toHaveBeenCalled();
   });

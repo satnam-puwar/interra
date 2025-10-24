@@ -6,6 +6,19 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import path from 'path';
 import fs from 'fs';
 
+// Type definition for the global test container
+interface ProximityTestContainer {
+  locationProcessorService?: { stop(): Promise<void> };
+  redisService?: { close(): Promise<void> };
+  eventHubService?: { close(): Promise<void> };
+  databaseService?: { close(): Promise<void> };
+  db?: { destroy(): Promise<void> };
+}
+
+declare global {
+  var proximityTestContainer: ProximityTestContainer | undefined;
+}
+
 let pg: StartedPostgreSqlContainer;
 let redis: StartedTestContainer;
 let containersReady = false;
@@ -139,8 +152,8 @@ describe('Integration: Location Processor DI container', () => {
 
   afterAll(async () => {
     try {
-      if ((global as any).__proximityTestContainer != null) {
-        const c = (global as any).__proximityTestContainer;
+      if (global.proximityTestContainer != null) {
+        const c = global.proximityTestContainer;
         await Promise.all([
           c.locationProcessorService?.stop?.().catch(() => undefined),
           c.redisService?.close?.().catch(() => undefined),
@@ -160,7 +173,7 @@ describe('Integration: Location Processor DI container', () => {
     }
     const { createProximityAlertsContainer } = await import('@app/di');
     const container = await createProximityAlertsContainer();
-    (global as any).__proximityTestContainer = container;
+    global.proximityTestContainer = container;
 
     const { cosmosService, locationProcessorService, incidentPerimeterService } = container;
     // Use typed spies instead of mutating implementation

@@ -6,6 +6,7 @@ import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 import { NotFoundError, UnprocessableEntityError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { LocationProcessorDeps } from './location-processor.deps';
+import { extractEventDataValue, createUUIDFromEventData } from '@domain/types';
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -171,19 +172,8 @@ export class LocationProcessorService implements ILocationProcessorService {
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
-    const userIdStr =
-      (userId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-      String(userId as unknown as string);
-    let userUUID: UUID | undefined;
-    if ((userId as unknown as { attributes?: { value?: string } })?.attributes?.value != null) {
-      userUUID = userId as unknown as UUID;
-    } else {
-      try {
-        userUUID = new UUID(userIdStr);
-      } catch {
-        userUUID = undefined;
-      }
-    }
+    const userIdStr = extractEventDataValue(userId);
+    const userUUID = createUUIDFromEventData(userId);
 
     // Catch-up guardrail: run a targeted recent-incidents query if significant movement or time elapsed
     try {
@@ -221,7 +211,7 @@ export class LocationProcessorService implements ILocationProcessorService {
             recentIncidents.map(async ({ incidentId, distanceMeters }) => {
               const incident = await incidentRepository.getById(incidentId);
               if (incident == null) {
-                const incId = String(incidentId as unknown as string);
+                const incId = extractEventDataValue(incidentId);
                 throw new NotFoundError(`Incident not found: ${incId}`);
               }
               return { incident, distanceMeters };
@@ -299,7 +289,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       nearbyIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
         if (incident == null) {
-          const incId = String(incidentId as unknown as string);
+          const incId = extractEventDataValue(incidentId);
           throw new NotFoundError(`Incident not found: ${incId}`);
         }
         return { incident, distanceMeters };
@@ -323,7 +313,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       if (!hasNotifyType) continue;
 
       // Resolve user UUID safely
-      let resolvedUser: UUID | undefined = userUUID;
+      let resolvedUser: UUID | undefined = userUUID ?? undefined;
       if (!resolvedUser) {
         try {
           resolvedUser = new UUID(userIdStr);
@@ -338,16 +328,8 @@ export class LocationProcessorService implements ILocationProcessorService {
       }
 
       // Resolve incident UUID safely
-      const incidentIdStr = String(
-        (t.incidentId as unknown as { attributes?: { value?: string } })?.attributes?.value ??
-          (t.incidentId as unknown as string),
-      );
-      let resolvedIncident: UUID | undefined;
-      try {
-        resolvedIncident = new UUID(incidentIdStr);
-      } catch {
-        resolvedIncident = undefined;
-      }
+      const incidentIdStr = extractEventDataValue(t.incidentId);
+      const resolvedIncident = createUUIDFromEventData(t.incidentId);
       if (!resolvedIncident) {
         skippedInvalidIds++;
         console.warn('Skipping transition due to invalid incidentId', {

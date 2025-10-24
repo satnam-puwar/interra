@@ -6,6 +6,7 @@ import type {
 } from '@domain/interfaces';
 import { NotFoundError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { extractEventDataValue } from '@domain/types';
 
 export class IncidentRGIReindexService implements IIncidentRGIReindexService {
   constructor(
@@ -23,7 +24,7 @@ export class IncidentRGIReindexService implements IIncidentRGIReindexService {
     }
 
     // Use incident.location WKT directly to compute distances against LOIs
-    const incidentPointWkt = incident.location as unknown as string;
+    const incidentPointWkt = extractEventDataValue(incident.location);
 
     const lois = await this.loiRepository.findEnabledWithinDistanceOfPoint(
       incidentPointWkt,

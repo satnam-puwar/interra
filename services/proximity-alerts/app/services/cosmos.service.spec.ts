@@ -1,8 +1,46 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CosmosService } from './cosmos.service';
 
-// Minimal in-memory fakes for @azure/cosmos Client shape we use
+// Type definitions for Cosmos mock interfaces
+interface MockCosmosItem {
+  id: string;
+  userId?: string;
+  incidentId?: string;
+  status?: string;
+  shardId?: number;
+  [key: string]: unknown;
+}
 
+interface MockCosmosQueryResult<T> {
+  fetchNext(): Promise<{ resources: T[] }>;
+}
+
+interface MockCosmosItems<T extends MockCosmosItem> {
+  create(doc: T): Promise<{ resource: T }>;
+  replaceById(id: string, doc: T): Promise<{ resource: T }>;
+  query(q: {
+    query?: string;
+    parameters?: Array<{ name: string; value: unknown }>;
+  }): MockCosmosQueryResult<T>;
+}
+
+interface MockCosmosContainer<T extends MockCosmosItem> {
+  items: MockCosmosItems<T>;
+  item(id: string, pk: unknown): { replace: (doc: T) => Promise<{ resource: T }> };
+  read(): Promise<{ resource: { id: string } }>;
+}
+
+interface MockCosmosDatabase {
+  container<T extends MockCosmosItem>(name: string): MockCosmosContainer<T>;
+  read(): Promise<{ resource: { id: string } }>;
+}
+
+interface MockCosmosClient {
+  databases: { createIfNotExists: ReturnType<typeof vi.fn> };
+  database(name: string): MockCosmosDatabase;
+}
+
+// Minimal in-memory fakes for @azure/cosmos Client shape we use
 vi.mock('@azure/cosmos', () => {
   const classifyQuery = (
     text: string,
@@ -25,7 +63,7 @@ vi.mock('@azure/cosmos', () => {
     return 'all';
   };
 
-  class Items<T extends { id: string }> {
+  class Items<T extends MockCosmosItem> implements MockCosmosItems<T> {
     private rows: T[];
     constructor(rows: T[] = []) {
       this.rows = rows;
@@ -47,14 +85,15 @@ vi.mock('@azure/cosmos', () => {
       return { resource: doc };
     }
 
-    query(q: { query?: string; parameters?: Array<{ name: string; value: unknown }> }): {
-      fetchNext: () => Promise<{ resources: T[] }>;
-    } {
+    query(q: {
+      query?: string;
+      parameters?: Array<{ name: string; value: unknown }>;
+    }): MockCosmosQueryResult<T> {
       const text: string = q?.query ?? '';
       const params: Array<{ name: string; value: unknown }> = q?.parameters ?? [];
-      const get = (n: string): unknown => params.find(p => p.name === n)?.value as unknown;
-      const queryType = classifyQuery(text, params as Array<{ name: string; value: unknown }>);
-      const resources = this.rows.filter((r: any): boolean => {
+      const get = (n: string): unknown => params.find(p => p.name === n)?.value;
+      const queryType = classifyQuery(text, params);
+      const resources = this.rows.filter((r: T): boolean => {
         switch (queryType) {
           case 'getById':
             return r.id === get('@id');
@@ -81,7 +120,8 @@ vi.mock('@azure/cosmos', () => {
       };
     }
   }
-  class Container<T extends { id: string }> {
+
+  class Container<T extends MockCosmosItem> implements MockCosmosContainer<T> {
     public items: Items<T>;
     private readonly byId = new Map<string, T>();
     constructor(initial: T[] = []) {
@@ -106,14 +146,15 @@ vi.mock('@azure/cosmos', () => {
       return { resource: { id: 'container' } };
     }
   }
-  class Database {
-    private readonly containersMap = new Map<string, Container<any>>();
+
+  class Database implements MockCosmosDatabase {
+    private readonly containersMap = new Map<string, Container<MockCosmosItem>>();
     constructor() {
-      this.containersMap.set('notification_jobs', new Container<any>());
-      this.containersMap.set('notification_history', new Container<any>());
+      this.containersMap.set('notification_jobs', new Container<MockCosmosItem>());
+      this.containersMap.set('notification_history', new Container<MockCosmosItem>());
     }
 
-    container(name: string): Container<any> {
+    container<T extends MockCosmosItem>(name: string): Container<T> {
       const c = this.containersMap.get(name);
       if (!c) {
         const available = Array.from(this.containersMap.keys());
@@ -121,7 +162,7 @@ vi.mock('@azure/cosmos', () => {
           `Cosmos mock: container '${name}' not found. Available: ${available.length > 0 ? available.join(', ') : '(none)'}`,
         );
       }
-      return c;
+      return c as unknown as Container<T>;
     }
 
     async read(): Promise<{ resource: { id: string } }> {
@@ -131,9 +172,10 @@ vi.mock('@azure/cosmos', () => {
       return { resource: { id: 'cosnodb-pub' } };
     }
   }
-  class CosmosClient {
+
+  class CosmosClient implements MockCosmosClient {
     private readonly databaseInst = new Database();
-    databases = { createIfNotExists: vi.fn().mockResolvedValue(undefined) } as any;
+    databases = { createIfNotExists: vi.fn().mockResolvedValue(undefined) };
     database = (_name: string): Database => this.databaseInst;
   }
   return { CosmosClient };
@@ -229,7 +271,8 @@ describe('CosmosService', () => {
   it('verifyInfrastructure warns when database read fails', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const svc = new CosmosService('http://localhost', 'key', 'prox');
-    const db = (svc as any)._database;
+    // Access private database property for testing
+    const db = (svc as unknown as { _database: MockCosmosDatabase })._database;
     db.read = async (): Promise<never> => {
       await Promise.resolve();
       throw new Error('db down');
@@ -242,18 +285,25 @@ describe('CosmosService', () => {
   it('verifyInfrastructure warns when a container read fails', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const svc = new CosmosService('http://localhost', 'key', 'prox');
-    const db = (svc as any)._database;
-    const origContainer = db.container.bind(db);
-    db.container = (name: string): any => {
+    // Access private database property for testing
+    const db = (svc as unknown as { _database: MockCosmosDatabase })._database;
+    const origContainer = db.container.bind(db) as <T extends MockCosmosItem>(
+      name: string,
+    ) => MockCosmosContainer<T>;
+    db.container = <T extends MockCosmosItem>(name: string): MockCosmosContainer<T> => {
       if (name === 'notification_history') {
         return {
-          read: async (): Promise<unknown> => {
+          items: {} as MockCosmosItems<T>,
+          item: (_id: string, _pk: unknown): { replace: (doc: T) => Promise<{ resource: T }> } => ({
+            replace: async (doc: T): Promise<{ resource: T }> => Promise.resolve({ resource: doc }),
+          }),
+          read: async (): Promise<never> => {
             await Promise.resolve();
             throw new Error('missing');
           },
-        } as any;
+        };
       }
-      return origContainer(name);
+      return origContainer<T>(name);
     };
     await svc.verifyInfrastructure();
     expect(warnSpy).toHaveBeenCalled();

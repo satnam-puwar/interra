@@ -10,6 +10,7 @@ import pino from 'pino';
 import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@app/di';
 import { ConfigurationError } from '@intterra/errors';
 import type { LocationEvent } from '@src/domain/interfaces';
+import { getEventHubContext, type AzureFunctionHandler } from '@domain/types';
 
 const logger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
@@ -18,18 +19,13 @@ const logger = pino({
 
 let container: ProximityAlertsDIContainer | null = null;
 
-export async function processLocationEventsHandler(
+const processLocationEventsHandler: AzureFunctionHandler<unknown[], void> = async (
   events: unknown[],
   context: InvocationContext,
-): Promise<void> {
+): Promise<void> => {
   try {
-    // InvocationContext doesn't strongly type Event Hubs fields; narrow via a local shape for safe access
-    const ctxAny = context as unknown as {
-      partitionId?: string;
-      bindingData?: { partitionContext?: { partitionId?: string } };
-    };
-    const partitionId =
-      ctxAny?.partitionId ?? ctxAny?.bindingData?.partitionContext?.partitionId ?? undefined;
+    // Use type-safe context access helper
+    const { partitionId } = getEventHubContext(context);
 
     logger.info(
       { count: Array.isArray(events) ? events.length : 0, partitionId },
@@ -83,7 +79,7 @@ export async function processLocationEventsHandler(
     logger.error({ err }, 'AF2 handler error');
     throw err;
   }
-}
+};
 
 // Define an Event Hub trigger using the v4 code-first model.
 // Env-based config mirrors the previous function.json.

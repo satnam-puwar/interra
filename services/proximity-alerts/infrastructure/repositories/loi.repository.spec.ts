@@ -5,6 +5,10 @@ import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer
 import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type {
+  CreateLocationOfInterestPayload,
+  UpdateLocationOfInterestPayload,
+} from '@domain/interfaces';
 
 describe('PgLocationOfInterestRepository (integration)', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
@@ -46,7 +50,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: wkt,
       radiusMeters: 1000,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
 
     expect(created.loiId).toBeInstanceOf(UUID);
     expect(created.userId.attributes.value).toBe(userId.attributes.value);
@@ -76,14 +80,14 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(0 0)',
       radiusMeters: 100,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
     const second = await repo.create({
       userId,
       name: 'Newer',
       location: 'POINT(1 1)',
       radiusMeters: 200,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
 
     // deterministically set createdAt to ensure ordering
     const baseTime = new Date('2025-01-01T00:00:00.000Z');
@@ -112,14 +116,14 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(2 2)',
       radiusMeters: 50,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
     await repo.create({
       userId,
       name: 'Disabled',
       location: 'POINT(3 3)',
       radiusMeters: 50,
       enabled: false,
-    } as any);
+    } as CreateLocationOfInterestPayload);
 
     const res = await repo.getEnabledByUserId(userId);
     expect(res).toHaveLength(1);
@@ -135,7 +139,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(0 0)',
       radiusMeters: 10,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
 
     const ts = new Date('2024-04-01T00:00:00.000Z');
     const updated = await repo.update(created.loiId, {
@@ -145,7 +149,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       description: null, // clear
       incidentCreationTimestamp: ts,
       location: 'POINT(0.5 0.5)',
-    } as any);
+    } as CreateLocationOfInterestPayload);
 
     expect(updated?.name).toBe('Updated');
     expect(updated?.radiusMeters).toBe(20);
@@ -162,8 +166,8 @@ describe('PgLocationOfInterestRepository (integration)', () => {
 
     // now clear incidentCreationTimestamp by passing explicit undefined
     const cleared = await repo.update(created.loiId, {
-      incidentCreationTimestamp: undefined as unknown as Date,
-    } as any);
+      incidentCreationTimestamp: undefined,
+    } as UpdateLocationOfInterestPayload);
     expect(cleared?.incidentCreationTimestamp).toBeUndefined();
   });
 
@@ -175,7 +179,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(0 0)',
       radiusMeters: 10,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
     await expect(repo.delete(created.loiId)).resolves.toBe(true);
     await expect(repo.delete(created.loiId)).resolves.toBe(false);
   });
@@ -183,7 +187,12 @@ describe('PgLocationOfInterestRepository (integration)', () => {
   it('create rejects when location is missing (DB enforces NOT NULL)', async () => {
     const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb6');
     await expect(
-      repo.create({ userId, name: 'NoLoc', radiusMeters: 500, enabled: true } as any),
+      repo.create({
+        userId,
+        name: 'NoLoc',
+        radiusMeters: 500,
+        enabled: true,
+      } as CreateLocationOfInterestPayload),
     ).rejects.toThrow();
   });
 
@@ -195,8 +204,10 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(9 9)',
       radiusMeters: 100,
       enabled: true,
-    } as any);
-    await expect(repo.update(created.loiId, { location: null } as any)).rejects.toThrow();
+    } as CreateLocationOfInterestPayload);
+    await expect(
+      repo.update(created.loiId, { location: null } as UpdateLocationOfInterestPayload),
+    ).rejects.toThrow();
   });
 
   it('findEnabledWithinDistanceOfPoint returns LOIs within max distance with computed distance', async () => {
@@ -207,14 +218,14 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       location: 'POINT(-73.9851 40.7589)',
       radiusMeters: 900,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
     await repo.create({
       userId,
       name: 'Far',
       location: 'POINT(-0.1278 51.5074)',
       radiusMeters: 900,
       enabled: true,
-    } as any);
+    } as CreateLocationOfInterestPayload);
 
     const results = await repo.findEnabledWithinDistanceOfPoint('POINT(-73.9852 40.7590)', 2000);
     const ids = results.map(r => r.loiId.attributes.value);

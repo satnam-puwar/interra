@@ -7,6 +7,7 @@ import type {
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
+import { QueryResultMapper } from '@domain/types';
 
 export class PgLocationOfInterestRepository implements ILocationOfInterestRepository {
   private readonly _client: Kysely<ProximityDatabase>;
@@ -20,8 +21,9 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .insertInto('proximity.locations_of_interest')
       .values(() => ({
         userId:
-          (loi.userId as unknown as UUID).attributes?.value ??
-          (loi.userId as unknown as string as string),
+          QueryResultMapper.extractField(loi, 'userId') ??
+          (loi.userId as UUID).attributes?.value ??
+          (loi.userId as string),
         name: loi.name,
         description: loi.description ?? null,
         radiusMeters: loi.radiusMeters,
@@ -79,8 +81,9 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
         ...(updates.userId !== undefined
           ? {
               userId:
-                (updates.userId as unknown as UUID)?.attributes?.value ??
-                (updates.userId as unknown as string as string),
+                QueryResultMapper.extractField(updates, 'userId') ??
+                (updates.userId as UUID)?.attributes?.value ??
+                (updates.userId as string),
             }
           : {}),
         ...(updates.name !== undefined ? { name: updates.name } : {}),
@@ -155,17 +158,16 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .execute();
 
     return rows.map(r => {
-      const row = r as unknown as {
-        loiId: string;
-        userId: string;
-        radiusMeters: number;
-        distance: number;
-      };
+      const loiId = QueryResultMapper.extractField(r, 'loiId') as string;
+      const userId = QueryResultMapper.extractField(r, 'userId') as string;
+      const radiusMeters = QueryResultMapper.extractField(r, 'radiusMeters') as number;
+      const distance = QueryResultMapper.extractField(r, 'distance') as number;
+
       return {
-        loiId: new UUID(row.loiId),
-        userId: new UUID(row.userId),
-        radiusMeters: row.radiusMeters,
-        distance: row.distance,
+        loiId: new UUID(loiId),
+        userId: new UUID(userId),
+        radiusMeters,
+        distance,
       };
     });
   }

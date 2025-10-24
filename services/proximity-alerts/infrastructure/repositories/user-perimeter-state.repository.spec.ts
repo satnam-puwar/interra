@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PgUserPerimeterStateRepository } from './user-perimeter-state.repository';
 import { PgIncidentRepository } from './incident.repository';
+import type { UpsertUserPerimeterStatePayload } from '@domain/interfaces';
 
 let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let db: Kysely<ProximityDatabase>;
@@ -173,10 +174,16 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
   });
 
   it('upsertState throws when userId or incidentId missing', async () => {
-    await expect(repo.upsertState({} as any)).rejects.toThrow(BadValueError);
-    await expect(repo.upsertState({ userId: baseUser } as any)).rejects.toThrow(BadValueError);
+    await expect(repo.upsertState({} as UpsertUserPerimeterStatePayload)).rejects.toThrow(
+      BadValueError,
+    );
     await expect(
-      repo.upsertState({ incidentId: new UUID('44444444-4444-4444-8444-444444444444') } as any),
+      repo.upsertState({ userId: baseUser } as UpsertUserPerimeterStatePayload),
+    ).rejects.toThrow(BadValueError);
+    await expect(
+      repo.upsertState({
+        incidentId: new UUID('44444444-4444-4444-8444-444444444444'),
+      } as UpsertUserPerimeterStatePayload),
     ).rejects.toThrow(BadValueError);
   });
 });

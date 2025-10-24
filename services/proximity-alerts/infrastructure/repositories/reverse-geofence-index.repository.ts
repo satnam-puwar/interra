@@ -6,6 +6,18 @@ import type {
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
+
+// Type definitions for query results that handle both snake_case and camelCase field names
+type RgiQueryRow = {
+  incident_id?: string;
+  distance_meters?: number;
+  loi_id?: string;
+  // camelCase variants (from CamelCasePlugin)
+  incidentId?: string;
+  distanceMeters?: number;
+  loiId?: string;
+};
+
 export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRepository {
   private readonly _client: Kysely<ProximityDatabase>;
 
@@ -35,16 +47,24 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .execute();
 
     return rows.map(r => {
-      const anyRow = r as unknown as Record<string, unknown>;
-      const incident =
-        (anyRow.incident_id as string | undefined) ?? (anyRow.incidentId as string | undefined);
-      const distance =
-        (anyRow.distance_meters as number | undefined) ??
-        (anyRow.distanceMeters as number | undefined);
-      const loi = (anyRow.loi_id as string | undefined) ?? (anyRow.loiId as string | undefined);
+      const row = r as RgiQueryRow;
+      const incident = row.incident_id ?? row.incidentId;
+      const distance = row.distance_meters ?? row.distanceMeters;
+      const loi = row.loi_id ?? row.loiId;
+
+      if (
+        typeof incident !== 'string' ||
+        incident.length === 0 ||
+        typeof distance !== 'number' ||
+        typeof loi !== 'string' ||
+        loi.length === 0
+      ) {
+        throw new Error('Missing required fields in RGI query result');
+      }
+
       return {
         incidentId: new UUID(incident),
-        distanceMeters: distance as number,
+        distanceMeters: distance,
         loiId: new UUID(loi),
       };
     });
@@ -73,15 +93,17 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .execute();
 
     return rows.map(r => {
-      const anyRow = r as unknown as Record<string, unknown>;
-      const incident =
-        (anyRow.incident_id as string | undefined) ?? (anyRow.incidentId as string | undefined);
-      const distance =
-        (anyRow.distance_meters as number | undefined) ??
-        (anyRow.distanceMeters as number | undefined);
+      const row = r as RgiQueryRow;
+      const incident = row.incident_id ?? row.incidentId;
+      const distance = row.distance_meters ?? row.distanceMeters;
+
+      if (typeof incident !== 'string' || incident.length === 0 || typeof distance !== 'number') {
+        throw new Error('Missing required fields in RGI query result');
+      }
+
       return {
         incidentId: new UUID(incident),
-        distanceMeters: distance as number,
+        distanceMeters: distance,
       };
     });
   }

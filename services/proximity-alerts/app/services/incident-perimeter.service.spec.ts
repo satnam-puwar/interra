@@ -2,13 +2,24 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IncidentPerimeterService } from './incident-perimeter.service';
 
+// Type definition for mock incident repository
+interface MockIncidentRepository {
+  findActiveWithinPerimeter(): Promise<
+    Array<{
+      incidentId: UUID;
+      distanceMeters: number;
+      incidentCreationTimestamp: Date;
+    }>
+  >;
+}
+
 describe('IncidentPerimeterService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('returns mapped incidents with rounded distance', async () => {
-    const mockIncidentRepo = {
+    const mockIncidentRepo: MockIncidentRepository = {
       findActiveWithinPerimeter: vi.fn(async () =>
         Promise.resolve([
           {
@@ -18,7 +29,7 @@ describe('IncidentPerimeterService', () => {
           },
         ]),
       ),
-    } as any;
+    };
     const svc = new IncidentPerimeterService(mockIncidentRepo);
     const res = await svc.findIncidentsWithinPerimeter(1, 2, 100);
     expect(res).toEqual([

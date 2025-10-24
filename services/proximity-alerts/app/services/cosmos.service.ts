@@ -2,6 +2,7 @@ import { CosmosClient } from '@azure/cosmos';
 import { ExternalServiceError } from '@intterra/errors';
 import type { ICosmosService } from '@domain/interfaces';
 import type { NotificationHistory, NotificationJob } from '@domain/types';
+import { isCosmosError, isThroughputLimitError } from '@domain/types';
 
 export class CosmosService implements ICosmosService {
   private readonly _database: ReturnType<CosmosClient['database']>;
@@ -58,21 +59,13 @@ export class CosmosService implements ICosmosService {
         });
       } catch (e: unknown) {
         // If hitting account RU throughput limits (substatus 1028), log and proceed.
-        const err = e as {
-          code?: number;
-          substatus?: number | string;
-          headers?: Record<string, unknown>;
-        };
-        const sub =
-          (err.substatus as number | string | undefined) ??
-          (err.headers as Record<string, unknown> | undefined)?.['x-ms-substatus'];
-        if (err.code === 400 && (sub === 1028 || sub === '1028')) {
+        if (isCosmosError(e) && isThroughputLimitError(e)) {
           console.warn(
             'Cosmos auto-provision skipped due to account throughput limit (1028). Please create the database/containers manually or increase quota.',
           );
           return;
         }
-        throw new ExternalServiceError('Cosmos auto-provision failed', { cause: err });
+        throw new ExternalServiceError('Cosmos auto-provision failed', { cause: e });
       }
     })();
 

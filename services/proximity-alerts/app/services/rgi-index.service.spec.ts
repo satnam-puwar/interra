@@ -1,6 +1,22 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RGIIndexService } from './rgi-index.service';
+import type { IIncidentRepository, IReverseGeofenceIndexRepository } from '@domain/interfaces';
+
+// Type definitions for mock repositories
+interface MockIncidentRepository extends IIncidentRepository {
+  findActiveWithinPerimeter(): Promise<
+    Array<{
+      incidentId: UUID;
+      incidentCreationTimestamp: Date;
+      distanceMeters: number;
+    }>
+  >;
+}
+
+interface MockReverseGeofenceIndexRepository extends IReverseGeofenceIndexRepository {
+  replaceForLoiUser(): Promise<void>;
+}
 
 describe('RGIIndexService', () => {
   beforeEach(() => {
@@ -8,20 +24,40 @@ describe('RGIIndexService', () => {
   });
 
   it('computes and inserts entries inside tx', async () => {
-    const mockIncidentRepo = {
+    const mockIncidentRepo: MockIncidentRepository = {
       findActiveWithinPerimeter: vi.fn(async () =>
         Promise.resolve([
           {
-            incidentId: '00000000-0000-4000-8000-000000000007',
+            incidentId: new UUID('00000000-0000-4000-8000-000000000007'),
             incidentCreationTimestamp: new Date(),
-            distance: 50,
+            distanceMeters: 50,
           },
         ]),
       ),
-    } as any;
-    const mockRgiRepo = {
+      // Add all required methods from IIncidentRepository
+      create: vi.fn(),
+      getById: vi.fn(),
+      getByTenantId: vi.fn(),
+      getActiveByTenantId: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      findRecentActiveWithinPerimeter: vi.fn(),
+    };
+    const mockRgiRepo: MockReverseGeofenceIndexRepository = {
       replaceForLoiUser: vi.fn(async () => Promise.resolve()),
-    } as any;
+      // Add all required methods from IReverseGeofenceIndexRepository
+      create: vi.fn(),
+      getByUserId: vi.fn(),
+      getByIncidentId: vi.fn(),
+      getByLoiId: vi.fn(),
+      deleteByIncidentId: vi.fn(),
+      deleteByLoiId: vi.fn(),
+      deleteByUserId: vi.fn(),
+      deleteByLoiAndUser: vi.fn(),
+      getActiveIncidentsForUser: vi.fn(),
+      getIncidentsForLoi: vi.fn(),
+      replaceForIncident: vi.fn(),
+    };
     const svc = new RGIIndexService(mockIncidentRepo, mockRgiRepo);
     await svc.computeIncidentsForLoi(
       new UUID('00000000-0000-4000-8000-000000000008'),
