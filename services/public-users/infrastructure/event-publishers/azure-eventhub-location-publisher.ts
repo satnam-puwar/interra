@@ -30,7 +30,12 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
     }
 
     this._eventHubName = eventHubName;
-    this._producer = new EventHubProducerClient(connectionString, eventHubName);
+    this._producer = new EventHubProducerClient(connectionString, eventHubName, {
+      retryOptions: {
+        maxRetries: 0, // We handle retries ourselves
+        timeoutInMs: 10000, // 10 second timeout per attempt
+      },
+    });
   }
 
   /**

@@ -75,6 +75,7 @@ describe('location routes', () => {
       notificationSettingsService: {} as any,
       pushNotificationDeviceService: {} as any,
       authorizationService: {} as any,
+      locationEventPublisher: {} as any,
     };
     fastify.decorate('diContainer', diContainer as any);
     fastify.decorateRequest('diContainer', { getter: () => diContainer } as any);
