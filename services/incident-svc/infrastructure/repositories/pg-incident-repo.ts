@@ -1,17 +1,9 @@
-import { type Kysely } from 'kysely';
-import type {
-  IIncidentRepository,
-  IncidentDetailsData,
-  CountyDetails,
-  AgencyDetails,
-  CommandTeamDetails,
-  WildfireMetadata,
-  Perimeter,
-} from '@domain/interfaces';
+import { type Kysely, sql } from 'kysely';
+import type { IIncidentRepository } from '@domain/interfaces';
 import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import type { Point } from 'geojson';
 
 export class PgIncidentRepo implements IIncidentRepository {
   private readonly _client: Kysely<IncidentDatabase>;
@@ -88,20 +80,43 @@ export class PgIncidentRepo implements IIncidentRepository {
     });
   }
 
-  async getIncidentDetails(incidentId: UUID, tenantId: UUID): Promise<IncidentDetailsData> {
-    // Fetch the main incident
+  async getById(incidentId: UUID, tenantId: UUID): Promise<Incident | null> {
     const incidentRow = await this._client
       .selectFrom('core.incidents')
-      .selectAll()
+      .select([
+        'id',
+        'tenantId',
+        'name',
+        'description',
+        'incidentTypeId',
+        'incidentSubTypeId',
+        'incidentStatus',
+        'state',
+        'counties',
+        'startedAt',
+        'endedAt',
+        'workspaceId',
+        'incidentCommandTeam',
+        'adminUnits',
+        'locationDescription',
+        'isPublic',
+        'hasAttachments',
+        'parentIncidentId',
+        'hyperlinks',
+        'createdAt',
+        'updatedAt',
+        'createdBy',
+        'updatedBy',
+        sql<Point | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+      ])
       .where('id', '=', incidentId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirst();
 
     if (!incidentRow) {
-      throw new NotFoundError(`Incident with id ${incidentId.attributes.value} not found`);
+      return null;
     }
 
-    // Build incident entity
     const incidentAttributes: IncidentAttributes = {
       tenantId: new UUID(incidentRow.tenantId),
       name: incidentRow.name,
@@ -130,101 +145,12 @@ export class PgIncidentRepo implements IIncidentRepository {
       incidentAttributes.parentIncidentId = new UUID(incidentRow.parentIncidentId);
     if (incidentRow.hyperlinks != null) incidentAttributes.hyperlinks = incidentRow.hyperlinks;
 
-    const incident = new Incident(incidentAttributes, {
+    return new Incident(incidentAttributes, {
       id: new UUID(incidentRow.id),
       createdAt: incidentRow.createdAt,
       updatedAt: incidentRow.updatedAt,
       createdBy: new UUID(incidentRow.createdBy),
       updatedBy: new UUID(incidentRow.updatedBy),
     });
-
-    // Fetch county details
-    const countyDetails: CountyDetails[] = await this._client
-      .selectFrom('core.incident_counties as ic')
-      .innerJoin('lookup.counties as c', 'c.id', 'ic.countyId')
-      .select(['c.id', 'c.name', 'c.stateId'])
-      .where('ic.incidentId', '=', incidentId.attributes.value)
-      .where('ic.tenantId', '=', tenantId.attributes.value)
-      .execute();
-
-    // Fetch agency details
-    const agencyDetails: AgencyDetails[] = await this._client
-      .selectFrom('core.incident_agencies as ia')
-      .innerJoin('core.agencies as a', 'a.id', 'ia.agencyId')
-      .select(['a.id', 'a.name', 'a.tenantId'])
-      .where('ia.incidentId', '=', incidentId.attributes.value)
-      .where('ia.tenantId', '=', tenantId.attributes.value)
-      .execute();
-
-    // Fetch command team details
-    let commandTeamDetails: CommandTeamDetails | null = null;
-    if (incidentRow.incidentCommandTeam != null && incidentRow.incidentCommandTeam !== '') {
-      const commandTeam = await this._client
-        .selectFrom('core.command_teams')
-        .select(['id', 'name', 'description', 'tenantId'])
-        .where('id', '=', incidentRow.incidentCommandTeam)
-        .where('tenantId', '=', tenantId.attributes.value)
-        .executeTakeFirst();
-
-      if (commandTeam) {
-        commandTeamDetails = {
-          id: commandTeam.id,
-          name: commandTeam.name,
-          description: commandTeam.description,
-          tenantId: commandTeam.tenantId,
-        };
-      }
-    }
-
-    // Fetch wildfire metadata
-    let wildfireMetadata: WildfireMetadata | null = null;
-    const wildfireRow = await this._client
-      .selectFrom('core.incident_metadata_wildfire')
-      .selectAll()
-      .where('incidentId', '=', incidentId.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .executeTakeFirst();
-
-    if (wildfireRow) {
-      wildfireMetadata = {
-        id: wildfireRow.id,
-        incidentId: wildfireRow.incidentId ?? '',
-        cause: wildfireRow.cause,
-        acresBurned: wildfireRow.acresBurned,
-        fuelType: wildfireRow.fuelType,
-        containmentPercentage: wildfireRow.containmentPercentage,
-        expectedFullContainmentDate: wildfireRow.expectedFullContainmentDate,
-        createdAt: wildfireRow.createdAt,
-        updatedAt: wildfireRow.updatedAt,
-      };
-    }
-
-    // Fetch perimeters
-    const perimeterRows = await this._client
-      .selectFrom('core.incident_perimeters')
-      .selectAll()
-      .where('incidentId', '=', incidentId.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .execute();
-
-    const perimeters: Perimeter[] = perimeterRows.map(row => ({
-      id: row.id,
-      incidentId: row.incidentId ?? '',
-      active: row.active,
-      affectedArea: row.affectedArea,
-      affectedAreaUnitOfMeasure: row.affectedAreaUnitOfMeasure,
-      geom: row.geom,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-    }));
-
-    return {
-      incident,
-      countyDetails,
-      agencyDetails,
-      commandTeamDetails,
-      wildfireMetadata,
-      perimeters,
-    };
   }
 }

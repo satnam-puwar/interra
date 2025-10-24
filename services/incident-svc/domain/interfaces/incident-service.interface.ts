@@ -1,6 +1,6 @@
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { Incident } from '@domain/entities';
+import type { Incident, Perimeter, WildfireMetadata } from '@domain/entities';
 import type { Point } from 'geojson';
 
 export interface CreateIncidentPayload {
@@ -25,45 +25,22 @@ export interface CreateIncidentPayload {
 }
 
 export interface ServiceCountyDetails {
-  id: string;
+  id: UUID;
   name: string;
-  stateId: string;
+  stateId: UUID;
 }
 
 export interface ServiceAgencyDetails {
-  id: string;
+  id: UUID;
   name: string;
-  tenantId: string;
+  tenantId: UUID;
 }
 
 export interface ServiceCommandTeamDetails {
-  id: string;
+  id: UUID;
   name: string;
   description: string | null;
-  tenantId: string;
-}
-
-export interface ServiceWildfireMetadata {
-  id: string;
-  incidentId: string;
-  cause: string | null;
-  acresBurned: number | null;
-  fuelType: string | null;
-  containmentPercentage: number;
-  expectedFullContainmentDate: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface ServicePerimeter {
-  id: string;
-  incidentId: string;
-  active: boolean;
-  affectedArea: number | null;
-  affectedAreaUnitOfMeasure: string | null;
-  geom: unknown | null;
-  createdAt: Date;
-  updatedAt: Date;
+  tenantId: UUID;
 }
 
 export interface IncidentDetailsServiceData {
@@ -71,8 +48,8 @@ export interface IncidentDetailsServiceData {
   countyDetails: ServiceCountyDetails[];
   agencyDetails: ServiceAgencyDetails[];
   commandTeamDetails: ServiceCommandTeamDetails | null;
-  wildfireMetadata: ServiceWildfireMetadata | null;
-  perimeters: ServicePerimeter[];
+  wildfireMetadata: WildfireMetadata | null;
+  perimeters: Perimeter[];
 }
 
 export interface IIncidentService {

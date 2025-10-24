@@ -1,5 +1,5 @@
 import { type Kysely, type Selectable } from 'kysely';
-import type { ICommandTeamRepository } from '@domain/interfaces';
+import type { ICommandTeamRepository, CommandTeamDetails } from '@domain/interfaces';
 import { CommandTeam } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -40,5 +40,26 @@ export class PgCommandTeamRepo implements ICommandTeamRepository {
       .execute();
 
     return commandTeams.map(reconstructCommandTeam);
+  }
+
+  async getById(id: UUID, tenantId: UUID): Promise<CommandTeamDetails | null> {
+    const commandTeam = await this._client
+      .selectFrom('core.command_teams')
+      .select(['id', 'name', 'description', 'tenantId'])
+      .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst();
+
+    if (!commandTeam) {
+      return null;
+    }
+
+    return {
+      id: new UUID(commandTeam.id),
+      name: commandTeam.name,
+      description: commandTeam.description,
+      tenantId: new UUID(commandTeam.tenantId),
+    };
   }
 }

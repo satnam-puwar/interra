@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { Incident } from '@domain/entities';
+import { Incident, WildfireMetadata, Perimeter } from '@domain/entities';
 import type { IIncidentService } from '@domain/interfaces';
 import type { IAuthorizationService } from '@intterra/authz';
 import { fastifyAuthn, fastifyAuthz } from '@intterra/http';
@@ -439,7 +439,7 @@ describe('Incident Routes', () => {
     });
   });
 
-  describe('GET /incidents/:id', () => {
+  describe('GET /incidents/:id/details', () => {
     const testIncidentId = new UUID('797b7316-6265-41f6-903b-ad7678abe358');
     const testCountyId1 = new UUID('c1c1c1c1-1111-4111-8111-111111111111');
     const testCountyId2 = new UUID('c2c2c2c2-2222-4222-8222-222222222222');
@@ -461,63 +461,79 @@ describe('Incident Routes', () => {
         testUserId,
       );
 
-      const mockDetailsData = {
-        incident: mockIncident,
-        countyDetails: [
-          {
-            id: testCountyId1.attributes.value,
-            name: 'Los Angeles',
-            stateId: '06',
-          },
-          {
-            id: testCountyId2.attributes.value,
-            name: 'Orange',
-            stateId: '06',
-          },
-        ],
-        agencyDetails: [
-          {
-            id: testAgencyId.attributes.value,
-            name: 'California Fire Department',
-            tenantId: testTenantId.attributes.value,
-          },
-        ],
-        commandTeamDetails: {
-          id: testCommandTeamId.attributes.value,
-          name: 'Alpha Team',
-          description: 'Primary response team',
-          tenantId: testTenantId.attributes.value,
-        },
-        wildfireMetadata: {
-          id: new UUID().attributes.value,
-          incidentId: testIncidentId.attributes.value,
-          cause: 'Lightning',
+      const mockWildfireMetadata = new WildfireMetadata(
+        {
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          cause: new UUID(),
           acresBurned: 150.5,
           fuelType: 'Timber',
           containmentPercentage: 45,
           expectedFullContainmentDate: new Date('2025-10-20T00:00:00.000Z'),
+        },
+        {
+          id: new UUID(),
           createdAt: new Date('2025-10-15T08:48:07.472Z'),
           updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+          createdBy: testUserId,
+          updatedBy: testUserId,
         },
-        perimeters: [
+      );
+
+      const mockPerimeter = new Perimeter(
+        {
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          active: true,
+          affectedArea: 200.75,
+          affectedAreaUnitOfMeasure: 'acres',
+          geom: null,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date('2025-10-15T08:48:07.472Z'),
+          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
+
+      const mockDetailsData = {
+        incident: mockIncident,
+        countyDetails: [
           {
-            id: new UUID().attributes.value,
-            incidentId: testIncidentId.attributes.value,
-            active: true,
-            affectedArea: 200.75,
-            affectedAreaUnitOfMeasure: 'acres',
-            geom: null,
-            createdAt: new Date('2025-10-15T08:48:07.472Z'),
-            updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+            id: testCountyId1,
+            name: 'Los Angeles',
+            stateId: new UUID(),
+          },
+          {
+            id: testCountyId2,
+            name: 'Orange',
+            stateId: new UUID(),
           },
         ],
+        agencyDetails: [
+          {
+            id: testAgencyId,
+            name: 'California Fire Department',
+            tenantId: testTenantId,
+          },
+        ],
+        commandTeamDetails: {
+          id: testCommandTeamId,
+          name: 'Alpha Team',
+          description: 'Primary response team',
+          tenantId: testTenantId,
+        },
+        wildfireMetadata: mockWildfireMetadata,
+        perimeters: [mockPerimeter],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/incidents/${testIncidentId.attributes.value}`,
+        url: `/incidents/${testIncidentId.attributes.value}/details`,
         headers: {
           authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
           'x-tenant-id': testTenantId.attributes.value,
@@ -567,7 +583,7 @@ describe('Incident Routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/incidents/${testIncidentId.attributes.value}`,
+        url: `/incidents/${testIncidentId.attributes.value}/details`,
         headers: {
           authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
           'x-tenant-id': testTenantId.attributes.value,
@@ -591,7 +607,7 @@ describe('Incident Routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/incidents/${testIncidentId.attributes.value}`,
+        url: `/incidents/${testIncidentId.attributes.value}/details`,
         headers: {
           authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
           'x-tenant-id': testTenantId.attributes.value,
@@ -605,7 +621,7 @@ describe('Incident Routes', () => {
     it('should return 400 when incident ID is not a valid UUID', async () => {
       const response = await fastify.inject({
         method: 'GET',
-        url: '/incidents/invalid-uuid',
+        url: '/incidents/invalid-uuid/details',
         headers: {
           authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
           'x-tenant-id': testTenantId.attributes.value,
@@ -619,7 +635,7 @@ describe('Incident Routes', () => {
     it('should return 401 when no authorization header is provided', async () => {
       const response = await fastify.inject({
         method: 'GET',
-        url: `/incidents/${testIncidentId.attributes.value}`,
+        url: `/incidents/${testIncidentId.attributes.value}/details`,
         headers: {
           'x-tenant-id': testTenantId.attributes.value,
         },
@@ -656,7 +672,7 @@ describe('Incident Routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/incidents/${testIncidentId.attributes.value}`,
+        url: `/incidents/${testIncidentId.attributes.value}/details`,
         headers: {
           authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
         },
@@ -667,6 +683,7 @@ describe('Incident Routes', () => {
     });
 
     it('should include wildfire metadata when present', async () => {
+      const causeId = new UUID();
       const mockIncident = Incident.create(
         {
           tenantId: testTenantId,
@@ -680,22 +697,31 @@ describe('Incident Routes', () => {
         testUserId,
       );
 
+      const mockWildfireMetadata = new WildfireMetadata(
+        {
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          cause: causeId,
+          acresBurned: 500.25,
+          fuelType: 'Brush',
+          containmentPercentage: 75,
+          expectedFullContainmentDate: null,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date('2025-10-15T08:48:07.472Z'),
+          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
+
       const mockDetailsData = {
         incident: mockIncident,
         countyDetails: [],
         agencyDetails: [],
         commandTeamDetails: null,
-        wildfireMetadata: {
-          id: new UUID().attributes.value,
-          incidentId: testIncidentId.attributes.value,
-          cause: 'Human-caused',
-          acresBurned: 500.25,
-          fuelType: 'Brush',
-          containmentPercentage: 75,
-          expectedFullContainmentDate: null,
-          createdAt: new Date('2025-10-15T08:48:07.472Z'),
-          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
-        },
+        wildfireMetadata: mockWildfireMetadata,
         perimeters: [],
       };
 
@@ -703,7 +729,7 @@ describe('Incident Routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/incidents/${testIncidentId.attributes.value}`,
+        url: `/incidents/${testIncidentId.attributes.value}/details`,
         headers: {
           authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
           'x-tenant-id': testTenantId.attributes.value,
@@ -713,7 +739,7 @@ describe('Incident Routes', () => {
       expect(response.statusCode).toBe(200);
       const body = response.json();
       expect(body.attributes.wildfireMetadata).not.toBeNull();
-      expect(body.attributes.wildfireMetadata.cause).toBe('Human-caused');
+      expect(body.attributes.wildfireMetadata.cause).toBe(causeId.attributes.value);
       expect(body.attributes.wildfireMetadata.acresBurned).toBe(500.25);
       expect(body.attributes.wildfireMetadata.containmentPercentage).toBe(75);
     });
@@ -732,41 +758,56 @@ describe('Incident Routes', () => {
         testUserId,
       );
 
+      const mockPerimeter1 = new Perimeter(
+        {
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          active: true,
+          affectedArea: 100,
+          affectedAreaUnitOfMeasure: 'acres',
+          geom: null,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date('2025-10-15T08:00:00.000Z'),
+          updatedAt: new Date('2025-10-15T08:00:00.000Z'),
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
+
+      const mockPerimeter2 = new Perimeter(
+        {
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          active: false,
+          affectedArea: 50,
+          affectedAreaUnitOfMeasure: 'acres',
+          geom: null,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date('2025-10-14T08:00:00.000Z'),
+          updatedAt: new Date('2025-10-14T08:00:00.000Z'),
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
+
       const mockDetailsData = {
         incident: mockIncident,
         countyDetails: [],
         agencyDetails: [],
         commandTeamDetails: null,
         wildfireMetadata: null,
-        perimeters: [
-          {
-            id: new UUID().attributes.value,
-            incidentId: testIncidentId.attributes.value,
-            active: true,
-            affectedArea: 100,
-            affectedAreaUnitOfMeasure: 'acres',
-            geom: null,
-            createdAt: new Date('2025-10-15T08:00:00.000Z'),
-            updatedAt: new Date('2025-10-15T08:00:00.000Z'),
-          },
-          {
-            id: new UUID().attributes.value,
-            incidentId: testIncidentId.attributes.value,
-            active: false,
-            affectedArea: 50,
-            affectedAreaUnitOfMeasure: 'acres',
-            geom: null,
-            createdAt: new Date('2025-10-14T08:00:00.000Z'),
-            updatedAt: new Date('2025-10-14T08:00:00.000Z'),
-          },
-        ],
+        perimeters: [mockPerimeter1, mockPerimeter2],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/incidents/${testIncidentId.attributes.value}`,
+        url: `/incidents/${testIncidentId.attributes.value}/details`,
         headers: {
           authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
           'x-tenant-id': testTenantId.attributes.value,

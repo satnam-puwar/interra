@@ -527,72 +527,13 @@ describe('PgIncidentRepo', () => {
     });
   });
 
-  describe('getIncidentDetails', () => {
-    it('should get incident details with all related data', async () => {
-      // Query seeded data
-      const californiaState = await db
-        .selectFrom('lookup.states')
-        .select('id')
-        .where('fipsState', '=', '06')
-        .executeTakeFirst();
-
-      if (!californiaState) {
-        throw new Error('California state not found');
-      }
-
-      const counties = await db
-        .selectFrom('lookup.counties')
-        .select(['id', 'fipsCode', 'name'])
-        .where('stateId', '=', californiaState.id)
-        .limit(2)
-        .execute();
-
-      if (counties.length < 2) {
-        throw new Error('Not enough California counties found');
-      }
-
-      const [county1, county2] = counties;
-
-      const fireAgency = await db
-        .selectFrom('core.agencies')
-        .select('id')
-        .where('tenantId', '=', testTenantId)
-        .where('name', '=', 'Fire Department District 1')
-        .executeTakeFirst();
-
-      const lightningCause = await db
-        .selectFrom('core.cause_of_fire')
-        .select('id')
-        .where('tenantId', '=', testTenantId)
-        .where('value', '=', 'Lightning')
-        .executeTakeFirst();
-
-      const commandTeam = await db
-        .insertInto('core.command_teams')
-        .values({
-          tenantId: testTenantId,
-          name: 'Incident Command Team Alpha',
-          description: 'Primary command team',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .returning('id')
-        .executeTakeFirst();
-
-      if (!fireAgency || !lightningCause || !commandTeam) {
-        throw new Error('Required seeded data not found');
-      }
-
-      // Create incident with all relationships
+  describe('getById', () => {
+    it('should return incident when it exists', async () => {
       const incident = createMockIncident({
-        name: 'Major Wildfire Event',
-        description: 'Large wildfire affecting multiple counties',
+        name: 'Test Incident',
+        description: 'Test description',
         state: '06',
-        counties: [county1.fipsCode, county2.fipsCode],
-        incidentCommandTeam: new UUID(commandTeam.id),
-        locationDescription: 'Southern California region',
+        locationDescription: 'Test location',
         geom: {
           type: 'Point',
           coordinates: [-118.2437, 34.0522],
@@ -601,259 +542,32 @@ describe('PgIncidentRepo', () => {
 
       const savedIncident = await incidentRepo.save(incident);
 
-      // Insert county relationships
-      await db
-        .insertInto('core.incident_counties')
-        .values([
-          {
-            tenantId: testTenantId,
-            incidentId: savedIncident.id.attributes.value,
-            countyId: county1.id,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            tenantId: testTenantId,
-            incidentId: savedIncident.id.attributes.value,
-            countyId: county2.id,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-        ])
-        .execute();
-
-      // Insert agency relationship
-      await db
-        .insertInto('core.incident_agencies')
-        .values({
-          tenantId: testTenantId,
-          incidentId: savedIncident.id.attributes.value,
-          agencyId: fireAgency.id,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
-      // Insert wildfire metadata
-      await db
-        .insertInto('core.incident_metadata_wildfire')
-        .values({
-          tenantId: testTenantId,
-          incidentId: savedIncident.id.attributes.value,
-          cause: lightningCause.id,
-          acresBurned: 5000,
-          fuelType: 'Mixed brush and timber',
-          containmentPercentage: 35,
-          expectedFullContainmentDate: new Date('2025-10-20T12:00:00.000Z'),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
-      // Insert perimeters
-      await db
-        .insertInto('core.incident_perimeters')
-        .values([
-          {
-            tenantId: testTenantId,
-            incidentId: savedIncident.id.attributes.value,
-            active: true,
-            affectedArea: 5000,
-            affectedAreaUnitOfMeasure: 'acres',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            tenantId: testTenantId,
-            incidentId: savedIncident.id.attributes.value,
-            active: false,
-            affectedArea: 3000,
-            affectedAreaUnitOfMeasure: 'acres',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-        ])
-        .execute();
-
-      // Get incident details
-      const result = await incidentRepo.getIncidentDetails(
+      const result = await incidentRepo.getById(
         savedIncident.id,
         new UUID(testTenantId),
       );
 
       expect(result).not.toBeNull();
-      expect(result.incident).not.toBeNull();
-      expect(result.incident?.attributes.name).toBe('Major Wildfire Event');
-      expect(result.incident?.attributes.description).toBe(
-        'Large wildfire affecting multiple counties',
-      );
-      expect(result?.countyDetails).toHaveLength(2);
-      expect(result?.countyDetails[0].stateId).toBe(californiaState.id);
-      expect(result?.agencyDetails).toHaveLength(1);
-      expect(result?.agencyDetails[0].name).toBe('Fire Department District 1');
-      expect(result?.commandTeamDetails).not.toBeNull();
-      expect(result?.commandTeamDetails?.name).toBe('Incident Command Team Alpha');
-      expect(result?.wildfireMetadata).not.toBeNull();
-      expect(result?.wildfireMetadata?.acresBurned).toBe(5000);
-      // containmentPercentage comes back as string from DECIMAL field
-      expect(Number(result?.wildfireMetadata?.containmentPercentage)).toBe(35);
-      expect(result?.perimeters).toHaveLength(2);
-      expect(result?.perimeters.filter(p => p.active)).toHaveLength(1);
-    });
-
-    it('should get incident details with minimal data', async () => {
-      const incident = createMockIncident({
-        name: 'Simple Incident',
-        state: '06',
+      expect(result).toBeInstanceOf(Incident);
+      expect(result?.attributes.name).toBe('Test Incident');
+      expect(result?.attributes.description).toBe('Test description');
+      expect(result?.attributes.state).toBe('06');
+      expect(result?.attributes.locationDescription).toBe('Test location');
+      expect(result?.attributes.geom).toEqual({
+        type: 'Point',
+        coordinates: [-118.2437, 34.0522],
       });
-
-      const savedIncident = await incidentRepo.save(incident);
-      const result = await incidentRepo.getIncidentDetails(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
-
-      expect(result).not.toBeNull();
-      expect(result.incident).not.toBeNull();
-      expect(result.incident?.attributes.name).toBe('Simple Incident');
-      expect(result.countyDetails).toHaveLength(0);
-      expect(result?.agencyDetails).toHaveLength(0);
-      expect(result?.commandTeamDetails).toBeNull();
-      expect(result?.wildfireMetadata).toBeNull();
-      expect(result?.perimeters).toHaveLength(0);
     });
 
-    it('should throw NotFoundError when incident does not exist', async () => {
+    it('should return null when incident does not exist', async () => {
       const nonExistentId = new UUID();
 
-      await expect(
-        incidentRepo.getIncidentDetails(nonExistentId, new UUID(testTenantId)),
-      ).rejects.toThrow('Incident with id');
-    });
-
-    it('should return null command team when not set', async () => {
-      const incident = createMockIncident({
-        name: 'Incident Without Command Team',
-      });
-
-      const savedIncident = await incidentRepo.save(incident);
-      const result = await incidentRepo.getIncidentDetails(
-        savedIncident.id,
+      const result = await incidentRepo.getById(
+        nonExistentId,
         new UUID(testTenantId),
       );
 
-      expect(result).not.toBeNull();
-      expect(result.commandTeamDetails).toBeNull();
-    });
-
-    it('should return multiple perimeters when present', async () => {
-      const incident = createMockIncident({
-        name: 'Incident With Multiple Perimeters',
-      });
-
-      const savedIncident = await incidentRepo.save(incident);
-
-      // Insert 3 perimeters
-      await db
-        .insertInto('core.incident_perimeters')
-        .values([
-          {
-            tenantId: testTenantId,
-            incidentId: savedIncident.id.attributes.value,
-            active: true,
-            affectedArea: 1000,
-            affectedAreaUnitOfMeasure: 'acres',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            tenantId: testTenantId,
-            incidentId: savedIncident.id.attributes.value,
-            active: false,
-            affectedArea: 800,
-            affectedAreaUnitOfMeasure: 'acres',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            tenantId: testTenantId,
-            incidentId: savedIncident.id.attributes.value,
-            active: false,
-            affectedArea: 500,
-            affectedAreaUnitOfMeasure: 'acres',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-        ])
-        .execute();
-
-      const result = await incidentRepo.getIncidentDetails(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
-
-      expect(result).not.toBeNull();
-      expect(result.perimeters).toHaveLength(3);
-      expect(result?.perimeters[0].affectedArea).toBe(1000);
-      expect(result?.perimeters[1].affectedArea).toBe(800);
-      expect(result?.perimeters[2].affectedArea).toBe(500);
-    });
-
-    it('should handle wildfire metadata with null expectedFullContainmentDate', async () => {
-      const lightningCause = await db
-        .selectFrom('core.cause_of_fire')
-        .select('id')
-        .where('tenantId', '=', testTenantId)
-        .where('value', '=', 'Lightning')
-        .executeTakeFirst();
-
-      if (!lightningCause) {
-        throw new Error('Lightning cause not found');
-      }
-
-      const incident = createMockIncident({
-        name: 'Wildfire Without Containment Date',
-      });
-
-      const savedIncident = await incidentRepo.save(incident);
-
-      await db
-        .insertInto('core.incident_metadata_wildfire')
-        .values({
-          tenantId: testTenantId,
-          incidentId: savedIncident.id.attributes.value,
-          cause: lightningCause.id,
-          acresBurned: 2000,
-          fuelType: 'Grassland',
-          containmentPercentage: 10,
-          expectedFullContainmentDate: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
-      const result = await incidentRepo.getIncidentDetails(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
-
-      expect(result).not.toBeNull();
-      expect(result.wildfireMetadata).not.toBeNull();
-      expect(result.wildfireMetadata?.expectedFullContainmentDate).toBeNull();
+      expect(result).toBeNull();
     });
 
     it('should filter by tenant ID correctly', async () => {
@@ -896,181 +610,102 @@ describe('PgIncidentRepo', () => {
 
       const savedOtherIncident = await incidentRepo.save(otherIncident);
 
-      // Create incident for test tenant
-      const testIncident = createMockIncident({
-        name: 'Test Tenant Incident',
-      });
-
-      const savedTestIncident = await incidentRepo.save(testIncident);
-
-      // Get details for test tenant incident
-      const result = await incidentRepo.getIncidentDetails(
-        savedTestIncident.id,
+      // Try to get other tenant's incident with test tenant ID
+      const result = await incidentRepo.getById(
+        savedOtherIncident.id,
         new UUID(testTenantId),
       );
 
-      expect(result).not.toBeNull();
-      expect(result.incident).not.toBeNull();
-      expect(result.incident?.attributes.tenantId.attributes.value).toBe(testTenantId);
-      expect(result.incident?.attributes.name).toBe('Test Tenant Incident');
+      expect(result).toBeNull();
 
-      // Verify other tenant incident exists but is separate
-      const otherResult = await incidentRepo.getIncidentDetails(
+      // Verify we can get it with correct tenant ID
+      const otherResult = await incidentRepo.getById(
         savedOtherIncident.id,
         new UUID(otherTenantId),
       );
       expect(otherResult).not.toBeNull();
-      expect(otherResult.incident).not.toBeNull();
-      expect(otherResult.incident?.attributes.tenantId.attributes.value).toBe(otherTenantId);
+      expect(otherResult?.attributes.tenantId.attributes.value).toBe(otherTenantId);
     });
 
-    it('should return correct county state IDs', async () => {
-      const californiaState = await db
-        .selectFrom('lookup.states')
-        .select('id')
-        .where('fipsState', '=', '06')
-        .executeTakeFirst();
-
-      const losAngelesCounty = await db
-        .selectFrom('lookup.counties')
-        .select(['id', 'fipsCode'])
-        .where('fipsCode', '=', '06037')
-        .executeTakeFirst();
-
-      if (!californiaState || !losAngelesCounty) {
-        throw new Error('California state or LA county not found');
-      }
-
-      const incident = createMockIncident({
-        name: 'County State Test',
-        counties: [losAngelesCounty.fipsCode],
-      });
-
-      const savedIncident = await incidentRepo.save(incident);
-
-      await db
-        .insertInto('core.incident_counties')
+    it('should return incident with optional command team', async () => {
+      const commandTeam = await db
+        .insertInto('core.command_teams')
         .values({
           tenantId: testTenantId,
-          incidentId: savedIncident.id.attributes.value,
-          countyId: losAngelesCounty.id,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
-      const result = await incidentRepo.getIncidentDetails(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
-
-      expect(result).not.toBeNull();
-      expect(result.countyDetails).toHaveLength(1);
-      expect(result?.countyDetails[0].stateId).toBe(californiaState.id);
-    });
-
-    it('should return empty arrays for collections when no related entities exist', async () => {
-      const incident = createMockIncident({
-        name: 'Empty Collections Test',
-      });
-
-      const savedIncident = await incidentRepo.save(incident);
-      const result = await incidentRepo.getIncidentDetails(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
-
-      expect(result).not.toBeNull();
-      expect(result.countyDetails).toEqual([]);
-      expect(result.agencyDetails).toEqual([]);
-      expect(result.perimeters).toEqual([]);
-    });
-
-    it('should include all wildfire metadata fields', async () => {
-      const lightningCause = await db
-        .selectFrom('core.cause_of_fire')
-        .select('id')
-        .where('tenantId', '=', testTenantId)
-        .where('value', '=', 'Lightning')
-        .executeTakeFirst();
-
-      if (!lightningCause) {
-        throw new Error('Lightning cause not found');
-      }
-
-      const incident = createMockIncident({
-        name: 'Complete Wildfire Metadata Test',
-      });
-
-      const savedIncident = await incidentRepo.save(incident);
-
-      await db
-        .insertInto('core.incident_metadata_wildfire')
-        .values({
-          tenantId: testTenantId,
-          incidentId: savedIncident.id.attributes.value,
-          cause: lightningCause.id,
-          acresBurned: 12500,
-          fuelType: 'Dense forest',
-          containmentPercentage: 75,
-          expectedFullContainmentDate: new Date('2025-10-25T18:00:00.000Z'),
+          name: 'Incident Command Team Alpha',
+          description: 'Primary command team',
           createdAt: new Date(),
           updatedAt: new Date(),
           createdBy: systemUserId,
           updatedBy: systemUserId,
         })
-        .execute();
+        .returning('id')
+        .executeTakeFirst();
 
-      const result = await incidentRepo.getIncidentDetails(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
+      if (!commandTeam) {
+        throw new Error('Failed to create command team');
+      }
 
-      expect(result).not.toBeNull();
-      expect(result.wildfireMetadata).not.toBeNull();
-      expect(result?.wildfireMetadata?.cause).toBe(lightningCause.id);
-      expect(result?.wildfireMetadata?.acresBurned).toBe(12500);
-      expect(result?.wildfireMetadata?.fuelType).toBe('Dense forest');
-      // containmentPercentage comes back as string from DECIMAL field
-      expect(Number(result?.wildfireMetadata?.containmentPercentage)).toBe(75);
-      expect(result?.wildfireMetadata?.expectedFullContainmentDate).toBeInstanceOf(Date);
-    });
-
-    it('should include all perimeter fields', async () => {
       const incident = createMockIncident({
-        name: 'Complete Perimeter Fields Test',
+        name: 'Incident With Command Team',
+        incidentCommandTeam: new UUID(commandTeam.id),
       });
 
       const savedIncident = await incidentRepo.save(incident);
 
-      await db
-        .insertInto('core.incident_perimeters')
-        .values({
-          tenantId: testTenantId,
-          incidentId: savedIncident.id.attributes.value,
-          active: true,
-          affectedArea: 7500,
-          affectedAreaUnitOfMeasure: 'hectares',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
-      const result = await incidentRepo.getIncidentDetails(
+      const result = await incidentRepo.getById(
         savedIncident.id,
         new UUID(testTenantId),
       );
 
       expect(result).not.toBeNull();
-      expect(result.perimeters).toHaveLength(1);
-      expect(result?.perimeters[0].incidentId).toBe(savedIncident.id.attributes.value);
-      expect(result?.perimeters[0].active).toBe(true);
-      expect(result?.perimeters[0].affectedArea).toBe(7500);
-      expect(result?.perimeters[0].affectedAreaUnitOfMeasure).toBe('hectares');
-      expect(result?.perimeters[0].createdAt).toBeInstanceOf(Date);
-      expect(result?.perimeters[0].updatedAt).toBeInstanceOf(Date);
+      expect(result?.attributes.incidentCommandTeam?.attributes.value).toBe(commandTeam.id);
+    });
+
+    it('should return incident without optional command team', async () => {
+      const incident = createMockIncident({
+        name: 'Incident Without Command Team',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const result = await incidentRepo.getById(
+        savedIncident.id,
+        new UUID(testTenantId),
+      );
+
+      expect(result).not.toBeNull();
+      expect(result?.attributes.incidentCommandTeam).toBeUndefined();
+    });
+
+    it('should return incident with all required attributes', async () => {
+      const incident = createMockIncident({
+        name: 'Complete Incident Test',
+        description: 'Full description',
+        state: '06',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const result = await incidentRepo.getById(
+        savedIncident.id,
+        new UUID(testTenantId),
+      );
+
+      expect(result).not.toBeNull();
+      expect(result?.id).toBeInstanceOf(UUID);
+      expect(result?.attributes.tenantId).toBeInstanceOf(UUID);
+      expect(result?.attributes.incidentTypeId).toBeInstanceOf(UUID);
+      expect(result?.attributes.incidentStatus).toBeInstanceOf(UUID);
+      expect(result?.attributes.name).toBe('Complete Incident Test');
+      expect(result?.attributes.state).toBe('06');
+      expect(result?.attributes.startedAt).toBeInstanceOf(Date);
+      expect(typeof result?.attributes.isPublic).toBe('boolean');
+      expect(typeof result?.attributes.hasAttachments).toBe('boolean');
+      expect(result?.createdAt).toBeInstanceOf(Date);
+      expect(result?.updatedAt).toBeInstanceOf(Date);
+      expect(result?.createdBy).toBeInstanceOf(UUID);
+      expect(result?.updatedBy).toBeInstanceOf(UUID);
     });
   });
 });

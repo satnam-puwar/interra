@@ -525,4 +525,210 @@ describe('PgCountyRepo', () => {
       expect(result1[0].attributes.name).toBe(result2[0].attributes.name);
     });
   });
+
+  describe('getByIncidentId', () => {
+    const testTenantId = 'a47ac10b-58cc-4372-a567-0e02b2c3d490';
+    const testIncidentId = 'b47ac10b-58cc-4372-a567-0e02b2c3d491';
+    const systemUserId = 'c47ac10b-58cc-4372-a567-0e02b2c3d479';
+
+    beforeEach(async () => {
+      // Create incident type and status
+      const incidentType = await db
+        .insertInto('core.incident_type')
+        .values({
+          tenantId: testTenantId,
+          value: 'Wildfire',
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returning('id')
+        .executeTakeFirst();
+
+      const incidentStatus = await db
+        .insertInto('core.incident_status')
+        .values({
+          tenantId: testTenantId,
+          value: 'Active',
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returning('id')
+        .executeTakeFirst();
+
+      // Create test incident
+      if (incidentType && incidentStatus) {
+        await db
+          .insertInto('core.incidents')
+          .values({
+            id: testIncidentId,
+            tenantId: testTenantId,
+            name: 'Test Incident',
+            incidentTypeId: incidentType.id,
+            incidentStatus: incidentStatus.id,
+            state: '01',
+            startedAt: new Date(),
+            isPublic: false,
+            hasAttachments: false,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          })
+          .execute();
+      }
+    });
+
+    it('should return counties associated with an incident', async () => {
+      const county1 = createMockCounty({
+        name: 'Jefferson County',
+        fipsCounty: '001',
+        fipsCode: '01001',
+        stateId: new UUID(testStateId1),
+      });
+
+      const county2 = createMockCounty({
+        name: 'Madison County',
+        fipsCounty: '003',
+        fipsCode: '01003',
+        stateId: new UUID(testStateId1),
+      });
+
+      await db
+        .insertInto('lookup.counties')
+        .values([
+          {
+            id: county1.id.attributes.value,
+            stateId: testStateId1,
+            fipsCounty: county1.attributes.fipsCounty,
+            fipsCode: county1.attributes.fipsCode,
+            name: county1.attributes.name,
+          },
+          {
+            id: county2.id.attributes.value,
+            stateId: testStateId1,
+            fipsCounty: county2.attributes.fipsCounty,
+            fipsCode: county2.attributes.fipsCode,
+            name: county2.attributes.name,
+          },
+        ])
+        .execute();
+
+      await db
+        .insertInto('core.incident_counties')
+        .values([
+          {
+            tenantId: testTenantId,
+            incidentId: testIncidentId,
+            countyId: county1.id.attributes.value,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+          {
+            tenantId: testTenantId,
+            incidentId: testIncidentId,
+            countyId: county2.id.attributes.value,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+        ])
+        .execute();
+
+      const result = await countyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(2);
+      expect(result[0].id).toBeInstanceOf(UUID);
+      expect(result[0].stateId).toBeInstanceOf(UUID);
+      expect(result.map(c => c.name)).toContain('Jefferson County');
+      expect(result.map(c => c.name)).toContain('Madison County');
+    });
+
+    it('should return empty array when incident has no counties', async () => {
+      const result = await countyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(0);
+      expect(Array.isArray(result)).toBe(true);
+    });
+
+    it('should filter by tenant ID', async () => {
+      const otherTenantId = 'd47ac10b-58cc-4372-a567-0e02b2c3d492';
+      const county = createMockCounty({
+        name: 'Test County',
+        fipsCounty: '001',
+        fipsCode: '01001',
+        stateId: new UUID(testStateId1),
+      });
+
+      await db
+        .insertInto('lookup.counties')
+        .values({
+          id: county.id.attributes.value,
+          stateId: testStateId1,
+          fipsCounty: county.attributes.fipsCounty,
+          fipsCode: county.attributes.fipsCode,
+          name: county.attributes.name,
+        })
+        .execute();
+
+      await db
+        .insertInto('core.incident_counties')
+        .values({
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          countyId: county.id.attributes.value,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      const result = await countyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(otherTenantId),
+      );
+
+      expect(result).toHaveLength(0);
+    });
+
+    it('should return counties with correct stateId', async () => {
+      const county = createMockCounty({
+        name: 'State Test County',
+        fipsCounty: '001',
+        fipsCode: '01001',
+        stateId: new UUID(testStateId1),
+      });
+
+      await db
+        .insertInto('lookup.counties')
+        .values({
+          id: county.id.attributes.value,
+          stateId: testStateId1,
+          fipsCounty: county.attributes.fipsCounty,
+          fipsCode: county.attributes.fipsCode,
+          name: county.attributes.name,
+        })
+        .execute();
+
+      await db
+        .insertInto('core.incident_counties')
+        .values({
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          countyId: county.id.attributes.value,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      const result = await countyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(1);
+      expect(result[0].stateId.attributes.value).toBe(testStateId1);
+    });
+  });
 });

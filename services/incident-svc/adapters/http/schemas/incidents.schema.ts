@@ -1,5 +1,10 @@
 import { Type } from '@sinclair/typebox';
 import { createEntitySchema, pointSchema } from '@intterra/http';
+import { countyDetailsSchema } from './county.schema';
+import { agencyDetailsSchema } from './agency.schema';
+import { commandTeamDetailsSchema } from './command-team.schema';
+import { wildfireMetadataSchema } from './wildfire-metadata.schema';
+import { perimeterSchema } from './perimeter.schema';
 
 const incidentAttributes = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
@@ -44,48 +49,6 @@ export const createIncidentRequestSchema = Type.Object({
   hasAttachments: Type.Optional(Type.Boolean()),
   parentIncidentId: Type.Optional(Type.String({ format: 'uuid' })),
   hyperlinks: Type.Optional(Type.Array(Type.Unknown())),
-});
-
-const countyDetailsSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  name: Type.String(),
-  stateId: Type.String(),
-});
-
-const agencyDetailsSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  name: Type.String(),
-  tenantId: Type.String({ format: 'uuid' }),
-});
-
-const commandTeamDetailsSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
-  tenantId: Type.String({ format: 'uuid' }),
-});
-
-const wildfireMetadataSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  incidentId: Type.String({ format: 'uuid' }),
-  cause: Type.Union([Type.String(), Type.Null()]),
-  acresBurned: Type.Union([Type.Number(), Type.Null()]),
-  fuelType: Type.Union([Type.String(), Type.Null()]),
-  containmentPercentage: Type.Number(),
-  expectedFullContainmentDate: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-});
-
-const perimeterSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  incidentId: Type.String({ format: 'uuid' }),
-  active: Type.Boolean(),
-  affectedArea: Type.Union([Type.Number(), Type.Null()]),
-  affectedAreaUnitOfMeasure: Type.Union([Type.String(), Type.Null()]),
-  geom: Type.Union([Type.Unknown(), Type.Null()]),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
 });
 
 const incidentDetailsAttributes = Type.Object({

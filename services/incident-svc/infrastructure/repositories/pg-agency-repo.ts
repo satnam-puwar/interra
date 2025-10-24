@@ -1,5 +1,5 @@
 import { type Kysely, type Selectable } from 'kysely';
-import type { IAgencyRepository } from '@domain/interfaces';
+import type { IAgencyRepository, AgencyDetails } from '@domain/interfaces';
 import { Agency } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -38,5 +38,21 @@ export class PgAgencyRepo implements IAgencyRepository {
       .execute();
 
     return agencies.map(reconstructAgency);
+  }
+
+  async getByIncidentId(incidentId: UUID, tenantId: UUID): Promise<AgencyDetails[]> {
+    const agencyDetails = await this._client
+      .selectFrom('core.incident_agencies as ia')
+      .innerJoin('core.agencies as a', 'a.id', 'ia.agencyId')
+      .select(['a.id', 'a.name', 'a.tenantId'])
+      .where('ia.incidentId', '=', incidentId.attributes.value)
+      .where('ia.tenantId', '=', tenantId.attributes.value)
+      .execute();
+
+    return agencyDetails.map(agency => ({
+      id: new UUID(agency.id),
+      name: agency.name,
+      tenantId: new UUID(agency.tenantId),
+    }));
   }
 }

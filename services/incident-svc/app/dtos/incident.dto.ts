@@ -1,5 +1,10 @@
 import type { Incident } from '@domain/entities';
 import type { IncidentDetailsServiceData } from '@domain/interfaces/incident-service.interface';
+import type { CountyDetailsDTO } from './county-details.dto';
+import type { AgencyDetailsDTO } from './agency-details.dto';
+import type { CommandTeamDetailsDTO } from './command-team-details.dto';
+import type { WildfireMetadataDTO } from './wildfire-metadata.dto';
+import type { PerimeterDTO } from './perimeter.dto';
 
 export interface IncidentDTO {
   id: string;
@@ -28,48 +33,6 @@ export interface IncidentDTO {
     parentIncidentId: string | null;
     hyperlinks: unknown[] | null;
   };
-}
-
-export interface CountyDetailsDTO {
-  id: string;
-  name: string;
-  stateId: string;
-}
-
-export interface AgencyDetailsDTO {
-  id: string;
-  name: string;
-  tenantId: string;
-}
-
-export interface CommandTeamDetailsDTO {
-  id: string;
-  name: string;
-  description: string | null;
-  tenantId: string;
-}
-
-export interface WildfireMetadataDTO {
-  id: string;
-  incidentId: string;
-  cause: string | null;
-  acresBurned: number | null;
-  fuelType: string | null;
-  containmentPercentage: number;
-  expectedFullContainmentDate: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PerimeterDTO {
-  id: string;
-  incidentId: string;
-  active: boolean;
-  affectedArea: number | null;
-  affectedAreaUnitOfMeasure: string | null;
-  geom: unknown | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface IncidentDetailsDTO {
@@ -161,34 +124,34 @@ export function transformIncidentDetailsToDTO(
       incidentCommandTeam: data.incident.attributes.incidentCommandTeam?.attributes.value ?? null,
       adminUnits: data.incident.attributes.adminUnits ?? null,
       locationDescription: data.incident.attributes.locationDescription ?? null,
-      geom: data.incident.attributes.geom,
+      geom: data.incident.attributes.geom ?? null,
       isPublic: data.incident.attributes.isPublic,
       hasAttachments: data.incident.attributes.hasAttachments,
       parentIncidentId: data.incident.attributes.parentIncidentId?.attributes.value ?? null,
       hyperlinks: data.incident.attributes.hyperlinks ?? null,
       countyDetails: data.countyDetails.map(county => ({
-        id: county.id,
+        id: county.id.attributes.value,
         name: county.name,
-        stateId: county.stateId,
+        stateId: county.stateId.attributes.value,
       })),
       agencyDetails: data.agencyDetails.map(agency => ({
-        id: agency.id,
+        id: agency.id.attributes.value,
         name: agency.name,
-        tenantId: agency.tenantId,
+        tenantId: agency.tenantId.attributes.value,
       })),
       commandTeamDetails: data.commandTeamDetails
         ? {
-            id: data.commandTeamDetails.id,
+            id: data.commandTeamDetails.id.attributes.value,
             name: data.commandTeamDetails.name,
             description: data.commandTeamDetails.description,
-            tenantId: data.commandTeamDetails.tenantId,
+            tenantId: data.commandTeamDetails.tenantId.attributes.value,
           }
         : null,
       wildfireMetadata: data.wildfireMetadata
         ? {
-            id: data.wildfireMetadata.id,
-            incidentId: data.wildfireMetadata.incidentId,
-            cause: data.wildfireMetadata.cause,
+            id: data.wildfireMetadata.id.attributes.value,
+            incidentId: data.wildfireMetadata.incidentId.attributes.value,
+            cause: data.wildfireMetadata.cause?.attributes.value ?? null,
             acresBurned: data.wildfireMetadata.acresBurned,
             fuelType: data.wildfireMetadata.fuelType,
             containmentPercentage: data.wildfireMetadata.containmentPercentage,
@@ -199,8 +162,8 @@ export function transformIncidentDetailsToDTO(
           }
         : null,
       perimeters: data.perimeters.map(perimeter => ({
-        id: perimeter.id,
-        incidentId: perimeter.incidentId,
+        id: perimeter.id.attributes.value,
+        incidentId: perimeter.incidentId.attributes.value,
         active: perimeter.active,
         affectedArea: perimeter.affectedArea,
         affectedAreaUnitOfMeasure: perimeter.affectedAreaUnitOfMeasure,

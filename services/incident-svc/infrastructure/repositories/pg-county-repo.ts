@@ -1,5 +1,5 @@
 import { type Kysely, type Selectable } from 'kysely';
-import type { ICountyRepository } from '@domain/interfaces';
+import type { ICountyRepository, CountyDetails } from '@domain/interfaces';
 import { County } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -29,5 +29,21 @@ export class PgCountyRepo implements ICountyRepository {
       .execute();
 
     return counties.map(reconstructCounty);
+  }
+
+  async getByIncidentId(incidentId: UUID, tenantId: UUID): Promise<CountyDetails[]> {
+    const countyDetails = await this._client
+      .selectFrom('core.incident_counties as ic')
+      .innerJoin('lookup.counties as c', 'c.id', 'ic.countyId')
+      .select(['c.id', 'c.name', 'c.stateId'])
+      .where('ic.incidentId', '=', incidentId.attributes.value)
+      .where('ic.tenantId', '=', tenantId.attributes.value)
+      .execute();
+
+    return countyDetails.map(county => ({
+      id: new UUID(county.id),
+      name: county.name,
+      stateId: new UUID(county.stateId),
+    }));
   }
 }

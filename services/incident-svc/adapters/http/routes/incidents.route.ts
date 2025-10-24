@@ -142,7 +142,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   fastify.get<{
     Params: { id: string };
   }>(
-    '/:id',
+    '/:id/details',
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
