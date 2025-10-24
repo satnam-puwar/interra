@@ -221,6 +221,7 @@ describe('tenant routes', () => {
       setTenantModuleStatus: vi.fn(),
       getTenantModules: vi.fn(),
       searchTenantsWithModules: vi.fn(),
+      getTenantsByUserId: vi.fn(),
     };
 
     userPayload = createMockUserPayload();
