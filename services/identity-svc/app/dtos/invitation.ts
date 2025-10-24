@@ -161,6 +161,7 @@ export interface GuestInvitationListItemDTO {
       name: string;
       description: string | null;
     }>;
+    link: string;
   };
 }
 
@@ -230,6 +231,7 @@ export interface UserInvitationsDTO {
       name: string;
       description: string | null;
     }[];
+    link: string;
   };
 }
 
@@ -272,6 +274,7 @@ export function transformGuestInvitationListToDTO(
           email: invitation.email,
           purpose: invitation.purpose,
           linkExpiresAt: invitation.linkExpiresAt.toISOString(),
+          link: `${process.env.INVITATION_BASE_URL}/guest-invite/${invitation.token}`,
           accountExpiresAt: invitation.accountExpiresAt.toISOString(),
           status,
           acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
@@ -323,6 +326,7 @@ export function transformUserInvitationListToDTO(
             name: group.name,
             description: group.description,
           })),
+          link: `${process.env.INVITATION_BASE_URL}/invite/${invitation.token}`,
         },
       };
     }),

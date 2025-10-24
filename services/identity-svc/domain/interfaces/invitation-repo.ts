@@ -164,6 +164,15 @@ export interface UserInvitationRepoResult {
   };
 }
 
+export interface GetGuestInvitationById {
+  id: UUID;
+  email: string;
+  linkExpiresAt: string;
+  accountExpiresAt: string | null;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+}
+
 export interface IInvitationRepository {
   createInvitation(data: CreateInvitationData): Promise<InvitationData>;
   getInvitationByToken(token: string): Promise<InvitationData | null>;
@@ -182,13 +191,7 @@ export interface IInvitationRepository {
   revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void>;
   deleteInvitations(ids: UUID[], tenantId: UUID): Promise<void>;
   extendGuestInvitationLinkExpiry(
-    id: UUID,
-    newExpiry: Date,
-    updatedBy: UUID,
-    tenantId: UUID,
-  ): Promise<void>;
-  extendGuestInvitationAccountExpiry(
-    id: UUID,
+    ids: UUID[],
     newExpiry: Date,
     updatedBy: UUID,
     tenantId: UUID,
@@ -212,4 +215,5 @@ export interface IInvitationRepository {
     revokedBy: UUID,
     tenantId: UUID,
   ): Promise<GuestInvitationData[]>;
+  getGuestInvitationsById(ids: UUID[]): Promise<GetGuestInvitationById[] | []>;
 }

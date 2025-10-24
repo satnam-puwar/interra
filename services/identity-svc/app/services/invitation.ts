@@ -34,7 +34,6 @@ import type { CreateGuestUserDTO } from '@app/dtos';
 import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
 import type { Group, Role } from '@domain/entities';
 import { User } from '@domain/entities';
-import { InvitationExpiryType } from '@domain/interfaces/invitation-service';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -590,8 +589,7 @@ export class InvitationService implements IInvitationService {
   }
 
   async extendGuestInvitationExpiry(
-    id: UUID,
-    type: InvitationExpiryType,
+    ids: UUID[],
     newExpiry: Date,
     principal: Principal,
   ): Promise<void> {
@@ -601,24 +599,46 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/guest-invitation/extend`,
     });
-    // Call the appropriate repository method to extend the expiry based on the type
-    if (type === InvitationExpiryType.LINK) {
-      await this.invitationRepo.extendGuestInvitationLinkExpiry(
-        id,
-        newExpiry,
-        principal.userId,
-        principal.tenantId,
-      );
-    } else if (type === InvitationExpiryType.ACCOUNT) {
-      await this.invitationRepo.extendGuestInvitationAccountExpiry(
-        id,
-        newExpiry,
-        principal.userId,
-        principal.tenantId,
-      );
-    } else {
-      throw new ConfigurationError('Invalid invitation expiry type');
+
+    const guestInvitations = await this.invitationRepo.getGuestInvitationsById(ids);
+
+    if (ids.length !== guestInvitations.length) {
+      throw new NotFoundError('One or more Guest Invitations not found for the provided IDs.');
     }
+
+    // validate each invitation's current link expiry
+    for (const invitation of guestInvitations) {
+      if (newExpiry.getTime() <= new Date(invitation.linkExpiresAt).getTime()) {
+        throw new BadValueError(
+          `New link expiry date must be later than the current link expiry for ${invitation.email}`,
+        );
+      }
+      if (invitation.revokedAt !== null) {
+        throw new ForbiddenError(
+          `Cannot extend link expiry for revoked invitation ${invitation.email}`,
+        );
+      }
+      if (invitation.acceptedAt !== null) {
+        throw new UnprocessableEntityError(
+          `Cannot extend link expiry for already accepted invitation ${invitation.email}`,
+        );
+      }
+      if (
+        invitation.accountExpiresAt !== null &&
+        invitation.accountExpiresAt < newExpiry.toISOString()
+      ) {
+        throw new UnprocessableEntityError(
+          `New link expiry date cannot be later than account expiry for ${invitation.email}`,
+        );
+      }
+    }
+
+    await this.invitationRepo.extendGuestInvitationLinkExpiry(
+      ids,
+      newExpiry,
+      principal.userId,
+      principal.tenantId,
+    );
   }
 
   async deleteGuestInvitation(id: UUID, principal: Principal): Promise<void> {
@@ -628,6 +648,19 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/guest-invitation/delete`,
     });
+
+    const existingInvitation = await this.invitationRepo.getGuestInvitationById(
+      id,
+      principal.tenantId,
+    );
+
+    if (!existingInvitation) {
+      throw new NotFoundError('Guest invitation not found or does not belong to the tenant');
+    }
+    if (existingInvitation.isDeleted) {
+      throw new BadValueError('Guest invitation is already deleted');
+    }
+
     await this.invitationRepo.deleteGuestInvitation(id, principal.userId, principal.tenantId);
   }
 }

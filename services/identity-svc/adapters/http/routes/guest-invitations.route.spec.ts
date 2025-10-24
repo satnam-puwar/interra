@@ -459,20 +459,20 @@ describe('guest invitations routes', () => {
     });
   });
 
-  describe('PATCH /invitations/guests/:id/extend-expiry', () => {
+  describe('PATCH /invitations/guests/extend-expiry', () => {
     it('extends link expiry and returns 200', async (context: GuestInvitationsTestContext) => {
       const { token, userPayload } = context;
       const id = new UUID().attributes.value;
       const res = await fastify.inject({
         method: 'PATCH',
-        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=2026-12-31`,
+        url: `/invitations/guests/extend-expiry`,
         headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: [id], newExpiry: '2026-12-31' },
       });
 
       expect(res.statusCode).toBe(200);
       expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalledWith(
-        expect.any(UUID),
-        'link',
+        expect.arrayContaining([expect.any(UUID)]),
         expect.any(Date),
         expect.objectContaining({
           userId: userPayload.userId,
@@ -486,8 +486,9 @@ describe('guest invitations routes', () => {
       const id = new UUID().attributes.value;
       const res = await fastify.inject({
         method: 'PATCH',
-        url: `/invitations/guests/${id}/extend-expiry?type=account&newExpiry=2026-01-01`,
+        url: `/invitations/guests/extend-expiry`,
         headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: [id], newExpiry: '2026-01-01' },
       });
       expect(res.statusCode).toBe(200);
     });
@@ -496,19 +497,9 @@ describe('guest invitations routes', () => {
       const { token } = context;
       const res = await fastify.inject({
         method: 'PATCH',
-        url: `/invitations/guests/not-a-uuid/extend-expiry?type=link&newExpiry=2026-12-31`,
+        url: `/invitations/guests/extend-expiry`,
         headers: { authorization: `Bearer ${token}` },
-      });
-      expect(res.statusCode).toBe(400);
-    });
-
-    it('returns 400 for invalid type', async (context: GuestInvitationsTestContext) => {
-      const { token } = context;
-      const id = new UUID().attributes.value;
-      const res = await fastify.inject({
-        method: 'PATCH',
-        url: `/invitations/guests/${id}/extend-expiry?type=invalid&newExpiry=2026-12-31`,
-        headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: ['not-a-uuid'], newExpiry: '2026-12-31' },
       });
       expect(res.statusCode).toBe(400);
     });
@@ -518,8 +509,9 @@ describe('guest invitations routes', () => {
       const id = new UUID().attributes.value;
       const res = await fastify.inject({
         method: 'PATCH',
-        url: `/invitations/guests/${id}/extend-expiry?type=link&newExpiry=bad-date`,
+        url: `/invitations/guests/extend-expiry`,
         headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: [id], newExpiry: 'bad-date' },
       });
       expect(res.statusCode).toBe(400);
     });

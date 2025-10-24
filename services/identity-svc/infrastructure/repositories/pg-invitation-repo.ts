@@ -12,6 +12,7 @@ import type {
   UserInvitationRepoQuery,
   UserInvitationRepoResult,
   UserInvitationData,
+  GetGuestInvitationById,
 } from '@domain/interfaces/invitation-repo';
 import type {
   InvitationTargetAudience,
@@ -19,12 +20,7 @@ import type {
 } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
-import {
-  ForbiddenError,
-  UnprocessableEntityError,
-  BadValueError,
-  NotFoundError,
-} from '@intterra/errors';
+import { ForbiddenError, UnprocessableEntityError, NotFoundError } from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -1206,140 +1202,69 @@ export class PgInvitationRepo implements IInvitationRepository {
     });
   }
 
-  async validateExpiry(id: UUID, newDate: Date, type: 'link' | 'account'): Promise<void> {
-    const existingInvitation = await this._client
-      .selectFrom('identity.guest_invitations')
-      .where('id', '=', id.attributes.value)
-      .where('isDeleted', '=', false)
-      .select(['linkExpiresAt', 'accountExpiresAt', 'revokedAt', 'acceptedAt'])
-      .executeTakeFirst();
-
-    if (!existingInvitation) {
-      throw new NotFoundError('Guest invitation not found');
-    }
-    if (existingInvitation.revokedAt) {
-      throw new ForbiddenError('Cannot extend a revoked guest invitation');
-    }
-    if (existingInvitation.acceptedAt) {
-      throw new ForbiddenError('Cannot extend an accepted guest invitation');
-    }
-    if (newDate <= new Date()) {
-      throw new UnprocessableEntityError('New expiry must be a future date');
-    }
-    if (type === 'link') {
-      if (newDate <= existingInvitation.linkExpiresAt) {
-        throw new UnprocessableEntityError(
-          'New link expiry must be later than the current link expiry',
-        );
-      }
-      if (newDate >= existingInvitation.accountExpiresAt) {
-        throw new UnprocessableEntityError('The link expiry cannot be later than account expiry');
-      }
-    } else if (type === 'account') {
-      if (newDate <= existingInvitation.accountExpiresAt) {
-        throw new UnprocessableEntityError(
-          'New account expiry must be later than the current account expiry',
-        );
-      }
-      if (newDate <= existingInvitation.linkExpiresAt) {
-        throw new UnprocessableEntityError('The account expiry cannot be earlier than link expiry');
-      }
-    }
-  }
-
   async extendGuestInvitationLinkExpiry(
-    id: UUID,
+    ids: UUID[],
     newExpiry: Date,
     updatedBy: UUID,
     tenantId: UUID,
   ): Promise<void> {
     await this._client.transaction().execute(async trx => {
-      await this.validateExpiry(id, newExpiry, 'link');
       const res = await trx
         .updateTable('identity.guest_invitations')
         .set({ linkExpiresAt: newExpiry, updatedBy: updatedBy.attributes.value })
-        .where('id', '=', id.attributes.value)
+        .where(
+          'id',
+          'in',
+          ids.map(id => id.attributes.value),
+        )
         .where('tenantId', '=', tenantId.attributes.value)
         .where('isDeleted', '=', false)
         .where('revokedAt', 'is', null)
         .where('acceptedAt', 'is', null)
-        .where('accountExpiresAt', '>', newExpiry)
+        .where('accountExpiresAt', '>=', newExpiry)
         .where('linkExpiresAt', '<', newExpiry)
-        .executeTakeFirst();
-      if (Number(res?.numUpdatedRows ?? 0) === 0) {
+        .returning('id')
+        .execute();
+      if (res.length === 0) {
         throw new NotFoundError('No eligible guest invitation found to extend');
       }
-      await trx
-        .insertInto('identity.guest_invitation_events')
-        .values({
-          guestInvitationId: id.attributes.value,
-          eventType: 'EXTENDED',
-          occurredAt: new Date(),
-          actorId: updatedBy.attributes.value,
-          metadata: { newExpiry: newExpiry.toISOString(), type: 'link' },
-          createdBy: updatedBy.attributes.value,
-          updatedBy: updatedBy.attributes.value,
-        })
-        .execute();
-    });
-  }
-
-  async extendGuestInvitationAccountExpiry(
-    id: UUID,
-    newExpiry: Date,
-    updatedBy: UUID,
-    tenantId: UUID,
-  ): Promise<void> {
-    await this.validateExpiry(id, newExpiry, 'account');
-    const updateResult = await this._client
-      .updateTable('identity.guest_invitations')
-      .set({
-        accountExpiresAt: newExpiry,
-        updatedBy: updatedBy.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('revokedAt', 'is', null)
-      .where('acceptedAt', 'is', null)
-      .where('linkExpiresAt', '<', newExpiry)
-      .where('accountExpiresAt', '<', newExpiry)
-      .where('isDeleted', '=', false)
-      .executeTakeFirst();
-
-    if (Number(updateResult?.numUpdatedRows ?? 0) === 0) {
-      throw new NotFoundError('No eligible guest invitation found to extend');
-    }
-
-    // Log the extension event
-    await this._client
-      .insertInto('identity.guest_invitation_events')
-      .values({
-        guestInvitationId: id.attributes.value,
+      // Log events in bulk
+      const eventInserts = res.map(invitation => ({
+        guestInvitationId: invitation.id,
         eventType: 'EXTENDED',
         occurredAt: new Date(),
         actorId: updatedBy.attributes.value,
-        metadata: {
-          newExpiry: newExpiry.toISOString(),
-          type: 'account',
-        },
+        metadata: { newExpiry: newExpiry.toISOString(), type: 'link' },
         createdBy: updatedBy.attributes.value,
         updatedBy: updatedBy.attributes.value,
-      })
+      }));
+      await trx.insertInto('identity.guest_invitation_events').values(eventInserts).execute();
+    });
+  }
+
+  async getGuestInvitationsById(ids: UUID[]): Promise<GetGuestInvitationById[] | []> {
+    const stringifiedIds = ids.map(id => id.attributes.value);
+    const guestInvitations = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('id', 'in', stringifiedIds)
+      .where('isDeleted', '=', false)
+      .select(['acceptedAt', 'accountExpiresAt', 'email', 'id', 'linkExpiresAt', 'revokedAt'])
       .execute();
+
+    if (guestInvitations.length === 0) return [];
+
+    const formattedInvitations: GetGuestInvitationById[] = guestInvitations.map(invitation => ({
+      id: new UUID(invitation.id),
+      email: invitation.email,
+      linkExpiresAt: invitation.linkExpiresAt.toISOString(),
+      accountExpiresAt: invitation.accountExpiresAt.toISOString(),
+      acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
+      revokedAt: invitation.revokedAt?.toISOString() ?? null,
+    }));
+    return formattedInvitations;
   }
 
   async deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void> {
-    // Check if the invitation exists in the tenant and is not already deleted
-    const existingInvitation = await this.getGuestInvitationById(id, tenantId);
-    if (
-      !existingInvitation ||
-      existingInvitation.tenantId.attributes.value !== tenantId.attributes.value
-    ) {
-      throw new BadValueError('Guest invitation not found or does not belong to the tenant');
-    }
-    if (existingInvitation.isDeleted) {
-      throw new BadValueError('Guest invitation is already deleted');
-    }
     await this._client.transaction().execute(async trx => {
       const deleteResult = await trx
         .updateTable('identity.guest_invitations')

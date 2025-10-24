@@ -20,7 +20,6 @@ import type { InvitationNotifier } from '../notifications/invitation-notifier';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { IOauth2Repository, IUserRepository, ITenantRepository } from '@domain/interfaces';
 import { User } from '@domain/entities';
-import { InvitationExpiryType } from '@domain/interfaces/invitation-service';
 
 // Deterministic tokens for readability
 vi.mock('crypto', () => ({
@@ -53,6 +52,7 @@ describe('InvitationService', () => {
       createGuestInvitation: vi.fn(),
       getActiveGuestInvitationsByEmail: vi.fn().mockResolvedValue([]),
       getGuestInvitations: vi.fn(),
+      getGuestInvitationsById: vi.fn(),
       getUserInvitations: vi.fn(),
       getInvitationById: vi.fn(),
       extendInvitationExpiration: vi.fn(),
@@ -846,6 +846,11 @@ describe('InvitationService', () => {
       (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: 'r' } });
       (groupRepo.getById as any).mockResolvedValue({ id: 'g' });
 
+      const faTenantUUID = new UUID();
+      (tenantRepo.getById as any).mockResolvedValue({
+        attributes: { externalAuthId: faTenantUUID.attributes.value },
+      } as any);
+
       (externalAuth.createAuthExternalUser as any).mockResolvedValue({
         authId: new UUID().attributes.value,
       });
@@ -921,47 +926,68 @@ describe('InvitationService', () => {
   });
 
   describe('extendGuestInvitationExpiry', () => {
-    it('extends link expiry when type is LINK', async () => {
+    it('extends link expiry for provided ids', async () => {
       const id = new UUID();
       const date = new Date(Date.now() + 3600_000);
-      await service.extendGuestInvitationExpiry(id, InvitationExpiryType.LINK, date, principal);
+      const newExpiry = new Date(Date.now() + 3800_000);
+      // Mock repo to return the invitation(s) for the provided ids
+      invitationRepo.getGuestInvitationsById = vi.fn().mockResolvedValue([
+        {
+          id,
+          linkExpiresAt: date.toISOString(),
+          accountExpiresAt: null,
+          revokedAt: null,
+          acceptedAt: null,
+        },
+      ]) as any;
+
+      await service.extendGuestInvitationExpiry([id], newExpiry, principal);
       expect(invitationRepo.extendGuestInvitationLinkExpiry).toHaveBeenCalledWith(
-        id,
-        date,
+        [id],
+        newExpiry,
         principal.userId,
         principal.tenantId,
       );
     });
 
-    it('extends account expiry when type is ACCOUNT', async () => {
+    it('extends account expiry for provided ids', async () => {
       const id = new UUID();
       const date = new Date(Date.now() + 3600_000);
-      await service.extendGuestInvitationExpiry(id, InvitationExpiryType.ACCOUNT, date, principal);
-      expect(invitationRepo.extendGuestInvitationAccountExpiry).toHaveBeenCalledWith(
-        id,
-        date,
+      const newExpiry = new Date(Date.now() + 3800_000);
+      invitationRepo.getGuestInvitationsById = vi.fn().mockResolvedValue([
+        {
+          id,
+          linkExpiresAt: date.toISOString(),
+          accountExpiresAt: newExpiry.toISOString(),
+          revokedAt: null,
+          acceptedAt: null,
+        },
+      ]) as any;
+
+      await service.extendGuestInvitationExpiry([id], newExpiry, principal);
+      expect(invitationRepo.extendGuestInvitationLinkExpiry).toHaveBeenCalledWith(
+        [id],
+        newExpiry,
         principal.userId,
         principal.tenantId,
       );
     });
 
-    it('throws ConfigurationError for invalid type', async () => {
+    it('throws NotFoundError when provided ids do not match repo results', async () => {
+      invitationRepo.getGuestInvitationsById = vi.fn().mockResolvedValue([]) as any;
       const id = new UUID();
       const date = new Date(Date.now() + 3600_000);
       await expect(
-        service.extendGuestInvitationExpiry(
-          id,
-          'OTHER' as unknown as typeof InvitationExpiryType.LINK,
-          date,
-          principal,
-        ),
-      ).rejects.toBeInstanceOf(ConfigurationError);
+        service.extendGuestInvitationExpiry([id], date, principal),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
   describe('deleteGuestInvitation', () => {
     it('calls repository with correct params', async () => {
       const id = new UUID();
+      // Mock repo lookup so the service thinks the invitation exists and is not deleted
+      (invitationRepo.getGuestInvitationById as any).mockResolvedValue({ id, isDeleted: false });
       await service.deleteGuestInvitation(id, principal);
       expect(invitationRepo.deleteGuestInvitation).toHaveBeenCalledWith(
         id,

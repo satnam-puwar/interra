@@ -98,6 +98,7 @@ const userInvitationApiResponseSchema = Type.Object({
             description: Type.Union([Type.String(), Type.Null()]),
           }),
         ),
+        link: Type.String(),
       }),
     }),
   ),
