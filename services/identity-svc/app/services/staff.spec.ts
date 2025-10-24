@@ -20,7 +20,8 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
-    // removed getFusionAuthTenantId
+    extendAccountExpiry: vi.fn(),
+    getUsersByIds: vi.fn(),
   };
 }
 
