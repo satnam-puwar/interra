@@ -109,6 +109,7 @@ describe('default password policy routes', () => {
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any,
+      staffTenantRepo: {} as any,
     };
 
     fastify = buildFastifyTestServer();

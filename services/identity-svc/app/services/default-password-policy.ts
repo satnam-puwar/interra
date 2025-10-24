@@ -23,7 +23,7 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
   async getDefaultPasswordPolicy(principal: Principal): Promise<DefaultPasswordPolicy> {
     await this.authz.enforceOrThrow(principal, 'tenant:read', {
       kind: 'tenant',
-      tenant: principal.tenantId.attributes.value,
+      tenant: principal.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/default-password-policy`,
     });
@@ -38,7 +38,7 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     // Enforce authorization (authentication is mandatory)
     await this.authz.enforceOrThrow(principal, 'tenant:write', {
       kind: 'tenant',
-      tenant: principal.tenantId.attributes.value,
+      tenant: principal.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/default-password-policy`,
     });

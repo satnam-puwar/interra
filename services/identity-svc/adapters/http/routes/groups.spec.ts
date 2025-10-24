@@ -1901,6 +1901,7 @@ describe('group routes', () => {
         user2FaService: {} as any,
         staffService: {} as any,
         passwordPolicy: {} as any,
+        defaultPasswordPolicy: {} as any,
         invitationService: {} as any,
         notificationService: {} as any,
         staffTenantRepo: {} as any,
