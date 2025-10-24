@@ -48,18 +48,16 @@ describe('PgPerimeterRepo', () => {
       .where('value', '=', 'Wildfire')
       .executeTakeFirst();
 
-    if (!incidentType) {
-      incidentType = await db
-        .insertInto('core.incident_type')
-        .values({
-          tenantId: testTenantId,
-          value: 'Wildfire',
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .returning('id')
-        .executeTakeFirst();
-    }
+    incidentType ??= await db
+      .insertInto('core.incident_type')
+      .values({
+        tenantId: testTenantId,
+        value: 'Wildfire',
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .returning('id')
+      .executeTakeFirst();
 
     // Get or create incident status
     let incidentStatus = await db
@@ -69,18 +67,16 @@ describe('PgPerimeterRepo', () => {
       .where('value', '=', 'Active')
       .executeTakeFirst();
 
-    if (!incidentStatus) {
-      incidentStatus = await db
-        .insertInto('core.incident_status')
-        .values({
-          tenantId: testTenantId,
-          value: 'Active',
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .returning('id')
-        .executeTakeFirst();
-    }
+    incidentStatus ??= await db
+      .insertInto('core.incident_status')
+      .values({
+        tenantId: testTenantId,
+        value: 'Active',
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .returning('id')
+      .executeTakeFirst();
 
     // Create test incident
     if (incidentType && incidentStatus) {

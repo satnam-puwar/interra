@@ -542,10 +542,7 @@ describe('PgIncidentRepo', () => {
 
       const savedIncident = await incidentRepo.save(incident);
 
-      const result = await incidentRepo.getById(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
 
       expect(result).not.toBeNull();
       expect(result).toBeInstanceOf(Incident);
@@ -562,10 +559,7 @@ describe('PgIncidentRepo', () => {
     it('should return null when incident does not exist', async () => {
       const nonExistentId = new UUID();
 
-      const result = await incidentRepo.getById(
-        nonExistentId,
-        new UUID(testTenantId),
-      );
+      const result = await incidentRepo.getById(nonExistentId, new UUID(testTenantId));
 
       expect(result).toBeNull();
     });
@@ -611,10 +605,7 @@ describe('PgIncidentRepo', () => {
       const savedOtherIncident = await incidentRepo.save(otherIncident);
 
       // Try to get other tenant's incident with test tenant ID
-      const result = await incidentRepo.getById(
-        savedOtherIncident.id,
-        new UUID(testTenantId),
-      );
+      const result = await incidentRepo.getById(savedOtherIncident.id, new UUID(testTenantId));
 
       expect(result).toBeNull();
 
@@ -653,10 +644,7 @@ describe('PgIncidentRepo', () => {
 
       const savedIncident = await incidentRepo.save(incident);
 
-      const result = await incidentRepo.getById(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
 
       expect(result).not.toBeNull();
       expect(result?.attributes.incidentCommandTeam?.attributes.value).toBe(commandTeam.id);
@@ -669,10 +657,7 @@ describe('PgIncidentRepo', () => {
 
       const savedIncident = await incidentRepo.save(incident);
 
-      const result = await incidentRepo.getById(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
 
       expect(result).not.toBeNull();
       expect(result?.attributes.incidentCommandTeam).toBeUndefined();
@@ -687,10 +672,7 @@ describe('PgIncidentRepo', () => {
 
       const savedIncident = await incidentRepo.save(incident);
 
-      const result = await incidentRepo.getById(
-        savedIncident.id,
-        new UUID(testTenantId),
-      );
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
 
       expect(result).not.toBeNull();
       expect(result?.id).toBeInstanceOf(UUID);

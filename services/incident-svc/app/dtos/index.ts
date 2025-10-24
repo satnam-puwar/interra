@@ -1,11 +1,11 @@
 export * from './agency.dto';
-export * from './agency-details.dto';
+export type * from './agency-details.dto';
 export * from './cause-of-fire.dto';
 export * from './command-team.dto';
-export * from './command-team-details.dto';
-export * from './county-details.dto';
+export type * from './command-team-details.dto';
+export type * from './county-details.dto';
 export * from './incident-status.dto';
 export * from './incident-type.dto';
 export * from './incident.dto';
-export * from './perimeter.dto';
-export * from './wildfire-metadata.dto';
+export type * from './perimeter.dto';
+export type * from './wildfire-metadata.dto';

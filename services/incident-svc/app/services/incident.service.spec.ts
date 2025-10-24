@@ -500,7 +500,10 @@ describe('IncidentService', () => {
       expect(countyRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
       expect(agencyRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
       expect(commandTeamRepo.getById).toHaveBeenCalledWith(commandTeamId, validTenantId);
-      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
+      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(
+        testIncidentId,
+        validTenantId,
+      );
       expect(perimeterRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
     });
 
