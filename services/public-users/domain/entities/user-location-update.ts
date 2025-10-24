@@ -4,9 +4,13 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 /**
  * Timestamp validation constants
  * These prevent abuse while allowing reasonable clock skew and offline sync
+ * Can be overridden via environment variables:
+ * - LOCATION_TIMESTAMP_MAX_FUTURE_MS (default: 300000 = 5 minutes)
+ * - LOCATION_TIMESTAMP_MAX_PAST_MS (default: 86400000 = 24 hours)
  */
-const MAX_FUTURE_OFFSET_MS = 5 * 60 * 1000; // 5 minutes
-const MAX_PAST_OFFSET_MS = 24 * 60 * 60 * 1000; // 24 hours
+const MAX_FUTURE_OFFSET_MS = Number(process.env.LOCATION_TIMESTAMP_MAX_FUTURE_MS) || 5 * 60 * 1000; // 5 minutes
+const MAX_PAST_OFFSET_MS =
+  Number(process.env.LOCATION_TIMESTAMP_MAX_PAST_MS) || 24 * 60 * 60 * 1000; // 24 hours
 
 /**
  * Represents a real-time user location update event.
@@ -22,7 +26,10 @@ export interface UserLocationUpdateAttributes {
 }
 
 export class UserLocationUpdate {
-  private constructor(public readonly attributes: UserLocationUpdateAttributes) {}
+  private constructor(
+    public readonly attributes: Readonly<UserLocationUpdateAttributes>,
+    private readonly serverTimestamp?: number,
+  ) {}
 
   /**
    * Create and validate a user location update event
@@ -51,8 +58,11 @@ export class UserLocationUpdate {
       throw new BadValueError('Longitude must be between -180 and 180');
     }
 
-    // Validate timestamp if provided
-    if (attributes.timestamp !== undefined && attributes.timestamp !== null) {
+    // Validate timestamp if provided - reject null explicitly
+    if (attributes.timestamp === null) {
+      throw new BadValueError('Timestamp must be a positive number');
+    }
+    if (attributes.timestamp !== undefined) {
       UserLocationUpdate.validateTimestamp(attributes.timestamp);
     }
 
@@ -63,7 +73,18 @@ export class UserLocationUpdate {
       }
     }
 
-    return new UserLocationUpdate(attributes);
+    // Freeze attributes to prevent mutation and capture server timestamp once if needed
+    const frozenAttributes = Object.freeze({
+      ...attributes,
+      metadata:
+        attributes.metadata != null
+          ? Object.freeze({ ...(attributes.metadata as Record<string, unknown>) })
+          : undefined,
+    }) as Readonly<UserLocationUpdateAttributes>;
+
+    const serverTimestamp = attributes.timestamp === undefined ? Date.now() : undefined;
+
+    return new UserLocationUpdate(frozenAttributes, serverTimestamp);
   }
 
   /**
@@ -98,12 +119,12 @@ export class UserLocationUpdate {
 
   /**
    * Get the timestamp to use for this event
-   * Uses client timestamp if provided, otherwise generates server timestamp
+   * Uses client timestamp if provided, otherwise uses captured server timestamp
    *
    * @returns Unix milliseconds timestamp
    */
   getTimestamp(): number {
-    return this.attributes.timestamp ?? Date.now();
+    return this.attributes.timestamp ?? this.serverTimestamp!;
   }
 
   /**

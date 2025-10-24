@@ -21,7 +21,7 @@ interface Logger {
 export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
   private readonly _producer: EventHubProducerClient;
   private readonly _eventHubName: string;
-  private readonly _retryDelays: number[] = [1000, 2000, 4000]; // 1s, 2s, 4s
+  private readonly _retryDelays: number[] = [500, 1000]; // 500ms, 1s (reduced for request-path publishing)
   private _logger?: Logger;
 
   constructor(connectionString: string, eventHubName: string = 'locations-eh') {
@@ -33,7 +33,7 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
     this._producer = new EventHubProducerClient(connectionString, eventHubName, {
       retryOptions: {
         maxRetries: 0, // We handle retries ourselves
-        timeoutInMs: 10000, // 10 second timeout per attempt
+        timeoutInMs: 5000, // 5 second timeout per attempt (reduced from 10s for request-path)
       },
     });
   }
@@ -70,41 +70,40 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
       try {
         await this.sendEvent(enrichedEvent);
 
-        // Success - log and return
+        // Success - log minimal info (avoid full PII)
         this._logger?.info(
           {
-            userId: event.userId,
-            lat: event.lat,
-            lon: event.lon,
-            timestamp: event.timestamp,
-            timestampSource,
             eventHubName: this._eventHubName,
+            userIdPrefix: event.userId?.slice?.(0, 8),
+            timestampSource,
           },
-          'Location event published successfully to Event Hub',
+          'Location event published',
         );
 
         return;
       } catch (error) {
         const isLastAttempt = attempt === this._retryDelays.length;
+        const err = error as Error & { retryable?: boolean; code?: string };
+        const retryable = err?.retryable !== false; // default to retry if unknown
 
         this._logger?.error(
           {
-            userId: event.userId,
+            // userId intentionally omitted to reduce PII in error logs
             attempt: attempt + 1,
             maxAttempts: this._retryDelays.length + 1,
-            error: error instanceof Error ? error.message : 'Unknown error',
+            retryable,
+            code: err?.code,
+            message: err?.message ?? 'Unknown error',
             eventHubName: this._eventHubName,
           },
-          isLastAttempt
-            ? 'Failed to publish location event after all retry attempts'
+          !retryable || isLastAttempt
+            ? 'Failed to publish location event (giving up)'
             : 'Failed to publish location event, retrying...',
         );
 
-        if (isLastAttempt) {
+        if (!retryable || isLastAttempt) {
           throw new Error(
-            `Failed to publish location update to Event Hub after ${
-              this._retryDelays.length + 1
-            } attempts: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            `Failed to publish location update to Event Hub: ${err?.message ?? 'Unknown error'}`,
           );
         }
 

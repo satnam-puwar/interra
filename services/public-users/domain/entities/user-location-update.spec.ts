@@ -86,6 +86,36 @@ describe('UserLocationUpdate', () => {
           }),
         ).toThrow(BadValueError);
       });
+
+      it('should throw BadValueError for NaN latitude', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: Number.NaN,
+            lon: validLon,
+          }),
+        ).toThrow(BadValueError);
+      });
+
+      it('should throw BadValueError for Infinity latitude', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: Infinity,
+            lon: validLon,
+          }),
+        ).toThrow(BadValueError);
+      });
+
+      it('should throw BadValueError for negative Infinity latitude', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: -Infinity,
+            lon: validLon,
+          }),
+        ).toThrow(BadValueError);
+      });
     });
 
     describe('longitude validation', () => {
@@ -128,9 +158,50 @@ describe('UserLocationUpdate', () => {
           }),
         ).toThrow(BadValueError);
       });
+
+      it('should throw BadValueError for NaN longitude', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: validLat,
+            lon: Number.NaN,
+          }),
+        ).toThrow(BadValueError);
+      });
+
+      it('should throw BadValueError for Infinity longitude', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: validLat,
+            lon: Infinity,
+          }),
+        ).toThrow(BadValueError);
+      });
+
+      it('should throw BadValueError for negative Infinity longitude', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: validLat,
+            lon: -Infinity,
+          }),
+        ).toThrow(BadValueError);
+      });
     });
 
     describe('timestamp validation', () => {
+      it('should reject null timestamp', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: validLat,
+            lon: validLon,
+            timestamp: null as any,
+          }),
+        ).toThrow(BadValueError);
+      });
+
       it('should accept a valid timestamp within allowed range', () => {
         const timestamp = Date.now() - 1000 * 60; // 1 minute ago
 
@@ -227,6 +298,28 @@ describe('UserLocationUpdate', () => {
         });
 
         expect(update.attributes.metadata).toEqual({});
+      });
+
+      it('should reject array metadata', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: validLat,
+            lon: validLon,
+            metadata: [] as any,
+          }),
+        ).toThrow(BadValueError);
+      });
+
+      it('should reject non-object metadata', () => {
+        expect(() =>
+          UserLocationUpdate.create({
+            userId: validUserId,
+            lat: validLat,
+            lon: validLon,
+            metadata: 'invalid' as any,
+          }),
+        ).toThrow(BadValueError);
       });
     });
   });

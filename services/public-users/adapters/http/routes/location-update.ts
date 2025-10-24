@@ -58,6 +58,23 @@ const locationUpdateResponseSchema = Type.Object(
 );
 
 /**
+ * HTTP Response Schema for failed location update (502 Bad Gateway)
+ * Uses same format as success response for consistency
+ */
+const locationUpdateErrorResponseSchema = Type.Object(
+  {
+    success: Type.Literal(false, {
+      description: 'Indicates the location update failed to be queued',
+    }),
+    message: Type.String({ description: 'Human-readable error message' }),
+  },
+  {
+    $id: 'LocationUpdateErrorResponse',
+    description: 'Response when unable to queue location update due to downstream service failure',
+  },
+);
+
+/**
  * TypeScript types inferred from schemas
  */
 type LocationUpdateRequest = {
@@ -99,6 +116,7 @@ const locationUpdateRoute: FastifyPluginCallback = (fastify: FastifyInstance, _o
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
           500: errorResponseSchemas[500],
+          502: locationUpdateErrorResponseSchema, // Custom schema matching {success, message} format
         },
       },
     },
@@ -127,12 +145,12 @@ const locationUpdateRoute: FastifyPluginCallback = (fastify: FastifyInstance, _o
       const finalTimestamp = locationUpdate.getTimestamp();
       const timestampSource = locationUpdate.getTimestampSource();
 
-      // Log incoming request
+      // Log incoming request with reduced coordinate precision to minimize PII
       request.log.info(
         {
           userId,
-          lat,
-          lon,
+          lat: Number(lat.toFixed(4)), // Reduce precision (~11m accuracy)
+          lon: Number(lon.toFixed(4)),
           timestamp: finalTimestamp,
           timestampSource,
           hasMetadata: metadata !== undefined,
@@ -142,6 +160,9 @@ const locationUpdateRoute: FastifyPluginCallback = (fastify: FastifyInstance, _o
 
       try {
         // Publish to Event Hub
+        // NOTE: Currently blocks the request (up to ~16s: 3 attempts × 5s + 1.5s backoff)
+        // This is acceptable for now given reduced timeout/retries, but consider
+        // fire-and-forget pattern or message queue for higher throughput if needed
         await locationEventPublisher.publishLocationUpdate({
           userId,
           lat,
@@ -162,7 +183,7 @@ const locationUpdateRoute: FastifyPluginCallback = (fastify: FastifyInstance, _o
         // Event Hub failed after all retries
         request.log.error(
           {
-            userId,
+            // Omit userId and coordinates from error logs to reduce PII
             error: error instanceof Error ? error.message : 'Unknown error',
           },
           'Failed to publish location update to Event Hub',

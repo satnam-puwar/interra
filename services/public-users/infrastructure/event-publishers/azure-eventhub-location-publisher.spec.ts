@@ -129,12 +129,11 @@ describe('AzureEventHubLocationPublisher', () => {
 
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.objectContaining({
-          userId: validEvent.userId,
-          lat: validEvent.lat,
-          lon: validEvent.lon,
           eventHubName,
+          userIdPrefix: validEvent.userId.slice(0, 8),
+          timestampSource: expect.stringMatching(/^(client|server)$/),
         }),
-        expect.stringContaining('published successfully'),
+        expect.stringContaining('Location event published'),
       );
     });
 
@@ -155,8 +154,8 @@ describe('AzureEventHubLocationPublisher', () => {
       expect(mockSendBatch).toHaveBeenCalledTimes(3);
       expect(mockCreateBatch).toHaveBeenCalledTimes(3);
 
-      // Should have delays: 1000ms + 2000ms = 3000ms (approximately)
-      expect(duration).toBeGreaterThanOrEqual(2900); // Allow some timing variance
+      // Should have delays: 500ms + 1000ms = 1500ms (approximately)
+      expect(duration).toBeGreaterThanOrEqual(1400); // Allow some timing variance
     });
 
     it('should log retry attempts with error details', async () => {
@@ -176,9 +175,12 @@ describe('AzureEventHubLocationPublisher', () => {
       // Should log error on first attempt
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.objectContaining({
-          userId: validEvent.userId,
           attempt: 1,
-          error: 'Network error',
+          maxAttempts: 3,
+          message: 'Network error',
+          code: undefined,
+          retryable: true,
+          eventHubName,
         }),
         expect.stringContaining('retrying'),
       );
@@ -187,7 +189,7 @@ describe('AzureEventHubLocationPublisher', () => {
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.objectContaining({
           attempt: 1,
-          delayMs: 1000,
+          delayMs: 500,
         }),
         expect.stringContaining('Waiting before retry'),
       );
@@ -200,11 +202,11 @@ describe('AzureEventHubLocationPublisher', () => {
       mockSendBatch.mockRejectedValue(new Error('Persistent failure'));
 
       await expect(publisher.publishLocationUpdate(validEvent)).rejects.toThrow(
-        'Failed to publish location update to Event Hub after 4 attempts',
+        'Failed to publish location update to Event Hub: Persistent failure',
       );
 
-      // Should have attempted 4 times (1 initial + 3 retries)
-      expect(mockSendBatch).toHaveBeenCalledTimes(4);
+      // Should have attempted 3 times (1 initial + 2 retries)
+      expect(mockSendBatch).toHaveBeenCalledTimes(3);
     }, 10000);
 
     it('should log final error when all retries exhausted', async () => {
@@ -219,15 +221,18 @@ describe('AzureEventHubLocationPublisher', () => {
 
       await expect(publisher.publishLocationUpdate(validEvent)).rejects.toThrow();
 
-      // Should log final failure
-      expect(mockLogger.error).toHaveBeenCalledWith(
+      // Should log final failure - check last call (3rd attempt)
+      expect(mockLogger.error).toHaveBeenCalledTimes(3);
+      expect(mockLogger.error).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          userId: validEvent.userId,
-          attempt: 4,
-          maxAttempts: 4,
-          error: 'Persistent failure',
+          attempt: 3,
+          maxAttempts: 3,
+          message: 'Persistent failure',
+          code: undefined,
+          retryable: true,
+          eventHubName,
         }),
-        expect.stringContaining('after all retry attempts'),
+        expect.stringContaining('giving up'),
       );
     }, 10000);
 
