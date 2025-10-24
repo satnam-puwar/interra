@@ -60,14 +60,12 @@ describe('DefaultPasswordPolicyService', () => {
 
       expect(result).toEqual(mockDefaultPolicy);
       expect(mockRepo.get).toHaveBeenCalledOnce();
-      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
-        mockPrincipal,
-        'tenant:read',
-        expect.objectContaining({
-          kind: 'tenant',
-          tenant: '550e8400-e29b-41d4-a716-446655440001',
-        }),
-      );
+      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(mockPrincipal, 'tenant:read', {
+        kind: 'tenant',
+        service: 'identity',
+        tenant: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+        uri: 'tenant/550e8400-e29b-41d4-a716-446655440001/default-password-policy',
+      });
     });
   });
 
@@ -94,14 +92,12 @@ describe('DefaultPasswordPolicyService', () => {
       const result = await service.updateDefaultPasswordPolicy(payload, mockPrincipal);
 
       expect(result).toEqual(mockDefaultPolicy);
-      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
-        mockPrincipal,
-        'tenant:write',
-        expect.objectContaining({
-          kind: 'tenant',
-          tenant: '550e8400-e29b-41d4-a716-446655440001',
-        }),
-      );
+      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(mockPrincipal, 'tenant:write', {
+        kind: 'tenant',
+        service: 'identity',
+        tenant: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+        uri: 'tenant/550e8400-e29b-41d4-a716-446655440001/default-password-policy',
+      });
       expect(mockRepo.update).toHaveBeenCalledWith(
         expect.objectContaining({
           minLength: 10,
