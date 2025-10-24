@@ -104,6 +104,10 @@ jobs:
             ["public-users"]='{"name":"public-users-service","dockerfile":"Dockerfile.public-users","migrations_dockerfile":"Dockerfile.public-users-migrations","node_env_var":"NODE_ENV_PUBLIC_USERS"}'
             ["attachment-svc"]='{"name":"attachment-service","dockerfile":"Dockerfile.attachment","migrations_dockerfile":"Dockerfile.attachment-migrations","node_env_var":"NODE_ENV_ATTACHMENT"}'
           )
+          
+          # Derive list of all services from CONFIG keys (single source of truth)
+          ALL_SERVICES=("${!CONFIG[@]}")
+          
           # Initialize outputs
           SERVICES="[]"
           HAS_CHANGES=false
@@ -111,7 +115,7 @@ jobs:
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             if [[ "$FORCE_BUILD_ALL" == "true" ]]; then
               echo "Force building all services"
-              CHANGED=("identity-svc" "incident-svc" "public-users" "attachment-svc")
+              CHANGED=("${ALL_SERVICES[@]}")
               HAS_CHANGES=true
             elif [[ -n "$SERVICES_INPUT" ]]; then
               echo "Building specified services: $SERVICES_INPUT"
@@ -130,7 +134,7 @@ jobs:
               done
             else
               echo "No services specified - building all services"
-              CHANGED=("identity-svc" "incident-svc" "public-users" "attachment-svc")
+              CHANGED=("${ALL_SERVICES[@]}")
               HAS_CHANGES=true
             fi
           else
@@ -157,7 +161,7 @@ jobs:
             if [[ -z "$BASE_SHA" || "$BASE_SHA" == "null" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then  
               echo "No valid BASE_SHA (branch creation, first push, or missing base) - building all services"
               echo "BASE_SHA value: '$BASE_SHA'"
-              CHANGED=("identity-svc" "incident-svc" "public-users" "attachment-svc")
+              CHANGED=("${ALL_SERVICES[@]}")
               HAS_CHANGES=true
             else
               echo "Using SHA range: $BASE_SHA..$HEAD_SHA"
@@ -190,7 +194,7 @@ jobs:
 
               if [[ "$GLOBAL_CHANGED" == "true" ]] || git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
                 echo "Global changes detected - building all services"
-                CHANGED=("identity-svc" "incident-svc" "public-users" "attachment-svc")
+                CHANGED=("${ALL_SERVICES[@]}")
                 HAS_CHANGES=true
               else
                 # Check for service-specific changes
