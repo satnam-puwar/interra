@@ -8,9 +8,10 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
  * - LOCATION_TIMESTAMP_MAX_FUTURE_MS (default: 300000 = 5 minutes)
  * - LOCATION_TIMESTAMP_MAX_PAST_MS (default: 86400000 = 24 hours)
  */
-const MAX_FUTURE_OFFSET_MS = Number(process.env.LOCATION_TIMESTAMP_MAX_FUTURE_MS) || 5 * 60 * 1000; // 5 minutes
-const MAX_PAST_OFFSET_MS =
-  Number(process.env.LOCATION_TIMESTAMP_MAX_PAST_MS) || 24 * 60 * 60 * 1000; // 24 hours
+const parsedFuture = Number(process.env.LOCATION_TIMESTAMP_MAX_FUTURE_MS);
+const MAX_FUTURE_OFFSET_MS = Number.isFinite(parsedFuture) ? parsedFuture : 5 * 60 * 1000; // 5 minutes
+const parsedPast = Number(process.env.LOCATION_TIMESTAMP_MAX_PAST_MS);
+const MAX_PAST_OFFSET_MS = Number.isFinite(parsedPast) ? parsedPast : 24 * 60 * 60 * 1000; // 24 hours
 
 /**
  * Represents a real-time user location update event.

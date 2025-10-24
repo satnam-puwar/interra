@@ -160,9 +160,24 @@ const locationUpdateRoute: FastifyPluginCallback = (fastify: FastifyInstance, _o
 
       try {
         // Publish to Event Hub
-        // NOTE: Currently blocks the request (up to ~16s: 3 attempts × 5s + 1.5s backoff)
-        // This is acceptable for now given reduced timeout/retries, but consider
-        // fire-and-forget pattern or message queue for higher throughput if needed
+        // IMPORTANT: This await blocks the HTTP request until Event Hub acknowledges receipt
+        // Current configuration: up to ~16.5s max (3 attempts × 5s timeout + 1.5s backoff)
+        //
+        // This violates the ideal semantics of 202 Accepted (fire-and-forget), but provides
+        // important benefits:
+        // 1. Immediate feedback to client if Event Hub is down (502 vs silent failure)
+        // 2. Simpler architecture - no additional message queue infrastructure
+        // 3. Request-level retries with exponential backoff
+        //
+        // Trade-offs:
+        // - Client must wait for Event Hub acknowledgment (adds latency)
+        // - HTTP thread blocked during publish (limits concurrent requests per worker)
+        // - Client timeout risk if Event Hub is slow (but 16.5s is typically acceptable)
+        //
+        // Future improvements if throughput becomes a concern:
+        // - Remove await for fire-and-forget (loses error feedback)
+        // - Add message queue (Redis Streams, SQS) for async processing
+        // - Further reduce timeout/retries if 16.5s is too long
         await locationEventPublisher.publishLocationUpdate({
           userId,
           lat,

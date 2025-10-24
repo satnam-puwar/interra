@@ -7,12 +7,14 @@ import { errorHandlerPlugin, DEFAULT_UUID } from '@intterra/http';
 describe('POST /location-update', () => {
   let fastify: FastifyInstance;
   const mockPublisher = {
+    checkConnection: vi.fn(),
     publishLocationUpdate: vi.fn(),
     close: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPublisher.checkConnection.mockResolvedValue(undefined);
     mockPublisher.publishLocationUpdate.mockResolvedValue(undefined);
 
     fastify = Fastify();

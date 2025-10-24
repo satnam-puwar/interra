@@ -6,6 +6,7 @@ import type { LocationEvent } from '@domain/interfaces';
 const mockSendBatch = vi.fn();
 const mockClose = vi.fn();
 const mockCreateBatch = vi.fn();
+const mockGetEventHubProperties = vi.fn();
 
 // Mock the @azure/event-hubs module
 vi.mock('@azure/event-hubs', () => ({
@@ -13,6 +14,7 @@ vi.mock('@azure/event-hubs', () => ({
     createBatch: mockCreateBatch,
     sendBatch: mockSendBatch,
     close: mockClose,
+    getEventHubProperties: mockGetEventHubProperties,
   })),
 }));
 
@@ -37,6 +39,13 @@ describe('AzureEventHubLocationPublisher', () => {
     mockCreateBatch.mockResolvedValue({
       tryAdd: vi.fn().mockReturnValue(true),
       count: 1,
+    });
+
+    // Setup default mock behavior for connection check
+    mockGetEventHubProperties.mockResolvedValue({
+      name: eventHubName,
+      createdOn: new Date('2025-01-01'),
+      partitionIds: ['0', '1', '2', '3'],
     });
   });
 
@@ -76,6 +85,78 @@ describe('AzureEventHubLocationPublisher', () => {
 
       // Logger should be used in subsequent operations (tested in other tests)
       expect(mockLogger).toBeDefined();
+    });
+  });
+
+  describe('checkConnection', () => {
+    it('should successfully verify Event Hub connection', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+
+      await publisher.checkConnection();
+
+      expect(mockGetEventHubProperties).toHaveBeenCalledTimes(1);
+    });
+
+    it('should log connection details on success', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+      const mockLogger = {
+        info: vi.fn(),
+        error: vi.fn(),
+      };
+      publisher.setLogger(mockLogger);
+
+      await publisher.checkConnection();
+
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventHubName,
+          partitionIds: ['0', '1', '2', '3'],
+          createdOn: expect.any(Date),
+        }),
+        'Event Hub connection verified',
+      );
+    });
+
+    it('should throw error and log when connection check fails', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+      const mockLogger = {
+        info: vi.fn(),
+        error: vi.fn(),
+      };
+      publisher.setLogger(mockLogger);
+
+      const connectionError = new Error('Connection refused');
+      mockGetEventHubProperties.mockRejectedValueOnce(connectionError);
+
+      await expect(publisher.checkConnection()).rejects.toThrow(
+        `Failed to connect to Event Hub '${eventHubName}': Connection refused`,
+      );
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventHubName,
+          message: 'Connection refused',
+        }),
+        'Event Hub connection check failed',
+      );
+    });
+
+    it('should handle connection errors with error codes', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+
+      const connectionError = Object.assign(new Error('Unauthorized'), { code: 'EAUTH' });
+      mockGetEventHubProperties.mockRejectedValueOnce(connectionError);
+
+      await expect(publisher.checkConnection()).rejects.toThrow(
+        `Failed to connect to Event Hub '${eventHubName}': Unauthorized`,
+      );
+    });
+
+    it('should handle connection check without logger', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+
+      // Should not throw even without logger
+      await expect(publisher.checkConnection()).resolves.not.toThrow();
     });
   });
 

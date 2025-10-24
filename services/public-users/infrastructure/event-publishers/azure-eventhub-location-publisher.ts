@@ -21,7 +21,11 @@ interface Logger {
 export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
   private readonly _producer: EventHubProducerClient;
   private readonly _eventHubName: string;
-  private readonly _retryDelays: number[] = [500, 1000]; // 500ms, 1s (reduced for request-path publishing)
+  // Retry configuration for request-path publishing:
+  // - Exponential backoff: [500ms, 1000ms] between attempts
+  // - Total: 3 attempts (initial + 2 retries)
+  // - Max latency: ~16.5s (3 × 5s timeout + 1.5s backoff)
+  private readonly _retryDelays: number[] = [500, 1000];
   private _logger?: Logger;
 
   constructor(connectionString: string, eventHubName: string = 'locations-eh') {
@@ -33,7 +37,12 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
     this._producer = new EventHubProducerClient(connectionString, eventHubName, {
       retryOptions: {
         maxRetries: 0, // We handle retries ourselves
-        timeoutInMs: 5000, // 5 second timeout per attempt (reduced from 10s for request-path)
+        // Timeout configuration for request-path publishing:
+        // - 5s timeout per attempt (reduced from default 10s)
+        // - Combined with retry logic: 3 attempts × 5s + backoff (500ms + 1s) = ~16.5s max
+        // - This blocks HTTP requests but provides immediate error feedback to clients
+        // - See location-update.ts route for full trade-off discussion
+        timeoutInMs: 5000,
       },
     });
   }
@@ -44,6 +53,49 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
    */
   setLogger(logger: Logger): void {
     this._logger = logger;
+  }
+
+  /**
+   * Verify connection to Azure Event Hub during application startup
+   * Tests ability to retrieve Event Hub properties without publishing data
+   *
+   * Current timeout: ~5 seconds (uses the EventHubProducerClient's configured timeout)
+   * The Azure SDK's getEventHubProperties() will respect the client's retryOptions.timeoutInMs
+   *
+   * @throws {Error} If connection check fails
+   */
+  async checkConnection(): Promise<void> {
+    try {
+      // Get Event Hub properties as a lightweight connection test
+      // This validates credentials and Event Hub existence without sending data
+      // Timeout: Uses client's configured timeoutInMs (5s)
+      const properties = await this._producer.getEventHubProperties();
+
+      this._logger?.info(
+        {
+          eventHubName: this._eventHubName,
+          partitionIds: properties.partitionIds,
+          createdOn: properties.createdOn,
+        },
+        'Event Hub connection verified',
+      );
+    } catch (error) {
+      const err = error as Error & { code?: string };
+      this._logger?.error(
+        {
+          eventHubName: this._eventHubName,
+          code: err?.code,
+          message: err?.message,
+        },
+        'Event Hub connection check failed',
+      );
+
+      throw new Error(
+        `Failed to connect to Event Hub '${this._eventHubName}': ${
+          err?.message ?? 'Unknown error'
+        }`,
+      );
+    }
   }
 
   /**

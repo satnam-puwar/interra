@@ -31,12 +31,14 @@ describe('DI Container Resource Management', () => {
     expect(true).toBe(true); // Placeholder - structure verified manually in PR review
   });
 
-  it('should not leak resources when initialization fails after creating Event Hub publisher', async () => {
+  it('should not leak resources when initialization fails before completing container setup', async () => {
     // This is a structural test to ensure the try/catch pattern is in place
     // In a real integration test environment with actual resources, this would verify
     // that close() is called on the Event Hub publisher and disconnect() on cache service
 
-    // Setup: Missing database connection to simulate early failure
+    // Setup: Missing database connection to simulate initialization failure
+    // Note: With PG_CONNECTION_STRING unset, the container will fail during database
+    // initialization, which occurs before Event Hub publisher creation in the current implementation
     delete process.env.PG_CONNECTION_STRING;
     process.env.REDIS_URL = 'redis://localhost:6379';
     process.env.CASBIN_IGNORE_AUTHORIZATION = 'true';
@@ -49,7 +51,7 @@ describe('DI Container Resource Management', () => {
 
     // The test validates that the code structure ensures cleanup
     // In a real environment with testcontainers, we would verify:
-    // 1. locationEventPublisher.close() was called
+    // 1. locationEventPublisher.close() was called if it was created
     // 2. cacheService.disconnect() was called
     // 3. Resources don't leak
   });

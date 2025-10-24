@@ -177,6 +177,11 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
       eventHubName,
     );
 
+    // Verify Event Hub connection during startup (fail fast if misconfigured)
+    console.log('🔍 Verifying Azure Event Hub connection...');
+    await locationEventPublisher.checkConnection();
+    console.log('✅ Azure Event Hub connection verified');
+
     // Create use cases
     const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 

@@ -17,6 +17,14 @@ export interface LocationEvent {
  */
 export interface ILocationEventPublisher {
   /**
+   * Verify connection to the Event Hub during application startup
+   * Tests ability to connect and retrieve Event Hub properties
+   *
+   * @throws {Error} If connection check fails
+   */
+  checkConnection(): Promise<void>;
+
+  /**
    * Publish a location update event to the Event Hub
    *
    * @param event - Location event matching AF2 schema
