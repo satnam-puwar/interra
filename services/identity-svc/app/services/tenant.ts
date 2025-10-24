@@ -306,7 +306,7 @@ export class TenantService implements ITenantService {
     const repoQuery: TenantListQueryData = {
       ...(query.filters && {
         filters: {
-          ...(query.filters.status && { status: query.filters.status }),
+          ...(query.filters.isActive !== undefined && { isActive: query.filters.isActive }),
           ...(query.filters.search != null &&
             query.filters.search.trim() !== '' && { search: query.filters.search }),
         },
