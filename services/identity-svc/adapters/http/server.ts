@@ -122,8 +122,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(staffRoutes, { prefix: '/staff' });
   fastify.register(roleRoutes, { prefix: '/roles' });
   fastify.register(moduleRoutes, { prefix: '/modules' });
-  fastify.register(passwordPolicyRoutes, { prefix: '/tenants/:tenantId/password-policy' });
   fastify.register(defaultPasswordPolicyRoutes, { prefix: '/tenants/default-password-policy' });
+  fastify.register(passwordPolicyRoutes, { prefix: '/tenants/:tenantId/password-policy' });
   fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
   fastify.register(invitationRoutes, { prefix: '/invitations' });
   fastify.register(guestInvitationRoutes, { prefix: '/guest-invitations' });
