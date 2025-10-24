@@ -148,7 +148,7 @@ export class StaffService implements IStaffService {
       });
 
     // Check if data was saved successfully
-    if (savedUser.id == null || !Array.isArray(assignedTenants) || assignedTenants.length === 0) {
+    if (savedUser.id == null || !Array.isArray(assignedTenants)) {
       throw new ConfigurationError('Failed to save user or assign tenants');
     }
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
