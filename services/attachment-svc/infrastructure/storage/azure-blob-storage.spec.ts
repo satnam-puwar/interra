@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { ConfigurationError } from '@intterra/errors';
 import { AzureBlobStorageClient } from './azure-blob-storage';
-import * as environmentModule from '@config/environment';
+import * as environmentModule from '@src/infrastructure/config/environment';
 import { DefaultAzureCredential } from '@azure/identity';
 import { BlobServiceClient } from '@azure/storage-blob';
 

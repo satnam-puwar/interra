@@ -19,7 +19,7 @@ interface EnvironmentConfig {
   // Azure Blob Storage Configuration
   azureStorageAccountName?: string;
   azureStorageContainerName: string;
-  azureStorageConnectionString?: string;
+  azureStorageConnectionString?: string | undefined;
   azureStorageUseMock: boolean;
 
   // Authorization Configuration

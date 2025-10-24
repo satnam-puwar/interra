@@ -7,7 +7,7 @@
       "@src/*": ["./../attachment-svc/*"],
       "@domain/*": ["./domain/*"],
       "@app/*": ["./app/*"],
-      "@config/*": ["./config/*"],
+      "@config/*": ["infrastructure/config/*"],
       "@infrastructure/*": ["./infrastructure/*"],
       "@adapters/*": ["./adapters/*"],
       "@intterra/shared-domain": ["../../lib/shared-domain"],

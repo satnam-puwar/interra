@@ -6,7 +6,7 @@ import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createAttachmentServiceContainer } from '@src/di';
-import { getEnvironment } from '@config/environment';
+import { getEnvironment } from '@src/infrastructure/config/environment';
 import { healthRoutes } from './routes/health.route';
 import { attachmentRoutes } from './routes/attachment.route';
 import { attachmentLinkRoutes } from './routes/attachment-link.route';

@@ -6,7 +6,7 @@ import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, './.env') });
 
 import { buildServer } from './adapters/http/server';
-import { getEnvironment } from './config/environment';
+import { getEnvironment } from './infrastructure/config/environment';
 
 // Main function to start the server.
 async function startServer(): Promise<void> {

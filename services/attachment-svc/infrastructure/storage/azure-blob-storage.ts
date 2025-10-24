@@ -1,6 +1,6 @@
 import { DefaultAzureCredential } from '@azure/identity';
 import { BlobSASPermissions, BlobServiceClient } from '@azure/storage-blob';
-import { getEnvironment } from '@config/environment';
+import { getEnvironment } from '@src/infrastructure/config/environment';
 import type { DownloadUrlOptions, IStorageClient, UploadResult } from '@domain/interfaces';
 import { ConfigurationError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';

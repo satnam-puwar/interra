@@ -9,7 +9,7 @@ import {
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 
-import { getEnvironment } from './config/environment';
+import { getEnvironment } from './infrastructure/config/environment';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type {
   IAttachmentService,
