@@ -568,10 +568,12 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
   }>(
     '/extend-expiry',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Guest Invitations'],
         summary: 'Extend expiry of a guest user invitation link',
         description: 'Extend the expiry date of a guest user invitation link.',
+        headers: tenantHeaderSchema,
         body: extendExpirySchema,
         response: {
           200: Type.Object({
@@ -624,11 +626,13 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
   }>(
     '/:id',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Guest Invitations'],
         summary: 'Delete a guest user invitation',
         description:
           'Delete a specific guest user invitation by its ID. This action deletes the invitation and prevents the associated email from being used to register as a guest user.',
+        headers: tenantHeaderSchema,
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
