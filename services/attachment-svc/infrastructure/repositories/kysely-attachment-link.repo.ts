@@ -2,7 +2,6 @@ import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
 import type {
@@ -18,7 +17,7 @@ export class KyselyAttachmentLinkRepository implements IAttachmentLinkRepository
     request: CreateAttachmentLinkRequest,
     _principal: Principal,
   ): Promise<AttachmentLink> {
-    const id = new UUIDClass();
+    const id = new UUID();
 
     const result = await this.db
       .insertInto('attachment.attachment_links')

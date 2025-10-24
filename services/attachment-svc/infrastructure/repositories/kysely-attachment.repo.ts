@@ -1,8 +1,7 @@
 import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
 import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
 import type {
@@ -17,7 +16,7 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
 
   async create(request: CreateAttachmentRequest, _principal: Principal): Promise<Attachment> {
-    const id = new UUIDClass();
+    const id = new UUID();
 
     // Ensure storageUri and fileHash are set by the caller
     if (!('storageUri' in request) || !('fileHash' in request)) {
@@ -204,17 +203,17 @@ export class KyselyAttachmentRepository implements IAttachmentRepository {
 
   private static mapToEntity(row: Selectable<AttachmentsTable>): Attachment {
     const entity: Attachment = {
-      id: new UUIDClass(row.id),
-      tenantId: new UUIDClass(row.tenantId),
+      id: new UUID(row.id),
+      tenantId: new UUID(row.tenantId),
       storageUri: row.storageUri,
       fileName: row.fileName,
       fileSize: Number(row.fileSize),
       fileHash: row.fileHash,
       contentType: row.contentType,
       createdAt: new Date(row.createdAt),
-      createdBy: new UUIDClass(row.createdBy),
+      createdBy: new UUID(row.createdBy),
       modifiedAt: new Date(row.modifiedAt),
-      modifiedBy: new UUIDClass(row.modifiedBy),
+      modifiedBy: new UUID(row.modifiedBy),
       version: row.version,
       deleted: row.deleted,
     };

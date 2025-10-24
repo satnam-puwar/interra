@@ -1,7 +1,6 @@
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
 import type {
   Attachment,
@@ -50,20 +49,11 @@ export class AttachmentService implements IAttachmentService {
     const fileHash = await this.storageClient.calculateSHA256(request.fileBuffer);
 
     // Check for existing file by hash
-    const existingAttachment = await this.attachmentRepository.findByHash(
-      fileHash,
-      targetTenant,
-      principal,
-    );
+    let attachment = await this.attachmentRepository.findByHash(fileHash, targetTenant, principal);
 
-    let attachment: Attachment;
-
-    if (existingAttachment) {
-      // Reuse existing attachment
-      attachment = existingAttachment;
-    } else {
+    if (!attachment) {
       // Generate attachment ID
-      const attachmentId = new UUIDClass();
+      const attachmentId = new UUID();
 
       // Upload to storage
       const uploadResult = await this.storageClient.uploadFile(
