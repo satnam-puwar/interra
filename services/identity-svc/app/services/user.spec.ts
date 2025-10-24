@@ -904,11 +904,11 @@ describe('UserService', () => {
 
         const userWithExpiry = createMockUser({});
         // attach accountExpiry property expected by service
-        (userWithExpiry as any).attributes.accountExpiry = currentExpiry;
+        (userWithExpiry as any).attributes.accountExpiry = newExpiry;
 
         userRepo.getUsersByIds.mockResolvedValue([userWithExpiry]);
 
-        await expect(service.extendAccountExpiry([id], newExpiry, principal)).rejects.toThrow(
+        await expect(service.extendAccountExpiry([id], currentExpiry, principal)).rejects.toThrow(
           UnprocessableEntityError,
         );
       });

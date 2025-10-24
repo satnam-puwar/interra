@@ -362,7 +362,7 @@ export class UserService implements IUserService {
 
     // Must restrict if any account's expiry is getting shortened
     for (const user of userAccounts) {
-      if (user.attributes.accountExpiry && user.attributes.accountExpiry <= newExpiry) {
+      if (user.attributes.accountExpiry && user.attributes.accountExpiry >= newExpiry) {
         throw new UnprocessableEntityError(
           `Cannot shorten expiry for user ${user.attributes.username}`,
         );
