@@ -4,8 +4,17 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-export async function setupDatabaseSnapshot() {
+export async function setupDatabaseSnapshot(): Promise<{
+  pgContainer: PostgreSqlContainer;
+  connectionConfig: {
+    host: string;
+    port: number;
+    user: string;
+    password: string;
+    database: string;
+  };
+  network: Network;
+}> {
   // Create a shared network for the containers
   const network = await new Network().start();
 
