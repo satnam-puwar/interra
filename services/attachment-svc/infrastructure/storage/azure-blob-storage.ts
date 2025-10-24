@@ -96,7 +96,7 @@ export class AzureBlobStorageClient implements IStorageClient {
     return {
       storageUri: blockBlobClient.url,
       contentMd5: Buffer.from(contentMd5).toString('base64'),
-      eTag: uploadResponse.etag ?? '',
+      eTag: uploadResponse.etag,
     };
   }
 

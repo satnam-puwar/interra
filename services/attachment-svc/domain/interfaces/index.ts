@@ -78,7 +78,7 @@ export interface IFileValidationService {
 export interface UploadResult {
   storageUri: string;
   contentMd5: string;
-  eTag: string;
+  eTag?: string | undefined;
 }
 
 export interface DownloadUrlOptions {
