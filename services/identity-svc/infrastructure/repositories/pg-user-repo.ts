@@ -31,7 +31,7 @@ function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']
       ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
       emailVerified: userData.isEmailVerified,
-      // isDeleted: userData.isDeleted,
+      ...(userData.accountExpiry != null && { accountExpiry: userData.accountExpiry }),
     },
     {
       id: new UUID(userData.id),
