@@ -1,0 +1,416 @@
+name: PR Phase Gate (Partner → Internal)
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [dev]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+  # Allows manual triggering of the workflow
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write   # request team reviewers
+  issues: write          # manage assignees + labels
+  statuses: write        # set approval-gate status
+
+env:
+  ORG: intterra-io
+  # Team slugs (NOT full "org/slug"—just the slug):
+  PARTNER_TEAM: capital-numbers-tl-backend
+  INTERNAL_TEAM: intterra-tech-leads
+
+jobs:
+  gate:
+    name: Phase gate & assignments
+    runs-on: ubuntu-latest
+    steps:
+      - name: Partner↔Internal phase manager, reviewer requests, assignees, and gate
+        uses: actions/github-script@v7
+        env:
+          ORG_READ_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+          
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+
+            // --------- Utilities ----------
+            const pr = context.payload.pull_request || (context.payload.review && context.payload.pull_request);
+            if (!pr) { core.info("No PR in context; nothing to do."); return; }
+
+            // Guard: only run for base 'dev' (we also limited pull_request to dev)
+            if ((pr.base && pr.base.ref) !== 'dev') { core.info(`Skipping: base is ${pr.base && pr.base.ref}`); return; }
+
+            const prNumber = pr.number;
+            const org = process.env.ORG || owner;
+            const PTL_SLUG = (process.env.PARTNER_TEAM || "").trim();
+            const IL_SLUG  = (process.env.INTERNAL_TEAM || "").trim();
+            if (!PTL_SLUG || !IL_SLUG) {
+              core.setFailed("Missing PARTNER_TEAM or INTERNAL_TEAM slugs.");
+              return;
+            }
+
+            const PHASE_LABELS = {
+              partner: "phase: partner",
+              internal: "phase: internal",
+            };
+            const GATE_LABELS = {
+              passed: "gate: passed",
+              pending: "gate: pending",
+            };
+
+            const normalize = (v) => (v || "").trim().toLowerCase();
+
+            async function listAllReviews() {
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner, repo, pull_number: prNumber, per_page: 100
+              });
+              // Sort by submitted_at ascending to allow "latest per user" overwrite
+              reviews.sort((a,b) => new Date(a.submitted_at) - new Date(b.submitted_at));
+              return reviews;
+            }
+
+            function latestStateByUser(reviews) {
+              // Map login -> latest state (APPROVED / CHANGES_REQUESTED / COMMENTED / DISMISSED)
+              const map = new Map();
+              for (const r of reviews) {
+                const login = normalize(r.user && r.user.login);
+                if (!login) continue;
+                map.set(login, r.state);
+              }
+              return map;
+            }
+
+            async function listRequestedReviewers() {
+              const { data } = await github.rest.pulls.listRequestedReviewers({ owner, repo, pull_number: prNumber });
+              return {
+                users: (data.users || []).map(u => normalize(u.login)),
+                teams: (data.teams || []).map(t => normalize(t.slug)),
+              };
+            }
+
+            async function ensureLabels(desired) {
+              // desired: Set<string>
+              const { data: existing } = await github.rest.issues.listLabelsOnIssue({
+                owner, repo, issue_number: prNumber, per_page: 100
+              });
+              const current = new Set((existing || []).map(l => l.name));
+              // Add missing
+              for (const want of desired) {
+                if (!current.has(want)) {
+                  try {
+                    await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [want] });
+                    core.info(`Added label: ${want}`);
+                  } catch (e) {
+                    core.warning(`Could not add label "${want}": ${e.message}`);
+                  }
+                }
+              }
+              // Remove extra phase/gate labels not in desired
+              const removable = new Set([
+                PHASE_LABELS.partner, PHASE_LABELS.internal, GATE_LABELS.passed, GATE_LABELS.pending
+              ]);
+              for (const have of current) {
+                if (removable.has(have) && !desired.has(have)) {
+                  try {
+                    await github.rest.issues.removeLabel({ owner, repo, issue_number: prNumber, name: have });
+                    core.info(`Removed label: ${have}`);
+                  } catch (e) {
+                    // ignore if already gone
+                  }
+                }
+              }
+            }
+
+            async function requestTeamIfMissing(teamSlug) {
+              const rr = await listRequestedReviewers();
+              if (!rr.teams.includes(normalize(teamSlug))) {
+                try {
+                  await github.rest.pulls.requestReviewers({
+                    owner, repo, pull_number: prNumber, team_reviewers: [teamSlug]
+                  });
+                  core.info(`Requested team reviewers: ${teamSlug}`);
+                } catch (e) {
+                  core.warning(`Request team ${teamSlug} failed (may already be reviewers or insufficient perms): ${e.message}`);
+                }
+              } else {
+                core.info(`Team ${teamSlug} already requested.`);
+              }
+            }
+
+            async function removeTeamRequestIfPresent(teamSlug) {
+              const rr = await listRequestedReviewers();
+              if (rr.teams.includes(normalize(teamSlug))) {
+                try {
+                  await github.rest.pulls.removeRequestedReviewers({
+                    owner, repo, pull_number: prNumber, team_reviewers: [teamSlug]
+                  });
+                  core.info(`Removed team reviewer request: ${teamSlug}`);
+                } catch (e) {
+                  core.warning(`Remove team ${teamSlug} failed: ${e.message}`);
+                }
+              }
+            }
+
+            async function getTeamMembers(teamSlug) {
+              let members = [];
+              try {
+                const orgClient = new github.constructor({ auth: process.env.ORG_READ_TOKEN });
+                const pages = await orgClient.paginate(orgClient.rest.teams.listMembersInOrg, {
+                  org, team_slug: teamSlug, per_page: 100
+                });
+                members = (pages || []).map(u => normalize(u.login));
+                if (members.length) {
+                  core.info(`Fetched ${members.length} members from team ${org}/${teamSlug}`);
+                }
+              } catch (e) {
+                core.warning(`Could not fetch members of team ${org}/${teamSlug}: ${e.message}`);
+                throw e;
+              }
+              return members;
+            }
+
+            function selectAssignees(candidates, avoidList) {
+              const avoid = new Set(avoidList.map(normalize));
+              const filtered = candidates
+                .map(normalize)
+                .filter(u => u && !avoid.has(u) && !u.endsWith("[bot]") && u !== normalize(pr.user.login));
+              return filtered;
+            }
+
+            async function getCurrentAssignees() {
+              const { data } = await github.rest.issues.get({ owner, repo, issue_number: prNumber });
+              return (data.assignees || []).map(a => normalize(a.login));
+            }
+
+            async function addAssignees(addList) {
+              if (!addList.length) return;
+              try {
+                await github.rest.issues.addAssignees({
+                  owner, repo, issue_number: prNumber, assignees: addList
+                });
+                core.info(`Added assignees: ${addList.join(", ")}`);
+              } catch (e) {
+                core.warning(`Add assignees failed: ${e.message}`);
+              }
+            }
+
+            async function removeAssignees(removeList) {
+              if (!removeList.length) return;
+              try {
+                await github.rest.issues.removeAssignees({
+                  owner, repo, issue_number: prNumber, assignees: removeList
+                });
+                core.info(`Removed assignees: ${removeList.join(", ")}`);
+              } catch (e) {
+                core.warning(`Remove assignees failed: ${e.message}`);
+              }
+            }
+
+            // ------ Reviews state & phase logic ------
+            const reviews = await listAllReviews();
+            const latestByUser = latestStateByUser(reviews);
+
+            const ptlMembers = new Set(await getTeamMembers(PTL_SLUG));
+            const ilMembers  = new Set(await getTeamMembers(IL_SLUG));
+
+            const isPTL = (u) => ptlMembers.has(normalize(u));
+            const isIL  = (u) => ilMembers.has(normalize(u));
+
+            let ptlApproved = false, ilApproved = false, ptlChanges = false, ilChanges = false;
+            for (const [login, state] of latestByUser.entries()) {
+              if (state === "DISMISSED") continue; // treat as no review (rollback)
+              if (state === "APPROVED") {
+                if (isPTL(login)) ptlApproved = true;
+                if (isIL(login))  ilApproved  = true;
+              } else if (state === "CHANGES_REQUESTED") {
+                if (isPTL(login)) ptlChanges = true;
+                if (isIL(login))  ilChanges  = true;
+              }
+            }
+
+            // Figure current phase label (if any)
+            const { data: labelsNow } = await github.rest.issues.listLabelsOnIssue({ owner, repo, issue_number: prNumber, per_page: 100 });
+            const labelNames = new Set((labelsNow || []).map(l => l.name));
+
+            const inDraft = !!pr.draft;
+            const eventName = context.eventName;
+            const actionName = context.payload.action || "";
+
+            // Phase auto-init: when PR is NOT in draft, default to Partner unless we’re already in Internal or passed.
+            let phase = labelNames.has(PHASE_LABELS.internal) ? "internal" :
+                        labelNames.has(PHASE_LABELS.partner)  ? "partner"  :
+                        "partner";
+
+            // Transitions based on reviews:
+            // Priority rule: any Internal approval short-circuits the gate.
+            if (ilApproved) {
+              // Gate passed. Clear assignees, remove Partner team request.
+              phase = "internal"; // mark as internal (completed), gate: passed
+            } else if (ilChanges) {
+              // Internal requested changes → move back to Partner phase
+              phase = "partner";
+            } else if (ptlApproved) {
+              // Move to Internal phase (if not yet approved internally)
+              phase = "internal";
+            } else {
+              // No Internal approval yet → stay/enter Partner phase
+              phase = "partner";
+            }
+
+            // Build desired labels for this moment
+            const desiredLabels = new Set([
+              phase === "partner" ? PHASE_LABELS.partner : PHASE_LABELS.internal,
+              ilApproved ? GATE_LABELS.passed : GATE_LABELS.pending
+            ]);
+
+            // Freeze rules:
+            // - On synchronize: do not touch assignees or reviewer requests (just update status & labels).
+            // - If Partner CHANGES_REQUESTED: do not churn assignees (keep Partner assignees as-is).
+            const freezeForSync = (eventName === "pull_request" && actionName === "synchronize");
+            const freezeForPTLChanges = (phase === "partner" && ptlChanges);
+
+            // Internal CHANGES_REQUESTED → reassign Partner (explicit rule).
+            const triggerReassignToPartner = ilChanges && !ilApproved;
+
+            // -------- Reviewer requests & assignees orchestration ----------
+            async function managePhasePartner() {
+              // Request Partner team (idempotent). Remove Internal team request.
+              if (!freezeForSync) {
+                await requestTeamIfMissing(PTL_SLUG);
+                await removeTeamRequestIfPresent(IL_SLUG);
+              }
+
+              // If internal requested changes, we explicitly reassign to Partner and dismiss PTL approvals.
+              const currentAssignees = await getCurrentAssignees();
+
+              // Candidate pool for Partner assignees
+              const partnerPool = Array.from(ptlMembers);
+              const target = selectAssignees(partnerPool, currentAssignees);
+
+              if (triggerReassignToPartner) {
+                // Dismiss all PTL approvals when IL requests changes
+                if (!freezeForSync) {
+                  for (const [login, state] of latestByUser.entries()) {
+                    if (state === "APPROVED" && isPTL(login)) {
+                      const review = reviews.find(r => normalize(r.user.login) === login && r.state === "APPROVED");
+                      if (review) {
+                        try {
+                          await github.rest.pulls.dismissReview({
+                            owner, repo, pull_number: prNumber, review_id: review.id,
+                            message: "Dismissed due to Internal team requesting changes. Please re-review."
+                          });
+                          core.info(`Dismissed PTL approval from: ${login}`);
+                        } catch (e) {
+                          core.warning(`Could not dismiss review by ${login}: ${e.message}`);
+                        }
+                      }
+                    }
+                  }
+                }
+
+                // Replace: remove all assignees then add Partner targets
+                const toRemove = currentAssignees.filter(Boolean);
+                const toAdd    = target;
+                if (!freezeForSync) {
+                  await removeAssignees(toRemove);
+                  await addAssignees(toAdd);
+                }
+                return;
+              }
+
+              // Normal partner phase:
+              // - If Partner left CHANGES_REQUESTED, freeze assignment changes.
+              // - Otherwise, be add-only (no removals) to avoid churn.
+              if (!freezeForSync && !freezeForPTLChanges) {
+                const toAdd = target.filter(a => !currentAssignees.includes(a));
+                if (toAdd.length) {
+                  await addAssignees(toAdd);
+                } else {
+                  core.info("Partner phase: assignees already satisfied (no changes).");
+                }
+              } else {
+                core.info("Partner phase frozen (synchronize or Partner CHANGES_REQUESTED).");
+              }
+            }
+
+            async function managePhaseInternal() {
+              // When entering Internal phase:
+              // - Remove Partner team request
+              // - Request Internal team
+              if (!freezeForSync) {
+                await removeTeamRequestIfPresent(PTL_SLUG);
+                await requestTeamIfMissing(IL_SLUG);
+              }
+
+              // If Internal approval exists, clear all assignees and stop.
+              const currentAssignees = await getCurrentAssignees();
+              if (ilApproved) {
+                if (!freezeForSync && currentAssignees.length) {
+                  await removeAssignees(currentAssignees);
+                }
+                return;
+              }
+
+              // Otherwise, assign Internal individuals (replace or add to avoid churn).
+              if (freezeForSync) { core.info("Internal phase: frozen due to synchronize."); return; }
+
+              // Replace (remove all) only on transition from Partner→Internal
+              // We detect a transition if the partner label was present prior to this run.
+              const wasPartner = labelNames.has(PHASE_LABELS.partner);
+              const internalPool = Array.from(ilMembers);
+              const target = selectAssignees(internalPool, []);
+
+              if (wasPartner) {
+                // Replace everyone with Internal targets
+                const toRemove = currentAssignees.filter(Boolean);
+                const toAdd    = target.filter(a => !currentAssignees.includes(a));
+                await removeAssignees(toRemove);
+                await addAssignees(toAdd);
+              } else {
+                // Already in Internal phase: add-only to avoid churn
+                const toAdd = target.filter(a => !currentAssignees.includes(a));
+                if (toAdd.length) {
+                  await addAssignees(toAdd);
+                } else {
+                  core.info("Internal phase: assignees already satisfied (no changes).");
+                }
+              }
+            }
+
+            // -------- Execute phase handlers (no churn on draft) ----------
+            if (!inDraft) {
+              if (phase === "partner") {
+                await managePhasePartner();
+              } else {
+                await managePhaseInternal();
+              }
+            } else {
+              core.info("PR is in draft: no reviewer/assignee changes.");
+            }
+
+            // -------- Labels & Gate status ----------
+            await ensureLabels(desiredLabels);
+
+            // Status gate: success if any Internal approval; else pending
+            const { data: prData } = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+            const sha = prData.head.sha;
+            const state = ilApproved ? "success" : "pending";
+
+            let description = "";
+            if (ilApproved) {
+              description = "Internal approval present — gate satisfied.";
+            } else if (ptlApproved) {
+              description = "Partner approved — waiting for Internal approval.";
+            } else if (ptlChanges || ilChanges) {
+              description = (ilChanges ? "Internal " : "Partner ") + "requested changes — awaiting updates/re-review.";
+            } else {
+              description = "Waiting for Partner (phase) and/or Internal approval.";
+            }
+
+            await github.rest.repos.createCommitStatus({
+              owner, repo, sha, state, context: "approval-gate", description
+            });
+            core.info(`approval-gate: ${state} — ${description}`);

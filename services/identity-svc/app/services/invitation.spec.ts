@@ -18,7 +18,7 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { InvitationNotifier } from '../notifications/invitation-notifier';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import type { IOauth2Repository, IUserRepository } from '@domain/interfaces';
+import type { IOauth2Repository, IUserRepository, ITenantRepository } from '@domain/interfaces';
 import { User } from '@domain/entities';
 import { InvitationExpiryType } from '@domain/interfaces/invitation-service';
 
@@ -41,6 +41,7 @@ describe('InvitationService', () => {
   let authz: JestLike<IAuthorizationService>;
   let externalAuth: JestLike<IOauth2Repository>;
   let userRepo: JestLike<IUserRepository>;
+  let tenantRepo: JestLike<ITenantRepository>;
   let service: InvitationService;
 
   beforeEach(() => {
@@ -95,6 +96,18 @@ describe('InvitationService', () => {
       getByUsername: vi.fn().mockResolvedValue(null),
       save: vi.fn().mockResolvedValue(undefined),
       delete: vi.fn().mockResolvedValue(undefined),
+      // getFusionAuthTenantId removed; now using tenantRepo.getById
+    } as any;
+
+    tenantRepo = {
+      getById: vi.fn(),
+      save: vi.fn(),
+      getByName: vi.fn(),
+      getTenantModules: vi.fn(),
+      setTenantModuleStatus: vi.fn(),
+      enableModuleForTenant: vi.fn(),
+      delete: vi.fn(),
+      searchTenantsWithModules: vi.fn(),
     } as any;
 
     service = new InvitationService(
@@ -105,6 +118,7 @@ describe('InvitationService', () => {
       authz as any,
       externalAuth as any,
       userRepo as any,
+      tenantRepo as any,
     );
   });
 
@@ -124,6 +138,7 @@ describe('InvitationService', () => {
           authz as any,
           externalAuth as any,
           userRepo as any,
+          tenantRepo as any,
         ),
     ).toThrow(ConfigurationError);
   });
@@ -612,7 +627,7 @@ describe('InvitationService', () => {
   describe('acceptGuestInvitation', () => {
     const enrichedBase = (): any => ({
       id: new UUID(),
-      tenantId: tenantId,
+      tenantId: tenantId.attributes.value,
       email: 'guest@example.com',
       token: 'tok',
       linkExpiresAt: new Date(Date.now() + 3600_000),
@@ -749,8 +764,14 @@ describe('InvitationService', () => {
       (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: 'r' } });
       (groupRepo.getById as any).mockResolvedValue({ id: 'g' });
 
-      const externalId = new UUID().attributes.value;
-      (externalAuth.createAuthExternalUser as any).mockResolvedValue({ authId: externalId });
+      const faTenantUUID = new UUID();
+      (tenantRepo.getById as any).mockResolvedValue({
+        attributes: { externalAuthId: faTenantUUID.attributes.value },
+      } as any);
+      const externalId = new UUID();
+      (externalAuth.createAuthExternalUser as any).mockResolvedValue({
+        authId: externalId,
+      } as any);
 
       const fakeUser = {
         id: new UUID(),
@@ -768,6 +789,8 @@ describe('InvitationService', () => {
       } as any);
 
       expect(externalAuth.createAuthExternalUser).toHaveBeenCalled();
+      const [[createAuthArg]] = externalAuth.createAuthExternalUser.mock.calls;
+      expect(createAuthArg.tenantId).toBe(faTenantUUID.attributes.value);
       expect(userRepo.save).toHaveBeenCalledWith(fakeUser);
       expect(invitationRepo.markGuestInvitationAsAccepted).toHaveBeenCalled();
       expect(notifier.sendGuestUserEmailVerification).toHaveBeenCalledWith(
@@ -782,8 +805,14 @@ describe('InvitationService', () => {
       (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: 'r' } });
       (groupRepo.getById as any).mockResolvedValue({ id: 'g' });
 
-      const externalId = new UUID().attributes.value;
-      (externalAuth.createAuthExternalUser as any).mockResolvedValue({ authId: externalId });
+      const faTenantUUID = new UUID();
+      (tenantRepo.getById as any).mockResolvedValue({
+        attributes: { externalAuthId: faTenantUUID.attributes.value },
+      } as any);
+      const externalId = new UUID();
+      (externalAuth.createAuthExternalUser as any).mockResolvedValue({
+        authId: externalId,
+      } as any);
 
       const fakeUser = {
         id: new UUID(),
@@ -806,6 +835,7 @@ describe('InvitationService', () => {
         } as any),
       ).rejects.toThrowError(/Failed to accept invitation/);
 
+      expect(externalAuth.createAuthExternalUser).toHaveBeenCalled();
       expect(externalAuth.deleteAuthExternalUser).toHaveBeenCalled();
       expect(userRepo.delete).toHaveBeenCalledWith(fakeUser.id);
     });

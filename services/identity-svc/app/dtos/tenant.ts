@@ -46,6 +46,7 @@ export function transformTenantToDTO(tenant: Tenant): TenantDTO {
       address: tenant.attributes.address,
       isActive: tenant.attributes.isActive,
       isPublic: tenant.attributes.isPublic,
+      // status: tenant.attributes.isActive ? 'active' : 'inactive',
     },
   };
 }

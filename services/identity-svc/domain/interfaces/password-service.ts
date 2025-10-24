@@ -3,7 +3,8 @@ import type { PasswordPolicy } from '@domain/entities/password-policy';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export interface CreatePasswordPolicyPayload {
+export interface UpdatePasswordPolicyPayload {
+  id: string;
   minLength: number;
   maxLength: number;
   requireUppercase: boolean;
@@ -26,8 +27,8 @@ export interface CreatePasswordPolicyPayload {
 }
 
 export interface IPasswordPolicyService {
-  createPasswordPolicy(
-    payload: CreatePasswordPolicyPayload,
+  updatePasswordPolicy(
+    payload: UpdatePasswordPolicyPayload,
     principal: Principal,
     tenantId: UUID,
   ): Promise<PasswordPolicy>;

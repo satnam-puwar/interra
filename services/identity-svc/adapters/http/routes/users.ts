@@ -181,6 +181,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const user = await userService.createUser({
         ...payload,
+        tenantId: new UUID(payload.tenantId),
         createdBy: userPayload.userId.attributes.value,
         updatedBy: userPayload.userId.attributes.value,
         isActive: true,
@@ -458,12 +459,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (!Boolean(currentValid)) {
         throw new IncorrectCurrentPasswordError('incorrect_current_password');
       }
-
-      await externalAuthRepo.changeUserPassword(
-        internalUser.attributes.email,
+      await externalAuthRepo.changeUserPassword({
+        authId: internalUser.attributes.authId,
+        loginId: internalUser.attributes.email,
         currentPassword,
         newPassword,
-      );
+      });
 
       return reply.status(200).send({
         message: 'Password updated successfully.',

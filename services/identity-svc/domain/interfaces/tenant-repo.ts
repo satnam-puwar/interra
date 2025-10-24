@@ -1,13 +1,12 @@
 import type { Tenant } from '@domain/entities/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export type TenantStatusData = 'active' | 'inactive';
 export type TenantSortDirectionData = 'asc' | 'desc';
 
 export type TenantSortFieldData = 'createdAt' | 'updatedAt' | 'isActive';
 
 export interface TenantListFiltersData {
-  status?: TenantStatusData[];
+  isActive?: boolean;
   search?: string;
 }
 
@@ -34,7 +33,6 @@ export interface TenantListItemData {
   contactEmail: string;
   contactNumber?: string;
   address?: string;
-  status: TenantStatusData;
   isActive: boolean;
   isPublic: boolean;
   createdAt: Date;
@@ -55,7 +53,12 @@ export interface TenantListResponseData {
     limit: number;
   };
 }
-
+export interface TenantModuleStatusPayload {
+  tenant_id: UUID;
+  module_id: UUID;
+  status: boolean;
+  actorId: UUID;
+}
 export interface ITenantRepository {
   save(tenant: Tenant): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
@@ -69,7 +72,7 @@ export interface ITenantRepository {
       isActive: boolean;
     }>
   >;
-  setTenantModuleStatus(tenantId: UUID, moduleId: UUID, status: boolean): Promise<void>;
+  setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void>;
   searchTenantsWithModules(query: TenantListQueryData): Promise<TenantListResponseData>;
   delete(id: UUID): Promise<void>;
 }

@@ -82,6 +82,7 @@ function buildFastifyWithTermsService(
 
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
+    getLogoutUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
@@ -91,6 +92,7 @@ function buildFastifyWithTermsService(
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
+    getLogoutUrl: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
@@ -99,6 +101,8 @@ function buildFastifyWithTermsService(
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
@@ -124,8 +128,8 @@ function buildFastifyWithTermsService(
   };
 
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesPaginated: vi.fn(),
   };
 
   const mockAuthorizationService: MockedObject<IAuthorizationService> = {
@@ -157,6 +161,7 @@ function buildFastifyWithTermsService(
 
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
 
   const mockInvitationService: MockedObject<IInvitationService> = {
@@ -206,6 +211,7 @@ function buildFastifyWithTermsService(
     invitationService: mockInvitationService,
     passwordPolicy: {} as any,
     notificationService: mockNotificationService,
+    staffTenantRepo: {} as any,
     user2FaService: {} as any,
   };
 
