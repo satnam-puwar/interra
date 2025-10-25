@@ -1,4 +1,10 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { CreateIncidentPayload, UpdateIncidentPayload } from './incident-service';
+import type {
+  CreateLocationOfInterestPayload,
+  UpdateLocationOfInterestPayload,
+} from './location-of-interest-service';
+import type { CreateReverseGeofenceIndexPayload } from './reverse-geofence-service';
 
 export interface Incident {
   incidentId: UUID;
@@ -122,49 +128,7 @@ export type * from './notification-queue.interface';
 export type * from './perimeter-state.interface';
 export type * from './loi-update-processor.interface';
 export type * from './location-processing-service.interface';
-// Payload type aliases to avoid inline Omit<> in signatures
-export type CreateIncidentPayload = Omit<
-  Incident,
-  'incidentId' | 'createdAt' | 'updatedAt' | 'incidentCreationTimestamp' | 'location'
-> & {
-  location?: string | null;
-  incidentCreationTimestamp?: Date;
-};
-
-export type CreateLocationOfInterestPayload = Omit<
-  LocationOfInterest,
-  'loiId' | 'createdAt' | 'updatedAt' | 'location'
-> & {
-  location?: string | null;
-};
-
-export type CreateReverseGeofenceIndexPayload = Omit<
-  ReverseGeofenceIndex,
-  'createdAt' | 'updatedAt' | 'incidentCreationTimestamp'
-> & {
-  incidentCreationTimestamp?: Date | null;
-};
-
-// Update payloads allow nullable values for explicit clears
-export type UpdateIncidentPayload = Partial<
-  Omit<
-    Incident,
-    'incidentId' | 'createdAt' | 'updatedAt' | 'location' | 'description' | 'metadata' | 'endedAt'
-  >
-> & {
-  location?: string | null;
-  description?: string | null;
-  metadata?: Record<string, unknown> | null;
-  endedAt?: Date | null;
-};
-
-export type UpdateLocationOfInterestPayload = Partial<
-  Omit<
-    LocationOfInterest,
-    'loiId' | 'createdAt' | 'updatedAt' | 'location' | 'description' | 'incidentCreationTimestamp'
-  >
-> & {
-  location?: string | null;
-  description?: string | null;
-  incidentCreationTimestamp?: Date | null;
-};
+// Service-specific payload interfaces
+export type * from './incident-service';
+export type * from './location-of-interest-service';
+export type * from './reverse-geofence-service';
