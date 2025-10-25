@@ -17,17 +17,26 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   }
 
   async create(loi: CreateLocationOfInterestPayload): Promise<LocationOfInterest> {
+    // Extract UUID values upfront
+    const userIdValue = loi.userId.attributes.value;
+
+    // Handle location
+    const locationValue =
+      loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`;
+
+    // Build clean values object
+    const values = {
+      userId: userIdValue,
+      name: loi.name,
+      description: loi.description ?? null,
+      radiusMeters: loi.radiusMeters,
+      enabled: loi.enabled,
+      location: locationValue,
+    };
+
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
-      .values(() => ({
-        userId: (loi.userId as UUID).attributes?.value ?? (loi.userId as string),
-        name: loi.name,
-        description: loi.description ?? null,
-        radiusMeters: loi.radiusMeters,
-        enabled: loi.enabled,
-        location:
-          loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`,
-      }))
+      .values(values)
       .returningAll()
       .execute();
 
@@ -37,7 +46,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async getById(loiId: UUID): Promise<LocationOfInterest | null> {
     const loi = await this._client
       .selectFrom('proximity.locations_of_interest')
-      .where('loiId', '=', loiId.attributes.value as string)
+      .where('loiId', '=', loiId.attributes.value)
       .selectAll()
       .executeTakeFirst();
 
@@ -47,7 +56,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async getByUserId(userId: UUID): Promise<LocationOfInterest[]> {
     const lois = await this._client
       .selectFrom('proximity.locations_of_interest')
-      .where('userId', '=', userId.attributes.value as string)
+      .where('userId', '=', userId.attributes.value)
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
@@ -58,7 +67,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async getEnabledByUserId(userId: UUID): Promise<LocationOfInterest[]> {
     const lois = await this._client
       .selectFrom('proximity.locations_of_interest')
-      .where('userId', '=', userId.attributes.value as string)
+      .where('userId', '=', userId.attributes.value)
       .where('enabled', '=', true)
       .selectAll()
       .orderBy('createdAt', 'desc')
@@ -71,35 +80,40 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     loiId: UUID,
     updates: UpdateLocationOfInterestPayload,
   ): Promise<LocationOfInterest | null> {
+    // Build update object cleanly
+    const updateData: Record<string, unknown> = {
+      updatedAt: new Date(),
+    };
+
+    if (updates.userId !== undefined) {
+      updateData.userId = updates.userId.attributes.value;
+    }
+    if (updates.name !== undefined) {
+      updateData.name = updates.name;
+    }
+    if (updates.description !== undefined) {
+      updateData.description = updates.description ?? null;
+    }
+    if (updates.radiusMeters !== undefined) {
+      updateData.radiusMeters = updates.radiusMeters;
+    }
+    if (updates.enabled !== undefined) {
+      updateData.enabled = updates.enabled;
+    }
+    if ('incidentCreationTimestamp' in updates) {
+      updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
+    }
+    if ('location' in updates) {
+      updateData.location =
+        updates.location != null
+          ? sql<string>`ST_GeogFromText(${updates.location})`
+          : sql<string>`NULL`;
+    }
+
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
-      .set(() => ({
-        updatedAt: new Date(),
-        ...(updates.userId !== undefined
-          ? {
-              userId:
-                QueryResultMapper.extractField(updates, 'userId') ??
-                (updates.userId as UUID)?.attributes?.value ??
-                (updates.userId as string),
-            }
-          : {}),
-        ...(updates.name !== undefined ? { name: updates.name } : {}),
-        ...(updates.description !== undefined ? { description: updates.description ?? null } : {}),
-        ...(updates.radiusMeters !== undefined ? { radiusMeters: updates.radiusMeters } : {}),
-        ...(updates.enabled !== undefined ? { enabled: updates.enabled } : {}),
-        ...('incidentCreationTimestamp' in updates
-          ? { incidentCreationTimestamp: updates.incidentCreationTimestamp ?? null }
-          : {}),
-        ...('location' in updates
-          ? {
-              location:
-                updates.location != null
-                  ? sql<string>`ST_GeogFromText(${updates.location})`
-                  : sql<string>`NULL`,
-            }
-          : {}),
-      }))
-      .where('loiId', '=', loiId.attributes.value as string)
+      .set(updateData)
+      .where('loiId', '=', loiId.attributes.value)
       .returningAll()
       .execute();
 
@@ -109,7 +123,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async delete(loiId: UUID): Promise<boolean> {
     const result = await this._client
       .deleteFrom('proximity.locations_of_interest')
-      .where('loiId', '=', loiId.attributes.value as string)
+      .where('loiId', '=', loiId.attributes.value)
       .executeTakeFirst();
 
     const num = (result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows;

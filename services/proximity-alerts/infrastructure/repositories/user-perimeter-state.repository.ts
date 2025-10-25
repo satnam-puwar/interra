@@ -18,8 +18,8 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
   async getState(userId: UUID, incidentId: UUID): Promise<UserPerimeterState | null> {
     const state = await this._client
       .selectFrom('proximity.user_perimeter_state')
-      .where('userId', '=', userId.attributes.value as string)
-      .where('incidentId', '=', incidentId.attributes.value as string)
+      .where('userId', '=', userId.attributes.value)
+      .where('incidentId', '=', incidentId.attributes.value)
       .selectAll()
       .executeTakeFirst();
 
@@ -31,13 +31,20 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       throw new BadValueError('userId and incidentId are required for upsertState');
     }
 
+    // Extract UUID values upfront
+    const userIdValue = state.userId.attributes.value;
+    const incidentIdValue = state.incidentId.attributes.value;
+
+    // Handle notification logic
     const bump = !!state.bumpNotification;
     const now = state.now ?? new Date();
     const explicitCount = (state.notificationCount ?? null) as number | null;
     const explicitLast = (state.lastNotifiedAt ?? null) as Date | null;
+
+    // Build clean upsert data object
     const upsertData = {
-      userId: (state.userId as UUID).attributes.value as string,
-      incidentId: (state.incidentId as UUID).attributes.value as string,
+      userId: userIdValue,
+      incidentId: incidentIdValue,
       isInside: state.isInside,
       distanceMeters: state.distanceMeters,
       // When null, preserve existing enteredAt on update via COALESCE
@@ -74,8 +81,8 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
   async deleteState(userId: UUID, incidentId: UUID): Promise<boolean> {
     const result = await this._client
       .deleteFrom('proximity.user_perimeter_state')
-      .where('userId', '=', userId.attributes.value as string)
-      .where('incidentId', '=', incidentId.attributes.value as string)
+      .where('userId', '=', userId.attributes.value)
+      .where('incidentId', '=', incidentId.attributes.value)
       .executeTakeFirst();
 
     // Rely on Kysely's DeleteResult
@@ -87,7 +94,7 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
   async getActiveStatesForUser(userId: UUID): Promise<UserPerimeterState[]> {
     const states = await this._client
       .selectFrom('proximity.user_perimeter_state')
-      .where('userId', '=', userId.attributes.value as string)
+      .where('userId', '=', userId.attributes.value)
       .where('isInside', '=', true)
       .selectAll()
       .orderBy('updatedAt', 'desc')

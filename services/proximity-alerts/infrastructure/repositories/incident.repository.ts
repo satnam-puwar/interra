@@ -85,22 +85,31 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   async create(incident: CreateIncidentPayload): Promise<Incident> {
+    // Extract UUID values upfront
+    const tenantIdValue = incident.tenantId.attributes.value;
+
+    // Handle location
+    const locationValue =
+      incident.location != null
+        ? sql<string>`ST_GeogFromText(${incident.location})`
+        : sql<string>`NULL`;
+
+    // Build clean values object
+    const values = {
+      tenantId: tenantIdValue,
+      name: incident.name,
+      description: incident.description ?? null,
+      radiusMeters: incident.radiusMeters,
+      status: incident.status,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp ?? new Date(),
+      endedAt: incident.endedAt ?? null,
+      metadata: incident.metadata ?? null,
+      location: locationValue,
+    };
+
     const [created] = await this._client
       .insertInto('proximity.incidents')
-      .values(() => ({
-        tenantId: (incident.tenantId as UUID).attributes?.value ?? (incident.tenantId as string),
-        name: incident.name,
-        description: incident.description ?? null,
-        radiusMeters: incident.radiusMeters,
-        status: incident.status,
-        incidentCreationTimestamp: incident.incidentCreationTimestamp ?? new Date(),
-        endedAt: incident.endedAt ?? null,
-        metadata: incident.metadata ?? null,
-        location:
-          incident.location != null
-            ? sql<string>`ST_GeogFromText(${incident.location})`
-            : sql<string>`NULL`,
-      }))
+      .values(values)
       .returningAll()
       .execute();
 
@@ -110,7 +119,7 @@ export class PgIncidentRepository implements IIncidentRepository {
   async getById(incidentId: UUID): Promise<Incident | null> {
     const incident = await this._client
       .selectFrom('proximity.incidents')
-      .where('incidentId', '=', incidentId.attributes.value as string)
+      .where('incidentId', '=', incidentId.attributes.value)
       .selectAll()
       .executeTakeFirst();
 
@@ -120,7 +129,7 @@ export class PgIncidentRepository implements IIncidentRepository {
   async getByTenantId(tenantId: UUID): Promise<Incident[]> {
     const incidents = await this._client
       .selectFrom('proximity.incidents')
-      .where('tenantId', '=', tenantId.attributes.value as string)
+      .where('tenantId', '=', tenantId.attributes.value)
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
@@ -131,7 +140,7 @@ export class PgIncidentRepository implements IIncidentRepository {
   async getActiveByTenantId(tenantId: UUID): Promise<Incident[]> {
     const incidents = await this._client
       .selectFrom('proximity.incidents')
-      .where('tenantId', '=', tenantId.attributes.value as string)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('status', '=', 'active')
       .where(eb => eb('endedAt', 'is', null).or('endedAt', '>', new Date()))
       .selectAll()
@@ -142,37 +151,46 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   async update(incidentId: UUID, updates: UpdateIncidentPayload): Promise<Incident | null> {
+    // Build update object cleanly
+    const updateData: Record<string, unknown> = {
+      updatedAt: new Date(),
+    };
+
+    if (updates.tenantId !== undefined) {
+      updateData.tenantId = updates.tenantId.attributes.value;
+    }
+    if (updates.name !== undefined) {
+      updateData.name = updates.name;
+    }
+    if (updates.description !== undefined) {
+      updateData.description = updates.description ?? null;
+    }
+    if (updates.radiusMeters !== undefined) {
+      updateData.radiusMeters = updates.radiusMeters;
+    }
+    if (updates.status !== undefined) {
+      updateData.status = updates.status;
+    }
+    if (updates.incidentCreationTimestamp !== undefined) {
+      updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp;
+    }
+    if (updates.endedAt !== undefined) {
+      updateData.endedAt = updates.endedAt ?? null;
+    }
+    if (updates.metadata !== undefined) {
+      updateData.metadata = updates.metadata ?? null;
+    }
+    if ('location' in updates) {
+      updateData.location =
+        updates.location != null
+          ? sql<string>`ST_GeogFromText(${updates.location})`
+          : sql<string>`NULL`;
+    }
+
     const [updated] = await this._client
       .updateTable('proximity.incidents')
-      .set(() => ({
-        updatedAt: new Date(),
-        ...(updates.tenantId !== undefined
-          ? {
-              tenantId:
-                QueryResultMapper.extractField(updates, 'tenantId') ??
-                (updates.tenantId as UUID)?.attributes?.value ??
-                (updates.tenantId as string),
-            }
-          : {}),
-        ...(updates.name !== undefined ? { name: updates.name } : {}),
-        ...(updates.description !== undefined ? { description: updates.description ?? null } : {}),
-        ...(updates.radiusMeters !== undefined ? { radiusMeters: updates.radiusMeters } : {}),
-        ...(updates.status !== undefined ? { status: updates.status } : {}),
-        ...(updates.incidentCreationTimestamp !== undefined
-          ? { incidentCreationTimestamp: updates.incidentCreationTimestamp }
-          : {}),
-        ...(updates.endedAt !== undefined ? { endedAt: updates.endedAt ?? null } : {}),
-        ...(updates.metadata !== undefined ? { metadata: updates.metadata ?? null } : {}),
-        ...('location' in updates
-          ? {
-              location:
-                updates.location != null
-                  ? sql<string>`ST_GeogFromText(${updates.location})`
-                  : sql<string>`NULL`,
-            }
-          : {}),
-      }))
-      .where('incidentId', '=', incidentId.attributes.value as string)
+      .set(updateData)
+      .where('incidentId', '=', incidentId.attributes.value)
       .returningAll()
       .execute();
 
@@ -182,7 +200,7 @@ export class PgIncidentRepository implements IIncidentRepository {
   async delete(incidentId: UUID): Promise<boolean> {
     const result = await this._client
       .deleteFrom('proximity.incidents')
-      .where('incidentId', '=', incidentId.attributes.value as string)
+      .where('incidentId', '=', incidentId.attributes.value)
       .executeTakeFirst();
 
     // Kysely returns DeleteResult with numDeletedRows; coerce to number and compare

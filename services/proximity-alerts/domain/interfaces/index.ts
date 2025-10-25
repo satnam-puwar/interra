@@ -1,6 +1,9 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { CreateIncidentPayload, UpdateIncidentPayload } from './incident-service';
-import type { CreateLocationOfInterestPayload, UpdateLocationOfInterestPayload } from './location-of-interest-service';
+import type {
+  CreateLocationOfInterestPayload,
+  UpdateLocationOfInterestPayload,
+} from './location-of-interest-service';
 import type { CreateReverseGeofenceIndexPayload } from './reverse-geofence-service';
 
 export interface Incident {

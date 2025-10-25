@@ -35,7 +35,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
         eb.ref('rgi.distance_meters').as('distance_meters'),
         eb.ref('rgi.loi_id').as('loi_id'),
       ])
-      .where('rgi.user_id', '=', userId.attributes.value as string)
+      .where('rgi.user_id', '=', userId.attributes.value)
       .where(
         sql<boolean>`exists (
         select 1 from proximity.incidents i
@@ -80,8 +80,8 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
         eb.ref('rgi.incident_id').as('incident_id'),
         eb.ref('rgi.distance_meters').as('distance_meters'),
       ])
-      .where('rgi.loi_id', '=', loiId.attributes.value as string)
-      .where('rgi.user_id', '=', userId.attributes.value as string)
+      .where('rgi.loi_id', '=', loiId.attributes.value)
+      .where('rgi.user_id', '=', userId.attributes.value)
       .where(
         sql<boolean>`exists (
         select 1 from proximity.incidents i
@@ -109,10 +109,16 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   }
 
   async create(rgi: CreateReverseGeofenceIndexPayload): Promise<ReverseGeofenceIndex> {
+    // Extract UUID values upfront
+    const incidentIdValue = rgi.incidentId.attributes.value;
+    const loiIdValue = rgi.loiId.attributes.value;
+    const userIdValue = rgi.userId.attributes.value;
+
+    // Build clean values object
     const insertValuesFull: Insertable<ProximityDatabase['proximity.reverse_geofence_index']> = {
-      incident_id: rgi.incidentId.attributes.value as string,
-      loi_id: rgi.loiId.attributes.value as string,
-      user_id: rgi.userId.attributes.value as string,
+      incident_id: incidentIdValue,
+      loi_id: loiIdValue,
+      user_id: userIdValue,
       distance_meters: rgi.distanceMeters,
       // Column is NOT NULL; default to now() when not provided
       incident_creation_timestamp: rgi.incidentCreationTimestamp ?? new Date(),
@@ -130,7 +136,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async getByUserId(userId: UUID): Promise<ReverseGeofenceIndex[]> {
     const rgiEntries = await this._client
       .selectFrom('proximity.reverse_geofence_index')
-      .where('user_id', '=', userId.attributes.value as string)
+      .where('user_id', '=', userId.attributes.value)
       .selectAll()
       .orderBy('created_at', 'desc')
       .execute();
@@ -141,7 +147,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async getByIncidentId(incidentId: UUID): Promise<ReverseGeofenceIndex[]> {
     const rgiEntries = await this._client
       .selectFrom('proximity.reverse_geofence_index')
-      .where('incident_id', '=', incidentId.attributes.value as string)
+      .where('incident_id', '=', incidentId.attributes.value)
       .selectAll()
       .orderBy('created_at', 'desc')
       .execute();
@@ -152,7 +158,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async getByLoiId(loiId: UUID): Promise<ReverseGeofenceIndex[]> {
     const rgiEntries = await this._client
       .selectFrom('proximity.reverse_geofence_index')
-      .where('loi_id', '=', loiId.attributes.value as string)
+      .where('loi_id', '=', loiId.attributes.value)
       .selectAll()
       .orderBy('created_at', 'desc')
       .execute();
@@ -163,7 +169,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async deleteByIncidentId(incidentId: UUID): Promise<number> {
     const result = await this._client
       .deleteFrom('proximity.reverse_geofence_index')
-      .where('incident_id', '=', incidentId.attributes.value as string)
+      .where('incident_id', '=', incidentId.attributes.value)
       .executeTakeFirst();
 
     return Number(result?.numDeletedRows ?? 0);
@@ -172,7 +178,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async deleteByLoiId(loiId: UUID): Promise<number> {
     const result = await this._client
       .deleteFrom('proximity.reverse_geofence_index')
-      .where('loi_id', '=', loiId.attributes.value as string)
+      .where('loi_id', '=', loiId.attributes.value)
       .executeTakeFirst();
 
     return Number(result?.numDeletedRows ?? 0);
@@ -181,7 +187,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async deleteByUserId(userId: UUID): Promise<number> {
     const result = await this._client
       .deleteFrom('proximity.reverse_geofence_index')
-      .where('user_id', '=', userId.attributes.value as string)
+      .where('user_id', '=', userId.attributes.value)
       .executeTakeFirst();
 
     return Number(result?.numDeletedRows ?? 0);
@@ -190,8 +196,8 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   async deleteByLoiAndUser(loiId: UUID, userId: UUID): Promise<number> {
     const result = await this._client
       .deleteFrom('proximity.reverse_geofence_index')
-      .where('loi_id', '=', loiId.attributes.value as string)
-      .where('user_id', '=', userId.attributes.value as string)
+      .where('loi_id', '=', loiId.attributes.value)
+      .where('user_id', '=', userId.attributes.value)
       .executeTakeFirst();
     return Number(result?.numDeletedRows ?? 0);
   }
@@ -245,16 +251,16 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     await this._client.transaction().execute(async trx => {
       await trx
         .deleteFrom('proximity.reverse_geofence_index')
-        .where('loi_id', '=', loiId.attributes.value as string)
-        .where('user_id', '=', userId.attributes.value as string)
+        .where('loi_id', '=', loiId.attributes.value)
+        .where('user_id', '=', userId.attributes.value)
         .execute();
 
       if (entries.length > 0) {
         const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> =
           entries.map(e => ({
-            incident_id: e.incidentId.attributes.value as string,
-            loi_id: loiId.attributes.value as string,
-            user_id: userId.attributes.value as string,
+            incident_id: e.incidentId.attributes.value,
+            loi_id: loiId.attributes.value,
+            user_id: userId.attributes.value,
             // Column is NOT NULL in schema -> default to now() when null provided
             incident_creation_timestamp: e.incidentCreationTimestamp ?? new Date(),
             distance_meters: e.distanceMeters,
@@ -276,16 +282,16 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     await this._client.transaction().execute(async trx => {
       await trx
         .deleteFrom('proximity.reverse_geofence_index')
-        .where('incident_id', '=', incidentId.attributes.value as string)
+        .where('incident_id', '=', incidentId.attributes.value)
         .execute();
 
       if (entries.length > 0) {
         const now = new Date();
         const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> =
           entries.map(e => ({
-            incident_id: incidentId.attributes.value as string,
-            loi_id: e.loiId.attributes.value as string,
-            user_id: e.userId.attributes.value as string,
+            incident_id: incidentId.attributes.value,
+            loi_id: e.loiId.attributes.value,
+            user_id: e.userId.attributes.value,
             // Column is NOT NULL in schema -> default to now() when null provided
             incident_creation_timestamp: e.incidentCreationTimestamp ?? now,
             distance_meters: e.distanceMeters,
