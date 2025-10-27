@@ -78,6 +78,7 @@ describe('AzureEventHubLocationPublisher', () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
+        warn: vi.fn(),
         error: vi.fn(),
       };
 
@@ -101,6 +102,7 @@ describe('AzureEventHubLocationPublisher', () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
+        warn: vi.fn(),
         error: vi.fn(),
       };
       publisher.setLogger(mockLogger);
@@ -121,6 +123,7 @@ describe('AzureEventHubLocationPublisher', () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
+        warn: vi.fn(),
         error: vi.fn(),
       };
       publisher.setLogger(mockLogger);
@@ -179,16 +182,92 @@ describe('AzureEventHubLocationPublisher', () => {
     });
   });
 
+  describe('warmup', () => {
+    it('should successfully create batch to warm up connection on first attempt', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+
+      await publisher.warmup();
+
+      expect(mockCreateBatch).toHaveBeenCalledTimes(1);
+      // Should not send any batch - just create it
+      expect(mockSendBatch).not.toHaveBeenCalled();
+    });
+
+    it('should log warmup success', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+      const mockLogger = {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      };
+      publisher.setLogger(mockLogger);
+
+      await publisher.warmup();
+
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventHubName,
+        }),
+        expect.stringContaining('Warming up'),
+      );
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventHubName,
+          attempt: 1,
+        }),
+        expect.stringContaining('warmed up successfully'),
+      );
+    });
+
+    it('should retry warmup on failure', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+
+      // Fail first 2 attempts, succeed on 3rd
+      mockCreateBatch
+        .mockRejectedValueOnce(new Error('Network error'))
+        .mockRejectedValueOnce(new Error('Timeout'))
+        .mockResolvedValueOnce({
+          tryAdd: vi.fn().mockReturnValue(true),
+          count: 1,
+        });
+
+      await publisher.warmup();
+
+      expect(mockCreateBatch).toHaveBeenCalledTimes(3);
+    });
+
+    it('should throw error after all warmup retry attempts fail', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+
+      // Fail all attempts
+      mockCreateBatch.mockRejectedValue(new Error('Persistent failure'));
+
+      await expect(publisher.warmup()).rejects.toThrow(
+        /Failed to warm up Event Hub connection after 3 attempts/,
+      );
+
+      expect(mockCreateBatch).toHaveBeenCalledTimes(3);
+    });
+
+    it('should handle warmup without logger', async () => {
+      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
+
+      // Should not throw even without logger
+      await expect(publisher.warmup()).resolves.not.toThrow();
+    });
+  });
+
   describe('publishLocationUpdate', () => {
     it('should successfully publish event on first attempt', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
 
       await publisher.publishLocationUpdate(validEvent);
 
-      expect(mockCreateBatch).toHaveBeenCalledWith({
-        partitionKey: validEvent.userId,
-      });
       expect(mockSendBatch).toHaveBeenCalledTimes(1);
+      const [[events, options]] = mockSendBatch.mock.calls;
+      expect(events).toHaveLength(1);
+      expect(events[0].body.userId).toBe(validEvent.userId);
+      expect(options.partitionKey).toBe(validEvent.userId);
     });
 
     it('should enrich event metadata with timestampSource', async () => {
@@ -196,15 +275,9 @@ describe('AzureEventHubLocationPublisher', () => {
 
       await publisher.publishLocationUpdate(validEvent);
 
-      const createBatchCall = mockCreateBatch.mock.results[0].value;
-      await createBatchCall;
-
-      // Verify tryAdd was called with enriched event
-      const batch = await mockCreateBatch.mock.results[0].value;
-      const [[tryAddCall]] = batch.tryAdd.mock.calls;
-
-      expect(tryAddCall.body.metadata).toHaveProperty('timestampSource');
-      expect(tryAddCall.body.metadata.timestampSource).toMatch(/^(client|server)$/);
+      const [[events]] = mockSendBatch.mock.calls;
+      expect(events[0].body.metadata).toHaveProperty('timestampSource');
+      expect(events[0].body.metadata.timestampSource).toMatch(/^(client|server)$/);
     });
 
     it('should use userId as partition key for event ordering', async () => {
@@ -212,15 +285,15 @@ describe('AzureEventHubLocationPublisher', () => {
 
       await publisher.publishLocationUpdate(validEvent);
 
-      expect(mockCreateBatch).toHaveBeenCalledWith({
-        partitionKey: validEvent.userId,
-      });
+      const [[, options]] = mockSendBatch.mock.calls;
+      expect(options.partitionKey).toBe(validEvent.userId);
     });
 
     it('should log success message when event is published', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
+        warn: vi.fn(),
         error: vi.fn(),
       };
       publisher.setLogger(mockLogger);
@@ -252,7 +325,6 @@ describe('AzureEventHubLocationPublisher', () => {
 
       // Should have tried 3 times
       expect(mockSendBatch).toHaveBeenCalledTimes(3);
-      expect(mockCreateBatch).toHaveBeenCalledTimes(3);
 
       // Should have delays: 500ms + 1000ms = 1500ms (approximately)
       expect(duration).toBeGreaterThanOrEqual(1400); // Allow some timing variance
@@ -262,6 +334,7 @@ describe('AzureEventHubLocationPublisher', () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
+        warn: vi.fn(),
         error: vi.fn(),
       };
       publisher.setLogger(mockLogger);
@@ -313,6 +386,7 @@ describe('AzureEventHubLocationPublisher', () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
+        warn: vi.fn(),
         error: vi.fn(),
       };
       publisher.setLogger(mockLogger);
@@ -336,29 +410,15 @@ describe('AzureEventHubLocationPublisher', () => {
       );
     }, 10000);
 
-    it('should throw error if event is too large for batch', async () => {
+    it('should throw error if send fails with MessageTooLargeError', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
 
-      mockCreateBatch.mockResolvedValue({
-        tryAdd: vi.fn().mockReturnValue(false), // Event too large
-        count: 0,
-      });
+      const error = new Error('Message size exceeds limit') as Error & { code?: string };
+      error.code = 'MessageTooLargeError';
+      mockSendBatch.mockRejectedValue(error);
 
       await expect(publisher.publishLocationUpdate(validEvent)).rejects.toThrow(
-        'Failed to add location event to batch',
-      );
-    }, 10000);
-
-    it('should throw error if batch is empty', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      mockCreateBatch.mockResolvedValue({
-        tryAdd: vi.fn().mockReturnValue(true),
-        count: 0, // Empty batch
-      });
-
-      await expect(publisher.publishLocationUpdate(validEvent)).rejects.toThrow(
-        'Cannot send empty batch',
+        'Failed to publish location update to Event Hub',
       );
     }, 10000);
 
@@ -376,10 +436,9 @@ describe('AzureEventHubLocationPublisher', () => {
 
       await publisher.publishLocationUpdate(eventWithMetadata);
 
-      const batch = await mockCreateBatch.mock.results[0].value;
-      const [[tryAddCall]] = batch.tryAdd.mock.calls;
-
-      expect(tryAddCall.body.metadata).toEqual(
+      // Check sendBatch was called with enriched metadata
+      const [[events, options]] = mockSendBatch.mock.calls;
+      expect(events[0].body.metadata).toEqual(
         expect.objectContaining({
           deviceId: 'device-123',
           appVersion: '2.0.0',
@@ -387,6 +446,7 @@ describe('AzureEventHubLocationPublisher', () => {
           timestampSource: expect.stringMatching(/^(client|server)$/),
         }),
       );
+      expect(options.partitionKey).toBe(validEvent.userId);
     }, 10000);
 
     it('should handle events without metadata', async () => {
@@ -418,6 +478,7 @@ describe('AzureEventHubLocationPublisher', () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
       const mockLogger = {
         info: vi.fn(),
+        warn: vi.fn(),
         error: vi.fn(),
       };
       publisher.setLogger(mockLogger);
@@ -447,10 +508,8 @@ describe('AzureEventHubLocationPublisher', () => {
 
       await publisher.publishLocationUpdate(eventWithTimestampSource);
 
-      const batch = await mockCreateBatch.mock.results[0].value;
-      const [[tryAddCall]] = batch.tryAdd.mock.calls;
-
-      expect(tryAddCall.body.metadata.timestampSource).toBe('server');
+      const [[events]] = mockSendBatch.mock.calls;
+      expect(events[0].body.metadata.timestampSource).toBe('server');
     }, 10000);
 
     it('should default to client when timestampSource not in metadata', async () => {
@@ -458,10 +517,8 @@ describe('AzureEventHubLocationPublisher', () => {
 
       await publisher.publishLocationUpdate(validEvent);
 
-      const batch = await mockCreateBatch.mock.results[0].value;
-      const [[tryAddCall]] = batch.tryAdd.mock.calls;
-
-      expect(tryAddCall.body.metadata.timestampSource).toBe('client');
+      const [[events]] = mockSendBatch.mock.calls;
+      expect(events[0].body.metadata.timestampSource).toBe('client');
     }, 10000);
   });
 });

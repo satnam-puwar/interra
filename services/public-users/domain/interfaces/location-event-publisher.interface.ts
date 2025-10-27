@@ -25,6 +25,15 @@ export interface ILocationEventPublisher {
   checkConnection(): Promise<void>;
 
   /**
+   * Warm up Event Hub connection by establishing connection pool
+   * This should be called during startup after checkConnection to avoid
+   * cold start latency on the first real request
+   *
+   * @throws {Error} If warmup fails
+   */
+  warmup(): Promise<void>;
+
+  /**
    * Publish a location update event to the Event Hub
    *
    * @param event - Location event matching AF2 schema

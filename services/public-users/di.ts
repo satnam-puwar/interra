@@ -182,6 +182,12 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
     await locationEventPublisher.checkConnection();
     console.log('✅ Azure Event Hub connection verified');
 
+    // Warm up Event Hub connection to avoid cold start latency on first request
+    // This establishes the AMQP connection pool and sender links
+    console.log('🔥 Warming up Azure Event Hub connection...');
+    await locationEventPublisher.warmup();
+    console.log('✅ Azure Event Hub connection warmed up');
+
     // Create use cases
     const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
 

@@ -8,6 +8,7 @@ describe('POST /location-update', () => {
   let fastify: FastifyInstance;
   const mockPublisher = {
     checkConnection: vi.fn(),
+    warmup: vi.fn(),
     publishLocationUpdate: vi.fn(),
     close: vi.fn(),
   };
@@ -15,6 +16,7 @@ describe('POST /location-update', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mockPublisher.checkConnection.mockResolvedValue(undefined);
+    mockPublisher.warmup.mockResolvedValue(undefined);
     mockPublisher.publishLocationUpdate.mockResolvedValue(undefined);
 
     fastify = Fastify();
