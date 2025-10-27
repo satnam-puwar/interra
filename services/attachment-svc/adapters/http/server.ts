@@ -10,6 +10,7 @@ import { getEnvironment } from '@src/infrastructure/config/environment';
 import { healthRoutes } from './routes/health.route';
 import { attachmentRoutes } from './routes/attachment.route';
 import { attachmentLinkRoutes } from './routes/attachment-link.route';
+import { entityRoutes } from './routes/entity.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -119,6 +120,9 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register attachment link routes
   attachmentLinkRoutes(fastify, diContainer.attachmentLinkService);
+
+  // Register entity routes
+  entityRoutes(fastify, diContainer.attachmentLinkService);
 
   // Ensure the server is fully ready before returning
   await fastify.ready();
