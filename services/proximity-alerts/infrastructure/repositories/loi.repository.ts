@@ -1,9 +1,9 @@
 import type {
   ILocationOfInterestRepository,
-  LocationOfInterest,
   CreateLocationOfInterestPayload,
   UpdateLocationOfInterestPayload,
 } from '@domain/interfaces';
+import { LocationOfInterest } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
@@ -136,7 +136,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   private static mapToLocationOfInterest(
     data: Selectable<ProximityDatabase['proximity.locations_of_interest']>,
   ): LocationOfInterest {
-    return {
+    return LocationOfInterest.fromRepository({
       loiId: new UUID(data.loiId),
       userId: new UUID(data.userId),
       name: data.name,
@@ -147,7 +147,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       incidentCreationTimestamp: data.incidentCreationTimestamp ?? undefined,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
-    };
+    });
   }
 
   async findEnabledWithinDistanceOfPoint(

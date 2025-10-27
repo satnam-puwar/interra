@@ -4,7 +4,7 @@ import type { ILoiUpdateProcessorService } from '@domain/interfaces/';
 import type { LoiUpdateEvent } from '@domain/types/events';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { extractEventDataValue, createUUIDFromEventData } from '@domain/types';
+import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
 
 export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
   constructor(private readonly container: ProximityAlertsDIContainer) {}

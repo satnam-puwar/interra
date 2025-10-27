@@ -5,45 +5,12 @@ import type {
   UpdateLocationOfInterestPayload,
 } from './location-of-interest-service';
 import type { CreateReverseGeofenceIndexPayload } from './reverse-geofence-service';
+import type { Incident } from '../entities/incident.entity';
+import type { LocationOfInterest } from '../entities/location-of-interest.entity';
+import type { ReverseGeofenceIndex } from '../entities/reverse-geofence-index.entity';
 
-export interface Incident {
-  incidentId: UUID;
-  tenantId: UUID;
-  name: string;
-  description?: string | undefined;
-  location: string; // PostGIS POINT
-  radiusMeters: number;
-  status: 'active' | 'inactive' | 'resolved';
-  incidentCreationTimestamp: Date;
-  endedAt?: Date | undefined;
-  metadata?: Record<string, unknown> | undefined;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface LocationOfInterest {
-  loiId: UUID;
-  userId: UUID;
-  name: string;
-  description?: string | undefined;
-  location: string; // PostGIS POINT
-  radiusMeters: number;
-  enabled: boolean;
-  incidentCreationTimestamp?: Date | undefined;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface ReverseGeofenceIndex {
-  incidentId: UUID;
-  loiId: UUID;
-  userId: UUID;
-  distanceMeters: number;
-  // When the related incident was created; may be null if unknown
-  incidentCreationTimestamp?: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
+// Re-export entity types for convenience
+export type { Incident, LocationOfInterest, ReverseGeofenceIndex };
 
 export interface IIncidentRepository {
   create(incident: CreateIncidentPayload): Promise<Incident>;

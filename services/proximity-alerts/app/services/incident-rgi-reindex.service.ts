@@ -6,7 +6,7 @@ import type {
 } from '@domain/interfaces';
 import { NotFoundError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import { extractEventDataValue } from '@domain/types';
+import { extractEventDataValue } from '@app/utils/event-helpers';
 
 export class IncidentRGIReindexService implements IIncidentRGIReindexService {
   constructor(

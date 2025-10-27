@@ -1,0 +1,174 @@
+import { BadValueError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type {
+  CreateLocationOfInterestPayload,
+  UpdateLocationOfInterestPayload,
+} from '../interfaces/location-of-interest-service';
+
+export class LocationOfInterest {
+  public readonly loiId: UUID;
+  public readonly userId: UUID;
+  public readonly name: string;
+  public readonly description?: string | undefined;
+  public readonly location: string;
+  public readonly radiusMeters: number;
+  public readonly enabled: boolean;
+  public readonly incidentCreationTimestamp?: Date | undefined;
+  public readonly createdAt: Date;
+  public readonly updatedAt: Date;
+
+  private constructor(
+    loiId: UUID,
+    userId: UUID,
+    name: string,
+    location: string,
+    radiusMeters: number,
+    enabled: boolean,
+    createdAt: Date,
+    updatedAt: Date,
+    description?: string,
+    incidentCreationTimestamp?: Date,
+  ) {
+    this.loiId = loiId;
+    this.userId = userId;
+    this.name = name;
+    this.description = description;
+    this.location = location;
+    this.radiusMeters = radiusMeters;
+    this.enabled = enabled;
+    this.incidentCreationTimestamp = incidentCreationTimestamp;
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
+  }
+
+  /**
+   * Create a LocationOfInterest entity from repository data
+   */
+  static fromRepository(data: {
+    loiId: UUID;
+    userId: UUID;
+    name: string;
+    description?: string | undefined;
+    location: string;
+    radiusMeters: number;
+    enabled: boolean;
+    incidentCreationTimestamp?: Date | undefined;
+    createdAt: Date;
+    updatedAt: Date;
+  }): LocationOfInterest {
+    return new LocationOfInterest(
+      data.loiId,
+      data.userId,
+      data.name,
+      data.location,
+      data.radiusMeters,
+      data.enabled,
+      data.createdAt,
+      data.updatedAt,
+      data.description,
+      data.incidentCreationTimestamp,
+    );
+  }
+
+  /**
+   * Create a new LocationOfInterest from creation payload
+   */
+  static create(
+    payload: CreateLocationOfInterestPayload,
+    createdAt: Date = new Date(),
+  ): LocationOfInterest {
+    const now = new Date();
+    const loiId = new UUID();
+
+    // Validation
+    if (payload.name.trim().length === 0) {
+      throw new BadValueError('Location of interest name cannot be empty');
+    }
+
+    if (payload.radiusMeters <= 0) {
+      throw new BadValueError('Radius must be greater than 0');
+    }
+
+    return new LocationOfInterest(
+      loiId,
+      payload.userId,
+      payload.name.trim(),
+      payload.location ?? 'POINT(0 0)',
+      payload.radiusMeters,
+      payload.enabled,
+      createdAt,
+      now,
+      payload.description ?? undefined,
+      payload.incidentCreationTimestamp ?? undefined,
+    );
+  }
+
+  /**
+   * Check if the LOI is enabled
+   */
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  /**
+   * Check if a point (distance in meters) is within the LOI's effective radius
+   */
+  isWithinEffectiveRadius(distanceMeters: number): boolean {
+    return distanceMeters <= this.radiusMeters;
+  }
+
+  /**
+   * Create updated version of the LOI
+   */
+  update(payload: UpdateLocationOfInterestPayload): LocationOfInterest {
+    const now = new Date();
+
+    return new LocationOfInterest(
+      this.loiId,
+      payload.userId ?? this.userId,
+      payload.name ?? this.name,
+      payload.location ?? this.location,
+      payload.radiusMeters ?? this.radiusMeters,
+      payload.enabled ?? this.enabled,
+      this.createdAt,
+      now,
+      payload.description !== null ? payload.description : this.description,
+      payload.incidentCreationTimestamp !== null && payload.incidentCreationTimestamp !== undefined
+        ? payload.incidentCreationTimestamp
+        : this.incidentCreationTimestamp !== null ? this.incidentCreationTimestamp : undefined,
+    );
+  }
+
+  /**
+   * Enable the LOI
+   */
+  enable(): LocationOfInterest {
+    return this.update({ enabled: true });
+  }
+
+  /**
+   * Disable the LOI
+   */
+  disable(): LocationOfInterest {
+    return this.update({ enabled: false });
+  }
+
+  /**
+   * Convert to plain object (for serialization)
+   */
+  toPlainObject() {
+    return {
+      loiId: this.loiId,
+      userId: this.userId,
+      name: this.name,
+      description: this.description,
+      location: this.location,
+      radiusMeters: this.radiusMeters,
+      enabled: this.enabled,
+      incidentCreationTimestamp: this.incidentCreationTimestamp,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
+    };
+  }
+}
+

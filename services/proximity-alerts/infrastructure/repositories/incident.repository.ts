@@ -1,9 +1,9 @@
 import type {
   IIncidentRepository,
-  Incident,
   CreateIncidentPayload,
   UpdateIncidentPayload,
 } from '@domain/interfaces';
+import { Incident } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
@@ -215,7 +215,7 @@ export class PgIncidentRepository implements IIncidentRepository {
   private static mapToIncident(
     data: Selectable<ProximityDatabase['proximity.incidents']>,
   ): Incident {
-    return {
+    return Incident.fromRepository({
       incidentId: new UUID(data.incidentId),
       tenantId: new UUID(data.tenantId),
       name: data.name,
@@ -228,6 +228,6 @@ export class PgIncidentRepository implements IIncidentRepository {
       metadata: data.metadata ?? undefined,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
-    };
+    });
   }
 }

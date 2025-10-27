@@ -67,6 +67,8 @@ export const processLocationEventsHandler: AzureFunctionHandler<unknown[], void>
     const { locationProcessorService } = resolvedContainer;
 
     // Use the LocationProcessorService to process events
+    // NOTE: Events come as strings (from Event Hub), and are converted to UUID objects
+    // inside the LocationProcessorService.processLocationEvent() method
     await locationProcessorService.processLocationEvents(events as LocationEvent[], {
       sourcePartitionId: partitionId ?? 'unknown',
     });

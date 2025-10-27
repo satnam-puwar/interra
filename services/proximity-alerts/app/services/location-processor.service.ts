@@ -6,7 +6,13 @@ import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 import { NotFoundError, UnprocessableEntityError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { LocationProcessorDeps } from './location-processor.deps';
-import { extractEventDataValue, createUUIDFromEventData } from '@domain/types';
+import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
+import pino from 'pino';
+
+const logger = pino({
+  level: process.env.LOG_LEVEL ?? 'info',
+  base: { service: 'location-processor' },
+});
 
 export interface LocationProcessorConfig {
   connectionString: string;
@@ -49,17 +55,20 @@ export class LocationProcessorService implements ILocationProcessorService {
     try {
       this.subscription = this.consumerClient.subscribe(
         {
-          processEvents: async (events, context) => {
+          processEvents: async (events: any[], context: any) => {
             // Extract event bodies from EventHub ReceivedEventData and pass as LocationEvent[]
-            const locationEvents = events.map(e => e.body) as LocationEvent[];
+            const locationEvents = events.map((e: any) => e.body) as LocationEvent[];
             await this.processLocationEvents(locationEvents, {
               sourcePartitionId: context.partitionId,
             });
           },
-          processError: async (err, context) => {
+          processError: async (err: any, context: any) => {
             // no-op await to satisfy lint rule in async handler
             await Promise.resolve();
-            console.error(`Error processing events in partition ${context.partitionId}:`, err);
+            logger.error(
+              { partitionId: context?.partitionId, error: err },
+              'Error processing events in partition',
+            );
           },
         },
         {
@@ -70,11 +79,11 @@ export class LocationProcessorService implements ILocationProcessorService {
       // Validate connectivity to Event Hub (await ensures lint compliance and fails fast if misconfigured)
       await this.consumerClient.getEventHubProperties();
       this.isProcessing = true;
-      console.log('Location processor started');
+      logger.info('Location processor started successfully');
     } catch (err) {
       // Ensure flag remains false on failure and bubble up
       this.isProcessing = false;
-      console.error('Failed to start location processor subscription:', err);
+      logger.error({ error: err }, 'Failed to start location processor subscription');
       throw err;
     }
   }
@@ -86,7 +95,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       this.subscription = undefined;
     }
     await this.consumerClient.close();
-    console.log('Location processor stopped');
+    logger.info('Location processor stopped');
   }
 
   async processLocationEvents(
@@ -98,7 +107,7 @@ export class LocationProcessorService implements ILocationProcessorService {
     }
 
     const partitionId = meta?.sourcePartitionId ?? 'unknown';
-    console.log(`Processing ${events.length} location events from partition ${partitionId}`);
+    logger.info({ eventCount: events.length, partitionId }, 'Processing location events');
 
     const validLocationEvents: LocationEvent[] = [];
     const validLoiEvents: LoiUpdateEvent[] = [];
@@ -121,14 +130,14 @@ export class LocationProcessorService implements ILocationProcessorService {
           }
         }
 
-        console.warn('Invalid event payload for both LocationEvent and (optional) LoiUpdateEvent');
+        logger.warn('Invalid event payload for both LocationEvent and (optional) LoiUpdateEvent');
       } catch (error) {
-        console.error('Error validating incoming event:', error);
+        logger.error({ error }, 'Error validating incoming event');
       }
     }
 
     if (validLocationEvents.length === 0 && validLoiEvents.length === 0) {
-      console.log('No valid events to process');
+      logger.info('No valid events to process');
       return;
     }
 
@@ -137,7 +146,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       try {
         await this.processLocationEvent(locationEvent);
       } catch (error) {
-        console.error('Error processing location event:', error);
+        logger.error({ error, userId: locationEvent.userId }, 'Error processing location event');
         // Continue processing other events even if one fails
       }
     }
@@ -149,13 +158,17 @@ export class LocationProcessorService implements ILocationProcessorService {
         try {
           await loiUpdateProcessorService?.processLoiUpdate(loiEvent);
         } catch (error) {
-          console.error('Error processing LOI update event:', error);
+          logger.error({ error, loiId: loiEvent.loiId }, 'Error processing LOI update event');
         }
       }
     }
 
-    console.log(
-      `Successfully processed ${validLocationEvents.length} location events and ${validLoiEvents.length} LOI events`,
+    logger.info(
+      {
+        locationEventCount: validLocationEvents.length,
+        loiEventCount: validLoiEvents.length,
+      },
+      'Successfully processed events',
     );
   }
 
@@ -172,6 +185,7 @@ export class LocationProcessorService implements ILocationProcessorService {
     } = this.container;
 
     const { userId, lat, lon, proximityKm = 2 } = locationEvent;
+    // Convert string ID from event to UUID for internal processing
     const userIdStr = extractEventDataValue(userId);
     const userUUID = createUUIDFromEventData(userId);
 
@@ -190,8 +204,13 @@ export class LocationProcessorService implements ILocationProcessorService {
         (last.lon ?? '') !== '' &&
         (last.timestamp ?? '') !== '';
 
+      // Calculate distance using simple approximation (much faster than Haversine)
+      // This is for catch-up guardrail only - real distance is calculated by PostGIS
+      // For catch-up purposes, we just need to detect "significant movement"
       const distanceMoved = hasLast
-        ? computeHaversineDistanceMeters(parseFloat(last.lat), parseFloat(last.lon), lat, lon)
+        ? Math.sqrt(
+            Math.pow(parseFloat(last.lat) - lat, 2) + Math.pow(parseFloat(last.lon) - lon, 2),
+          ) * 111_000 // Rough conversion: 1 degree ≈ 111km, convert to meters
         : Number.POSITIVE_INFINITY; // force catch-up on first run to backfill recent incidents
 
       const elapsedMs = hasLast ? nowMs - Number(last.timestamp) : Number.POSITIVE_INFINITY;
@@ -244,11 +263,10 @@ export class LocationProcessorService implements ILocationProcessorService {
               }
             } catch (err) {
               const incId = String(transition.incidentId);
-              console.error('Error processing catch-up incident for user', {
-                userId: userIdStr,
-                incidentId: incId,
-                error: err,
-              });
+              logger.error(
+                { userId: userIdStr, incidentId: incId, error: err },
+                'Error processing catch-up incident for user',
+              );
             }
           }
         }
@@ -260,7 +278,7 @@ export class LocationProcessorService implements ILocationProcessorService {
         await redisService.client.expire(catchupKey, 86400);
       }
     } catch (err) {
-      console.error(`Catch-up guardrail execution error for user ${userId}:`, err);
+      logger.error({ userId, error: err }, 'Catch-up guardrail execution error for user');
     }
 
     // Find incidents within proximity (distance computed via PostGIS in repository/service)
@@ -271,18 +289,14 @@ export class LocationProcessorService implements ILocationProcessorService {
     );
 
     if (!Array.isArray(nearbyIncidents) || nearbyIncidents.length === 0) {
-      console.log('No incidents found within proximity for user', {
-        userId: userIdStr,
-        proximityKm,
-      });
+      logger.info({ userId: userIdStr, proximityKm }, 'No incidents found within proximity for user');
       return;
     }
 
-    console.log('Found incidents within proximity for user', {
-      userId: userIdStr,
-      count: nearbyIncidents.length,
-      proximityKm,
-    });
+    logger.info(
+      { userId: userIdStr, count: nearbyIncidents.length, proximityKm },
+      'Found incidents within proximity for user',
+    );
 
     // Get actual incident details (including radius_meters)
     const incidentsWithRadius = await Promise.all(
@@ -323,7 +337,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       }
       if (!resolvedUser) {
         skippedInvalidIds++;
-        console.warn('Skipping transition due to invalid userId', { userId: userIdStr });
+        logger.warn({ userId: userIdStr }, 'Skipping transition due to invalid userId');
         continue;
       }
 
@@ -332,9 +346,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       const resolvedIncident = createUUIDFromEventData(t.incidentId);
       if (!resolvedIncident) {
         skippedInvalidIds++;
-        console.warn('Skipping transition due to invalid incidentId', {
-          incidentId: incidentIdStr,
-        });
+        logger.warn({ incidentId: incidentIdStr }, 'Skipping transition due to invalid incidentId');
         continue;
       }
 
@@ -345,7 +357,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       });
     }
     if (skippedInvalidIds > 0) {
-      console.warn(`Skipped ${skippedInvalidIds} transition(s) due to invalid user/incident IDs`);
+      logger.warn({ skippedCount: skippedInvalidIds }, 'Skipped transitions due to invalid user/incident IDs');
     }
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
@@ -366,92 +378,25 @@ export class LocationProcessorService implements ILocationProcessorService {
     await redisService.client.expire(locationKey, 86400);
 
     // Update reverse geofence index for user's locations of interest
+    // Only proceed if we have a valid userUUID (required by service interfaces)
     try {
       if (userUUID == null) {
-        console.warn('Invalid user UUID; attempting reverse geofence update with raw userId', {
-          userId: userIdStr,
-        });
-        type ActiveIncident = { loiId: UUID } | { loiId: string } | { loiId: unknown };
-        let activeIncidents: Array<ActiveIncident> = [];
-        const maybeFind = (
-          reverseGeofenceService as
-            | {
-                findActiveIncidentsForUser?: (
-                  id: unknown,
-                ) => Promise<Array<ActiveIncident>> | Array<ActiveIncident>;
-              }
-            | undefined
-        )?.findActiveIncidentsForUser;
-        if (typeof maybeFind === 'function') {
-          try {
-            const result = await maybeFind(userId as unknown);
-            activeIncidents = Array.isArray(result) ? result : [];
-          } catch (e) {
-            console.error('Fallback reverse geofence lookup failed', e);
-          }
-        }
+        logger.warn({ userId: userIdStr }, 'Skipping RGI update: invalid user UUID (not a valid UUID string)');
+        return;
+      }
 
-        if (activeIncidents.length > 0) {
-          console.log('User has active incidents in their locations of interest', {
-            userId: userIdStr,
-            count: activeIncidents.length,
-          });
+      const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userUUID);
 
-          for (const { loiId } of activeIncidents) {
-            const maybeCompute = (
-              rgiIndexService as
-                | {
-                    computeIncidentsForLoi?: (
-                      loiId: unknown,
-                      userId: unknown,
-                      lat: number,
-                      lon: number,
-                      radiusMeters: number,
-                    ) => Promise<void>;
-                  }
-                | undefined
-            )?.computeIncidentsForLoi;
-            if (typeof maybeCompute === 'function') {
-              try {
-                await maybeCompute(
-                  loiId as unknown,
-                  userId as unknown,
-                  lat,
-                  lon,
-                  proximityKm * 1000,
-                );
-              } catch (e) {
-                console.error('Fallback RGI compute failed', e);
-              }
-            }
-          }
-        }
-      } else {
-        const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userUUID);
+      if (activeIncidents.length > 0) {
+        logger.info({ userId: userIdStr, count: activeIncidents.length }, 'User has active incidents in their locations of interest');
 
-        if (activeIncidents.length > 0) {
-          console.log('User has active incidents in their locations of interest', {
-            userId: userIdStr,
-            count: activeIncidents.length,
-          });
-
-          // Update RGI for each LOI that might be affected
-          for (const { loiId } of activeIncidents) {
-            await rgiIndexService.computeIncidentsForLoi(
-              loiId,
-              userUUID,
-              lat,
-              lon,
-              proximityKm * 1000,
-            );
-          }
+        // Update RGI for each LOI that might be affected
+        for (const { loiId } of activeIncidents) {
+          await rgiIndexService.computeIncidentsForLoi(loiId, userUUID, lat, lon, proximityKm * 1000);
         }
       }
     } catch (error) {
-      console.error('Error updating reverse geofence index for user', {
-        userId: userIdStr,
-        error,
-      });
+      logger.error({ userId: userIdStr, error }, 'Error updating reverse geofence index for user');
     }
   }
 
@@ -469,19 +414,3 @@ export class LocationProcessorService implements ILocationProcessorService {
   }
 }
 
-function computeHaversineDistanceMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const toRad = (deg: number): number => (deg * Math.PI) / 180;
-  const R = 6371000; // meters
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
