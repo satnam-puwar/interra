@@ -106,9 +106,9 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
 
         if (!retryable || isLastAttempt) {
           throw new Error(
-            `Failed to connect to Event Hub '${this._eventHubName}' after ${attempt + 1} attempts: ${
-              err?.message ?? 'Unknown error'
-            }`,
+            `Failed to connect to Event Hub '${this._eventHubName}' after ${
+              attempt + 1
+            } attempts: ${err?.message ?? 'Unknown error'}`,
           );
         }
 
