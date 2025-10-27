@@ -3,7 +3,7 @@ import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import { Group } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { GroupMemberDto } from '@app/dtos/group';
+import type { GroupMemberRecord } from '@domain/interfaces/group-repo';
 import type { Principal } from '@intterra/authz';
 
 function reconstructGroup(
@@ -191,7 +191,7 @@ export class PgGroupRepo implements IGroupRepository {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<{ members: GroupMemberDto[]; total: number }> {
+  ): Promise<{ members: GroupMemberRecord[]; total: number }> {
     const safePage = Number.isFinite(page) && (page as number) > 0 ? Math.floor(page as number) : 1;
     const limit =
       Number.isFinite(pageSize) && (pageSize as number) > 0 ? Math.floor(pageSize as number) : 10;
@@ -224,7 +224,7 @@ export class PgGroupRepo implements IGroupRepository {
     const total = Number(totalCountResult?.total) || 0;
 
     // Get paginated results
-    const members = await baseQuery
+    const members: GroupMemberRecord[] = await baseQuery
       .select([
         'u.id as id',
         'u.username as username',

@@ -1,7 +1,20 @@
-import type { GroupMemberDto } from '@app/dtos/group';
 import type { Group } from '@domain/entities/group';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+
+// Domain-level projection of a group member (independent from application DTOs)
+export interface GroupMemberRecord {
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string;
+  updatedBy: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  isActive: boolean;
+}
 
 export interface IGroupRepository {
   save(group: Group): Promise<Group>;
@@ -13,7 +26,7 @@ export interface IGroupRepository {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<{ members: GroupMemberDto[]; total: number }>;
+  ): Promise<{ members: GroupMemberRecord[]; total: number }>;
   getGroupByIdAndTenant(groupId: UUID, tenantId: UUID): Promise<Group | null>;
   addUsersToGroup(principal: Principal, group: Group, userIds: UUID[]): Promise<void>;
   validateUsersExistAndBelongToTenant(userIds: UUID[], tenantId: UUID): Promise<string[] | boolean>;
