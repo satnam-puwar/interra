@@ -1,4 +1,5 @@
 import { EventHubProducerClient } from '@azure/event-hubs';
+import { ExternalServiceError, BadValueError } from '@intterra/errors';
 import type { IEventHubService, IncidentEvent, LocationEvent } from '@domain/interfaces';
 
 export class EventHubService implements IEventHubService {
@@ -23,7 +24,7 @@ export class EventHubService implements IEventHubService {
     });
 
     if (!added) {
-      throw new Error(
+      throw new BadValueError(
         'Failed to add incident event to batch - event may be too large for the batch',
       );
     }
@@ -39,13 +40,13 @@ export class EventHubService implements IEventHubService {
     });
 
     if (!added) {
-      throw new Error(
+      throw new BadValueError(
         'Failed to add location event to batch - event may be too large for the batch',
       );
     }
 
     if (batch.count === 0) {
-      throw new Error('Cannot send empty batch - no events were added');
+      throw new BadValueError('Cannot send empty batch - no events were added');
     }
 
     await this._locationsProducer.sendBatch(batch);
@@ -57,11 +58,7 @@ export class EventHubService implements IEventHubService {
       await this._incidentsProducer.getEventHubProperties();
       await this._locationsProducer.getEventHubProperties();
     } catch (error) {
-      throw new Error(
-        `Event Hub connectivity failed: ${
-          error instanceof Error ? error.message : 'Unknown error'
-        }`,
-      );
+      throw new ExternalServiceError('Event Hub connectivity failed', { cause: error });
     }
   }
 

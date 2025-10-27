@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BadValueError, ExternalServiceError } from '@intterra/errors';
 import { EventHubService } from './event-hub.service';
 
 // Type definitions for EventHub mock interfaces
@@ -92,7 +93,7 @@ describe('EventHubService', () => {
     const local = new EventHubService(conn, 'incidents-eh', 'locations-eh');
     await expect(
       local.publishIncident({ tenantId: 't', name: 'n', lat: 1, lon: 2, radiusMeters: 1 }),
-    ).rejects.toThrow(/Failed to add incident event/);
+    ).rejects.toThrow(BadValueError);
   });
 
   it('publishes a location', async () => {
@@ -114,7 +115,7 @@ describe('EventHubService', () => {
 
     const local = new EventHubService(conn, 'incidents-eh', 'locations-eh');
     await expect(local.publishLocation({ userId: 'u', lat: 1, lon: 2 })).rejects.toThrow(
-      /Cannot send empty batch|Failed to add location event/,
+      BadValueError,
     );
   });
 
@@ -128,7 +129,7 @@ describe('EventHubService', () => {
       'getEventHubProperties',
     ).mockRejectedValue(new Error('down'));
 
-    await expect(svc.healthCheck()).rejects.toThrow(/Event Hub connectivity failed: down/);
+    await expect(svc.healthCheck()).rejects.toThrow(ExternalServiceError);
   });
 
   it('close closes both producers', async () => {
