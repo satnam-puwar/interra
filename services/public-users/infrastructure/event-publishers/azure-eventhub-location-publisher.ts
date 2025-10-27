@@ -61,9 +61,9 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
    * Implements retry logic to handle transient network failures during startup
    *
    * Timeout behavior:
-   * - Azure SDK default per-operation timeout: ~60 seconds
-   * - With 3 attempts and exponential backoff: max ~3 minutes total
-   * - Controlled by SDK's TryTimeout/OperationTimeout, not retryOptions.timeoutInMs
+   * - Uses the client retryOptions.timeoutInMs (5s) per attempt (maxRetries: 0)
+   * - With backoff [500ms, 1000ms], worst-case total ≈16.5s
+   * - Matches the request-path publisher latency budget
    *
    * @throws {Error} If connection check fails after all retry attempts
    */
@@ -218,16 +218,9 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
    * This is informational for AF2 debugging and monitoring
    */
   private static determineTimestampSource(event: LocationEvent): 'client' | 'server' {
-    // If metadata already has timestampSource, use it
-    const existingSource = event.metadata?.timestampSource;
-    if (existingSource !== undefined && existingSource !== null) {
-      return existingSource as 'client' | 'server';
-    }
-
-    // Otherwise, infer from whether timestamp looks recent (server-generated)
-    // or if it's explicitly set (client-provided)
-    // This is a heuristic - ideally the caller should set this explicitly
-    return 'client'; // Default assumption
+    // Trust only 'client' | 'server'; otherwise default to 'client'
+    const src = event.metadata?.timestampSource;
+    return src === 'client' || src === 'server' ? src : 'client';
   }
 
   /**
