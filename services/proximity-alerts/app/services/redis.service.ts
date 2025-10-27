@@ -1,5 +1,11 @@
 import type { IRedisService } from '@domain/interfaces';
 import { createClient, GeoReplyWith, type RedisClientType } from 'redis';
+import pino from 'pino';
+
+const logger = pino({
+  level: process.env.LOG_LEVEL ?? 'info',
+  base: { service: 'redis' },
+});
 
 export class RedisService implements IRedisService {
   private readonly _client: RedisClientType;
@@ -17,11 +23,11 @@ export class RedisService implements IRedisService {
     });
 
     this._client.on('error', err => {
-      console.error('Redis Client Error', err);
+      logger.error({ error: err }, 'Redis Client Error');
     });
 
     this._client.on('connect', () => {
-      console.log('Redis Client Connected');
+      logger.info('Redis Client Connected');
     });
   }
 

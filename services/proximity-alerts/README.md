@@ -6,6 +6,9 @@ The service uses a multi-layered architecture with PostgreSQL for data persisten
 
 ## Quick Start
 
+- **[Architecture Guide](docs/ARCHITECTURE.md)** - DDD architecture, type safety, and design patterns
+- **[Standards Compliance](docs/STANDARDS-COMPLIANCE.md)** - Phase 1.1 standards and best practices
+- **[Development Guide](docs/DEVELOPMENT-GUIDE.md)** - How to contribute and add features
 - **[AF2 Features](docs/AF2-FEATURES.md)** - Technical and business features overview
 - **[Data Flow](docs/DATA-FLOW.md)** - Architecture and data storage explanation
 - **[Local Testing](docs/LOCAL-TESTING.md)** - Comprehensive local testing guide (all approaches)
@@ -122,12 +125,21 @@ az functionapp config container set -g "$RG" -n "$FUNC_NAME" --docker-custom-ima
 
 ## Architecture Overview
 
-The service follows a clean architecture pattern with clear separation of concerns:
+The service follows a **Domain-Driven Design (DDD)** pattern with clear layer separation:
 
+- **Domain**: Pure business logic, entities with UUID types, no framework dependencies
+- **Application**: Service orchestration and use cases, dependency injection
 - **Adapters**: External interface implementations (Azure Functions, Event Hub)
-- **App**: Application services and dependency injection
-- **Domain**: Business logic, interfaces, and type definitions
-- **Infrastructure**: Data persistence and external service integrations
+- **Infrastructure**: Repositories, database (Kysely), and external services
+
+**Key Architectural Highlights**:
+- ✅ **Type Safety**: Zero `any` usage in production code
+- ✅ **UUID Handling**: UUID types internally, string at DB/event boundaries
+- ✅ **Clean Queries**: All null/undefined checks before query construction
+- ✅ **Test Coverage**: Comprehensive specs with Testcontainers for integration tests
+- ✅ **DDD Patterns**: Strict layer separation with repository pattern
+
+For detailed architecture documentation, see [Architecture Guide](docs/ARCHITECTURE.md).
 
 ## Data Storage Strategy
 
@@ -141,16 +153,30 @@ For detailed explanations of why each storage layer is used, see the [Data Flow]
 
 When working with this service:
 
-1. **Read the Documentation**: Start with the [AF2 Features](docs/AF2-FEATURES.md) to understand capabilities
-2. **Understand the Data Flow**: Review [Data Flow](docs/DATA-FLOW.md) for architecture details
-3. **Test Locally**: Use the [Local Testing Guide](docs/LOCAL-TESTING.md) for development and validation
-4. **Follow Patterns**: Maintain the clean architecture separation of concerns
+1. **Read the Documentation**: Start with [Architecture Guide](docs/ARCHITECTURE.md) to understand the DDD patterns
+2. **Review Standards**: Check [Standards Compliance](docs/STANDARDS-COMPLIANCE.md) for development guidelines
+3. **Follow Guide**: Use [Development Guide](docs/DEVELOPMENT-GUIDE.md) for adding features and running tests
+4. **Understand Features**: Review [AF2 Features](docs/AF2-FEATURES.md) for service capabilities
+5. **Test Locally**: Use [Local Testing Guide](docs/LOCAL-TESTING.md) for development and validation
+
+### Code Quality Standards
+
+- ✅ **UUID Types**: Use `UUID` type throughout code (convert to/from string at boundaries)
+- ✅ **Clean Queries**: Extract values before queries, no conditional checks in query builders
+- ✅ **Explicit Types**: Define types explicitly (no Omit abuse)
+- ✅ **Error Handling**: Use custom error classes from `@intterra/errors`
+- ✅ **Tests**: All features must have co-located spec files
+- ✅ **Named Exports**: Always use named exports, never default exports
+
+See [Standards Compliance](docs/STANDARDS-COMPLIANCE.md) for complete guidelines.
 
 ## Support
 
 For questions or issues:
-- Check the troubleshooting sections in the [Local Testing Guide](docs/LOCAL-TESTING.md)
-- Review the [Azure Deployment](docs/DEPLOYMENT-AZURE.md) guide for production issues
+- **Development**: Check [Development Guide](docs/DEVELOPMENT-GUIDE.md) troubleshooting section
+- **Testing**: Review [Local Testing Guide](docs/LOCAL-TESTING.md) troubleshooting
+- **Deployment**: See [Azure Deployment](docs/DEPLOYMENT-AZURE.md) guide for production issues
+- **Architecture**: Refer to [Architecture Guide](docs/ARCHITECTURE.md) for design questions
 
 ## Build Overview
 

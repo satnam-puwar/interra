@@ -3,6 +3,12 @@ import { ExternalServiceError } from '@intterra/errors';
 import type { ICosmosService } from '@domain/interfaces';
 import type { NotificationHistory, NotificationJob } from '@domain/types';
 import { isCosmosError, isThroughputLimitError } from '@domain/types';
+import pino from 'pino';
+
+const logger = pino({
+  level: process.env.LOG_LEVEL ?? 'info',
+  base: { service: 'cosmos' },
+});
 
 export class CosmosService implements ICosmosService {
   private readonly _database: ReturnType<CosmosClient['database']>;
@@ -60,7 +66,7 @@ export class CosmosService implements ICosmosService {
       } catch (e: unknown) {
         // If hitting account RU throughput limits (substatus 1028), log and proceed.
         if (isCosmosError(e) && isThroughputLimitError(e)) {
-          console.warn(
+          logger.warn(
             'Cosmos auto-provision skipped due to account throughput limit (1028). Please create the database/containers manually or increase quota.',
           );
           return;
@@ -239,9 +245,9 @@ export class CosmosService implements ICosmosService {
           ? ((resUnknown as { id: string }).id as string)
           : 'unknown';
 
-      console.log(`Cosmos DB connected. Database: ${dbId}`);
+      logger.info({ dbId }, 'Cosmos DB connected');
     } catch (e) {
-      console.warn('Cosmos DB database read failed:', e);
+      logger.warn({ error: e }, 'Cosmos DB database read failed');
       return;
     }
 
@@ -257,9 +263,9 @@ export class CosmosService implements ICosmosService {
 
     for (const c of checks) {
       if (c.ok) {
-        console.log(`Cosmos container present: ${c.name}`);
+        logger.info({ container: c.name }, 'Cosmos container present');
       } else {
-        console.warn(`Cosmos container missing or unreadable: ${c.name}`);
+        logger.warn({ container: c.name, error: c.err }, 'Cosmos container missing or unreadable');
       }
     }
   }

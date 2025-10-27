@@ -2,6 +2,12 @@ import type { IDatabaseService } from '@domain/interfaces';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
+import pino from 'pino';
+
+const logger = pino({
+  level: process.env.LOG_LEVEL ?? 'info',
+  base: { service: 'database' },
+});
 
 export class DatabaseService implements IDatabaseService {
   private readonly _db: Kysely<ProximityDatabase>;
@@ -60,7 +66,7 @@ export class DatabaseService implements IDatabaseService {
       await this._readDb.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
       return true;
     } catch (error) {
-      console.error('Database health check failed:', error);
+      logger.error({ error }, 'Database health check failed');
       return false;
     }
   }

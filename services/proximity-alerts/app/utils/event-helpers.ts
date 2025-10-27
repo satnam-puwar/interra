@@ -49,4 +49,3 @@ export function createUUIDFromEventData(data: EventDataValue): UUID | null {
     return null;
   }
 }
-

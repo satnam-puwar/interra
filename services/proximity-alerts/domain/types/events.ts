@@ -1,6 +1,6 @@
 /**
  * Event interfaces for Event Hub messages.
- * 
+ *
  * NOTE: IDs are strings at the event boundary (from Event Hub).
  * They are converted to UUID objects internally by the processing layer.
  */

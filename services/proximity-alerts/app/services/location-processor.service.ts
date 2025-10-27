@@ -1,5 +1,10 @@
 import { encodeGeohash } from '@app/utils/geohash';
-import { EventHubConsumerClient, type Subscription } from '@azure/event-hubs';
+import {
+  EventHubConsumerClient,
+  type PartitionContext,
+  type ReceivedEventData,
+  type Subscription,
+} from '@azure/event-hubs';
 import { validateLocationEvent, validateLoiUpdateEvent } from '@domain/events/validators';
 import type { ILocationProcessorService, ILoiUpdateProcessorService } from '@domain/interfaces';
 import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
@@ -55,14 +60,17 @@ export class LocationProcessorService implements ILocationProcessorService {
     try {
       this.subscription = this.consumerClient.subscribe(
         {
-          processEvents: async (events: any[], context: any) => {
+          processEvents: async (
+            events: ReceivedEventData[],
+            context: PartitionContext,
+          ): Promise<void> => {
             // Extract event bodies from EventHub ReceivedEventData and pass as LocationEvent[]
-            const locationEvents = events.map((e: any) => e.body) as LocationEvent[];
+            const locationEvents = events.map((e: ReceivedEventData) => e.body) as LocationEvent[];
             await this.processLocationEvents(locationEvents, {
               sourcePartitionId: context.partitionId,
             });
           },
-          processError: async (err: any, context: any) => {
+          processError: async (err: Error, context: PartitionContext): Promise<void> => {
             // no-op await to satisfy lint rule in async handler
             await Promise.resolve();
             logger.error(
@@ -229,7 +237,7 @@ export class LocationProcessorService implements ILocationProcessorService {
           const incidentsWithRadius = await Promise.all(
             recentIncidents.map(async ({ incidentId, distanceMeters }) => {
               const incident = await incidentRepository.getById(incidentId);
-              if (incident == null) {
+              if (incident === null) {
                 const incId = extractEventDataValue(incidentId);
                 throw new NotFoundError(`Incident not found: ${incId}`);
               }
@@ -289,7 +297,10 @@ export class LocationProcessorService implements ILocationProcessorService {
     );
 
     if (!Array.isArray(nearbyIncidents) || nearbyIncidents.length === 0) {
-      logger.info({ userId: userIdStr, proximityKm }, 'No incidents found within proximity for user');
+      logger.info(
+        { userId: userIdStr, proximityKm },
+        'No incidents found within proximity for user',
+      );
       return;
     }
 
@@ -302,7 +313,7 @@ export class LocationProcessorService implements ILocationProcessorService {
     const incidentsWithRadius = await Promise.all(
       nearbyIncidents.map(async ({ incidentId, distanceMeters }) => {
         const incident = await incidentRepository.getById(incidentId);
-        if (incident == null) {
+        if (incident === null) {
           const incId = extractEventDataValue(incidentId);
           throw new NotFoundError(`Incident not found: ${incId}`);
         }
@@ -357,7 +368,10 @@ export class LocationProcessorService implements ILocationProcessorService {
       });
     }
     if (skippedInvalidIds > 0) {
-      logger.warn({ skippedCount: skippedInvalidIds }, 'Skipped transitions due to invalid user/incident IDs');
+      logger.warn(
+        { skippedCount: skippedInvalidIds },
+        'Skipped transitions due to invalid user/incident IDs',
+      );
     }
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
@@ -381,18 +395,30 @@ export class LocationProcessorService implements ILocationProcessorService {
     // Only proceed if we have a valid userUUID (required by service interfaces)
     try {
       if (userUUID == null) {
-        logger.warn({ userId: userIdStr }, 'Skipping RGI update: invalid user UUID (not a valid UUID string)');
+        logger.warn(
+          { userId: userIdStr },
+          'Skipping RGI update: invalid user UUID (not a valid UUID string)',
+        );
         return;
       }
 
       const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userUUID);
 
       if (activeIncidents.length > 0) {
-        logger.info({ userId: userIdStr, count: activeIncidents.length }, 'User has active incidents in their locations of interest');
+        logger.info(
+          { userId: userIdStr, count: activeIncidents.length },
+          'User has active incidents in their locations of interest',
+        );
 
         // Update RGI for each LOI that might be affected
         for (const { loiId } of activeIncidents) {
-          await rgiIndexService.computeIncidentsForLoi(loiId, userUUID, lat, lon, proximityKm * 1000);
+          await rgiIndexService.computeIncidentsForLoi(
+            loiId,
+            userUUID,
+            lat,
+            lon,
+            proximityKm * 1000,
+          );
         }
       }
     } catch (error) {
@@ -413,4 +439,3 @@ export class LocationProcessorService implements ILocationProcessorService {
     }
   }
 }
-

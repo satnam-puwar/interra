@@ -2,6 +2,28 @@
 
 The AF2 (Azure Function 2) Location Processor is the core component of the proximity alerts service, providing real-time location event processing and incident perimeter detection capabilities.
 
+## Architecture
+
+The AF2 Location Processor is an **event-driven service** following Domain-Driven Design (DDD) principles:
+
+- **Event Boundary**: Receives events from Azure Event Hub with string IDs
+- **Type Conversion**: Converts string IDs to UUID types for internal processing
+- **Application Layer**: Orchestrates multiple services for location processing
+- **Infrastructure**: Uses PostgreSQL (PostGIS), Redis, and Cosmos DB
+
+For detailed architecture documentation, see [Architecture Guide](ARCHITECTURE.md).
+
+## Type Safety
+
+The service maintains strict type safety throughout:
+
+- ✅ **Zero `any` in production code** - All code is fully typed
+- ✅ **UUID types internally** - Domain and application layers use `UUID` type
+- ✅ **String at boundaries** - Event Hub events use `string` IDs
+- ✅ **Automatic conversion** - Helper functions handle string ↔ UUID conversion
+
+For type handling patterns, see [Standards Compliance](STANDARDS-COMPLIANCE.md).
+
 ## Technical Features
 
 ### Azure Functions v4 Code-First Model

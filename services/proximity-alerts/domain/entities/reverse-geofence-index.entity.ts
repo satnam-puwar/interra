@@ -1,4 +1,4 @@
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 /**
  * Reverse Geofence Index entity
@@ -58,7 +58,15 @@ export class ReverseGeofenceIndex {
   /**
    * Convert to plain object for API responses or persistence
    */
-  toPlainObject() {
+  toPlainObject(): {
+    incidentId: string;
+    loiId: string;
+    userId: string;
+    distanceMeters: number;
+    incidentCreationTimestamp: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+  } {
     return {
       incidentId: this.incidentId.attributes.value,
       loiId: this.loiId.attributes.value,
@@ -70,4 +78,3 @@ export class ReverseGeofenceIndex {
     };
   }
 }
-

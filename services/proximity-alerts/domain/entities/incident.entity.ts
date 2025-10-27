@@ -141,9 +141,9 @@ export class Incident {
       payload.incidentCreationTimestamp ?? this.incidentCreationTimestamp,
       this.createdAt,
       now,
-      payload.description !== null ? payload.description : this.description,
-      payload.endedAt !== null ? payload.endedAt : this.endedAt,
-      payload.metadata !== null && payload.metadata !== undefined ? payload.metadata : this.metadata,
+      payload.description ?? this.description,
+      payload.endedAt ?? this.endedAt,
+      payload.metadata ?? this.metadata,
     );
   }
 
@@ -171,7 +171,20 @@ export class Incident {
   /**
    * Convert to plain object (for serialization)
    */
-  toPlainObject() {
+  toPlainObject(): {
+    incidentId: UUID;
+    tenantId: UUID;
+    name: string;
+    description?: string | undefined;
+    location: string;
+    radiusMeters: number;
+    status: 'active' | 'inactive' | 'resolved';
+    incidentCreationTimestamp: Date;
+    endedAt?: Date | undefined;
+    metadata?: Record<string, unknown> | undefined;
+    createdAt: Date;
+    updatedAt: Date;
+  } {
     return {
       incidentId: this.incidentId,
       tenantId: this.tenantId,
@@ -188,4 +201,3 @@ export class Incident {
     };
   }
 }
-

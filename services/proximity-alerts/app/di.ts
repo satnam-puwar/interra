@@ -146,9 +146,9 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   // Test database connection
   try {
     await db.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
-    console.log('✅ Database connection successful');
+    // Database connected successfully
   } catch (error) {
-    console.error('❌ Database connection failed:', error);
+    // Database connection failed
     throw error;
   }
 
@@ -171,9 +171,9 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   // Connect to Redis
   try {
     await redisService.connect();
-    console.log('✅ Redis connection successful');
+    // Redis connected successfully
   } catch (error) {
-    console.error('❌ Redis connection failed:', error);
+    // Redis connection failed
     throw error;
   }
 

@@ -133,9 +133,7 @@ export class LocationOfInterest {
       this.createdAt,
       now,
       payload.description !== null ? payload.description : this.description,
-      payload.incidentCreationTimestamp !== null && payload.incidentCreationTimestamp !== undefined
-        ? payload.incidentCreationTimestamp
-        : this.incidentCreationTimestamp !== null ? this.incidentCreationTimestamp : undefined,
+      payload.incidentCreationTimestamp ?? this.incidentCreationTimestamp ?? undefined,
     );
   }
 
@@ -156,7 +154,18 @@ export class LocationOfInterest {
   /**
    * Convert to plain object (for serialization)
    */
-  toPlainObject() {
+  toPlainObject(): {
+    loiId: UUID;
+    userId: UUID;
+    name: string;
+    description?: string | undefined;
+    location: string;
+    radiusMeters: number;
+    enabled: boolean;
+    incidentCreationTimestamp?: Date | undefined;
+    createdAt: Date;
+    updatedAt: Date;
+  } {
     return {
       loiId: this.loiId,
       userId: this.userId,
@@ -171,4 +180,3 @@ export class LocationOfInterest {
     };
   }
 }
-

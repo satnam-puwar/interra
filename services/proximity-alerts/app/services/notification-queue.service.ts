@@ -3,6 +3,12 @@ import type {
   INotificationQueueService,
   NotificationTransitionItem,
 } from '@domain/interfaces';
+import pino from 'pino';
+
+const logger = pino({
+  level: process.env.LOG_LEVEL ?? 'info',
+  base: { service: 'notification-queue' },
+});
 
 export class NotificationQueueService implements INotificationQueueService {
   constructor(private readonly cosmosService: ICosmosService) {}
@@ -28,21 +34,27 @@ export class NotificationQueueService implements INotificationQueueService {
         enqueued += 1;
       } catch (error) {
         failed += 1;
-        console.error('Failed to enqueue notification transition', {
-          userId: userIdStr,
-          incidentId: incidentIdStr,
-          notificationType: item.notificationType,
-          error,
-        });
+        logger.error(
+          {
+            userId: userIdStr,
+            incidentId: incidentIdStr,
+            notificationType: item.notificationType,
+            error,
+          },
+          'Failed to enqueue notification transition',
+        );
         // continue to next item
       }
     }
     if (failed > 0) {
-      console.warn('Notification enqueue summary', {
-        attempted: items.length,
-        enqueued,
-        failed,
-      });
+      logger.warn(
+        {
+          attempted: items.length,
+          enqueued,
+          failed,
+        },
+        'Notification enqueue summary',
+      );
     }
     return { attempted: items.length, enqueued };
   }
