@@ -1017,67 +1017,47 @@ export class AttachmentLinkService {
 
 #### File Validation Service (`infrastructure/validation/file-validator.ts`)
 
+The `FileValidationService` now supports configuration of allowed file types and file extensions via environment variables. This enables both global and per-tenant restrictions for file uploads.
+
+**Configuration Options:**
+
+- `ALLOWED_FILE_TYPES`: Comma-separated list of allowed MIME types (e.g. `application/pdf,image/jpeg,image/png`)
+- `ALLOWED_FILE_EXTENSIONS`: Comma-separated list of allowed file extensions (e.g. `pdf,jpg,png`)
+
+These can be set in the environment and are parsed by the service at startup. The configuration is passed to the `FileValidationService` constructor:
+
 ```typescript
-import { AllowedFileTypesRepository } from '../repositories/allowed-file-types.repo';
+import { FileValidationService } from './file-validator';
 
-export interface FileValidationRequest {
-  buffer: Buffer;
-  filename: string;
-  mimetype: string;
-  size: number;
-  tenantId?: string;
-}
+const validationService = new FileValidationService({
+  allowedFileTypes: process.env.ALLOWED_FILE_TYPES?.split(',') ?? undefined,
+  allowedFileExtensions: process.env.ALLOWED_FILE_EXTENSIONS?.split(',') ?? undefined,
+});
+```
 
-export class FileValidationService {
-  constructor(private allowedFileTypesRepo: AllowedFileTypesRepository) {}
+**Validation Logic:**
 
-  async validateFile(request: FileValidationRequest): Promise<void> {
-    // Validate file size
-    await this.validateFileSize(request);
+- The service checks both the file's MIME type and its extension against the allowed lists.
+- If either the type or extension is not allowed, validation fails and a `BadValueError` is thrown.
 
-    // Validate file type
-    await this.validateFileType(request);
+**Example:**
 
-    // Validate file content matches declared type
-    await this.validateFileContent(request);
+```typescript
+await validationService.validateFile({
+  buffer: fileBuffer,
+  filename: 'report.pdf',
+  mimetype: 'application/pdf',
+  size: fileBuffer.length,
+});
+```
 
-    // Scan for viruses (implement integration)
-    await this.scanForViruses(request);
-  }
+**Error Handling:**
 
-  private async validateFileSize(request: FileValidationRequest): Promise<void> {
-    const maxSize = await this.getMaxFileSize(request.mimetype, request.tenantId);
+- If the file type or extension is not allowed, the error message will include both the rejected value and the allowed lists for clarity.
 
-    if (request.size > maxSize) {
-      throw new BadValueError(`File size ${request.size} exceeds limit ${maxSize}`);
-    }
-  }
+**Legacy Note:**
 
-  private async validateFileType(request: FileValidationRequest): Promise<void> {
-    const isAllowed = await this.isFileTypeAllowed(request.mimetype, request.tenantId);
-
-    if (!isAllowed) {
-      throw new BadValueError(`File type ${request.mimetype} is not allowed`);
-    }
-  }
-
-  private async validateFileContent(request: FileValidationRequest): Promise<void> {
-    const fileType = await import('file-type');
-    const detectedType = await fileType.fileTypeFromBuffer(request.buffer);
-
-    if (detectedType && detectedType.mime !== request.mimetype) {
-      throw new BadValueError(
-        `File content type ${detectedType.mime} does not match declared type ${request.mimetype}`,
-      );
-    }
-  }
-
-  private async scanForViruses(request: FileValidationRequest): Promise<void> {
-    // Implement virus scanning integration
-    // Could integrate with Azure Defender for Storage or third-party service
-    const isClean = await this.performVirusScan(request.buffer);
-
-    if (!isClean) {
+- The previous implementation using `AllowedFileTypesRepository` for tenant-specific config is still supported for multi-tenant scenarios, but the environment-driven config is now preferred for global settings.
       throw new BadValueError('File failed virus scan');
     }
   }

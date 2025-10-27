@@ -3,25 +3,52 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IFileValidationService } from '@domain/interfaces';
 
 export class FileValidationService implements IFileValidationService {
-  private readonly defaultMaxFileSize = 104857600; // 100MB
-  private readonly defaultAllowedTypes = [
-    'application/pdf',
-    'image/jpeg',
-    'image/jpg',
-    'image/png',
-    'image/gif',
-    'image/webp',
-    'text/plain',
-    'text/csv',
-    'application/octet-stream',
-    'application/json',
-    'application/xml',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'application/zip',
-  ];
+  private readonly maxFileSize: number;
+  private readonly allowedFileTypes: string[];
+  private readonly allowedFileExtensions: string[];
+
+  constructor(options?: {
+    maxFileSize?: number;
+    allowedFileTypes?: string[];
+    allowedFileExtensions?: string[];
+  }) {
+    this.maxFileSize = options?.maxFileSize ?? 104857600;
+    this.allowedFileTypes = options?.allowedFileTypes ?? [
+      'application/pdf',
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/gif',
+      'image/webp',
+      'text/plain',
+      'text/csv',
+      'application/octet-stream',
+      'application/json',
+      'application/xml',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/zip',
+    ];
+    this.allowedFileExtensions = options?.allowedFileExtensions ?? [
+      'pdf',
+      'jpeg',
+      'jpg',
+      'png',
+      'gif',
+      'webp',
+      'txt',
+      'csv',
+      'json',
+      'xml',
+      'doc',
+      'docx',
+      'xls',
+      'xlsx',
+      'zip',
+    ];
+  }
 
   async validateFile(request: {
     buffer: Buffer;
@@ -30,13 +57,8 @@ export class FileValidationService implements IFileValidationService {
     size: number;
     tenantId?: UUID;
   }): Promise<void> {
-    // Validate file size
     await this.validateFileSize(request);
-
-    // Validate file type
     await this.validateFileType(request);
-
-    // Validate file content matches declared type (basic check)
     await FileValidationService.validateFileContent(request);
   }
 
@@ -48,13 +70,11 @@ export class FileValidationService implements IFileValidationService {
     tenantId?: UUID;
   }): Promise<void> {
     const maxSize = await this.getMaxFileSize(request.mimetype, request.tenantId);
-
     if (request.size > maxSize) {
       throw new BadValueError(
         `File size ${request.size} bytes exceeds maximum allowed size of ${maxSize} bytes`,
       );
     }
-
     if (request.size === 0) {
       throw new BadValueError('File is empty');
     }
@@ -67,13 +87,14 @@ export class FileValidationService implements IFileValidationService {
     size: number;
     tenantId?: UUID;
   }): Promise<void> {
-    const isAllowed = await this.isFileTypeAllowed(request.mimetype, request.tenantId);
-
+    const isAllowed = await this.isFileTypeAllowed(request.mimetype, request.filename);
     if (!isAllowed) {
       throw new BadValueError(
-        `File type '${
-          request.mimetype
-        }' is not allowed. Allowed types: ${this.defaultAllowedTypes.join(', ')}`,
+        `File type '${request.mimetype}' or extension '${FileValidationService.getFileExtension(
+          request.filename,
+        )}' is not allowed. Allowed types: ${this.allowedFileTypes.join(
+          ', ',
+        )}, extensions: ${this.allowedFileExtensions.join(', ')}`,
       );
     }
   }
@@ -126,12 +147,26 @@ export class FileValidationService implements IFileValidationService {
   private async getMaxFileSize(_contentType: string, _tenantId?: UUID): Promise<number> {
     // For now, return default size
     // In production, query the allowed_file_types table for tenant-specific limits
-    return Promise.resolve(this.defaultMaxFileSize);
+    return Promise.resolve(this.maxFileSize);
   }
 
-  private async isFileTypeAllowed(contentType: string, _tenantId?: UUID): Promise<boolean> {
-    // For now, use default allowed types
-    // In production, query the allowed_file_types table for tenant-specific configuration
-    return Promise.resolve(this.defaultAllowedTypes.includes(contentType));
+  async isFileTypeAllowed(contentType: string, filename: string): Promise<boolean> {
+    // Check mimetype
+    const typeAllowed = this.allowedFileTypes.includes(contentType);
+
+    // Check extension
+    const ext = FileValidationService.getFileExtension(filename);
+    if (ext == null || ext === '') {
+      return false;
+    }
+    const extAllowed = this.allowedFileExtensions.includes(ext);
+    return Promise.resolve(typeAllowed && extAllowed);
+  }
+
+  // Helper to extract file extension (without dot)
+  static getFileExtension(filename: string): string | null {
+    const parts = filename.split('.');
+    if (parts.length < 2) return null;
+    return parts.pop()?.toLowerCase() ?? null;
   }
 }

@@ -333,19 +333,37 @@ describe('FileValidationService', () => {
     });
 
     it('isFileTypeAllowed should return true for allowed types', async () => {
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      expect(await service['isFileTypeAllowed']('application/pdf')).toBe(true);
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      expect(await service['isFileTypeAllowed']('image/jpeg')).toBe(true);
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      expect(await service['isFileTypeAllowed']('text/plain')).toBe(true);
+      const allowedFileTypes: Record<string, string> = {
+        'application/pdf': 'test.pdf',
+        'image/jpeg': 'test.jpeg',
+        'image/png': 'test.png',
+        'image/gif': 'test.gif',
+        'application/zip': 'test.zip',
+        'text/plain': 'test.txt',
+        'text/csv': 'test.csv',
+        'application/json': 'test.json',
+        'application/xml': 'test.xml',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'test.docx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'test.xlsx',
+      };
+
+      for (const [contentType, fileName] of Object.entries(allowedFileTypes)) {
+        // eslint-disable-next-line @typescript-eslint/dot-notation
+        expect(await service['isFileTypeAllowed'](contentType, fileName)).toBe(true);
+      }
     });
 
     it('isFileTypeAllowed should return false for disallowed types', async () => {
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      expect(await service['isFileTypeAllowed']('application/x-msdownload')).toBe(false);
-      // eslint-disable-next-line @typescript-eslint/dot-notation
-      expect(await service['isFileTypeAllowed']('text/html')).toBe(false);
+      const disallowedFileTypes: Record<string, string> = {
+        'application/x-msdownload': 'test.exe',
+        'application/x-sh': 'test.sh',
+        'text/html': 'test.html',
+      };
+
+      for (const [contentType, fileName] of Object.entries(disallowedFileTypes)) {
+        // eslint-disable-next-line @typescript-eslint/dot-notation
+        expect(await service['isFileTypeAllowed'](contentType, fileName)).toBe(false);
+      }
     });
   });
 });

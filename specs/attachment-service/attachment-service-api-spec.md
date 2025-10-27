@@ -24,6 +24,15 @@ Authorization: Bearer <jwt_token>
 
 All API models representing domain entities (such as Attachment and AttachmentLink) are implemented as classes extending a generic `Entity<T>` base class. This ensures consistent identity, equality, and versioning in all returned objects.
 
+## File Validation
+
+Attachments are validated for both MIME type and file extension during upload. Allowed types and extensions are configurable via environment variables:
+
+- `ALLOWED_FILE_TYPES`: Comma-separated list of allowed MIME types (e.g. `application/pdf,image/jpeg,image/png`)
+- `ALLOWED_FILE_EXTENSIONS`: Comma-separated list of allowed file extensions (e.g. `pdf,jpg,png`)
+
+If either the file's MIME type or extension is not allowed, the upload is rejected with a `415 Unsupported Media Type` error.
+
 
 ### Success Response
 ```json

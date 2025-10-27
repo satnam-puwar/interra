@@ -56,9 +56,16 @@ Each attachment link entry must capture:
 #### Data Validation
 - All UUIDs must be valid UUID v4 format
 - Entity types must follow predefined naming conventions
-- File sizes must not exceed configured limits (default: 100MB)
-- Content types must be from allowed list
+- File sizes must not exceed configured limits (default: 100MB, configurable via environment)
+- Content types and file extensions must be from allowed lists (configurable via environment variables)
 - File hashes must use SHA-256 algorithm
+
+#### Configurable File Validation
+
+- Allowed file types and extensions are set via environment variables:
+  - `ALLOWED_FILE_TYPES`: Comma-separated list of allowed MIME types
+  - `ALLOWED_FILE_EXTENSIONS`: Comma-separated list of allowed file extensions
+- Both the file's MIME type and extension are checked during upload. If either is not allowed, the upload is rejected.
 - Storage URIs must be valid Azure Blob Storage URLs
 
 #### Data Retention

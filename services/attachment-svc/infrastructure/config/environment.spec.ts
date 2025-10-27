@@ -315,6 +315,45 @@ describe('Environment Configuration', () => {
         const config = loadEnvironment();
         expect(config.allowedFileTypes).toEqual(['application/pdf', 'image/jpeg', 'image/png']);
       });
+
+      it('should use default allowed file extensions when not set', () => {
+        const config = getEnvironment();
+        expect(config.allowedFileExtensions).toEqual([
+          'pdf',
+          'jpeg',
+          'jpg',
+          'png',
+          'gif',
+          'webp',
+          'txt',
+          'csv',
+          'json',
+          'xml',
+          'doc',
+          'docx',
+          'xls',
+          'xlsx',
+          'zip',
+        ]);
+      });
+
+      it('should parse ALLOWED_FILE_EXTENSIONS from comma-separated list', () => {
+        vi.stubEnv('ALLOWED_FILE_EXTENSIONS', 'pdf,jpg,docx');
+        const config = getEnvironment();
+        expect(config.allowedFileExtensions).toEqual(['pdf', 'jpg', 'docx']);
+      });
+
+      it('should trim whitespace from ALLOWED_FILE_EXTENSIONS items', () => {
+        vi.stubEnv('ALLOWED_FILE_EXTENSIONS', ' pdf , jpg , docx ');
+        const config = getEnvironment();
+        expect(config.allowedFileExtensions).toEqual(['pdf', 'jpg', 'docx']);
+      });
+
+      it('should filter out empty strings from ALLOWED_FILE_EXTENSIONS', () => {
+        vi.stubEnv('ALLOWED_FILE_EXTENSIONS', 'pdf,,jpg,,');
+        const config = getEnvironment();
+        expect(config.allowedFileExtensions).toEqual(['pdf', 'jpg']);
+      });
     });
 
     describe('Download URL Configuration', () => {
@@ -465,6 +504,23 @@ describe('Environment Configuration', () => {
           casbinRedis: 'redis://localhost:6379',
           maxFileSize: 52428800,
           allowedFileTypes: ['application/pdf', 'image/jpeg'],
+          allowedFileExtensions: [
+            'pdf',
+            'jpeg',
+            'jpg',
+            'png',
+            'gif',
+            'webp',
+            'txt',
+            'csv',
+            'json',
+            'xml',
+            'doc',
+            'docx',
+            'xls',
+            'xlsx',
+            'zip',
+          ],
           defaultDownloadUrlExpiry: 7200,
           maxDownloadUrlExpiry: 172800,
           allowedOrigins: ['http://localhost:3000', 'https://example.com'],

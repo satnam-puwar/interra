@@ -29,6 +29,7 @@ interface EnvironmentConfig {
   // File Upload Configuration
   maxFileSize: number;
   allowedFileTypes: string[];
+  allowedFileExtensions: string[];
 
   // Download URL Configuration
   defaultDownloadUrlExpiry: number;
@@ -100,6 +101,32 @@ export function loadEnvironment(): EnvironmentConfig {
           'application/json',
         ];
 
+  // Parse allowed file extensions
+  const allowedFileExtensionsRaw = process.env.ALLOWED_FILE_EXTENSIONS?.trim();
+  const allowedFileExtensions =
+    allowedFileExtensionsRaw != null
+      ? allowedFileExtensionsRaw
+          .split(',')
+          .map(e => e.trim().toLowerCase())
+          .filter(Boolean)
+      : [
+          'pdf',
+          'jpeg',
+          'jpg',
+          'png',
+          'gif',
+          'webp',
+          'txt',
+          'csv',
+          'json',
+          'xml',
+          'doc',
+          'docx',
+          'xls',
+          'xlsx',
+          'zip',
+        ];
+
   // Parse download URL expiry settings
   const defaultDownloadUrlExpiry = parseInt(process.env.DEFAULT_DOWNLOAD_URL_EXPIRY ?? '3600', 10);
   if (isNaN(defaultDownloadUrlExpiry) || defaultDownloadUrlExpiry < 60) {
@@ -152,9 +179,10 @@ export function loadEnvironment(): EnvironmentConfig {
     casbinIgnoreAuthorization,
     casbinRedis: process.env.CASBIN_REDIS?.trim(),
 
-    // File Upload Configuration
-    maxFileSize,
-    allowedFileTypes,
+  // File Upload Configuration
+  maxFileSize,
+  allowedFileTypes,
+  allowedFileExtensions,
 
     // Download URL Configuration
     defaultDownloadUrlExpiry,
