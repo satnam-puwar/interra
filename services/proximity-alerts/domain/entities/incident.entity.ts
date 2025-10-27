@@ -143,9 +143,11 @@ export class Incident {
       now,
       payload.description ?? this.description,
       // Allow explicitly setting endedAt to null to clear it during reactivation
-      ('endedAt' in payload
-        ? (payload.endedAt === null ? undefined : payload.endedAt)
-        : this.endedAt),
+      'endedAt' in payload
+        ? payload.endedAt === null
+          ? undefined
+          : payload.endedAt
+        : this.endedAt,
       payload.metadata ?? this.metadata,
     );
   }

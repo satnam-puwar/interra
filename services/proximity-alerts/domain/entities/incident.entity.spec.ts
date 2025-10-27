@@ -78,11 +78,11 @@ describe('Incident entity', () => {
     expect(resolved.endedAt).toBeInstanceOf(Date);
     expect(resolved.isActive()).toBe(false);
 
-  const reactivated = resolved.reactivate();
-  expect(reactivated.status).toBe('active');
-  // endedAt is cleared (nullish)
-  expect(reactivated.endedAt == null).toBe(true);
-  expect(reactivated.isActive()).toBe(true);
+    const reactivated = resolved.reactivate();
+    expect(reactivated.status).toBe('active');
+    // endedAt is cleared (nullish)
+    expect(reactivated.endedAt == null).toBe(true);
+    expect(reactivated.isActive()).toBe(true);
   });
 
   it('isWithinEffectiveRadius returns true when distance <= radius', () => {
