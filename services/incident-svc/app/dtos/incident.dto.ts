@@ -5,6 +5,7 @@ import type { AgencyDetailsDTO } from './agency-details.dto';
 import type { CommandTeamDetailsDTO } from './command-team-details.dto';
 import type { WildfireMetadataDTO } from './wildfire-metadata.dto';
 import type { PerimeterDTO } from './perimeter.dto';
+import type { Point } from 'geojson';
 
 export interface IncidentDTO {
   id: string;
@@ -56,7 +57,7 @@ export interface IncidentDetailsDTO {
     incidentCommandTeam: string | null;
     adminUnits: string[] | null;
     locationDescription: string | null;
-    geom: unknown | null;
+    geom: Point | null;
     isPublic: boolean;
     hasAttachments: boolean;
     parentIncidentId: string | null;
