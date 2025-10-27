@@ -126,6 +126,63 @@ Liveness probe - basic service availability.
 
 ### Attachment Management Endpoints
 
+#### GET /entities/{type}/{id}/attachments
+Retrieve all attachments linked to a specific entity.
+
+**Path Parameters:**
+- `type` (string, required): Entity type (e.g., IncidentReport)
+- `id` (string, required): Entity UUID
+
+**Headers:**
+- `X-Tenant-Id` (string, optional): Tenant UUID. If not provided, uses authenticated user's tenant.
+
+**Authorization:** Requires `attachment-links:read` permission on the entity resource
+
+**Response:** 200 OK
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "attachment": {
+        "id": "...",
+        "file_name": "...",
+        "file_size": 12345,
+        "content_type": "application/pdf",
+        "storage_uri": "...",
+        "created_at": "...",
+        "created_by": "..."
+      },
+      "link": {
+        "id": "...",
+        "entity_type": "IncidentReport",
+        "entity_id": "...",
+        "created_at": "...",
+        "created_by": "..."
+      },
+      "download": {
+        "url": "https://.../download?...",
+        "expires_at": "2025-10-20T11:30:00Z"
+      }
+    }
+  ],
+  "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null
+  },
+  "meta": {
+    "timestamp": "2025-10-27T10:30:00Z",
+    "correlation_id": "uuid"
+  }
+}
+```
+
+**Download Options:**
+- Each attachment includes a `download` object with a time-limited URL and expiry timestamp.
+- The default expiry is configurable via `DEFAULT_DOWNLOAD_URL_EXPIRY` (default: 3600 seconds).
+- Clients may request a custom expiry using the query parameter `expires_in` (min: 60, max: 86400 seconds).
+
 #### POST /attachments
 Create a new attachment with file upload.
 

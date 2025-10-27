@@ -1,4 +1,4 @@
-import type { IAttachmentLinkService } from '@domain/interfaces';
+import type { IAttachmentLinkService, IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -10,16 +10,24 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { mapLinkToResponse } from '../schemas/attachment-link.schema';
-import { entityAttachmentsResponseSchema, entityParamsSchema } from '../schemas/entity.schema';
+import {
+  entityAttachmentsResponseSchema,
+  entityParamsSchema,
+  entityQuerySchema,
+} from '../schemas/entity.schema';
 
 export function entityRoutes(
   fastify: FastifyInstance,
+  attachmentService: IAttachmentService,
   attachmentLinkService: IAttachmentLinkService,
 ): void {
   /**
    * Register entity attachment routes (GET /entities/:entityType/:entityId/attachments)
    */
-  fastify.route<{ Params: typeof entityParamsSchema.static }>({
+  fastify.route<{
+    Params: typeof entityParamsSchema.static;
+    Querystring: typeof entityQuerySchema.static;
+  }>({
     method: 'GET',
     url: '/entities/:entityType/:entityId/attachments',
     preHandler: [tenantResolutionMiddleware],
@@ -30,6 +38,7 @@ export function entityRoutes(
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: entityParamsSchema,
+      querystring: entityQuerySchema,
       response: {
         200: entityAttachmentsResponseSchema,
         401: errorResponseSchemas[401],
@@ -51,6 +60,7 @@ export function entityRoutes(
     handler: async req => {
       const { principal, resolvedTenantId } = req;
       const { entityType, entityId } = req.params;
+      const { generateLinks, contentDisposition, expiresIn } = req.query;
 
       const results = await attachmentLinkService.getEntityAttachments(
         entityType,
@@ -58,6 +68,25 @@ export function entityRoutes(
         principal,
         resolvedTenantId,
       );
+
+      const attachmentLinks = new Map<string, { downloadUrl: string; expiresAt: Date }>();
+      if (generateLinks === true) {
+        // Generate download URLs for the attachments
+        for (const result of results) {
+          const link = await attachmentService.generateDownloadUrl(
+            result.attachment.id,
+            expiresIn ?? 3600,
+            contentDisposition ?? 'attachment',
+            principal,
+            resolvedTenantId,
+          );
+
+          attachmentLinks.set(result.attachment.id.attributes.value, {
+            downloadUrl: link.downloadUrl,
+            expiresAt: link.expiresAt,
+          });
+        }
+      }
 
       return {
         attachments: results.map(result => ({
@@ -75,6 +104,8 @@ export function entityRoutes(
             updatedBy: result.attachment.updatedBy.attributes.value,
             version: result.attachment.attributes.version,
             isDeleted: result.attachment.isDeleted,
+            downloadUrl: attachmentLinks.get(result.attachment.id.attributes.value)?.downloadUrl,
+            expiresAt: attachmentLinks.get(result.attachment.id.attributes.value)?.expiresAt,
           },
           links: result.links.map(link => mapLinkToResponse(link)),
         })),

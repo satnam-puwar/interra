@@ -122,7 +122,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   attachmentLinkRoutes(fastify, diContainer.attachmentLinkService);
 
   // Register entity routes
-  entityRoutes(fastify, diContainer.attachmentLinkService);
+  entityRoutes(fastify, diContainer.attachmentService, diContainer.attachmentLinkService);
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

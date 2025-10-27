@@ -1,4 +1,4 @@
-import type { IAttachmentLinkService } from '@domain/interfaces';
+import type { IAttachmentLinkService, IAttachmentService } from '@domain/interfaces';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -37,6 +37,7 @@ vi.mock('@intterra/http', async () => {
 
 describe('entity routes', () => {
   let fastify: FastifyInstance;
+  let attachmentService: MockedObject<IAttachmentService>;
   let attachmentLinkService: MockedObject<IAttachmentLinkService>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
@@ -49,6 +50,14 @@ describe('entity routes', () => {
       getEntityAttachments: vi.fn(),
       removeAttachmentLink: vi.fn(),
     } as unknown as MockedObject<IAttachmentLinkService>;
+
+    attachmentService = {
+      createAttachment: vi.fn(),
+      getAttachment: vi.fn(),
+      generateDownloadUrl: vi.fn(),
+      deleteAttachment: vi.fn(),
+      searchAttachments: vi.fn(),
+    } as unknown as MockedObject<IAttachmentService>;
 
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
@@ -67,7 +76,7 @@ describe('entity routes', () => {
     });
 
     // Register routes
-    entityRoutes(fastify, attachmentLinkService);
+    entityRoutes(fastify, attachmentService, attachmentLinkService);
     await fastify.ready();
   });
 
@@ -78,6 +87,89 @@ describe('entity routes', () => {
   });
 
   describe('GET /entities/:entityType/:entityId/attachments', () => {
+    it('should include downloadUrl and expiresAt when download options are specified', async () => {
+      const entityId = new UUID();
+      const attachment = createMockAttachment();
+      const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
+
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
+      attachmentService.generateDownloadUrl.mockResolvedValue({
+        downloadUrl: 'https://storage/attachment.pdf?sig=abc',
+        expiresAt: new Date('2025-10-27T11:30:00Z'),
+        attachment,
+      });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments?generateLinks=true&expiresIn=1800&contentDisposition=inline`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.attachments[0].attachment.downloadUrl).toBe(
+        'https://storage/attachment.pdf?sig=abc',
+      );
+      expect(body.attachments[0].attachment.expiresAt).toBe('2025-10-27T11:30:00.000Z');
+      expect(attachmentService.generateDownloadUrl).toHaveBeenCalledWith(
+        attachment.id,
+        1800,
+        'inline',
+        mockPrincipal,
+        mockPrincipal.tenantId,
+      );
+    });
+
+    it('should include downloadUrl and expiresAt when generateLinks is true', async () => {
+      const entityId = new UUID();
+      const attachment = createMockAttachment();
+      const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
+
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
+      attachmentService.generateDownloadUrl.mockResolvedValue({
+        downloadUrl: 'https://storage/attachment.pdf?sig=abc',
+        expiresAt: new Date('2025-10-27T11:30:00Z'),
+        attachment,
+      });
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments?generateLinks=true`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.attachments[0].attachment.downloadUrl).toBe(
+        'https://storage/attachment.pdf?sig=abc',
+      );
+      expect(body.attachments[0].attachment.expiresAt).toBe('2025-10-27T11:30:00.000Z');
+      expect(attachmentService.generateDownloadUrl).toHaveBeenCalledWith(
+        attachment.id,
+        3600,
+        'attachment',
+        mockPrincipal,
+        mockPrincipal.tenantId,
+      );
+    });
+
+    it('should not include downloadUrl or expiresAt if download.generateLinks is not specified', async () => {
+      const entityId = new UUID();
+      const attachment = createMockAttachment();
+      const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
+
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.attachments[0].attachment.downloadUrl).toBeUndefined();
+      expect(body.attachments[0].attachment.expiresAt).toBeUndefined();
+      expect(attachmentService.generateDownloadUrl).not.toHaveBeenCalled();
+    });
+
     it('should return all attachments for an entity', async () => {
       const entityId = new UUID();
       const attachment1 = createMockAttachment();
@@ -275,14 +367,28 @@ describe('entity routes', () => {
 
   describe('entity routes', () => {
     let fastify: FastifyInstance;
+    let attachmentService: MockedObject<IAttachmentService>;
     let attachmentLinkService: MockedObject<IAttachmentLinkService>;
     let mockUserPayload: AppTokenPayload;
     let mockPrincipal: Principal;
 
     beforeEach(async () => {
+      // Create mocked service
       attachmentLinkService = {
+        createAttachmentLink: vi.fn(),
+        getAttachmentLinks: vi.fn(),
         getEntityAttachments: vi.fn(),
+        removeAttachmentLink: vi.fn(),
       } as unknown as MockedObject<IAttachmentLinkService>;
+
+      attachmentService = {
+        createAttachment: vi.fn(),
+        getAttachment: vi.fn(),
+        generateDownloadUrl: vi.fn(),
+        deleteAttachment: vi.fn(),
+        searchAttachments: vi.fn(),
+      } as unknown as MockedObject<IAttachmentService>;
+
       mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
       mockUserPayload = createMockUserPayload();
       fastify = buildFastifyTestServer();
@@ -292,7 +398,7 @@ describe('entity routes', () => {
       fastify.register(fastifyAuthz, {
         authorizationService: buildAlwaysTrueAuthorizationService(),
       });
-      entityRoutes(fastify, attachmentLinkService);
+      entityRoutes(fastify, attachmentService, attachmentLinkService);
       await fastify.ready();
     });
 

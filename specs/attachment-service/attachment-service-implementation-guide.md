@@ -83,7 +83,7 @@ To visualize the database schema:
 
    - Entity-attachment relationship management
    - `POST /attachments/{id}/links` for creating links
-   - `GET /entities/{type}/{id}/attachments` for entity queries
+  - `GET /entities/{type}/{id}/attachments` for entity queries (returns all attachments for an entity, including download URLs with configurable expiry)
    - Link metadata handling with JSONB
 
 2. **Bulk Operations**
@@ -103,7 +103,7 @@ To visualize the database schema:
 2. **Security Features**
    - Virus scanning integration
    - File hash verification for integrity
-   - Secure download URL generation
+  - Secure, time-limited download URL generation (expiry configurable via environment)
    - Access logging and audit trails
 
 ### Phase 5: Advanced Features
@@ -1108,6 +1108,20 @@ await validationService.validateFile({
 ```
 
 ## API Implementation
+
+### Entity Attachment Retrieval
+
+**Endpoint:** `GET /entities/{type}/{id}/attachments`
+
+Returns all attachments linked to a given entity, including:
+- Attachment metadata
+- Link information
+- Download object with time-limited URL and expiry timestamp
+
+**Download Expiry:**
+- Default expiry is set via `DEFAULT_DOWNLOAD_URL_EXPIRY` (default: 3600 seconds)
+- Maximum expiry is set via `MAX_DOWNLOAD_URL_EXPIRY` (default: 86400 seconds)
+- Clients may request a custom expiry using the `expires_in` query parameter
 
 **Note**: The attachment service uses the existing `tenantResolutionMiddleware` from `@intterra/http/middleware/tenants/tenant-resolution.middleware` rather than implementing its own tenant resolution logic. This middleware decorates the `FastifyRequest` with `resolvedTenantId` as a `UUID` value object.
 

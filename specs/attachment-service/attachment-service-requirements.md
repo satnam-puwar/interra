@@ -11,8 +11,8 @@ The Attachment Service is a microservice designed to manage file attachments and
 
 ### Core Capabilities
 1. **Attachment Management**: Create, retrieve, and delete file attachments
-2. **Entity Linking**: Associate attachments with any entity type in the system
-3. **Azure Blob Storage Integration**: Handle file uploads and downloads via secure URLs
+2. **Entity Linking & Retrieval**: Associate attachments with any entity type in the system and retrieve all attachments for a given entity via API
+3. **Azure Blob Storage Integration**: Handle file uploads and downloads via secure, time-limited URLs (configurable expiry)
 4. **Metadata Management**: Store and retrieve comprehensive file metadata
 5. **Authorization Integration**: Enforce coarse and fine-grained access control using the platform authorization service
 6. **Multi-tenant Access**: Support flexible tenant access via X-Tenant-Id header with authorization validation
@@ -20,6 +20,11 @@ The Attachment Service is a microservice designed to manage file attachments and
 8. **Health Monitoring**: Expose health check endpoints for service monitoring
 
 ### Data Requirements
+
+#### Entity Attachment Retrieval
+- API must support retrieving all attachments for a given entity (`GET /entities/{type}/{id}/attachments`)
+- Each returned attachment includes metadata, link info, and a download object with a time-limited URL and expiry timestamp
+- Download expiry is configurable via environment (`DEFAULT_DOWNLOAD_URL_EXPIRY`, `MAX_DOWNLOAD_URL_EXPIRY`)
 
 #### Attachment Entry
 Each attachment entry must capture:

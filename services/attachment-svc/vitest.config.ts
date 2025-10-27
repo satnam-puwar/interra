@@ -16,9 +16,12 @@ export default defineConfig({
         '**/*.d.ts',
         'main.ts',
         'di.ts',
+        'domain/entities/index.ts',
         'infrastructure/database/migrations/**',
+        'infrastructure/storage/index.ts',
         'vitest.config.ts',
         'adapters/http/tests/server-factory.ts',
+        'tests/fixtures.ts',
       ],
       thresholds: {
         statements: 85,
