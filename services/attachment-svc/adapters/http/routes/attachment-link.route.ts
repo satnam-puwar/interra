@@ -10,34 +10,13 @@ import {
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from '@src/service-name';
 import type { IAttachmentLinkService } from '@domain/interfaces';
-
-// Request schemas
-const attachmentIdParamsSchema = Type.Object({
-  attachmentId: Type.String({ format: 'uuid' }),
-});
-
-const attachmentLinkParamsSchema = Type.Object({
-  attachmentId: Type.String({ format: 'uuid' }),
-  linkId: Type.String({ format: 'uuid' }),
-});
-
-const createLinkSchema = Type.Object({
-  entityType: Type.String({ minLength: 1, maxLength: 100 }),
-  entityId: Type.String({ format: 'uuid' }),
-  metadata: Type.Optional(Type.Any()),
-});
-
-// Response schemas
-const linkResponseSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  tenantId: Type.String({ format: 'uuid' }),
-  attachmentId: Type.String({ format: 'uuid' }),
-  entityType: Type.String(),
-  entityId: Type.String({ format: 'uuid' }),
-  metadata: Type.Optional(Type.Any()),
-  createdAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-});
+import {
+  attachmentIdParamsSchema,
+  attachmentLinkParamsSchema,
+  createLinkSchema,
+  linkResponseSchema,
+  mapLinkToResponse,
+} from '../schemas/attachment-link.schema';
 
 export function attachmentLinkRoutes(
   fastify: FastifyInstance,
@@ -85,16 +64,7 @@ export function attachmentLinkRoutes(
       );
 
       return {
-        links: links.map(link => ({
-          id: link.id.attributes.value,
-          tenantId: link.attributes.tenantId.attributes.value,
-          attachmentId: link.attributes.attachmentId.attributes.value,
-          entityType: link.attributes.entityType,
-          entityId: link.attributes.entityId.attributes.value,
-          metadata: link.attributes.metadata,
-          createdAt: link.createdAt.toISOString(),
-          createdBy: link.createdBy.attributes.value,
-        })),
+        links: links.map(link => mapLinkToResponse(link)),
       };
     },
   });

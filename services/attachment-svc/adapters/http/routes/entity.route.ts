@@ -7,49 +7,10 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-
-const entityParamsSchema = Type.Object({
-  entityType: Type.String({ minLength: 1 }),
-  entityId: Type.String({ format: 'uuid' }),
-});
-
-// Response schemas
-const linkResponseSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  tenantId: Type.String({ format: 'uuid' }),
-  attachmentId: Type.String({ format: 'uuid' }),
-  entityType: Type.String(),
-  entityId: Type.String({ format: 'uuid' }),
-  metadata: Type.Optional(Type.Any()),
-  createdAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-});
-
-const attachmentWithLinksSchema = Type.Object({
-  attachment: Type.Object({
-    id: Type.String({ format: 'uuid' }),
-    tenantId: Type.String({ format: 'uuid' }),
-    fileName: Type.String(),
-    fileDescription: Type.Union([Type.String(), Type.Null()]),
-    fileSize: Type.Number(),
-    fileHash: Type.String(),
-    contentType: Type.String(),
-    createdAt: Type.String({ format: 'date-time' }),
-    createdBy: Type.String({ format: 'uuid' }),
-    updatedAt: Type.String({ format: 'date-time' }),
-    updatedBy: Type.String({ format: 'uuid' }),
-    version: Type.Number(),
-    isDeleted: Type.Boolean(),
-  }),
-  links: Type.Array(linkResponseSchema),
-});
-
-const entityAttachmentsResponseSchema = Type.Object({
-  attachments: Type.Array(attachmentWithLinksSchema),
-});
+import { mapLinkToResponse } from '../schemas/attachment-link.schema';
+import { entityAttachmentsResponseSchema, entityParamsSchema } from '../schemas/entity.schema';
 
 export function entityRoutes(
   fastify: FastifyInstance,
@@ -115,16 +76,7 @@ export function entityRoutes(
             version: result.attachment.attributes.version,
             isDeleted: result.attachment.isDeleted,
           },
-          links: result.links.map(link => ({
-            id: link.id.attributes.value,
-            tenantId: link.attributes.tenantId.attributes.value,
-            attachmentId: link.attributes.attachmentId.attributes.value,
-            entityType: link.attributes.entityType,
-            entityId: link.attributes.entityId.attributes.value,
-            metadata: link.attributes.metadata,
-            createdAt: link.createdAt.toISOString(),
-            createdBy: link.createdBy.attributes.value,
-          })),
+          links: result.links.map(link => mapLinkToResponse(link)),
         })),
       };
     },
