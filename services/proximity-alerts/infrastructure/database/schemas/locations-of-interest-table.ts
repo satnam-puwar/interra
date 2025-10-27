@@ -9,6 +9,7 @@ export interface LocationsOfInterestTable {
   radiusMeters: number;
   enabled: boolean;
   incidentCreationTimestamp: Date | null;
+  notificationMethods: string[]; // e.g., ['push', 'email']
   createdAt: Generated<Date>;
   updatedAt: Generated<Date>;
 }
