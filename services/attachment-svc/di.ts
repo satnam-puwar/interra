@@ -18,9 +18,9 @@ import type {
   IStorageClient,
 } from '@domain/interfaces';
 
-import { PgAttachmentRepository  } from '@src/infrastructure/repositories/attachment.repo.pg';
-import { PgAttachmentLinkRepository  } from '@src/infrastructure/repositories/attachment-link.repo.pg';
-import { AzureBlobStorageClient } from '@infrastructure/storage/azure-blob-storage';
+import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachment.repo.pg';
+import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
+import { AzureBlobStorageClient, MockStorageClient } from '@infrastructure/storage';
 import { FileValidationService } from '@infrastructure/validation/file-validator';
 import { AttachmentService } from '@app/services/attachment.service';
 import { AttachmentLinkService } from '@app/services/attachment-link.service';
@@ -61,11 +61,21 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
   }
 
   // Create repositories
-  const attachmentRepo = new PgAttachmentRepository (db);
-  const attachmentLinkRepo = new PgAttachmentLinkRepository (db);
+  const attachmentRepo = new PgAttachmentRepository(db);
+  const attachmentLinkRepo = new PgAttachmentLinkRepository(db);
 
   // Create infrastructure services
-  const storageClient = new AzureBlobStorageClient();
+  let storageClient: IStorageClient;
+  if (env.azureStorageUseMock == true) {
+    storageClient = new MockStorageClient();
+    console.info('Using mock storage client');
+  } else {
+    storageClient = new AzureBlobStorageClient(
+      env.azureStorageContainerName,
+      env.azureStorageAccountName,
+      env.azureStorageConnectionString,
+    );
+  }
   const fileValidationService = new FileValidationService();
 
   // Create authorization service
