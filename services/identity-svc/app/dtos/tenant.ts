@@ -1,4 +1,5 @@
 import type { Tenant } from '@domain/entities/tenant';
+import type { TenantResult } from '@domain/interfaces';
 
 export interface CreateTenantRequestDTO {
   name: string;
@@ -16,23 +17,7 @@ export interface CreateTenantRequestDTO {
   };
 }
 
-export interface TenantDTO {
-  id: string;
-  createdAt: string;
-  updatedAt: string;
-  createdBy: string;
-  updatedBy: string;
-  attributes: {
-    name: string;
-    contactEmail: string;
-    contactNumber: string | null;
-    address: string | null;
-    isActive: boolean;
-    isPublic: boolean;
-  };
-}
-
-export function transformTenantToDTO(tenant: Tenant): TenantDTO {
+export function transformTenantToDTO(tenant: Tenant): TenantResult {
   return {
     id: tenant.id.attributes.value,
     createdAt: tenant.createdAt.toISOString(),

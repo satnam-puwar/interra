@@ -5,13 +5,13 @@ import type {
   TenantListQuery,
   TenantListResponse,
   TenantPayload,
+  TenantResult,
   UpdateTenantPayload,
 } from '@domain/interfaces/tenant-service';
 import type { TenantModuleStatusPayload } from '@domain/interfaces/tenant-repo';
 import type { ITenantRepository, TenantListQueryData } from '@domain/interfaces/tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
@@ -69,7 +69,7 @@ export class TenantService implements ITenantService {
     this.roleRepository = roleRepo;
   }
 
-  async createTenant(payload: TenantPayload): Promise<TenantDTO> {
+  async createTenant(payload: TenantPayload): Promise<TenantResult> {
     const existingTenant = await this.tenantRepository.getByName(payload.name);
     if (existingTenant) {
       throw new UniqueConstraintViolationError('Tenant name already exists');
