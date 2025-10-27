@@ -1,3 +1,7 @@
+### Domain Entity Pattern
+
+All domain entities (Attachment, AttachmentLink) now extend a generic `Entity<T>` base class for consistent identity, equality, and versioning. This ensures type-safe modeling and uniform handling of entity lifecycle features (versioning, soft deletion, etc).
+
 # Attachment Service Requirements
 
 ## Overview

@@ -87,11 +87,11 @@ export function attachmentLinkRoutes(
       return {
         links: links.map(link => ({
           id: link.id.attributes.value,
-          tenantId: link.tenantId.attributes.value,
-          attachmentId: link.attachmentId.attributes.value,
-          entityType: link.entityType,
-          entityId: link.entityId.attributes.value,
-          metadata: link.metadata,
+          tenantId: link.attributes.tenantId.attributes.value,
+          attachmentId: link.attributes.attachmentId.attributes.value,
+          entityType: link.attributes.entityType,
+          entityId: link.attributes.entityId.attributes.value,
+          metadata: link.attributes.metadata,
           createdAt: link.createdAt.toISOString(),
           createdBy: link.createdBy.attributes.value,
         })),
@@ -151,11 +151,11 @@ export function attachmentLinkRoutes(
 
       return reply.code(201).send({
         id: link.id.attributes.value,
-        tenantId: link.tenantId.attributes.value,
-        attachmentId: link.attachmentId.attributes.value,
-        entityType: link.entityType,
-        entityId: link.entityId.attributes.value,
-        metadata: link.metadata,
+        tenantId: link.attributes.tenantId.attributes.value,
+        attachmentId: link.attributes.attachmentId.attributes.value,
+        entityType: link.attributes.entityType,
+        entityId: link.attributes.entityId.attributes.value,
+        metadata: link.attributes.metadata,
         createdAt: link.createdAt.toISOString(),
         createdBy: link.createdBy.attributes.value,
       });

@@ -7,10 +7,10 @@ CREATE TABLE IF NOT EXISTS "attachment"."attachment_links" (
     metadata JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_by UUID NOT NULL,
-    modified_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    modified_by UUID NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_by UUID NOT NULL,
     version INT NOT NULL DEFAULT 1,
-    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
     
     CONSTRAINT fk_attachment_links_attachment
         FOREIGN KEY (attachment_id) 
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS "attachment"."attachment_links" (
 
 -- Indexes for optimal query performance
 CREATE INDEX idx_attachment_links_tenant_entity ON "attachment"."attachment_links" (tenant_id, entity_type, entity_id);
-CREATE INDEX idx_attachment_links_attachment_deleted ON "attachment"."attachment_links" (attachment_id, deleted);
+CREATE INDEX idx_attachment_links_attachment_deleted ON "attachment"."attachment_links" (attachment_id, is_deleted);
 CREATE INDEX idx_attachment_links_tenant_date ON "attachment"."attachment_links" (tenant_id, created_at DESC);
 CREATE INDEX idx_attachment_links_entity_type ON "attachment"."attachment_links" (entity_type);
 CREATE INDEX idx_attachment_links_entity ON "attachment"."attachment_links" (entity_type, entity_id);
@@ -29,16 +29,16 @@ CREATE INDEX idx_attachment_links_created_by ON "attachment"."attachment_links" 
 -- GIN index for JSONB metadata queries
 CREATE INDEX idx_attachment_links_metadata_gin ON "attachment"."attachment_links" USING GIN (metadata) WHERE metadata IS NOT NULL;
 
--- Trigger to update modified_at timestamp
-CREATE OR REPLACE FUNCTION "attachment".trigger_attachment_links_modified_at()
+-- Trigger to update updated_at timestamp
+CREATE OR REPLACE FUNCTION "attachment".trigger_attachment_links_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW.modified_at := now();
+    NEW.updated_at := now();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_attachment_links_modified_at
+CREATE TRIGGER trigger_attachment_links_updated_at
     BEFORE UPDATE ON "attachment"."attachment_links"
     FOR EACH ROW
-    EXECUTE FUNCTION "attachment".trigger_attachment_links_modified_at();
+    EXECUTE FUNCTION "attachment".trigger_attachment_links_updated_at();

@@ -97,17 +97,17 @@ describe('PgAttachmentLinkRepository ', () => {
       const link = await linkRepo.create(linkRequest, principal);
 
       expect(link.id).toBeInstanceOf(UUID);
-      expect(link.tenantId.attributes.value).toBe(testTenantId);
-      expect(link.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
-      expect(link.entityType).toBe('incident');
-      expect(link.entityId).toBeInstanceOf(UUID);
-      expect(link.metadata).toEqual({ category: 'evidence' });
+      expect(link.attributes.tenantId.attributes.value).toBe(testTenantId);
+      expect(link.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
+      expect(link.attributes.entityType).toBe('incident');
+      expect(link.attributes.entityId).toBeInstanceOf(UUID);
+      expect(link.attributes.metadata).toEqual({ category: 'evidence' });
       expect(link.createdBy.attributes.value).toBe(systemUserId);
-      expect(link.modifiedBy.attributes.value).toBe(systemUserId);
-      expect(link.version).toBe(1);
-      expect(link.deleted).toBe(false);
+      expect(link.updatedBy.attributes.value).toBe(systemUserId);
+      expect(link.attributes.version).toBe(1);
+      expect(link.isDeleted).toBe(false);
       expect(link.createdAt).toBeInstanceOf(Date);
-      expect(link.modifiedAt).toBeInstanceOf(Date);
+      expect(link.updatedAt).toBeInstanceOf(Date);
     });
 
     it('should create link with null metadata', async () => {
@@ -118,7 +118,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: null });
       const link = await linkRepo.create(linkRequest, principal);
 
-      expect(link.metadata).toEqual({});
+      expect(link.attributes.metadata).toEqual({});
     });
 
     it('should create link with empty metadata object', async () => {
@@ -129,7 +129,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: {} });
       const link = await linkRepo.create(linkRequest, principal);
 
-      expect(link.metadata).toEqual({});
+      expect(link.attributes.metadata).toEqual({});
     });
 
     it('should create link with complex metadata', async () => {
@@ -148,7 +148,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: complexMetadata });
       const link = await linkRepo.create(linkRequest, principal);
 
-      expect(link.metadata).toEqual(complexMetadata);
+      expect(link.attributes.metadata).toEqual(complexMetadata);
     });
 
     it('should handle different entity types', async () => {
@@ -162,7 +162,7 @@ describe('PgAttachmentLinkRepository ', () => {
         const linkRequest = createMockLinkRequest(attachment.id, { entityType });
         const link = await linkRepo.create(linkRequest, principal);
 
-        expect(link.entityType).toBe(entityType);
+        expect(link.attributes.entityType).toBe(entityType);
       }
     });
 
@@ -181,8 +181,8 @@ describe('PgAttachmentLinkRepository ', () => {
         principal,
       );
 
-      expect(link1.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
-      expect(link2.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
+      expect(link1.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
+      expect(link2.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
       expect(link1.id.attributes.value).not.toBe(link2.id.attributes.value);
     });
   });
@@ -200,8 +200,8 @@ describe('PgAttachmentLinkRepository ', () => {
 
       expect(found).not.toBeNull();
       expect(found?.id.attributes.value).toBe(created.id.attributes.value);
-      expect(found?.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
-      expect(found?.entityType).toBe(created.entityType);
+      expect(found?.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
+      expect(found?.attributes.entityType).toBe(created.attributes.entityType);
     });
 
     it('should return null for non-existent id', async () => {
@@ -239,13 +239,13 @@ describe('PgAttachmentLinkRepository ', () => {
       const found = await linkRepo.findById(created.id, principal);
 
       expect(found?.id).toBeInstanceOf(UUID);
-      expect(found?.tenantId).toBeInstanceOf(UUID);
-      expect(found?.attachmentId).toBeInstanceOf(UUID);
-      expect(found?.entityId).toBeInstanceOf(UUID);
+      expect(found?.attributes.tenantId).toBeInstanceOf(UUID);
+      expect(found?.attributes.attachmentId).toBeInstanceOf(UUID);
+      expect(found?.attributes.entityId).toBeInstanceOf(UUID);
       expect(found?.createdBy).toBeInstanceOf(UUID);
-      expect(found?.modifiedBy).toBeInstanceOf(UUID);
+      expect(found?.updatedBy).toBeInstanceOf(UUID);
       expect(found?.createdAt).toBeInstanceOf(Date);
-      expect(found?.modifiedAt).toBeInstanceOf(Date);
+      expect(found?.updatedAt).toBeInstanceOf(Date);
     });
   });
 
@@ -274,10 +274,10 @@ describe('PgAttachmentLinkRepository ', () => {
       );
 
       expect(links.length).toBe(3);
-      expect(links.every(l => l.entityType === 'incident')).toBe(true);
-      expect(links.every(l => l.entityId.attributes.value === entityId.attributes.value)).toBe(
-        true,
-      );
+      expect(links.every(l => l.attributes.entityType === 'incident')).toBe(true);
+      expect(
+        links.every(l => l.attributes.entityId.attributes.value === entityId.attributes.value),
+      ).toBe(true);
     });
 
     it('should return empty array when no links exist', async () => {
@@ -414,7 +414,9 @@ describe('PgAttachmentLinkRepository ', () => {
 
       expect(links.length).toBe(3);
       expect(
-        links.every(l => l.attachmentId.attributes.value === attachment.id.attributes.value),
+        links.every(
+          l => l.attributes.attachmentId.attributes.value === attachment.id.attributes.value,
+        ),
       ).toBe(true);
     });
 
@@ -461,7 +463,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const links = await linkRepo.findByAttachment(attachment.id, principal);
 
       expect(links.length).toBe(2);
-      const entityTypes = links.map(l => l.entityType);
+      const entityTypes = links.map(l => l.attributes.entityType);
       expect(entityTypes).toContain('incident');
       expect(entityTypes).toContain('report');
     });
@@ -498,11 +500,11 @@ describe('PgAttachmentLinkRepository ', () => {
         .where('id', '=', created.id.attributes.value)
         .executeTakeFirst();
 
-      expect(result?.deleted).toBe(true);
+      expect(result?.isDeleted).toBe(true);
       expect(result?.version).toBe(2);
     });
 
-    it('should update modifiedBy on soft delete', async () => {
+    it('should update updatedBy on soft delete', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
       const attachment = await attachmentRepo.create(attachmentRequest, principal);
@@ -518,10 +520,10 @@ describe('PgAttachmentLinkRepository ', () => {
         .where('id', '=', created.id.attributes.value)
         .executeTakeFirst();
 
-      expect(result?.modifiedBy).toBe(systemUserId);
+      expect(result?.updatedBy).toBe(systemUserId);
     });
 
-    it('should update modifiedAt on soft delete', async () => {
+    it('should update updatedAt on soft delete', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
       const attachment = await attachmentRepo.create(attachmentRequest, principal);
@@ -539,8 +541,8 @@ describe('PgAttachmentLinkRepository ', () => {
         .where('id', '=', created.id.attributes.value)
         .executeTakeFirst();
 
-      expect(result?.modifiedAt).toBeInstanceOf(Date);
-      expect(new Date(result!.modifiedAt).getTime()).toBeGreaterThan(created.createdAt.getTime());
+      expect(result?.updatedAt).toBeInstanceOf(Date);
+      expect(new Date(result!.updatedAt).getTime()).toBeGreaterThan(created.createdAt.getTime());
     });
   });
 
@@ -555,7 +557,9 @@ describe('PgAttachmentLinkRepository ', () => {
 
       // Verify the link references the correct attachment
       const foundLink = await linkRepo.findById(link.id, principal);
-      expect(foundLink?.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
+      expect(foundLink?.attributes.attachmentId.attributes.value).toBe(
+        attachment.id.attributes.value,
+      );
 
       // Verify the attachment can be found
       const foundAttachment = await attachmentRepo.findById(attachment.id, principal);
@@ -595,8 +599,8 @@ describe('PgAttachmentLinkRepository ', () => {
 
       const link = await linkRepo.create(linkRequest, principal);
 
-      expect(link.entityType).toBe(longEntityType);
-      expect(link.entityType.length).toBe(100);
+      expect(link.attributes.entityType).toBe(longEntityType);
+      expect(link.attributes.entityType.length).toBe(100);
     });
 
     it('should handle metadata with special characters', async () => {
@@ -613,7 +617,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: specialMetadata });
       const link = await linkRepo.create(linkRequest, principal);
 
-      expect(link.metadata).toEqual(specialMetadata);
+      expect(link.attributes.metadata).toEqual(specialMetadata);
     });
 
     it('should handle large metadata objects', async () => {
@@ -632,8 +636,8 @@ describe('PgAttachmentLinkRepository ', () => {
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: largeMetadata });
       const link = await linkRepo.create(linkRequest, principal);
 
-      expect(link.metadata).toEqual(largeMetadata);
-      expect((link.metadata as typeof largeMetadata).data.length).toBe(100);
+      expect(link.attributes.metadata).toEqual(largeMetadata);
+      expect((link.attributes.metadata as typeof largeMetadata).data.length).toBe(100);
     });
 
     it('should preserve exact timestamp values', async () => {
@@ -647,7 +651,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const found = await linkRepo.findById(created.id, principal);
 
       expect(found?.createdAt.getTime()).toBe(created.createdAt.getTime());
-      expect(found?.modifiedAt.getTime()).toBe(created.modifiedAt.getTime());
+      expect(found?.updatedAt.getTime()).toBe(created.updatedAt.getTime());
     });
 
     it('should handle metadata stored as JSON string in database', async () => {
@@ -669,7 +673,7 @@ describe('PgAttachmentLinkRepository ', () => {
       // Fetch the link - should parse the JSON string correctly
       const found = await linkRepo.findById(created.id, principal);
 
-      expect(found?.metadata).toEqual(metadata);
+      expect(found?.attributes.metadata).toEqual(metadata);
     });
 
     it('should handle metadata as null', async () => {
@@ -690,7 +694,7 @@ describe('PgAttachmentLinkRepository ', () => {
       // Should return empty object when metadata is null
       const found = await linkRepo.findById(created.id, principal);
 
-      expect(found?.metadata).toEqual({});
+      expect(found?.attributes.metadata).toEqual({});
     });
   });
 

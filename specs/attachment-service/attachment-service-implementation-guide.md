@@ -1,3 +1,18 @@
+# Domain Model Pattern
+
+All domain entities in the Attachment Service (such as `Attachment` and `AttachmentLink`) now extend a generic `Entity<T>` base class. This pattern provides:
+
+- Consistent identity and equality checks
+- Built-in versioning and soft deletion support
+- Type-safe entity modeling
+
+Example:
+
+```typescript
+export class Attachment extends Entity<AttachmentProps> { /* ... */ }
+export class AttachmentLink extends Entity<AttachmentLinkProps> { /* ... */ }
+```
+
 # Attachment Service Implementation Guide
 
 This guide provides step-by-step instructions for implementing the Attachment Service based on the requirements and specifications.
@@ -593,10 +608,10 @@ export interface Attachment {
   contentType: string;
   createdAt: Date;
   createdBy: string;
-  modifiedAt: Date;
-  modifiedBy: string;
+  updatedAt: Date;
+  updatedBy: string;
   version: number;
-  deleted: boolean;
+  isDeleted: boolean;
 }
 
 export interface AttachmentLink {
@@ -608,10 +623,10 @@ export interface AttachmentLink {
   metadata?: Record<string, unknown>;
   createdAt: Date;
   createdBy: string;
-  modifiedAt: Date;
-  modifiedBy: string;
+  updatedAt: Date;
+  updatedBy: string;
   version: number;
-  deleted: boolean;
+  isDeleted: boolean;
 }
 
 export interface CreateAttachmentRequest {
@@ -1553,24 +1568,28 @@ export function createTestFile(
   return Buffer.alloc(size, 'test file content');
 }
 
-export function createMockAttachment(overrides?: Partial<Attachment>): Attachment {
-  return {
-    id: '550e8400-e29b-12d3-a456-426614174000',
-    tenantId: '987fcdeb-51d2-43f8-b123-123456789abc',
-    fileName: 'test.pdf',
-    fileDescription: 'Test file',
-    fileSize: 1024,
-    fileHash: 'sha256:abcd1234',
-    contentType: 'application/pdf',
-    storageUri: 'https://storage.blob.core.windows.net/container/test.pdf',
-    createdAt: new Date(),
-    createdBy: 'user-123',
-    modifiedAt: new Date(),
-    modifiedBy: 'user-123',
-    version: 1,
-    deleted: false,
-    ...overrides,
-  };
+export function createMockAttachment(overrides?: Partial<AttachmentAttributes>): Attachment {
+  const now = new Date();
+  return Attachment.create(
+    {
+      tenantId: new UUID(),
+      storageUri: 'https://storage.blob.core.windows.net/attachments/test.pdf',
+      fileName: 'test.pdf',
+      fileDescription: 'Test file',
+      fileSize: 1024,
+      fileHash: 'abc123def456',
+      contentType: 'application/pdf',
+      version: 1,
+      ...overrides,
+    },
+    {
+      createdAt: now,
+      createdBy: new UUID(),
+      updatedAt: now,
+      updatedBy: new UUID(),
+      isDeleted: false,
+    },
+  );
 }
 
 // tests/fixtures/storage.fixtures.ts

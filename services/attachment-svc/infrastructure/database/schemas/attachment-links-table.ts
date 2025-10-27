@@ -9,8 +9,8 @@ export interface AttachmentLinksTable {
   metadata: string | null; // Stored as JSON string in database
   createdAt: Generated<Date>;
   createdBy: string;
-  modifiedAt: Generated<Date>;
-  modifiedBy: string;
+  updatedAt: Generated<Date>;
+  updatedBy: string;
   version: Generated<number>;
-  deleted: Generated<boolean>;
+  isDeleted: Generated<boolean>;
 }

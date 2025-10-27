@@ -6,56 +6,13 @@ import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Attachment, CreateAttachmentRequest } from '@domain/entities/attachment.entity';
-import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
 import { NotFoundError, BadValueError } from '@intterra/errors';
-
-function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
-  return {
-    authenticated: true,
-    userId: new UUID(),
-    tenantId: new UUID(),
-    ...overrides,
-  };
-}
-
-function createMockAttachment(overrides: Partial<Attachment> = {}): Attachment {
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    fileName: 'test.pdf',
-    contentType: 'application/pdf',
-    fileSize: 1024,
-    storageUri: 'https://storage.blob.core.windows.net/files/test.pdf',
-    fileHash: 'abcd1234',
-    fileDescription: undefined,
-    deleted: false,
-    version: 1,
-    createdAt: new Date(),
-    modifiedAt: new Date(),
-    createdBy: new UUID(),
-    modifiedBy: new UUID(),
-    ...overrides,
-  } as Attachment;
-}
-
-function createMockAttachmentLink(overrides: Partial<AttachmentLink> = {}): AttachmentLink {
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    attachmentId: new UUID(),
-    entityType: 'IncidentReport',
-    entityId: new UUID(),
-    metadata: null,
-    deleted: false,
-    version: 1,
-    createdAt: new Date(),
-    modifiedAt: new Date(),
-    createdBy: new UUID(),
-    modifiedBy: new UUID(),
-    ...overrides,
-  } as AttachmentLink;
-}
+import {
+  createMockAttachment,
+  createMockAttachmentLink,
+  createMockPrincipal,
+} from '@src/tests/fixtures';
+import type { CreateAttachmentRequest } from '@src/domain/entities/attachment.entity';
 
 describe('AttachmentService', () => {
   let service: AttachmentService;
@@ -218,7 +175,7 @@ describe('AttachmentService', () => {
   describe('getAttachment', () => {
     it('should return attachment when found', async () => {
       const attachmentId = new UUID();
-      const mockAttachment = createMockAttachment({ id: attachmentId });
+      const mockAttachment = createMockAttachment({}, { id: attachmentId });
 
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
 
@@ -242,7 +199,7 @@ describe('AttachmentService', () => {
   describe('generateDownloadUrl', () => {
     it('should generate download URL for existing attachment', async () => {
       const attachmentId = new UUID();
-      const mockAttachment = createMockAttachment({ id: attachmentId });
+      const mockAttachment = createMockAttachment({}, { id: attachmentId });
       const expiresInSeconds = 3600;
 
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
@@ -259,7 +216,7 @@ describe('AttachmentService', () => {
       expect(result.attachment).toEqual(mockAttachment);
       expect(result.expiresAt).toBeInstanceOf(Date);
       expect(storageClient.generateDownloadUrl).toHaveBeenCalledWith(
-        mockAttachment.storageUri,
+        mockAttachment.attributes.storageUri,
         expect.objectContaining({
           expiresInSeconds,
           contentDisposition: 'attachment; filename="test.pdf"',
@@ -281,7 +238,7 @@ describe('AttachmentService', () => {
   describe('deleteAttachment', () => {
     it('should soft delete attachment when no active links exist', async () => {
       const attachmentId = new UUID();
-      const mockAttachment = createMockAttachment({ id: attachmentId });
+      const mockAttachment = createMockAttachment({}, { id: attachmentId });
 
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.findByAttachment.mockResolvedValue([]);
@@ -293,7 +250,7 @@ describe('AttachmentService', () => {
 
     it('should throw BadValueError when active links exist', async () => {
       const attachmentId = new UUID();
-      const mockAttachment = createMockAttachment({ id: attachmentId });
+      const mockAttachment = createMockAttachment({}, { id: attachmentId });
       const mockLink = createMockAttachmentLink();
 
       attachmentRepository.findById.mockResolvedValue(mockAttachment);

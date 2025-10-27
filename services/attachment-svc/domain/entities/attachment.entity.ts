@@ -1,7 +1,7 @@
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export interface Attachment {
-  id: UUID;
+export interface AttachmentAttributes {
   tenantId: UUID;
   storageUri: string;
   fileName: string;
@@ -9,12 +9,40 @@ export interface Attachment {
   fileSize: number;
   fileHash: string;
   contentType: string;
-  createdAt: Date;
-  createdBy: UUID;
-  modifiedAt: Date;
-  modifiedBy: UUID;
   version: number;
-  deleted: boolean;
+}
+
+export class Attachment extends Entity<AttachmentAttributes> {
+  static create(
+    attributes: {
+      tenantId: UUID;
+      storageUri: string;
+      fileName: string;
+      fileDescription?: string | null;
+      fileSize: number;
+      fileHash: string;
+      contentType: string;
+      version?: number;
+    },
+    entityMetadata: EntityMetadata,
+  ): Attachment {
+    if (attributes.storageUri.trim().length === 0) {
+      throw new Error('storageUri cannot be empty');
+    }
+
+    return new Attachment(
+      {
+        ...attributes,
+        version: attributes.version ?? 1,
+        fileDescription: attributes.fileDescription ?? null,
+      },
+      entityMetadata,
+    );
+  }
+
+  updateFileDescription(newDescription: string | null): void {
+    this.attributes.fileDescription = newDescription;
+  }
 }
 
 export interface CreateAttachmentRequest {

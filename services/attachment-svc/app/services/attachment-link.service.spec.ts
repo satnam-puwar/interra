@@ -1,60 +1,16 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { AttachmentLinkService } from './attachment-link.service';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
 import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Attachment } from '@domain/entities/attachment.entity';
-import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
 import { NotFoundError } from '@intterra/errors';
-
-function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
-  return {
-    authenticated: true,
-    userId: new UUID(),
-    tenantId: new UUID(),
-    ...overrides,
-  };
-}
-
-function createMockAttachment(overrides: Partial<Attachment> = {}): Attachment {
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    fileName: 'test.pdf',
-    contentType: 'application/pdf',
-    fileSize: 1024,
-    storageUri: 'https://storage.blob.core.windows.net/files/test.pdf',
-    fileHash: 'abcd1234',
-    fileDescription: undefined,
-    deleted: false,
-    version: 1,
-    createdAt: new Date(),
-    modifiedAt: new Date(),
-    createdBy: new UUID(),
-    modifiedBy: new UUID(),
-    ...overrides,
-  } as Attachment;
-}
-
-function createMockAttachmentLink(overrides: Partial<AttachmentLink> = {}): AttachmentLink {
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    attachmentId: new UUID(),
-    entityType: 'IncidentReport',
-    entityId: new UUID(),
-    metadata: null,
-    deleted: false,
-    version: 1,
-    createdAt: new Date(),
-    modifiedAt: new Date(),
-    createdBy: new UUID(),
-    modifiedBy: new UUID(),
-    ...overrides,
-  } as AttachmentLink;
-}
+import { UUID } from '@intterra/shared-domain/value-objects';
+import {
+  createMockAttachment,
+  createMockAttachmentLink,
+  createMockPrincipal,
+} from '@src/tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AttachmentLinkService } from './attachment-link.service';
 
 describe('AttachmentLinkService', () => {
   let service: AttachmentLinkService;
@@ -96,7 +52,7 @@ describe('AttachmentLinkService', () => {
       const entityType = 'IncidentReport';
       const metadata = { field: 'value' };
 
-      const mockAttachment = createMockAttachment({ id: attachmentId });
+      const mockAttachment = createMockAttachment({}, { id: attachmentId });
       const mockLink = createMockAttachmentLink({
         attachmentId,
         entityType,
@@ -262,7 +218,7 @@ describe('AttachmentLinkService', () => {
     it('should remove attachment link when valid', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
-      const mockLink = createMockAttachmentLink({ id: linkId, attachmentId });
+      const mockLink = createMockAttachmentLink({ attachmentId }, { id: linkId });
 
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
 
@@ -286,10 +242,14 @@ describe('AttachmentLinkService', () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
       const differentAttachmentId = new UUID();
-      const mockLink = createMockAttachmentLink({
-        id: linkId,
-        attachmentId: differentAttachmentId,
-      });
+      const mockLink = createMockAttachmentLink(
+        {
+          attachmentId: differentAttachmentId,
+        },
+        {
+          id: linkId,
+        },
+      );
 
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
 
@@ -301,7 +261,7 @@ describe('AttachmentLinkService', () => {
     it('should enforce authorization for link delete', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
-      const mockLink = createMockAttachmentLink({ id: linkId, attachmentId });
+      const mockLink = createMockAttachmentLink({ attachmentId }, { id: linkId });
 
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));

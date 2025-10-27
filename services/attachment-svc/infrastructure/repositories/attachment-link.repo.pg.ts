@@ -4,9 +4,9 @@ import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
-import type {
+import {
   AttachmentLink,
-  CreateAttachmentLinkRequest,
+  type CreateAttachmentLinkRequest,
 } from '@domain/entities/attachment-link.entity';
 import type { AttachmentLinksTable } from '@infrastructure/database/schemas/attachment-links-table';
 
@@ -29,9 +29,9 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
         entityId: request.entityId.attributes.value,
         metadata: JSON.stringify(request.metadata ?? {}),
         createdBy: request.createdBy.attributes.value,
-        modifiedBy: request.createdBy.attributes.value,
+        updatedBy: request.createdBy.attributes.value,
         version: 1,
-        deleted: false,
+        isDeleted: false,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -44,7 +44,7 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
       .selectFrom('attachment.attachment_links')
       .selectAll()
       .where('id', '=', id.attributes.value)
-      .where('deleted', '=', false)
+      .where('isDeleted', '=', false)
       .executeTakeFirst();
 
     return result ? PgAttachmentLinkRepository.mapToEntity(result) : null;
@@ -62,7 +62,7 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
       .where('entityType', '=', entityType)
       .where('entityId', '=', entityId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
-      .where('deleted', '=', false)
+      .where('isDeleted', '=', false)
       .orderBy('createdAt', 'desc')
       .execute();
 
@@ -74,7 +74,7 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
       .selectFrom('attachment.attachment_links')
       .selectAll()
       .where('attachmentId', '=', attachmentId.attributes.value)
-      .where('deleted', '=', false)
+      .where('isDeleted', '=', false)
       .execute();
 
     return results.map(r => PgAttachmentLinkRepository.mapToEntity(r));
@@ -84,9 +84,9 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
     await this.db
       .updateTable('attachment.attachment_links')
       .set({
-        deleted: true,
-        modifiedBy: principal.userId.attributes.value,
-        modifiedAt: new Date(),
+        isDeleted: true,
+        updatedBy: principal.userId.attributes.value,
+        updatedAt: new Date(),
         version: sql`version + 1`,
       })
       .where('id', '=', id.attributes.value)
@@ -105,19 +105,23 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
       metadataObj = row.metadata;
     }
 
-    return {
-      id: new UUID(row.id),
-      tenantId: new UUID(row.tenantId),
-      attachmentId: new UUID(row.attachmentId),
-      entityType: row.entityType,
-      entityId: new UUID(row.entityId),
-      metadata: metadataObj,
-      createdAt: new Date(row.createdAt),
-      createdBy: new UUID(row.createdBy),
-      modifiedAt: new Date(row.modifiedAt),
-      modifiedBy: new UUID(row.modifiedBy),
-      version: row.version,
-      deleted: row.deleted,
-    };
+    return AttachmentLink.create(
+      {
+        tenantId: new UUID(row.tenantId),
+        attachmentId: new UUID(row.attachmentId),
+        entityType: row.entityType,
+        entityId: new UUID(row.entityId),
+        metadata: metadataObj,
+        version: row.version,
+      },
+      {
+        id: new UUID(row.id),
+        createdBy: new UUID(row.createdBy),
+        createdAt: new Date(row.createdAt),
+        updatedBy: new UUID(row.updatedBy),
+        updatedAt: new Date(row.updatedAt),
+        isDeleted: row.isDeleted,
+      },
+    );
   }
 }

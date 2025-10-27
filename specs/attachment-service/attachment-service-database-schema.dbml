@@ -1,4 +1,5 @@
 // Attachment Service Database Schema
+// Note: The database schema is designed to support domain entities implemented as classes extending a generic Entity<T> base class in the codebase. This ensures consistent identity, versioning, and soft deletion features at both the database and application layers.
 // Generated for dbdiagram.io
 // Use this schema at: https://dbdiagram.io/d
 

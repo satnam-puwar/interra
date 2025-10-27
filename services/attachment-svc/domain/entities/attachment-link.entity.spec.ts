@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import type { AttachmentLink, CreateAttachmentLinkRequest } from './attachment-link.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { createMockAttachmentLink } from '@src/tests/fixtures';
+import { describe, expect, it } from 'vitest';
+import type { CreateAttachmentLinkRequest } from './attachment-link.entity';
 
 describe('AttachmentLink Entity', () => {
   const tenantId = new UUID();
@@ -11,95 +12,111 @@ describe('AttachmentLink Entity', () => {
 
   describe('AttachmentLink structure', () => {
     it('should have all required properties', () => {
-      const link: AttachmentLink = {
-        id: linkId,
-        tenantId,
-        attachmentId,
-        entityType: 'IncidentReport',
-        entityId,
-        metadata: { priority: 'high', category: 'evidence' },
-        createdAt: new Date('2024-01-01T00:00:00.000Z'),
-        createdBy: userId,
-        modifiedAt: new Date('2024-01-01T00:00:00.000Z'),
-        modifiedBy: userId,
-        version: 1,
-        deleted: false,
-      };
+      const link = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId,
+          entityType: 'IncidentReport',
+          entityId,
+          metadata: { priority: 'high', category: 'evidence' },
+          version: 1,
+        },
+        {
+          id: linkId,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: false,
+        },
+      );
 
       expect(link).toBeTypeOf('object');
       expect(link.id).toBeInstanceOf(UUID);
-      expect(link.tenantId).toBeInstanceOf(UUID);
-      expect(link.attachmentId).toBeInstanceOf(UUID);
-      expect(link.entityType).toBe('IncidentReport');
-      expect(link.entityId).toBeInstanceOf(UUID);
-      expect(link.metadata).toEqual({ priority: 'high', category: 'evidence' });
+      expect(link.attributes.tenantId).toBeInstanceOf(UUID);
+      expect(link.attributes.attachmentId).toBeInstanceOf(UUID);
+      expect(link.attributes.entityType).toBe('IncidentReport');
+      expect(link.attributes.entityId).toBeInstanceOf(UUID);
+      expect(link.attributes.metadata).toEqual({ priority: 'high', category: 'evidence' });
+      expect(link.attributes.version).toBe(1);
       expect(link.createdAt).toBeInstanceOf(Date);
       expect(link.createdBy).toBeInstanceOf(UUID);
-      expect(link.modifiedAt).toBeInstanceOf(Date);
-      expect(link.modifiedBy).toBeInstanceOf(UUID);
-      expect(link.version).toBe(1);
-      expect(link.deleted).toBe(false);
+      expect(link.updatedAt).toBeInstanceOf(Date);
+      expect(link.updatedBy).toBeInstanceOf(UUID);
+      expect(link.isDeleted).toBe(false);
     });
 
     it('should allow undefined metadata', () => {
-      const link: AttachmentLink = {
-        id: linkId,
-        tenantId,
-        attachmentId,
-        entityType: 'MediaReport',
-        entityId,
-        metadata: null,
-        createdAt: new Date(),
-        createdBy: userId,
-        modifiedAt: new Date(),
-        modifiedBy: userId,
-        version: 1,
-        deleted: false,
-      };
+      const link = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId,
+          entityType: 'MediaReport',
+          metadata: null,
+          entityId,
+          version: 1,
+        },
+        {
+          id: linkId,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: false,
+        },
+      );
 
-      expect(link.metadata).toBeNull();
+      expect(link.attributes.metadata).toBeNull();
     });
 
     it('should support various entity types', () => {
       const entityTypes = ['IncidentReport', 'MediaReport', 'Document', 'User'];
 
       entityTypes.forEach(entityType => {
-        const link: AttachmentLink = {
-          id: linkId,
-          tenantId,
-          attachmentId,
-          entityType,
-          entityId,
-          metadata: null,
-          createdAt: new Date(),
-          createdBy: userId,
-          modifiedAt: new Date(),
-          modifiedBy: userId,
-          version: 1,
-          deleted: false,
-        };
+        const link = createMockAttachmentLink(
+          {
+            tenantId,
+            attachmentId,
+            entityType,
+            entityId,
+            metadata: null,
+            version: 1,
+          },
+          {
+            id: linkId,
+            createdAt: new Date('2024-01-01T00:00:00.000Z'),
+            createdBy: userId,
+            updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+            updatedBy: userId,
+            isDeleted: false,
+          },
+        );
 
-        expect(link.entityType).toBe(entityType);
+        expect(link.attributes.entityType).toBe(entityType);
       });
     });
 
     it('should support soft delete', () => {
-      const link: AttachmentLink = {
-        id: linkId,
-        tenantId,
-        attachmentId,
-        entityType: 'IncidentReport',
-        entityId,
-        metadata: null,
-        createdAt: new Date(),
-        createdBy: userId,
-        modifiedAt: new Date(),
-        modifiedBy: userId,
-        version: 1,
-        deleted: true,
-      };
+      const link = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId,
+          entityType: 'IncidentReport',
+          entityId,
+          metadata: null,
+          version: 1,
+        },
+        {
+          id: linkId,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: true,
+        },
+      );
 
-      expect(link.deleted).toBe(true);
+      expect(link.isDeleted).toBe(true);
     });
 
     it('should support complex metadata', () => {
@@ -111,24 +128,28 @@ describe('AttachmentLink Entity', () => {
         relatedItems: [{ type: 'witness', id: '123' }],
       };
 
-      const link: AttachmentLink = {
-        id: linkId,
-        tenantId,
-        attachmentId,
-        entityType: 'IncidentReport',
-        entityId,
-        metadata: complexMetadata,
-        createdAt: new Date(),
-        createdBy: userId,
-        modifiedAt: new Date(),
-        modifiedBy: userId,
-        version: 1,
-        deleted: false,
-      };
+      const link = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId,
+          entityType: 'IncidentReport',
+          entityId,
+          metadata: complexMetadata,
+          version: 1,
+        },
+        {
+          id: linkId,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: false,
+        },
+      );
 
-      expect(link.metadata).toEqual(complexMetadata);
-      expect(link.metadata?.tags).toContain('urgent');
-      expect(link.metadata?.relatedItems).toHaveLength(1);
+      expect(link.attributes.metadata).toEqual(complexMetadata);
+      expect(link.attributes.metadata?.tags).toContain('urgent');
+      expect(link.attributes.metadata?.relatedItems).toHaveLength(1);
     });
   });
 
@@ -168,38 +189,46 @@ describe('AttachmentLink Entity', () => {
     it('should link one attachment to multiple entities', () => {
       const sharedAttachmentId = new UUID();
 
-      const link1: AttachmentLink = {
-        id: new UUID(),
-        tenantId,
-        attachmentId: sharedAttachmentId,
-        entityType: 'IncidentReport',
-        entityId: new UUID(),
-        metadata: null,
-        createdAt: new Date(),
-        createdBy: userId,
-        modifiedAt: new Date(),
-        modifiedBy: userId,
-        version: 1,
-        deleted: false,
-      };
+      const link1 = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId: sharedAttachmentId,
+          entityType: 'IncidentReport',
+          entityId: new UUID(),
+          metadata: null,
+          version: 1,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: false,
+        },
+      );
 
-      const link2: AttachmentLink = {
-        id: new UUID(),
-        tenantId,
-        attachmentId: sharedAttachmentId,
-        entityType: 'MediaReport',
-        entityId: new UUID(),
-        metadata: null,
-        createdAt: new Date(),
-        createdBy: userId,
-        modifiedAt: new Date(),
-        modifiedBy: userId,
-        version: 1,
-        deleted: false,
-      };
+      const link2 = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId: sharedAttachmentId,
+          entityType: 'MediaReport',
+          entityId: new UUID(),
+          metadata: null,
+          version: 1,
+        },
+        {
+          id: linkId,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: false,
+        },
+      );
 
-      expect(link1.attachmentId).toEqual(link2.attachmentId);
-      expect(link1.entityType).not.toBe(link2.entityType);
+      expect(link1.attributes.attachmentId).toEqual(link2.attributes.attachmentId);
+      expect(link1.attributes.entityType).not.toBe(link2.attributes.entityType);
       expect(link1.id).not.toEqual(link2.id);
     });
 
@@ -207,39 +236,47 @@ describe('AttachmentLink Entity', () => {
       const sharedEntityId = new UUID();
       const sharedEntityType = 'IncidentReport';
 
-      const link1: AttachmentLink = {
-        id: new UUID(),
-        tenantId,
-        attachmentId: new UUID(),
-        entityType: sharedEntityType,
-        entityId: sharedEntityId,
-        metadata: null,
-        createdAt: new Date(),
-        createdBy: userId,
-        modifiedAt: new Date(),
-        modifiedBy: userId,
-        version: 1,
-        deleted: false,
-      };
+      const link1 = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId: new UUID(),
+          entityType: sharedEntityType,
+          entityId: sharedEntityId,
+          metadata: null,
+          version: 1,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: false,
+        },
+      );
 
-      const link2: AttachmentLink = {
-        id: new UUID(),
-        tenantId,
-        attachmentId: new UUID(),
-        entityType: sharedEntityType,
-        entityId: sharedEntityId,
-        metadata: null,
-        createdAt: new Date(),
-        createdBy: userId,
-        modifiedAt: new Date(),
-        modifiedBy: userId,
-        version: 1,
-        deleted: false,
-      };
+      const link2 = createMockAttachmentLink(
+        {
+          tenantId,
+          attachmentId: new UUID(),
+          entityType: sharedEntityType,
+          entityId: sharedEntityId,
+          metadata: null,
+          version: 1,
+        },
+        {
+          id: linkId,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: userId,
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedBy: userId,
+          isDeleted: false,
+        },
+      );
 
-      expect(link1.entityId).toEqual(link2.entityId);
-      expect(link1.entityType).toBe(link2.entityType);
-      expect(link1.attachmentId).not.toEqual(link2.attachmentId);
+      expect(link1.attributes.entityId).toEqual(link2.attributes.entityId);
+      expect(link1.attributes.entityType).toBe(link2.attributes.entityType);
+      expect(link1.attributes.attachmentId).not.toEqual(link2.attributes.attachmentId);
       expect(link1.id).not.toEqual(link2.id);
     });
   });

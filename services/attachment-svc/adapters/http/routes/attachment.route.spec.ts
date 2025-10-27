@@ -1,11 +1,14 @@
-import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
-import type { Attachment } from '@domain/entities/attachment.entity';
 import type { IAttachmentService } from '@domain/interfaces';
 import multipart from '@fastify/multipart';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { fastifyAuthz } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import {
+  createMockAttachment,
+  createMockAttachmentLink,
+  createMockPrincipal,
+} from '@src/tests/fixtures';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,55 +30,6 @@ function createMockUserPayload(overrides?: Partial<AppTokenPayload>): AppTokenPa
   };
 }
 
-function createMockPrincipal(overrides?: Partial<Principal>): Principal {
-  return {
-    authenticated: true,
-    userId: user1Id,
-    tenantId: tenant1Id,
-    ...overrides,
-  };
-}
-
-function createMockAttachment(overrides?: Partial<Attachment>): Attachment {
-  const now = new Date();
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    storageUri: 'https://storage.blob.core.windows.net/attachments/test.pdf',
-    fileName: 'test.pdf',
-    fileDescription: 'Test file',
-    fileSize: 1024,
-    fileHash: 'abc123def456',
-    contentType: 'application/pdf',
-    createdAt: now,
-    createdBy: new UUID(),
-    modifiedAt: now,
-    modifiedBy: new UUID(),
-    version: 1,
-    deleted: false,
-    ...overrides,
-  };
-}
-
-function createMockAttachmentLink(overrides?: Partial<AttachmentLink>): AttachmentLink {
-  const now = new Date();
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    attachmentId: new UUID(),
-    entityType: 'incident',
-    entityId: new UUID(),
-    metadata: { priority: 'high' },
-    createdAt: now,
-    createdBy: new UUID(),
-    modifiedAt: now,
-    modifiedBy: new UUID(),
-    version: 1,
-    deleted: false,
-    ...overrides,
-  };
-}
-
 describe('attachment routes', () => {
   let fastify: FastifyInstance;
   let attachmentService: MockedObject<IAttachmentService>;
@@ -92,7 +46,7 @@ describe('attachment routes', () => {
       searchAttachments: vi.fn(),
     } as unknown as MockedObject<IAttachmentService>;
 
-    mockPrincipal = createMockPrincipal();
+    mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
 
     // Build Fastify instance
@@ -150,14 +104,14 @@ describe('attachment routes', () => {
       const body = JSON.parse(res.body);
       expect(body.attachment).toMatchObject({
         id: mockAttachment.id.attributes.value,
-        tenantId: mockAttachment.tenantId.attributes.value,
-        fileName: mockAttachment.fileName,
-        fileDescription: mockAttachment.fileDescription,
-        fileSize: mockAttachment.fileSize,
-        fileHash: mockAttachment.fileHash,
-        contentType: mockAttachment.contentType,
-        version: mockAttachment.version,
-        deleted: mockAttachment.deleted,
+        tenantId: mockAttachment.attributes.tenantId.attributes.value,
+        fileName: mockAttachment.attributes.fileName,
+        fileDescription: mockAttachment.attributes.fileDescription,
+        fileSize: mockAttachment.attributes.fileSize,
+        fileHash: mockAttachment.attributes.fileHash,
+        contentType: mockAttachment.attributes.contentType,
+        version: mockAttachment.attributes.version,
+        isDeleted: mockAttachment.isDeleted,
       });
       expect(body.link).toBeUndefined();
     });
@@ -195,11 +149,11 @@ describe('attachment routes', () => {
       expect(body.attachment).toBeDefined();
       expect(body.link).toMatchObject({
         id: mockLink.id.attributes.value,
-        tenantId: mockLink.tenantId.attributes.value,
-        attachmentId: mockLink.attachmentId.attributes.value,
-        entityType: mockLink.entityType,
-        entityId: mockLink.entityId.attributes.value,
-        metadata: mockLink.metadata,
+        tenantId: mockLink.attributes.tenantId.attributes.value,
+        attachmentId: mockLink.attributes.attachmentId.attributes.value,
+        entityType: mockLink.attributes.entityType,
+        entityId: mockLink.attributes.entityId.attributes.value,
+        metadata: mockLink.attributes.metadata,
       });
     });
 
@@ -267,14 +221,14 @@ describe('attachment routes', () => {
       const body = JSON.parse(res.body);
       expect(body).toMatchObject({
         id: mockAttachment.id.attributes.value,
-        tenantId: mockAttachment.tenantId.attributes.value,
-        fileName: mockAttachment.fileName,
-        fileDescription: mockAttachment.fileDescription,
-        fileSize: mockAttachment.fileSize,
-        fileHash: mockAttachment.fileHash,
-        contentType: mockAttachment.contentType,
-        version: mockAttachment.version,
-        deleted: mockAttachment.deleted,
+        tenantId: mockAttachment.attributes.tenantId.attributes.value,
+        fileName: mockAttachment.attributes.fileName,
+        fileDescription: mockAttachment.attributes.fileDescription,
+        fileSize: mockAttachment.attributes.fileSize,
+        fileHash: mockAttachment.attributes.fileHash,
+        contentType: mockAttachment.attributes.contentType,
+        version: mockAttachment.attributes.version,
+        isDeleted: mockAttachment.isDeleted,
       });
     });
 
@@ -344,7 +298,7 @@ describe('attachment routes', () => {
         expiresAt: expiresAt.toISOString(),
         attachment: expect.objectContaining({
           id: mockAttachment.id.attributes.value,
-          fileName: mockAttachment.fileName,
+          fileName: mockAttachment.attributes.fileName,
         }),
       });
     });

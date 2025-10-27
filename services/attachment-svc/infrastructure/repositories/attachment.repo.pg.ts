@@ -1,16 +1,16 @@
-import type { Kysely, Selectable } from 'kysely';
-import { sql } from 'kysely';
-import type { Principal } from '@intterra/authz';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { AttachmentDatabase } from '@infrastructure/database/database';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
-import type {
+import {
   Attachment,
-  CreateAttachmentRequest,
-  AttachmentSearchCriteria,
+  type AttachmentSearchCriteria,
+  type CreateAttachmentRequest,
 } from '@domain/entities/attachment.entity';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
+import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { AttachmentsTable } from '@infrastructure/database/schemas/attachments-table';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Kysely, Selectable } from 'kysely';
+import { sql } from 'kysely';
 
 export class PgAttachmentRepository implements IAttachmentRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
@@ -35,9 +35,9 @@ export class PgAttachmentRepository implements IAttachmentRepository {
         fileHash: (request as CreateAttachmentRequest & { fileHash: string }).fileHash,
         contentType: request.contentType,
         createdBy: request.createdBy.attributes.value,
-        modifiedBy: request.createdBy.attributes.value,
+        updatedBy: request.createdBy.attributes.value,
         version: 1,
-        deleted: false,
+        isDeleted: false,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -50,7 +50,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       .selectFrom('attachment.attachments')
       .selectAll()
       .where('id', '=', id.attributes.value)
-      .where('deleted', '=', false)
+      .where('isDeleted', '=', false)
       .executeTakeFirst();
 
     return result ? PgAttachmentRepository.mapToEntity(result) : null;
@@ -66,7 +66,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       .where('attachment.attachments.tenantId', '=', criteria.tenantId.attributes.value);
 
     if (!(criteria.includeDeleted ?? false)) {
-      query = query.where('attachment.attachments.deleted', '=', false);
+      query = query.where('attachment.attachments.isDeleted', '=', false);
     }
 
     if (criteria.contentType !== null && criteria.contentType !== undefined) {
@@ -91,7 +91,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
         )
         .where('al.entityType', '=', criteria.entityType)
         .where('al.entityId', '=', criteria.entityId.attributes.value)
-        .where('al.deleted', '=', false);
+        .where('al.isDeleted', '=', false);
     }
 
     if (criteria.cursor !== undefined && criteria.cursor !== null) {
@@ -154,17 +154,17 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     let query = this.db
       .updateTable('attachment.attachments')
       .set({
-        modifiedBy: principal.userId.attributes.value,
-        modifiedAt: sql`now()`,
+        updatedBy: principal.userId.attributes.value,
+        updatedAt: sql`now()`,
         version: sql`version + 1`,
       })
       .where('id', '=', id.attributes.value);
 
-    if (updates.fileDescription !== undefined) {
-      query = query.set({ fileDescription: updates.fileDescription });
+    if (updates.attributes?.fileDescription !== undefined) {
+      query = query.set({ fileDescription: updates.attributes.fileDescription });
     }
-    if (updates.deleted !== undefined) {
-      query = query.set({ deleted: updates.deleted });
+    if (updates.isDeleted !== undefined) {
+      query = query.set({ isDeleted: updates.isDeleted });
     }
 
     const result = await query.returningAll().executeTakeFirstOrThrow();
@@ -176,9 +176,9 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     await this.db
       .updateTable('attachment.attachments')
       .set({
-        deleted: true,
-        modifiedBy: principal.userId.attributes.value,
-        modifiedAt: sql`now()`,
+        isDeleted: true,
+        updatedBy: principal.userId.attributes.value,
+        updatedAt: sql`now()`,
         version: sql`version + 1`,
       })
       .where('id', '=', id.attributes.value)
@@ -195,34 +195,33 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       .selectAll()
       .where('fileHash', '=', hash)
       .where('tenantId', '=', tenantId.attributes.value)
-      .where('deleted', '=', false)
+      .where('isDeleted', '=', false)
       .executeTakeFirst();
 
     return result ? PgAttachmentRepository.mapToEntity(result) : null;
   }
 
   private static mapToEntity(row: Selectable<AttachmentsTable>): Attachment {
-    const entity: Attachment = {
-      id: new UUID(row.id),
-      tenantId: new UUID(row.tenantId),
-      storageUri: row.storageUri,
-      fileName: row.fileName,
-      fileSize: Number(row.fileSize),
-      fileHash: row.fileHash,
-      contentType: row.contentType,
-      createdAt: new Date(row.createdAt),
-      createdBy: new UUID(row.createdBy),
-      modifiedAt: new Date(row.modifiedAt),
-      modifiedBy: new UUID(row.modifiedBy),
-      version: row.version,
-      deleted: row.deleted,
-    };
-
-    if (row.fileDescription !== null) {
-      entity.fileDescription = row.fileDescription;
-    }
-
-    return entity;
+    return Attachment.create(
+      {
+        tenantId: new UUID(row.tenantId),
+        storageUri: row.storageUri,
+        fileName: row.fileName,
+        fileSize: Number(row.fileSize),
+        contentType: row.contentType,
+        fileHash: row.fileHash,
+        fileDescription: row.fileDescription,
+        version: row.version,
+      },
+      {
+        id: new UUID(row.id),
+        createdAt: new Date(row.createdAt),
+        createdBy: new UUID(row.createdBy),
+        updatedAt: new Date(row.updatedAt),
+        updatedBy: new UUID(row.updatedBy),
+        isDeleted: row.isDeleted,
+      },
+    );
   }
 
   private static encodeCursor(data: { createdAt: Date; id: string }): string {

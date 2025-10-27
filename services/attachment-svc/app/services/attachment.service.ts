@@ -127,11 +127,14 @@ export class AttachmentService implements IAttachmentService {
       throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
 
-    const downloadUrl = await this.storageClient.generateDownloadUrl(attachment.storageUri, {
-      expiresInSeconds,
-      contentDisposition: `${contentDisposition}; filename="${attachment.fileName}"`,
-      contentType: attachment.contentType,
-    });
+    const downloadUrl = await this.storageClient.generateDownloadUrl(
+      attachment.attributes.storageUri,
+      {
+        expiresInSeconds,
+        contentDisposition: `${contentDisposition}; filename="${attachment.attributes.fileName}"`,
+        contentType: attachment.attributes.contentType,
+      },
+    );
 
     const expiresAt = new Date();
     expiresAt.setSeconds(expiresAt.getSeconds() + expiresInSeconds);

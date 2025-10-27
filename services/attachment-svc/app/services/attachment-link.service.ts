@@ -87,10 +87,13 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     const attachmentMap = new Map<string, { attachment: Attachment; links: AttachmentLink[] }>();
 
     for (const link of links) {
-      const attachmentIdStr = link.attachmentId.attributes.value;
+      const attachmentIdStr = link.attributes.attachmentId.attributes.value;
 
       if (!attachmentMap.has(attachmentIdStr)) {
-        const attachment = await this.attachmentRepository.findById(link.attachmentId, principal);
+        const attachment = await this.attachmentRepository.findById(
+          link.attributes.attachmentId,
+          principal,
+        );
         if (attachment) {
           attachmentMap.set(attachmentIdStr, {
             attachment,
@@ -117,11 +120,16 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     const targetTenant = tenantId ?? principal.tenantId;
 
     const link = await this.attachmentLinkRepository.findById(linkId, principal);
-    if (!link || link.attachmentId.attributes.value !== attachmentId.attributes.value) {
+    if (!link || link.attributes.attachmentId.attributes.value !== attachmentId.attributes.value) {
       throw new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`);
     }
 
-    await this.enforceAttachmentLinkDelete(principal, link.entityType, link.entityId, targetTenant);
+    await this.enforceAttachmentLinkDelete(
+      principal,
+      link.attributes.entityType,
+      link.attributes.entityId,
+      targetTenant,
+    );
 
     await this.attachmentLinkRepository.delete(linkId, principal);
   }

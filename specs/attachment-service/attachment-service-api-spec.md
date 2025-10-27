@@ -20,6 +20,11 @@ Authorization: Bearer <jwt_token>
 
 ## Standard Response Format
 
+## Domain Entity Pattern
+
+All API models representing domain entities (such as Attachment and AttachmentLink) are implemented as classes extending a generic `Entity<T>` base class. This ensures consistent identity, equality, and versioning in all returned objects.
+
+
 ### Success Response
 ```json
 {

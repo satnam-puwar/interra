@@ -1,5 +1,3 @@
-import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
-import type { Attachment } from '@domain/entities/attachment.entity';
 import type { IAttachmentLinkService } from '@domain/interfaces';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
@@ -9,6 +7,7 @@ import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import { attachmentLinkRoutes } from './attachment-link.route';
+import { createMockAttachmentLink } from '@src/tests/fixtures';
 
 const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
 const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
@@ -30,46 +29,6 @@ function createMockPrincipal(overrides?: Partial<Principal>): Principal {
     authenticated: true,
     userId: user1Id,
     tenantId: tenant1Id,
-    ...overrides,
-  };
-}
-
-function createMockAttachment(overrides?: Partial<Attachment>): Attachment {
-  const now = new Date();
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    storageUri: 'https://storage.blob.core.windows.net/attachments/test.pdf',
-    fileName: 'test.pdf',
-    fileDescription: 'Test file',
-    fileSize: 1024,
-    fileHash: 'abc123def456',
-    contentType: 'application/pdf',
-    createdAt: now,
-    createdBy: new UUID(),
-    modifiedAt: now,
-    modifiedBy: new UUID(),
-    version: 1,
-    deleted: false,
-    ...overrides,
-  };
-}
-
-function createMockAttachmentLink(overrides?: Partial<AttachmentLink>): AttachmentLink {
-  const now = new Date();
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    attachmentId: new UUID(),
-    entityType: 'IncidentReport',
-    entityId: new UUID(),
-    metadata: { priority: 'high' },
-    createdAt: now,
-    createdBy: new UUID(),
-    modifiedAt: now,
-    modifiedBy: new UUID(),
-    version: 1,
-    deleted: false,
     ...overrides,
   };
 }

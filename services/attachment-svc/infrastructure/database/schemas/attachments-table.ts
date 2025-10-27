@@ -11,8 +11,8 @@ export interface AttachmentsTable {
   contentType: string;
   createdAt: Generated<Date>;
   createdBy: string;
-  modifiedAt: Generated<Date>;
-  modifiedBy: string;
+  updatedAt: Generated<Date>;
+  updatedBy: string;
   version: Generated<number>;
-  deleted: Generated<boolean>;
+  isDeleted: Generated<boolean>;
 }

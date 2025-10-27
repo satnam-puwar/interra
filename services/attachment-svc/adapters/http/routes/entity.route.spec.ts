@@ -1,13 +1,16 @@
-import { describe, it, expect, beforeEach, afterEach, vi, type MockedObject } from 'vitest';
+import type { IAttachmentLinkService } from '@domain/interfaces';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import {
+  createMockAttachment,
+  createMockAttachmentLink,
+  createMockPrincipal,
+} from '@src/tests/fixtures';
 import { type FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import { entityRoutes } from './entity.route';
-import type { IAttachmentLinkService } from '@domain/interfaces';
-import type { Attachment } from '@src/domain/entities/attachment.entity';
-import type { AttachmentLink } from '@src/domain/entities/attachment-link.entity';
 
 const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
 const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
@@ -20,55 +23,6 @@ function createMockUserPayload(overrides?: Partial<AppTokenPayload>): AppTokenPa
     externalAuthUserId: crypto.randomUUID(),
     iat: Math.floor(Date.now() / 1000),
     roles: ['administrator'],
-    ...overrides,
-  };
-}
-
-function createMockPrincipal(overrides?: Partial<Principal>): Principal {
-  return {
-    authenticated: true,
-    userId: user1Id,
-    tenantId: tenant1Id,
-    ...overrides,
-  };
-}
-
-function createMockAttachment(overrides?: Partial<Attachment>): Attachment {
-  const now = new Date();
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    storageUri: 'https://storage.blob.core.windows.net/attachments/test.pdf',
-    fileName: 'test.pdf',
-    fileDescription: 'Test file',
-    fileSize: 1024,
-    fileHash: 'abc123def456',
-    contentType: 'application/pdf',
-    createdAt: now,
-    createdBy: new UUID(),
-    modifiedAt: now,
-    modifiedBy: new UUID(),
-    version: 1,
-    deleted: false,
-    ...overrides,
-  };
-}
-
-function createMockAttachmentLink(overrides?: Partial<AttachmentLink>): AttachmentLink {
-  const now = new Date();
-  return {
-    id: new UUID(),
-    tenantId: new UUID(),
-    attachmentId: new UUID(),
-    entityType: 'IncidentReport',
-    entityId: new UUID(),
-    metadata: { priority: 'high' },
-    createdAt: now,
-    createdBy: new UUID(),
-    modifiedAt: now,
-    modifiedBy: new UUID(),
-    version: 1,
-    deleted: false,
     ...overrides,
   };
 }
@@ -96,7 +50,7 @@ describe('entity routes', () => {
       removeAttachmentLink: vi.fn(),
     } as unknown as MockedObject<IAttachmentLinkService>;
 
-    mockPrincipal = createMockPrincipal();
+    mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
 
     // Build Fastify instance
@@ -223,7 +177,7 @@ describe('entity routes', () => {
       expect(body.attachments[0].attachment.fileSize).toBe(2048);
       expect(body.attachments[0].attachment.contentType).toBe('application/pdf');
       expect(body.attachments[0].attachment.version).toBe(1);
-      expect(body.attachments[0].attachment.deleted).toBe(false);
+      expect(body.attachments[0].attachment.isDeleted).toBe(false);
     });
 
     it('should handle null fileDescription', async () => {
@@ -329,7 +283,7 @@ describe('entity routes', () => {
       attachmentLinkService = {
         getEntityAttachments: vi.fn(),
       } as unknown as MockedObject<IAttachmentLinkService>;
-      mockPrincipal = createMockPrincipal();
+      mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
       mockUserPayload = createMockUserPayload();
       fastify = buildFastifyTestServer();
       fastify.addHook('preHandler', async (request, _) => {
@@ -436,7 +390,7 @@ describe('entity routes', () => {
       expect(body.attachments[0].attachment.fileSize).toBe(2048);
       expect(body.attachments[0].attachment.contentType).toBe('application/pdf');
       expect(body.attachments[0].attachment.version).toBe(1);
-      expect(body.attachments[0].attachment.deleted).toBe(false);
+      expect(body.attachments[0].attachment.isDeleted).toBe(false);
     });
 
     it('should handle null fileDescription', async () => {
