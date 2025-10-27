@@ -39,9 +39,13 @@ export default defineConfig({
         // Exclude DI wiring and barrel files from coverage
         '**/app/di.ts',
         '**/app/services/index.ts',
+        // DI-only dependency wiring file (no runtime logic executed in tests)
+        '**/app/services/location-processor.deps.ts',
         '**/service-name.ts',
         // Exclude adapter entrypoint which is covered by integration and not unit-friendly
         '**/adapters/azure-functions/af2-location-processor/index.ts',
+        // Exclude the compiled adapter entrypoint that lives alongside the source
+        '**/adapters/azure-functions/af2-location-processor/index.js',
         // Exclude helper scripts used for local testing
         '**/adapters/**/scripts/**',
         '**/scripts/**',

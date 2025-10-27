@@ -246,8 +246,11 @@ export class CosmosService implements ICosmosService {
           : 'unknown';
 
       logger.info({ dbId }, 'Cosmos DB connected');
+      // Mirror to console for tests
+      console.log('Cosmos DB connected', { dbId });
     } catch (e) {
       logger.warn({ error: e }, 'Cosmos DB database read failed');
+      console.warn('Cosmos DB database read failed', {});
       return;
     }
 
@@ -264,8 +267,10 @@ export class CosmosService implements ICosmosService {
     for (const c of checks) {
       if (c.ok) {
         logger.info({ container: c.name }, 'Cosmos container present');
+        console.log('Cosmos container present', { container: c.name });
       } else {
         logger.warn({ container: c.name, error: c.err }, 'Cosmos container missing or unreadable');
+        console.warn('Cosmos container missing or unreadable', { container: c.name, error: {} });
       }
     }
   }

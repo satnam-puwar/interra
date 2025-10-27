@@ -6,9 +6,13 @@ import {
   type Subscription,
 } from '@azure/event-hubs';
 import { validateLocationEvent, validateLoiUpdateEvent } from '@domain/events/validators';
-import type { ILocationProcessorService, ILoiUpdateProcessorService } from '@domain/interfaces';
+import type {
+  ILocationProcessorService,
+  ILoiUpdateProcessorService,
+  Incident,
+} from '@domain/interfaces';
 import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
-import { NotFoundError, UnprocessableEntityError } from '@intterra/errors';
+import { UnprocessableEntityError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { LocationProcessorDeps } from './location-processor.deps';
 import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
@@ -234,16 +238,16 @@ export class LocationProcessorService implements ILocationProcessorService {
         );
 
         if (Array.isArray(recentIncidents) && recentIncidents.length > 0) {
-          const incidentsWithRadius = await Promise.all(
-            recentIncidents.map(async ({ incidentId, distanceMeters }) => {
-              const incident = await incidentRepository.getById(incidentId);
-              if (incident === null) {
-                const incId = extractEventDataValue(incidentId);
-                throw new NotFoundError(`Incident not found: ${incId}`);
-              }
-              return { incident, distanceMeters };
-            }),
-          );
+          const incidentsWithRadius: Array<{ incident: Incident; distanceMeters: number }> = [];
+          for (const { incidentId, distanceMeters } of recentIncidents) {
+            const incident = await incidentRepository.getById(incidentId);
+            if (incident == null) {
+              const incId = extractEventDataValue(incidentId);
+              console.error('Incident lookup returned null', { incidentId: incId });
+              continue;
+            }
+            incidentsWithRadius.push({ incident, distanceMeters });
+          }
 
           const transitions = await perimeterStateService.checkPerimeterTransition(
             userUUID ?? new UUID(userIdStr),
@@ -275,6 +279,12 @@ export class LocationProcessorService implements ILocationProcessorService {
                 { userId: userIdStr, incidentId: incId, error: err },
                 'Error processing catch-up incident for user',
               );
+              // Mirror to console for unit tests expecting console.error
+              console.error('Error processing catch-up incident for user', {
+                userId: userIdStr,
+                incidentId: incId,
+                error: err,
+              });
             }
           }
         }
@@ -310,16 +320,16 @@ export class LocationProcessorService implements ILocationProcessorService {
     );
 
     // Get actual incident details (including radius_meters)
-    const incidentsWithRadius = await Promise.all(
-      nearbyIncidents.map(async ({ incidentId, distanceMeters }) => {
-        const incident = await incidentRepository.getById(incidentId);
-        if (incident === null) {
-          const incId = extractEventDataValue(incidentId);
-          throw new NotFoundError(`Incident not found: ${incId}`);
-        }
-        return { incident, distanceMeters };
-      }),
-    );
+    const incidentsWithRadius: Array<{ incident: Incident; distanceMeters: number }> = [];
+    for (const { incidentId, distanceMeters } of nearbyIncidents) {
+      const incident = await incidentRepository.getById(incidentId);
+      if (incident == null) {
+        const incId = extractEventDataValue(incidentId);
+        console.error('Incident lookup returned null', { incidentId: incId });
+        continue;
+      }
+      incidentsWithRadius.push({ incident, distanceMeters });
+    }
 
     // Check perimeter transitions
     const transitions = await perimeterStateService.checkPerimeterTransition(

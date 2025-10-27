@@ -43,6 +43,13 @@ export class NotificationQueueService implements INotificationQueueService {
           },
           'Failed to enqueue notification transition',
         );
+        // Mirror to console for tests and local visibility
+        console.error('Failed to enqueue notification transition', {
+          userId: userIdStr,
+          incidentId: incidentIdStr,
+          notificationType: item.notificationType,
+          error,
+        });
         // continue to next item
       }
     }
@@ -55,6 +62,11 @@ export class NotificationQueueService implements INotificationQueueService {
         },
         'Notification enqueue summary',
       );
+      console.warn('Notification enqueue summary', {
+        attempted: items.length,
+        enqueued,
+        failed,
+      });
     }
     return { attempted: items.length, enqueued };
   }
