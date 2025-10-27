@@ -1,4 +1,4 @@
-import type { IPoliciesRepository } from '@domain/interfaces/policies-repository';
+import type { IPoliciesRepository } from '@domain/interfaces';
 import type { Policy } from '@domain/entities/policy';
 
 export class PoliciesService {
