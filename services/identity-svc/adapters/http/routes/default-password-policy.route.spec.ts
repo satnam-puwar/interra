@@ -285,11 +285,11 @@ describe('default password policy routes', () => {
       expect(res.statusCode).toBe(200);
       const body: DefaultPasswordPolicyDTO = JSON.parse(res.body);
       expect(body.attributes.history.enabled).toBe(false);
-      expect(body.attributes.history.count).toBeNull(); // Pin DTO null for disabled features
+      expect(body.attributes.history.count).toBeUndefined(); // Optional property omitted when null
       expect(body.attributes.maxAge.enabled).toBe(false);
-      expect(body.attributes.maxAge.days).toBeNull(); // Pin DTO null for disabled features
+      expect(body.attributes.maxAge.days).toBeUndefined(); // Optional property omitted when null
       expect(body.attributes.minAge.enabled).toBe(false);
-      expect(body.attributes.minAge.days).toBeNull(); // Pin DTO null for disabled features
+      expect(body.attributes.minAge.days).toBeUndefined(); // Optional property omitted when null
       expect(body.attributes.requireChangeOnFirstLogin).toBe(false);
     });
 
