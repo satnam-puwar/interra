@@ -574,7 +574,7 @@ X-Tenant-Id: 987fcdeb-51d2-43f8-b123-123456789abc
 **Note**: Attachments are grouped by their ID. Each attachment includes an array of `links` representing all the links that associate this attachment with the specified entity. This eliminates duplicate attachment data when a single file is linked to an entity multiple times with different metadata.
 
 #### DELETE /attachments/{attachment_id}/links/{link_id}
-Remove a link between an attachment and an entity.
+Remove a link between an attachment and an entity. If this is the last link, the attachment will also be deleted.
 
 **Path Parameters**:
 - `attachment_id` (string, required): Attachment UUID
@@ -586,6 +586,10 @@ Remove a link between an attachment and an entity.
 **Authorization**: Requires `attachment-links:delete` permission
 
 **Response**: 204 No Content
+
+**Behavior**:
+- Removes the specified link.
+- If this was the last link for the attachment, the attachment itself is also deleted.
 
 ### Bulk Operations Endpoints
 

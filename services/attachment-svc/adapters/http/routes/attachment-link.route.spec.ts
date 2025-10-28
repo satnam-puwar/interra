@@ -359,6 +359,24 @@ describe('attachment-link routes', () => {
   });
 
   describe('DELETE /attachments/:attachmentId/links/:linkId', () => {
+    it('should call removeAttachmentLink and return 204', async () => {
+      const attachmentId = new UUID();
+      const linkId = new UUID();
+      attachmentLinkService.removeAttachmentLink.mockResolvedValue();
+
+      const response = await fastify.inject({
+        method: 'DELETE',
+        url: `/attachments/${attachmentId.attributes.value}/links/${linkId.attributes.value}`,
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(attachmentLinkService.removeAttachmentLink).toHaveBeenCalledWith(
+        expect.any(UUID),
+        expect.any(UUID),
+        mockPrincipal,
+        mockPrincipal.tenantId,
+      );
+    });
     it('should delete an attachment link', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();

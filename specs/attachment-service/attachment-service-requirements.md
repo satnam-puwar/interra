@@ -11,7 +11,7 @@ The Attachment Service is a microservice designed to manage file attachments and
 
 ### Core Capabilities
 1. **Attachment Management**: Create, retrieve, and delete file attachments
-2. **Entity Linking & Retrieval**: Associate attachments with any entity type in the system and retrieve all attachments for a given entity via API
+2. **Entity Linking & Retrieval**: Associate attachments with any entity type in the system and retrieve all attachments for a given entity via API. When the last link to an attachment is deleted, the attachment itself is also deleted.
 3. **Azure Blob Storage Integration**: Handle file uploads and downloads via secure, time-limited URLs (configurable expiry)
 4. **Metadata Management**: Store and retrieve comprehensive file metadata
 5. **Authorization Integration**: Enforce coarse and fine-grained access control using the platform authorization service

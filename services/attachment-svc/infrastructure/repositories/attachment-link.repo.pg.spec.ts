@@ -89,12 +89,11 @@ describe('PgAttachmentLinkRepository ', () => {
 
   describe('create', () => {
     it('should create a new attachment link', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       expect(link.id).toBeInstanceOf(UUID);
       expect(link.attributes.tenantId.attributes.value).toBe(testTenantId);
@@ -111,31 +110,28 @@ describe('PgAttachmentLinkRepository ', () => {
     });
 
     it('should create link with null metadata', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: null });
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       expect(link.attributes.metadata).toEqual({});
     });
 
     it('should create link with empty metadata object', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: {} });
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       expect(link.attributes.metadata).toEqual({});
     });
 
     it('should create link with complex metadata', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const complexMetadata = {
         category: 'evidence',
@@ -146,39 +142,35 @@ describe('PgAttachmentLinkRepository ', () => {
       };
 
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: complexMetadata });
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       expect(link.attributes.metadata).toEqual(complexMetadata);
     });
 
     it('should handle different entity types', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const entityTypes = ['incident', 'user', 'report', 'asset'];
 
       for (const entityType of entityTypes) {
         const linkRequest = createMockLinkRequest(attachment.id, { entityType });
-        const link = await linkRepo.create(linkRequest, principal);
+        const link = await linkRepo.create(linkRequest);
 
         expect(link.attributes.entityType).toBe(entityType);
       }
     });
 
     it('should create multiple links to same attachment', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const link1 = await linkRepo.create(
         createMockLinkRequest(attachment.id, { entityType: 'incident' }),
-        principal,
       );
 
       const link2 = await linkRepo.create(
         createMockLinkRequest(attachment.id, { entityType: 'report' }),
-        principal,
       );
 
       expect(link1.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
@@ -191,12 +183,12 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should find link by id', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      const found = await linkRepo.findById(created.id, principal);
+      const found = await linkRepo.findById(created.id, principal.tenantId);
 
       expect(found).not.toBeNull();
       expect(found?.id.attributes.value).toBe(created.id.attributes.value);
@@ -208,7 +200,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const principal = createMockPrincipal();
       const nonExistentId = new UUID();
 
-      const found = await linkRepo.findById(nonExistentId, principal);
+      const found = await linkRepo.findById(nonExistentId, principal.tenantId);
 
       expect(found).toBeNull();
     });
@@ -216,14 +208,14 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should not return deleted links', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      await linkRepo.delete(created.id, principal);
+      await linkRepo.delete(created.id, principal, principal.tenantId);
 
-      const found = await linkRepo.findById(created.id, principal);
+      const found = await linkRepo.findById(created.id, principal.tenantId);
 
       expect(found).toBeNull();
     });
@@ -231,12 +223,12 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should return correct instance types', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      const found = await linkRepo.findById(created.id, principal);
+      const found = await linkRepo.findById(created.id, principal.tenantId);
 
       expect(found?.id).toBeInstanceOf(UUID);
       expect(found?.attributes.tenantId).toBeInstanceOf(UUID);
@@ -251,27 +243,21 @@ describe('PgAttachmentLinkRepository ', () => {
 
   describe('findByEntity', () => {
     it('should find all links for an entity', async () => {
-      const principal = createMockPrincipal();
       const entityId = new UUID();
 
       // Create multiple attachments and link them to the same entity
       for (let i = 0; i < 3; i++) {
         const attachmentRequest = createMockAttachmentRequest({ fileHash: `hash-${i}` });
-        const attachment = await attachmentRepo.create(attachmentRequest, principal);
+        const attachment = await attachmentRepo.create(attachmentRequest);
 
         const linkRequest = createMockLinkRequest(attachment.id, {
           entityType: 'incident',
           entityId,
         });
-        await linkRepo.create(linkRequest, principal);
+        await linkRepo.create(linkRequest);
       }
 
-      const links = await linkRepo.findByEntity(
-        'incident',
-        entityId,
-        new UUID(testTenantId),
-        principal,
-      );
+      const links = await linkRepo.findByEntity('incident', entityId, new UUID(testTenantId));
 
       expect(links.length).toBe(3);
       expect(links.every(l => l.attributes.entityType === 'incident')).toBe(true);
@@ -281,62 +267,51 @@ describe('PgAttachmentLinkRepository ', () => {
     });
 
     it('should return empty array when no links exist', async () => {
-      const principal = createMockPrincipal();
       const nonExistentEntityId = new UUID();
 
       const links = await linkRepo.findByEntity(
         'incident',
         nonExistentEntityId,
         new UUID(testTenantId),
-        principal,
       );
 
       expect(links).toEqual([]);
     });
 
     it('should filter by entity type', async () => {
-      const principal = createMockPrincipal();
       const entityId = new UUID();
 
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       await linkRepo.create(
         createMockLinkRequest(attachment.id, { entityType: 'incident', entityId }),
-        principal,
       );
 
       const incidentLinks = await linkRepo.findByEntity(
         'incident',
         entityId,
         new UUID(testTenantId),
-        principal,
       );
 
       expect(incidentLinks.length).toBe(1);
 
-      const reportLinks = await linkRepo.findByEntity(
-        'report',
-        entityId,
-        new UUID(testTenantId),
-        principal,
-      );
+      const reportLinks = await linkRepo.findByEntity('report', entityId, new UUID(testTenantId));
 
       expect(reportLinks.length).toBe(0);
     });
 
     it('should not return links from different tenant', async () => {
-      const principal = createMockPrincipal();
       const entityId = new UUID();
 
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id, { entityId });
-      await linkRepo.create(linkRequest, principal);
+      await linkRepo.create(linkRequest);
 
       const differentTenantId = new UUID();
-      const links = await linkRepo.findByEntity('incident', entityId, differentTenantId, principal);
+      const links = await linkRepo.findByEntity('incident', entityId, differentTenantId);
 
       expect(links).toEqual([]);
     });
@@ -346,46 +321,35 @@ describe('PgAttachmentLinkRepository ', () => {
       const entityId = new UUID();
 
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id, { entityId });
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      await linkRepo.delete(created.id, principal);
+      await linkRepo.delete(created.id, principal, principal.tenantId);
 
-      const links = await linkRepo.findByEntity(
-        'incident',
-        entityId,
-        new UUID(testTenantId),
-        principal,
-      );
+      const links = await linkRepo.findByEntity('incident', entityId, new UUID(testTenantId));
 
       expect(links).toEqual([]);
     });
 
     it('should sort by createdAt descending', async () => {
-      const principal = createMockPrincipal();
       const entityId = new UUID();
 
       // Create links with slight delays
       for (let i = 0; i < 3; i++) {
         const attachmentRequest = createMockAttachmentRequest({ fileHash: `hash-${i}` });
-        const attachment = await attachmentRepo.create(attachmentRequest, principal);
+        const attachment = await attachmentRepo.create(attachmentRequest);
 
         const linkRequest = createMockLinkRequest(attachment.id, { entityId });
-        await linkRepo.create(linkRequest, principal);
+        await linkRepo.create(linkRequest);
 
         if (i < 2) {
           await new Promise(resolve => setTimeout(resolve, 10));
         }
       }
 
-      const links = await linkRepo.findByEntity(
-        'incident',
-        entityId,
-        new UUID(testTenantId),
-        principal,
-      );
+      const links = await linkRepo.findByEntity('incident', entityId, new UUID(testTenantId));
 
       expect(links.length).toBe(3);
       // Verify descending order
@@ -399,7 +363,7 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should find all links for an attachment', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       // Create multiple links to the same attachment
       for (let i = 0; i < 3; i++) {
@@ -407,10 +371,10 @@ describe('PgAttachmentLinkRepository ', () => {
           entityType: 'incident',
           entityId: new UUID(),
         });
-        await linkRepo.create(linkRequest, principal);
+        await linkRepo.create(linkRequest);
       }
 
-      const links = await linkRepo.findByAttachment(attachment.id, principal);
+      const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links.length).toBe(3);
       expect(
@@ -423,9 +387,9 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should return empty array when no links exist', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
-      const links = await linkRepo.findByAttachment(attachment.id, principal);
+      const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links).toEqual([]);
     });
@@ -433,14 +397,14 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should not return deleted links', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      await linkRepo.delete(created.id, principal);
+      await linkRepo.delete(created.id, principal, principal.tenantId);
 
-      const links = await linkRepo.findByAttachment(attachment.id, principal);
+      const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links).toEqual([]);
     });
@@ -448,19 +412,13 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should return links with different entity types', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
-      await linkRepo.create(
-        createMockLinkRequest(attachment.id, { entityType: 'incident' }),
-        principal,
-      );
+      await linkRepo.create(createMockLinkRequest(attachment.id, { entityType: 'incident' }));
 
-      await linkRepo.create(
-        createMockLinkRequest(attachment.id, { entityType: 'report' }),
-        principal,
-      );
+      await linkRepo.create(createMockLinkRequest(attachment.id, { entityType: 'report' }));
 
-      const links = await linkRepo.findByAttachment(attachment.id, principal);
+      const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links.length).toBe(2);
       const entityTypes = links.map(l => l.attributes.entityType);
@@ -470,29 +428,51 @@ describe('PgAttachmentLinkRepository ', () => {
   });
 
   describe('delete', () => {
+    it('should soft delete the attachment when the last link is deleted', async () => {
+      const principal = createMockPrincipal();
+      const attachmentRequest = createMockAttachmentRequest();
+      const attachment = await attachmentRepo.create(attachmentRequest);
+
+      // Create two links for the same attachment
+      const linkRequest1 = createMockLinkRequest(attachment.id, { entityId: new UUID() });
+      const linkRequest2 = createMockLinkRequest(attachment.id, { entityId: new UUID() });
+      const link1 = await linkRepo.create(linkRequest1);
+      const link2 = await linkRepo.create(linkRequest2);
+
+      // Delete the first link (attachment should NOT be deleted)
+      await linkRepo.delete(link1.id, principal, principal.tenantId);
+      const stillExists = await attachmentRepo.findById(attachment.id, principal.tenantId);
+      expect(stillExists).not.toBeNull();
+      expect(stillExists?.isDeleted).toBe(false);
+
+      // Delete the last link (attachment should be soft deleted)
+      await linkRepo.delete(link2.id, principal, principal.tenantId);
+      const deletedAttachment = await attachmentRepo.findById(attachment.id, principal.tenantId);
+      expect(deletedAttachment).toBeNull();
+    });
     it('should soft delete a link', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      await linkRepo.delete(created.id, principal);
+      await linkRepo.delete(created.id, principal, principal.tenantId);
 
-      const found = await linkRepo.findById(created.id, principal);
+      const found = await linkRepo.findById(created.id, principal.tenantId);
       expect(found).toBeNull();
     });
 
     it('should increment version on soft delete', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      await linkRepo.delete(created.id, principal);
+      await linkRepo.delete(created.id, principal, principal.tenantId);
 
       const result = await db
         .selectFrom('attachment.attachment_links')
@@ -507,12 +487,12 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should update updatedBy on soft delete', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      await linkRepo.delete(created.id, principal);
+      await linkRepo.delete(created.id, principal, principal.tenantId);
 
       const result = await db
         .selectFrom('attachment.attachment_links')
@@ -526,14 +506,14 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should update updatedAt on soft delete', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
       await new Promise(resolve => setTimeout(resolve, 10));
 
-      await linkRepo.delete(created.id, principal);
+      await linkRepo.delete(created.id, principal, principal.tenantId);
 
       const result = await db
         .selectFrom('attachment.attachment_links')
@@ -550,33 +530,32 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should maintain referential integrity with attachments', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       // Verify the link references the correct attachment
-      const foundLink = await linkRepo.findById(link.id, principal);
+      const foundLink = await linkRepo.findById(link.id, principal.tenantId);
       expect(foundLink?.attributes.attachmentId.attributes.value).toBe(
         attachment.id.attributes.value,
       );
 
       // Verify the attachment can be found
-      const foundAttachment = await attachmentRepo.findById(attachment.id, principal);
+      const foundAttachment = await attachmentRepo.findById(attachment.id, principal.tenantId);
       expect(foundAttachment).not.toBeNull();
     });
 
     it('should handle concurrent link creations', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const creates = Array.from({ length: 5 }, async (_, i) => {
         const linkRequest = createMockLinkRequest(attachment.id, {
           entityId: new UUID(),
           metadata: { index: i },
         });
-        return linkRepo.create(linkRequest, principal);
+        return linkRepo.create(linkRequest);
       });
 
       const links = await Promise.all(creates);
@@ -590,23 +569,21 @@ describe('PgAttachmentLinkRepository ', () => {
 
   describe('edge cases', () => {
     it('should handle very long entity type strings', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const longEntityType = 'a'.repeat(100);
       const linkRequest = createMockLinkRequest(attachment.id, { entityType: longEntityType });
 
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       expect(link.attributes.entityType).toBe(longEntityType);
       expect(link.attributes.entityType.length).toBe(100);
     });
 
     it('should handle metadata with special characters', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const specialMetadata = {
         description: 'Test with "quotes" and \'apostrophes\'',
@@ -615,15 +592,14 @@ describe('PgAttachmentLinkRepository ', () => {
       };
 
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: specialMetadata });
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       expect(link.attributes.metadata).toEqual(specialMetadata);
     });
 
     it('should handle large metadata objects', async () => {
-      const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const largeMetadata = {
         data: Array.from({ length: 100 }, (_, i) => ({
@@ -634,7 +610,7 @@ describe('PgAttachmentLinkRepository ', () => {
       };
 
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: largeMetadata });
-      const link = await linkRepo.create(linkRequest, principal);
+      const link = await linkRepo.create(linkRequest);
 
       expect(link.attributes.metadata).toEqual(largeMetadata);
       expect((link.attributes.metadata as typeof largeMetadata).data.length).toBe(100);
@@ -643,12 +619,12 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should preserve exact timestamp values', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id);
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
-      const found = await linkRepo.findById(created.id, principal);
+      const found = await linkRepo.findById(created.id, principal.tenantId);
 
       expect(found?.createdAt.getTime()).toBe(created.createdAt.getTime());
       expect(found?.updatedAt.getTime()).toBe(created.updatedAt.getTime());
@@ -657,11 +633,11 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should handle metadata stored as JSON string in database', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const metadata = { category: 'test', priority: 'high' };
       const linkRequest = createMockLinkRequest(attachment.id, { metadata });
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
       // Manually update metadata as a JSON string to simulate certain driver behaviors
       await db
@@ -671,7 +647,7 @@ describe('PgAttachmentLinkRepository ', () => {
         .execute();
 
       // Fetch the link - should parse the JSON string correctly
-      const found = await linkRepo.findById(created.id, principal);
+      const found = await linkRepo.findById(created.id, principal.tenantId);
 
       expect(found?.attributes.metadata).toEqual(metadata);
     });
@@ -679,10 +655,10 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should handle metadata as null', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id, { metadata: { test: 'data' } });
-      const created = await linkRepo.create(linkRequest, principal);
+      const created = await linkRepo.create(linkRequest);
 
       // Manually update metadata to null
       await db
@@ -692,7 +668,7 @@ describe('PgAttachmentLinkRepository ', () => {
         .execute();
 
       // Should return empty object when metadata is null
-      const found = await linkRepo.findById(created.id, principal);
+      const found = await linkRepo.findById(created.id, principal.tenantId);
 
       expect(found?.attributes.metadata).toEqual({});
     });
@@ -700,15 +676,9 @@ describe('PgAttachmentLinkRepository ', () => {
 
   describe('query operations', () => {
     it('should handle entity with no attachments', async () => {
-      const principal = createMockPrincipal();
       const entityId = new UUID();
 
-      const links = await linkRepo.findByEntity(
-        'incident',
-        entityId,
-        new UUID(testTenantId),
-        principal,
-      );
+      const links = await linkRepo.findByEntity('incident', entityId, new UUID(testTenantId));
 
       expect(links).toEqual([]);
     });
@@ -716,39 +686,32 @@ describe('PgAttachmentLinkRepository ', () => {
     it('should handle attachment with no links', async () => {
       const principal = createMockPrincipal();
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
-      const links = await linkRepo.findByAttachment(attachment.id, principal);
+      const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links).toEqual([]);
     });
 
     it('should distinguish links by tenant', async () => {
-      const principal = createMockPrincipal();
       const entityId = new UUID();
 
       const attachmentRequest = createMockAttachmentRequest();
-      const attachment = await attachmentRepo.create(attachmentRequest, principal);
+      const attachment = await attachmentRepo.create(attachmentRequest);
 
       const linkRequest = createMockLinkRequest(attachment.id, { entityId });
-      await linkRepo.create(linkRequest, principal);
+      await linkRepo.create(linkRequest);
 
       // Query with correct tenant
       const correctTenantLinks = await linkRepo.findByEntity(
         'incident',
         entityId,
         new UUID(testTenantId),
-        principal,
       );
       expect(correctTenantLinks.length).toBe(1);
 
       // Query with different tenant
-      const wrongTenantLinks = await linkRepo.findByEntity(
-        'incident',
-        entityId,
-        new UUID(),
-        principal,
-      );
+      const wrongTenantLinks = await linkRepo.findByEntity('incident', entityId, new UUID());
       expect(wrongTenantLinks.length).toBe(0);
     });
   });

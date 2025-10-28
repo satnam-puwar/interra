@@ -6,14 +6,9 @@ import type {
 } from '@domain/entities/attachment-link.entity';
 
 export interface IAttachmentLinkRepository {
-  create(request: CreateAttachmentLinkRequest, principal: Principal): Promise<AttachmentLink>;
-  findById(id: UUID, principal: Principal): Promise<AttachmentLink | null>;
-  findByEntity(
-    entityType: string,
-    entityId: UUID,
-    tenantId: UUID,
-    principal: Principal,
-  ): Promise<AttachmentLink[]>;
-  findByAttachment(attachmentId: UUID, principal: Principal): Promise<AttachmentLink[]>;
-  delete(id: UUID, principal: Principal): Promise<void>;
+  create(request: CreateAttachmentLinkRequest): Promise<AttachmentLink>;
+  delete(id: UUID, principal: Principal, tenantId: UUID): Promise<void>;
+  findById(id: UUID, tenantId: UUID): Promise<AttachmentLink | null>;
+  findByEntity(entityType: string, entityId: UUID, tenantId: UUID): Promise<AttachmentLink[]>;
+  findByAttachment(attachmentId: UUID, tenantId: UUID): Promise<AttachmentLink[]>;
 }

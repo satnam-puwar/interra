@@ -1109,6 +1109,16 @@ await validationService.validateFile({
 
 ## API Implementation
 
+### Attachment Link Deletion
+
+**Endpoint:** `DELETE /attachments/{attachment_id}/links/{link_id}`
+
+Removes a link between an attachment and an entity. If this is the last link, the attachment will also be deleted.
+
+**Behavior:**
+- Removes the specified link.
+- If this was the last link for the attachment, the attachment itself is also deleted.
+
 ### Entity Attachment Retrieval
 
 **Endpoint:** `GET /entities/{type}/{id}/attachments`

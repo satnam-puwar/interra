@@ -49,7 +49,7 @@ export class AttachmentService implements IAttachmentService {
     const fileHash = await this.storageClient.calculateSHA256(request.fileBuffer);
 
     // Check for existing file by hash
-    let attachment = await this.attachmentRepository.findByHash(fileHash, targetTenant, principal);
+    let attachment = await this.attachmentRepository.findByHash(fileHash, targetTenant);
 
     if (!attachment) {
       // Generate attachment ID
@@ -73,7 +73,7 @@ export class AttachmentService implements IAttachmentService {
           fileHash,
         };
 
-      attachment = await this.attachmentRepository.create(attachmentRequest, principal);
+      attachment = await this.attachmentRepository.create(attachmentRequest);
     }
 
     // Create entity link if requested
@@ -86,17 +86,14 @@ export class AttachmentService implements IAttachmentService {
         targetTenant,
       );
 
-      link = await this.attachmentLinkRepository.create(
-        {
-          tenantId: targetTenant,
-          attachmentId: attachment.id,
-          entityType: request.entityType,
-          entityId: request.entityId,
-          metadata: request.linkMetadata,
-          createdBy: principal.userId,
-        },
-        principal,
-      );
+      link = await this.attachmentLinkRepository.create({
+        tenantId: targetTenant,
+        attachmentId: attachment.id,
+        entityType: request.entityType,
+        entityId: request.entityId,
+        metadata: request.linkMetadata,
+        createdBy: principal.userId,
+      });
     }
 
     if (link) {
@@ -109,7 +106,7 @@ export class AttachmentService implements IAttachmentService {
     const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentRead(principal, id, targetTenant);
 
-    return await this.attachmentRepository.findById(id, principal);
+    return await this.attachmentRepository.findById(id, targetTenant);
   }
 
   async generateDownloadUrl(
@@ -122,7 +119,7 @@ export class AttachmentService implements IAttachmentService {
     const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentRead(principal, id, targetTenant);
 
-    const attachment = await this.attachmentRepository.findById(id, principal);
+    const attachment = await this.attachmentRepository.findById(id, targetTenant);
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
@@ -146,19 +143,19 @@ export class AttachmentService implements IAttachmentService {
     const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentDelete(principal, id, targetTenant);
 
-    const attachment = await this.attachmentRepository.findById(id, principal);
+    const attachment = await this.attachmentRepository.findById(id, targetTenant);
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
 
     // Check for active links
-    const activeLinks = await this.attachmentLinkRepository.findByAttachment(id, principal);
+    const activeLinks = await this.attachmentLinkRepository.findByAttachment(id, targetTenant);
     if (activeLinks.length > 0) {
       throw new BadValueError('Cannot delete attachment with active entity links');
     }
 
     // Soft delete attachment
-    await this.attachmentRepository.delete(id, principal);
+    await this.attachmentRepository.delete(id, principal, targetTenant);
 
     // Note: Physical file deletion should be done via background job for safety
   }
@@ -176,7 +173,7 @@ export class AttachmentService implements IAttachmentService {
       tenantId: targetTenant,
     };
 
-    return await this.attachmentRepository.findMany(tenantScopedCriteria, principal);
+    return await this.attachmentRepository.findMany(tenantScopedCriteria);
   }
 
   private async enforceAttachmentCreate(principal: Principal, tenantId: UUID): Promise<void> {

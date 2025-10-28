@@ -30,22 +30,20 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     await this.enforceAttachmentLinkCreate(principal, entityType, entityId, targetTenant);
 
     // Verify attachment exists and is accessible
-    const attachment = await this.attachmentRepository.findById(attachmentId, principal);
+    const attachment = await this.attachmentRepository.findById(attachmentId, targetTenant);
+
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
     }
 
-    return await this.attachmentLinkRepository.create(
-      {
-        tenantId: targetTenant,
-        attachmentId,
-        entityType,
-        entityId,
-        metadata,
-        createdBy: principal.userId,
-      },
-      principal,
-    );
+    return await this.attachmentLinkRepository.create({
+      tenantId: targetTenant,
+      attachmentId,
+      entityType,
+      entityId,
+      metadata,
+      createdBy: principal.userId,
+    });
   }
 
   async getAttachmentLinks(
@@ -56,14 +54,14 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     const targetTenant = tenantId ?? principal.tenantId;
 
     // Verify attachment exists and is accessible
-    const attachment = await this.attachmentRepository.findById(attachmentId, principal);
+    const attachment = await this.attachmentRepository.findById(attachmentId, targetTenant);
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
     }
 
     await this.enforceAttachmentLinksRead(principal, attachmentId, targetTenant);
 
-    return await this.attachmentLinkRepository.findByAttachment(attachmentId, principal);
+    return await this.attachmentLinkRepository.findByAttachment(attachmentId, targetTenant);
   }
 
   async getEntityAttachments(
@@ -80,7 +78,6 @@ export class AttachmentLinkService implements IAttachmentLinkService {
       entityType,
       entityId,
       targetTenant,
-      principal,
     );
 
     // Group links by attachment ID
@@ -92,7 +89,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
       if (!attachmentMap.has(attachmentIdStr)) {
         const attachment = await this.attachmentRepository.findById(
           link.attributes.attachmentId,
-          principal,
+          targetTenant,
         );
         if (attachment) {
           attachmentMap.set(attachmentIdStr, {
@@ -119,7 +116,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
   ): Promise<void> {
     const targetTenant = tenantId ?? principal.tenantId;
 
-    const link = await this.attachmentLinkRepository.findById(linkId, principal);
+    const link = await this.attachmentLinkRepository.findById(linkId, targetTenant);
     if (!link || link.attributes.attachmentId.attributes.value !== attachmentId.attributes.value) {
       throw new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`);
     }
@@ -131,7 +128,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
       targetTenant,
     );
 
-    await this.attachmentLinkRepository.delete(linkId, principal);
+    await this.attachmentLinkRepository.delete(linkId, principal, targetTenant);
   }
 
   private async enforceAttachmentLinkCreate(

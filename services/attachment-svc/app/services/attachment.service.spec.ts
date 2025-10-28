@@ -245,7 +245,11 @@ describe('AttachmentService', () => {
 
       await service.deleteAttachment(attachmentId, principal);
 
-      expect(attachmentRepository.delete).toHaveBeenCalledWith(attachmentId, principal);
+      expect(attachmentRepository.delete).toHaveBeenCalledWith(
+        attachmentId,
+        principal,
+        principal.tenantId,
+      );
     });
 
     it('should throw BadValueError when active links exist', async () => {
@@ -303,8 +307,7 @@ describe('AttachmentService', () => {
         expect.objectContaining({
           contentType: 'application/pdf',
           tenantId: principal.tenantId,
-        }),
-        principal,
+        })
       );
     });
   });

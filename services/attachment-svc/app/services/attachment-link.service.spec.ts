@@ -73,7 +73,7 @@ describe('AttachmentLinkService', () => {
 
       expect(result).toEqual(mockLink);
       expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
-      expect(attachmentRepository.findById).toHaveBeenCalledWith(attachmentId, principal);
+      expect(attachmentRepository.findById).toHaveBeenCalledWith(attachmentId, principal.tenantId);
       expect(attachmentLinkRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           attachmentId,
@@ -81,7 +81,6 @@ describe('AttachmentLinkService', () => {
           entityId,
           metadata,
         }),
-        principal,
       );
     });
 
@@ -224,7 +223,7 @@ describe('AttachmentLinkService', () => {
 
       await service.removeAttachmentLink(attachmentId, linkId, principal);
 
-      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(linkId, principal);
+      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(linkId, principal, principal.tenantId);
     });
 
     it('should throw NotFoundError when link does not exist', async () => {

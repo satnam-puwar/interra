@@ -15,7 +15,7 @@ import { sql } from 'kysely';
 export class PgAttachmentRepository implements IAttachmentRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
 
-  async create(request: CreateAttachmentRequest, _principal: Principal): Promise<Attachment> {
+  async create(request: CreateAttachmentRequest): Promise<Attachment> {
     const id = new UUID();
 
     // Ensure storageUri and fileHash are set by the caller
@@ -45,21 +45,19 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     return PgAttachmentRepository.mapToEntity(result);
   }
 
-  async findById(id: UUID, _principal: Principal): Promise<Attachment | null> {
+  async findById(id: UUID, tenantId: UUID): Promise<Attachment | null> {
     const result = await this.db
       .selectFrom('attachment.attachments')
       .selectAll()
       .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
     return result ? PgAttachmentRepository.mapToEntity(result) : null;
   }
 
-  async findMany(
-    criteria: AttachmentSearchCriteria,
-    _principal: Principal,
-  ): Promise<PaginatedResult<Attachment>> {
+  async findMany(criteria: AttachmentSearchCriteria): Promise<PaginatedResult<Attachment>> {
     let query = this.db
       .selectFrom('attachment.attachments')
       .selectAll('attachment.attachments')
@@ -150,7 +148,12 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     };
   }
 
-  async update(id: UUID, updates: Partial<Attachment>, principal: Principal): Promise<Attachment> {
+  async update(
+    id: UUID,
+    updates: Partial<Attachment>,
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<Attachment> {
     let query = this.db
       .updateTable('attachment.attachments')
       .set({
@@ -158,7 +161,8 @@ export class PgAttachmentRepository implements IAttachmentRepository {
         updatedAt: sql`now()`,
         version: sql`version + 1`,
       })
-      .where('id', '=', id.attributes.value);
+      .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value);
 
     if (updates.attributes?.fileDescription !== undefined) {
       query = query.set({ fileDescription: updates.attributes.fileDescription });
@@ -172,7 +176,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     return PgAttachmentRepository.mapToEntity(result);
   }
 
-  async delete(id: UUID, principal: Principal): Promise<void> {
+  async delete(id: UUID, principal: Principal, tenantId: UUID): Promise<void> {
     await this.db
       .updateTable('attachment.attachments')
       .set({
@@ -182,14 +186,11 @@ export class PgAttachmentRepository implements IAttachmentRepository {
         version: sql`version + 1`,
       })
       .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
       .execute();
   }
 
-  async findByHash(
-    hash: string,
-    tenantId: UUID,
-    _principal: Principal,
-  ): Promise<Attachment | null> {
+  async findByHash(hash: string, tenantId: UUID): Promise<Attachment | null> {
     const result = await this.db
       .selectFrom('attachment.attachments')
       .selectAll()

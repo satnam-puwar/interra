@@ -13,12 +13,8 @@ import type { AttachmentLinksTable } from '@infrastructure/database/schemas/atta
 export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
   constructor(private readonly db: Kysely<AttachmentDatabase>) {}
 
-  async create(
-    request: CreateAttachmentLinkRequest,
-    _principal: Principal,
-  ): Promise<AttachmentLink> {
+  async create(request: CreateAttachmentLinkRequest): Promise<AttachmentLink> {
     const id = new UUID();
-
     const result = await this.db
       .insertInto('attachment.attachment_links')
       .values({
@@ -35,18 +31,17 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
       })
       .returningAll()
       .executeTakeFirstOrThrow();
-
     return PgAttachmentLinkRepository.mapToEntity(result);
   }
 
-  async findById(id: UUID, _principal: Principal): Promise<AttachmentLink | null> {
+  async findById(id: UUID, tenantId: UUID): Promise<AttachmentLink | null> {
     const result = await this.db
       .selectFrom('attachment.attachment_links')
       .selectAll()
       .where('id', '=', id.attributes.value)
       .where('isDeleted', '=', false)
+      .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirst();
-
     return result ? PgAttachmentLinkRepository.mapToEntity(result) : null;
   }
 
@@ -54,7 +49,6 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
     entityType: string,
     entityId: UUID,
     tenantId: UUID,
-    _principal: Principal,
   ): Promise<AttachmentLink[]> {
     const results = await this.db
       .selectFrom('attachment.attachment_links')
@@ -65,32 +59,69 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
       .where('isDeleted', '=', false)
       .orderBy('createdAt', 'desc')
       .execute();
-
     return results.map(r => PgAttachmentLinkRepository.mapToEntity(r));
   }
 
-  async findByAttachment(attachmentId: UUID, _principal: Principal): Promise<AttachmentLink[]> {
+  async findByAttachment(attachmentId: UUID, tenantId: UUID): Promise<AttachmentLink[]> {
     const results = await this.db
       .selectFrom('attachment.attachment_links')
       .selectAll()
       .where('attachmentId', '=', attachmentId.attributes.value)
       .where('isDeleted', '=', false)
+      .where('tenantId', '=', tenantId.attributes.value)
       .execute();
-
     return results.map(r => PgAttachmentLinkRepository.mapToEntity(r));
   }
 
-  async delete(id: UUID, principal: Principal): Promise<void> {
-    await this.db
-      .updateTable('attachment.attachment_links')
-      .set({
-        isDeleted: true,
-        updatedBy: principal.userId.attributes.value,
-        updatedAt: new Date(),
-        version: sql`version + 1`,
-      })
-      .where('id', '=', id.attributes.value)
-      .execute();
+  async delete(id: UUID, principal: Principal, tenantId: UUID): Promise<void> {
+    await this.db.transaction().execute(async trx => {
+      await trx
+        .updateTable('attachment.attachment_links')
+        .set({
+          isDeleted: true,
+          updatedBy: principal.userId.attributes.value,
+          updatedAt: new Date(),
+          version: sql`version + 1`,
+        })
+        .where('id', '=', id.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .execute();
+
+      // get the attachment id
+      const linkRow = await trx
+        .selectFrom('attachment.attachment_links')
+        .select('attachmentId')
+        .where('id', '=', id.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .executeTakeFirst();
+      if (!linkRow) return;
+
+      const { attachmentId } = linkRow;
+
+      // check to see if there are any other links for the attachment
+      const hasOtherLinks = await trx
+        .selectFrom('attachment.attachment_links')
+        .select('id')
+        .where('attachmentId', '=', attachmentId)
+        .where('isDeleted', '=', false)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .execute();
+
+      // if there are no more active links then delete the attachment too
+      if (hasOtherLinks.length === 0) {
+        await trx
+          .updateTable('attachment.attachments')
+          .set({
+            isDeleted: true,
+            updatedBy: principal.userId.attributes.value,
+            updatedAt: sql`now()`,
+            version: sql`version + 1`,
+          })
+          .where('id', '=', attachmentId)
+          .where('tenantId', '=', tenantId.attributes.value)
+          .execute();
+      }
+    });
   }
 
   private static mapToEntity(row: Selectable<AttachmentLinksTable>): AttachmentLink {

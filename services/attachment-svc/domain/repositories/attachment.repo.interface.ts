@@ -8,13 +8,15 @@ import type {
 import type { PaginatedResult } from '@domain/entities/paginated-result';
 
 export interface IAttachmentRepository {
-  create(request: CreateAttachmentRequest, principal: Principal): Promise<Attachment>;
-  findById(id: UUID, principal: Principal): Promise<Attachment | null>;
-  findMany(
-    criteria: AttachmentSearchCriteria,
+  create(request: CreateAttachmentRequest): Promise<Attachment>;
+  delete(id: UUID, principal: Principal, tenantId: UUID): Promise<void>;
+  update(
+    id: UUID,
+    updates: Partial<Attachment>,
     principal: Principal,
-  ): Promise<PaginatedResult<Attachment>>;
-  update(id: UUID, updates: Partial<Attachment>, principal: Principal): Promise<Attachment>;
-  delete(id: UUID, principal: Principal): Promise<void>;
-  findByHash(hash: string, tenantId: UUID, principal: Principal): Promise<Attachment | null>;
+    tenantId: UUID,
+  ): Promise<Attachment>;
+  findById(id: UUID, tenantId: UUID): Promise<Attachment | null>;
+  findMany(criteria: AttachmentSearchCriteria): Promise<PaginatedResult<Attachment>>;
+  findByHash(hash: string, tenantId: UUID): Promise<Attachment | null>;
 }

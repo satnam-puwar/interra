@@ -140,7 +140,8 @@ export function attachmentLinkRoutes(
     schema: {
       tags: ['Attachment Links'],
       summary: 'Remove attachment link',
-      description: 'Remove a link between an attachment and an entity',
+      description:
+        'Remove a link between an attachment and an entity. If this is the last link, the attachment will also be deleted.',
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentLinkParamsSchema,
@@ -167,6 +168,7 @@ export function attachmentLinkRoutes(
       const { principal, resolvedTenantId } = req;
       const { attachmentId, linkId } = req.params;
 
+      // The repository/service layer is responsible for soft deleting the attachment if this was the last link.
       await attachmentLinkService.removeAttachmentLink(
         new UUID(attachmentId),
         new UUID(linkId),
