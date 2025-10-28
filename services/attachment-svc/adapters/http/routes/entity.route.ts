@@ -1,3 +1,10 @@
+import {
+  entityAttachmentsResponseSchema,
+  entityParamsSchema,
+  entityQuerySchema,
+  mapAttachmentToAttachmentDownloadResponseDTO,
+  mapAttachmentLinkToAttachmentLinkResponseDTO,
+} from '@adapters/http/schemas';
 import type { IAttachmentLinkService, IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
@@ -9,12 +16,6 @@ import {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { mapLinkToResponse } from '../schemas/attachment-link.schema';
-import {
-  entityAttachmentsResponseSchema,
-  entityParamsSchema,
-  entityQuerySchema,
-} from '../schemas/entity.schema';
 
 export function entityRoutes(
   fastify: FastifyInstance,
@@ -90,24 +91,12 @@ export function entityRoutes(
 
       return {
         attachments: results.map(result => ({
-          attachment: {
-            id: result.attachment.id.attributes.value,
-            tenantId: result.attachment.attributes.tenantId.attributes.value,
-            fileName: result.attachment.attributes.fileName,
-            fileDescription: result.attachment.attributes.fileDescription ?? null,
-            fileSize: result.attachment.attributes.fileSize,
-            fileHash: result.attachment.attributes.fileHash,
-            contentType: result.attachment.attributes.contentType,
-            createdAt: result.attachment.createdAt.toISOString(),
-            createdBy: result.attachment.createdBy.attributes.value,
-            updatedAt: result.attachment.updatedAt.toISOString(),
-            updatedBy: result.attachment.updatedBy.attributes.value,
-            version: result.attachment.attributes.version,
-            isDeleted: result.attachment.isDeleted,
-            downloadUrl: attachmentLinks.get(result.attachment.id.attributes.value)?.downloadUrl,
-            expiresAt: attachmentLinks.get(result.attachment.id.attributes.value)?.expiresAt,
-          },
-          links: result.links.map(link => mapLinkToResponse(link)),
+          attachment: mapAttachmentToAttachmentDownloadResponseDTO(
+            result.attachment,
+            attachmentLinks.get(result.attachment.id.attributes.value)?.downloadUrl,
+            attachmentLinks.get(result.attachment.id.attributes.value)?.expiresAt,
+          ),
+          links: result.links.map(link => mapAttachmentLinkToAttachmentLinkResponseDTO(link)),
         })),
       };
     },

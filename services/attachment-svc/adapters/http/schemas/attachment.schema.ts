@@ -1,12 +1,13 @@
-import { Type, type Static } from '@sinclair/typebox';
-import { attachmentResponseSchema, linkResponseSchema } from './shared.schema';
+import { createEntitySchema } from '@intterra/http';
+import { Type } from '@sinclair/typebox';
+import {
+  attachmentAttributes,
+  attachmentResponseSchema,
+  attachmentLinkResponseSchema,
+} from './shared.schema';
 
 // Request schemas
-export const attachmentIdParamsSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-});
-
-export const downloadQuerySchema = Type.Object({
+export const attachmentDownloadQuerySchema = Type.Object({
   expiresIn: Type.Optional(Type.Integer({ minimum: 60, maximum: 86400, default: 3600 })),
   contentDisposition: Type.Optional(
     Type.Union([Type.Literal('inline'), Type.Literal('attachment')], { default: 'attachment' }),
@@ -34,20 +35,6 @@ export const attachmentUploadFormSchema = Type.Object({
   ), // JSON string, validate after parsing
 });
 
-export type AttachmentUploadForm = Static<typeof attachmentUploadFormSchema>;
-
-// Response schemas
-export const uploadResponseSchema = Type.Object({
-  attachment: attachmentResponseSchema,
-  link: Type.Optional(linkResponseSchema),
-});
-
-export const downloadUrlResponseSchema = Type.Object({
-  downloadUrl: Type.String({ format: 'uri' }),
-  expiresAt: Type.String({ format: 'date-time' }),
-  attachment: attachmentResponseSchema,
-});
-
 export const searchQuerySchema = Type.Object({
   contentType: Type.Optional(Type.String()),
   fromDate: Type.Optional(Type.String({ format: 'date-time' })),
@@ -60,7 +47,27 @@ export const searchQuerySchema = Type.Object({
   ),
 });
 
-export const searchResponseSchema = Type.Object({
+// Response schemas
+export const attachmentUploadResponseSchema = Type.Object({
+  attachment: attachmentResponseSchema,
+  link: Type.Optional(attachmentLinkResponseSchema),
+});
+
+export const downloadAttributes = Type.Object({
+  downloadUrl: Type.String({ format: 'uri' }),
+  expiresAt: Type.String({ format: 'date-time' }),
+});
+
+export const attachmentDownloadAttributes = Type.Intersect([
+  attachmentAttributes,
+  downloadAttributes,
+]);
+
+export const attachmentDownloadResponseSchema = Type.Object({
+  attachment: createEntitySchema(attachmentDownloadAttributes),
+});
+
+export const attachmentSearchResponseSchema = Type.Object({
   data: Type.Array(attachmentResponseSchema),
   pagination: Type.Object({
     limit: Type.Number(),

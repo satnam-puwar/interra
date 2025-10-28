@@ -100,9 +100,9 @@ describe('attachment-link routes', () => {
       const body = JSON.parse(response.body);
       expect(body.links).toHaveLength(2);
       expect(body.links[0].id).toBe(link1.id.attributes.value);
-      expect(body.links[0].attachmentId).toBe(attachmentId.attributes.value);
-      expect(body.links[0].entityType).toBe('IncidentReport');
-      expect(body.links[1].entityType).toBe('MediaReport');
+      expect(body.links[0].attributes.attachmentId).toBe(attachmentId.attributes.value);
+      expect(body.links[0].attributes.entityType).toBe('IncidentReport');
+      expect(body.links[1].attributes.entityType).toBe('MediaReport');
       expect(attachmentLinkService.getAttachmentLinks).toHaveBeenCalledWith(
         expect.any(UUID),
         mockPrincipal,
@@ -164,7 +164,10 @@ describe('attachment-link routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.links[0].metadata).toEqual({ category: 'evidence', priority: 'critical' });
+      expect(body.links[0].attributes.metadata).toEqual({
+        category: 'evidence',
+        priority: 'critical',
+      });
     });
 
     it('should handle links with undefined metadata', async () => {
@@ -183,7 +186,7 @@ describe('attachment-link routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.links[0].metadata).toBeNull();
+      expect(body.links[0].attributes.metadata).toBeNull();
     });
   });
 
@@ -211,9 +214,9 @@ describe('attachment-link routes', () => {
       expect(response.statusCode).toBe(201);
       const body = JSON.parse(response.body);
       expect(body.id).toBe(link.id.attributes.value);
-      expect(body.attachmentId).toBe(attachmentId.attributes.value);
-      expect(body.entityType).toBe('IncidentReport');
-      expect(body.entityId).toBe(entityId.attributes.value);
+      expect(body.attributes.attachmentId).toBe(attachmentId.attributes.value);
+      expect(body.attributes.entityType).toBe('IncidentReport');
+      expect(body.attributes.entityId).toBe(entityId.attributes.value);
       expect(attachmentLinkService.createAttachmentLink).toHaveBeenCalledWith(
         expect.any(UUID),
         'IncidentReport',
@@ -249,7 +252,7 @@ describe('attachment-link routes', () => {
 
       expect(response.statusCode).toBe(201);
       const body = JSON.parse(response.body);
-      expect(body.metadata).toEqual(metadata);
+      expect(body.attributes.metadata).toEqual(metadata);
       expect(attachmentLinkService.createAttachmentLink).toHaveBeenCalledWith(
         expect.any(UUID),
         'IncidentReport',
@@ -454,12 +457,15 @@ describe('attachment-link routes', () => {
       expect(body).toHaveProperty('links');
       expect(Array.isArray(body.links)).toBe(true);
       expect(body.links[0]).toHaveProperty('id');
-      expect(body.links[0]).toHaveProperty('tenantId');
-      expect(body.links[0]).toHaveProperty('attachmentId');
-      expect(body.links[0]).toHaveProperty('entityType');
-      expect(body.links[0]).toHaveProperty('entityId');
       expect(body.links[0]).toHaveProperty('createdAt');
       expect(body.links[0]).toHaveProperty('createdBy');
+      expect(body.links[0]).toHaveProperty('updatedAt');
+      expect(body.links[0]).toHaveProperty('updatedBy');
+      expect(body.links[0]).toHaveProperty('attributes');
+      expect(body.links[0].attributes).toHaveProperty('tenantId');
+      expect(body.links[0].attributes).toHaveProperty('attachmentId');
+      expect(body.links[0].attributes).toHaveProperty('entityType');
+      expect(body.links[0].attributes).toHaveProperty('entityId');
     });
 
     it('should validate response schema for POST /attachments/:attachmentId/links', async () => {
@@ -481,12 +487,15 @@ describe('attachment-link routes', () => {
       expect(response.statusCode).toBe(201);
       const body = JSON.parse(response.body);
       expect(body).toHaveProperty('id');
-      expect(body).toHaveProperty('tenantId');
-      expect(body).toHaveProperty('attachmentId');
-      expect(body).toHaveProperty('entityType');
-      expect(body).toHaveProperty('entityId');
       expect(body).toHaveProperty('createdAt');
       expect(body).toHaveProperty('createdBy');
+      expect(body).toHaveProperty('updatedAt');
+      expect(body).toHaveProperty('updatedBy');
+      expect(body).toHaveProperty('attributes');
+      expect(body.attributes).toHaveProperty('tenantId');
+      expect(body.attributes).toHaveProperty('attachmentId');
+      expect(body.attributes).toHaveProperty('entityType');
+      expect(body.attributes).toHaveProperty('entityId');
     });
   });
 

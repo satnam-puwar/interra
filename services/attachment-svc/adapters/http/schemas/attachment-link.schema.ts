@@ -1,12 +1,8 @@
+import type { AttachmentLink } from '@src/domain/entities';
 import { Type } from '@sinclair/typebox';
-import type { AttachmentLink } from '@domain/entities';
-import { attachmentResponseSchema, linkResponseSchema } from './shared.schema';
+import { attachmentResponseSchema, attachmentLinkResponseSchema } from './shared.schema';
 
 // Request schemas
-export const attachmentIdParamsSchema = Type.Object({
-  attachmentId: Type.String({ format: 'uuid' }),
-});
-
 export const attachmentLinkParamsSchema = Type.Object({
   attachmentId: Type.String({ format: 'uuid' }),
   linkId: Type.String({ format: 'uuid' }),
@@ -19,32 +15,39 @@ export const createLinkSchema = Type.Object({
 });
 
 // Response schemas
-
 export const attachmentWithLinksSchema = Type.Object({
   attachment: Type.Object(attachmentResponseSchema),
-  links: Type.Array(linkResponseSchema),
+  links: Type.Array(attachmentLinkResponseSchema),
 });
 
-export interface LinkResponse {
+export interface AttachmentLinkDTO {
   id: string;
-  tenantId: string;
-  attachmentId: string;
-  entityType: string;
-  entityId: string;
-  metadata?: unknown;
   createdAt: string;
   createdBy: string;
+  updatedAt: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
+    attachmentId: string;
+    entityType: string;
+    entityId: string;
+    metadata?: Record<string, unknown> | null | undefined;
+  };
 }
 
-export function mapLinkToResponse(link: AttachmentLink): LinkResponse {
+export function mapAttachmentLinkToDTO(link: AttachmentLink): AttachmentLinkDTO {
   return {
     id: link.id.attributes.value,
-    tenantId: link.attributes.tenantId.attributes.value,
-    attachmentId: link.attributes.attachmentId.attributes.value,
-    entityType: link.attributes.entityType,
-    entityId: link.attributes.entityId.attributes.value,
-    metadata: link.attributes.metadata,
     createdAt: link.createdAt.toISOString(),
     createdBy: link.createdBy.attributes.value,
+    updatedAt: link.updatedAt.toISOString(),
+    updatedBy: link.updatedBy.attributes.value,
+    attributes: {
+      tenantId: link.attributes.tenantId.attributes.value,
+      attachmentId: link.attributes.attachmentId.attributes.value,
+      entityType: link.attributes.entityType,
+      entityId: link.attributes.entityId.attributes.value,
+      metadata: link.attributes.metadata,
+    },
   };
 }

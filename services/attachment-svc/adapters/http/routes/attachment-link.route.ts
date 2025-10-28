@@ -1,22 +1,22 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { Type } from '@sinclair/typebox';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantResolutionMiddleware,
-  tenantHeaderSchema,
-} from '@intterra/http';
-import type { Resource } from '@intterra/authz';
-import { SERVICE_NAME } from '@src/service-name';
-import type { IAttachmentLinkService } from '@domain/interfaces';
 import {
   attachmentIdParamsSchema,
   attachmentLinkParamsSchema,
   createLinkSchema,
-  mapLinkToResponse,
-} from '../schemas/attachment-link.schema';
-import { linkResponseSchema } from '../schemas/shared.schema';
+  attachmentLinkResponseSchema,
+  mapAttachmentLinkToAttachmentLinkResponseDTO,
+} from '@adapters/http/schemas/';
+import type { IAttachmentLinkService } from '@domain/interfaces';
+import type { Resource } from '@intterra/authz';
+import {
+  describeResource,
+  errorResponseSchemas,
+  tenantHeaderSchema,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { Type } from '@sinclair/typebox';
+import { SERVICE_NAME } from '@src/service-name';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 export function attachmentLinkRoutes(
   fastify: FastifyInstance,
@@ -35,7 +35,7 @@ export function attachmentLinkRoutes(
       headers: tenantHeaderSchema,
       params: attachmentIdParamsSchema,
       response: {
-        200: Type.Object({ links: Type.Array(linkResponseSchema) }),
+        200: Type.Object({ links: Type.Array(attachmentLinkResponseSchema) }),
         401: errorResponseSchemas[401],
         403: errorResponseSchemas[403],
         404: errorResponseSchemas[404],
@@ -64,7 +64,7 @@ export function attachmentLinkRoutes(
       );
 
       return {
-        links: links.map(link => mapLinkToResponse(link)),
+        links: links.map(link => mapAttachmentLinkToAttachmentLinkResponseDTO(link)),
       };
     },
   });
@@ -86,7 +86,7 @@ export function attachmentLinkRoutes(
       params: attachmentIdParamsSchema,
       body: createLinkSchema,
       response: {
-        201: linkResponseSchema,
+        201: attachmentLinkResponseSchema,
         400: errorResponseSchemas[400],
         401: errorResponseSchemas[401],
         403: errorResponseSchemas[403],
@@ -119,16 +119,7 @@ export function attachmentLinkRoutes(
         resolvedTenantId,
       );
 
-      return reply.code(201).send({
-        id: link.id.attributes.value,
-        tenantId: link.attributes.tenantId.attributes.value,
-        attachmentId: link.attributes.attachmentId.attributes.value,
-        entityType: link.attributes.entityType,
-        entityId: link.attributes.entityId.attributes.value,
-        metadata: link.attributes.metadata,
-        createdAt: link.createdAt.toISOString(),
-        createdBy: link.createdBy.attributes.value,
-      });
+      return reply.code(201).send(mapAttachmentLinkToAttachmentLinkResponseDTO(link));
     },
   });
 

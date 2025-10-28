@@ -106,10 +106,10 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.downloadUrl).toBe(
+      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe(
         'https://storage/attachment.pdf?sig=abc',
       );
-      expect(body.attachments[0].attachment.expiresAt).toBe('2025-10-27T11:30:00.000Z');
+      expect(body.attachments[0].attachment.attributes.expiresAt).toBe('2025-10-27T11:30:00.000Z');
       expect(attachmentService.generateDownloadUrl).toHaveBeenCalledWith(
         attachment.id,
         1800,
@@ -138,10 +138,10 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.downloadUrl).toBe(
+      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe(
         'https://storage/attachment.pdf?sig=abc',
       );
-      expect(body.attachments[0].attachment.expiresAt).toBe('2025-10-27T11:30:00.000Z');
+      expect(body.attachments[0].attachment.attributes.expiresAt).toBe('2025-10-27T11:30:00.000Z');
       expect(attachmentService.generateDownloadUrl).toHaveBeenCalledWith(
         attachment.id,
         3600,
@@ -191,7 +191,7 @@ describe('entity routes', () => {
       const body = JSON.parse(response.body);
       expect(body.attachments).toHaveLength(2);
       expect(body.attachments[0].attachment.id).toBe(attachment1.id.attributes.value);
-      expect(body.attachments[0].attachment.fileName).toBe('test.pdf');
+      expect(body.attachments[0].attachment.attributes.fileName).toBe('test.pdf');
       expect(body.attachments[0].links).toHaveLength(1);
       expect(body.attachments[0].links[0].id).toBe(link1.id.attributes.value);
       expect(body.attachments[1].attachment.id).toBe(attachment2.id.attributes.value);
@@ -264,12 +264,13 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.fileName).toBe('report.pdf');
-      expect(body.attachments[0].attachment.fileDescription).toBe('Detailed incident report');
-      expect(body.attachments[0].attachment.fileSize).toBe(2048);
-      expect(body.attachments[0].attachment.contentType).toBe('application/pdf');
-      expect(body.attachments[0].attachment.version).toBe(1);
-      expect(body.attachments[0].attachment.isDeleted).toBe(false);
+      expect(body.attachments[0].attachment.attributes.fileName).toBe('report.pdf');
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBe(
+        'Detailed incident report',
+      );
+      expect(body.attachments[0].attachment.attributes.fileSize).toBe(2048);
+      expect(body.attachments[0].attachment.attributes.contentType).toBe('application/pdf');
+      expect(body.attachments[0].attachment.attributes.version).toBe(1);
     });
 
     it('should handle null fileDescription', async () => {
@@ -286,7 +287,7 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.fileDescription).toBeNull();
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBeUndefined();
     });
 
     it('should include link metadata', async () => {
@@ -308,7 +309,7 @@ describe('entity routes', () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.attachments[0].links).toHaveLength(1);
-      expect(body.attachments[0].links[0].metadata).toEqual({
+      expect(body.attachments[0].links[0].attributes.metadata).toEqual({
         category: 'photo',
         importance: 'high',
       });
@@ -360,8 +361,8 @@ describe('entity routes', () => {
       expect(body.attachments).toHaveLength(1);
       expect(body.attachments[0].attachment.id).toBe(attachment.id.attributes.value);
       expect(body.attachments[0].links).toHaveLength(2);
-      expect(body.attachments[0].links[0].metadata).toEqual({ category: 'evidence' });
-      expect(body.attachments[0].links[1].metadata).toEqual({ category: 'report' });
+      expect(body.attachments[0].links[0].attributes.metadata).toEqual({ category: 'evidence' });
+      expect(body.attachments[0].links[1].attributes.metadata).toEqual({ category: 'report' });
     });
   });
 
@@ -426,7 +427,7 @@ describe('entity routes', () => {
       const body = JSON.parse(response.body);
       expect(body.attachments).toHaveLength(2);
       expect(body.attachments[0].attachment.id).toBe(attachment1.id.attributes.value);
-      expect(body.attachments[0].attachment.fileName).toBe('test.pdf');
+      expect(body.attachments[0].attachment.attributes.fileName).toBe('test.pdf');
       expect(body.attachments[0].links).toHaveLength(1);
       expect(body.attachments[0].links[0].id).toBe(link1.id.attributes.value);
       expect(body.attachments[1].attachment.id).toBe(attachment2.id.attributes.value);
@@ -491,12 +492,28 @@ describe('entity routes', () => {
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.fileName).toBe('report.pdf');
-      expect(body.attachments[0].attachment.fileDescription).toBe('Detailed incident report');
-      expect(body.attachments[0].attachment.fileSize).toBe(2048);
-      expect(body.attachments[0].attachment.contentType).toBe('application/pdf');
-      expect(body.attachments[0].attachment.version).toBe(1);
-      expect(body.attachments[0].attachment.isDeleted).toBe(false);
+      expect(body.attachments[0].attachment.attributes.fileName).toBe('report.pdf');
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBe(
+        'Detailed incident report',
+      );
+      expect(body.attachments[0].attachment.attributes.fileSize).toBe(2048);
+      expect(body.attachments[0].attachment.attributes.contentType).toBe('application/pdf');
+      expect(body.attachments[0].attachment.attributes.version).toBe(1);
+    });
+
+    it('should handle undefined fileDescription', async () => {
+      const entityId = new UUID();
+      const attachment = createMockAttachment({ fileDescription: 'to be deleted' });
+      delete attachment.attributes.fileDescription;
+      const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link] }]);
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+      });
+      expect(response.statusCode).toBe(200);
+      const body = JSON.parse(response.body);
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBeUndefined();
     });
 
     it('should handle null fileDescription', async () => {
@@ -510,7 +527,7 @@ describe('entity routes', () => {
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.fileDescription).toBeNull();
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBeUndefined();
     });
 
     it('should include link metadata', async () => {
@@ -529,7 +546,7 @@ describe('entity routes', () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.attachments[0].links).toHaveLength(1);
-      expect(body.attachments[0].links[0].metadata).toEqual({
+      expect(body.attachments[0].links[0].attributes.metadata).toEqual({
         category: 'photo',
         importance: 'high',
       });
@@ -576,8 +593,8 @@ describe('entity routes', () => {
       expect(body.attachments).toHaveLength(1);
       expect(body.attachments[0].attachment.id).toBe(attachment.id.attributes.value);
       expect(body.attachments[0].links).toHaveLength(2);
-      expect(body.attachments[0].links[0].metadata).toEqual({ category: 'evidence' });
-      expect(body.attachments[0].links[1].metadata).toEqual({ category: 'report' });
+      expect(body.attachments[0].links[0].attributes.metadata).toEqual({ category: 'evidence' });
+      expect(body.attachments[0].links[1].attributes.metadata).toEqual({ category: 'report' });
     });
   });
 
@@ -602,9 +619,11 @@ describe('entity routes', () => {
       expect(body.attachments[0]).toHaveProperty('links');
       expect(Array.isArray(body.attachments[0].links)).toBe(true);
       expect(body.attachments[0].attachment).toHaveProperty('id');
-      expect(body.attachments[0].attachment).toHaveProperty('fileName');
+      expect(body.attachments[0].attachment).toHaveProperty('attributes');
+      expect(body.attachments[0].attachment.attributes).toHaveProperty('fileName');
       expect(body.attachments[0].links[0]).toHaveProperty('id');
-      expect(body.attachments[0].links[0]).toHaveProperty('entityType');
+      expect(body.attachments[0].links[0]).toHaveProperty('attributes');
+      expect(body.attachments[0].links[0].attributes).toHaveProperty('entityType');
     });
   });
 });

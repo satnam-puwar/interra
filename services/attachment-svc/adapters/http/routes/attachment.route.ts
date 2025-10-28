@@ -1,3 +1,16 @@
+import {
+  attachmentDownloadQuerySchema,
+  attachmentDownloadResponseSchema,
+  attachmentIdParamsSchema,
+  attachmentResponseSchema,
+  attachmentSearchResponseSchema,
+  attachmentUploadFormSchema,
+  attachmentUploadResponseSchema,
+  mapAttachmentToAttachmentDownloadResponseDTO,
+  mapAttachmentLinkToDTO,
+  mapAttachmentToDTO,
+  searchQuerySchema,
+} from '@adapters/http/schemas/';
 import type { IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
@@ -11,16 +24,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import {
-  attachmentIdParamsSchema,
-  attachmentUploadFormSchema,
-  downloadQuerySchema,
-  downloadUrlResponseSchema,
-  searchQuerySchema,
-  searchResponseSchema,
-  uploadResponseSchema,
-} from '../schemas/attachment.schema';
-import { attachmentResponseSchema } from '../schemas/shared.schema';
 
 export function attachmentRoutes(
   fastify: FastifyInstance,
@@ -41,7 +44,7 @@ export function attachmentRoutes(
       consumes: ['multipart/form-data'],
       body: attachmentUploadFormSchema,
       response: {
-        201: uploadResponseSchema,
+        201: attachmentUploadResponseSchema,
         400: errorResponseSchemas[400],
         401: errorResponseSchemas[401],
         403: errorResponseSchemas[403],
@@ -119,41 +122,16 @@ export function attachmentRoutes(
       );
 
       return reply.code(201).send({
-        attachment: {
-          id: result.attachment.id.attributes.value,
-          tenantId: result.attachment.attributes.tenantId.attributes.value,
-          fileName: result.attachment.attributes.fileName,
-          fileDescription: result.attachment.attributes.fileDescription ?? null,
-          fileSize: result.attachment.attributes.fileSize,
-          fileHash: result.attachment.attributes.fileHash,
-          contentType: result.attachment.attributes.contentType,
-          createdAt: result.attachment.createdAt.toISOString(),
-          createdBy: result.attachment.createdBy.attributes.value,
-          updatedAt: result.attachment.updatedAt.toISOString(),
-          updatedBy: result.attachment.updatedBy.attributes.value,
-          version: result.attachment.attributes.version,
-          isDeleted: result.attachment.isDeleted,
-        },
-        link: result.link
-          ? {
-              id: result.link.id.attributes.value,
-              tenantId: result.link.attributes.tenantId.attributes.value,
-              attachmentId: result.link.attributes.attachmentId.attributes.value,
-              entityType: result.link.attributes.entityType,
-              entityId: result.link.attributes.entityId.attributes.value,
-              metadata: result.link.attributes.metadata,
-              createdAt: result.link.createdAt.toISOString(),
-              createdBy: result.link.createdBy.attributes.value,
-            }
-          : undefined,
+        attachment: mapAttachmentToDTO(result.attachment),
+        link: result.link ? mapAttachmentLinkToDTO(result.link) : undefined,
       });
     },
   });
 
-  // GET /attachments/:id - Get attachment metadata
+  // GET /attachments/:attachmentId - Get attachment metadata
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
-    url: '/attachments/:id',
+    url: '/attachments/:attachmentId',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -183,43 +161,29 @@ export function attachmentRoutes(
     },
     handler: async req => {
       const { principal, resolvedTenantId } = req;
-      const { id } = req.params;
+      const { attachmentId } = req.params;
 
       const attachment = await attachmentService.getAttachment(
-        new UUID(id),
+        new UUID(attachmentId),
         principal,
         resolvedTenantId,
       );
 
       if (!attachment) {
-        throw new NotFoundError(`Attachment not found for id: ${id}`);
+        throw new NotFoundError(`Attachment not found for attachmentId: ${attachmentId}`);
       }
 
-      return {
-        id: attachment.id.attributes.value,
-        tenantId: attachment.attributes.tenantId.attributes.value,
-        fileName: attachment.attributes.fileName,
-        fileDescription: attachment.attributes.fileDescription ?? null,
-        fileSize: attachment.attributes.fileSize,
-        fileHash: attachment.attributes.fileHash,
-        contentType: attachment.attributes.contentType,
-        createdAt: attachment.createdAt.toISOString(),
-        createdBy: attachment.createdBy.attributes.value,
-        updatedAt: attachment.updatedAt.toISOString(),
-        updatedBy: attachment.updatedBy.attributes.value,
-        version: attachment.attributes.version,
-        isDeleted: attachment.isDeleted,
-      };
+      return mapAttachmentToDTO(attachment);
     },
   });
 
-  // GET /attachments/:id/download - Get download URL
+  // GET /attachments/:attachmentId/download - Get download URL
   fastify.route<{
     Params: typeof attachmentIdParamsSchema.static;
-    Querystring: typeof downloadQuerySchema.static;
+    Querystring: typeof attachmentDownloadQuerySchema.static;
   }>({
     method: 'GET',
-    url: '/attachments/:id/download',
+    url: '/attachments/:attachmentId/download',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -228,9 +192,9 @@ export function attachmentRoutes(
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       params: attachmentIdParamsSchema,
-      querystring: downloadQuerySchema,
+      querystring: attachmentDownloadQuerySchema,
       response: {
-        200: downloadUrlResponseSchema,
+        200: attachmentDownloadResponseSchema,
         401: errorResponseSchemas[401],
         403: errorResponseSchemas[403],
         404: errorResponseSchemas[404],
@@ -249,12 +213,12 @@ export function attachmentRoutes(
       },
     },
     handler: async (req, _reply) => {
-      const { id } = req.params;
+      const { attachmentId } = req.params;
       const { expiresIn, contentDisposition } = req.query;
       const { principal, resolvedTenantId } = req;
 
       const result = await attachmentService.generateDownloadUrl(
-        new UUID(id),
+        new UUID(attachmentId),
         expiresIn ?? 3600,
         contentDisposition ?? 'attachment',
         principal,
@@ -262,31 +226,19 @@ export function attachmentRoutes(
       );
 
       return {
-        downloadUrl: result.downloadUrl,
-        expiresAt: result.expiresAt.toISOString(),
-        attachment: {
-          id: result.attachment.id.attributes.value,
-          tenantId: result.attachment.attributes.tenantId.attributes.value,
-          fileName: result.attachment.attributes.fileName,
-          fileDescription: result.attachment.attributes.fileDescription ?? null,
-          fileSize: result.attachment.attributes.fileSize,
-          fileHash: result.attachment.attributes.fileHash,
-          contentType: result.attachment.attributes.contentType,
-          createdAt: result.attachment.createdAt.toISOString(),
-          createdBy: result.attachment.createdBy.attributes.value,
-          updatedAt: result.attachment.updatedAt.toISOString(),
-          updatedBy: result.attachment.updatedBy.attributes.value,
-          version: result.attachment.attributes.version,
-          isDeleted: result.attachment.isDeleted,
-        },
+        attachment: mapAttachmentToAttachmentDownloadResponseDTO(
+          result.attachment,
+          result.downloadUrl,
+          result.expiresAt,
+        ),
       };
     },
   });
 
-  // DELETE /attachments/:id - Delete attachment
+  // DELETE /attachments/:attachmentId - Delete attachment
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'DELETE',
-    url: '/attachments/:id',
+    url: '/attachments/:attachmentId',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -317,9 +269,9 @@ export function attachmentRoutes(
     },
     handler: async (req, reply) => {
       const { principal, resolvedTenantId } = req;
-      const { id } = req.params;
+      const { attachmentId } = req.params;
 
-      await attachmentService.deleteAttachment(new UUID(id), principal, resolvedTenantId);
+      await attachmentService.deleteAttachment(new UUID(attachmentId), principal, resolvedTenantId);
       return reply.code(204).send();
     },
   });
@@ -337,7 +289,7 @@ export function attachmentRoutes(
       headers: tenantHeaderSchema,
       querystring: searchQuerySchema,
       response: {
-        200: searchResponseSchema,
+        200: attachmentSearchResponseSchema,
         401: errorResponseSchemas[401],
         403: errorResponseSchemas[403],
       },
@@ -373,21 +325,7 @@ export function attachmentRoutes(
       );
 
       return {
-        data: result.data.map(attachment => ({
-          id: attachment.id.attributes.value,
-          tenantId: attachment.attributes.tenantId.attributes.value,
-          fileName: attachment.attributes.fileName,
-          fileDescription: attachment.attributes.fileDescription ?? null,
-          fileSize: attachment.attributes.fileSize,
-          fileHash: attachment.attributes.fileHash,
-          contentType: attachment.attributes.contentType,
-          createdAt: attachment.createdAt.toISOString(),
-          createdBy: attachment.createdBy.attributes.value,
-          updatedAt: attachment.updatedAt.toISOString(),
-          updatedBy: attachment.updatedBy.attributes.value,
-          version: attachment.attributes.version,
-          isDeleted: attachment.isDeleted,
-        })),
+        data: result.data.map(attachment => mapAttachmentToDTO(attachment)),
         pagination: {
           limit: result.pagination.limit,
           hasMore: result.pagination.hasMore,

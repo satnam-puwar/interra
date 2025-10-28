@@ -104,14 +104,15 @@ describe('attachment routes', () => {
       const body = JSON.parse(res.body);
       expect(body.attachment).toMatchObject({
         id: mockAttachment.id.attributes.value,
-        tenantId: mockAttachment.attributes.tenantId.attributes.value,
-        fileName: mockAttachment.attributes.fileName,
-        fileDescription: mockAttachment.attributes.fileDescription,
-        fileSize: mockAttachment.attributes.fileSize,
-        fileHash: mockAttachment.attributes.fileHash,
-        contentType: mockAttachment.attributes.contentType,
-        version: mockAttachment.attributes.version,
-        isDeleted: mockAttachment.isDeleted,
+        attributes: {
+          tenantId: mockAttachment.attributes.tenantId.attributes.value,
+          fileName: mockAttachment.attributes.fileName,
+          fileDescription: mockAttachment.attributes.fileDescription,
+          fileSize: mockAttachment.attributes.fileSize,
+          fileHash: mockAttachment.attributes.fileHash,
+          contentType: mockAttachment.attributes.contentType,
+          version: mockAttachment.attributes.version,
+        },
       });
       expect(body.link).toBeUndefined();
     });
@@ -149,11 +150,13 @@ describe('attachment routes', () => {
       expect(body.attachment).toBeDefined();
       expect(body.link).toMatchObject({
         id: mockLink.id.attributes.value,
-        tenantId: mockLink.attributes.tenantId.attributes.value,
-        attachmentId: mockLink.attributes.attachmentId.attributes.value,
-        entityType: mockLink.attributes.entityType,
-        entityId: mockLink.attributes.entityId.attributes.value,
-        metadata: mockLink.attributes.metadata,
+        attributes: {
+          tenantId: mockLink.attributes.tenantId.attributes.value,
+          attachmentId: mockLink.attributes.attachmentId.attributes.value,
+          entityType: mockLink.attributes.entityType,
+          entityId: mockLink.attributes.entityId.attributes.value,
+          metadata: mockLink.attributes.metadata,
+        },
       });
     });
 
@@ -221,14 +224,15 @@ describe('attachment routes', () => {
       const body = JSON.parse(res.body);
       expect(body).toMatchObject({
         id: mockAttachment.id.attributes.value,
-        tenantId: mockAttachment.attributes.tenantId.attributes.value,
-        fileName: mockAttachment.attributes.fileName,
-        fileDescription: mockAttachment.attributes.fileDescription,
-        fileSize: mockAttachment.attributes.fileSize,
-        fileHash: mockAttachment.attributes.fileHash,
-        contentType: mockAttachment.attributes.contentType,
-        version: mockAttachment.attributes.version,
-        isDeleted: mockAttachment.isDeleted,
+        attributes: {
+          tenantId: mockAttachment.attributes.tenantId.attributes.value,
+          fileName: mockAttachment.attributes.fileName,
+          fileDescription: mockAttachment.attributes.fileDescription,
+          fileSize: mockAttachment.attributes.fileSize,
+          fileHash: mockAttachment.attributes.fileHash,
+          contentType: mockAttachment.attributes.contentType,
+          version: mockAttachment.attributes.version,
+        },
       });
     });
 
@@ -294,11 +298,23 @@ describe('attachment routes', () => {
 
       const body = JSON.parse(res.body);
       expect(body).toMatchObject({
-        downloadUrl: expect.any(String),
-        expiresAt: expiresAt.toISOString(),
         attachment: expect.objectContaining({
           id: mockAttachment.id.attributes.value,
-          fileName: mockAttachment.attributes.fileName,
+          createdAt: mockAttachment.createdAt.toISOString(),
+          createdBy: mockAttachment.createdBy.attributes.value,
+          updatedAt: mockAttachment.updatedAt.toISOString(),
+          updatedBy: mockAttachment.updatedBy.attributes.value,
+          attributes: {
+            contentType: mockAttachment.attributes.contentType,
+            fileDescription: mockAttachment.attributes.fileDescription,
+            fileHash: mockAttachment.attributes.fileHash,
+            fileName: mockAttachment.attributes.fileName,
+            fileSize: mockAttachment.attributes.fileSize,
+            tenantId: mockAttachment.attributes.tenantId.attributes.value,
+            version: mockAttachment.attributes.version,
+            downloadUrl: 'https://storage.blob.core.windows.net/attachments/test.pdf?sas=token',
+            expiresAt: expiresAt.toISOString(),
+          },
         }),
       });
     });
