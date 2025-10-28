@@ -21,7 +21,7 @@ describe('CommandTeam Entity', () => {
       expect(commandTeam).toBeInstanceOf(CommandTeam);
       expect(commandTeam.attributes.tenantId).toBe(tenantId);
       expect(commandTeam.attributes.name).toBe('Incident Command Team Alpha');
-      expect(commandTeam.attributes.description).toBeNull();
+      expect(commandTeam.attributes.description).toBeUndefined();
       expect(commandTeam.createdBy).toBe(userId);
       expect(commandTeam.updatedBy).toBe(userId);
     });
@@ -59,13 +59,12 @@ describe('CommandTeam Entity', () => {
         {
           tenantId,
           name: 'Incident Command Team Alpha',
-          description: null,
         },
         userId,
         userId,
       );
 
-      expect(commandTeam.attributes.description).toBeNull();
+      expect(commandTeam.attributes.description).toBeUndefined();
     });
 
     it('should throw error when name is empty', () => {
@@ -193,8 +192,8 @@ describe('CommandTeam Entity', () => {
         userId,
       );
 
-      commandTeam.updateDescription(null, userId);
-      expect(commandTeam.attributes.description).toBeNull();
+      commandTeam.updateDescription(undefined, userId);
+      expect(commandTeam.attributes.description).toBeUndefined();
     });
 
     it('should update updatedAt timestamp', () => {
