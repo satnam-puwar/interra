@@ -13,13 +13,13 @@ import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   attachmentIdParamsSchema,
-  attachmentResponseSchema,
   downloadQuerySchema,
   downloadUrlResponseSchema,
   searchQuerySchema,
   searchResponseSchema,
   uploadResponseSchema,
 } from '../schemas/attachment.schema';
+import { attachmentResponseSchema } from '../schemas/shared.schema';
 
 export function attachmentRoutes(
   fastify: FastifyInstance,

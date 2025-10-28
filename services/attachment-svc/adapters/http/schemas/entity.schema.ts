@@ -1,6 +1,5 @@
 import { Type } from '@sinclair/typebox';
-import { linkResponseSchema } from './attachment-link.schema';
-import { attachmentResponseSchema } from './attachment.schema';
+import { attachmentResponseSchema, linkResponseSchema } from './shared.schema';
 
 export const entityParamsSchema = Type.Object({
   entityType: Type.String({ minLength: 1 }),

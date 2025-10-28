@@ -1,5 +1,5 @@
 import { Type } from '@sinclair/typebox';
-import { linkResponseSchema } from './attachment-link.schema';
+import { attachmentResponseSchema, linkResponseSchema } from './shared.schema';
 
 // Request schemas
 export const attachmentIdParamsSchema = Type.Object({
@@ -14,22 +14,6 @@ export const downloadQuerySchema = Type.Object({
 });
 
 // Response schemas
-export const attachmentResponseSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  tenantId: Type.String({ format: 'uuid' }),
-  fileName: Type.String(),
-  fileDescription: Type.Union([Type.String(), Type.Null()]),
-  fileSize: Type.Number(),
-  fileHash: Type.String(),
-  contentType: Type.String(),
-  createdAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-  updatedBy: Type.String({ format: 'uuid' }),
-  version: Type.Number(),
-  isDeleted: Type.Boolean(),
-});
-
 export const uploadResponseSchema = Type.Object({
   attachment: attachmentResponseSchema,
   link: Type.Optional(linkResponseSchema),

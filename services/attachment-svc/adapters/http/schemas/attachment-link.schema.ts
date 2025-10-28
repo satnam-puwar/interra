@@ -1,6 +1,6 @@
 import { Type } from '@sinclair/typebox';
 import type { AttachmentLink } from '@domain/entities';
-import { attachmentResponseSchema } from './attachment.schema';
+import { attachmentResponseSchema, linkResponseSchema } from './shared.schema';
 
 // Request schemas
 export const attachmentIdParamsSchema = Type.Object({
@@ -19,16 +19,6 @@ export const createLinkSchema = Type.Object({
 });
 
 // Response schemas
-export const linkResponseSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  tenantId: Type.String({ format: 'uuid' }),
-  attachmentId: Type.String({ format: 'uuid' }),
-  entityType: Type.String(),
-  entityId: Type.String({ format: 'uuid' }),
-  metadata: Type.Optional(Type.Any()),
-  createdAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String({ format: 'uuid' }),
-});
 
 export const attachmentWithLinksSchema = Type.Object({
   attachment: Type.Object(attachmentResponseSchema),

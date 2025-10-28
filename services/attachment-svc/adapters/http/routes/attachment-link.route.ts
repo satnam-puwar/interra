@@ -14,9 +14,9 @@ import {
   attachmentIdParamsSchema,
   attachmentLinkParamsSchema,
   createLinkSchema,
-  linkResponseSchema,
   mapLinkToResponse,
 } from '../schemas/attachment-link.schema';
+import { linkResponseSchema } from '../schemas/shared.schema';
 
 export function attachmentLinkRoutes(
   fastify: FastifyInstance,
