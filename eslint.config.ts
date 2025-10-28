@@ -3,7 +3,8 @@ import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin';
 import boundaries from 'eslint-plugin-boundaries';
 import { recommended } from 'eslint-plugin-boundaries/config';
-import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+
 
 export default [
   {
