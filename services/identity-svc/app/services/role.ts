@@ -27,8 +27,8 @@ export class RoleService implements IRoleService {
     roleId: UUID,
     principal: Principal,
   ): Promise<{ role: Role; permissions: PermissionAttributes[] } | null> {
-    await this.authz.enforceOrThrow(principal, 'get-roles-by-id:read', {
-      kind: 'get-roles-by-id',
+    await this.authz.enforceOrThrow(principal, 'role:read', {
+      kind: 'role',
       id: principal.userId.attributes.value,
       service: SERVICE_NAME,
       uri: `user/${principal.userId.attributes.value}/roles/${roleId.attributes.value}`,

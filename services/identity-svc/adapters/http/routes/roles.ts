@@ -52,7 +52,7 @@ function transformRoleWithPermissionsToDTO(input: {
       createdBy: p.createdBy.attributes.value,
       updatedBy: p.updatedBy.attributes.value,
     })),
-  } as RoleWithPermissions;
+  };
 }
 
 // Role list query schema (pagination, sorting, filters)
