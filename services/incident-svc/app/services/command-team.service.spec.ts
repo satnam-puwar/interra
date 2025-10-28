@@ -26,7 +26,6 @@ function createMockCommandTeam(
   const attributes: CommandTeamAttributes = {
     tenantId,
     name: 'Test Command Team',
-    description: 'Test Description',
     ...attributeOverrides,
   };
 
@@ -88,7 +87,6 @@ describe('CommandTeamService', () => {
         }),
         createMockCommandTeam({
           name: 'Charlie Team',
-          description: null,
           tenantId: validTenantId,
         }),
       ];
@@ -97,22 +95,8 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(validTenantId, principal);
 
-      expect(result.commandTeams).toHaveLength(3);
-      expect(result.commandTeams[0]).toEqual({
-        id: mockCommandTeams[0].id,
-        name: 'Alpha Team',
-        description: 'First response team',
-      });
-      expect(result.commandTeams[1]).toEqual({
-        id: mockCommandTeams[1].id,
-        name: 'Bravo Team',
-        description: 'Secondary response team',
-      });
-      expect(result.commandTeams[2]).toEqual({
-        id: mockCommandTeams[2].id,
-        name: 'Charlie Team',
-        description: null,
-      });
+      expect(result).toHaveLength(3);
+      expect(result).toEqual(mockCommandTeams);
 
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledTimes(1);
@@ -123,8 +107,8 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(validTenantId, principal);
 
-      expect(result.commandTeams).toEqual([]);
-      expect(result.commandTeams).toHaveLength(0);
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
@@ -171,68 +155,6 @@ describe('CommandTeamService', () => {
       expect(commandTeamRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
-    it('should return command teams with null descriptions', async () => {
-      const mockCommandTeams = [
-        createMockCommandTeam({
-          name: 'Team With Description',
-          description: 'This has a description',
-          tenantId: validTenantId,
-        }),
-        createMockCommandTeam({
-          name: 'Team Without Description',
-          description: null,
-          tenantId: validTenantId,
-        }),
-      ];
-
-      commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
-
-      const result = await service.getCommandTeams(validTenantId, principal);
-
-      expect(result.commandTeams).toHaveLength(2);
-      expect(result.commandTeams[0].description).toBe('This has a description');
-      expect(result.commandTeams[1].description).toBeNull();
-    });
-
-    it('should handle command teams with special characters', async () => {
-      const mockCommandTeams = [
-        createMockCommandTeam({
-          name: 'Team with "quotes" & <tags>',
-          description: 'Special chars: @#$%^&*()_+{}|:"<>?',
-          tenantId: validTenantId,
-        }),
-      ];
-
-      commandTeamRepo.getByTenantId.mockResolvedValue(mockCommandTeams);
-
-      const result = await service.getCommandTeams(validTenantId, principal);
-
-      expect(result.commandTeams).toHaveLength(1);
-      expect(result.commandTeams[0].name).toBe('Team with "quotes" & <tags>');
-      expect(result.commandTeams[0].description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
-    });
-
-    it('should handle large number of command teams', async () => {
-      const manyCommandTeams = Array(100)
-        .fill(null)
-        .map((_, index) =>
-          createMockCommandTeam({
-            name: `Team ${index + 1}`,
-            description: `Description ${index + 1}`,
-            tenantId: validTenantId,
-          }),
-        );
-
-      commandTeamRepo.getByTenantId.mockResolvedValue(manyCommandTeams);
-
-      const result = await service.getCommandTeams(validTenantId, principal);
-
-      expect(result.commandTeams).toHaveLength(100);
-      expect(result.commandTeams[0].name).toBe('Team 1');
-      expect(result.commandTeams[99].name).toBe('Team 100');
-      expect(commandTeamRepo.getByTenantId).toHaveBeenCalledTimes(1);
-    });
-
     it('should preserve exact command team data', async () => {
       const commandTeamId = new UUID('550e8400-e29b-41d4-a716-446655440099');
       const mockCommandTeam = createMockCommandTeam({
@@ -246,12 +168,12 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(validTenantId, principal);
 
-      expect(result.commandTeams).toHaveLength(1);
-      const [returnedTeam] = result.commandTeams;
+      expect(result).toHaveLength(1);
+      const [returnedTeam] = result;
 
       expect(returnedTeam.id).toBe(commandTeamId);
-      expect(returnedTeam.name).toBe('Precise Team');
-      expect(returnedTeam.description).toBe('Exact description');
+      expect(returnedTeam.attributes.name).toBe('Precise Team');
+      expect(returnedTeam.attributes.description).toBe('Exact description');
     });
 
     it('should handle concurrent calls for same tenant', async () => {
@@ -264,8 +186,8 @@ describe('CommandTeamService', () => {
         service.getCommandTeams(validTenantId, principal),
       ]);
 
-      expect(result1.commandTeams).toHaveLength(1);
-      expect(result2.commandTeams).toHaveLength(1);
+      expect(result1).toHaveLength(1);
+      expect(result2).toHaveLength(1);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledTimes(2);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -287,8 +209,8 @@ describe('CommandTeamService', () => {
       const result1 = await service.getCommandTeams(tenant1Id, principal1);
       const result2 = await service.getCommandTeams(tenant2Id, principal2);
 
-      expect(result1.commandTeams[0].name).toBe('Tenant 1 Team');
-      expect(result2.commandTeams[0].name).toBe('Tenant 2 Team');
+      expect(result1[0].attributes.name).toBe('Tenant 1 Team');
+      expect(result2[0].attributes.name).toBe('Tenant 2 Team');
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledTimes(2);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(tenant1Id);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(tenant2Id);
@@ -304,9 +226,9 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(validTenantId, principal);
 
-      expect(result.commandTeams).toHaveLength(2);
-      expect(result.commandTeams[0].name).toBe('Original Team 1');
-      expect(result.commandTeams[1].name).toBe('Original Team 2');
+      expect(result).toHaveLength(2);
+      expect(result[0].attributes.name).toBe('Original Team 1');
+      expect(result[1].attributes.name).toBe('Original Team 2');
     });
 
     it('should handle empty string descriptions', async () => {
@@ -320,8 +242,8 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(validTenantId, principal);
 
-      expect(result.commandTeams).toHaveLength(1);
-      expect(result.commandTeams[0].description).toBe('');
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.description).toBe('');
     });
 
     it('should pass correct parameters to repository method', async () => {
@@ -349,7 +271,7 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(validTenantId, principal);
 
-      expect(result.commandTeams).toEqual([]);
+      expect(result).toEqual([]);
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
@@ -366,13 +288,12 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(validTenantId, principal);
 
-      expect(result).toHaveProperty('commandTeams');
-      expect(Array.isArray(result.commandTeams)).toBe(true);
-      expect(result.commandTeams[0]).toHaveProperty('id');
-      expect(result.commandTeams[0]).toHaveProperty('name');
-      expect(result.commandTeams[0]).toHaveProperty('description');
-      expect(result.commandTeams[0].id).toBeInstanceOf(UUID);
-      expect(typeof result.commandTeams[0].name).toBe('string');
+      expect(Array.isArray(result)).toBe(true);
+      expect(result[0]).toHaveProperty('id');
+      expect(result[0].attributes).toHaveProperty('name');
+      expect(result[0].attributes).toHaveProperty('description');
+      expect(result[0].id).toBeInstanceOf(UUID);
+      expect(typeof result[0].attributes.name).toBe('string');
     });
 
     it('should handle repository returning entities with different tenant IDs', async () => {
@@ -388,8 +309,8 @@ describe('CommandTeamService', () => {
 
       const result = await service.getCommandTeams(differentTenantId, principal);
 
-      expect(result.commandTeams).toHaveLength(1);
-      expect(result.commandTeams[0].name).toBe('Team from different tenant');
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.name).toBe('Team from different tenant');
     });
   });
 

@@ -1,10 +1,16 @@
+import type { Polygon } from 'geojson';
+
 export interface PerimeterDTO {
   id: string;
-  incidentId: string;
-  active: boolean;
-  affectedArea: number | null;
-  affectedAreaUnitOfMeasure: string | null;
-  geom: unknown | null;
   createdAt: string;
   updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    incidentId: string;
+    active: boolean;
+    affectedArea?: number | undefined;
+    affectedAreaUnitOfMeasure?: string | undefined;
+    geom?: Polygon | undefined;
+  };
 }

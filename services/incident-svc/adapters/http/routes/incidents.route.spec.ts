@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { Incident, WildfireMetadata, Perimeter } from '@domain/entities';
+import { Incident, WildfireMetadata, Perimeter, Agency, CommandTeam } from '@domain/entities';
 import type { IIncidentService } from '@domain/interfaces';
 import type { IAuthorizationService } from '@intterra/authz';
 import { fastifyAuthn, fastifyAuthz } from '@intterra/http';
@@ -101,6 +101,8 @@ describe('Incident Routes', () => {
           incidentStatus: testIncidentStatusId,
           state: requestBody.state,
           startedAt: new Date(requestBody.startedAt),
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -154,6 +156,8 @@ describe('Incident Routes', () => {
           incidentStatus: new UUID(requestBody.incidentStatus),
           state: requestBody.state,
           startedAt: new Date(requestBody.startedAt),
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -391,6 +395,8 @@ describe('Incident Routes', () => {
           incidentStatus: testIncidentStatusId,
           state: requestBody.state,
           startedAt: new Date(requestBody.startedAt),
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -456,6 +462,8 @@ describe('Incident Routes', () => {
           state: '06',
           startedAt: new Date('2025-10-13T10:30:00.000Z'),
           incidentCommandTeam: testCommandTeamId,
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -473,8 +481,6 @@ describe('Incident Routes', () => {
         },
         {
           id: new UUID(),
-          createdAt: new Date('2025-10-15T08:48:07.472Z'),
-          updatedAt: new Date('2025-10-15T08:48:07.472Z'),
           createdBy: testUserId,
           updatedBy: testUserId,
         },
@@ -487,7 +493,6 @@ describe('Incident Routes', () => {
           active: true,
           affectedArea: 200.75,
           affectedAreaUnitOfMeasure: 'acres',
-          geom: null,
         },
         {
           id: new UUID(),
@@ -503,28 +508,41 @@ describe('Incident Routes', () => {
         countyDetails: [
           {
             id: testCountyId1,
-            name: 'Los Angeles',
-            stateId: new UUID(),
+            attributes: {
+              name: 'Los Angeles',
+              stateId: new UUID(),
+              fipsCode: '',
+              fipsCounty: '',
+            },
           },
           {
             id: testCountyId2,
-            name: 'Orange',
-            stateId: new UUID(),
+            attributes: {
+              name: 'Orange',
+              stateId: new UUID(),
+              fipsCode: '',
+              fipsCounty: '',
+            },
           },
         ],
         agencyDetails: [
+          new Agency(
+            {
+              name: 'California Fire Department',
+              tenantId: testTenantId,
+            },
+            { createdBy: testUserId, updatedBy: testUserId, id: testAgencyId },
+          ),
+        ],
+        commandTeamDetails: new CommandTeam(
           {
-            id: testAgencyId,
-            name: 'California Fire Department',
+            name: 'Alpha Team',
+            description: 'Primary response team',
             tenantId: testTenantId,
           },
-        ],
-        commandTeamDetails: {
-          id: testCommandTeamId,
-          name: 'Alpha Team',
-          description: 'Primary response team',
-          tenantId: testTenantId,
-        },
+          { id: testCommandTeamId, createdBy: testUserId, updatedBy: testUserId },
+        ),
+
         wildfireMetadata: mockWildfireMetadata,
         perimeters: [mockPerimeter],
       };
@@ -545,13 +563,13 @@ describe('Incident Routes', () => {
       expect(body.id).toBe(mockIncident.id.attributes.value);
       expect(body.attributes.name).toBe('Wildfire at Pine Forest 1');
       expect(body.attributes.countyDetails).toHaveLength(2);
-      expect(body.attributes.countyDetails[0].name).toBe('Los Angeles');
+      expect(body.attributes.countyDetails[0].attributes.name).toBe('Los Angeles');
       expect(body.attributes.agencyDetails).toHaveLength(1);
-      expect(body.attributes.agencyDetails[0].name).toBe('California Fire Department');
-      expect(body.attributes.commandTeamDetails).not.toBeNull();
-      expect(body.attributes.commandTeamDetails.name).toBe('Alpha Team');
-      expect(body.attributes.wildfireMetadata).not.toBeNull();
-      expect(body.attributes.wildfireMetadata.acresBurned).toBe(150.5);
+      expect(body.attributes.agencyDetails[0].attributes.name).toBe('California Fire Department');
+      expect(body.attributes.commandTeamDetails).not.toBeUndefined();
+      expect(body.attributes.commandTeamDetails.attributes.name).toBe('Alpha Team');
+      expect(body.attributes.wildfireMetadata).not.toBeUndefined();
+      expect(body.attributes.wildfireMetadata.attributes.acresBurned).toBe(150.5);
       expect(body.attributes.perimeters).toHaveLength(1);
       expect(mockIncidentService.getIncidentDetails).toHaveBeenCalledTimes(1);
     });
@@ -565,6 +583,8 @@ describe('Incident Routes', () => {
           incidentStatus: testIncidentStatusId,
           state: '06',
           startedAt: new Date('2025-10-13T10:30:00.000Z'),
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -574,8 +594,6 @@ describe('Incident Routes', () => {
         incident: mockIncident,
         countyDetails: [],
         agencyDetails: [],
-        commandTeamDetails: null,
-        wildfireMetadata: null,
         perimeters: [],
       };
 
@@ -595,8 +613,8 @@ describe('Incident Routes', () => {
       expect(body.attributes.name).toBe('Small Incident');
       expect(body.attributes.countyDetails).toHaveLength(0);
       expect(body.attributes.agencyDetails).toHaveLength(0);
-      expect(body.attributes.commandTeamDetails).toBeNull();
-      expect(body.attributes.wildfireMetadata).toBeNull();
+      expect(body.attributes.commandTeamDetails).toBeUndefined();
+      expect(body.attributes.wildfireMetadata).toBeUndefined();
       expect(body.attributes.perimeters).toHaveLength(0);
     });
 
@@ -654,6 +672,8 @@ describe('Incident Routes', () => {
           incidentStatus: testIncidentStatusId,
           state: '06',
           startedAt: new Date('2025-10-13T10:30:00.000Z'),
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -663,8 +683,6 @@ describe('Incident Routes', () => {
         incident: mockIncident,
         countyDetails: [],
         agencyDetails: [],
-        commandTeamDetails: null,
-        wildfireMetadata: null,
         perimeters: [],
       };
 
@@ -692,6 +710,8 @@ describe('Incident Routes', () => {
           incidentStatus: testIncidentStatusId,
           state: '06',
           startedAt: new Date('2025-10-13T10:30:00.000Z'),
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -705,7 +725,6 @@ describe('Incident Routes', () => {
           acresBurned: 500.25,
           fuelType: 'Brush',
           containmentPercentage: 75,
-          expectedFullContainmentDate: null,
         },
         {
           id: new UUID(),
@@ -720,7 +739,6 @@ describe('Incident Routes', () => {
         incident: mockIncident,
         countyDetails: [],
         agencyDetails: [],
-        commandTeamDetails: null,
         wildfireMetadata: mockWildfireMetadata,
         perimeters: [],
       };
@@ -738,10 +756,10 @@ describe('Incident Routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = response.json();
-      expect(body.attributes.wildfireMetadata).not.toBeNull();
-      expect(body.attributes.wildfireMetadata.cause).toBe(causeId.attributes.value);
-      expect(body.attributes.wildfireMetadata.acresBurned).toBe(500.25);
-      expect(body.attributes.wildfireMetadata.containmentPercentage).toBe(75);
+      expect(body.attributes.wildfireMetadata).not.toBeUndefined();
+      expect(body.attributes.wildfireMetadata.attributes.cause).toBe(causeId.attributes.value);
+      expect(body.attributes.wildfireMetadata.attributes.acresBurned).toBe(500.25);
+      expect(body.attributes.wildfireMetadata.attributes.containmentPercentage).toBe(75);
     });
 
     it('should include multiple perimeters when present', async () => {
@@ -753,6 +771,8 @@ describe('Incident Routes', () => {
           incidentStatus: testIncidentStatusId,
           state: '06',
           startedAt: new Date('2025-10-13T10:30:00.000Z'),
+          isPublic: false,
+          hasAttachments: false,
         },
         testUserId,
         testUserId,
@@ -765,7 +785,6 @@ describe('Incident Routes', () => {
           active: true,
           affectedArea: 100,
           affectedAreaUnitOfMeasure: 'acres',
-          geom: null,
         },
         {
           id: new UUID(),
@@ -783,7 +802,6 @@ describe('Incident Routes', () => {
           active: false,
           affectedArea: 50,
           affectedAreaUnitOfMeasure: 'acres',
-          geom: null,
         },
         {
           id: new UUID(),
@@ -798,8 +816,6 @@ describe('Incident Routes', () => {
         incident: mockIncident,
         countyDetails: [],
         agencyDetails: [],
-        commandTeamDetails: null,
-        wildfireMetadata: null,
         perimeters: [mockPerimeter1, mockPerimeter2],
       };
 
@@ -817,10 +833,10 @@ describe('Incident Routes', () => {
       expect(response.statusCode).toBe(200);
       const body = response.json();
       expect(body.attributes.perimeters).toHaveLength(2);
-      expect(body.attributes.perimeters[0].active).toBe(true);
-      expect(body.attributes.perimeters[0].affectedArea).toBe(100);
-      expect(body.attributes.perimeters[1].active).toBe(false);
-      expect(body.attributes.perimeters[1].affectedArea).toBe(50);
+      expect(body.attributes.perimeters[0].attributes.active).toBe(true);
+      expect(body.attributes.perimeters[0].attributes.affectedArea).toBe(100);
+      expect(body.attributes.perimeters[1].attributes.active).toBe(false);
+      expect(body.attributes.perimeters[1].attributes.affectedArea).toBe(50);
     });
   });
 });

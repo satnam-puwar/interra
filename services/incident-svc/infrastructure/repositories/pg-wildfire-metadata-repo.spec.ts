@@ -180,11 +180,11 @@ describe('PgWildfireMetadataRepo', () => {
       );
 
       expect(metadata).not.toBeNull();
-      expect(metadata?.cause).toBeNull();
-      expect(metadata?.acresBurned).toBeNull();
-      expect(metadata?.fuelType).toBeNull();
+      expect(metadata?.cause).toBeUndefined();
+      expect(metadata?.acresBurned).toBeUndefined();
+      expect(metadata?.fuelType).toBeUndefined();
       expect(metadata?.containmentPercentage).toBe(0);
-      expect(metadata?.expectedFullContainmentDate).toBeNull();
+      expect(metadata?.expectedFullContainmentDate).toBeUndefined();
     });
 
     it('should return null when no metadata exists', async () => {

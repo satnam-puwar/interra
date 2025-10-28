@@ -45,11 +45,7 @@ describe('WildfireMetadata Entity', () => {
       {
         tenantId,
         incidentId,
-        cause: null,
-        acresBurned: null,
-        fuelType: null,
         containmentPercentage: 0,
-        expectedFullContainmentDate: null,
       },
       {
         id: metadataId,
@@ -60,11 +56,11 @@ describe('WildfireMetadata Entity', () => {
       },
     );
 
-    expect(metadata.cause).toBeNull();
-    expect(metadata.acresBurned).toBeNull();
-    expect(metadata.fuelType).toBeNull();
+    expect(metadata.cause).toBeUndefined();
+    expect(metadata.acresBurned).toBeUndefined();
+    expect(metadata.fuelType).toBeUndefined();
     expect(metadata.containmentPercentage).toBe(0);
-    expect(metadata.expectedFullContainmentDate).toBeNull();
+    expect(metadata.expectedFullContainmentDate).toBeUndefined();
   });
 
   it('should have proper getters', () => {
@@ -101,11 +97,7 @@ describe('WildfireMetadata Entity', () => {
       {
         tenantId,
         incidentId,
-        cause: null,
-        acresBurned: null,
-        fuelType: null,
         containmentPercentage: 0,
-        expectedFullContainmentDate: null,
       },
       {
         id: metadataId,
@@ -128,7 +120,6 @@ describe('WildfireMetadata Entity', () => {
         acresBurned: 2500,
         fuelType: 'Timber',
         containmentPercentage: 100,
-        expectedFullContainmentDate: null,
       },
       {
         id: metadataId,

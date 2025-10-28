@@ -27,11 +27,11 @@ export class PgWildfireMetadataRepo implements IWildfireMetadataRepository {
     const attributes: WildfireMetadataAttributes = {
       tenantId: new UUID(wildfireRow.tenantId),
       incidentId: new UUID(wildfireRow.incidentId ?? ''),
-      cause: wildfireRow.cause != null ? new UUID(wildfireRow.cause) : null,
-      acresBurned: wildfireRow.acresBurned,
-      fuelType: wildfireRow.fuelType,
+      cause: wildfireRow.cause != null ? new UUID(wildfireRow.cause) : undefined,
+      acresBurned: wildfireRow.acresBurned ?? undefined,
+      fuelType: wildfireRow.fuelType ?? undefined,
       containmentPercentage: Number(wildfireRow.containmentPercentage),
-      expectedFullContainmentDate: wildfireRow.expectedFullContainmentDate,
+      expectedFullContainmentDate: wildfireRow.expectedFullContainmentDate ?? undefined,
     };
 
     return new WildfireMetadata(attributes, {

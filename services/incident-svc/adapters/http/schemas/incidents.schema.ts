@@ -1,10 +1,10 @@
 import { Type } from '@sinclair/typebox';
 import { createEntitySchema, pointSchema } from '@intterra/http';
-import { countyDetailsSchema } from './county.schema';
-import { agencyDetailsSchema } from './agency.schema';
-import { commandTeamDetailsSchema } from './command-team.schema';
+import { countySchema } from './county.schema';
 import { wildfireMetadataSchema } from './wildfire-metadata.schema';
 import { perimeterSchema } from './perimeter.schema';
+import { agencySchema } from './agency.schema';
+import { commandTeamSchema } from './command-team.schema';
 
 const incidentAttributes = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
@@ -54,27 +54,27 @@ export const createIncidentRequestSchema = Type.Object({
 const incidentDetailsAttributes = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
   name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
+  description: Type.Optional(Type.String()),
   incidentTypeId: Type.String({ format: 'uuid' }),
-  incidentSubTypeId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+  incidentSubTypeId: Type.Optional(Type.String({ format: 'uuid' })),
   incidentStatus: Type.String({ format: 'uuid' }),
   state: Type.String(),
-  counties: Type.Union([Type.Array(Type.String()), Type.Null()]),
+  counties: Type.Optional(Type.Array(Type.String())),
   startedAt: Type.String({ format: 'date-time' }),
-  endedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-  workspaceId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-  incidentCommandTeam: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-  adminUnits: Type.Union([Type.Array(Type.String()), Type.Null()]),
-  locationDescription: Type.Union([Type.String(), Type.Null()]),
-  geom: Type.Optional(Type.Union([Type.Unknown(), Type.Null()])),
+  endedAt: Type.Optional(Type.String({ format: 'date-time' })),
+  workspaceId: Type.Optional(Type.String({ format: 'uuid' })),
+  incidentCommandTeam: Type.Optional(Type.String({ format: 'uuid' })),
+  adminUnits: Type.Optional(Type.Array(Type.String())),
+  locationDescription: Type.Optional(Type.String()),
+  geom: Type.Optional(Type.Optional(Type.Unknown())),
   isPublic: Type.Boolean(),
   hasAttachments: Type.Boolean(),
-  parentIncidentId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-  hyperlinks: Type.Union([Type.Array(Type.Unknown()), Type.Null()]),
-  countyDetails: Type.Array(countyDetailsSchema),
-  agencyDetails: Type.Array(agencyDetailsSchema),
-  commandTeamDetails: Type.Union([commandTeamDetailsSchema, Type.Null()]),
-  wildfireMetadata: Type.Union([wildfireMetadataSchema, Type.Null()]),
+  parentIncidentId: Type.Optional(Type.String({ format: 'uuid' })),
+  hyperlinks: Type.Optional(Type.Array(Type.Unknown())),
+  countyDetails: Type.Array(countySchema),
+  agencyDetails: Type.Array(agencySchema),
+  commandTeamDetails: Type.Optional(commandTeamSchema),
+  wildfireMetadata: Type.Optional(wildfireMetadataSchema),
   perimeters: Type.Array(perimeterSchema),
 });
 

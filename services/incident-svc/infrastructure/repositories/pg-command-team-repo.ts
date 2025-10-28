@@ -1,5 +1,5 @@
 import { type Kysely, type Selectable } from 'kysely';
-import type { ICommandTeamRepository, CommandTeamDetails } from '@domain/interfaces';
+import type { ICommandTeamRepository } from '@domain/interfaces';
 import { CommandTeam } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -11,7 +11,7 @@ function reconstructCommandTeam(
     {
       tenantId: new UUID(commandTeamData.tenantId),
       name: commandTeamData.name,
-      description: commandTeamData.description,
+      description: commandTeamData.description ?? undefined,
     },
     {
       id: new UUID(commandTeamData.id),
@@ -42,10 +42,10 @@ export class PgCommandTeamRepo implements ICommandTeamRepository {
     return commandTeams.map(reconstructCommandTeam);
   }
 
-  async getById(id: UUID, tenantId: UUID): Promise<CommandTeamDetails | null> {
+  async getById(id: UUID, tenantId: UUID): Promise<CommandTeam | null> {
     const commandTeam = await this._client
       .selectFrom('core.command_teams')
-      .select(['id', 'name', 'description', 'tenantId'])
+      .selectAll()
       .where('id', '=', id.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .where('deletedAt', 'is', null)
@@ -55,11 +55,6 @@ export class PgCommandTeamRepo implements ICommandTeamRepository {
       return null;
     }
 
-    return {
-      id: new UUID(commandTeam.id),
-      name: commandTeam.name,
-      description: commandTeam.description,
-      tenantId: new UUID(commandTeam.tenantId),
-    };
+    return reconstructCommandTeam(commandTeam);
   }
 }

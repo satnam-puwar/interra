@@ -1,13 +1,14 @@
+import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 
-export const wildfireMetadataSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
+export const wildfireMetadataAttributes = Type.Object({
   incidentId: Type.String({ format: 'uuid' }),
-  cause: Type.Union([Type.String(), Type.Null()]),
-  acresBurned: Type.Union([Type.Number(), Type.Null()]),
-  fuelType: Type.Union([Type.String(), Type.Null()]),
+  cause: Type.Optional(Type.String()),
+  acresBurned: Type.Optional(Type.Number()),
+  fuelType: Type.Optional(Type.String()),
   containmentPercentage: Type.Number(),
-  expectedFullContainmentDate: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
+  expectedFullContainmentDate: Type.Optional(Type.String({ format: 'date-time' })),
 });
+
+// TODO: this probably shouldn't be an entity
+export const wildfireMetadataSchema = createEntitySchema(wildfireMetadataAttributes);

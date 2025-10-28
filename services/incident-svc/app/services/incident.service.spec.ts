@@ -1,7 +1,14 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { IncidentService } from './incident.service';
-import { Incident, WildfireMetadata, Perimeter } from '@domain/entities';
+import {
+  Incident,
+  WildfireMetadata,
+  Perimeter,
+  CommandTeam,
+  County,
+  Agency,
+} from '@domain/entities';
 import type { IncidentAttributes } from '@domain/entities/incident';
 import type {
   IIncidentRepository,
@@ -411,27 +418,32 @@ describe('IncidentService', () => {
       });
 
       const mockCountyDetails = [
-        {
-          id: new UUID(),
+        new County(new UUID(), {
           name: 'Los Angeles',
           stateId: new UUID(),
-        },
+          fipsCode: '06037',
+          fipsCounty: '037',
+        }),
       ];
 
       const mockAgencyDetails = [
-        {
-          id: new UUID(),
-          name: 'California Fire Department',
-          tenantId: validTenantId,
-        },
+        new Agency(
+          {
+            name: 'California Fire Department',
+            tenantId: validTenantId,
+          },
+          { id: new UUID(), createdBy: validUserId, updatedBy: validUserId },
+        ),
       ];
 
-      const mockCommandTeamDetails = {
-        id: commandTeamId,
-        name: 'Alpha Team',
-        description: 'Primary response team',
-        tenantId: validTenantId,
-      };
+      const mockCommandTeamDetails = new CommandTeam(
+        {
+          name: 'Alpha Team',
+          description: 'Primary response team',
+          tenantId: validTenantId,
+        },
+        { id: commandTeamId, createdBy: validUserId, updatedBy: validUserId },
+      );
 
       const mockWildfireMetadata = new WildfireMetadata(
         {
@@ -460,7 +472,6 @@ describe('IncidentService', () => {
             active: true,
             affectedArea: 200.75,
             affectedAreaUnitOfMeasure: 'acres',
-            geom: null,
           },
           {
             id: new UUID(),
@@ -526,8 +537,8 @@ describe('IncidentService', () => {
       expect(result.incident).toBe(mockIncident);
       expect(result.countyDetails).toHaveLength(0);
       expect(result.agencyDetails).toHaveLength(0);
-      expect(result.commandTeamDetails).toBeNull();
-      expect(result.wildfireMetadata).toBeNull();
+      expect(result.commandTeamDetails).toBeUndefined();
+      expect(result.wildfireMetadata).toBeUndefined();
       expect(result.perimeters).toHaveLength(0);
     });
 
@@ -602,7 +613,6 @@ describe('IncidentService', () => {
           acresBurned: 500.25,
           fuelType: 'Brush',
           containmentPercentage: 75,
-          expectedFullContainmentDate: null,
         },
         {
           id: new UUID(),
@@ -642,7 +652,6 @@ describe('IncidentService', () => {
             active: true,
             affectedArea: 100,
             affectedAreaUnitOfMeasure: 'acres',
-            geom: null,
           },
           {
             id: new UUID(),
@@ -659,7 +668,6 @@ describe('IncidentService', () => {
             active: false,
             affectedArea: 50,
             affectedAreaUnitOfMeasure: 'acres',
-            geom: null,
           },
           {
             id: new UUID(),
@@ -692,12 +700,17 @@ describe('IncidentService', () => {
         incidentCommandTeam: commandTeamId,
       });
 
-      const mockCommandTeamDetails = {
-        id: commandTeamId,
-        name: 'Beta Team',
-        description: null,
-        tenantId: validTenantId,
-      };
+      const mockCommandTeamDetails = new CommandTeam(
+        {
+          name: 'Beta Team',
+          tenantId: validTenantId,
+        },
+        {
+          id: commandTeamId,
+          createdBy: validUserId,
+          updatedBy: validUserId,
+        },
+      );
 
       incidentRepo.getById.mockResolvedValue(mockIncident);
       countyRepo.getByIncidentId.mockResolvedValue([]);
@@ -708,9 +721,9 @@ describe('IncidentService', () => {
 
       const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
 
-      expect(result.commandTeamDetails).not.toBeNull();
-      expect(result.commandTeamDetails?.name).toBe('Beta Team');
-      expect(result.commandTeamDetails?.description).toBeNull();
+      expect(result.commandTeamDetails).not.toBeUndefined();
+      expect(result.commandTeamDetails?.attributes.name).toBe('Beta Team');
+      expect(result.commandTeamDetails?.attributes.description).toBeUndefined();
     });
   });
 });

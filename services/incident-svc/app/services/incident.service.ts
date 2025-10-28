@@ -40,7 +40,16 @@ export class IncidentService implements IIncidentService {
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/incident`,
     });
-    const incident = Incident.create({ ...payload, tenantId }, userId, userId);
+    const incident = Incident.create(
+      {
+        ...payload,
+        tenantId,
+        isPublic: payload.isPublic ?? false,
+        hasAttachments: payload.hasAttachments ?? false,
+      },
+      userId,
+      userId,
+    );
 
     return this.incidentRepo.save(incident);
   }
@@ -72,7 +81,7 @@ export class IncidentService implements IIncidentService {
         this.agencyRepo.getByIncidentId(incidentId, tenantId),
         incident.attributes.incidentCommandTeam
           ? this.commandTeamRepo.getById(incident.attributes.incidentCommandTeam, tenantId)
-          : Promise.resolve(null),
+          : Promise.resolve(undefined),
         this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId),
         this.perimeterRepo.getByIncidentId(incidentId, tenantId),
       ]);
@@ -81,8 +90,8 @@ export class IncidentService implements IIncidentService {
       incident,
       countyDetails,
       agencyDetails,
-      commandTeamDetails,
-      wildfireMetadata,
+      commandTeamDetails: commandTeamDetails ?? undefined,
+      wildfireMetadata: wildfireMetadata ?? undefined,
       perimeters,
     };
   }

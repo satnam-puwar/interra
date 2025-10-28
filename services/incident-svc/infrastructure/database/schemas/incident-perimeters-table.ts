@@ -1,5 +1,6 @@
 import type { Generated } from 'kysely';
 import type { EntityTable } from './base-entity-table';
+import type { Polygon } from 'geojson';
 
 export interface IncidentPerimetersTable extends EntityTable {
   tenantId: string;
@@ -7,5 +8,5 @@ export interface IncidentPerimetersTable extends EntityTable {
   active: Generated<boolean>;
   affectedArea: number | null;
   affectedAreaUnitOfMeasure: string | null;
-  geom: unknown | null; // PostGIS geometry
+  geom: Polygon | null;
 }

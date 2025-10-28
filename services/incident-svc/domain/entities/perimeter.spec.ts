@@ -56,9 +56,6 @@ describe('Perimeter Entity', () => {
         tenantId,
         incidentId,
         active: false,
-        affectedArea: null,
-        affectedAreaUnitOfMeasure: null,
-        geom: null,
       },
       {
         id: perimeterId,
@@ -70,9 +67,9 @@ describe('Perimeter Entity', () => {
     );
 
     expect(perimeter.active).toBe(false);
-    expect(perimeter.affectedArea).toBeNull();
-    expect(perimeter.affectedAreaUnitOfMeasure).toBeNull();
-    expect(perimeter.geom).toBeNull();
+    expect(perimeter.affectedArea).toBeUndefined();
+    expect(perimeter.affectedAreaUnitOfMeasure).toBeUndefined();
+    expect(perimeter.geom).toBeUndefined();
   });
 
   it('should have proper getters', () => {

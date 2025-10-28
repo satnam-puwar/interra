@@ -1,5 +1,7 @@
 export interface CountyDetailsDTO {
   id: string;
-  name: string;
-  stateId: string;
+  attributes: {
+    name: string;
+    stateId: string;
+  };
 }

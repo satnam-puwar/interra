@@ -6,9 +6,9 @@ export interface PerimeterAttributes {
   tenantId: UUID;
   incidentId: UUID;
   active: boolean;
-  affectedArea: number | null;
-  affectedAreaUnitOfMeasure: string | null;
-  geom: Polygon | null;
+  affectedArea?: number | undefined;
+  affectedAreaUnitOfMeasure?: string | undefined;
+  geom?: Polygon | undefined;
 }
 
 export class Perimeter extends Entity<PerimeterAttributes> {
@@ -24,15 +24,15 @@ export class Perimeter extends Entity<PerimeterAttributes> {
     return this.attributes.active;
   }
 
-  get affectedArea(): number | null {
+  get affectedArea(): number | undefined {
     return this.attributes.affectedArea;
   }
 
-  get affectedAreaUnitOfMeasure(): string | null {
+  get affectedAreaUnitOfMeasure(): string | undefined {
     return this.attributes.affectedAreaUnitOfMeasure;
   }
 
-  get geom(): Polygon | null {
+  get geom(): Polygon | undefined {
     return this.attributes.geom;
   }
 }

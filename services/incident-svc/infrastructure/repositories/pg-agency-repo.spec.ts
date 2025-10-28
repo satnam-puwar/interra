@@ -47,7 +47,6 @@ describe('PgAgencyRepo', () => {
       {
         tenantId: tenantId,
         name: 'Test Agency',
-        description: 'Test agency description',
         ...overrides,
       },
       new UUID(systemUserId),
@@ -166,7 +165,6 @@ describe('PgAgencyRepo', () => {
 
       const agencyWithoutDescription = createMockAgency({
         name: 'Agency Without Description',
-        description: null,
       });
 
       await db
@@ -203,7 +201,7 @@ describe('PgAgencyRepo', () => {
       const withoutDesc = result.find(a => a.attributes.name === 'Agency Without Description');
 
       expect(withDesc?.attributes.description).toBe('This has a description');
-      expect(withoutDesc?.attributes.description).toBeNull();
+      expect(withoutDesc?.attributes.description).toBeUndefined();
     });
 
     it('should not return agencies from other tenants', async () => {
@@ -615,9 +613,9 @@ describe('PgAgencyRepo', () => {
 
       expect(result).toHaveLength(2);
       expect(result[0].id).toBeInstanceOf(UUID);
-      expect(result[0].tenantId).toBeInstanceOf(UUID);
-      expect(result.map(a => a.name)).toContain('Fire Department');
-      expect(result.map(a => a.name)).toContain('Police Department');
+      expect(result[0].attributes.tenantId).toBeInstanceOf(UUID);
+      expect(result.map(a => a.attributes.name)).toContain('Fire Department');
+      expect(result.map(a => a.attributes.name)).toContain('Police Department');
     });
 
     it('should return empty array when incident has no agencies', async () => {
@@ -707,51 +705,7 @@ describe('PgAgencyRepo', () => {
       );
 
       expect(result).toHaveLength(1);
-      expect(result[0].tenantId.attributes.value).toBe(testTenantId);
-    });
-
-    it('should return only AgencyDetails, not full Agency entities', async () => {
-      const agency = createMockAgency({
-        name: 'Details Test Agency',
-        description: 'Testing details structure',
-      });
-
-      await db
-        .insertInto('core.agencies')
-        .values({
-          id: agency.id.attributes.value,
-          tenantId: testTenantId,
-          name: agency.attributes.name,
-          description: agency.attributes.description,
-          createdBy: systemUserId,
-          createdAt: agency.createdAt,
-          updatedBy: systemUserId,
-          updatedAt: agency.updatedAt,
-        })
-        .execute();
-
-      await db
-        .insertInto('core.incident_agencies')
-        .values({
-          tenantId: testTenantId,
-          incidentId: testIncidentId,
-          agencyId: agency.id.attributes.value,
-          createdBy: systemUserId,
-          updatedBy: systemUserId,
-        })
-        .execute();
-
-      const result = await agencyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
-
-      expect(result).toHaveLength(1);
-      expect(result[0]).toHaveProperty('id');
-      expect(result[0]).toHaveProperty('name');
-      expect(result[0]).toHaveProperty('tenantId');
-      expect(result[0]).not.toHaveProperty('description');
-      expect(result[0]).not.toHaveProperty('createdAt');
+      expect(result[0].attributes.tenantId.attributes.value).toBe(testTenantId);
     });
 
     it('should handle multiple agencies for same incident', async () => {
@@ -798,7 +752,7 @@ describe('PgAgencyRepo', () => {
 
       expect(result).toHaveLength(5);
       result.forEach(agency => {
-        expect(agency.name).toMatch(/^Agency \d+$/);
+        expect(agency.attributes.name).toMatch(/^Agency \d+$/);
       });
     });
 

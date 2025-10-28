@@ -16,16 +16,16 @@ export interface AgencyDetails {
 export interface CommandTeamDetails {
   id: UUID;
   name: string;
-  description: string | null;
+  description?: string | undefined;
   tenantId: UUID;
 }
 
 export interface IncidentDetailsData {
-  incident: Incident | null;
+  incident?: Incident | undefined;
   countyDetails: CountyDetails[];
   agencyDetails: AgencyDetails[];
-  commandTeamDetails: CommandTeamDetails | null;
-  wildfireMetadata: WildfireMetadata | null;
+  commandTeamDetails?: CommandTeamDetails | undefined;
+  wildfireMetadata?: WildfireMetadata | undefined;
   perimeters: Perimeter[];
 }
 

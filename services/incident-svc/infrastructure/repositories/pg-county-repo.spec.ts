@@ -63,10 +63,9 @@ describe('PgCountyRepo', () => {
       .execute();
   });
 
-  function createMockCounty(overrides?: Partial<CountyAttributes>): County {
+  function createMockCounty(overrides?: Partial<CountyAttributes>, id?: UUID): County {
     const stateId = overrides?.stateId ?? new UUID(testStateId1);
-    return new County({
-      id: overrides?.id ?? new UUID(),
+    return new County(id ?? new UUID(), {
       stateId: stateId,
       fipsCounty: '001',
       fipsCode: '01001',
@@ -638,9 +637,9 @@ describe('PgCountyRepo', () => {
 
       expect(result).toHaveLength(2);
       expect(result[0].id).toBeInstanceOf(UUID);
-      expect(result[0].stateId).toBeInstanceOf(UUID);
-      expect(result.map(c => c.name)).toContain('Jefferson County');
-      expect(result.map(c => c.name)).toContain('Madison County');
+      expect(result[0].attributes.stateId).toBeInstanceOf(UUID);
+      expect(result.map(c => c.attributes.name)).toContain('Jefferson County');
+      expect(result.map(c => c.attributes.name)).toContain('Madison County');
     });
 
     it('should return empty array when incident has no counties', async () => {
@@ -728,7 +727,7 @@ describe('PgCountyRepo', () => {
       );
 
       expect(result).toHaveLength(1);
-      expect(result[0].stateId.attributes.value).toBe(testStateId1);
+      expect(result[0].attributes.stateId.attributes.value).toBe(testStateId1);
     });
   });
 });

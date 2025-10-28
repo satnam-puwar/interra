@@ -4,11 +4,11 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 export interface WildfireMetadataAttributes {
   tenantId: UUID;
   incidentId: UUID;
-  cause: UUID | null;
-  acresBurned: number | null;
-  fuelType: string | null;
+  cause?: UUID | undefined;
+  acresBurned?: number | undefined;
+  fuelType?: string | undefined;
   containmentPercentage: number;
-  expectedFullContainmentDate: Date | null;
+  expectedFullContainmentDate?: Date | undefined;
 }
 
 export class WildfireMetadata extends Entity<WildfireMetadataAttributes> {
@@ -20,15 +20,15 @@ export class WildfireMetadata extends Entity<WildfireMetadataAttributes> {
     return this.attributes.incidentId;
   }
 
-  get cause(): UUID | null {
+  get cause(): UUID | undefined {
     return this.attributes.cause;
   }
 
-  get acresBurned(): number | null {
+  get acresBurned(): number | undefined {
     return this.attributes.acresBurned;
   }
 
-  get fuelType(): string | null {
+  get fuelType(): string | undefined {
     return this.attributes.fuelType;
   }
 
@@ -36,7 +36,7 @@ export class WildfireMetadata extends Entity<WildfireMetadataAttributes> {
     return this.attributes.containmentPercentage;
   }
 
-  get expectedFullContainmentDate(): Date | null {
+  get expectedFullContainmentDate(): Date | undefined {
     return this.attributes.expectedFullContainmentDate;
   }
 }

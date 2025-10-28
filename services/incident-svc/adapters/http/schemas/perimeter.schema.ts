@@ -1,12 +1,12 @@
+import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 
-export const perimeterSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
+const perimeterAttributes = Type.Object({
   incidentId: Type.String({ format: 'uuid' }),
   active: Type.Boolean(),
-  affectedArea: Type.Union([Type.Number(), Type.Null()]),
-  affectedAreaUnitOfMeasure: Type.Union([Type.String(), Type.Null()]),
-  geom: Type.Union([Type.Unknown(), Type.Null()]),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
+  affectedArea: Type.Optional(Type.Number()),
+  affectedAreaUnitOfMeasure: Type.Optional(Type.String()),
+  geom: Type.Optional(Type.Unknown()),
 });
+
+export const perimeterSchema = createEntitySchema(perimeterAttributes);

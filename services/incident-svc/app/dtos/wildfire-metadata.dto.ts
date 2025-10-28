@@ -1,11 +1,15 @@
 export interface WildfireMetadataDTO {
   id: string;
-  incidentId: string;
-  cause: string | null;
-  acresBurned: number | null;
-  fuelType: string | null;
-  containmentPercentage: number;
-  expectedFullContainmentDate: string | null;
   createdAt: string;
   updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    incidentId: string;
+    cause?: string | undefined;
+    acresBurned?: number | undefined;
+    fuelType?: string | undefined;
+    containmentPercentage: number;
+    expectedFullContainmentDate?: string | undefined;
+  };
 }

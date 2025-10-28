@@ -157,7 +157,7 @@ describe('PgPerimeterRepo', () => {
       expect(perimeters[0].affectedArea).toBe(1000.5);
       expect(perimeters[0].affectedAreaUnitOfMeasure).toBe('acres');
       expect(perimeters[1].active).toBe(false);
-      expect(perimeters[1].geom).toBeNull();
+      expect(perimeters[1].attributes.geom).toBeUndefined();
     });
 
     it('should return empty array when no perimeters exist', async () => {

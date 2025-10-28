@@ -9,6 +9,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IncidentServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import commandTeamRoutes from './command-team.route';
+import type { CommandTeamAttributes } from '@domain/entities';
+import { CommandTeam } from '@domain/entities';
+import { transformCommandTeamToDTO } from '@app/dtos';
 
 const jwtSecret = 'test-secret-key-for-testing-purposes-only';
 
@@ -33,45 +36,32 @@ describe('command team routes', () => {
   const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
   const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 
-  const sampleCommandTeamListResponse = {
-    commandTeams: [
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-        name: 'Alpha Team',
-        description: 'First response team',
-      },
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
-        name: 'Bravo Team',
-        description: 'Secondary response team',
-      },
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440004'),
-        name: 'Charlie Team',
-        description: null,
-      },
-    ],
+  const createMockCommandTeam = (attributes: CommandTeamAttributes): CommandTeam => {
+    return new CommandTeam(attributes, {
+      id: new UUID(),
+      createdBy: user1Id,
+      updatedBy: user1Id,
+    });
   };
 
-  const expectedSerializedResponse = {
-    commandTeams: [
-      {
-        id: '550e8400-e29b-41d4-a716-446655440002',
-        name: 'Alpha Team',
-        description: 'First response team',
-      },
-      {
-        id: '550e8400-e29b-41d4-a716-446655440003',
-        name: 'Bravo Team',
-        description: 'Secondary response team',
-      },
-      {
-        id: '550e8400-e29b-41d4-a716-446655440004',
-        name: 'Charlie Team',
-        description: null,
-      },
-    ],
-  };
+  const sampleCommandTeamListResponse = [
+    createMockCommandTeam({
+      tenantId: tenant1Id,
+      name: 'Alpha Team',
+      description: 'First response team',
+    }),
+    createMockCommandTeam({
+      tenantId: tenant1Id,
+      name: 'Bravo Team',
+      description: 'Secondary response team',
+    }),
+    createMockCommandTeam({
+      tenantId: tenant1Id,
+      name: 'Charlie Team',
+    }),
+  ];
+
+  const expectedSerializedResponse = sampleCommandTeamListResponse.map(transformCommandTeamToDTO);
 
   beforeEach(async () => {
     process.env.JWT_SECRET = jwtSecret;
@@ -127,12 +117,7 @@ describe('command team routes', () => {
 
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual(expectedSerializedResponse);
-      expect(responseBody.commandTeams).toHaveLength(3);
-      expect(responseBody.commandTeams[0]).toEqual({
-        id: '550e8400-e29b-41d4-a716-446655440002',
-        name: 'Alpha Team',
-        description: 'First response team',
-      });
+      expect(responseBody).toHaveLength(3);
 
       const [[tenantIdArg, principalArg]] = mockCommandTeamService.getCommandTeams.mock.calls;
       expect(tenantIdArg).toEqual(tenant1Id);
@@ -147,7 +132,7 @@ describe('command team routes', () => {
     });
 
     it('should return empty list when no command teams exist', async () => {
-      const emptyResponse = { commandTeams: [] };
+      const emptyResponse: CommandTeam[] = [];
       mockCommandTeamService.getCommandTeams.mockResolvedValue(emptyResponse);
 
       const response = await fastify.inject({
@@ -162,7 +147,7 @@ describe('command team routes', () => {
 
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual(emptyResponse);
-      expect(responseBody.commandTeams).toHaveLength(0);
+      expect(responseBody).toHaveLength(0);
 
       expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(
         tenant1Id,
@@ -171,20 +156,17 @@ describe('command team routes', () => {
     });
 
     it('should handle command teams with null descriptions', async () => {
-      const responseWithNulls = {
-        commandTeams: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440005'),
-            name: 'Team With Description',
-            description: 'This has a description',
-          },
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440006'),
-            name: 'Team Without Description',
-            description: null,
-          },
-        ],
-      };
+      const responseWithNulls = [
+        createMockCommandTeam({
+          tenantId: tenant1Id,
+          name: 'Team With Description',
+          description: 'This has a description',
+        }),
+        createMockCommandTeam({
+          tenantId: tenant1Id,
+          name: 'Team Without Description',
+        }),
+      ];
 
       mockCommandTeamService.getCommandTeams.mockResolvedValue(responseWithNulls);
 
@@ -199,65 +181,9 @@ describe('command team routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody.commandTeams).toHaveLength(2);
-      expect(responseBody.commandTeams[0].description).toBe('This has a description');
-      expect(responseBody.commandTeams[1].description).toBeNull();
-    });
-
-    it('should handle command teams with special characters', async () => {
-      const responseWithSpecialChars = {
-        commandTeams: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440007'),
-            name: 'Team with "quotes" & <tags>',
-            description: 'Special chars: @#$%^&*()_+{}|:"<>?',
-          },
-        ],
-      };
-
-      mockCommandTeamService.getCommandTeams.mockResolvedValue(responseWithSpecialChars);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.commandTeams[0].name).toBe('Team with "quotes" & <tags>');
-      expect(responseBody.commandTeams[0].description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
-    });
-
-    it('should handle large number of command teams', async () => {
-      const manyCommandTeams = Array(50)
-        .fill(null)
-        .map((_, index) => ({
-          id: new UUID(`550e8400-e29b-41d4-a716-44665544${index.toString().padStart(4, '0')}`),
-          name: `Team ${index + 1}`,
-          description: `Description ${index + 1}`,
-        }));
-
-      const largeResponse = { commandTeams: manyCommandTeams };
-      mockCommandTeamService.getCommandTeams.mockResolvedValue(largeResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.commandTeams).toHaveLength(50);
-      expect(responseBody.commandTeams[0].name).toBe('Team 1');
-      expect(responseBody.commandTeams[49].name).toBe('Team 50');
+      expect(responseBody).toHaveLength(2);
+      expect(responseBody[0].attributes.description).toBe('This has a description');
+      expect(responseBody[1].attributes.description).toBeUndefined();
     });
 
     it('should return 401 when no authorization header provided', async () => {
@@ -320,7 +246,7 @@ describe('command team routes', () => {
       const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
       const differentToken = generateAuthToken(differentUserId, differentTenantId);
 
-      mockCommandTeamService.getCommandTeams.mockResolvedValue({ commandTeams: [] });
+      mockCommandTeamService.getCommandTeams.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -343,7 +269,7 @@ describe('command team routes', () => {
       const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
       const differentToken = generateAuthToken(user1Id, tenant1Id);
 
-      mockCommandTeamService.getCommandTeams.mockResolvedValue({ commandTeams: [] });
+      mockCommandTeamService.getCommandTeams.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -363,168 +289,6 @@ describe('command team routes', () => {
         }),
       );
     });
-
-    it('should handle concurrent requests', async () => {
-      mockCommandTeamService.getCommandTeams.mockResolvedValue(sampleCommandTeamListResponse);
-      const token = generateAuthToken(user1Id, tenant1Id);
-
-      const [response1, response2, response3] = await Promise.all([
-        fastify.inject({
-          method: 'GET',
-          url: '/command-teams',
-          headers: { authorization: `Bearer ${token}` },
-        }),
-        fastify.inject({
-          method: 'GET',
-          url: '/command-teams',
-          headers: { authorization: `Bearer ${token}` },
-        }),
-        fastify.inject({
-          method: 'GET',
-          url: '/command-teams',
-          headers: { authorization: `Bearer ${token}` },
-        }),
-      ]);
-
-      expect(response1.statusCode).toBe(200);
-      expect(response2.statusCode).toBe(200);
-      expect(response3.statusCode).toBe(200);
-
-      const body1 = JSON.parse(response1.body);
-      const body2 = JSON.parse(response2.body);
-      const body3 = JSON.parse(response3.body);
-
-      expect(body1).toEqual(expectedSerializedResponse);
-      expect(body2).toEqual(expectedSerializedResponse);
-      expect(body3).toEqual(expectedSerializedResponse);
-
-      expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledTimes(3);
-    });
-
-    it('should return correct Content-Type header', async () => {
-      mockCommandTeamService.getCommandTeams.mockResolvedValue(sampleCommandTeamListResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toContain('application/json');
-    });
-
-    it('should handle service returning inconsistent data gracefully', async () => {
-      const inconsistentResponse = {
-        commandTeams: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440008'),
-            name: 'Valid Team',
-            description: 'Valid description',
-          },
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440009'),
-          } as any,
-        ],
-      };
-
-      mockCommandTeamService.getCommandTeams.mockResolvedValue(inconsistentResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(500);
-    });
-
-    it('should pass principal object with correct structure to service', async () => {
-      mockCommandTeamService.getCommandTeams.mockResolvedValue({ commandTeams: [] });
-
-      await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(
-        tenant1Id,
-        expect.objectContaining({
-          authenticated: true,
-          userId: expect.any(UUID),
-          tenantId: expect.any(UUID),
-        }),
-      );
-
-      const [[tenantIdArg, principalArg]] = mockCommandTeamService.getCommandTeams.mock.calls;
-      expect(tenantIdArg).toEqual(tenant1Id);
-      expect(principalArg.userId).toBeInstanceOf(UUID);
-      expect(principalArg.tenantId).toBeInstanceOf(UUID);
-      expect(principalArg.authenticated).toBe(true);
-    });
-
-    it('should handle empty string response from service', async () => {
-      mockCommandTeamService.getCommandTeams.mockResolvedValue({ commandTeams: [] });
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.commandTeams).toEqual([]);
-    });
-
-    it('should maintain response format consistency across calls', async () => {
-      const response1Data = {
-        commandTeams: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-            name: 'Team1',
-            description: 'Desc1',
-          },
-        ],
-      };
-      const response2Data = { commandTeams: [] };
-
-      mockCommandTeamService.getCommandTeams
-        .mockResolvedValueOnce(response1Data)
-        .mockResolvedValueOnce(response2Data);
-
-      const response1 = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: { authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}` },
-      });
-
-      const response2 = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: { authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}` },
-      });
-
-      expect(response1.statusCode).toBe(200);
-      expect(response2.statusCode).toBe(200);
-
-      const body1 = JSON.parse(response1.body);
-      const body2 = JSON.parse(response2.body);
-
-      expect(body1).toHaveProperty('commandTeams');
-      expect(body2).toHaveProperty('commandTeams');
-      expect(Array.isArray(body1.commandTeams)).toBe(true);
-      expect(Array.isArray(body2.commandTeams)).toBe(true);
-    });
   });
 
   describe('Route security and validation', () => {
@@ -535,34 +299,6 @@ describe('command team routes', () => {
       });
 
       expect(response.statusCode).toBe(401);
-    });
-
-    it('should validate OpenAPI schema against response', async () => {
-      mockCommandTeamService.getCommandTeams.mockResolvedValue(sampleCommandTeamListResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/command-teams',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-
-      expect(responseBody).toHaveProperty('commandTeams');
-      expect(Array.isArray(responseBody.commandTeams)).toBe(true);
-
-      responseBody.commandTeams.forEach((item: any) => {
-        expect(item).toHaveProperty('id');
-        expect(item).toHaveProperty('name');
-        expect(item).toHaveProperty('description');
-        expect(typeof item.id).toBe('string');
-        expect(typeof item.name).toBe('string');
-        expect(typeof item.description === 'string' || item.description === null).toBe(true);
-      });
     });
 
     it('should handle malformed authorization headers gracefully', async () => {

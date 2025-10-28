@@ -1,5 +1,11 @@
 export interface AgencyDetailsDTO {
   id: string;
-  name: string;
-  tenantId: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    name: string;
+    tenantId: string;
+  };
 }
