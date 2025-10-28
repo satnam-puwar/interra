@@ -1,5 +1,4 @@
 import type { Tenant, TenantAttributes } from '@domain/entities/tenant';
-import type { TenantDTO } from '@app/dtos/tenant';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 // Use the canonical payload type from the repository interfaces to avoid duplication
 import type { TenantModuleStatusPayload } from './tenant-repo';
@@ -79,8 +78,24 @@ export interface TenantListResponse {
 
 export type UpdateTenantPayload = Partial<TenantAttributes> & { updatedBy: string };
 
+export interface TenantResult {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    name: string;
+    contactEmail: string;
+    contactNumber: string | null;
+    address: string | null;
+    isActive: boolean;
+    isPublic: boolean;
+  };
+}
+
 export interface ITenantService {
-  createTenant(payload: TenantPayload): Promise<TenantDTO>;
+  createTenant(payload: TenantPayload): Promise<TenantResult>;
   getTenantById(id: string): Promise<Tenant | null>;
   updateTenant(id: string, updates: UpdateTenantPayload): Promise<Tenant>;
   setTenantStatus(id: string, status: boolean, actorId: string): Promise<void>;
