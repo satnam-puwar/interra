@@ -2,6 +2,7 @@ import type { Kysely, Selectable } from 'kysely';
 import type { PublicUsersDB } from '@infrastructure/database/database';
 import { Policy } from '@domain/entities/policy';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IPoliciesRepository } from '@domain/interfaces';
 
 // Helper function to reconstruct a domain entity from a database row
 function reconstructPolicy(policyData: Selectable<PublicUsersDB['public_users.policies']>): Policy {
@@ -22,7 +23,7 @@ function reconstructPolicy(policyData: Selectable<PublicUsersDB['public_users.po
   );
 }
 
-export class PoliciesRepository {
+export class PoliciesRepository implements IPoliciesRepository {
   constructor(private readonly _dbClient: Kysely<PublicUsersDB>) {}
 
   async getLatestPolicy(type: string, language: string = 'en'): Promise<Policy | undefined> {

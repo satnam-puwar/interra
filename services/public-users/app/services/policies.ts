@@ -1,8 +1,8 @@
-import type { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
+import type { IPoliciesRepository } from '@domain/interfaces';
 import type { Policy } from '@domain/entities/policy';
 
 export class PoliciesService {
-  constructor(private readonly policiesRepo: PoliciesRepository) {}
+  constructor(private readonly policiesRepo: IPoliciesRepository) {}
 
   async getLatestPolicy(type: string, language: string = 'en'): Promise<Policy | undefined> {
     return this.policiesRepo.getLatestPolicy(type, language);
