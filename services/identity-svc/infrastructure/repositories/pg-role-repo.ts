@@ -134,7 +134,7 @@ export class PgRoleRepo implements IRoleRepository {
         'identity.roles.createdBy',
         'identity.roles.updatedBy',
       ])
-      // .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
+      .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
       .where('identity.tenant_modules.isActive', '=', true)
       .where('identity.roles.id', '=', roleId.attributes.value)
       .where('identity.roles.isActive', '=', true)
