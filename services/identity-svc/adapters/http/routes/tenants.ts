@@ -471,8 +471,8 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const queryParams = req.query as QueryOptions & { userId: string; search?: string };
 
       const queryBuilder = new QueryBuilder({
-        allowedSortFields: [],
-        allowedFilterFields: [],
+        allowedSortFields: ['createdAt', 'updatedAt', 'isActive'],
+        allowedFilterFields: ['isActive'],
         defaultPage: 1,
         defaultLimit: 20,
         maxLimit: 100,
