@@ -30,7 +30,7 @@ import {
   PgUserRepo,
   PgPasswordRepo,
 } from '@infrastructure/repositories';
-import { PgDefaultPasswordRepo } from '@infrastructure/repositories/pg-default-password-repo';
+import { PgDefaultPasswordRepo } from '@infrastructure/repositories/default-password-policy.repo.pg';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -43,7 +43,7 @@ import {
   PasswordPolicyService,
   UserMfaService,
 } from '@app/services';
-import { DefaultPasswordPolicyService } from '@app/services/default-password-policy';
+import { DefaultPasswordPolicyService } from '@app/services/default-password-policy.service';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
 // import { PgUserRepo } from '@infrastructure/repositories';
 // import { TenantService, UserService } from '@app/services';

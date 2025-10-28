@@ -1,4 +1,4 @@
-import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy';
+import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 
 export interface DefaultPasswordPolicyDTO {
   id: string;
@@ -15,15 +15,15 @@ export interface DefaultPasswordPolicyDTO {
     requireSpecialChar: boolean;
     history: {
       enabled: boolean;
-      count: number | null;
+      count?: number;
     };
     maxAge: {
       enabled: boolean;
-      days: number | null;
+      days?: number;
     };
     minAge: {
       enabled: boolean;
-      days: number | null;
+      days?: number;
     };
     requireChangeOnFirstLogin: boolean;
   };
@@ -47,15 +47,15 @@ export function transformDefaultPasswordPolicyToDTO(
       requireSpecialChar: payload.attributes.requireSpecialChar,
       history: {
         enabled: payload.attributes.enforceHistory,
-        count: payload.attributes.historyCount,
+        ...(payload.attributes.historyCount != null && { count: payload.attributes.historyCount }),
       },
       maxAge: {
         enabled: payload.attributes.enableMaxAge,
-        days: payload.attributes.maxAgeDays,
+        ...(payload.attributes.maxAgeDays != null && { days: payload.attributes.maxAgeDays }),
       },
       minAge: {
         enabled: payload.attributes.enableMinAge,
-        days: payload.attributes.minAgeDays,
+        ...(payload.attributes.minAgeDays != null && { days: payload.attributes.minAgeDays }),
       },
       requireChangeOnFirstLogin: payload.attributes.requireChangeOnFirstLogin,
     },

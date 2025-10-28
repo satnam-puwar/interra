@@ -1,4 +1,4 @@
-import { transformDefaultPasswordPolicyToDTO } from '@app/dtos/defaultPasswordPolicy';
+import { transformDefaultPasswordPolicyToDTO } from '@app/dtos/default-password-policy.dto';
 import type { UpdateDefaultPasswordPolicyPayload } from '@domain/interfaces/default-password-service';
 import type { Resource } from '@intterra/authz';
 import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
@@ -33,27 +33,27 @@ const updateDefaultPasswordPolicyRequestDTO = Type.Object({
   requireChangeOnFirstLogin: Type.Boolean({ default: false }),
 });
 
-// Response attributes schema (nullable where transformer can emit null)
+// Response attributes schema - uses same structure as request for consistency
 const defaultPasswordPolicyAttributesDTO = Type.Object({
   minLength: Type.Number({ minimum: 8 }),
   maxLength: Type.Number({ minimum: 8, maximum: 256 }),
-  requireUppercase: Type.Boolean(),
-  requireLowercase: Type.Boolean(),
-  requireNumber: Type.Boolean(),
-  requireSpecialChar: Type.Boolean(),
+  requireUppercase: Type.Boolean({ default: false }),
+  requireLowercase: Type.Boolean({ default: false }),
+  requireNumber: Type.Boolean({ default: false }),
+  requireSpecialChar: Type.Boolean({ default: false }),
   history: Type.Object({
-    enabled: Type.Boolean(),
-    count: Type.Union([Type.Number({ minimum: 1, maximum: 24 }), Type.Null()]),
+    enabled: Type.Boolean({ default: false }),
+    count: Type.Optional(Type.Number({ minimum: 1, maximum: 24 })),
   }),
   maxAge: Type.Object({
-    enabled: Type.Boolean(),
-    days: Type.Union([Type.Number({ minimum: 1, maximum: 365 }), Type.Null()]),
+    enabled: Type.Boolean({ default: false }),
+    days: Type.Optional(Type.Number({ minimum: 1, maximum: 365 })),
   }),
   minAge: Type.Object({
-    enabled: Type.Boolean(),
-    days: Type.Union([Type.Number({ minimum: 1, maximum: 90 }), Type.Null()]),
+    enabled: Type.Boolean({ default: false }),
+    days: Type.Optional(Type.Number({ minimum: 1, maximum: 90 })),
   }),
-  requireChangeOnFirstLogin: Type.Boolean(),
+  requireChangeOnFirstLogin: Type.Boolean({ default: false }),
 });
 
 const defaultPasswordPolicyDetails = createEntitySchema(defaultPasswordPolicyAttributesDTO);

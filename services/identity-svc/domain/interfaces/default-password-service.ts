@@ -1,5 +1,11 @@
-import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy';
+import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import type { Principal } from '@intterra/authz';
+
+export type HistoryPolicy = { enabled: false; count?: never } | { enabled: true; count: number };
+
+export type MaxAgePolicy = { enabled: false; days?: never } | { enabled: true; days: number };
+
+export type MinAgePolicy = { enabled: false; days?: never } | { enabled: true; days: number };
 
 export interface UpdateDefaultPasswordPolicyPayload {
   minLength: number;
@@ -8,18 +14,9 @@ export interface UpdateDefaultPasswordPolicyPayload {
   requireLowercase: boolean;
   requireNumber: boolean;
   requireSpecialChar: boolean;
-  history: {
-    enabled: boolean;
-    count?: number | null;
-  };
-  maxAge: {
-    enabled: boolean;
-    days?: number | null;
-  };
-  minAge: {
-    enabled: boolean;
-    days?: number | null;
-  };
+  history: HistoryPolicy;
+  maxAge: MaxAgePolicy;
+  minAge: MinAgePolicy;
   requireChangeOnFirstLogin: boolean;
 }
 

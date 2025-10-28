@@ -17,7 +17,7 @@ import intterraTenantRoutes from './routes/tenants';
 import termsAndConditionsRoutes from './routes/terms-and-conditions';
 import userRoutes from './routes/users';
 import passwordPolicyRoutes from './routes/password-policy';
-import defaultPasswordPolicyRoutes from './routes/default-password-policy';
+import defaultPasswordPolicyRoutes from './routes/default-password-policy.route';
 import userMfaRoutes from './routes/user-mfa';
 import notificationRoutes from './routes/notifications';
 import user2FaRoutes from './routes/user-2fa.route';

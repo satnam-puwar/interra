@@ -3,7 +3,7 @@ import type {
   UpdateDefaultPasswordPolicyPayload,
 } from '@domain/interfaces/default-password-service';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
-import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy';
+import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import { BadValueError } from '@intterra/errors';
 import type {
   IAuthorizationService,
@@ -45,27 +45,45 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
 
     DefaultPasswordPolicyService.validatePasswordPolicyPayload(payload);
 
+    // Get the existing policy entity
+    const policy = await this._defaultPasswordPolicyRepo.get();
+
     // Normalize without mutating input. Default maxLength if missing to avoid exact-length enforcement.
     const maxLength = payload.maxLength ?? 128;
 
-    // Normalize optional fields to avoid linter issues with nullish coalescing in ternaries
+    // Set history count: only when enabled, must be a valid number
     let historyCount: number | null = null;
     if (payload.history.enabled) {
-      historyCount = payload.history.count ?? null;
+      if (typeof payload.history.count !== 'number') {
+        throw new BadValueError('Password history count must be a number when history is enabled');
+      }
+      historyCount = payload.history.count;
     }
 
+    // Set max age days: only when enabled, must be a valid number
     let maxAgeDays: number | null = null;
     if (payload.maxAge.enabled) {
-      maxAgeDays = payload.maxAge.days ?? null;
+      if (typeof payload.maxAge.days !== 'number') {
+        throw new BadValueError(
+          'Maximum password age days must be a number when max age is enabled',
+        );
+      }
+      maxAgeDays = payload.maxAge.days;
     }
 
+    // Set min age days: only when enabled, must be a valid number
     let minAgeDays: number | null = null;
     if (payload.minAge.enabled) {
-      minAgeDays = payload.minAge.days ?? null;
+      if (typeof payload.minAge.days !== 'number') {
+        throw new BadValueError(
+          'Minimum password age days must be a number when min age is enabled',
+        );
+      }
+      minAgeDays = payload.minAge.days;
     }
 
-    // Use the authenticated user's ID for update operations
-    const result = await this._defaultPasswordPolicyRepo.update(
+    // Update the entity with the new attributes
+    policy.update(
       {
         minLength: payload.minLength,
         maxLength,
@@ -84,6 +102,9 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
       principal.userId,
     );
 
+    // Save the updated entity through the repository
+    const result = await this._defaultPasswordPolicyRepo.save(policy);
+
     return result;
   }
 
@@ -98,48 +119,41 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     }
 
     // Validate history settings
-    if (
-      payload.history.enabled &&
-      (payload.history.count === undefined ||
-        payload.history.count === null ||
-        payload.history.count < 1)
-    ) {
-      throw new BadValueError(
-        'Password history count should be at least 1 when history enforcement is enabled',
-      );
-    }
-    if (payload.history.enabled && (payload.history.count ?? 0) > 24) {
-      throw new BadValueError('Password history count cannot exceed 24 when enabled');
+    if (payload.history.enabled) {
+      if (typeof payload.history.count !== 'number' || payload.history.count < 1) {
+        throw new BadValueError(
+          'Password history count should be at least 1 when history enforcement is enabled',
+        );
+      }
+      if (payload.history.count > 24) {
+        throw new BadValueError('Password history count cannot exceed 24 when enabled');
+      }
     }
 
     // Validate maximum age settings
-    if (
-      payload.maxAge.enabled &&
-      (payload.maxAge.days === undefined || payload.maxAge.days === null || payload.maxAge.days < 1)
-    ) {
-      throw new BadValueError('Maximum password age must be at least 1 day when enabled');
-    }
-    if (payload.maxAge.enabled && (payload.maxAge.days ?? 0) > 365) {
-      throw new BadValueError('Maximum password age cannot exceed 365 days when enabled');
+    if (payload.maxAge.enabled) {
+      if (typeof payload.maxAge.days !== 'number' || payload.maxAge.days < 1) {
+        throw new BadValueError('Maximum password age must be at least 1 day when enabled');
+      }
+      if (payload.maxAge.days > 365) {
+        throw new BadValueError('Maximum password age cannot exceed 365 days when enabled');
+      }
     }
 
     // Validate minimum age settings
-    if (
-      payload.minAge.enabled &&
-      (payload.minAge.days === undefined || payload.minAge.days === null || payload.minAge.days < 1)
-    ) {
-      throw new BadValueError('Minimum password age must be at least 1 day when enabled');
-    }
-    if (payload.minAge.enabled && (payload.minAge.days ?? 0) > 90) {
-      throw new BadValueError('Minimum password age cannot exceed 90 days when enabled');
+    if (payload.minAge.enabled) {
+      if (typeof payload.minAge.days !== 'number' || payload.minAge.days < 1) {
+        throw new BadValueError('Minimum password age must be at least 1 day when enabled');
+      }
+      if (payload.minAge.days > 90) {
+        throw new BadValueError('Minimum password age cannot exceed 90 days when enabled');
+      }
     }
 
     // Validate minimum age is not >= maximum age (when both enabled)
     if (
       payload.maxAge.enabled &&
       payload.minAge.enabled &&
-      payload.maxAge.days != null &&
-      payload.minAge.days != null &&
       payload.minAge.days >= payload.maxAge.days
     ) {
       throw new BadValueError(

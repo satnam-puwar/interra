@@ -1,4 +1,4 @@
-import type { DefaultPasswordPolicyDTO } from '@app/dtos/defaultPasswordPolicy';
+import type { DefaultPasswordPolicyDTO } from '@app/dtos/default-password-policy.dto';
 import type {
   UpdateDefaultPasswordPolicyPayload,
   IDefaultPasswordPolicyService,
@@ -12,8 +12,8 @@ import type { FastifyInstance } from 'fastify';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
-import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy';
-import defaultPasswordPolicyRoutes from './default-password-policy';
+import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
+import defaultPasswordPolicyRoutes from './default-password-policy.route';
 
 describe('default password policy routes', () => {
   let fastify: FastifyInstance;

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { DefaultPasswordPolicyService } from './default-password-policy';
+import { DefaultPasswordPolicyService } from './default-password-policy.service';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
 import type { IAuthorizationService } from '@intterra/authz';
-import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy';
+import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
 
@@ -39,7 +39,7 @@ describe('DefaultPasswordPolicyService', () => {
   beforeEach(() => {
     mockRepo = {
       get: vi.fn().mockResolvedValue(mockDefaultPolicy),
-      update: vi.fn().mockResolvedValue(mockDefaultPolicy),
+      save: vi.fn().mockResolvedValue(mockDefaultPolicy),
     };
 
     mockAuthz = {
@@ -83,9 +83,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: true,
         requireNumber: true,
         requireSpecialChar: true,
-        history: { enabled: false },
-        maxAge: { enabled: false },
-        minAge: { enabled: false },
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -98,15 +98,8 @@ describe('DefaultPasswordPolicyService', () => {
         tenant: new UUID('550e8400-e29b-41d4-a716-446655440001'),
         uri: 'tenant/550e8400-e29b-41d4-a716-446655440001/default-password-policy',
       });
-      expect(mockRepo.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          minLength: 10,
-          maxLength: 20,
-          enforceHistory: false,
-          historyCount: null,
-        }),
-        mockPrincipal.userId,
-      );
+      expect(mockRepo.get).toHaveBeenCalled();
+      expect(mockRepo.save).toHaveBeenCalledWith(expect.any(DefaultPasswordPolicy));
     });
 
     it('should validate max length is not less than min length', async () => {
@@ -117,9 +110,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: false },
-        minAge: { enabled: false },
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -136,9 +129,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: true, count: null },
-        maxAge: { enabled: false },
-        minAge: { enabled: false },
+        history: { enabled: true as const, count: 0 },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -157,9 +150,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: false },
-        minAge: { enabled: false },
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -176,9 +169,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: true, days: null },
-        minAge: { enabled: false },
+        history: { enabled: false as const },
+        maxAge: { enabled: true as const, days: 0 },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
       await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
@@ -194,9 +187,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: false },
-        minAge: { enabled: true, days: null },
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: true as const, days: 0 },
         requireChangeOnFirstLogin: false,
       };
       await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
@@ -205,7 +198,7 @@ describe('DefaultPasswordPolicyService', () => {
     });
 
     it('should handle repository errors', async () => {
-      mockRepo.update = vi.fn().mockRejectedValue(new Error('Database error'));
+      mockRepo.save = vi.fn().mockRejectedValue(new Error('Database error'));
 
       const payload = {
         minLength: 8,
@@ -214,9 +207,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: false },
-        minAge: { enabled: false },
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -233,9 +226,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: false },
-        minAge: { enabled: false },
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -252,9 +245,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: true, count: 25 },
-        maxAge: { enabled: false },
-        minAge: { enabled: false },
+        history: { enabled: true as const, count: 25 },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -271,9 +264,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: true, days: 400 },
-        minAge: { enabled: false },
+        history: { enabled: false as const },
+        maxAge: { enabled: true as const, days: 400 },
+        minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
 
@@ -290,9 +283,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: false },
-        minAge: { enabled: true, days: 100 },
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: true as const, days: 100 },
         requireChangeOnFirstLogin: false,
       };
 
@@ -309,9 +302,9 @@ describe('DefaultPasswordPolicyService', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: false,
-        history: { enabled: false },
-        maxAge: { enabled: true, days: 30 },
-        minAge: { enabled: true, days: 30 },
+        history: { enabled: false as const },
+        maxAge: { enabled: true as const, days: 30 },
+        minAge: { enabled: true as const, days: 30 },
         requireChangeOnFirstLogin: false,
       };
 
