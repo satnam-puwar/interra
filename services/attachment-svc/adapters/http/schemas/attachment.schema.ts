@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type, type Static } from '@sinclair/typebox';
 import { attachmentResponseSchema, linkResponseSchema } from './shared.schema';
 
 // Request schemas
@@ -12,6 +12,29 @@ export const downloadQuerySchema = Type.Object({
     Type.Union([Type.Literal('inline'), Type.Literal('attachment')], { default: 'attachment' }),
   ),
 });
+
+export const attachmentUploadFormSchema = Type.Object({
+  file: Type.String({ format: 'binary', description: 'The file to upload' }),
+  fileName: Type.String({ minLength: 1, maxLength: 255, description: 'Name for the attachment' }),
+  fileDescription: Type.Optional(
+    Type.String({ maxLength: 1000, description: 'Optional description of the file' }),
+  ),
+  entityType: Type.Optional(
+    Type.String({
+      minLength: 1,
+      maxLength: 100,
+      description: 'Optional entity type to link to (e.g., "incident")',
+    }),
+  ),
+  entityId: Type.Optional(
+    Type.String({ format: 'uuid', description: 'Optional entity UUID to link to' }),
+  ),
+  linkMetadata: Type.Optional(
+    Type.String({ description: 'Optional JSON string containing link metadata' }),
+  ), // JSON string, validate after parsing
+});
+
+export type AttachmentUploadForm = Static<typeof attachmentUploadFormSchema>;
 
 // Response schemas
 export const uploadResponseSchema = Type.Object({

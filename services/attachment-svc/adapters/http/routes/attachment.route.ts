@@ -13,6 +13,7 @@ import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   attachmentIdParamsSchema,
+  attachmentUploadFormSchema,
   downloadQuerySchema,
   downloadUrlResponseSchema,
   searchQuerySchema,
@@ -38,43 +39,7 @@ export function attachmentRoutes(
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       consumes: ['multipart/form-data'],
-      body: {
-        type: 'object',
-        required: ['file', 'fileName'],
-        properties: {
-          file: {
-            type: 'string',
-            format: 'binary',
-            description: 'The file to upload',
-          },
-          fileName: {
-            type: 'string',
-            minLength: 1,
-            maxLength: 255,
-            description: 'Name for the attachment',
-          },
-          fileDescription: {
-            type: 'string',
-            maxLength: 1000,
-            description: 'Optional description of the file',
-          },
-          entityType: {
-            type: 'string',
-            minLength: 1,
-            maxLength: 100,
-            description: 'Optional entity type to link to (e.g., "incident")',
-          },
-          entityId: {
-            type: 'string',
-            format: 'uuid',
-            description: 'Optional entity UUID to link to',
-          },
-          linkMetadata: {
-            type: 'string',
-            description: 'Optional JSON string containing link metadata',
-          },
-        },
-      },
+      body: attachmentUploadFormSchema,
       response: {
         201: uploadResponseSchema,
         400: errorResponseSchemas[400],
