@@ -1,12 +1,11 @@
 /* v8 ignore start */
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { buildServer } from '@adapters/http/server';
+import { getEnvironment } from '@infrastructure/config/environment';
 
 // Load environment variables from the .env file located in the current directory.
 dotenv.config({ path: path.resolve(__dirname, './.env') });
-
-import { buildServer } from './adapters/http/server';
-import { getEnvironment } from './infrastructure/config/environment';
 
 // Main function to start the server.
 async function startServer(): Promise<void> {

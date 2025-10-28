@@ -223,7 +223,11 @@ describe('AttachmentLinkService', () => {
 
       await service.removeAttachmentLink(attachmentId, linkId, principal);
 
-      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(linkId, principal, principal.tenantId);
+      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(
+        linkId,
+        principal,
+        principal.tenantId,
+      );
     });
 
     it('should throw NotFoundError when link does not exist', async () => {

@@ -307,7 +307,7 @@ describe('AttachmentService', () => {
         expect.objectContaining({
           contentType: 'application/pdf',
           tenantId: principal.tenantId,
-        })
+        }),
       );
     });
   });

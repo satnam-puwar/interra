@@ -179,10 +179,10 @@ export function loadEnvironment(): EnvironmentConfig {
     casbinIgnoreAuthorization,
     casbinRedis: process.env.CASBIN_REDIS?.trim(),
 
-  // File Upload Configuration
-  maxFileSize,
-  allowedFileTypes,
-  allowedFileExtensions,
+    // File Upload Configuration
+    maxFileSize,
+    allowedFileTypes,
+    allowedFileExtensions,
 
     // Download URL Configuration
     defaultDownloadUrlExpiry,
