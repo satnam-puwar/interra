@@ -3120,4 +3120,86 @@ describe('PgInvitationRepo', async () => {
       });
     });
   });
+
+  describe('deleteGuestInvitation', () => {
+    it('should mark guest invitation as deleted and mark related events deleted', async () => {
+      // Create a guest invitation via repository so events are created
+      const created = await invitationRepo.createGuestInvitation(
+        createMockGuestInvitationData({
+          tenantId,
+          email: 'todelete@example.com',
+          token: `todelete-${new UUID().attributes.value.slice(0, 8)}`,
+        }),
+      );
+
+      // Ensure there is at least one event (CREATED)
+      const eventsBefore = await db
+        .selectFrom('identity.guest_invitation_events')
+        .where('guestInvitationId', '=', created.id.attributes.value)
+        .selectAll()
+        .execute();
+      expect(eventsBefore.length).toBeGreaterThan(0);
+
+      const deletedBy = new UUID();
+
+      // Act: delete the guest invitation
+      await invitationRepo.deleteGuestInvitation(
+        new UUID(created.id.attributes.value),
+        deletedBy,
+        tenantId,
+      );
+
+      // Assert: guest_invitations row is marked deleted and updatedBy set
+      const row = await db
+        .selectFrom('identity.guest_invitations')
+        .where('id', '=', created.id.attributes.value)
+        .select(['isDeleted', 'updatedBy'])
+        .executeTakeFirstOrThrow();
+      expect(row.isDeleted).toBe(true);
+      expect(row.updatedBy).toBe(deletedBy.attributes.value);
+
+      // Assert: all related events are marked deleted and updatedBy set
+      const eventsAfter = await db
+        .selectFrom('identity.guest_invitation_events')
+        .where('guestInvitationId', '=', created.id.attributes.value)
+        .selectAll()
+        .execute();
+      expect(eventsAfter.length).toBeGreaterThan(0);
+      for (const e of eventsAfter) {
+        expect(e.isDeleted).toBe(true);
+        expect(e.updatedBy).toBe(deletedBy.attributes.value);
+      }
+    });
+
+    it('should throw NotFoundError when invitation does not exist', async () => {
+      const nonExistent = new UUID();
+      await expect(
+        invitationRepo.deleteGuestInvitation(nonExistent, new UUID(), tenantId),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('should throw NotFoundError when invitation is already deleted', async () => {
+      const guestInvitationId = new UUID().attributes.value;
+
+      await db
+        .insertInto('identity.guest_invitations')
+        .values({
+          id: guestInvitationId,
+          tenantId: tenantId.attributes.value,
+          email: 'alreadydeleted@example.com',
+          token: `already-deleted-${new UUID().attributes.value.slice(0, 8)}`,
+          linkExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          accountExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          purpose: 'Already deleted',
+          isDeleted: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await expect(
+        invitationRepo.deleteGuestInvitation(new UUID(guestInvitationId), new UUID(), tenantId),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
 });

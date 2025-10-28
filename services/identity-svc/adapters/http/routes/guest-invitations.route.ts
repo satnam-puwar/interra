@@ -141,7 +141,7 @@ const guestInvitationApiItemSchema = Type.Object({
         description: Type.Union([Type.String(), Type.Null()]),
       }),
     ),
-    link: Type.String(),
+    link: Type.String({ format: 'uri' }),
   }),
 });
 

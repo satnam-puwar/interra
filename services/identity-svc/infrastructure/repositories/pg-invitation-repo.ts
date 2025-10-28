@@ -1266,7 +1266,8 @@ export class PgInvitationRepo implements IInvitationRepository {
 
   async deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void> {
     await this._client.transaction().execute(async trx => {
-      const deleteResult = await trx
+      // Use RETURNING to ensure we can detect when no row was updated and throw
+      await trx
         .updateTable('identity.guest_invitations')
         .set({
           isDeleted: true,
@@ -1275,27 +1276,14 @@ export class PgInvitationRepo implements IInvitationRepository {
         .where('id', '=', id.attributes.value)
         .where('tenantId', '=', tenantId.attributes.value)
         .where('isDeleted', '=', false)
-        .executeTakeFirst();
+        .returning('id')
+        .executeTakeFirstOrThrow(
+          () => new NotFoundError('Guest invitation not found or already deleted'),
+        );
 
-      if (Number(deleteResult?.numUpdatedRows ?? 0) === 0) {
-        throw new NotFoundError('Guest invitation not found');
-      }
-
-      // Hard delete associated roles
       await trx
-        .deleteFrom('identity.guest_invitation_roles')
-        .where('guestInvitationId', '=', id.attributes.value)
-        .execute();
-
-      // Hard delete associated groups
-      await trx
-        .deleteFrom('identity.guest_invitation_groups')
-        .where('guestInvitationId', '=', id.attributes.value)
-        .execute();
-
-      // Hard delete associated events
-      await trx
-        .deleteFrom('identity.guest_invitation_events')
+        .updateTable('identity.guest_invitation_events')
+        .set({ isDeleted: true, updatedBy: deletedBy.attributes.value })
         .where('guestInvitationId', '=', id.attributes.value)
         .execute();
     });

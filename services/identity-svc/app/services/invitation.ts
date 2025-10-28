@@ -593,11 +593,11 @@ export class InvitationService implements IInvitationService {
     newExpiry: Date,
     principal: Principal,
   ): Promise<void> {
-    await this.authz.enforceOrThrow(principal, 'guest-invitation:extend', {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:update', {
       kind: 'guest-invitation',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/guest-invitation/extend`,
+      uri: `tenant/${principal.tenantId.attributes.value}/guest-invitation`,
     });
 
     const guestInvitations = await this.invitationRepo.getGuestInvitationsById(ids);
@@ -656,9 +656,6 @@ export class InvitationService implements IInvitationService {
 
     if (!existingInvitation) {
       throw new NotFoundError('Guest invitation not found or does not belong to the tenant');
-    }
-    if (existingInvitation.isDeleted) {
-      throw new BadValueError('Guest invitation is already deleted');
     }
 
     await this.invitationRepo.deleteGuestInvitation(id, principal.userId, principal.tenantId);
