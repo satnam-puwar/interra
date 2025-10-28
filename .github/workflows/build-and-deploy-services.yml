@@ -102,7 +102,7 @@ jobs:
             ["identity-svc"]='{"name":"identity-service","dockerfile":"Dockerfile.identity","migrations_dockerfile":"Dockerfile.identity-migrations","node_env_var":"NODE_ENV_IDENTITY"}'
             ["incident-svc"]='{"name":"incident-service","dockerfile":"Dockerfile.incident","migrations_dockerfile":"Dockerfile.incident-migrations","node_env_var":"NODE_ENV_INCIDENT"}'
             ["public-users"]='{"name":"public-users-service","dockerfile":"Dockerfile.public-users","migrations_dockerfile":"Dockerfile.public-users-migrations","node_env_var":"NODE_ENV_PUBLIC_USERS"}'
-            ["attachment-svc"]='{"name":"attachment-service","dockerfile":"Dockerfile.attachment","migrations_dockerfile":"Dockerfile.attachment-migrations","node_env_var":"NODE_ENV_ATTACHMENT"}'
+            ["attachment-svc"]='{"name":"attachment-service","dockerfile":"Dockerfile","migrations_dockerfile":"Dockerfile.migrations","node_env_var":"NODE_ENV_ATTACHMENT"}'
           )
           
           # Derive list of all services from CONFIG keys (single source of truth)
