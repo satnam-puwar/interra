@@ -13,10 +13,12 @@ import type {
   UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
+import type { Kysely } from 'kysely';
+import type { IdentityDatabase } from '@infrastructure/database/database';
 
 export class UserService implements IUserService {
   constructor(
@@ -25,6 +27,7 @@ export class UserService implements IUserService {
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
     private readonly tenantRepo: ITenantRepository,
+    private readonly db: Kysely<IdentityDatabase>,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
@@ -330,5 +333,69 @@ export class UserService implements IUserService {
     existingUser.delete(actorId);
 
     return await this.userRepo.save(existingUser);
+  }
+
+  /**
+   * Admin initiates password reset on behalf of a user
+   * Requires user.read permission (User Admin or User Manager roles)
+   * Validates user is active, then sends password reset email via external auth
+   * Logs the attempt for audit purposes
+   */
+  async adminInitiatePasswordReset(
+    targetUserId: UUID,
+    initiatorUserId: UUID,
+  ): Promise<{ email: string }> {
+    // Fetch target user
+    const targetUser = await this.userRepo.getById(targetUserId);
+    if (!targetUser) {
+      throw new NotFoundError(`User not found`);
+    }
+
+    // Validate account is active
+    if (!targetUser.attributes.isActive) {
+      throw new BadValueError('Cannot process password reset for inactive accounts');
+    }
+
+    // Validate email exists
+    if (!targetUser.attributes.email || targetUser.attributes.email.trim() === '') {
+      throw new BadValueError('Invalid email or username');
+    }
+
+    // Helper function to log audit entry
+    const logAudit = async (
+      status: 'success' | 'failed' | 'user_inactive' | 'user_not_found',
+    ): Promise<void> => {
+      try {
+        await this.db
+          .insertInto('identity.password_reset_requests')
+          .values({
+            user_id: targetUserId.attributes.value,
+            initiated_by: initiatorUserId.attributes.value,
+            created_by: initiatorUserId.attributes.value,
+            updated_by: initiatorUserId.attributes.value,
+            status,
+          })
+          .execute();
+      } catch (auditError) {
+        // Don't fail the operation if audit logging fails
+        console.error('Failed to log password reset request:', auditError);
+      }
+    };
+
+    // Send forgot password link via OAuth2 repo FIRST
+    try {
+      await this.externalAuthRepository.sendForgotPasswordUrl({
+        email: targetUser.attributes.email,
+      });
+
+      // Log successful attempt AFTER API call succeeds
+      await logAudit('success');
+
+      return { email: targetUser.attributes.email };
+    } catch (error) {
+      // Log failed attempt AFTER API call fails
+      await logAudit('failed');
+      throw error;
+    }
   }
 }

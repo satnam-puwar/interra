@@ -30,6 +30,7 @@ import type { GuestInvitationEventsTable } from './schemas/guest-invitation-even
 import type { GuestInvitationRolesTable } from './schemas/guest-invitation-roles-table';
 import type { GuestInvitationGroupsTable } from './schemas/guest-invitation-groups-table';
 import type { StaffTenantsTable } from './schemas/staff-tenants-table';
+import type { PasswordResetRequestsTable } from './schemas/password-reset-requests-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -62,4 +63,5 @@ export interface IdentityDatabase {
   'identity.guest_invitation_roles': GuestInvitationRolesTable;
   'identity.guest_invitation_groups': GuestInvitationGroupsTable;
   'identity.staff_tenants': StaffTenantsTable;
+  'identity.password_reset_requests': PasswordResetRequestsTable;
 }
