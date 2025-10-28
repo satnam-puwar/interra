@@ -1,6 +1,8 @@
 import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin';
+import boundaries from 'eslint-plugin-boundaries';
+import { recommended } from 'eslint-plugin-boundaries/config';
 import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default [
@@ -9,7 +11,7 @@ export default [
       '**/node_modules/',
       '.git',
       './data',
-      './coverage',
+      '**/coverage/',
       '.vscode',
       'pnpm*',
       './dist',
@@ -32,6 +34,40 @@ export default [
       '@typescript-eslint': tseslint.plugin,
       'check-file': checkFile,
       '@stylistic': stylisticJs,
+      boundaries,
+    },
+    settings: {
+      ...recommended.settings,
+      // Define DDD layers element types; order from most specific file patterns to broader folders
+      'boundaries/elements': [
+        // Capture service name so future cross-service restrictions are possible
+        {
+          type: 'composition-root',
+          pattern: 'services/*/di.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
+        { type: 'entrypoint', pattern: 'services/*/main.ts', mode: 'file', capture: ['service'] },
+        { type: 'domain', pattern: 'services/*/domain', mode: 'folder', capture: ['service'] },
+        { type: 'app', pattern: 'services/*/app', mode: 'folder', capture: ['service'] },
+        { type: 'adapters', pattern: 'services/*/adapters', mode: 'folder', capture: ['service'] },
+        {
+          type: 'infrastructure',
+          pattern: 'services/*/infrastructure',
+          mode: 'folder',
+          capture: ['service'],
+        },
+        { type: 'shared', pattern: 'lib', mode: 'folder' },
+      ],
+      'boundaries/dependency-nodes': ['import', 'export'],
+      'boundaries/ignore': ['**/*.spec.ts', '**/tests/**'],
+      // Enable TS path alias resolution so @domain/* etc are resolved to files
+      'import/resolver': {
+        typescript: {
+          alwaysTryTypes: true,
+          project: ['./tsconfig.json'],
+        },
+      },
     },
     rules: {
       /**
@@ -155,6 +191,47 @@ export default [
           '*.{js,ts}': 'KEBAB_CASE',
         },
       ],
+      // Architectural boundaries (DDD layers)
+      ...recommended.rules,
+      'boundaries/element-types': [
+        'error',
+        {
+          // Start restrictive and explicitly allow safe directions
+          default: 'disallow',
+          message: '${file.type} cannot import ${dependency.type}',
+          rules: [
+            {
+              from: ['domain'],
+              allow: ['domain', 'shared'],
+            },
+            {
+              from: ['app'],
+              allow: ['app', 'domain', 'shared'],
+            },
+            {
+              from: ['adapters'],
+              allow: ['adapters', 'app', 'domain', 'shared', 'composition-root'],
+              // still disallow infra even if allowed list broader later
+              disallow: ['infrastructure'],
+              message: 'Adapters must not depend directly on infrastructure layer',
+            },
+            {
+              from: ['infrastructure'],
+              allow: ['infrastructure', 'domain', 'shared'],
+              disallow: ['app', 'adapters'],
+            },
+            {
+              from: ['composition-root'],
+              allow: ['domain', 'app', 'adapters', 'infrastructure', 'shared', 'composition-root'],
+            },
+            {
+              from: ['entrypoint'],
+              allow: ['composition-root', 'shared', 'adapters'],
+            },
+          ],
+        },
+      ],
+      'boundaries/no-private': 'error',
     },
   },
   {

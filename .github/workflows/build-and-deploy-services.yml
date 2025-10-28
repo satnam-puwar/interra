@@ -170,6 +170,7 @@ jobs:
               # Global change patterns that affect all services
               GLOBAL_PATTERNS=(
                 "^.github/workflows/build-and-deploy-services.yml$"
+                "^.github/actions/build-and-push-service/action.yml$"
                 "^.dockerignore$"
                 "^components.json$"
                 "^eslint.config.ts$"
