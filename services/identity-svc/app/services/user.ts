@@ -17,8 +17,6 @@ import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@i
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
-import type { Kysely } from 'kysely';
-import type { IdentityDatabase } from '@infrastructure/database/database';
 
 export class UserService implements IUserService {
   constructor(
@@ -27,7 +25,6 @@ export class UserService implements IUserService {
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
     private readonly tenantRepo: ITenantRepository,
-    private readonly db: Kysely<IdentityDatabase>,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
@@ -361,27 +358,6 @@ export class UserService implements IUserService {
       throw new BadValueError('Invalid email or username');
     }
 
-    // Helper function to log audit entry
-    const logAudit = async (
-      status: 'success' | 'failed' | 'user_inactive' | 'user_not_found',
-    ): Promise<void> => {
-      try {
-        await this.db
-          .insertInto('identity.password_reset_requests')
-          .values({
-            user_id: targetUserId.attributes.value,
-            initiated_by: initiatorUserId.attributes.value,
-            created_by: initiatorUserId.attributes.value,
-            updated_by: initiatorUserId.attributes.value,
-            status,
-          })
-          .execute();
-      } catch (auditError) {
-        // Don't fail the operation if audit logging fails
-        console.error('Failed to log password reset request:', auditError);
-      }
-    };
-
     // Send forgot password link via OAuth2 repo FIRST
     try {
       await this.externalAuthRepository.sendForgotPasswordUrl({
@@ -389,12 +365,12 @@ export class UserService implements IUserService {
       });
 
       // Log successful attempt AFTER API call succeeds
-      await logAudit('success');
+      await this.userRepo.savePasswordResetRequest(targetUserId, initiatorUserId, 'success');
 
       return { email: targetUser.attributes.email };
     } catch (error) {
       // Log failed attempt AFTER API call fails
-      await logAudit('failed');
+      await this.userRepo.savePasswordResetRequest(targetUserId, initiatorUserId, 'failed');
       throw error;
     }
   }

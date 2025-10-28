@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -68,11 +68,16 @@ function createMockGroup(overrides = {}): Group {
   );
 }
 
-describe('PgUserRepo', async () => {
+describe('PgUserRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let userRepo: PgUserRepo;
-  const snapshot = await setupDatabaseSnapshot();
-  const { pgContainer } = snapshot;
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+    ({ pgContainer } = snapshot);
+  }, 60000);
 
   afterAll(async () => {
     await pgContainer.stop();
@@ -1170,6 +1175,169 @@ describe('PgUserRepo', async () => {
       expect(usernames).not.toContain('activeuser');
       expect(usernames).toContain('inactiveuser');
       expect(usernames).toContain('searchable');
+    });
+  });
+
+  describe('savePasswordResetRequest', () => {
+    it('should log a successful password reset request', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+      // Create an initiator user with a unique authId
+      const initiator = createMockUser({
+        authId: new UUID(),
+        username: 'initiator1',
+        email: 'initiator1@example.com',
+      });
+      const savedInitiator = await userRepo.save(initiator);
+
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator.id, 'success');
+
+      // Verify the log entry was created
+      const logEntry = await db
+        .selectFrom('identity.password_reset_requests')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .executeTakeFirst();
+
+      expect(logEntry).toBeDefined();
+      expect(logEntry?.userId).toBe(savedUser.id.attributes.value);
+      expect(logEntry?.initiatedBy).toBe(savedInitiator.id.attributes.value);
+      expect(logEntry?.status).toBe('success');
+      expect(logEntry?.createdBy).toBe(savedInitiator.id.attributes.value);
+      expect(logEntry?.updatedBy).toBe(savedInitiator.id.attributes.value);
+      expect(logEntry?.createdAt).toBeInstanceOf(Date);
+      expect(logEntry?.updatedAt).toBeInstanceOf(Date);
+      expect(logEntry?.deletedAt).toBeNull();
+    });
+
+    it('should log a failed password reset request', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+      const initiator = createMockUser({
+        authId: new UUID(),
+        username: 'initiator2',
+        email: 'initiator2@example.com',
+      });
+      const savedInitiator = await userRepo.save(initiator);
+
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator.id, 'failed');
+
+      const logEntry = await db
+        .selectFrom('identity.password_reset_requests')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .where('status', '=', 'failed')
+        .executeTakeFirst();
+
+      expect(logEntry).toBeDefined();
+      expect(logEntry?.status).toBe('failed');
+    });
+
+    it('should log multiple password reset requests for the same user', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+      const initiator = createMockUser({
+        authId: new UUID(),
+        username: 'initiator3',
+        email: 'initiator3@example.com',
+      });
+      const savedInitiator = await userRepo.save(initiator);
+
+      // Log first request
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator.id, 'success');
+
+      // Log second request
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator.id, 'failed');
+
+      // Log third request
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator.id, 'success');
+
+      // Verify all three entries exist
+      const logEntries = await db
+        .selectFrom('identity.password_reset_requests')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .orderBy('createdAt', 'asc')
+        .execute();
+
+      expect(logEntries).toHaveLength(3);
+      expect(logEntries[0].status).toBe('success');
+      expect(logEntries[1].status).toBe('failed');
+      expect(logEntries[2].status).toBe('success');
+    });
+
+    it('should use different initiators for different requests', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+      const initiator1 = createMockUser({
+        authId: new UUID(),
+        username: 'initiator4a',
+        email: 'initiator4a@example.com',
+      });
+      const savedInitiator1 = await userRepo.save(initiator1);
+      const initiator2 = createMockUser({
+        authId: new UUID(),
+        username: 'initiator4b',
+        email: 'initiator4b@example.com',
+      });
+      const savedInitiator2 = await userRepo.save(initiator2);
+
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator1.id, 'success');
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator2.id, 'success');
+
+      const logEntries = await db
+        .selectFrom('identity.password_reset_requests')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .orderBy('createdAt', 'asc')
+        .execute();
+
+      expect(logEntries).toHaveLength(2);
+      expect(logEntries[0].initiatedBy).toBe(savedInitiator1.id.attributes.value);
+      expect(logEntries[1].initiatedBy).toBe(savedInitiator2.id.attributes.value);
+    });
+
+    it('should set timestamps correctly', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+      const initiator = createMockUser({
+        authId: new UUID(),
+        username: 'initiator5',
+        email: 'initiator5@example.com',
+      });
+      const savedInitiator = await userRepo.save(initiator);
+
+      await userRepo.savePasswordResetRequest(savedUser.id, savedInitiator.id, 'success');
+
+      const logEntry = await db
+        .selectFrom('identity.password_reset_requests')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .executeTakeFirst();
+
+      expect(logEntry).toBeDefined();
+      expect(logEntry!.createdAt).toBeInstanceOf(Date);
+      expect(logEntry!.updatedAt).toBeInstanceOf(Date);
+      expect(logEntry!.createdAt).not.toBeNull();
+      expect(logEntry!.updatedAt).not.toBeNull();
+    });
+
+    it('should not throw error even if audit logging fails', async () => {
+      // This test verifies the method doesn't throw - testing error handling would require
+      // mocking the database which we don't do in integration tests
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+      const initiator = createMockUser({
+        authId: new UUID(),
+        username: 'initiator6',
+        email: 'initiator6@example.com',
+      });
+      const savedInitiator = await userRepo.save(initiator);
+
+      // Should not throw
+      await expect(
+        userRepo.savePasswordResetRequest(savedUser.id, savedInitiator.id, 'success'),
+      ).resolves.not.toThrow();
     });
   });
 

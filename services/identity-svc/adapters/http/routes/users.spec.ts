@@ -16,7 +16,7 @@ import type {
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import type { UserListItem, UserListResponse } from '@domain/interfaces/user-service';
 import type { IAuthorizationManagementService } from '@intterra/authz';
-import { NotFoundError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IdentityServiceDIContainer } from 'di';
@@ -275,6 +275,7 @@ describe('user routes', () => {
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
       deleteUser: vi.fn(),
+      adminInitiatePasswordReset: vi.fn(),
     };
 
     invitationService = {
@@ -1878,6 +1879,163 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('POST /reset-password', () => {
+    it('should successfully initiate password reset', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockResolvedValue({
+        email: 'target@example.com',
+      });
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/reset-password',
+        payload: {
+          userId: targetUserId.attributes.value,
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({
+        message: 'Password reset instructions have been sent to the user.',
+        email: 'target@example.com',
+      });
+      expect(userService.adminInitiatePasswordReset).toHaveBeenCalledWith(
+        expect.any(UUID),
+        userPayload.userId,
+      );
+    });
+
+    it('should return 404 when user not found', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockRejectedValue(new NotFoundError(`User not found`));
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/reset-password',
+        payload: {
+          userId: targetUserId.attributes.value,
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('should return 400 when user is inactive', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockRejectedValue(
+        new BadValueError('Cannot process password reset for inactive accounts'),
+      );
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/reset-password',
+        payload: {
+          userId: targetUserId.attributes.value,
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('should validate userId format', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/reset-password',
+        payload: {
+          userId: 'invalid-uuid',
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('should require userId in payload', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/reset-password',
+        payload: {},
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('should handle external auth service errors', async ({
+      userPayload,
+    }: {
+      userPayload: AppTokenPayload;
+    }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockRejectedValue(
+        new Error('External auth service error'),
+      );
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/reset-password',
+        payload: {
+          userId: targetUserId.attributes.value,
+        },
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(500);
     });
   });
 });
