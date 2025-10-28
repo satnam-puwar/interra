@@ -5,7 +5,6 @@ import boundaries from 'eslint-plugin-boundaries';
 import { recommended } from 'eslint-plugin-boundaries/config';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
-
 export default [
   {
     ignores: [
@@ -16,8 +15,8 @@ export default [
       '.vscode',
       'pnpm*',
       './dist',
-  // Ignore compiled Azure Functions JS bundles
-  'services/**/dist/**',
+      // Ignore compiled Azure Functions JS bundles
+      'services/**/dist/**',
       // Ignore helper scripts under proximity-alerts (used only for local testing)
       'services/proximity-alerts/**/scripts/**',
       './pnpm-store',
@@ -263,7 +262,7 @@ export default [
       '@typescript-eslint': tseslint.plugin,
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off'
+      '@typescript-eslint/no-explicit-any': 'off',
     },
   },
   eslintPluginPrettierRecommended,
