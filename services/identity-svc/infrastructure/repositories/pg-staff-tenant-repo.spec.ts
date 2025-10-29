@@ -514,7 +514,7 @@ describe('PgStaffTenantRepo', () => {
       expect(remainingRows[0].tenantId).toBe(defaultTenantId);
     });
 
-    it('should return empty array when user has no tenants', async () => {
+    it('should return all non-default tenants when assignAll is true and user has no existing tenant assignments', async () => {
       const newUserId = new UUID();
 
       const result = await repo.getAllTenantsAndUpdateStaffTenantTable(
@@ -524,8 +524,14 @@ describe('PgStaffTenantRepo', () => {
         true,
       );
 
-      // Should return all non-default tenants in the system (could be 4 or more from this test)
+      // Should return all non-default tenants (at least the 4 we seeded: tenant1, tenant2, tenant3, tenant4)
+      // May include more if other describe blocks created additional tenants
       expect(result.length).toBeGreaterThanOrEqual(4);
+      expect(result).toContain(tenant1.attributes.value);
+      expect(result).toContain(tenant2.attributes.value);
+      expect(result).toContain(tenant3.attributes.value);
+      expect(result).toContain(tenant4.attributes.value);
+      expect(result).not.toContain(defaultTenantId);
     });
 
     it('should handle single tenant in keep list correctly', async () => {
