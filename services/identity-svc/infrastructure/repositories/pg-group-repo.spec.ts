@@ -31,7 +31,7 @@ describe('PgGroupRepo', () => {
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
