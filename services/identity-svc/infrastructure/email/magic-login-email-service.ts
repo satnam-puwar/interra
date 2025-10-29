@@ -1,5 +1,5 @@
 import type { IMagicLoginEmailService } from '@domain/interfaces/magic-login-email-service';
-import { ConfigurationError } from '@intterra/errors';
+import { ConfigurationError, UnprocessableEntityError } from '@intterra/errors';
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 
 /**
@@ -55,7 +55,7 @@ export class MagicLoginEmailService implements IMagicLoginEmailService {
         console.error(
           `Magic login email send failed for authId ${authId}: HTTP ${response.status} - ${errorText}`,
         );
-        throw new Error('Failed to send magic login email');
+        throw new UnprocessableEntityError('Failed to send magic login email');
       }
     } catch (error) {
       // Re-throw if it's already one of our custom error types
@@ -64,7 +64,7 @@ export class MagicLoginEmailService implements IMagicLoginEmailService {
       }
       // For other errors (network issues, etc.), log and wrap
       console.error(`Error sending magic login email`, error);
-      throw new Error('Failed to send magic login email');
+      throw new UnprocessableEntityError('Failed to send magic login email');
     }
   }
 }
