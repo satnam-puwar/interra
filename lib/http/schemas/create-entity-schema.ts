@@ -1,7 +1,7 @@
-import type { TObject, TString } from '@sinclair/typebox';
+import type { TIntersect, TObject, TString } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 
-export const createEntitySchema = <T extends TObject>(
+export const createEntitySchema = <T extends TObject | TIntersect>(
   attributes: T,
 ): TObject<{
   id: TString;
