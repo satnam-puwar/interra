@@ -1,6 +1,7 @@
 // domain/interfaces/user-service.ts
 
 import type { User } from '@domain/entities/user';
+import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type UserStatus = 'active' | 'suspended' | 'disabled';
@@ -103,5 +104,9 @@ export interface IUserService {
   setUserStatus(id: string, status: boolean, actorId: string): Promise<User>;
   getUsers(query: UserListQuery): Promise<UserListResponse>;
   deleteUser(id: UUID, actorId: UUID): Promise<User>;
-  adminInitiatePasswordReset(targetUserId: UUID, initiatorUserId: UUID): Promise<{ email: string }>;
+  adminInitiatePasswordReset(
+    targetUserId: UUID,
+    initiatorUserId: UUID,
+    principal: Principal,
+  ): Promise<{ email: string }>;
 }

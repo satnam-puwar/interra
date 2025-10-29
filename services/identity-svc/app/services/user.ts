@@ -17,6 +17,8 @@ import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@i
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class UserService implements IUserService {
   constructor(
@@ -25,6 +27,7 @@ export class UserService implements IUserService {
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
     private readonly tenantRepo: ITenantRepository,
+    private readonly authz: IAuthorizationService,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
@@ -341,7 +344,14 @@ export class UserService implements IUserService {
   async adminInitiatePasswordReset(
     targetUserId: UUID,
     initiatorUserId: UUID,
+    principal: Principal,
   ): Promise<{ email: string }> {
+    await this.authz.enforceOrThrow(principal, 'reset-password:write', {
+      kind: 'reset-password:write',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/users/reset-password`,
+    });
     // Fetch target user
     const targetUser = await this.userRepo.getById(targetUserId);
     if (!targetUser) {

@@ -59,6 +59,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     // getFusionAuthTenantId removed in this repo mock
     delete: vi.fn(),
     getUsers: vi.fn(),
+    savePasswordResetRequest: vi.fn(),
   };
 }
 

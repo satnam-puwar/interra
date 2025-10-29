@@ -21,31 +21,15 @@ export interface AdminPasswordResetResponseDTO {
 export interface PasswordResetAuditEntryDTO {
   id: string;
   userId: string;
-  tenantId: string;
   initiatedBy: string;
-  initiatorEmail: string;
-  targetUserEmail: string;
   status: 'success' | 'failed' | 'user_inactive' | 'user_not_found';
-  errorMessage?: string | null;
-  createdAt: string; // ISO date string
+  createdAt: Date;
+  createdBy: string;
+  updatedAt: Date;
+  updatedBy: string;
+  deletedAt?: Date;
 }
 
-/**
- * Query parameters for retrieving audit logs
- */
-export interface AuditLogsQueryDTO {
-  userId?: string;
-  initiatedBy?: string;
-  status?: 'success' | 'failed' | 'user_inactive' | 'user_not_found';
-  startDate?: string; // ISO date string
-  endDate?: string; // ISO date string
-  limit?: number;
-  offset?: number;
-}
-
-/**
- * Paginated response for audit logs
- */
 export interface AuditLogsResponseDTO {
   logs: PasswordResetAuditEntryDTO[];
   total: number;

@@ -1916,6 +1916,11 @@ describe('user routes', () => {
       expect(userService.adminInitiatePasswordReset).toHaveBeenCalledWith(
         expect.any(UUID),
         userPayload.userId,
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
       );
     });
 

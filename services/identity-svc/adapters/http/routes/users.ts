@@ -2,6 +2,7 @@ import { transformUserListToDTO, transformUserToDTO } from '@app/dtos';
 import type { UserListQuery, UserListSort } from '@domain/interfaces/user-service';
 import {
   createEntitySchema,
+  describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
   tenantResolutionMiddleware,
@@ -10,8 +11,10 @@ import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@in
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyPluginCallback } from 'fastify';
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Resource } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 // === SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -497,14 +500,28 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           404: errorResponseSchemas[404],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'users:reset-password',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'users', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
       const { userId } = req.body;
+      const { principal } = req;
       const authUser = getAuthenticatedUser(req);
 
       const result = await userService.adminInitiatePasswordReset(
         new UUID(userId),
         authUser.userId,
+        principal,
       );
 
       return reply.status(200).send({
