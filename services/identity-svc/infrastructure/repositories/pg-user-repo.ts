@@ -656,7 +656,6 @@ export class PgUserRepo implements IUserRepository {
         })
         .execute();
     } catch (error) {
-      // Don't fail the operation if audit logging fails
       console.error('Failed to submit password reset request:', error);
       throw new Error('Failed to log password reset request');
     }

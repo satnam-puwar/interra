@@ -22,7 +22,7 @@ export interface PasswordResetAuditEntryDTO {
   id: string;
   userId: string;
   initiatedBy: string;
-  status: 'success' | 'failed' | 'user_inactive' | 'user_not_found';
+  status: 'success' | 'failed';
   createdAt: Date;
   createdBy: string;
   updatedAt: Date;
