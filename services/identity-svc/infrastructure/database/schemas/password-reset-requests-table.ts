@@ -1,6 +1,6 @@
 import type { Insertable, Selectable, Updateable } from 'kysely';
 
-export type PasswordResetRequestStatus = 'success' | 'failed' | 'user_inactive' | 'user_not_found';
+export type PasswordResetRequestStatus = 'success' | 'failed';
 
 export interface PasswordResetRequestsTable {
   userId: string;
