@@ -119,6 +119,15 @@ pnpm install
 - For local development see `./docker-compose.yml` for an example container that runs migrations for each service
 - For integration tests, a testcontainer is used (`db-testcontainer.ts`).
 
+### File Validation Configuration
+
+File uploads are validated for both MIME type and file extension. Allowed types and extensions are configurable via environment variables:
+
+- `ALLOWED_FILE_TYPES`: Comma-separated list of allowed MIME types (e.g. `application/pdf,image/jpeg,image/png`)
+- `ALLOWED_FILE_EXTENSIONS`: Comma-separated list of allowed file extensions (e.g. `pdf,jpg,png`)
+
+If either the file's MIME type or extension is not allowed, the upload is rejected.
+
 ---
 
 ## Development
