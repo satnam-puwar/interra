@@ -318,5 +318,6 @@ services:
       dev-redis-1:
         condition: service_started
       proximity-alerts-migrate:
+        condition: service_completed_successfully
       attachment-svc-migrate:
         condition: service_completed_successfully
