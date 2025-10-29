@@ -38,7 +38,7 @@ export type Resource = {
   /**
    * Optional - id of the resource used in authorization checks
    */
-  id?: string;
+  id?: string | undefined;
   /**
    * Optional - tenant of the resource used in authorization checks
    */
