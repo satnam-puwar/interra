@@ -1,5 +1,5 @@
 import type { IMagicLoginEmailService } from '@domain/interfaces/magic-login-email-service';
-import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
+import { ConfigurationError } from '@intterra/errors';
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 
 /**
@@ -15,7 +15,7 @@ export class MagicLoginEmailService implements IMagicLoginEmailService {
 
     // Validate API key
     if (typeof config.apiKey !== 'string' || config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
+      throw new ConfigurationError('API key is not configured or is invalid');
     }
 
     // Validate magic login template ID
@@ -38,7 +38,7 @@ export class MagicLoginEmailService implements IMagicLoginEmailService {
     };
 
     try {
-      await fetch(`${this.baseUrl}/api/email/send/${this.magicLoginTemplateId}`, {
+      const response = await fetch(`${this.baseUrl}/api/email/send/${this.magicLoginTemplateId}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -49,9 +49,22 @@ export class MagicLoginEmailService implements IMagicLoginEmailService {
           },
         }),
       });
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => 'Unable to read response');
+        console.error(
+          `Magic login email send failed for authId ${authId}: HTTP ${response.status} - ${errorText}`,
+        );
+        throw new Error('Failed to send magic login email');
+      }
     } catch (error) {
-      // Log error but don't throw - email sending should not block user creation
-      console.error('Error sending magic login email:', error);
+      // Re-throw if it's already one of our custom error types
+      if (error instanceof ConfigurationError) {
+        throw error;
+      }
+      // For other errors (network issues, etc.), log and wrap
+      console.error(`Error sending magic login email`, error);
+      throw new Error('Failed to send magic login email');
     }
   }
 }
