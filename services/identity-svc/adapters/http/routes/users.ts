@@ -504,9 +504,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'users:reset-password',
+              action: 'reset-password:create',
               resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'users', SERVICE_NAME);
+                return describeResource(req, 'reset-password', SERVICE_NAME);
               },
             },
           ],
