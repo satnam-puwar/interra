@@ -1,8 +1,9 @@
-import { type Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import type { IIncidentRepository } from '@domain/interfaces';
 import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Point } from 'geojson';
 
 export class PgIncidentRepo implements IIncidentRepository {
   private readonly _client: Kysely<IncidentDatabase>;
@@ -76,6 +77,80 @@ export class PgIncidentRepo implements IIncidentRepository {
       updatedAt: savedIncident.updatedAt,
       createdBy: new UUID(savedIncident.createdBy),
       updatedBy: new UUID(savedIncident.updatedBy),
+    });
+  }
+
+  async getById(incidentId: UUID, tenantId: UUID): Promise<Incident | null> {
+    const incidentRow = await this._client
+      .selectFrom('core.incidents')
+      .select([
+        'id',
+        'tenantId',
+        'name',
+        'description',
+        'incidentTypeId',
+        'incidentSubTypeId',
+        'incidentStatus',
+        'state',
+        'counties',
+        'startedAt',
+        'endedAt',
+        'workspaceId',
+        'incidentCommandTeam',
+        'adminUnits',
+        'locationDescription',
+        'isPublic',
+        'hasAttachments',
+        'parentIncidentId',
+        'hyperlinks',
+        'createdAt',
+        'updatedAt',
+        'createdBy',
+        'updatedBy',
+        sql<Point | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+      ])
+      .where('id', '=', incidentId.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .executeTakeFirst();
+
+    if (!incidentRow) {
+      return null;
+    }
+
+    const incidentAttributes: IncidentAttributes = {
+      tenantId: new UUID(incidentRow.tenantId),
+      name: incidentRow.name,
+      incidentTypeId: new UUID(incidentRow.incidentTypeId),
+      incidentStatus: new UUID(incidentRow.incidentStatus),
+      state: incidentRow.state,
+      startedAt: incidentRow.startedAt,
+      isPublic: incidentRow.isPublic,
+      hasAttachments: incidentRow.hasAttachments,
+    };
+
+    if (incidentRow.description != null) incidentAttributes.description = incidentRow.description;
+    if (incidentRow.incidentSubTypeId != null)
+      incidentAttributes.incidentSubTypeId = new UUID(incidentRow.incidentSubTypeId);
+    if (incidentRow.counties != null) incidentAttributes.counties = incidentRow.counties;
+    if (incidentRow.endedAt != null) incidentAttributes.endedAt = incidentRow.endedAt;
+    if (incidentRow.workspaceId != null)
+      incidentAttributes.workspaceId = new UUID(incidentRow.workspaceId);
+    if (incidentRow.incidentCommandTeam != null)
+      incidentAttributes.incidentCommandTeam = new UUID(incidentRow.incidentCommandTeam);
+    if (incidentRow.adminUnits != null) incidentAttributes.adminUnits = incidentRow.adminUnits;
+    if (incidentRow.locationDescription != null)
+      incidentAttributes.locationDescription = incidentRow.locationDescription;
+    if (incidentRow.geom != null) incidentAttributes.geom = incidentRow.geom;
+    if (incidentRow.parentIncidentId != null)
+      incidentAttributes.parentIncidentId = new UUID(incidentRow.parentIncidentId);
+    if (incidentRow.hyperlinks != null) incidentAttributes.hyperlinks = incidentRow.hyperlinks;
+
+    return new Incident(incidentAttributes, {
+      id: new UUID(incidentRow.id),
+      createdAt: incidentRow.createdAt,
+      updatedAt: incidentRow.updatedAt,
+      createdBy: new UUID(incidentRow.createdBy),
+      updatedBy: new UUID(incidentRow.updatedBy),
     });
   }
 }
