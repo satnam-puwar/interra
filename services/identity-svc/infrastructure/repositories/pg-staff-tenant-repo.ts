@@ -19,31 +19,15 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     user: User;
     tenants: Tenant[];
   }): Promise<{ user: User; tenants: Tenant[] }> {
-    return this._client.transaction().execute(async trx => {
-      const { user, tenants } = payload;
-      const { roles } = user;
+    try {
+      const result = await this._client.transaction().execute(async trx => {
+        const { user, tenants } = payload;
+        const { roles } = user;
 
-      // Insert or update user
-      await trx
-        .insertInto('identity.users')
-        .values({
-          id: user.id.attributes.value,
-          authId: user.attributes.authId.attributes.value,
-          tenantId: user.attributes.tenantId.attributes.value,
-          firstName: user.attributes.firstName,
-          middleName: user.attributes.middleName,
-          lastName: user.attributes.lastName,
-          email: user.attributes.email,
-          username: user.attributes.username,
-          phoneNumber: user.attributes.phoneNumber,
-          isActive: user.attributes.isActive,
-          createdBy: user.createdBy.attributes.value,
-          createdAt: new Date(),
-          updatedBy: user.updatedBy.attributes.value,
-          updatedAt: new Date(),
-        })
-        .onConflict(oc =>
-          oc.columns(['id']).doUpdateSet({
+        await trx
+          .insertInto('identity.users')
+          .values({
+            id: user.id.attributes.value,
             authId: user.attributes.authId.attributes.value,
             tenantId: user.attributes.tenantId.attributes.value,
             firstName: user.attributes.firstName,
@@ -53,53 +37,73 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
             username: user.attributes.username,
             phoneNumber: user.attributes.phoneNumber,
             isActive: user.attributes.isActive,
-            updatedBy: user.updatedBy.attributes.value,
-            updatedAt: new Date(),
-          }),
-        )
-        .execute();
-
-      await trx
-        .insertInto('identity.user_roles')
-        .values(
-          roles.map(role => ({
-            userId: user.id.attributes.value,
-            roleId: role.id.attributes.value,
-            isActive: true,
             createdBy: user.createdBy.attributes.value,
             createdAt: new Date(),
             updatedBy: user.updatedBy.attributes.value,
             updatedAt: new Date(),
-          })),
-        )
-        .onConflict(oc => oc.columns(['userId', 'roleId']).doNothing())
-        .execute();
+          })
+          .onConflict(oc =>
+            oc.columns(['id']).doUpdateSet({
+              authId: user.attributes.authId.attributes.value,
+              tenantId: user.attributes.tenantId.attributes.value,
+              firstName: user.attributes.firstName,
+              middleName: user.attributes.middleName,
+              lastName: user.attributes.lastName,
+              email: user.attributes.email,
+              username: user.attributes.username,
+              phoneNumber: user.attributes.phoneNumber,
+              isActive: user.attributes.isActive,
+              updatedBy: user.updatedBy.attributes.value,
+              updatedAt: new Date(),
+            }),
+          )
+          .execute();
+        await trx
+          .insertInto('identity.user_roles')
+          .values(
+            roles.map(role => ({
+              userId: user.id.attributes.value,
+              roleId: role.id.attributes.value,
+              isActive: true,
+              createdBy: user.createdBy.attributes.value,
+              createdAt: new Date(),
+              updatedBy: user.updatedBy.attributes.value,
+              updatedAt: new Date(),
+            })),
+          )
+          .onConflict(oc => oc.columns(['userId', 'roleId']).doNothing())
+          .execute();
 
-      await trx
-        .insertInto('identity.staff_tenants')
-        .values(
-          tenants.map(t => ({
-            userId: user.id.attributes.value,
-            tenantId: t.id.attributes.value,
-            isActive: true,
-            createdBy: user.createdBy.attributes.value,
-            createdAt: new Date(),
-            updatedBy: user.updatedBy.attributes.value,
-            updatedAt: new Date(),
-          })),
-        )
-        .onConflict(oc =>
-          oc.columns(['userId', 'tenantId']).doUpdateSet({
-            isActive: true,
-            updatedBy: user.updatedBy.attributes.value,
-            updatedAt: new Date(),
-          }),
-        )
-        .execute();
+        await trx
+          .insertInto('identity.staff_tenants')
+          .values(
+            tenants.map(t => ({
+              userId: user.id.attributes.value,
+              tenantId: t.id.attributes.value,
+              isActive: true,
+              createdBy: user.createdBy.attributes.value,
+              createdAt: new Date(),
+              updatedBy: user.updatedBy.attributes.value,
+              updatedAt: new Date(),
+            })),
+          )
+          .onConflict(oc =>
+            oc.columns(['userId', 'tenantId']).doUpdateSet({
+              isActive: true,
+              updatedBy: user.updatedBy.attributes.value,
+              updatedAt: new Date(),
+            }),
+          )
+          .execute();
 
-      // Return both user and tenants (tenants already provided from service layer)
-      return { user, tenants };
-    });
+        return { user, tenants };
+      });
+      return result;
+    } catch (error) {
+      throw new Error(
+        `Failed to save staff tenant: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
   }
 
   async save(input: CreateStaffTenantData, userId: UUID): Promise<StaffTenantData> {
