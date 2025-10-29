@@ -346,8 +346,8 @@ export class UserService implements IUserService {
     initiatorUserId: UUID,
     principal: Principal,
   ): Promise<{ email: string }> {
-    await this.authz.enforceOrThrow(principal, 'reset-password:create', {
-      kind: 'reset-password:create',
+    await this.authz.enforceOrThrow(principal, 'reset-password:read', {
+      kind: 'reset-password:read',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/users/reset-password`,
