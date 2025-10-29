@@ -57,6 +57,41 @@ describe('PgStaffTenantRepo', () => {
       tenant2 = new UUID();
       tenant3 = new UUID();
 
+      // Insert a tenant first (required for user foreign key constraint)
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: defaultTenantId,
+          name: 'Default Tenant',
+          contactEmail: 'default@test.com',
+          externalAuthId: new UUID().attributes.value,
+          createdBy: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+
+      // Insert a user first (required for foreign key constraint)
+      await db
+        .insertInto('identity.users')
+        .values({
+          id: userId.attributes.value,
+          authId: new UUID().attributes.value,
+          tenantId: defaultTenantId,
+          firstName: 'Test',
+          middleName: null,
+          lastName: 'User',
+          email: 'test@example.com',
+          username: 'testuser',
+          isActive: true,
+          createdBy: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+
       // Insert test data
       const now = new Date();
       await db
