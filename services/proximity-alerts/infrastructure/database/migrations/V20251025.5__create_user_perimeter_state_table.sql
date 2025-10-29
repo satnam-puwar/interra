@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS proximity.user_perimeter_state (
     notification_count INTEGER DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (user_id, incident_id)
+    PRIMARY KEY (user_id, incident_id),
+    CONSTRAINT chk_distance_nonneg CHECK (distance_meters >= 0),
+    CONSTRAINT chk_notification_nonneg CHECK (notification_count >= 0)
 );
 
 -- Create indexes for efficient querying

@@ -61,14 +61,20 @@ export class QueryResultMapper {
     const camelCaseKey = this.toCamelCase(fieldName);
     const snakeCaseKey = this.toSnakeCase(fieldName);
 
+    let value: unknown;
     if (camelCaseKey in result) {
-      return result[camelCaseKey] as ExtractFieldValue<T, K>;
-    }
-    if (snakeCaseKey in result) {
-      return result[snakeCaseKey] as ExtractFieldValue<T, K>;
+      value = result[camelCaseKey];
+    } else if (snakeCaseKey in result) {
+      value = result[snakeCaseKey];
+    } else {
+      return undefined;
     }
 
-    return undefined;
+    if (value === undefined) {
+      return undefined;
+    }
+
+    return value as ExtractFieldValue<T, K>;
   }
 
   /**
@@ -94,11 +100,4 @@ export interface DatabaseOperationResult<T = unknown> {
   data?: T;
   error?: Error;
   affectedRows?: number;
-}
-
-/**
- * Transaction context type
- */
-export interface TransactionContext {
-  execute<T>(callback: (trx: DatabaseClient) => Promise<T>): Promise<T>;
 }

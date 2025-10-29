@@ -5,5 +5,5 @@ export interface CreateReverseGeofenceIndexPayload {
   loiId: UUID;
   userId: UUID;
   distanceMeters: number;
-  incidentCreationTimestamp?: Date | null;
+  incidentCreationTimestamp: Date;
 }

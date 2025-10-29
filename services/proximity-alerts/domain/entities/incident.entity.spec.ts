@@ -12,7 +12,7 @@ describe('Incident entity', () => {
     const payload = {
       tenantId,
       name: '  Fire near river  ',
-      // location omitted to trigger default fallback
+      location: 'POINT(-122.4194 37.7749)', // San Francisco coordinates
       radiusMeters: 500,
       status: 'active' as const,
       // other optional fields omitted
@@ -24,8 +24,7 @@ describe('Incident entity', () => {
     expect(inc.incidentId).toBeInstanceOf(UUID);
     expect(inc.tenantId).toEqual(tenantId);
     expect(inc.name).toBe('Fire near river');
-    // default fallback when location unspecified
-    expect(inc.location).toBe('POINT(0 0)');
+    expect(inc.location).toBe('POINT(-122.4194 37.7749)');
     expect(inc.radiusMeters).toBe(500);
     expect(inc.status).toBe('active');
     expect(inc.createdAt).toEqual(createdAt);

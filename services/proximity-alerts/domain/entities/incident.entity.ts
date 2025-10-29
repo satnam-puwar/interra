@@ -78,27 +78,57 @@ export class Incident {
   }
 
   /**
+   * Validate incident field values
+   * @private
+   */
+  private static validateFields(name: string, radiusMeters: number, location: string): void {
+    if (name.trim().length === 0) {
+      throw new BadValueError('Incident name cannot be empty');
+    }
+
+    if (radiusMeters <= 0) {
+      throw new BadValueError('Radius must be greater than 0');
+    }
+
+    if (!location || location.trim().length === 0) {
+      throw new BadValueError('Incident location is required and cannot be empty');
+    }
+
+    // Basic WKT validation: should start with POINT( or SRID=
+    const trimmed = location.trim();
+    if (!trimmed.toUpperCase().startsWith('POINT(') && !trimmed.toUpperCase().startsWith('SRID=')) {
+      throw new BadValueError('Invalid location format. Expected WKT POINT or PostGIS format');
+    }
+  }
+
+  /**
    * Create a new Incident from creation payload
    */
   static create(payload: CreateIncidentPayload, createdAt: Date = new Date()): Incident {
     const now = new Date();
     const incidentId = new UUID();
 
-    // Validation
-    if (payload.name.trim().length === 0) {
-      throw new BadValueError('Incident name cannot be empty');
+    if (
+      payload.location === null ||
+      payload.location === undefined ||
+      payload.location.trim().length === 0
+    ) {
+      throw new BadValueError('Incident location is required');
     }
 
-    if (payload.radiusMeters <= 0) {
-      throw new BadValueError('Radius must be greater than 0');
-    }
+    const name = payload.name.trim();
+    const location = payload.location.trim();
+    const { radiusMeters } = payload;
+
+    // Validation
+    Incident.validateFields(name, radiusMeters, location);
 
     return new Incident(
       incidentId,
       payload.tenantId,
-      payload.name.trim(),
-      payload.location ?? 'POINT(0 0)',
-      payload.radiusMeters,
+      name,
+      location,
+      radiusMeters,
       payload.status,
       payload.incidentCreationTimestamp ?? createdAt,
       createdAt,
@@ -131,12 +161,30 @@ export class Incident {
   update(payload: UpdateIncidentPayload): Incident {
     const now = new Date();
 
+    // Merge payload with existing values
+    const name = payload.name !== undefined ? payload.name.trim() : this.name;
+    // Three-state semantics for location: undefined = keep existing, null = reject (invalid), string = set new
+    const { location: currentLocation } = this;
+    let location: string;
+    if (payload.location === undefined) {
+      location = currentLocation;
+    } else if (payload.location === null) {
+      throw new BadValueError('Cannot set incident location to null. Location is required.');
+    } else {
+      location = payload.location.trim();
+    }
+    const { radiusMeters: radiusFromPayload } = payload;
+    const radiusMeters = radiusFromPayload ?? this.radiusMeters;
+
+    // Validate updated fields (validate the final merged values)
+    Incident.validateFields(name, radiusMeters, location);
+
     return new Incident(
       this.incidentId,
       payload.tenantId ?? this.tenantId,
-      payload.name ?? this.name,
-      payload.location ?? this.location,
-      payload.radiusMeters ?? this.radiusMeters,
+      name,
+      location,
+      radiusMeters,
       payload.status ?? this.status,
       payload.incidentCreationTimestamp ?? this.incidentCreationTimestamp,
       this.createdAt,

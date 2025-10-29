@@ -32,6 +32,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       radiusMeters: loi.radiusMeters,
       enabled: loi.enabled,
       location: locationValue,
+      notificationMethods: ['push'],
     };
 
     const [created] = await this._client
@@ -169,16 +170,29 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .execute();
 
     return rows.map(r => {
-      const loiId = QueryResultMapper.extractField(r, 'loiId') as string;
-      const userId = QueryResultMapper.extractField(r, 'userId') as string;
-      const radiusMeters = QueryResultMapper.extractField(r, 'radiusMeters') as number;
-      const distance = QueryResultMapper.extractField(r, 'distance') as number;
+      const loiId = QueryResultMapper.extractField(r, 'loiId');
+      const userId = QueryResultMapper.extractField(r, 'userId');
+      const radiusMeters = QueryResultMapper.extractField(r, 'radiusMeters');
+      const distance = QueryResultMapper.extractField(r, 'distance');
+
+      if (loiId === undefined) {
+        throw new Error('Missing required field: loiId');
+      }
+      if (userId === undefined) {
+        throw new Error('Missing required field: userId');
+      }
+      if (radiusMeters === undefined) {
+        throw new Error('Missing required field: radiusMeters');
+      }
+      if (distance === undefined) {
+        throw new Error('Missing required field: distance');
+      }
 
       return {
-        loiId: new UUID(loiId),
-        userId: new UUID(userId),
-        radiusMeters,
-        distance,
+        loiId: new UUID(loiId as string),
+        userId: new UUID(userId as string),
+        radiusMeters: radiusMeters as number,
+        distance: distance as number,
       };
     });
   }

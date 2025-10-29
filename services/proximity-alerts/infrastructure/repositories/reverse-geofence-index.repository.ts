@@ -120,8 +120,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       loiId: loiIdValue,
       userId: userIdValue,
       distanceMeters: rgi.distanceMeters,
-      // Column is NOT NULL; default to now() when not provided
-      incidentCreationTimestamp: rgi.incidentCreationTimestamp ?? new Date(),
+      incidentCreationTimestamp: rgi.incidentCreationTimestamp,
     };
 
     const [created] = await this._client
@@ -211,7 +210,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       loiId?: string;
       userId?: string;
       distanceMeters?: number;
-      incidentCreationTimestamp?: Date | null;
+      incidentCreationTimestamp?: Date;
       createdAt?: Date;
       updatedAt?: Date | null;
     };
@@ -223,7 +222,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     const loiId = row.loiId!;
     const userId = row.userId!;
     const distance = row.distanceMeters!;
-    const ict = row.incidentCreationTimestamp ?? null;
+    const ict = row.incidentCreationTimestamp!;
     const createdAt = row.createdAt!;
     // Fallback: if the table doesn't have updated_at, use createdAt
     const updatedAt = row.updatedAt ?? createdAt;

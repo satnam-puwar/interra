@@ -1,4 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 
 /**
  * Reverse Geofence Index entity
@@ -10,7 +11,7 @@ export class ReverseGeofenceIndex {
   public readonly loiId: UUID;
   public readonly userId: UUID;
   public readonly distanceMeters: number;
-  public readonly incidentCreationTimestamp?: Date | null;
+  public readonly incidentCreationTimestamp: Date;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
 
@@ -21,13 +22,16 @@ export class ReverseGeofenceIndex {
     distanceMeters: number,
     createdAt: Date,
     updatedAt: Date,
-    incidentCreationTimestamp?: Date | null,
+    incidentCreationTimestamp: Date,
   ) {
     this.incidentId = incidentId;
     this.loiId = loiId;
     this.userId = userId;
+    if (distanceMeters < 0) {
+      throw new BadValueError('distanceMeters cannot be negative');
+    }
     this.distanceMeters = distanceMeters;
-    this.incidentCreationTimestamp = incidentCreationTimestamp ?? null;
+    this.incidentCreationTimestamp = incidentCreationTimestamp;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -40,7 +44,7 @@ export class ReverseGeofenceIndex {
     loiId: UUID;
     userId: UUID;
     distanceMeters: number;
-    incidentCreationTimestamp?: Date | null;
+    incidentCreationTimestamp: Date;
     createdAt: Date;
     updatedAt: Date;
   }): ReverseGeofenceIndex {
@@ -63,7 +67,7 @@ export class ReverseGeofenceIndex {
     loiId: string;
     userId: string;
     distanceMeters: number;
-    incidentCreationTimestamp: Date | null;
+    incidentCreationTimestamp: Date;
     createdAt: Date;
     updatedAt: Date;
   } {
@@ -72,7 +76,7 @@ export class ReverseGeofenceIndex {
       loiId: this.loiId.attributes.value,
       userId: this.userId.attributes.value,
       distanceMeters: this.distanceMeters,
-      incidentCreationTimestamp: this.incidentCreationTimestamp ?? null,
+      incidentCreationTimestamp: this.incidentCreationTimestamp,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };

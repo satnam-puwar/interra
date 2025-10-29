@@ -96,4 +96,170 @@ describe('LocationOfInterest entity', () => {
     expect(updated.createdAt).toEqual(created.createdAt);
     expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
   });
+
+  it('fromRepository creates entity with all fields', () => {
+    const loiId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    const createdAt = new Date('2024-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2024-01-02T00:00:00.000Z');
+    const incidentTimestamp = new Date('2024-01-03T00:00:00.000Z');
+
+    const loi = LocationOfInterest.fromRepository({
+      loiId,
+      userId,
+      name: 'Test Location',
+      description: 'Test Description',
+      location: 'POINT(-122.4 37.8)',
+      radiusMeters: 500,
+      enabled: true,
+      incidentCreationTimestamp: incidentTimestamp,
+      createdAt,
+      updatedAt,
+    });
+
+    expect(loi.loiId).toEqual(loiId);
+    expect(loi.userId).toEqual(userId);
+    expect(loi.name).toBe('Test Location');
+    expect(loi.description).toBe('Test Description');
+    expect(loi.location).toBe('POINT(-122.4 37.8)');
+    expect(loi.radiusMeters).toBe(500);
+    expect(loi.enabled).toBe(true);
+    expect(loi.incidentCreationTimestamp).toEqual(incidentTimestamp);
+    expect(loi.createdAt).toEqual(createdAt);
+    expect(loi.updatedAt).toEqual(updatedAt);
+  });
+
+  it('fromRepository handles optional fields as undefined', () => {
+    const loiId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    const createdAt = new Date('2024-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2024-01-02T00:00:00.000Z');
+
+    const loi = LocationOfInterest.fromRepository({
+      loiId,
+      userId,
+      name: 'Test Location',
+      location: 'POINT(-122.4 37.8)',
+      radiusMeters: 500,
+      enabled: true,
+      createdAt,
+      updatedAt,
+    });
+
+    expect(loi.description).toBeUndefined();
+    expect(loi.incidentCreationTimestamp).toBeUndefined();
+  });
+
+  it('update clears description when set to null', () => {
+    const loi = LocationOfInterest.create({
+      userId,
+      name: 'Test',
+      location: 'POINT(0 0)',
+      radiusMeters: 100,
+      enabled: true,
+      description: 'Original description',
+    });
+
+    expect(loi.description).toBe('Original description');
+
+    const updated = loi.update({ description: null });
+    expect(updated.description).toBeUndefined();
+  });
+
+  it('update keeps existing description when undefined', () => {
+    const loi = LocationOfInterest.create({
+      userId,
+      name: 'Test',
+      location: 'POINT(0 0)',
+      radiusMeters: 100,
+      enabled: true,
+      description: 'Original description',
+    });
+
+    const updated = loi.update({ name: 'New Name' });
+    expect(updated.description).toBe('Original description');
+  });
+
+  it('update sets new description when provided', () => {
+    const loi = LocationOfInterest.create({
+      userId,
+      name: 'Test',
+      location: 'POINT(0 0)',
+      radiusMeters: 100,
+      enabled: true,
+    });
+
+    const updated = loi.update({ description: 'New description' });
+    expect(updated.description).toBe('New description');
+  });
+
+  it('update handles incidentCreationTimestamp with three-state semantics', () => {
+    const incidentTimestamp = new Date('2024-01-01T00:00:00.000Z');
+    const loi = LocationOfInterest.create({
+      userId,
+      name: 'Test',
+      location: 'POINT(0 0)',
+      radiusMeters: 100,
+      enabled: true,
+      incidentCreationTimestamp: incidentTimestamp,
+    });
+
+    // Keep existing when undefined
+    const updated1 = loi.update({ name: 'New Name' });
+    expect(updated1.incidentCreationTimestamp).toEqual(incidentTimestamp);
+
+    // Clear when null
+    const updated2 = loi.update({ incidentCreationTimestamp: null });
+    expect(updated2.incidentCreationTimestamp).toBeUndefined();
+
+    // Set new value
+    const newTimestamp = new Date('2024-02-01T00:00:00.000Z');
+    const updated3 = loi.update({ incidentCreationTimestamp: newTimestamp });
+    expect(updated3.incidentCreationTimestamp).toEqual(newTimestamp);
+  });
+
+  it('toPlainObject converts entity to plain object with string UUIDs', () => {
+    const loiId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    const incidentTimestamp = new Date('2024-01-01T00:00:00.000Z');
+    const createdAt = new Date('2024-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2024-01-02T00:00:00.000Z');
+
+    const loi = LocationOfInterest.fromRepository({
+      loiId,
+      userId,
+      name: 'Test Location',
+      description: 'Test Description',
+      location: 'POINT(-122.4 37.8)',
+      radiusMeters: 500,
+      enabled: true,
+      incidentCreationTimestamp: incidentTimestamp,
+      createdAt,
+      updatedAt,
+    });
+
+    const plain = loi.toPlainObject();
+
+    expect(plain.loiId).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    expect(plain.userId).toBe('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+    expect(plain.name).toBe('Test Location');
+    expect(plain.description).toBe('Test Description');
+    expect(plain.location).toBe('POINT(-122.4 37.8)');
+    expect(plain.radiusMeters).toBe(500);
+    expect(plain.enabled).toBe(true);
+    expect(plain.incidentCreationTimestamp).toEqual(incidentTimestamp);
+    expect(plain.createdAt).toEqual(createdAt);
+    expect(plain.updatedAt).toEqual(updatedAt);
+  });
+
+  it('toPlainObject handles undefined optional fields', () => {
+    const loi = LocationOfInterest.create({
+      userId,
+      name: 'Test',
+      location: 'POINT(0 0)',
+      radiusMeters: 100,
+      enabled: true,
+    });
+
+    const plain = loi.toPlainObject();
+    expect(plain.description).toBeUndefined();
+    expect(plain.incidentCreationTimestamp).toBeUndefined();
+  });
 });

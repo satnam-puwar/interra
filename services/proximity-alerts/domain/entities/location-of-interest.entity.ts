@@ -123,6 +123,14 @@ export class LocationOfInterest {
   update(payload: UpdateLocationOfInterestPayload): LocationOfInterest {
     const now = new Date();
 
+    // Three-state semantics: undefined = keep existing, null = clear, value = set
+    const description =
+      payload.description === undefined ? this.description : (payload.description ?? undefined);
+    const incidentCreationTimestamp =
+      payload.incidentCreationTimestamp === undefined
+        ? this.incidentCreationTimestamp
+        : (payload.incidentCreationTimestamp ?? undefined);
+
     return new LocationOfInterest(
       this.loiId,
       payload.userId ?? this.userId,
@@ -132,8 +140,8 @@ export class LocationOfInterest {
       payload.enabled ?? this.enabled,
       this.createdAt,
       now,
-      payload.description !== null ? payload.description : this.description,
-      payload.incidentCreationTimestamp ?? this.incidentCreationTimestamp ?? undefined,
+      description,
+      incidentCreationTimestamp,
     );
   }
 
@@ -155,8 +163,8 @@ export class LocationOfInterest {
    * Convert to plain object (for serialization)
    */
   toPlainObject(): {
-    loiId: UUID;
-    userId: UUID;
+    loiId: string;
+    userId: string;
     name: string;
     description?: string | undefined;
     location: string;
@@ -167,8 +175,8 @@ export class LocationOfInterest {
     updatedAt: Date;
   } {
     return {
-      loiId: this.loiId,
-      userId: this.userId,
+      loiId: this.loiId.attributes.value,
+      userId: this.userId.attributes.value,
       name: this.name,
       description: this.description,
       location: this.location,

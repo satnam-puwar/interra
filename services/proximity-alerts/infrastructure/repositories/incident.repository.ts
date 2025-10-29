@@ -34,17 +34,27 @@ export class PgIncidentRepository implements IIncidentRepository {
       .execute();
 
     return rows.map(r => {
-      const incidentId = QueryResultMapper.extractField(r, 'incidentId') as string;
-      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters') as number;
+      const incidentId = QueryResultMapper.extractField(r, 'incidentId');
+      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
       const incidentCreationTimestamp = QueryResultMapper.extractField(
         r,
         'incidentCreationTimestamp',
-      ) as Date;
+      );
+
+      if (incidentId === undefined) {
+        throw new Error('Missing required field: incidentId');
+      }
+      if (distanceMeters === undefined) {
+        throw new Error('Missing required field: distanceMeters');
+      }
+      if (incidentCreationTimestamp === undefined) {
+        throw new Error('Missing required field: incidentCreationTimestamp');
+      }
 
       return {
-        incidentId: new UUID(incidentId),
-        distanceMeters,
-        incidentCreationTimestamp,
+        incidentId: new UUID(incidentId as string),
+        distanceMeters: distanceMeters as number,
+        incidentCreationTimestamp: incidentCreationTimestamp as Date,
       };
     });
   }
@@ -65,21 +75,31 @@ export class PgIncidentRepository implements IIncidentRepository {
       ])
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
       .where(sql<boolean>`ST_DWithin(i.location, ST_GeogFromText(${pointWkt}), ${radiusMeters})`)
-      .where('i.incidentCreationTimestamp', '>', since)
+      .where(sql<boolean>`i.incident_creation_timestamp > ${since}`)
       .execute();
 
     return rows.map(r => {
-      const incidentId = QueryResultMapper.extractField(r, 'incidentId') as string;
-      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters') as number;
+      const incidentId = QueryResultMapper.extractField(r, 'incidentId');
+      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
       const incidentCreationTimestamp = QueryResultMapper.extractField(
         r,
         'incidentCreationTimestamp',
-      ) as Date;
+      );
+
+      if (incidentId === undefined) {
+        throw new Error('Missing required field: incidentId');
+      }
+      if (distanceMeters === undefined) {
+        throw new Error('Missing required field: distanceMeters');
+      }
+      if (incidentCreationTimestamp === undefined) {
+        throw new Error('Missing required field: incidentCreationTimestamp');
+      }
 
       return {
-        incidentId: new UUID(incidentId),
-        distanceMeters,
-        incidentCreationTimestamp,
+        incidentId: new UUID(incidentId as string),
+        distanceMeters: distanceMeters as number,
+        incidentCreationTimestamp: incidentCreationTimestamp as Date,
       };
     });
   }

@@ -99,10 +99,6 @@ export class RedisService implements IRedisService {
     return await this._client.hDel(key, field);
   }
 
-  async get(key: string): Promise<string | null> {
-    return await this._client.get(key);
-  }
-
   async incrementWithTtl(key: string, ttlSeconds: number): Promise<number> {
     const pipeline = this._client.multi();
     pipeline.incr(key);

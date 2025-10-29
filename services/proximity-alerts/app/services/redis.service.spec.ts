@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RedisService } from './redis.service';
 import { GenericContainer, Wait } from 'testcontainers';
+import type { RedisClientType } from 'redis';
 
 describe('RedisService (with Testcontainers Redis)', () => {
   let redisContainer: Awaited<ReturnType<typeof GenericContainer.prototype.start>>;
@@ -92,8 +93,8 @@ describe('RedisService (with Testcontainers Redis)', () => {
     const result = await svc.incrementWithTtl(key, ttl);
     expect(result).toBe(1);
 
-    // Verify the key exists and has TTL by checking the raw value
-    const value = await svc.get(key);
+    // Verify the key exists and has TTL by checking the raw value via the underlying client
+    const value = await (svc.client as RedisClientType).get(key);
     expect(value).toBe('1');
   });
 
