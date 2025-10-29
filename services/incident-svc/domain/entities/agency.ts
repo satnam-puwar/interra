@@ -5,7 +5,7 @@ import { BadValueError } from '@intterra/errors';
 export interface AgencyAttributes {
   tenantId: UUID;
   name: string;
-  description: string | null;
+  description?: string | undefined;
 }
 
 export class Agency extends Entity<AgencyAttributes> {
@@ -13,7 +13,7 @@ export class Agency extends Entity<AgencyAttributes> {
     attributes: {
       tenantId: UUID;
       name: string;
-      description?: string | null;
+      description?: string | undefined;
     },
     createdBy: UUID,
     updatedBy: UUID,
@@ -26,7 +26,7 @@ export class Agency extends Entity<AgencyAttributes> {
       {
         tenantId: attributes.tenantId,
         name: attributes.name.trim(),
-        description: attributes.description ?? null,
+        description: attributes.description,
       },
       {
         createdBy,
@@ -43,7 +43,7 @@ export class Agency extends Entity<AgencyAttributes> {
     this.touch(actorId);
   }
 
-  updateDescription(description: string | null, actorId: UUID): void {
+  updateDescription(description: string | undefined, actorId: UUID): void {
     this.attributes.description = description;
     this.touch(actorId);
   }

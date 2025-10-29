@@ -244,6 +244,12 @@ jobs:
                         labelNames.has(PHASE_LABELS.partner)  ? "partner"  :
                         "partner";
 
+            // Freeze rules:
+            // - On synchronize: do not touch assignees or reviewer requests (just update status & labels).
+            // - If Partner CHANGES_REQUESTED: do not churn assignees (keep Partner assignees as-is).
+            const freezeForSync = (eventName === "pull_request" && actionName === "synchronize");
+            const freezeForPTLChanges = (phase === "partner" && ptlChanges);
+
             // Transitions based on reviews:
             // Priority rule: any Internal approval short-circuits the gate.
             if (ilApproved) {
@@ -252,6 +258,31 @@ jobs:
             } else if (ilChanges) {
               // Internal requested changes → move back to Partner phase
               phase = "partner";
+              
+              // If PTL approved after IL requested changes, dismiss the IL review
+              if (ptlApproved && !freezeForSync) {
+                for (const [login, state] of latestByUser.entries()) {
+                  if (state === "CHANGES_REQUESTED" && isIL(login)) {
+                    const review = reviews.find(r => normalize(r.user.login) === login && r.state === "CHANGES_REQUESTED");
+                    if (review) {
+                      try {
+                        await github.rest.pulls.dismissReview({
+                          owner, repo, pull_number: prNumber, review_id: review.id,
+                          message: "Dismissed: Partner team has approved changes. Please re-review when ready."
+                        });
+                        core.info(`Dismissed IL changes request from: ${login}`);
+                        ilChanges = false; // Update state to reflect dismissal
+                      } catch (e) {
+                        core.warning(`Could not dismiss IL review by ${login}: ${e.message}`);
+                      }
+                    }
+                  }
+                }
+                // If we dismissed IL changes, move to internal phase
+                if (!ilChanges) {
+                  phase = "internal";
+                }
+              }
             } else if (ptlApproved) {
               // Move to Internal phase (if not yet approved internally)
               phase = "internal";
@@ -265,12 +296,6 @@ jobs:
               phase === "partner" ? PHASE_LABELS.partner : PHASE_LABELS.internal,
               ilApproved ? GATE_LABELS.passed : GATE_LABELS.pending
             ]);
-
-            // Freeze rules:
-            // - On synchronize: do not touch assignees or reviewer requests (just update status & labels).
-            // - If Partner CHANGES_REQUESTED: do not churn assignees (keep Partner assignees as-is).
-            const freezeForSync = (eventName === "pull_request" && actionName === "synchronize");
-            const freezeForPTLChanges = (phase === "partner" && ptlChanges);
 
             // Internal CHANGES_REQUESTED → reassign Partner (explicit rule).
             const triggerReassignToPartner = ilChanges && !ilApproved;

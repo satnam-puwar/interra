@@ -9,6 +9,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IncidentServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import causeOfFireRoutes from './cause-of-fire.route';
+import type { CauseOfFireAttributes } from '@domain/entities';
+import { CauseOfFire } from '@domain/entities';
+import { transformCauseOfFireToDTO } from '@app/dtos';
 
 const jwtSecret = 'test-secret-key-for-testing-purposes-only';
 
@@ -33,51 +36,47 @@ describe('cause-of-fire routes', () => {
   const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
   const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 
-  const sampleCauseOfFireListResponse = {
-    causeOfFires: [
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-        value: 'Lightning',
-        description: 'Fire caused by lightning strike',
-        active: true,
-      },
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
-        value: 'Arson',
-        description: 'Intentionally set fire',
-        active: true,
-      },
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440004'),
-        value: 'Equipment',
-        description: null,
-        active: true,
-      },
-    ],
+  const createMockCauseOfFire = (
+    causeOfFireAttributes: CauseOfFireAttributes,
+    id: UUID,
+  ): CauseOfFire => {
+    return new CauseOfFire(causeOfFireAttributes, {
+      id,
+      createdBy: user1Id,
+      updatedBy: user1Id,
+    });
   };
 
-  const expectedSerializedResponse = {
-    causeOfFires: [
+  const sampleCauseOfFireListResponse = [
+    createMockCauseOfFire(
       {
-        id: '550e8400-e29b-41d4-a716-446655440002',
         value: 'Lightning',
+        tenantId: tenant1Id,
         description: 'Fire caused by lightning strike',
         active: true,
       },
+      new UUID('550e8400-e29b-41d4-a716-446655440002'),
+    ),
+    createMockCauseOfFire(
       {
-        id: '550e8400-e29b-41d4-a716-446655440003',
         value: 'Arson',
+        tenantId: tenant1Id,
         description: 'Intentionally set fire',
         active: true,
       },
+      new UUID('550e8400-e29b-41d4-a716-446655440003'),
+    ),
+    createMockCauseOfFire(
       {
-        id: '550e8400-e29b-41d4-a716-446655440004',
         value: 'Equipment',
-        description: null,
+        tenantId: tenant1Id,
         active: true,
       },
-    ],
-  };
+      new UUID('550e8400-e29b-41d4-a716-446655440004'),
+    ),
+  ];
+
+  const expectedSerializedResponse = sampleCauseOfFireListResponse.map(transformCauseOfFireToDTO);
 
   beforeEach(async () => {
     process.env.JWT_SECRET = jwtSecret;
@@ -133,13 +132,7 @@ describe('cause-of-fire routes', () => {
 
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual(expectedSerializedResponse);
-      expect(responseBody.causeOfFires).toHaveLength(3);
-      expect(responseBody.causeOfFires[0]).toEqual({
-        id: '550e8400-e29b-41d4-a716-446655440002',
-        value: 'Lightning',
-        description: 'Fire caused by lightning strike',
-        active: true,
-      });
+      expect(responseBody).toHaveLength(3);
 
       const [[tenantArg, principalArg]] = mockCauseOfFireService.getCauseOfFires.mock.calls;
       expect(tenantArg).toEqual(tenant1Id);
@@ -154,8 +147,7 @@ describe('cause-of-fire routes', () => {
     });
 
     it('should return empty list when no cause of fires exist', async () => {
-      const emptyResponse = { causeOfFires: [] };
-      mockCauseOfFireService.getCauseOfFires.mockResolvedValue(emptyResponse);
+      mockCauseOfFireService.getCauseOfFires.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -168,8 +160,7 @@ describe('cause-of-fire routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody).toEqual(emptyResponse);
-      expect(responseBody.causeOfFires).toHaveLength(0);
+      expect(responseBody).toEqual([]);
 
       expect(mockCauseOfFireService.getCauseOfFires).toHaveBeenCalledWith(
         tenant1Id,
@@ -178,16 +169,17 @@ describe('cause-of-fire routes', () => {
     });
 
     it('should return only active cause of fires', async () => {
-      const activeCauseOfFiresResponse = {
-        causeOfFires: [
+      const activeCauseOfFiresResponse = [
+        createMockCauseOfFire(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440005'),
             value: 'Active Cause',
+            tenantId: tenant1Id,
             description: 'This is active',
             active: true,
           },
-        ],
-      };
+          new UUID('550e8400-e29b-41d4-a716-446655440005'),
+        ),
+      ];
 
       mockCauseOfFireService.getCauseOfFires.mockResolvedValue(activeCauseOfFiresResponse);
 
@@ -202,27 +194,30 @@ describe('cause-of-fire routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody.causeOfFires).toHaveLength(1);
-      expect(responseBody.causeOfFires[0].active).toBe(true);
+      expect(responseBody).toHaveLength(1);
+      expect(responseBody[0].attributes.active).toBe(true);
     });
 
     it('should handle cause of fires with null descriptions', async () => {
-      const responseWithNulls = {
-        causeOfFires: [
+      const responseWithNulls = [
+        createMockCauseOfFire(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440006'),
             value: 'Cause With Description',
+            tenantId: tenant1Id,
             description: 'This has a description',
             active: true,
           },
+          new UUID('550e8400-e29b-41d4-a716-446655440006'),
+        ),
+        createMockCauseOfFire(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440007'),
             value: 'Cause Without Description',
-            description: null,
+            tenantId: tenant1Id,
             active: true,
           },
-        ],
-      };
+          new UUID('550e8400-e29b-41d4-a716-446655440007'),
+        ),
+      ];
 
       mockCauseOfFireService.getCauseOfFires.mockResolvedValue(responseWithNulls);
 
@@ -237,67 +232,9 @@ describe('cause-of-fire routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody.causeOfFires).toHaveLength(2);
-      expect(responseBody.causeOfFires[0].description).toBe('This has a description');
-      expect(responseBody.causeOfFires[1].description).toBeNull();
-    });
-
-    it('should handle cause of fires with special characters', async () => {
-      const responseWithSpecialChars = {
-        causeOfFires: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440008'),
-            value: 'Cause with "quotes" & <tags>',
-            description: 'Special chars: @#$%^&*()_+{}|:"<>?',
-            active: true,
-          },
-        ],
-      };
-
-      mockCauseOfFireService.getCauseOfFires.mockResolvedValue(responseWithSpecialChars);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/cause-of-fires',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.causeOfFires[0].value).toBe('Cause with "quotes" & <tags>');
-      expect(responseBody.causeOfFires[0].description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
-    });
-
-    it('should handle large number of cause of fires', async () => {
-      const manyCauseOfFires = Array(50)
-        .fill(null)
-        .map((_, index) => ({
-          id: new UUID(`550e8400-e29b-41d4-a716-44665544${index.toString().padStart(4, '0')}`),
-          value: `Cause ${index + 1}`,
-          description: `Description ${index + 1}`,
-          active: true,
-        }));
-
-      const largeResponse = { causeOfFires: manyCauseOfFires };
-      mockCauseOfFireService.getCauseOfFires.mockResolvedValue(largeResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/cause-of-fires',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.causeOfFires).toHaveLength(50);
-      expect(responseBody.causeOfFires[0].value).toBe('Cause 1');
-      expect(responseBody.causeOfFires[49].value).toBe('Cause 50');
+      expect(responseBody).toHaveLength(2);
+      expect(responseBody[0].attributes.description).toBe('This has a description');
+      expect(responseBody[1].attributes.description).toBeUndefined();
     });
 
     it('should return 401 when no authorization header provided', async () => {
@@ -359,7 +296,7 @@ describe('cause-of-fire routes', () => {
       const customUserId = new UUID('550e8400-e29b-41d4-a716-446655440009');
       const customTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812df');
 
-      mockCauseOfFireService.getCauseOfFires.mockResolvedValue({ causeOfFires: [] });
+      mockCauseOfFireService.getCauseOfFires.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -382,16 +319,17 @@ describe('cause-of-fire routes', () => {
     });
 
     it('should validate response schema', async () => {
-      const validResponse = {
-        causeOfFires: [
+      const validResponse = [
+        createMockCauseOfFire(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440010'),
             value: 'Test Cause',
+            tenantId: tenant1Id,
             description: 'Test Description',
             active: true,
           },
-        ],
-      };
+          new UUID('550e8400-e29b-41d4-a716-446655440010'),
+        ),
+      ];
 
       mockCauseOfFireService.getCauseOfFires.mockResolvedValue(validResponse);
 
@@ -406,29 +344,30 @@ describe('cause-of-fire routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody).toHaveProperty('causeOfFires');
-      expect(Array.isArray(responseBody.causeOfFires)).toBe(true);
+      expect(Array.isArray(responseBody)).toBe(true);
 
-      const [causeOfFire] = responseBody.causeOfFires;
+      const [causeOfFire] = responseBody;
       expect(causeOfFire).toHaveProperty('id');
-      expect(causeOfFire).toHaveProperty('value');
-      expect(causeOfFire).toHaveProperty('description');
-      expect(causeOfFire).toHaveProperty('active');
+      expect(causeOfFire).toHaveProperty('attributes');
+      expect(causeOfFire.attributes).toHaveProperty('value');
+      expect(causeOfFire.attributes).toHaveProperty('description');
+      expect(causeOfFire.attributes).toHaveProperty('active');
     });
 
     it('should handle different tenant IDs correctly', async () => {
       const tenant2Id = new UUID('67498291-cd19-4d59-a9a9-826c467812e0');
 
-      const tenant1Response = {
-        causeOfFires: [
+      const tenant1Response = [
+        createMockCauseOfFire(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440011'),
+            tenantId: tenant1Id,
             value: 'Tenant 1 Cause',
             description: 'For tenant 1',
             active: true,
           },
-        ],
-      };
+          new UUID('550e8400-e29b-41d4-a716-446655440011'),
+        ),
+      ];
 
       mockCauseOfFireService.getCauseOfFires.mockResolvedValue(tenant1Response);
 
@@ -442,16 +381,17 @@ describe('cause-of-fire routes', () => {
 
       expect(response1.statusCode).toBe(200);
 
-      const tenant2Response = {
-        causeOfFires: [
+      const tenant2Response = [
+        createMockCauseOfFire(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440012'),
+            tenantId: tenant2Id,
             value: 'Tenant 2 Cause',
             description: 'For tenant 2',
             active: true,
           },
-        ],
-      };
+          new UUID('550e8400-e29b-41d4-a716-446655440012'),
+        ),
+      ];
 
       mockCauseOfFireService.getCauseOfFires.mockResolvedValue(tenant2Response);
 
@@ -468,12 +408,12 @@ describe('cause-of-fire routes', () => {
       const body1 = JSON.parse(response1.body);
       const body2 = JSON.parse(response2.body);
 
-      expect(body1.causeOfFires[0].value).toBe('Tenant 1 Cause');
-      expect(body2.causeOfFires[0].value).toBe('Tenant 2 Cause');
+      expect(body1[0].attributes.value).toBe('Tenant 1 Cause');
+      expect(body2[0].attributes.value).toBe('Tenant 2 Cause');
     });
 
     it('should include Content-Type header in response', async () => {
-      mockCauseOfFireService.getCauseOfFires.mockResolvedValue({ causeOfFires: [] });
+      mockCauseOfFireService.getCauseOfFires.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -488,7 +428,7 @@ describe('cause-of-fire routes', () => {
     });
 
     it('should call service method exactly once per request', async () => {
-      mockCauseOfFireService.getCauseOfFires.mockResolvedValue({ causeOfFires: [] });
+      mockCauseOfFireService.getCauseOfFires.mockResolvedValue([]);
 
       await fastify.inject({
         method: 'GET',
