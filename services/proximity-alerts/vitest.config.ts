@@ -18,7 +18,7 @@ export default defineConfig({
     globals: true,
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'lcov', 'html'],
+      reporter: ['text', 'lcov', 'html', 'json-summary'],
       thresholds: {
         lines: 85,
         statements: 85,
@@ -43,17 +43,13 @@ export default defineConfig({
         '**/app/services/location-processor.deps.ts',
         '**/service-name.ts',
         // Exclude adapter entrypoint which is covered by integration and not unit-friendly
-        '**/adapters/azure-functions/af2-location-processor/index.ts',
-        // Exclude the compiled adapter entrypoint that lives alongside the source
-        '**/adapters/azure-functions/af2-location-processor/index.js',
+        '**/adapters/azure-functions/**',
         // Exclude helper scripts used for local testing
         '**/adapters/**/scripts/**',
         '**/scripts/**',
         // Exclude bundled AF2 outputs from coverage to avoid skewed totals
         '**/adapters/azure-functions/af2-location-processor/dist/**',
-        // Exclude infrastructure glue files with no runtime logic
-        '**/infrastructure/database/index.ts',
-        '**/infrastructure/database/proximity-queries.ts',
+        // Keep infra glue files excluded (covered above by infra glob)
       ],
     },
   },

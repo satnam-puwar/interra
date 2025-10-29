@@ -2,10 +2,11 @@
 import { GenericContainer, Network } from 'testcontainers';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 export async function setupDatabaseSnapshot(): Promise<{
-  pgContainer: PostgreSqlContainer;
+  pgContainer: StartedPostgreSqlContainer;
   connectionConfig: {
     host: string;
     port: number;
@@ -13,7 +14,6 @@ export async function setupDatabaseSnapshot(): Promise<{
     password: string;
     database: string;
   };
-  network: Network;
 }> {
   // Create a shared network for the containers
   const network = await new Network().start();
@@ -65,7 +65,7 @@ export async function setupDatabaseSnapshot(): Promise<{
 
   if (logContent.includes('Successfully applied')) {
     await pgContainer.snapshot();
-    return { pgContainer, connectionConfig, network };
+    return { pgContainer, connectionConfig };
   }
 
   console.error('Flyway migration failed. Logs:', logContent);

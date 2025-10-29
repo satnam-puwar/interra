@@ -11,7 +11,7 @@ describe('LocationOfInterest entity', () => {
     const payload = {
       userId,
       name: '  Home  ',
-      // location omitted to use default
+      location: 'POINT(0 0)',
       radiusMeters: 250,
       enabled: true,
       // optional fields omitted

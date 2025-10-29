@@ -73,11 +73,8 @@ export class LocationOfInterest {
   /**
    * Create a new LocationOfInterest from creation payload
    */
-  static create(
-    payload: CreateLocationOfInterestPayload,
-    createdAt: Date = new Date(),
-  ): LocationOfInterest {
-    const now = new Date();
+  static create(payload: CreateLocationOfInterestPayload, createdAt?: Date): LocationOfInterest {
+    const now = createdAt ?? new Date();
     const loiId = new UUID();
 
     // Validation
@@ -89,14 +86,32 @@ export class LocationOfInterest {
       throw new BadValueError('Radius must be greater than 0');
     }
 
+    // Location is required and must be valid
+    if (
+      payload.location === null ||
+      payload.location === undefined ||
+      payload.location.trim().length === 0
+    ) {
+      throw new BadValueError('Location of interest location is required and cannot be empty');
+    }
+
+    const location = payload.location.trim();
+    // Basic WKT validation: should start with POINT( or SRID=
+    if (
+      !location.toUpperCase().startsWith('POINT(') &&
+      !location.toUpperCase().startsWith('SRID=')
+    ) {
+      throw new BadValueError('Invalid location format. Expected WKT POINT or PostGIS format');
+    }
+
     return new LocationOfInterest(
       loiId,
       payload.userId,
       payload.name.trim(),
-      payload.location ?? 'POINT(0 0)',
+      location,
       payload.radiusMeters,
       payload.enabled,
-      createdAt,
+      now,
       now,
       payload.description ?? undefined,
       payload.incidentCreationTimestamp ?? undefined,

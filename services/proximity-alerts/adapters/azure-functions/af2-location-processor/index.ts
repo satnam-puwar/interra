@@ -10,7 +10,7 @@ import pino from 'pino';
 import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@app/di';
 import { ConfigurationError } from '@intterra/errors';
 import type { LocationEvent } from '@src/domain/interfaces';
-import { getEventHubContext, type AzureFunctionHandler } from '@domain/types';
+import { mapAzureContextToDomain } from '../context-mapper';
 
 const logger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
@@ -19,13 +19,14 @@ const logger = pino({
 
 let container: ProximityAlertsDIContainer | null = null;
 
-export const processLocationEventsHandler: AzureFunctionHandler<unknown[], void> = async (
+export const processLocationEventsHandler = async (
   events: unknown[],
   context: InvocationContext,
 ): Promise<void> => {
   try {
-    // Use type-safe context access helper
-    const { partitionId } = getEventHubContext(context);
+    // Map Azure-specific context to domain-agnostic type
+    const eventHubContext = mapAzureContextToDomain(context);
+    const { partitionId } = eventHubContext;
 
     logger.info(
       { count: Array.isArray(events) ? events.length : 0, partitionId },

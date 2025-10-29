@@ -189,10 +189,12 @@ export class Incident {
       payload.incidentCreationTimestamp ?? this.incidentCreationTimestamp,
       this.createdAt,
       now,
-      payload.description ?? this.description,
+      // Three-state semantics: undefined = keep, null = clear, string = set
+      'description' in payload ? (payload.description ?? undefined) : this.description,
       // Allow explicitly setting endedAt to null to clear it during reactivation
       'endedAt' in payload ? (payload.endedAt ?? undefined) : this.endedAt,
-      payload.metadata ?? this.metadata,
+      // Three-state semantics for metadata as well
+      'metadata' in payload ? (payload.metadata ?? undefined) : this.metadata,
     );
   }
 

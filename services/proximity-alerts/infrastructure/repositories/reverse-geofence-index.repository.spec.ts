@@ -46,7 +46,6 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     const incident = await incidentRepo.create({
       tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa0'),
       name: 'Inc A',
-      description: undefined,
       location: 'POINT(-122.4194 37.7749)',
       radiusMeters: 100,
       status: 'active',
@@ -70,7 +69,7 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     expect(created.updatedAt).toBeInstanceOf(Date);
   });
 
-  it('create sets default incidentCreationTimestamp when omitted', async () => {
+  it('create requires incidentCreationTimestamp', async () => {
     const incident = await incidentRepo.create({
       tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa21'),
       name: 'Inc B',
@@ -84,10 +83,12 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       loiId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2'),
       userId: new UUID('11111111-1111-4111-8111-111111111112'),
       distanceMeters: 99,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp,
     });
 
     expect(created.distanceMeters).toBe(99);
     expect(created.incidentCreationTimestamp).toBeInstanceOf(Date);
+    expect(created.incidentCreationTimestamp).toEqual(incident.incidentCreationTimestamp);
   });
 
   it('getBy* methods map to domain objects', async () => {
@@ -102,7 +103,13 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     const u = new UUID('11111111-1111-4111-8111-111111111113');
     const l = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3');
 
-    await repo.create({ incidentId: incident.incidentId, loiId: l, userId: u, distanceMeters: 5 });
+    await repo.create({
+      incidentId: incident.incidentId,
+      loiId: l,
+      userId: u,
+      distanceMeters: 5,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp,
+    });
 
     const byUser = await repo.getByUserId(u);
     const byIncident = await repo.getByIncidentId(incident.incidentId);
@@ -123,7 +130,13 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     });
     const u = new UUID('11111111-1111-4111-8111-111111111114');
     const l = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb4');
-    await repo.create({ incidentId: incident.incidentId, loiId: l, userId: u, distanceMeters: 10 });
+    await repo.create({
+      incidentId: incident.incidentId,
+      loiId: l,
+      userId: u,
+      distanceMeters: 10,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp,
+    });
 
     await expect(repo.deleteByIncidentId(incident.incidentId)).resolves.toBeGreaterThan(0);
     // Recreate for next delete tests
@@ -139,6 +152,7 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       loiId: l,
       userId: u,
       distanceMeters: 20,
+      incidentCreationTimestamp: incident2.incidentCreationTimestamp,
     });
     await expect(repo.deleteByLoiId(l)).resolves.toBeGreaterThan(0);
 
@@ -155,6 +169,7 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       loiId: l,
       userId: u2,
       distanceMeters: 30,
+      incidentCreationTimestamp: incident3.incidentCreationTimestamp,
     });
     await expect(repo.deleteByUserId(u2)).resolves.toBeGreaterThan(0);
 
@@ -173,6 +188,7 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       loiId: l3,
       userId: u3,
       distanceMeters: 40,
+      incidentCreationTimestamp: incident4.incidentCreationTimestamp,
     });
     await expect(repo.deleteByLoiAndUser(l3, u3)).resolves.toBeGreaterThan(0);
   });
@@ -202,12 +218,14 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       loiId: loi,
       userId: user,
       distanceMeters: 42,
+      incidentCreationTimestamp: activeIncident.incidentCreationTimestamp,
     });
     await repo.create({
       incidentId: endedIncident.incidentId,
       loiId: loi,
       userId: user,
       distanceMeters: 99,
+      incidentCreationTimestamp: endedIncident.incidentCreationTimestamp,
     });
 
     const res = await repo.getActiveIncidentsForUser(user);
@@ -242,12 +260,14 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       loiId: loi,
       userId: user,
       distanceMeters: 7,
+      incidentCreationTimestamp: activeIncident.incidentCreationTimestamp,
     });
     await repo.create({
       incidentId: endedIncident.incidentId,
       loiId: loi,
       userId: user,
       distanceMeters: 13,
+      incidentCreationTimestamp: endedIncident.incidentCreationTimestamp,
     });
 
     const res = await repo.getIncidentsForLoi(loi, user);
@@ -276,11 +296,15 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     });
 
     await repo.replaceForLoiUser(loi, user, [
-      { incidentId: inc1.incidentId, distanceMeters: 11, incidentCreationTimestamp: null },
+      {
+        incidentId: inc1.incidentId,
+        distanceMeters: 11,
+        incidentCreationTimestamp: inc1.incidentCreationTimestamp,
+      },
       {
         incidentId: inc2.incidentId,
         distanceMeters: 22,
-        incidentCreationTimestamp: new Date('2024-02-02T00:00:00.000Z'),
+        incidentCreationTimestamp: inc2.incidentCreationTimestamp,
       },
     ]);
 
@@ -320,6 +344,7 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       loiId: loi.loiId,
       userId: user,
       distanceMeters: 100,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp,
     });
 
     // Test deleteByIncidentId

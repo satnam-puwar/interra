@@ -4,7 +4,11 @@ export interface CreateLocationOfInterestPayload {
   userId: UUID;
   name: string;
   description?: string | null;
-  location?: string | null;
+  /**
+   * Location is required and must be a valid WKT POINT or PostGIS format string.
+   * Cannot be null or undefined.
+   */
+  location: string;
   radiusMeters: number;
   enabled: boolean;
   incidentCreationTimestamp?: Date | null;
