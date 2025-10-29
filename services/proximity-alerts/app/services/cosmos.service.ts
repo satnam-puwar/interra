@@ -118,15 +118,18 @@ export class CosmosService implements ICosmosService {
     await this._ready;
     const query = {
       query:
-        'SELECT * FROM c WHERE c.shardId = @shardId AND c.status = @status ORDER BY c.createdAt',
+        'SELECT TOP @limit * FROM c WHERE c.shardId = @shardId AND c.status = @status ORDER BY c.createdAt',
       parameters: [
         { name: '@shardId', value: shardId },
         { name: '@status', value: status },
+        { name: '@limit', value: limit },
       ],
     };
 
-    const { resources } = await this._jobsContainer.items.query(query).fetchNext();
-    return resources.slice(0, limit);
+    const { resources } = await this._jobsContainer.items
+      .query(query, { partitionKey: shardId, maxItemCount: limit })
+      .fetchNext();
+    return resources;
   }
 
   async updateJobStatus(
@@ -137,16 +140,22 @@ export class CosmosService implements ICosmosService {
     await this._ready;
     const job = await this.getJobById(jobId);
     if (!job) return;
+    // Exclude _etag from document body (Cosmos DB manages it automatically)
+    const { _etag: etag, ...jobWithoutEtag } = job;
     const updated: NotificationJob = {
-      ...job,
+      ...jobWithoutEtag,
       status,
       updatedAt: new Date().toISOString(),
     };
     if (errorMessage != null && errorMessage !== '') {
       updated.errorMessage = errorMessage;
     }
-    // Use partition key shardId when replacing
-    await this._jobsContainer.item(jobId, job.shardId).replace(updated);
+    // Use partition key shardId when replacing with optimistic concurrency via ETag
+    // @azure/cosmos v4 supports ifMatch but TypeScript types may not reflect this
+    const replaceOptions: { ifMatch: string } | undefined =
+      etag != null && etag !== '' ? { ifMatch: etag } : undefined;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Cosmos DB runtime supports ifMatch, but types don't
+    await this._jobsContainer.item(jobId, job.shardId).replace(updated, replaceOptions as any);
   }
 
   async createHistory(history: NotificationHistory): Promise<void> {
@@ -157,14 +166,16 @@ export class CosmosService implements ICosmosService {
   async getHistory(userId: string, incidentId: string): Promise<NotificationHistory | null> {
     await this._ready;
     const query = {
-      query: 'SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId',
+      query: 'SELECT TOP 1 * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId',
       parameters: [
         { name: '@userId', value: userId },
         { name: '@incidentId', value: incidentId },
       ],
     };
 
-    const { resources } = await this._historyContainer.items.query(query).fetchNext();
+    const { resources } = await this._historyContainer.items
+      .query(query, { partitionKey: userId, maxItemCount: 1 })
+      .fetchNext();
     return resources.length > 0 ? resources[0] : null;
   }
 
@@ -176,16 +187,25 @@ export class CosmosService implements ICosmosService {
 
   async jobExists(userId: string, incidentId: string): Promise<boolean> {
     await this._ready;
+    // Compute partition key (shardId) using same logic as enqueueNotification
+    const rawShardEnv = Number(process.env.COSMOS_JOB_SHARDS);
+    const shards = Number.isFinite(rawShardEnv) && rawShardEnv > 0 ? Math.floor(rawShardEnv) : 10;
+    const shardKey = `${userId}:${incidentId}`;
+    const hash = CosmosService.hashToInt32(shardKey);
+    const shardId = ((hash % shards) + shards) % shards; // ensure [0, shards-1]
+
     const query = {
       query:
-        "SELECT * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN ('PENDING', 'PROCESSING')",
+        "SELECT TOP 1 c.id FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN ('PENDING', 'PROCESSING')",
       parameters: [
         { name: '@userId', value: userId },
         { name: '@incidentId', value: incidentId },
       ],
     };
 
-    const { resources } = await this._jobsContainer.items.query(query).fetchNext();
+    const { resources } = await this._jobsContainer.items
+      .query(query, { partitionKey: shardId, maxItemCount: 1 })
+      .fetchNext();
     return resources.length > 0;
   }
 

@@ -9,6 +9,7 @@ export interface NotificationJob {
   errorMessage?: string;
   retryCount?: number;
   metadata?: Record<string, unknown>;
+  _etag?: string;
 }
 
 export interface NotificationHistory {

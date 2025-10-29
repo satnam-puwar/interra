@@ -142,7 +142,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .selectFrom('proximity.incidents')
       .where('tenantId', '=', tenantId.attributes.value)
       .where('status', '=', 'active')
-      .where(eb => eb('endedAt', 'is', null).or('endedAt', '>', new Date()))
+      .where(eb => eb.or([eb('endedAt', 'is', null), eb('endedAt', '>', new Date())]))
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
