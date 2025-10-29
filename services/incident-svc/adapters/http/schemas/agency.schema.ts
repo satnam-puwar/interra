@@ -1,11 +1,12 @@
+import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 
-const agencyItemSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
+const agencyAttributes = Type.Object({
   name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
+  tenantId: Type.String({ format: 'uuid' }),
+  description: Type.Optional(Type.String()),
 });
 
-export const agencyListResponseSchema = Type.Object({
-  agencies: Type.Array(agencyItemSchema),
-});
+export const agencySchema = createEntitySchema(agencyAttributes);
+
+export const agencyListResponseSchema = Type.Array(agencySchema);

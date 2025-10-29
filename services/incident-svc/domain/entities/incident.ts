@@ -27,31 +27,7 @@ export interface IncidentAttributes {
 }
 
 export class Incident extends Entity<IncidentAttributes> {
-  static create(
-    attributes: {
-      tenantId: UUID;
-      name: string;
-      description?: string;
-      incidentTypeId: UUID;
-      incidentSubTypeId?: UUID;
-      incidentStatus: UUID;
-      state: string;
-      counties?: string[];
-      startedAt: Date;
-      endedAt?: Date;
-      workspaceId?: UUID;
-      incidentCommandTeam?: UUID;
-      adminUnits?: string[];
-      locationDescription?: string;
-      geom?: Point;
-      isPublic?: boolean;
-      hasAttachments?: boolean;
-      parentIncidentId?: UUID;
-      hyperlinks?: unknown[];
-    },
-    createdBy: UUID,
-    updatedBy: UUID,
-  ): Incident {
+  static create(attributes: IncidentAttributes, createdBy: UUID, updatedBy: UUID): Incident {
     if (attributes.name.trim().length === 0) {
       throw new BadValueError('Incident name cannot be empty');
     }

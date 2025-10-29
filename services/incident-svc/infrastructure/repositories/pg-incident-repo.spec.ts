@@ -19,10 +19,11 @@ describe('PgIncidentRepo', () => {
     ({ pgContainer } = snapshot);
   }, 60000);
 
-  const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
-  const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
-  const testIncidentTypeId = 'f47ac10b-58cc-4372-a567-0e02b2c3d481';
-  const testIncidentStatusId = 'f47ac10b-58cc-4372-a567-0e02b2c3d482';
+  // Use seeded data IDs from migrations
+  const systemUserId = 'a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d';
+  const testTenantId = 'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f';
+  let testIncidentTypeId: string;
+  let testIncidentStatusId: string;
 
   afterAll(async () => {
     await pgContainer.stop();
@@ -42,39 +43,27 @@ describe('PgIncidentRepo', () => {
     });
     incidentRepo = new PgIncidentRepo(db);
 
-    // Insert required reference data for foreign key constraints
-    // Note: tenant_id, created_by, and updated_by don't have FK constraints, so any UUID works
+    // Query seeded data IDs from migrations
+    const incidentType = await db
+      .selectFrom('core.incident_type')
+      .select('id')
+      .where('tenantId', '=', testTenantId)
+      .where('value', '=', 'Wildfire')
+      .executeTakeFirst();
 
-    // Insert incident type (required FK)
-    await db
-      .insertInto('core.incident_type')
-      .values({
-        id: testIncidentTypeId,
-        tenantId: testTenantId,
-        value: 'Test Incident Type',
-        description: 'Test Description',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: systemUserId,
-        updatedBy: systemUserId,
-      })
-      .onConflict(oc => oc.column('id').doNothing())
-      .execute();
+    const incidentStatus = await db
+      .selectFrom('core.incident_status')
+      .select('id')
+      .where('tenantId', '=', testTenantId)
+      .where('value', '=', 'Active')
+      .executeTakeFirst();
 
-    // Insert incident status (required FK)
-    await db
-      .insertInto('core.incident_status')
-      .values({
-        id: testIncidentStatusId,
-        tenantId: testTenantId,
-        value: 'Test Status',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: systemUserId,
-        updatedBy: systemUserId,
-      })
-      .onConflict(oc => oc.column('id').doNothing())
-      .execute();
+    if (!incidentType || !incidentStatus) {
+      throw new Error('Seeded test data not found in database');
+    }
+
+    testIncidentTypeId = incidentType.id;
+    testIncidentStatusId = incidentStatus.id;
   });
 
   function createMockIncident(overrides?: Partial<IncidentAttributes>): Incident {
@@ -535,6 +524,170 @@ describe('PgIncidentRepo', () => {
       expect(result.attributes.parentIncidentId?.attributes.value).toBe(
         savedParent.id.attributes.value,
       );
+    });
+  });
+
+  describe('getById', () => {
+    it('should return incident when it exists', async () => {
+      const incident = createMockIncident({
+        name: 'Test Incident',
+        description: 'Test description',
+        state: '06',
+        locationDescription: 'Test location',
+        geom: {
+          type: 'Point',
+          coordinates: [-118.2437, 34.0522],
+        },
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
+
+      expect(result).not.toBeNull();
+      expect(result).toBeInstanceOf(Incident);
+      expect(result?.attributes.name).toBe('Test Incident');
+      expect(result?.attributes.description).toBe('Test description');
+      expect(result?.attributes.state).toBe('06');
+      expect(result?.attributes.locationDescription).toBe('Test location');
+      expect(result?.attributes.geom).toEqual({
+        type: 'Point',
+        coordinates: [-118.2437, 34.0522],
+      });
+    });
+
+    it('should return null when incident does not exist', async () => {
+      const nonExistentId = new UUID();
+
+      const result = await incidentRepo.getById(nonExistentId, new UUID(testTenantId));
+
+      expect(result).toBeNull();
+    });
+
+    it('should filter by tenant ID correctly', async () => {
+      const otherTenantId = 'b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4a';
+
+      // Query incident type and status for other tenant
+      const otherIncidentType = await db
+        .selectFrom('core.incident_type')
+        .select('id')
+        .where('tenantId', '=', otherTenantId)
+        .where('value', '=', 'Vehicle Accident')
+        .executeTakeFirst();
+
+      const otherIncidentStatus = await db
+        .selectFrom('core.incident_status')
+        .select('id')
+        .where('tenantId', '=', otherTenantId)
+        .where('value', '=', 'Active')
+        .executeTakeFirst();
+
+      if (!otherIncidentType || !otherIncidentStatus) {
+        throw new Error('Other tenant data not found');
+      }
+
+      // Create incident for other tenant
+      const otherIncident = Incident.create(
+        {
+          tenantId: new UUID(otherTenantId),
+          name: 'Other Tenant Incident',
+          incidentTypeId: new UUID(otherIncidentType.id),
+          incidentStatus: new UUID(otherIncidentStatus.id),
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        new UUID(systemUserId),
+        new UUID(systemUserId),
+      );
+
+      const savedOtherIncident = await incidentRepo.save(otherIncident);
+
+      // Try to get other tenant's incident with test tenant ID
+      const result = await incidentRepo.getById(savedOtherIncident.id, new UUID(testTenantId));
+
+      expect(result).toBeNull();
+
+      // Verify we can get it with correct tenant ID
+      const otherResult = await incidentRepo.getById(
+        savedOtherIncident.id,
+        new UUID(otherTenantId),
+      );
+      expect(otherResult).not.toBeNull();
+      expect(otherResult?.attributes.tenantId.attributes.value).toBe(otherTenantId);
+    });
+
+    it('should return incident with optional command team', async () => {
+      const commandTeam = await db
+        .insertInto('core.command_teams')
+        .values({
+          tenantId: testTenantId,
+          name: 'Incident Command Team Alpha',
+          description: 'Primary command team',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returning('id')
+        .executeTakeFirst();
+
+      if (!commandTeam) {
+        throw new Error('Failed to create command team');
+      }
+
+      const incident = createMockIncident({
+        name: 'Incident With Command Team',
+        incidentCommandTeam: new UUID(commandTeam.id),
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
+
+      expect(result).not.toBeNull();
+      expect(result?.attributes.incidentCommandTeam?.attributes.value).toBe(commandTeam.id);
+    });
+
+    it('should return incident without optional command team', async () => {
+      const incident = createMockIncident({
+        name: 'Incident Without Command Team',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
+
+      expect(result).not.toBeNull();
+      expect(result?.attributes.incidentCommandTeam).toBeUndefined();
+    });
+
+    it('should return incident with all required attributes', async () => {
+      const incident = createMockIncident({
+        name: 'Complete Incident Test',
+        description: 'Full description',
+        state: '06',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const result = await incidentRepo.getById(savedIncident.id, new UUID(testTenantId));
+
+      expect(result).not.toBeNull();
+      expect(result?.id).toBeInstanceOf(UUID);
+      expect(result?.attributes.tenantId).toBeInstanceOf(UUID);
+      expect(result?.attributes.incidentTypeId).toBeInstanceOf(UUID);
+      expect(result?.attributes.incidentStatus).toBeInstanceOf(UUID);
+      expect(result?.attributes.name).toBe('Complete Incident Test');
+      expect(result?.attributes.state).toBe('06');
+      expect(result?.attributes.startedAt).toBeInstanceOf(Date);
+      expect(typeof result?.attributes.isPublic).toBe('boolean');
+      expect(typeof result?.attributes.hasAttachments).toBe('boolean');
+      expect(result?.createdAt).toBeInstanceOf(Date);
+      expect(result?.updatedAt).toBeInstanceOf(Date);
+      expect(result?.createdBy).toBeInstanceOf(UUID);
+      expect(result?.updatedBy).toBeInstanceOf(UUID);
     });
   });
 });

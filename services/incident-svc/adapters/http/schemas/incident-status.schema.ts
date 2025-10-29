@@ -1,10 +1,12 @@
+import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 
-const incidentStatusItemSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
+const incidentStatusAttributes = Type.Object({
   value: Type.String(),
+  tenantId: Type.String({ format: 'uuid' }),
+  active: Type.Boolean(),
 });
 
-export const incidentStatusListResponseSchema = Type.Object({
-  incidentStatuses: Type.Array(incidentStatusItemSchema),
-});
+export const incidentStatusSchema = createEntitySchema(incidentStatusAttributes);
+
+export const incidentStatusListResponseSchema = Type.Array(incidentStatusSchema);
