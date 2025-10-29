@@ -17,6 +17,7 @@ import {
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { CreateStaffPayload } from '@domain/interfaces/staff-service';
+import type { IMagicLoginEmailService } from '@domain/interfaces/magic-login-email-service';
 
 // Use hoisted mock to avoid initialization order issues
 const hoisted = vi.hoisted(() => ({
@@ -47,6 +48,8 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
+    adminInitiatePasswordReset: vi.fn(),
+    savePasswordResetRequest: vi.fn(),
   } as unknown as MockedObject<IUserRepository>;
 }
 
@@ -84,6 +87,12 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
   } as unknown as MockedObject<ITenantRepository>;
 }
 
+function mockMagicLoginEmailService(): MockedObject<IMagicLoginEmailService> {
+  return {
+    sendMagicLoginEmail: vi.fn(),
+  } as unknown as MockedObject<IMagicLoginEmailService>;
+}
+
 describe('StaffService', () => {
   let authz: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
@@ -91,6 +100,7 @@ describe('StaffService', () => {
   let staffTenantRepo: MockedObject<IStaffTenantRepository>;
   let tenantRepo: MockedObject<ITenantRepository>;
   let entraUserService: MockedObject<IEntraService>;
+  let magicLoginEmailService: MockedObject<IMagicLoginEmailService>;
   let service: StaffService;
   let principal: Principal;
   beforeEach(() => {
@@ -112,6 +122,7 @@ describe('StaffService', () => {
     roleRepo = mockRoleRepo();
     staffTenantRepo = mockStaffTenantRepo();
     tenantRepo = mockTenantRepo();
+    magicLoginEmailService = mockMagicLoginEmailService();
     // Mock Entra service with a successful lookup by default
     entraUserService = {
       checkUserExists: vi.fn().mockResolvedValue({
@@ -140,6 +151,7 @@ describe('StaffService', () => {
       staffTenantRepo,
       tenantRepo,
       entraUserService,
+      magicLoginEmailService,
     );
   });
 
@@ -191,7 +203,7 @@ describe('StaffService', () => {
       expect(entraUserService.checkUserExists).toHaveBeenCalledWith(basePayload.email);
       expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
       expect(staffTenantRepo.save).not.toHaveBeenCalled();
-      expect(globalThis.fetch).toHaveBeenCalled();
+      expect(magicLoginEmailService.sendMagicLoginEmail).toHaveBeenCalled();
     });
 
     it('throws UniqueConstraintViolationError if email already exists', async () => {
@@ -601,16 +613,7 @@ describe('StaffService', () => {
 
     it('throws UnauthorizedError if externalauth apiKey is invalid', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      hoisted.mockGetExternalauthConfig.mockReturnValueOnce({
-        baseUrl: 'x',
-        clientId: 'x',
-        clientSecret: 'x',
-        redirectUri: 'x',
-        apiKey: '   ', // invalid
-        superKey: 'valid-super-key',
-        magicLoginTemplateId: 'tmpl-123',
-        passwordResetTemplateId: null,
-      } as ExternalauthConfig);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
 
       const mockUser = User.create(
         {
@@ -632,30 +635,17 @@ describe('StaffService', () => {
         tenants: [],
       });
 
-      // Re-create service so constructor reads the overridden config
-      service = new StaffService(
-        authz,
-        userRepo,
-        roleRepo,
-        staffTenantRepo,
-        tenantRepo,
-        entraUserService,
+      // Mock the magic login service to throw UnauthorizedError
+      magicLoginEmailService.sendMagicLoginEmail.mockRejectedValue(
+        new UnauthorizedError('Invalid API key'),
       );
+
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(UnauthorizedError);
     });
 
     it('throws ConfigurationError if magicLoginTemplateId is missing', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      hoisted.mockGetExternalauthConfig.mockReturnValueOnce({
-        baseUrl: 'https://externalauth.local',
-        clientId: 'client-id',
-        clientSecret: 'client-secret',
-        redirectUri: 'https://app.local/callback',
-        apiKey: 'valid-key',
-        superKey: 'valid-super-key',
-        magicLoginTemplateId: '', // invalid
-        passwordResetTemplateId: null,
-      } as ExternalauthConfig);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
 
       const mockUser = User.create(
         {
@@ -677,17 +667,14 @@ describe('StaffService', () => {
         tenants: [],
       });
 
-      service = new StaffService(
-        authz,
-        userRepo,
-        roleRepo,
-        staffTenantRepo,
-        tenantRepo,
-        entraUserService,
+      // Mock the magic login service to throw ConfigurationError
+      magicLoginEmailService.sendMagicLoginEmail.mockRejectedValue(
+        new ConfigurationError('Magic login template ID is missing'),
       );
+
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(ConfigurationError);
-      // Ensure fetch was not called
-      expect(globalThis.fetch).not.toHaveBeenCalled();
+      // Ensure the magic login service was called and threw the error
+      expect(magicLoginEmailService.sendMagicLoginEmail).toHaveBeenCalled();
     });
   });
 

@@ -13,7 +13,7 @@ describe('PgGroupRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let groupRepo: PgGroupRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   // Increase the timeout to 60 seconds (60000ms)
   beforeAll(async () => {
@@ -25,7 +25,9 @@ describe('PgGroupRepo', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
@@ -33,6 +35,9 @@ describe('PgGroupRepo', () => {
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('pgContainer is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({

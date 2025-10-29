@@ -72,6 +72,7 @@ import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
+import { MagicLoginEmailService } from '@infrastructure/email/magic-login-email-service';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -200,6 +201,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleService = new RoleService(roleRepo, permissionService, authorizationService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
+  const magicLoginEmailService = new MagicLoginEmailService();
   const staffService = new StaffService(
     authorizationService,
     userRepo,
@@ -207,6 +209,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     staffTenantRepo,
     tenantRepo,
     entraUserService,
+    magicLoginEmailService,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);

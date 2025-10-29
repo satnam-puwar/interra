@@ -6,26 +6,21 @@ import type {
   CreateTenantStaffPayload,
   IStaffService,
 } from '@domain/interfaces/staff-service';
-import type { IEntraService, ITenantRepository } from '@domain/interfaces';
+import type { IEntraService, ITenantRepository, IMagicLoginEmailService } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Tenant } from '@domain/entities';
 import {
   NotFoundError,
   UniqueConstraintViolationError,
   ConfigurationError,
-  UnauthorizedError,
   BadValueError,
 } from '@intterra/errors';
 import type { Role } from '@domain/entities';
-import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
-import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 
 export class StaffService implements IStaffService {
-  private readonly config: ExternalauthConfig;
-
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly userRepo: IUserRepository,
@@ -33,9 +28,8 @@ export class StaffService implements IStaffService {
     private readonly staffTenantRepo: IStaffTenantRepository,
     private readonly tenantRepo: ITenantRepository,
     private readonly entraUserService: IEntraService,
-  ) {
-    this.config = getExternalauthConfig();
-  }
+    private readonly magicLoginEmailService: IMagicLoginEmailService,
+  ) {}
 
   async createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User> {
     await this.authz.enforceOrThrow(principal, 'create-staff:create', {
@@ -151,36 +145,9 @@ export class StaffService implements IStaffService {
     if (savedUser.id == null || !Array.isArray(assignedTenants)) {
       throw new ConfigurationError('Failed to save user or assign tenants');
     }
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const { apiKey } = this.config;
-    if (typeof apiKey !== 'string' || apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
-    }
-    // Validate magic login template id before making the request
-    if (
-      this.config.magicLoginTemplateId == null ||
-      (typeof this.config.magicLoginTemplateId === 'string' &&
-        this.config.magicLoginTemplateId.trim() === '')
-    ) {
-      throw new ConfigurationError('Magic login template ID is not configured');
-    }
-    headers.Authorization = apiKey;
-    try {
-      await fetch(`${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          userIds: [authId],
-          requestData: {
-            firstName: entraLookup.firstname,
-            lastName: entraLookup.lastname,
-          },
-        }),
-      });
-    } catch (error) {
-      // Handle errors
-      console.error('Error sending email:', error);
-    }
+
+    // Send magic login email (firstname and lastname are already validated above)
+    await this.magicLoginEmailService.sendMagicLoginEmail(authId, firstname, lastname);
 
     // Attach tenants to the user object for the response
     const userWithTenants = Object.assign(savedUser, {
