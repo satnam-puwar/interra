@@ -69,12 +69,17 @@
       ]
     },
     {
-      "name": "Attach to Node Functions",
       "type": "node",
       "request": "attach",
+      "name": "Attach: attachment-svc-api",
+      "address": "localhost",
+      "port": 9227,
       "restart": true,
-      "port": 9229,
-      "preLaunchTask": "func: host start"
+      "localRoot": "${workspaceFolder}",
+      "remoteRoot": "/app",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     }
   ]
 }

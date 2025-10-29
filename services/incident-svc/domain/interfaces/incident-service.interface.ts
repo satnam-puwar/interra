@@ -1,6 +1,13 @@
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { Incident } from '@domain/entities';
+import type {
+  Agency,
+  CommandTeam,
+  County,
+  Incident,
+  Perimeter,
+  WildfireMetadata,
+} from '@domain/entities';
 import type { Point } from 'geojson';
 
 export interface CreateIncidentPayload {
@@ -24,10 +31,43 @@ export interface CreateIncidentPayload {
   hyperlinks?: unknown[];
 }
 
+export interface ServiceCountyDetails {
+  id: UUID;
+  name: string;
+  stateId: UUID;
+}
+
+export interface ServiceAgencyDetails {
+  id: UUID;
+  name: string;
+  tenantId: UUID;
+}
+
+export interface ServiceCommandTeamDetails {
+  id: UUID;
+  name: string;
+  description?: string | undefined;
+  tenantId: UUID;
+}
+
+export interface IncidentDetailsServiceData {
+  incident: Incident;
+  countyDetails: County[];
+  agencyDetails: Agency[];
+  commandTeamDetails?: CommandTeam | undefined;
+  wildfireMetadata?: WildfireMetadata | undefined;
+  perimeters: Perimeter[];
+}
+
 export interface IIncidentService {
   createIncident(
     payload: CreateIncidentPayload,
     tenantId: UUID,
     principal: Principal,
   ): Promise<Incident>;
+  getIncidentDetails(
+    incidentId: UUID,
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<IncidentDetailsServiceData>;
 }

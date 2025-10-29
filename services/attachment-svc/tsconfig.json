@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "baseUrl": ".",
+    "paths": {
+      "@src/*": ["./../attachment-svc/*"],
+      "@domain/*": ["./domain/*"],
+      "@app/*": ["./app/*"],
+      "@config/*": ["infrastructure/config/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@adapters/*": ["./adapters/*"],
+      "@intterra/shared-domain": ["../../lib/shared-domain"],
+      "@intterra/errors": ["../../lib/errors"],
+      "@intterra/http": ["../../lib/http"],
+      "@intterra/authz": ["../../lib/authz"]
+    }
+  },
+  "include": ["./**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -21,7 +21,7 @@ describe('Agency Entity', () => {
       expect(agency).toBeInstanceOf(Agency);
       expect(agency.attributes.tenantId).toBe(tenantId);
       expect(agency.attributes.name).toBe('Fire Department');
-      expect(agency.attributes.description).toBeNull();
+      expect(agency.attributes.description).toBeUndefined();
       expect(agency.createdBy).toBe(userId);
       expect(agency.updatedBy).toBe(userId);
     });
@@ -59,13 +59,12 @@ describe('Agency Entity', () => {
         {
           tenantId,
           name: 'Fire Department',
-          description: null,
         },
         userId,
         userId,
       );
 
-      expect(agency.attributes.description).toBeNull();
+      expect(agency.attributes.description).toBeUndefined();
     });
 
     it('should throw error when name is empty', () => {
@@ -183,8 +182,8 @@ describe('Agency Entity', () => {
         userId,
       );
 
-      agency.updateDescription(null, userId);
-      expect(agency.attributes.description).toBeNull();
+      agency.updateDescription(undefined, userId);
+      expect(agency.attributes.description).toBeUndefined();
     });
 
     it('should update updatedAt timestamp', () => {

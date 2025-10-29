@@ -11,7 +11,7 @@ function reconstructCauseOfFire(
     {
       tenantId: new UUID(causeOfFireData.tenantId),
       value: causeOfFireData.value,
-      description: causeOfFireData.description,
+      description: causeOfFireData.description ?? undefined,
       active: causeOfFireData.active ?? true,
     },
     {

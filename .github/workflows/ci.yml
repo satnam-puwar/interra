@@ -8,7 +8,7 @@ on:
 
 env:
   # Define all services here - update this list when adding new services
-  SERVICES: '["identity-svc", "incident-svc", "public-users", "proximity-alerts"]'
+  SERVICES: '["identity-svc", "incident-svc", "public-users", "attachment-svc", "proximity-alerts"]'
 
 jobs:
   # Setup job to generate dynamic configuration

@@ -21,7 +21,7 @@ describe('IncidentType Entity', () => {
       expect(incidentType).toBeInstanceOf(IncidentType);
       expect(incidentType.attributes.tenantId).toBe(tenantId);
       expect(incidentType.attributes.value).toBe('Wildfire');
-      expect(incidentType.attributes.description).toBeNull();
+      expect(incidentType.attributes.description).toBeUndefined();
       expect(incidentType.attributes.active).toBe(true);
       expect(incidentType.createdBy).toBe(userId);
       expect(incidentType.updatedBy).toBe(userId);
@@ -88,13 +88,12 @@ describe('IncidentType Entity', () => {
         {
           tenantId,
           value: 'Wildfire',
-          description: null,
         },
         userId,
         userId,
       );
 
-      expect(incidentType.attributes.description).toBeNull();
+      expect(incidentType.attributes.description).toBeUndefined();
     });
 
     it('should throw error when value is empty', () => {
@@ -305,9 +304,9 @@ describe('IncidentType Entity', () => {
       );
 
       const oldUpdatedAt = incidentType.updatedAt;
-      incidentType.updateDescription(null, userId);
+      incidentType.updateDescription(undefined, userId);
 
-      expect(incidentType.attributes.description).toBeNull();
+      expect(incidentType.attributes.description).toBeUndefined();
       expect(incidentType.updatedAt.getTime()).toBeGreaterThanOrEqual(oldUpdatedAt.getTime());
       expect(incidentType.updatedBy).toBe(userId);
     });
