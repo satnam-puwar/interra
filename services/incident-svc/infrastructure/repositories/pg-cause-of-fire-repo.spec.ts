@@ -47,7 +47,6 @@ describe('PgCauseOfFireRepo', () => {
       {
         tenantId: tenantId,
         value: 'Test Cause',
-        description: 'Test cause description',
         active: true,
         ...overrides,
       },
@@ -217,7 +216,6 @@ describe('PgCauseOfFireRepo', () => {
 
       const causeOfFireWithoutDescription = createMockCauseOfFire({
         value: 'Cause Without Description',
-        description: null,
       });
 
       await db
@@ -256,7 +254,7 @@ describe('PgCauseOfFireRepo', () => {
       const withoutDesc = result.find(c => c.attributes.value === 'Cause Without Description');
 
       expect(withDesc?.attributes.description).toBe('This has a description');
-      expect(withoutDesc?.attributes.description).toBeNull();
+      expect(withoutDesc?.attributes.description).toBeUndefined();
     });
 
     it('should not return cause of fires from other tenants', async () => {
@@ -599,7 +597,7 @@ describe('PgCauseOfFireRepo', () => {
         {
           tenantId: new UUID(rawData.tenantId),
           value: rawData.value,
-          description: rawData.description,
+          description: rawData.description ?? undefined,
           active: rawData.active ?? true, // This tests the ?? true fallback on line 15
         },
         {

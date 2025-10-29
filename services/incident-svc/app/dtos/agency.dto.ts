@@ -1,21 +1,33 @@
-import type { AgencyListResponse } from '@domain/interfaces';
+import type { Agency } from '@domain/entities';
 
-export interface SerializeAgencyListResponse {
-  agencies: {
-    id: string;
+export interface AgencyDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
     name: string;
-    description: string | null;
-  }[];
+    description?: string | undefined;
+  };
 }
 
-export function serializeAgencyListResponseDTO(
-  response: AgencyListResponse,
-): SerializeAgencyListResponse {
+export interface SerializeAgencyListResponse {
+  agencies: AgencyDTO[];
+}
+
+export function transformAgencyToDTO(agency: Agency): AgencyDTO {
   return {
-    agencies: response.agencies.map(agency => ({
-      id: agency.id.attributes.value,
-      name: agency.name,
-      description: agency.description,
-    })),
+    id: agency.id.attributes.value,
+    createdAt: agency.createdAt.toISOString(),
+    updatedAt: agency.updatedAt.toISOString(),
+    createdBy: agency.createdBy.attributes.value,
+    updatedBy: agency.updatedBy.attributes.value,
+    attributes: {
+      tenantId: agency.attributes.tenantId.attributes.value,
+      name: agency.attributes.name,
+      description: agency.attributes.description,
+    },
   };
 }

@@ -1,12 +1,14 @@
+import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 
-const causeOfFireItemSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
+const causeOfFireAttributes = Type.Object({
   value: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
+  tenantId: Type.String({ format: 'uuid' }),
+  description: Type.Optional(Type.String()),
   active: Type.Boolean(),
 });
 
-export const causeOfFireListResponseSchema = Type.Object({
-  causeOfFires: Type.Array(causeOfFireItemSchema),
-});
+// TODO: This probably shouldn't be an entity
+export const causeOfFireSchema = createEntitySchema(causeOfFireAttributes);
+
+export const causeOfFireListResponseSchema = Type.Array(causeOfFireSchema);

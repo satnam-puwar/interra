@@ -1,5 +1,5 @@
 import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
-import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
+import { Kysely, PostgresDialect, CamelCasePlugin, sql } from 'kysely';
 import { Pool } from 'pg';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -47,7 +47,6 @@ describe('PgAgencyRepo', () => {
       {
         tenantId: tenantId,
         name: 'Test Agency',
-        description: 'Test agency description',
         ...overrides,
       },
       new UUID(systemUserId),
@@ -166,7 +165,6 @@ describe('PgAgencyRepo', () => {
 
       const agencyWithoutDescription = createMockAgency({
         name: 'Agency Without Description',
-        description: null,
       });
 
       await db
@@ -203,7 +201,7 @@ describe('PgAgencyRepo', () => {
       const withoutDesc = result.find(a => a.attributes.name === 'Agency Without Description');
 
       expect(withDesc?.attributes.description).toBe('This has a description');
-      expect(withoutDesc?.attributes.description).toBeNull();
+      expect(withoutDesc?.attributes.description).toBeUndefined();
     });
 
     it('should not return agencies from other tenants', async () => {
@@ -488,6 +486,285 @@ describe('PgAgencyRepo', () => {
       expect(foundAgency.attributes.description).toBe('Testing entity reconstruction');
       expect(foundAgency.createdAt).toBeInstanceOf(Date);
       expect(foundAgency.updatedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('getByIncidentId', () => {
+    const testIncidentId = 'a47ac10b-58cc-4372-a567-0e02b2c3d491';
+    const testStateId = 'f47ac10b-58cc-4372-a567-0e02b2c3d485';
+
+    beforeEach(async () => {
+      // Insert test state that incident will reference
+      await db
+        .insertInto('lookup.states')
+        .values({
+          id: testStateId,
+          fipsState: '01',
+          name: 'Alabama',
+          geom: sql`ST_GeomFromText('MULTIPOLYGON EMPTY', 4326)`,
+        })
+        .execute();
+
+      // Create incident type and status
+      const incidentType = await db
+        .insertInto('core.incident_type')
+        .values({
+          tenantId: testTenantId,
+          value: 'Wildfire',
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returning('id')
+        .executeTakeFirst();
+
+      const incidentStatus = await db
+        .insertInto('core.incident_status')
+        .values({
+          tenantId: testTenantId,
+          value: 'Active',
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returning('id')
+        .executeTakeFirst();
+
+      // Create test incident
+      if (incidentType && incidentStatus) {
+        await db
+          .insertInto('core.incidents')
+          .values({
+            id: testIncidentId,
+            tenantId: testTenantId,
+            name: 'Test Incident',
+            incidentTypeId: incidentType.id,
+            incidentStatus: incidentStatus.id,
+            state: '01',
+            startedAt: new Date(),
+            isPublic: false,
+            hasAttachments: false,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          })
+          .execute();
+      }
+    });
+
+    it('should return agencies associated with an incident', async () => {
+      const agency1 = createMockAgency({
+        name: 'Fire Department',
+        description: 'Primary fire response',
+      });
+
+      const agency2 = createMockAgency({
+        name: 'Police Department',
+        description: 'Law enforcement',
+      });
+
+      await db
+        .insertInto('core.agencies')
+        .values([
+          {
+            id: agency1.id.attributes.value,
+            tenantId: testTenantId,
+            name: agency1.attributes.name,
+            description: agency1.attributes.description,
+            createdBy: systemUserId,
+            createdAt: agency1.createdAt,
+            updatedBy: systemUserId,
+            updatedAt: agency1.updatedAt,
+          },
+          {
+            id: agency2.id.attributes.value,
+            tenantId: testTenantId,
+            name: agency2.attributes.name,
+            description: agency2.attributes.description,
+            createdBy: systemUserId,
+            createdAt: agency2.createdAt,
+            updatedBy: systemUserId,
+            updatedAt: agency2.updatedAt,
+          },
+        ])
+        .execute();
+
+      await db
+        .insertInto('core.incident_agencies')
+        .values([
+          {
+            tenantId: testTenantId,
+            incidentId: testIncidentId,
+            agencyId: agency1.id.attributes.value,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+          {
+            tenantId: testTenantId,
+            incidentId: testIncidentId,
+            agencyId: agency2.id.attributes.value,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+        ])
+        .execute();
+
+      const result = await agencyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(2);
+      expect(result[0].id).toBeInstanceOf(UUID);
+      expect(result[0].attributes.tenantId).toBeInstanceOf(UUID);
+      expect(result.map(a => a.attributes.name)).toContain('Fire Department');
+      expect(result.map(a => a.attributes.name)).toContain('Police Department');
+    });
+
+    it('should return empty array when incident has no agencies', async () => {
+      const result = await agencyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(0);
+      expect(Array.isArray(result)).toBe(true);
+    });
+
+    it('should filter by tenant ID', async () => {
+      const otherTenantId = 'd47ac10b-58cc-4372-a567-0e02b2c3d492';
+      const agency = createMockAgency({
+        name: 'Test Agency',
+        description: 'Test description',
+      });
+
+      await db
+        .insertInto('core.agencies')
+        .values({
+          id: agency.id.attributes.value,
+          tenantId: testTenantId,
+          name: agency.attributes.name,
+          description: agency.attributes.description,
+          createdBy: systemUserId,
+          createdAt: agency.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: agency.updatedAt,
+        })
+        .execute();
+
+      await db
+        .insertInto('core.incident_agencies')
+        .values({
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          agencyId: agency.id.attributes.value,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      const result = await agencyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(otherTenantId),
+      );
+
+      expect(result).toHaveLength(0);
+    });
+
+    it('should return agencies with correct tenantId', async () => {
+      const agency = createMockAgency({
+        name: 'Tenant Test Agency',
+        description: 'Testing tenant reference',
+      });
+
+      await db
+        .insertInto('core.agencies')
+        .values({
+          id: agency.id.attributes.value,
+          tenantId: testTenantId,
+          name: agency.attributes.name,
+          description: agency.attributes.description,
+          createdBy: systemUserId,
+          createdAt: agency.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: agency.updatedAt,
+        })
+        .execute();
+
+      await db
+        .insertInto('core.incident_agencies')
+        .values({
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          agencyId: agency.id.attributes.value,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      const result = await agencyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.tenantId.attributes.value).toBe(testTenantId);
+    });
+
+    it('should handle multiple agencies for same incident', async () => {
+      const agencies = Array(5)
+        .fill(null)
+        .map((_, index) =>
+          createMockAgency({
+            name: `Agency ${index + 1}`,
+            description: `Description ${index + 1}`,
+          }),
+        );
+
+      for (const agency of agencies) {
+        await db
+          .insertInto('core.agencies')
+          .values({
+            id: agency.id.attributes.value,
+            tenantId: testTenantId,
+            name: agency.attributes.name,
+            description: agency.attributes.description,
+            createdBy: systemUserId,
+            createdAt: agency.createdAt,
+            updatedBy: systemUserId,
+            updatedAt: agency.updatedAt,
+          })
+          .execute();
+
+        await db
+          .insertInto('core.incident_agencies')
+          .values({
+            tenantId: testTenantId,
+            incidentId: testIncidentId,
+            agencyId: agency.id.attributes.value,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          })
+          .execute();
+      }
+
+      const result = await agencyRepo.getByIncidentId(
+        new UUID(testIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(5);
+      result.forEach(agency => {
+        expect(agency.attributes.name).toMatch(/^Agency \d+$/);
+      });
+    });
+
+    it('should handle non-existent incident ID', async () => {
+      const nonExistentIncidentId = 'f47ac10b-58cc-4372-a567-0e02b2c3d999';
+      const result = await agencyRepo.getByIncidentId(
+        new UUID(nonExistentIncidentId),
+        new UUID(testTenantId),
+      );
+
+      expect(result).toHaveLength(0);
+      expect(Array.isArray(result)).toBe(true);
     });
   });
 });
