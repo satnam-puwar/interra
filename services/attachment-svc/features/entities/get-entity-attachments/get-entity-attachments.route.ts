@@ -1,23 +1,103 @@
 import {
-  entityAttachmentsResponseSchema,
-  entityParamsSchema,
-  entityQuerySchema,
-  mapAttachmentToAttachmentDownloadResponseDTO,
+  attachmentLinkResponseSchema,
   mapAttachmentLinkToAttachmentLinkResponseDTO,
-} from '@adapters/http/schemas';
+} from '@features/schemas';
 import type { IAttachmentLinkService, IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
+  createEntitySchema,
   describeResource,
   errorResponseSchemas,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { Type } from '@sinclair/typebox';
+import type { Attachment } from '@src/domain/entities';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
-export function entityRoutes(
+const entityParamsSchema = Type.Object({
+  entityType: Type.String({ minLength: 1 }),
+  entityId: Type.String({ format: 'uuid' }),
+});
+
+const entityQuerySchema = Type.Object({
+  generateLinks: Type.Optional(Type.Boolean({ default: false })),
+  expiresIn: Type.Optional(Type.Integer({ minimum: 60, maximum: 86400, default: 3600 })),
+  contentDisposition: Type.Optional(
+    Type.Union([Type.Literal('inline'), Type.Literal('attachment')], { default: 'attachment' }),
+  ),
+});
+
+const entityAttachmentAttributes = Type.Object({
+  tenantId: Type.String({ format: 'uuid' }),
+  fileName: Type.String(),
+  fileDescription: Type.Optional(Type.String()),
+  fileSize: Type.Number(),
+  fileHash: Type.String(),
+  contentType: Type.String(),
+  version: Type.Number(),
+  downloadUrl: Type.Optional(Type.String({ format: 'uri' })),
+  expiresAt: Type.Optional(Type.String({ format: 'date-time' })),
+});
+
+const entityDownloadResponseSchema = createEntitySchema(entityAttachmentAttributes);
+
+const entityAttachmentsResponseSchema = Type.Object({
+  attachments: Type.Array(
+    Type.Object({
+      attachment: entityDownloadResponseSchema,
+      links: Type.Array(attachmentLinkResponseSchema),
+    }),
+  ),
+});
+
+interface AttachmentDownloadResponseDTO {
+  id: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
+    fileName: string;
+    fileDescription?: string | undefined;
+    fileSize: number;
+    fileHash: string;
+    contentType: string;
+    version: number;
+    downloadUrl?: string | undefined;
+    expiresAt?: string | undefined;
+  };
+}
+
+function mapAttachmentToAttachmentDownloadResponseDTO(
+  attachment: Attachment,
+  downloadUrl?: string,
+  expiresAt?: Date,
+): AttachmentDownloadResponseDTO {
+  return {
+    id: attachment.id.attributes.value,
+    createdAt: attachment.createdAt.toISOString(),
+    createdBy: attachment.createdBy.attributes.value,
+    updatedAt: attachment.updatedAt.toISOString(),
+    updatedBy: attachment.updatedBy.attributes.value,
+    attributes: {
+      tenantId: attachment.attributes.tenantId.attributes.value,
+      fileName: attachment.attributes.fileName,
+      fileDescription: attachment.attributes.fileDescription ?? undefined,
+      fileSize: attachment.attributes.fileSize,
+      fileHash: attachment.attributes.fileHash,
+      contentType: attachment.attributes.contentType,
+      version: attachment.attributes.version,
+      downloadUrl,
+      expiresAt: expiresAt?.toISOString(),
+    },
+  };
+}
+
+export function buildGetEntityAttachmentsRoute(
   fastify: FastifyInstance,
   attachmentService: IAttachmentService,
   attachmentLinkService: IAttachmentLinkService,

@@ -3,18 +3,12 @@ import {
   type AttachmentLinkAttributes,
 } from '@domain/entities/attachment-link.entity';
 import { Attachment, type AttachmentAttributes } from '@domain/entities/attachment.entity';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
+import type { AppTokenPayload } from '@intterra/http';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
-
-export function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
-  return {
-    authenticated: true,
-    userId: new UUID(),
-    tenantId: new UUID(),
-    ...overrides,
-  };
-}
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IAttachmentLinkService, IAttachmentService } from '@src/domain/interfaces';
+import { vi, type MockedObject } from 'vitest';
 
 export function createMockAttachment(
   overrides?: Partial<AttachmentAttributes>,
@@ -67,4 +61,47 @@ export function createMockAttachmentLink(
       ...metadataOverrides,
     },
   );
+}
+
+export const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
+export const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
+
+export function createMockUserPayload(overrides?: Partial<AppTokenPayload>): AppTokenPayload {
+  return {
+    sessionId: crypto.randomUUID(),
+    userId: user1Id,
+    tenantId: tenant1Id,
+    externalAuthUserId: crypto.randomUUID(),
+    iat: Math.floor(Date.now() / 1000),
+    roles: ['administrator'],
+    ...overrides,
+  };
+}
+
+export function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
+  return {
+    authenticated: true,
+    userId: user1Id,
+    tenantId: tenant1Id,
+    ...overrides,
+  };
+}
+
+export function createMockAttachmentService(): MockedObject<IAttachmentService> {
+  return {
+    createAttachment: vi.fn(),
+    getAttachment: vi.fn(),
+    generateDownloadUrl: vi.fn(),
+    deleteAttachment: vi.fn(),
+    searchAttachments: vi.fn(),
+  } as unknown as MockedObject<IAttachmentService>;
+}
+
+export function createMockAttachmentLinkService(): MockedObject<IAttachmentLinkService> {
+  return {
+    createAttachmentLink: vi.fn(),
+    getAttachmentLinks: vi.fn(),
+    getEntityAttachments: vi.fn(),
+    removeAttachmentLink: vi.fn(),
+  } as unknown as MockedObject<IAttachmentLinkService>;
 }

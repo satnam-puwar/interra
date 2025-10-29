@@ -1,16 +1,16 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import { buildAttachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import { createAttachmentServiceContainer } from '@src/di';
+import { buildAttachmentRoutes } from '@src/features/attachments';
+import { buildEntityRoutes } from '@src/features/entities/routes';
+import { buildHealthRoutes } from '@src/features/health/routes';
+import { getEnvironment } from '@src/infrastructure/config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { createAttachmentServiceContainer } from '@src/di';
-import { getEnvironment } from '@src/infrastructure/config/environment';
-import { healthRoutes } from './routes/health.route';
-import { attachmentRoutes } from './routes/attachment.route';
-import { attachmentLinkRoutes } from './routes/attachment-link.route';
-import { entityRoutes } from './routes/entity.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -112,17 +112,17 @@ export async function buildServer(): Promise<FastifyInstance> {
     authorizationService: diContainer.authorizationService,
   });
 
-  // Register application routes - pass services as parameters
-  healthRoutes(fastify, diContainer.db, diContainer.storageClient);
+  // Register attachment link routes
+  buildAttachmentLinkRoutes(diContainer.attachmentLinkService);
 
   // Register attachment routes
-  attachmentRoutes(fastify, diContainer.attachmentService);
+  buildAttachmentRoutes(diContainer.attachmentService);
 
-  // Register attachment link routes
-  attachmentLinkRoutes(fastify, diContainer.attachmentLinkService);
+  // Register health routes
+  buildHealthRoutes(diContainer.db, diContainer.storageClient);
 
   // Register entity routes
-  entityRoutes(fastify, diContainer.attachmentService, diContainer.attachmentLinkService);
+  buildEntityRoutes(diContainer.attachmentService, diContainer.attachmentLinkService);
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

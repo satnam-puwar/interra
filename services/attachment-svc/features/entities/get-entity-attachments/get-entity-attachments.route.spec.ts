@@ -5,27 +5,17 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachment,
   createMockAttachmentLink,
+  createMockAttachmentLinkService,
+  createMockAttachmentService,
   createMockPrincipal,
-} from '@src/tests/fixtures';
+  createMockUserPayload,
+  tenant1Id,
+  user1Id,
+} from '@tests/fixtures';
 import { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import { entityRoutes } from './entity.route';
-
-const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
-const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
-
-function createMockUserPayload(overrides?: Partial<AppTokenPayload>): AppTokenPayload {
-  return {
-    sessionId: crypto.randomUUID(),
-    userId: user1Id,
-    tenantId: tenant1Id,
-    externalAuthUserId: crypto.randomUUID(),
-    iat: Math.floor(Date.now() / 1000),
-    roles: ['administrator'],
-    ...overrides,
-  };
-}
+import { buildFastifyTestServer } from '../../../tests/server-factory';
+import { buildGetEntityAttachmentsRoute } from './get-entity-attachments.route';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -44,20 +34,8 @@ describe('entity routes', () => {
 
   beforeEach(async () => {
     // Create mocked service
-    attachmentLinkService = {
-      createAttachmentLink: vi.fn(),
-      getAttachmentLinks: vi.fn(),
-      getEntityAttachments: vi.fn(),
-      removeAttachmentLink: vi.fn(),
-    } as unknown as MockedObject<IAttachmentLinkService>;
-
-    attachmentService = {
-      createAttachment: vi.fn(),
-      getAttachment: vi.fn(),
-      generateDownloadUrl: vi.fn(),
-      deleteAttachment: vi.fn(),
-      searchAttachments: vi.fn(),
-    } as unknown as MockedObject<IAttachmentService>;
+    attachmentLinkService = createMockAttachmentLinkService();
+    attachmentService = createMockAttachmentService();
 
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
@@ -76,7 +54,7 @@ describe('entity routes', () => {
     });
 
     // Register routes
-    entityRoutes(fastify, attachmentService, attachmentLinkService);
+    buildGetEntityAttachmentsRoute(fastify, attachmentService, attachmentLinkService);
     await fastify.ready();
   });
 
@@ -375,20 +353,8 @@ describe('entity routes', () => {
 
     beforeEach(async () => {
       // Create mocked service
-      attachmentLinkService = {
-        createAttachmentLink: vi.fn(),
-        getAttachmentLinks: vi.fn(),
-        getEntityAttachments: vi.fn(),
-        removeAttachmentLink: vi.fn(),
-      } as unknown as MockedObject<IAttachmentLinkService>;
-
-      attachmentService = {
-        createAttachment: vi.fn(),
-        getAttachment: vi.fn(),
-        generateDownloadUrl: vi.fn(),
-        deleteAttachment: vi.fn(),
-        searchAttachments: vi.fn(),
-      } as unknown as MockedObject<IAttachmentService>;
+      attachmentLinkService = createMockAttachmentLinkService();
+      attachmentService = createMockAttachmentService();
 
       mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
       mockUserPayload = createMockUserPayload();
@@ -399,7 +365,7 @@ describe('entity routes', () => {
       fastify.register(fastifyAuthz, {
         authorizationService: buildAlwaysTrueAuthorizationService(),
       });
-      entityRoutes(fastify, attachmentService, attachmentLinkService);
+      buildGetEntityAttachmentsRoute(fastify, attachmentService, attachmentLinkService);
       await fastify.ready();
     });
 
