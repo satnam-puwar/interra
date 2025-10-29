@@ -209,8 +209,6 @@ jobs:
               }
             }
 
-            function ts(d) { return d ? new Date(d).getTime() : 0; }
-
             function latestReviewTime(reviews, predicate) {
               let latest = 0;
               for (const r of reviews) {
