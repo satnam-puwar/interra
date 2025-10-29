@@ -1,21 +1,29 @@
-import type { CommandTeamListResponse } from '@domain/interfaces';
+import type { CommandTeam } from '@domain/entities';
 
-export interface SerializeCommandTeamListResponse {
-  commandTeams: {
-    id: string;
+export interface CommandTeamDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
     name: string;
-    description: string | null;
-  }[];
+    description?: string | undefined;
+  };
 }
 
-export function serializeCommandTeamListResponseDTO(
-  response: CommandTeamListResponse,
-): SerializeCommandTeamListResponse {
+export function transformCommandTeamToDTO(commandTeam: CommandTeam): CommandTeamDTO {
   return {
-    commandTeams: response.commandTeams.map(commandTeam => ({
-      id: commandTeam.id.attributes.value,
-      name: commandTeam.name,
-      description: commandTeam.description,
-    })),
+    id: commandTeam.id.attributes.value,
+    createdAt: commandTeam.createdAt.toISOString(),
+    updatedAt: commandTeam.updatedAt.toISOString(),
+    createdBy: commandTeam.createdBy.attributes.value,
+    updatedBy: commandTeam.updatedBy.attributes.value,
+    attributes: {
+      tenantId: commandTeam.attributes.tenantId.attributes.value,
+      name: commandTeam.attributes.name,
+      description: commandTeam.attributes.description,
+    },
   };
 }

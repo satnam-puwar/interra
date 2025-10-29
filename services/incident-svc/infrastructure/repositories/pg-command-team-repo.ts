@@ -11,7 +11,7 @@ function reconstructCommandTeam(
     {
       tenantId: new UUID(commandTeamData.tenantId),
       name: commandTeamData.name,
-      description: commandTeamData.description,
+      description: commandTeamData.description ?? undefined,
     },
     {
       id: new UUID(commandTeamData.id),
@@ -40,5 +40,21 @@ export class PgCommandTeamRepo implements ICommandTeamRepository {
       .execute();
 
     return commandTeams.map(reconstructCommandTeam);
+  }
+
+  async getById(id: UUID, tenantId: UUID): Promise<CommandTeam | null> {
+    const commandTeam = await this._client
+      .selectFrom('core.command_teams')
+      .selectAll()
+      .where('id', '=', id.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst();
+
+    if (!commandTeam) {
+      return null;
+    }
+
+    return reconstructCommandTeam(commandTeam);
   }
 }

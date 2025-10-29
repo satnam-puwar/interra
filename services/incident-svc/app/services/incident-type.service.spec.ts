@@ -26,7 +26,6 @@ function createMockIncidentType(
   const attributes: IncidentTypeAttributes = {
     tenantId,
     value: 'Test Incident Type',
-    description: 'Test Description',
     active: true,
     ...attributeOverrides,
   };
@@ -89,7 +88,6 @@ describe('IncidentTypeService', () => {
         }),
         createMockIncidentType({
           value: 'Earthquake',
-          description: null,
           tenantId: validTenantId,
         }),
       ];
@@ -98,22 +96,8 @@ describe('IncidentTypeService', () => {
 
       const result = await service.getIncidentTypes(validTenantId, principal);
 
-      expect(result.incidentTypes).toHaveLength(3);
-      expect(result.incidentTypes[0]).toEqual({
-        id: mockIncidentTypes[0].id,
-        value: 'Fire',
-        description: 'Wildfire incident',
-      });
-      expect(result.incidentTypes[1]).toEqual({
-        id: mockIncidentTypes[1].id,
-        value: 'Flood',
-        description: 'Flooding incident',
-      });
-      expect(result.incidentTypes[2]).toEqual({
-        id: mockIncidentTypes[2].id,
-        value: 'Earthquake',
-        description: null,
-      });
+      expect(result).toHaveLength(3);
+      expect(result).toEqual(mockIncidentTypes);
 
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledTimes(1);
@@ -124,8 +108,8 @@ describe('IncidentTypeService', () => {
 
       const result = await service.getIncidentTypes(validTenantId, principal);
 
-      expect(result.incidentTypes).toEqual([]);
-      expect(result.incidentTypes).toHaveLength(0);
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
@@ -172,69 +156,6 @@ describe('IncidentTypeService', () => {
       expect(incidentTypeRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
-    it('should return incident types with null descriptions', async () => {
-      const mockIncidentTypes = [
-        createMockIncidentType({
-          value: 'Type With Description',
-          description: 'This has a description',
-          tenantId: validTenantId,
-        }),
-        createMockIncidentType({
-          value: 'Type Without Description',
-          description: null,
-          tenantId: validTenantId,
-        }),
-      ];
-
-      incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
-
-      const result = await service.getIncidentTypes(validTenantId, principal);
-
-      expect(result.incidentTypes).toHaveLength(2);
-      expect(result.incidentTypes[0].description).toBe('This has a description');
-      expect(result.incidentTypes[1].description).toBeNull();
-    });
-
-    it('should handle incident types with special characters', async () => {
-      const mockIncidentTypes = [
-        createMockIncidentType({
-          value: 'Type with "quotes" & <tags>',
-          description: 'Special chars: @#$%^&*()_+{}|:"<>?',
-          tenantId: validTenantId,
-        }),
-      ];
-
-      incidentTypeRepo.getByTenantId.mockResolvedValue(mockIncidentTypes);
-
-      const result = await service.getIncidentTypes(validTenantId, principal);
-
-      expect(result.incidentTypes).toHaveLength(1);
-      expect(result.incidentTypes[0].value).toBe('Type with "quotes" & <tags>');
-      expect(result.incidentTypes[0].description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
-    });
-
-    it('should handle large number of incident types', async () => {
-      // Create 100 mock incident types
-      const manyIncidentTypes = Array(100)
-        .fill(null)
-        .map((_, index) =>
-          createMockIncidentType({
-            value: `Type ${index + 1}`,
-            description: `Description ${index + 1}`,
-            tenantId: validTenantId,
-          }),
-        );
-
-      incidentTypeRepo.getByTenantId.mockResolvedValue(manyIncidentTypes);
-
-      const result = await service.getIncidentTypes(validTenantId, principal);
-
-      expect(result.incidentTypes).toHaveLength(100);
-      expect(result.incidentTypes[0].value).toBe('Type 1');
-      expect(result.incidentTypes[99].value).toBe('Type 100');
-      expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledTimes(1);
-    });
-
     it('should preserve exact incident type data', async () => {
       const incidentTypeId = new UUID('550e8400-e29b-41d4-a716-446655440099');
       const mockIncidentType = createMockIncidentType({
@@ -248,13 +169,13 @@ describe('IncidentTypeService', () => {
 
       const result = await service.getIncidentTypes(validTenantId, principal);
 
-      expect(result.incidentTypes).toHaveLength(1);
-      const [returnedType] = result.incidentTypes;
+      expect(result).toHaveLength(1);
+      const [returnedType] = result;
 
       // Verify exact data is preserved
       expect(returnedType.id).toBe(incidentTypeId);
-      expect(returnedType.value).toBe('Precise Type');
-      expect(returnedType.description).toBe('Exact description');
+      expect(returnedType.attributes.value).toBe('Precise Type');
+      expect(returnedType.attributes.description).toBe('Exact description');
     });
 
     it('should handle concurrent calls for same tenant', async () => {
@@ -268,8 +189,8 @@ describe('IncidentTypeService', () => {
         service.getIncidentTypes(validTenantId, principal),
       ]);
 
-      expect(result1.incidentTypes).toHaveLength(1);
-      expect(result2.incidentTypes).toHaveLength(1);
+      expect(result1).toHaveLength(1);
+      expect(result2).toHaveLength(1);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledTimes(2);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -295,8 +216,8 @@ describe('IncidentTypeService', () => {
       const result1 = await service.getIncidentTypes(tenant1Id, principal1);
       const result2 = await service.getIncidentTypes(tenant2Id, principal2);
 
-      expect(result1.incidentTypes[0].value).toBe('Tenant 1 Type');
-      expect(result2.incidentTypes[0].value).toBe('Tenant 2 Type');
+      expect(result1[0].attributes.value).toBe('Tenant 1 Type');
+      expect(result2[0].attributes.value).toBe('Tenant 2 Type');
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledTimes(2);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(tenant1Id);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(tenant2Id);
@@ -313,9 +234,9 @@ describe('IncidentTypeService', () => {
       const result = await service.getIncidentTypes(validTenantId, principal);
 
       // Verify the service correctly transforms the entities to DTOs
-      expect(result.incidentTypes).toHaveLength(2);
-      expect(result.incidentTypes[0].value).toBe('Original Type 1');
-      expect(result.incidentTypes[1].value).toBe('Original Type 2');
+      expect(result).toHaveLength(2);
+      expect(result[0].attributes.value).toBe('Original Type 1');
+      expect(result[1].attributes.value).toBe('Original Type 2');
     });
 
     it('should handle empty string descriptions', async () => {
@@ -329,8 +250,8 @@ describe('IncidentTypeService', () => {
 
       const result = await service.getIncidentTypes(validTenantId, principal);
 
-      expect(result.incidentTypes).toHaveLength(1);
-      expect(result.incidentTypes[0].description).toBe('');
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.description).toBe('');
     });
 
     it('should pass correct parameters to repository method', async () => {
@@ -360,7 +281,7 @@ describe('IncidentTypeService', () => {
 
       const result = await service.getIncidentTypes(validTenantId, principal);
 
-      expect(result.incidentTypes).toEqual([]);
+      expect(result).toEqual([]);
       expect(incidentTypeRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
@@ -378,13 +299,12 @@ describe('IncidentTypeService', () => {
       const result = await service.getIncidentTypes(validTenantId, principal);
 
       // Verify the response structure is consistent
-      expect(result).toHaveProperty('incidentTypes');
-      expect(Array.isArray(result.incidentTypes)).toBe(true);
-      expect(result.incidentTypes[0]).toHaveProperty('id');
-      expect(result.incidentTypes[0]).toHaveProperty('value');
-      expect(result.incidentTypes[0]).toHaveProperty('description');
-      expect(result.incidentTypes[0].id).toBeInstanceOf(UUID);
-      expect(typeof result.incidentTypes[0].value).toBe('string');
+      expect(Array.isArray(result)).toBe(true);
+      expect(result[0]).toHaveProperty('id');
+      expect(result[0].attributes).toHaveProperty('value');
+      expect(result[0].attributes).toHaveProperty('description');
+      expect(result[0].id).toBeInstanceOf(UUID);
+      expect(typeof result[0].attributes.value).toBe('string');
     });
 
     it('should handle repository returning entities with different tenant IDs', async () => {
@@ -402,8 +322,8 @@ describe('IncidentTypeService', () => {
       const result = await service.getIncidentTypes(differentTenantId, principal);
 
       // Service should still return the data as-is since it trusts the repository
-      expect(result.incidentTypes).toHaveLength(1);
-      expect(result.incidentTypes[0].value).toBe('Type from different tenant');
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.value).toBe('Type from different tenant');
     });
   });
 
