@@ -31,7 +31,7 @@ export class GetAttachmentUseCase implements IGetAttachmentUseCase {
 
   private async enforceAttachmentRead(
     principal: Principal,
-    attachmentId: UUID | undefined,
+    attachmentId: UUID,
     tenantId: UUID,
   ): Promise<void> {
     const resource: Resource = {
