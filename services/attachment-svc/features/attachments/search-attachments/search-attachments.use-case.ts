@@ -52,12 +52,15 @@ export class SearchAttachmentsUseCase implements ISearchAttachmentsUseCase {
     attachmentId: UUID | undefined,
     tenantId: UUID,
   ): Promise<void> {
+    const baseUri = `/tenant/${tenantId.attributes.value}/attachments`;
+    const uri = attachmentId ? `${baseUri}/${attachmentId.attributes.value}` : baseUri;
+
     const resource: Resource = {
       kind: 'attachment',
       id: attachmentId?.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `/tenant/${tenantId.attributes.value}/attachments/${attachmentId?.attributes.value}`,
+      uri,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
   }
