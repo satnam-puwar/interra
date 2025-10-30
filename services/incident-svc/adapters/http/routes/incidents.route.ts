@@ -155,9 +155,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         maxLimit: 100,
       });
 
-      const processedQuery = queryBuilder
-        .addRequiredField('tenantId', resolvedTenantId.attributes.value)
-        .build(queryParams);
+      const processedQuery = queryBuilder.build(queryParams);
 
       const query: IncidentListQuery = {
         tenantId: resolvedTenantId,
