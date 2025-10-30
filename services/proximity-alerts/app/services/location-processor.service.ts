@@ -166,7 +166,7 @@ export class LocationProcessorService implements ILocationProcessorService {
 
     // Process each valid LOI update (optional path)
     if (this.config.enableLoiEventsInLocationStream === true && validLoiEvents.length > 0) {
-      const loiUpdateProcessorService = this.loiUpdateProcessorService;
+      const { loiUpdateProcessorService } = this;
       if (loiUpdateProcessorService == null) {
         logger.warn(
           {
@@ -283,7 +283,8 @@ export class LocationProcessorService implements ILocationProcessorService {
               incidentsWithRadius,
             );
 
-            const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> = [];
+            const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> =
+              [];
             for (const transition of transitions) {
               const hasType =
                 typeof transition.notificationType === 'string' &&
@@ -300,7 +301,10 @@ export class LocationProcessorService implements ILocationProcessorService {
                 const resolvedIncident = createUUIDFromEventData(transition.incidentId);
                 if (!resolvedIncident) {
                   const incId = extractEventDataValue(transition.incidentId);
-                  logger.warn({ incidentId: incId }, 'Skipping catch-up transition due to invalid incidentId');
+                  logger.warn(
+                    { incidentId: incId },
+                    'Skipping catch-up transition due to invalid incidentId',
+                  );
                   continue;
                 }
 

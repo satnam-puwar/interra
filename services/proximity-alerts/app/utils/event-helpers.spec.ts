@@ -19,8 +19,8 @@ describe('event-helpers', () => {
     const uuidStr = '00000000-0000-4000-8000-000000000000';
     const u1 = createUUIDFromEventData(uuidStr);
     const u2 = createUUIDFromEventData({ attributes: { value: uuidStr } });
-    expect(u1).not.toBeNull();
-    expect(u2).not.toBeNull();
+    expect(u1).toBe(uuidStr);
+    expect(u2).toBe(uuidStr);
   });
 
   it('createUUIDFromEventData returns null for invalid values', () => {
