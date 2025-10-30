@@ -11,6 +11,8 @@ import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from 
 import { ConfigurationError } from '@intterra/errors';
 import type { LocationEvent } from '@src/domain/interfaces';
 import { mapAzureContextToDomain } from '../context-mapper';
+import { locationEventSchema } from '@adapters/events/schemas/location-event.schema';
+import { validateAgainstSchema } from '@adapters/events/validation';
 
 const logger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
@@ -67,15 +69,41 @@ export const processLocationEventsHandler = async (
 
     const { locationProcessorService } = resolvedContainer;
 
-    // Use the LocationProcessorService to process events
-    // NOTE: Events come as strings (from Event Hub), and are converted to UUID objects
-    // inside the LocationProcessorService.processLocationEvent() method
-    await locationProcessorService.processLocationEvents(events as LocationEvent[], {
+    // Parse and validate each event with TypeBox; skip invalid entries but log details
+    const validEvents: LocationEvent[] = [];
+    let invalidCount = 0;
+    for (const raw of events) {
+      let parsed: unknown = raw;
+      try {
+        parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch (e) {
+        invalidCount += 1;
+        logger.warn({ error: e instanceof Error ? e.message : String(e) }, 'Invalid JSON event');
+        continue;
+      }
+
+      const result = validateAgainstSchema(locationEventSchema, parsed);
+      if (!result.ok) {
+        invalidCount += 1;
+        logger.warn({ validationErrors: result.errors }, 'Event failed schema validation');
+        continue;
+      }
+
+      validEvents.push(parsed as LocationEvent);
+    }
+
+    if (validEvents.length === 0) {
+      logger.info({ invalidCount }, 'No valid events after validation; nothing to process');
+      return;
+    }
+
+    // Process only valid events
+    await locationProcessorService.processLocationEvents(validEvents, {
       sourcePartitionId: partitionId ?? 'unknown',
     });
 
     logger.info(
-      { count: events.length, partitionId, success: true },
+      { count: validEvents.length, invalidCount, partitionId, success: true },
       'Successfully processed location events',
     );
   } catch (err) {
