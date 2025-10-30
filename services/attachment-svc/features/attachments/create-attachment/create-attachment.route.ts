@@ -1,5 +1,5 @@
-import { mapAttachmentToDTO } from '@features/schemas/';
 import type { AttachmentLink } from '@domain/entities';
+import { mapAttachmentToDTO } from '@features/schemas/';
 import type { Resource } from '@intterra/authz';
 import { BadValueError } from '@intterra/errors';
 import {
@@ -14,9 +14,9 @@ import {
   attachmentLinkResponseSchema,
   attachmentResponseSchema,
 } from '@src/features/schemas/shared.schema';
-import type { IAttachmentService } from '@src/domain/interfaces';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { ICreateAttachmentUseCase } from './create-attachment.use-case';
 
 // Request schemas
 const attachmentUploadFormSchema = Type.Object({
@@ -80,7 +80,7 @@ function mapAttachmentLinkToDTO(link: AttachmentLink): AttachmentLinkDTO {
 
 export function buildCreateAttachmentRoute(
   fastify: FastifyInstance,
-  attachmentService: IAttachmentService,
+  createAttachment: ICreateAttachmentUseCase,
 ): void {
   // POST /attachments - Upload a new file
   fastify.route({
@@ -153,26 +153,24 @@ export function buildCreateAttachmentRoute(
         throw new BadValueError('fileName is required');
       }
 
-      const result = await attachmentService.createAttachment(
-        {
-          tenantId: resolvedTenantId,
-          fileName,
-          fileDescription: fileDescription ?? undefined,
-          fileBuffer,
-          contentType: data.mimetype,
-          createdBy: principal.userId,
-          entityType: entityType ?? undefined,
-          entityId:
-            entityId !== undefined && entityId != null && entityId !== ''
-              ? new UUID(entityId)
-              : undefined,
-          linkMetadata:
-            linkMetadata !== undefined && linkMetadata != null && linkMetadata !== ''
-              ? JSON.parse(linkMetadata)
-              : undefined,
-        },
+      const result = await createAttachment.execute({
+        tenantId: resolvedTenantId,
+        fileName,
+        fileDescription: fileDescription ?? undefined,
+        fileBuffer,
+        contentType: data.mimetype,
+        createdBy: principal.userId,
+        entityType: entityType ?? undefined,
+        entityId:
+          entityId !== undefined && entityId != null && entityId !== ''
+            ? new UUID(entityId)
+            : undefined,
+        linkMetadata:
+          linkMetadata !== undefined && linkMetadata != null && linkMetadata !== ''
+            ? JSON.parse(linkMetadata)
+            : undefined,
         principal,
-      );
+      });
 
       return reply.code(201).send({
         attachment: mapAttachmentToDTO(result.attachment),

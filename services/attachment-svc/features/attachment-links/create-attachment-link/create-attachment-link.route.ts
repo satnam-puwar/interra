@@ -2,7 +2,6 @@ import {
   attachmentLinkResponseSchema,
   mapAttachmentLinkToAttachmentLinkResponseDTO,
 } from '@features/schemas/';
-import type { IAttachmentLinkService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -14,6 +13,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { ICreateAttachmentLinkUseCase } from './create-attachment-link.use-case';
 
 // schemas
 const attachmentIdParamsSchema = Type.Object({
@@ -28,7 +28,7 @@ export const createLinkSchema = Type.Object({
 
 export function buildCreateAttachmentLinkRoute(
   fastify: FastifyInstance,
-  attachmentLinkService: IAttachmentLinkService,
+  createAttachmentLinkUseCase: ICreateAttachmentLinkUseCase,
 ): void {
   // POST /attachments/:attachmentId/links - Create a link
   fastify.route<{
@@ -71,14 +71,14 @@ export function buildCreateAttachmentLinkRoute(
       const { attachmentId } = req.params;
       const { entityType, entityId, metadata } = req.body;
 
-      const link = await attachmentLinkService.createAttachmentLink(
-        new UUID(attachmentId),
+      const link = await createAttachmentLinkUseCase.execute({
+        attachmentId: new UUID(attachmentId),
         entityType,
-        new UUID(entityId),
+        entityId: new UUID(entityId),
         metadata,
         principal,
-        resolvedTenantId,
-      );
+        tenantId: resolvedTenantId,
+      });
 
       return reply.code(201).send(mapAttachmentLinkToAttachmentLinkResponseDTO(link));
     },

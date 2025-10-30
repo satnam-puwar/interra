@@ -1,5 +1,4 @@
 import { attachmentIdParamsSchema } from '@features/schemas/';
-import type { IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -11,10 +10,11 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { IDeleteAttachmentUseCase } from './delete-attachment.use-case';
 
 export function buildDeleteAttachmentRoute(
   fastify: FastifyInstance,
-  attachmentService: IAttachmentService,
+  deleteAttachment: IDeleteAttachmentUseCase,
 ): void {
   // DELETE /attachments/:attachmentId - Delete attachment
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
@@ -52,7 +52,11 @@ export function buildDeleteAttachmentRoute(
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      await attachmentService.deleteAttachment(new UUID(attachmentId), principal, resolvedTenantId);
+      await deleteAttachment.execute({
+        id: new UUID(attachmentId),
+        principal,
+        tenantId: resolvedTenantId,
+      });
       return reply.code(204).send();
     },
   });

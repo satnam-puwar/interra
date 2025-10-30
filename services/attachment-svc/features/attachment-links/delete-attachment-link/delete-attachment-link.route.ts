@@ -1,4 +1,3 @@
-import type { IAttachmentLinkService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -10,6 +9,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { IDeleteAttachmentLinkUseCase } from './delete-attachment-link.use-case';
 
 // Request schemas
 export const attachmentLinkParamsSchema = Type.Object({
@@ -19,7 +19,7 @@ export const attachmentLinkParamsSchema = Type.Object({
 
 export function buildDeleteAttachmentLinkRoute(
   fastify: FastifyInstance,
-  attachmentLinkService: IAttachmentLinkService,
+  DeleteAttachmentLinkUseCase: IDeleteAttachmentLinkUseCase,
 ): void {
   // DELETE /attachments/:attachmentId/links/:linkId - Remove a link
   fastify.route<{ Params: typeof attachmentLinkParamsSchema.static }>({
@@ -58,12 +58,13 @@ export function buildDeleteAttachmentLinkRoute(
       const { attachmentId, linkId } = req.params;
 
       // The repository/service layer is responsible for soft deleting the attachment if this was the last link.
-      await attachmentLinkService.removeAttachmentLink(
-        new UUID(attachmentId),
-        new UUID(linkId),
+      await DeleteAttachmentLinkUseCase.execute({
+        attachmentId: new UUID(attachmentId),
+        linkId: new UUID(linkId),
         principal,
-        resolvedTenantId,
-      );
+        tenantId: resolvedTenantId,
+      });
+
       return reply.code(204).send();
     },
   });

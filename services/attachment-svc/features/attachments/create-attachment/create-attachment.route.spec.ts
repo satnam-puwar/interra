@@ -1,4 +1,3 @@
-import type { IAttachmentService } from '@domain/interfaces';
 import multipart from '@fastify/multipart';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
@@ -7,8 +6,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachment,
   createMockAttachmentLink,
-  createMockAttachmentService,
   createMockPrincipal,
+  createMockUseCase,
   createMockUserPayload,
   tenant1Id,
   user1Id,
@@ -18,16 +17,17 @@ import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { buildCreateAttachmentRoute } from './create-attachment.route';
+import type { ICreateAttachmentUseCase } from './create-attachment.use-case';
 
 describe('create-attachment route', () => {
   let fastify: FastifyInstance;
-  let attachmentService: MockedObject<IAttachmentService>;
+  let createAttachment: MockedObject<ICreateAttachmentUseCase>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
     // Create mocked service
-    attachmentService = createMockAttachmentService();
+    createAttachment = createMockUseCase<ICreateAttachmentUseCase>();
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
 
@@ -48,7 +48,7 @@ describe('create-attachment route', () => {
     });
 
     // Register routes
-    buildCreateAttachmentRoute(fastify, attachmentService);
+    buildCreateAttachmentRoute(fastify, createAttachment);
     await fastify.ready();
   });
 
@@ -61,7 +61,7 @@ describe('create-attachment route', () => {
   describe('POST /attachments', () => {
     it('uploads a file and creates an attachment without link', async () => {
       const mockAttachment = createMockAttachment();
-      attachmentService.createAttachment.mockResolvedValueOnce({
+      createAttachment.execute.mockResolvedValueOnce({
         attachment: mockAttachment,
       });
 
@@ -81,7 +81,7 @@ describe('create-attachment route', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(attachmentService.createAttachment).toHaveBeenCalledTimes(1);
+      expect(createAttachment.execute).toHaveBeenCalledTimes(1);
 
       const body = JSON.parse(res.body);
       expect(body.attachment).toMatchObject({
@@ -103,7 +103,7 @@ describe('create-attachment route', () => {
       const mockAttachment = createMockAttachment();
       const mockLink = createMockAttachmentLink();
 
-      attachmentService.createAttachment.mockResolvedValueOnce({
+      createAttachment.execute.mockResolvedValueOnce({
         attachment: mockAttachment,
         link: mockLink,
       });
@@ -126,7 +126,7 @@ describe('create-attachment route', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(attachmentService.createAttachment).toHaveBeenCalledTimes(1);
+      expect(createAttachment.execute).toHaveBeenCalledTimes(1);
 
       const body = JSON.parse(res.body);
       expect(body.attachment).toBeDefined();

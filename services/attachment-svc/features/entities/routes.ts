@@ -1,14 +1,11 @@
-import type { IAttachmentLinkService, IAttachmentService } from '@src/domain/interfaces';
 import type { FastifyPluginCallback } from 'fastify';
 import { buildGetEntityAttachmentsRoute } from './get-entity-attachments/get-entity-attachments.route';
+import type { EntityUseCases } from './use-cases';
 
-export function buildEntityRoutes(
-  attachmentService: IAttachmentService,
-  attachmentLinkService: IAttachmentLinkService,
-): FastifyPluginCallback {
+export function buildEntityRoutes(useCases: EntityUseCases): FastifyPluginCallback {
   return (fastify, _options, done) => {
     // Register routes
-    buildGetEntityAttachmentsRoute(fastify, attachmentService, attachmentLinkService);
+    buildGetEntityAttachmentsRoute(fastify, useCases);
     done();
   };
 }

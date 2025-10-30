@@ -1,5 +1,4 @@
 import { attachmentResponseSchema, mapAttachmentToDTO } from '@features/schemas';
-import type { IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -10,6 +9,7 @@ import {
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { ISearchAttachmentsUseCase } from './search-attachments.use-case';
 
 // Request schemas
 const searchQuerySchema = Type.Object({
@@ -37,7 +37,7 @@ const attachmentSearchResponseSchema = Type.Object({
 
 export function buildSearchAttachmentsRoute(
   fastify: FastifyInstance,
-  attachmentService: IAttachmentService,
+  searchAttachments: ISearchAttachmentsUseCase,
 ): void {
   // GET /attachments - Search attachments
   fastify.route<{ Querystring: typeof searchQuerySchema.static }>({
@@ -72,8 +72,8 @@ export function buildSearchAttachmentsRoute(
     handler: async req => {
       const { contentType, fromDate, toDate, includeDeleted, limit, cursor, sortOrder } = req.query;
       const { principal, resolvedTenantId } = req;
-      const result = await attachmentService.searchAttachments(
-        {
+      const result = await searchAttachments.execute({
+        criteria: {
           tenantId: resolvedTenantId,
           contentType: contentType,
           fromDate: fromDate != null ? new Date(fromDate) : undefined,
@@ -84,8 +84,8 @@ export function buildSearchAttachmentsRoute(
           sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
         },
         principal,
-        resolvedTenantId,
-      );
+        tenantId: resolvedTenantId,
+      });
 
       return {
         data: result.data.map(attachment => mapAttachmentToDTO(attachment)),

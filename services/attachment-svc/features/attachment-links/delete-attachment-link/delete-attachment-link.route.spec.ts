@@ -1,17 +1,13 @@
-import type { IAttachmentLinkService } from '@domain/interfaces';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  createMockAttachmentLinkService,
-  createMockPrincipal,
-  createMockUserPayload,
-} from '@src/tests/fixtures';
+import { createMockPrincipal, createMockUseCase, createMockUserPayload } from '@src/tests/fixtures';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { buildDeleteAttachmentLinkRoute } from './delete-attachment-link.route';
+import type { IDeleteAttachmentLinkUseCase } from './delete-attachment-link.use-case';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -23,13 +19,13 @@ vi.mock('@intterra/http', async () => {
 
 describe('delete-attachment-link', () => {
   let fastify: FastifyInstance;
-  let attachmentLinkService: MockedObject<IAttachmentLinkService>;
+  let deleteAttachmentLink: MockedObject<IDeleteAttachmentLinkUseCase>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
     // Create mocked service
-    attachmentLinkService = createMockAttachmentLinkService();
+    deleteAttachmentLink = createMockUseCase();
     mockPrincipal = createMockPrincipal();
     mockUserPayload = createMockUserPayload();
 
@@ -47,7 +43,7 @@ describe('delete-attachment-link', () => {
     });
 
     // Register routes
-    buildDeleteAttachmentLinkRoute(fastify, attachmentLinkService);
+    buildDeleteAttachmentLinkRoute(fastify, deleteAttachmentLink);
     await fastify.ready();
   });
 
@@ -61,7 +57,7 @@ describe('delete-attachment-link', () => {
     it('should call removeAttachmentLink and return 204', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
-      attachmentLinkService.removeAttachmentLink.mockResolvedValue();
+      deleteAttachmentLink.execute.mockResolvedValue();
 
       const response = await fastify.inject({
         method: 'DELETE',
@@ -69,18 +65,18 @@ describe('delete-attachment-link', () => {
       });
 
       expect(response.statusCode).toBe(204);
-      expect(attachmentLinkService.removeAttachmentLink).toHaveBeenCalledWith(
-        expect.any(UUID),
-        expect.any(UUID),
-        mockPrincipal,
-        mockPrincipal.tenantId,
-      );
+      expect(deleteAttachmentLink.execute).toHaveBeenCalledWith({
+        attachmentId: expect.any(UUID),
+        linkId: expect.any(UUID),
+        principal: mockPrincipal,
+        tenantId: mockPrincipal.tenantId,
+      });
     });
     it('should delete an attachment link', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
 
-      attachmentLinkService.removeAttachmentLink.mockResolvedValue();
+      deleteAttachmentLink.execute.mockResolvedValue();
 
       const response = await fastify.inject({
         method: 'DELETE',
@@ -89,12 +85,12 @@ describe('delete-attachment-link', () => {
 
       expect(response.statusCode).toBe(204);
       expect(response.body).toBe('');
-      expect(attachmentLinkService.removeAttachmentLink).toHaveBeenCalledWith(
-        expect.any(UUID),
-        expect.any(UUID),
-        mockPrincipal,
-        mockPrincipal.tenantId,
-      );
+      expect(deleteAttachmentLink.execute).toHaveBeenCalledWith({
+        attachmentId: expect.any(UUID),
+        linkId: expect.any(UUID),
+        principal: mockPrincipal,
+        tenantId: mockPrincipal.tenantId,
+      });
     });
 
     it('should return 400 for invalid attachmentId', async () => {
@@ -123,7 +119,7 @@ describe('delete-attachment-link', () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
 
-      attachmentLinkService.removeAttachmentLink.mockRejectedValue(
+      deleteAttachmentLink.execute.mockRejectedValue(
         new Error(`AttachmentLink with id ${linkId.attributes.value} not found`),
       );
 

@@ -1,4 +1,3 @@
-import type { IAttachmentService } from '@domain/interfaces';
 import { attachmentIdParamsSchema } from '@features/schemas';
 import type { Resource } from '@intterra/authz';
 import {
@@ -14,6 +13,7 @@ import type { Attachment } from '@src/domain/entities';
 import { attachmentAttributes } from '@src/features/schemas/shared.schema';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { IGenerateDownloadUrlUseCase } from '../generate-download-url/generate-download-url.use-case';
 
 // Request schemas
 const attachmentDownloadQuerySchema = Type.Object({
@@ -81,7 +81,7 @@ function mapAttachmentToAttachmentDownloadResponseDTO(
 
 export function buildGetAttachmentDownloadRoute(
   fastify: FastifyInstance,
-  attachmentService: IAttachmentService,
+  generateDownloadUrl: IGenerateDownloadUrlUseCase,
 ): void {
   // GET /attachments/:attachmentId/download - Get download URL
   fastify.route<{
@@ -123,13 +123,13 @@ export function buildGetAttachmentDownloadRoute(
       const { expiresIn, contentDisposition } = req.query;
       const { principal, resolvedTenantId } = req;
 
-      const result = await attachmentService.generateDownloadUrl(
-        new UUID(attachmentId),
-        expiresIn ?? 3600,
-        contentDisposition ?? 'attachment',
+      const result = await generateDownloadUrl.execute({
+        id: new UUID(attachmentId),
+        expiresInSeconds: expiresIn ?? 3600,
+        contentDisposition: contentDisposition ?? 'attachment',
         principal,
-        resolvedTenantId,
-      );
+        tenantId: resolvedTenantId,
+      });
 
       return {
         attachment: mapAttachmentToAttachmentDownloadResponseDTO(

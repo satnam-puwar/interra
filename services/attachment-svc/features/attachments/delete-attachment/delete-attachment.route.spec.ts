@@ -1,12 +1,11 @@
-import type { IAttachmentService } from '@domain/interfaces';
 import multipart from '@fastify/multipart';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { fastifyAuthz } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
-  createMockAttachmentService,
   createMockPrincipal,
+  createMockUseCase,
   createMockUserPayload,
   tenant1Id,
   user1Id,
@@ -16,16 +15,17 @@ import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { buildDeleteAttachmentRoute } from './delete-attachment.route';
+import type { IDeleteAttachmentUseCase } from './delete-attachment.use-case';
 
 describe('delete-attachment route', () => {
   let fastify: FastifyInstance;
-  let attachmentService: MockedObject<IAttachmentService>;
+  let deleteAttachment: MockedObject<IDeleteAttachmentUseCase>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
     // Create mocked service
-    attachmentService = createMockAttachmentService();
+    deleteAttachment = createMockUseCase<IDeleteAttachmentUseCase>();
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
 
@@ -46,7 +46,7 @@ describe('delete-attachment route', () => {
     });
 
     // Register routes
-    buildDeleteAttachmentRoute(fastify, attachmentService);
+    buildDeleteAttachmentRoute(fastify, deleteAttachment);
     await fastify.ready();
   });
 
@@ -58,7 +58,7 @@ describe('delete-attachment route', () => {
 
   describe('DELETE /attachments/:id', () => {
     it('deletes an attachment successfully', async () => {
-      attachmentService.deleteAttachment.mockResolvedValueOnce();
+      deleteAttachment.execute.mockResolvedValueOnce();
 
       const attachmentId = new UUID();
       const res = await fastify.inject({
@@ -70,15 +70,15 @@ describe('delete-attachment route', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(attachmentService.deleteAttachment).toHaveBeenCalledWith(
-        expect.any(UUID),
-        mockPrincipal,
-        mockPrincipal.tenantId,
-      );
+      expect(deleteAttachment.execute).toHaveBeenCalledWith({
+        id: expect.any(UUID),
+        principal: mockPrincipal,
+        tenantId: mockPrincipal.tenantId,
+      });
     });
 
     it('returns 404 when attachment not found', async () => {
-      attachmentService.deleteAttachment.mockRejectedValueOnce(new Error('Attachment not found'));
+      deleteAttachment.execute.mockRejectedValueOnce(new Error('Attachment not found'));
 
       const attachmentId = new UUID();
       const res = await fastify.inject({

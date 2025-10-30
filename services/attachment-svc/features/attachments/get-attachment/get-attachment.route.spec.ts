@@ -1,4 +1,3 @@
-import type { IAttachmentService } from '@domain/interfaces';
 import multipart from '@fastify/multipart';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
@@ -6,8 +5,8 @@ import { fastifyAuthz } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachment,
-  createMockAttachmentService,
   createMockPrincipal,
+  createMockUseCase,
   createMockUserPayload,
   tenant1Id,
   user1Id,
@@ -17,16 +16,17 @@ import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { buildGetAttachmentRoute } from './get-attachment.route';
+import type { IGetAttachmentUseCase } from './get-attachment.use-case';
 
 describe('get-attachment route', () => {
   let fastify: FastifyInstance;
-  let attachmentService: MockedObject<IAttachmentService>;
+  let getAttachment: MockedObject<IGetAttachmentUseCase>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
     // Create mocked service
-    attachmentService = createMockAttachmentService();
+    getAttachment = createMockUseCase<IGetAttachmentUseCase>();
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
 
@@ -47,7 +47,7 @@ describe('get-attachment route', () => {
     });
 
     // Register routes
-    buildGetAttachmentRoute(fastify, attachmentService);
+    buildGetAttachmentRoute(fastify, getAttachment);
     await fastify.ready();
   });
 
@@ -60,7 +60,7 @@ describe('get-attachment route', () => {
   describe('GET /attachments/:id', () => {
     it('returns attachment metadata by id', async () => {
       const mockAttachment = createMockAttachment();
-      attachmentService.getAttachment.mockResolvedValueOnce(mockAttachment);
+      getAttachment.execute.mockResolvedValueOnce(mockAttachment);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -71,11 +71,11 @@ describe('get-attachment route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(attachmentService.getAttachment).toHaveBeenCalledWith(
-        expect.any(UUID),
-        mockPrincipal,
-        mockPrincipal.tenantId,
-      );
+      expect(getAttachment.execute).toHaveBeenCalledWith({
+        id: expect.any(UUID),
+        principal: mockPrincipal,
+        tenantId: mockPrincipal.tenantId,
+      });
 
       const body = JSON.parse(res.body);
       expect(body).toMatchObject({
@@ -93,7 +93,7 @@ describe('get-attachment route', () => {
     });
 
     it('returns 404 when attachment not found', async () => {
-      attachmentService.getAttachment.mockResolvedValueOnce(null);
+      getAttachment.execute.mockResolvedValueOnce(null);
 
       const attachmentId = new UUID();
       const res = await fastify.inject({
@@ -127,11 +127,7 @@ describe('get-attachment route', () => {
   describe('content type validation', () => {
     it('returns JSON content type for all endpoints', async () => {
       const mockAttachment = createMockAttachment();
-      attachmentService.getAttachment.mockResolvedValueOnce(mockAttachment);
-      attachmentService.searchAttachments.mockResolvedValueOnce({
-        data: [],
-        pagination: { limit: 100, hasMore: false },
-      });
+      getAttachment.execute.mockResolvedValueOnce(mockAttachment);
 
       const endpoints = [
         { method: 'GET', url: `/attachments/${mockAttachment.id.attributes.value}` },
@@ -153,7 +149,7 @@ describe('get-attachment route', () => {
 
   describe('error handling', () => {
     it('handles service errors gracefully', async () => {
-      attachmentService.getAttachment.mockRejectedValueOnce(new Error('Database connection error'));
+      getAttachment.execute.mockRejectedValueOnce(new Error('Database connection error'));
 
       const attachmentId = new UUID();
       const res = await fastify.inject({

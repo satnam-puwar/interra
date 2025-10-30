@@ -1,12 +1,13 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { buildAttachmentLinkRoutes } from '@features/attachment-links';
+import { buildAttachmentLinkRoutes, buildAttachmentLinkUseCases } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { createAttachmentServiceContainer } from '@src/di';
-import { buildAttachmentRoutes } from '@src/features/attachments';
+import { buildAttachmentRoutes, buildAttachmentUseCases } from '@src/features/attachments';
 import { buildEntityRoutes } from '@src/features/entities/routes';
+import { buildEntityUseCases } from '@src/features/entities/use-cases';
 import { buildHealthRoutes } from '@src/features/health/routes';
 import { getEnvironment } from '@src/infrastructure/config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -112,17 +113,22 @@ export async function buildServer(): Promise<FastifyInstance> {
     authorizationService: diContainer.authorizationService,
   });
 
-  // Register attachment link routes
-  buildAttachmentLinkRoutes(diContainer.attachmentLinkService);
-
-  // Register attachment routes
-  buildAttachmentRoutes(diContainer.attachmentService);
-
   // Register health routes
   buildHealthRoutes(diContainer.db, diContainer.storageClient);
 
+  // Register attachment link routes
+  const attachmentLinkUseCases = buildAttachmentLinkUseCases(diContainer);
+  buildAttachmentLinkRoutes(attachmentLinkUseCases);
+
+  // Register attachment routes
+  const attachmentUseCases = buildAttachmentUseCases(diContainer);
+  buildAttachmentRoutes(attachmentUseCases);
+
   // Register entity routes
-  buildEntityRoutes(diContainer.attachmentService, diContainer.attachmentLinkService);
+  const entityUseCases = buildEntityUseCases(diContainer, {
+    generateDownloadUrl: attachmentUseCases.generateDownloadUrl,
+  });
+  buildEntityRoutes(entityUseCases);
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

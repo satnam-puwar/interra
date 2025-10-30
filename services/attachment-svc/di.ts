@@ -11,28 +11,22 @@ import pg from 'pg';
 
 import { getEnvironment } from './infrastructure/config/environment';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
-import type {
-  IAttachmentService,
-  IAttachmentLinkService,
-  IFileValidationService,
-  IStorageClient,
-} from '@domain/interfaces';
+import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
 
 import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachment.repo.pg';
 import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
 import { AzureBlobStorageClient, MockStorageClient } from '@infrastructure/storage';
 import { FileValidationService } from '@infrastructure/validation/file-validator';
-import { AttachmentService } from '@app/services/attachment.service';
-import { AttachmentLinkService } from '@app/services/attachment-link.service';
+import type { IAttachmentLinkRepository, IAttachmentRepository } from './domain/repositories';
 
 // Define the DI container interface
 export interface AttachmentServiceDIContainer {
   authorizationService: IAuthorizationService;
-  attachmentService: IAttachmentService;
-  attachmentLinkService: IAttachmentLinkService;
   fileValidationService: IFileValidationService;
   storageClient: IStorageClient;
   db: Kysely<AttachmentDatabase>;
+  attachmentRepository: IAttachmentRepository;
+  attachmentLinkRepository: IAttachmentLinkRepository;
 }
 
 // Create and configure the DI container
@@ -61,8 +55,8 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
   }
 
   // Create repositories
-  const attachmentRepo = new PgAttachmentRepository(db);
-  const attachmentLinkRepo = new PgAttachmentLinkRepository(db);
+  const attachmentRepository = new PgAttachmentRepository(db);
+  const attachmentLinkRepository = new PgAttachmentLinkRepository(db);
 
   // Create infrastructure services
   let storageClient: IStorageClient;
@@ -88,29 +82,13 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
     const enforcer = await buildEnforcer('pg', enforcerSettings);
     authorizationService = await buildCasbinAuthorizationService(enforcer);
   }
-
-  // Create application services
-  const attachmentService = new AttachmentService(
-    attachmentRepo,
-    attachmentLinkRepo,
-    authorizationService,
-    storageClient,
-    fileValidationService,
-  );
-
-  const attachmentLinkService = new AttachmentLinkService(
-    attachmentRepo,
-    attachmentLinkRepo,
-    authorizationService,
-  );
-
   // Return configured container
   return {
     authorizationService,
-    attachmentService,
-    attachmentLinkService,
     fileValidationService,
     storageClient,
     db,
+    attachmentRepository,
+    attachmentLinkRepository,
   };
 }

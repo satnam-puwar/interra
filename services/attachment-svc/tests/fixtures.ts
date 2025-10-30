@@ -3,11 +3,12 @@ import {
   type AttachmentLinkAttributes,
 } from '@domain/entities/attachment-link.entity';
 import { Attachment, type AttachmentAttributes } from '@domain/entities/attachment.entity';
-import type { Principal } from '@intterra/authz';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IAttachmentLinkService, IAttachmentService } from '@src/domain/interfaces';
+import type { IFileValidationService, IStorageClient } from '@src/domain/interfaces';
+import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
 import { vi, type MockedObject } from 'vitest';
 
 export function createMockAttachment(
@@ -87,21 +88,50 @@ export function createMockPrincipal(overrides: Partial<Principal> = {}): Princip
   };
 }
 
-export function createMockAttachmentService(): MockedObject<IAttachmentService> {
+export function createMockAttachmentRepository(): MockedObject<IAttachmentRepository> {
   return {
-    createAttachment: vi.fn(),
-    getAttachment: vi.fn(),
-    generateDownloadUrl: vi.fn(),
-    deleteAttachment: vi.fn(),
-    searchAttachments: vi.fn(),
-  } as unknown as MockedObject<IAttachmentService>;
+    findById: vi.fn(),
+    findByHash: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    findMany: vi.fn(),
+  } as unknown as MockedObject<IAttachmentRepository>;
 }
 
-export function createMockAttachmentLinkService(): MockedObject<IAttachmentLinkService> {
+export function createMockAttachmentLinkRepository(): MockedObject<IAttachmentLinkRepository> {
   return {
-    createAttachmentLink: vi.fn(),
-    getAttachmentLinks: vi.fn(),
-    getEntityAttachments: vi.fn(),
-    removeAttachmentLink: vi.fn(),
-  } as unknown as MockedObject<IAttachmentLinkService>;
+    create: vi.fn(),
+    findById: vi.fn(),
+    findByEntity: vi.fn(),
+    findByAttachment: vi.fn(),
+    delete: vi.fn(),
+  } as unknown as MockedObject<IAttachmentLinkRepository>;
+}
+
+export function createMockAuthorizationService(): MockedObject<IAuthorizationService> {
+  return {
+    can: vi.fn(),
+    enforceOrThrow: vi.fn(),
+  } as unknown as MockedObject<IAuthorizationService>;
+}
+
+export function createMockStorageClient(): MockedObject<IStorageClient> {
+  return {
+    calculateSHA256: vi.fn(),
+    uploadFile: vi.fn(),
+    generateDownloadUrl: vi.fn(),
+  } as unknown as MockedObject<IStorageClient>;
+}
+
+export function createMockFileValidationService(): MockedObject<IFileValidationService> {
+  return {
+    validateFile: vi.fn(),
+  } as unknown as MockedObject<IFileValidationService>;
+}
+
+export function createMockUseCase<TUseCase>(): MockedObject<TUseCase> {
+  return {
+    execute: vi.fn(),
+  } as unknown as MockedObject<TUseCase>;
 }

@@ -1,18 +1,18 @@
-import type { IAttachmentLinkService } from '@domain/interfaces';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachmentLink,
-  createMockAttachmentLinkService,
   createMockPrincipal,
   createMockUserPayload,
+  createMockUseCase,
 } from '@src/tests/fixtures';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { buildCreateAttachmentLinkRoute } from './create-attachment-link.route';
+import type { ICreateAttachmentLinkUseCase } from './create-attachment-link.use-case';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -24,13 +24,13 @@ vi.mock('@intterra/http', async () => {
 
 describe('create-attachment-link', () => {
   let fastify: FastifyInstance;
-  let attachmentLinkService: MockedObject<IAttachmentLinkService>;
+  let createAttachmentLinkUseCase: MockedObject<ICreateAttachmentLinkUseCase>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
     // Create mocked service
-    attachmentLinkService = createMockAttachmentLinkService();
+    createAttachmentLinkUseCase = createMockUseCase();
     mockPrincipal = createMockPrincipal();
     mockUserPayload = createMockUserPayload();
 
@@ -48,7 +48,7 @@ describe('create-attachment-link', () => {
     });
 
     // Register routes
-    buildCreateAttachmentLinkRoute(fastify, attachmentLinkService);
+    buildCreateAttachmentLinkRoute(fastify, createAttachmentLinkUseCase);
     await fastify.ready();
   });
 
@@ -68,7 +68,7 @@ describe('create-attachment-link', () => {
         entityId,
       });
 
-      attachmentLinkService.createAttachmentLink.mockResolvedValue(link);
+      createAttachmentLinkUseCase.execute.mockResolvedValue(link);
 
       const response = await fastify.inject({
         method: 'POST',
@@ -85,14 +85,14 @@ describe('create-attachment-link', () => {
       expect(body.attributes.attachmentId).toBe(attachmentId.attributes.value);
       expect(body.attributes.entityType).toBe('IncidentReport');
       expect(body.attributes.entityId).toBe(entityId.attributes.value);
-      expect(attachmentLinkService.createAttachmentLink).toHaveBeenCalledWith(
-        expect.any(UUID),
-        'IncidentReport',
-        expect.any(UUID),
-        undefined,
-        mockPrincipal,
-        mockPrincipal.tenantId,
-      );
+      expect(createAttachmentLinkUseCase.execute).toHaveBeenCalledWith({
+        attachmentId: expect.any(UUID),
+        entityType: 'IncidentReport',
+        entityId: expect.any(UUID),
+        metadata: undefined,
+        principal: mockPrincipal,
+        tenantId: mockPrincipal.tenantId,
+      });
     });
 
     it('should create a link with metadata', async () => {
@@ -106,7 +106,7 @@ describe('create-attachment-link', () => {
         metadata,
       });
 
-      attachmentLinkService.createAttachmentLink.mockResolvedValue(link);
+      createAttachmentLinkUseCase.execute.mockResolvedValue(link);
 
       const response = await fastify.inject({
         method: 'POST',
@@ -121,14 +121,14 @@ describe('create-attachment-link', () => {
       expect(response.statusCode).toBe(201);
       const body = JSON.parse(response.body);
       expect(body.attributes.metadata).toEqual(metadata);
-      expect(attachmentLinkService.createAttachmentLink).toHaveBeenCalledWith(
-        expect.any(UUID),
-        'IncidentReport',
-        expect.any(UUID),
+      expect(createAttachmentLinkUseCase.execute).toHaveBeenCalledWith({
+        attachmentId: expect.any(UUID),
+        entityType: 'IncidentReport',
+        entityId: expect.any(UUID),
         metadata,
-        mockPrincipal,
-        mockPrincipal.tenantId,
-      );
+        principal: mockPrincipal,
+        tenantId: mockPrincipal.tenantId,
+      });
     });
 
     it('should return 400 for missing entityType', async () => {
@@ -212,7 +212,7 @@ describe('create-attachment-link', () => {
       const attachmentId = new UUID();
       const entityId = new UUID();
 
-      attachmentLinkService.createAttachmentLink.mockRejectedValue(
+      createAttachmentLinkUseCase.execute.mockRejectedValue(
         new Error(`Attachment with id ${attachmentId.attributes.value} not found`),
       );
 
@@ -235,7 +235,7 @@ describe('create-attachment-link', () => {
       const entityId = new UUID();
       const link = createMockAttachmentLink({ attachmentId, entityId });
 
-      attachmentLinkService.createAttachmentLink.mockResolvedValue(link);
+      createAttachmentLinkUseCase.execute.mockResolvedValue(link);
 
       const response = await fastify.inject({
         method: 'POST',

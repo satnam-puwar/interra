@@ -2,7 +2,6 @@ import {
   attachmentLinkResponseSchema,
   mapAttachmentLinkToAttachmentLinkResponseDTO,
 } from '@features/schemas';
-import type { IAttachmentLinkService, IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
   createEntitySchema,
@@ -16,6 +15,8 @@ import { Type } from '@sinclair/typebox';
 import type { Attachment } from '@src/domain/entities';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { IGetEntityAttachmentUseCase } from './get-entity-attachments.use-case';
+import type { IGenerateDownloadUrlUseCase } from '@features/attachments/generate-download-url/generate-download-url.use-case';
 
 const entityParamsSchema = Type.Object({
   entityType: Type.String({ minLength: 1 }),
@@ -99,8 +100,10 @@ function mapAttachmentToAttachmentDownloadResponseDTO(
 
 export function buildGetEntityAttachmentsRoute(
   fastify: FastifyInstance,
-  attachmentService: IAttachmentService,
-  attachmentLinkService: IAttachmentLinkService,
+  useCases: {
+    getEntityAttachments: IGetEntityAttachmentUseCase;
+    generateDownloadUrl: IGenerateDownloadUrlUseCase;
+  },
 ): void {
   /**
    * Register entity attachment routes (GET /entities/:entityType/:entityId/attachments)
@@ -142,25 +145,26 @@ export function buildGetEntityAttachmentsRoute(
       const { principal, resolvedTenantId } = req;
       const { entityType, entityId } = req.params;
       const { generateLinks, contentDisposition, expiresIn } = req.query;
+      const { getEntityAttachments, generateDownloadUrl } = useCases;
 
-      const results = await attachmentLinkService.getEntityAttachments(
+      const results = await getEntityAttachments.execute({
         entityType,
-        new UUID(entityId),
+        entityId: new UUID(entityId),
         principal,
-        resolvedTenantId,
-      );
+        tenantId: resolvedTenantId,
+      });
 
       const attachmentLinks = new Map<string, { downloadUrl: string; expiresAt: Date }>();
       if (generateLinks === true) {
         // Generate download URLs for the attachments
         for (const result of results) {
-          const link = await attachmentService.generateDownloadUrl(
-            result.attachment.id,
-            expiresIn ?? 3600,
-            contentDisposition ?? 'attachment',
+          const link = await generateDownloadUrl.execute({
+            id: result.attachment.id,
+            expiresInSeconds: expiresIn ?? 3600,
+            contentDisposition: contentDisposition ?? 'attachment',
             principal,
-            resolvedTenantId,
-          );
+            tenantId: resolvedTenantId,
+          });
 
           attachmentLinks.set(result.attachment.id.attributes.value, {
             downloadUrl: link.downloadUrl,

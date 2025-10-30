@@ -12,13 +12,13 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IAttachmentService } from '@src/domain/interfaces';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { IGetAttachmentUseCase } from './get-attachment.use-case';
 
 export function buildGetAttachmentRoute(
   fastify: FastifyInstance,
-  attachmentService: IAttachmentService,
+  getAttachment: IGetAttachmentUseCase,
 ): void {
   // GET /attachments/:attachmentId - Get attachment metadata
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
@@ -55,11 +55,11 @@ export function buildGetAttachmentRoute(
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      const attachment = await attachmentService.getAttachment(
-        new UUID(attachmentId),
+      const attachment = await getAttachment.execute({
+        id: new UUID(attachmentId),
         principal,
-        resolvedTenantId,
-      );
+        tenantId: resolvedTenantId,
+      });
 
       if (!attachment) {
         throw new NotFoundError(`Attachment not found for attachmentId: ${attachmentId}`);

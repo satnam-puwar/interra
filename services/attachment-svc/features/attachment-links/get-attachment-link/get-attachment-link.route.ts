@@ -3,7 +3,6 @@ import {
   attachmentLinkResponseSchema,
   mapAttachmentLinkToAttachmentLinkResponseDTO,
 } from '@features/schemas/';
-import type { IAttachmentLinkService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -15,10 +14,11 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { IGetAttachmentLinksUseCase } from './get-attachment-link.use-case';
 
 export function getAttachmentLinkRoute(
   fastify: FastifyInstance,
-  attachmentLinkService: IAttachmentLinkService,
+  getAttachmentLinksUseCase: IGetAttachmentLinksUseCase,
 ): void {
   // GET /attachments/:attachmentId/links - Get all links for an attachment
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
@@ -55,11 +55,11 @@ export function getAttachmentLinkRoute(
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      const links = await attachmentLinkService.getAttachmentLinks(
-        new UUID(attachmentId),
+      const links = await getAttachmentLinksUseCase.execute({
+        attachmentId: new UUID(attachmentId),
         principal,
-        resolvedTenantId,
-      );
+        tenantId: resolvedTenantId,
+      });
 
       return {
         links: links.map(link => mapAttachmentLinkToAttachmentLinkResponseDTO(link)),
