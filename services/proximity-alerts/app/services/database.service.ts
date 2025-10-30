@@ -3,9 +3,10 @@ import type { ProximityDatabase } from '@infrastructure/database';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import pino from 'pino';
+import { getEnvironment } from '@infrastructure/config/environment';
 
 const logger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
+  level: getEnvironment().logLevel,
   base: { service: 'database' },
 });
 

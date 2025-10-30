@@ -1,9 +1,10 @@
 import type { IRedisService } from '@domain/interfaces';
 import { createClient, GeoReplyWith, type RedisClientType } from 'redis';
 import pino from 'pino';
+import { getEnvironment } from '@infrastructure/config/environment';
 
 const logger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
+  level: getEnvironment().logLevel,
   base: { service: 'redis' },
 });
 

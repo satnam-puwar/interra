@@ -1,3 +1,4 @@
+import { getEnvironment } from '@infrastructure/config/environment';
 import type { IncidentEvent, LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 
 export interface ValidationResult<T> {
@@ -27,23 +28,23 @@ function parsePositiveFloat(envVal: string | undefined, fallback: number): numbe
 }
 
 const MAX_METADATA_BYTES = parseNonNegativeInt(
-  process.env.EVENT_METADATA_MAX_BYTES,
+  String(getEnvironment().eventMetadataMaxBytes),
   DEFAULT_MAX_METADATA_BYTES,
 );
 
 // Ensure non-negative integer for coordinate decimals
 const MAX_COORD_DECIMALS = parseNonNegativeInt(
-  process.env.EVENT_COORDINATE_MAX_DECIMALS,
+  String(getEnvironment().eventCoordinateMaxDecimals),
   DEFAULT_MAX_COORD_DECIMALS,
 );
 
 // Ensure finite positive numbers for radius/proximity
 const MAX_RADIUS_METERS = parsePositiveFloat(
-  process.env.EVENT_MAX_RADIUS_METERS,
+  String(getEnvironment().eventMaxRadiusMeters),
   DEFAULT_MAX_RADIUS_METERS,
 );
 const MAX_PROXIMITY_KM = parsePositiveFloat(
-  process.env.EVENT_MAX_PROXIMITY_KM,
+  String(getEnvironment().eventMaxProximityKm),
   DEFAULT_MAX_PROXIMITY_KM,
 );
 

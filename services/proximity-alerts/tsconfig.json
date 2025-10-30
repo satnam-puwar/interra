@@ -4,6 +4,10 @@
     "composite": true,
     "baseUrl": ".",
     "outDir": "dist",
+    "rootDirs": [
+      ".",
+      "../../lib"
+    ],
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": [
@@ -20,6 +24,9 @@
       "@intterra/errors": ["../../lib/errors"],
     }
   },
+  "references": [
+    { "path": "../../lib" }
+  ],
   "include": [
     "**/*.ts",
     "**/*.d.ts"

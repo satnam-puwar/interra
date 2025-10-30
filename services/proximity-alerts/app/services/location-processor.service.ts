@@ -17,9 +17,10 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { LocationProcessorDeps } from './location-processor.deps';
 import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
 import pino from 'pino';
+import { getEnvironment } from '@infrastructure/config/environment';
 
 const logger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
+  level: getEnvironment().logLevel,
   base: { service: 'location-processor' },
 });
 

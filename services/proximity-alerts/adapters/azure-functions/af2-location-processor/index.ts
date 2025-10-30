@@ -7,7 +7,7 @@ import { app, trigger, type InvocationContext } from '@azure/functions';
 import pino from 'pino';
 
 // Direct import of DI container creation function
-import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@app/di';
+import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@src/di';
 import { ConfigurationError } from '@intterra/errors';
 import type { LocationEvent } from '@src/domain/interfaces';
 import { mapAzureContextToDomain } from '../context-mapper';

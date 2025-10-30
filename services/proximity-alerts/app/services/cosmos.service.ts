@@ -4,9 +4,10 @@ import type { ICosmosService } from '@domain/interfaces';
 import type { NotificationHistory, NotificationJob } from '@domain/types';
 import { isCosmosError, isThroughputLimitError } from '@domain/types';
 import pino from 'pino';
+import { getEnvironment } from '@infrastructure/config/environment';
 
 const logger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
+  level: getEnvironment().logLevel,
   base: { service: 'cosmos' },
 });
 
@@ -48,7 +49,7 @@ export class CosmosService implements ICosmosService {
     // Ensure database and containers exist (idempotent), capture readiness
     const database = client.database(databaseName);
     this._database = database;
-    const autoProvision = (process.env.COSMOS_AUTO_PROVISION ?? 'true') === 'true';
+    const autoProvision = getEnvironment().cosmosAutoProvision;
     this._ready = (async (): Promise<void> => {
       if (!autoProvision) return;
       try {
@@ -188,8 +189,7 @@ export class CosmosService implements ICosmosService {
   async jobExists(userId: string, incidentId: string): Promise<boolean> {
     await this._ready;
     // Compute partition key (shardId) using same logic as enqueueNotification
-    const rawShardEnv = Number(process.env.COSMOS_JOB_SHARDS);
-    const shards = Number.isFinite(rawShardEnv) && rawShardEnv > 0 ? Math.floor(rawShardEnv) : 10;
+    const shards = getEnvironment().cosmosJobShards;
     const shardKey = `${userId}:${incidentId}`;
     const hash = CosmosService.hashToInt32(shardKey);
     const shardId = ((hash % shards) + shards) % shards; // ensure [0, shards-1]
@@ -226,8 +226,7 @@ export class CosmosService implements ICosmosService {
   ): Promise<void> {
     await this._ready;
     // Determine shard count safely with a sane fallback
-    const rawShardEnv = Number(process.env.COSMOS_JOB_SHARDS);
-    const shards = Number.isFinite(rawShardEnv) && rawShardEnv > 0 ? Math.floor(rawShardEnv) : 10;
+    const shards = getEnvironment().cosmosJobShards;
     // Derive a deterministic shardId from a stable key
     const shardKey = `${userId}:${incidentId}`;
     const hash = CosmosService.hashToInt32(shardKey);

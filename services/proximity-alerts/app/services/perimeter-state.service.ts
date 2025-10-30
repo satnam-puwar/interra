@@ -7,6 +7,7 @@ import type {
 import type { IPerimeterStateService } from '@domain/interfaces/perimeter-state.interface';
 import type { PerimeterNotificationType, PerimeterTransition } from '@domain/types/events';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { getEnvironment } from '@infrastructure/config/environment';
 
 export class PerimeterStateService implements IPerimeterStateService {
   private readonly reminderIntervalMs: number;
@@ -15,8 +16,9 @@ export class PerimeterStateService implements IPerimeterStateService {
     private readonly redisService: IRedisService,
     private readonly userPerimeterStateRepository: IUserPerimeterStateRepository,
   ) {
+    const env = getEnvironment();
     this.reminderIntervalMs = PerimeterStateService.parseReminderIntervalMs(
-      process.env.PERIMETER_REMINDER_INTERVAL_MS,
+      env.perimeterReminderIntervalMsRaw,
     );
   }
 
