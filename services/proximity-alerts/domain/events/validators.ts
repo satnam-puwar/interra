@@ -1,4 +1,3 @@
-import { getEnvironment } from '@infrastructure/config/environment';
 import type { IncidentEvent, LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 
 export interface ValidationResult<T> {
@@ -13,40 +12,10 @@ const DEFAULT_MAX_COORD_DECIMALS = 6;
 const DEFAULT_MAX_RADIUS_METERS = 10_000_000; // 10,000 km
 const DEFAULT_MAX_PROXIMITY_KM = 10_000; // 10,000 km
 
-function parseNonNegativeInt(envVal: string | undefined, fallback: number): number {
-  if (envVal == null) return fallback;
-  const parsed = Number.parseInt(envVal, 10);
-  if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0) return fallback;
-  return parsed;
-}
-
-function parsePositiveFloat(envVal: string | undefined, fallback: number): number {
-  if (envVal == null) return fallback;
-  const parsed = Number.parseFloat(envVal);
-  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
-  return parsed;
-}
-
-const MAX_METADATA_BYTES = parseNonNegativeInt(
-  String(getEnvironment().eventMetadataMaxBytes),
-  DEFAULT_MAX_METADATA_BYTES,
-);
-
-// Ensure non-negative integer for coordinate decimals
-const MAX_COORD_DECIMALS = parseNonNegativeInt(
-  String(getEnvironment().eventCoordinateMaxDecimals),
-  DEFAULT_MAX_COORD_DECIMALS,
-);
-
-// Ensure finite positive numbers for radius/proximity
-const MAX_RADIUS_METERS = parsePositiveFloat(
-  String(getEnvironment().eventMaxRadiusMeters),
-  DEFAULT_MAX_RADIUS_METERS,
-);
-const MAX_PROXIMITY_KM = parsePositiveFloat(
-  String(getEnvironment().eventMaxProximityKm),
-  DEFAULT_MAX_PROXIMITY_KM,
-);
+const MAX_METADATA_BYTES = DEFAULT_MAX_METADATA_BYTES;
+const MAX_COORD_DECIMALS = DEFAULT_MAX_COORD_DECIMALS;
+const MAX_RADIUS_METERS = DEFAULT_MAX_RADIUS_METERS;
+const MAX_PROXIMITY_KM = DEFAULT_MAX_PROXIMITY_KM;
 
 function countDecimalPlaces(n: number): number {
   if (!Number.isFinite(n)) return 0;

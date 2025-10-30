@@ -36,15 +36,16 @@ export class DatabaseService implements IDatabaseService {
       connectionTimeoutMillis: connectionTimeoutMs,
     });
 
-    this._db = new Kysely({
+    this._db = new Kysely<ProximityDatabase>({
       dialect: new PostgresDialect({ pool: writePool }),
     });
 
-    this._readDb = new Kysely({
+    this._readDb = new Kysely<ProximityDatabase>({
       dialect: new PostgresDialect({ pool: readPool }),
     });
   }
 
+  // Keep getters for internal infra usage; not part of domain port
   get db(): Kysely<ProximityDatabase> {
     return this._db;
   }
@@ -53,16 +54,8 @@ export class DatabaseService implements IDatabaseService {
     return this._readDb;
   }
 
-  /**
-   * Performs a health check on the database connection.
-   * Uses a lightweight schema-agnostic query to verify connectivity.
-   *
-   * @returns Promise<boolean> - true if database is healthy, false otherwise
-   * @throws Never throws - all errors are caught and logged
-   */
   async healthCheck(): Promise<boolean> {
     try {
-      // Lightweight schema-agnostic query to verify connectivity
       await this._db.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
       await this._readDb.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
       return true;

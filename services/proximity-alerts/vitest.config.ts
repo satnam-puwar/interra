@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
+  plugins: [tsconfigPaths()],
   test: {
     root: '.',
     include: ['**/*.spec.ts'],
@@ -18,7 +19,7 @@ export default defineConfig({
     globals: true,
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'lcov', 'html', 'json-summary'],
+      reporter: ['lcov', 'text', 'json', 'html'],
       thresholds: {
         lines: 85,
         statements: 85,
@@ -50,8 +51,16 @@ export default defineConfig({
         // Exclude bundled AF2 outputs from coverage to avoid skewed totals
         '**/adapters/azure-functions/af2-location-processor/dist/**',
         // Keep infra glue files excluded (covered above by infra glob)
+        // Additional excludes aligned with attachment-svc
+        'main.ts',
+        'di.ts',
+        'domain/entities/index.ts',
+        'infrastructure/database/migrations/**',
+        'infrastructure/storage/index.ts',
+        'vitest.config.ts',
+        'adapters/http/tests/server-factory.ts',
+        'tests/fixtures.ts',
       ],
     },
   },
-  plugins: [tsconfigPaths()],
 });

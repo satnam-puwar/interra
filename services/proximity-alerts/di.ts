@@ -25,6 +25,7 @@ import { buildCosmos } from '@infrastructure/builders/build-cosmos';
 import { buildEventHub } from '@infrastructure/builders/build-eventhub';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
 import { buildApplicationServices } from '@app/builders/build-application-services';
+import { DatabaseService } from '@infrastructure/services/database.service';
 
 export interface ProximityAlertsDIContainer {
   // Database
@@ -60,7 +61,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   const db = buildDb(env);
 
   // Infra
-  const databaseService = new (await import('@app/services')).DatabaseService(
+  const databaseService = new DatabaseService(
     env.pgConnectionString,
     env.pgRoConnectionString,
     env.pgMaxConnectionsWrite,

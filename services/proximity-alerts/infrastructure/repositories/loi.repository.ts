@@ -7,7 +7,7 @@ import { LocationOfInterest } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
-import { QueryResultMapper } from '@domain/types';
+import { QueryResultMapper } from '@infrastructure/utils/query-result-mapper';
 
 export class PgLocationOfInterestRepository implements ILocationOfInterestRepository {
   private readonly _client: Kysely<ProximityDatabase>;
