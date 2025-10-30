@@ -124,7 +124,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Register attachment link routes
   fastify.register(attachmentLinkRoutes, {
     useCases: useCases.attachmentLink,
-    prefix: '/attachments/{attachmentId}/links',
+    prefix: '/attachments/:attachmentId/links',
   });
 
   // Register attachment routes
