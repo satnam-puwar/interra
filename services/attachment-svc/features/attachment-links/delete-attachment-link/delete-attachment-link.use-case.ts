@@ -1,6 +1,6 @@
 import type { IAttachmentLinkRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
@@ -25,8 +25,14 @@ export class DeleteAttachmentLinkUseCase implements IDeleteAttachmentLinkUseCase
     } = request;
 
     const link = await this.attachmentLinkRepository.findById(linkId, tenantId);
-    if (!link || link.attributes.attachmentId.attributes.value !== attachmentId.attributes.value) {
+    if (!link) {
       throw new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`);
+    }
+
+    if (link.attributes.attachmentId.attributes.value !== attachmentId.attributes.value) {
+      throw new BadValueError(
+        `AttachmentLink ${linkId.attributes.value} does not belong to attachment ${attachmentId.attributes.value}`,
+      );
     }
 
     await this.enforceAttachmentLinkDelete(

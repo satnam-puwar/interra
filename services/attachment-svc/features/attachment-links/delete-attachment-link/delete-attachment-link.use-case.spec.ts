@@ -1,6 +1,6 @@
 import type { IAttachmentLinkRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { NotFoundError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachmentLink,
@@ -60,7 +60,7 @@ describe('DeleteAttachmentLinkUseCase', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
-    it('should throw NotFoundError when link belongs to different attachment', async () => {
+    it('should throw BadValueError when link belongs to different attachment', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
       const differentAttachmentId = new UUID();
@@ -80,7 +80,7 @@ describe('DeleteAttachmentLinkUseCase', () => {
           data: { attachmentId, linkId },
           context: { principal, tenantId: principal.tenantId },
         }),
-      ).rejects.toThrow(NotFoundError);
+      ).rejects.toThrow(BadValueError);
     });
 
     it('should enforce authorization for link delete', async () => {
