@@ -47,15 +47,15 @@ export class AzureStorageUrlGenerator implements IUrlGenerator {
 
   private async enforceAttachmentRead(
     principal: Principal,
-    attachmentId: UUID | undefined,
+    attachmentId: UUID,
     tenantId: UUID,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
-      id: attachmentId?.attributes.value,
+      id: attachmentId.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `/tenant/${tenantId.attributes.value}/attachments/${attachmentId?.attributes.value}`,
+      uri: `/tenant/${tenantId.attributes.value}/attachments/${attachmentId.attributes.value}`,
     };
     await this.authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
   }
