@@ -1,5 +1,11 @@
 import { Type } from '@sinclair/typebox';
-import { uuidString } from './common';
+import type { TString } from '@sinclair/typebox';
+
+const uuidPattern = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+
+function uuidString(): TString {
+  return Type.String({ pattern: uuidPattern });
+}
 
 export const locationEventSchema = Type.Object({
   userId: uuidString(),

@@ -13,7 +13,7 @@ import type {
 } from '@domain/interfaces';
 import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 import { UnprocessableEntityError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { LocationProcessorDeps } from './location-processor.deps';
 import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
 import pino from 'pino';
@@ -220,71 +220,89 @@ export class LocationProcessorService implements ILocationProcessorService {
       // This is for catch-up guardrail only - real distance is calculated by PostGIS
       // For catch-up purposes, we just need to detect "significant movement"
       const distanceMoved = hasLast
-        ? Math.sqrt(
-            Math.pow(parseFloat(last.lat) - lat, 2) + Math.pow(parseFloat(last.lon) - lon, 2),
-          ) * 111_000 // Rough conversion: 1 degree ≈ 111km, convert to meters
+        ? ((): number => {
+            const lastLat = parseFloat(last.lat);
+            const lastLon = parseFloat(last.lon);
+            const latDiff = lat - lastLat;
+            const lonDiff = lon - lastLon;
+            const avgLat = (lat + lastLat) / 2;
+            // Equirectangular approximation: good enough for catch-up check
+            const x = lonDiff * Math.cos((avgLat * Math.PI) / 180);
+            const y = latDiff;
+            return Math.sqrt(x * x + y * y) * 111_320; // meters per degree
+          })()
         : Number.POSITIVE_INFINITY; // force catch-up on first run to backfill recent incidents
 
       const elapsedMs = hasLast ? nowMs - Number(last.timestamp) : Number.POSITIVE_INFINITY;
 
       if (distanceMoved >= minDistance || elapsedMs >= minIntervalMs) {
-        const since = hasLast ? new Date(Number(last.timestamp)) : new Date(nowMs - 60 * 60 * 1000);
+        // Guard: skip catch-up processing if user UUID is invalid
+        if (userUUID == null) {
+          logger.warn(
+            { userId: userIdStr },
+            'Skipping catch-up: invalid user UUID (not a valid UUID string)',
+          );
+        } else {
+          const since = hasLast
+            ? new Date(Number(last.timestamp))
+            : new Date(nowMs - 60 * 60 * 1000);
 
-        const recentIncidents = await incidentPerimeterService.findRecentIncidentsWithinPerimeter(
-          lat,
-          lon,
-          proximityKm * 1000,
-          since,
-        );
-
-        if (Array.isArray(recentIncidents) && recentIncidents.length > 0) {
-          const incidentsWithRadius: Array<{ incident: Incident; distanceMeters: number }> = [];
-          for (const { incidentId, distanceMeters } of recentIncidents) {
-            const incident = await incidentRepository.getById(incidentId);
-            if (incident == null) {
-              const incId = extractEventDataValue(incidentId);
-              console.error('Incident lookup returned null', { incidentId: incId });
-              continue;
-            }
-            incidentsWithRadius.push({ incident, distanceMeters });
-          }
-
-          const transitions = await perimeterStateService.checkPerimeterTransition(
-            userUUID ?? new UUID(userIdStr),
-            incidentsWithRadius,
+          const recentIncidents = await incidentPerimeterService.findRecentIncidentsWithinPerimeter(
+            lat,
+            lon,
+            proximityKm * 1000,
+            since,
           );
 
-          for (const transition of transitions) {
-            try {
-              const hasType =
-                typeof transition.notificationType === 'string' &&
-                transition.notificationType.length > 0;
-              if (transition.shouldNotify === true && hasType) {
-                const shouldEnqueue = await cosmosService.shouldEnqueue(
-                  userIdStr,
-                  transition.incidentId,
-                );
-                if (shouldEnqueue !== true) {
-                  continue;
-                }
-                await cosmosService.enqueueNotification(
-                  userIdStr,
-                  transition.incidentId,
-                  transition.notificationType as string,
-                );
+          if (Array.isArray(recentIncidents) && recentIncidents.length > 0) {
+            const incidentsWithRadius: Array<{ incident: Incident; distanceMeters: number }> = [];
+            for (const { incidentId, distanceMeters } of recentIncidents) {
+              const incident = await incidentRepository.getById(incidentId);
+              if (incident == null) {
+                const incId = extractEventDataValue(incidentId);
+                console.error('Incident lookup returned null', { incidentId: incId });
+                continue;
               }
-            } catch (err) {
-              const incId = String(transition.incidentId);
-              logger.error(
-                { userId: userIdStr, incidentId: incId, error: err },
-                'Error processing catch-up incident for user',
-              );
-              // Mirror to console for unit tests expecting console.error
-              console.error('Error processing catch-up incident for user', {
-                userId: userIdStr,
-                incidentId: incId,
-                error: err,
-              });
+              incidentsWithRadius.push({ incident, distanceMeters });
+            }
+
+            const transitions = await perimeterStateService.checkPerimeterTransition(
+              userUUID,
+              incidentsWithRadius,
+            );
+
+            for (const transition of transitions) {
+              try {
+                const hasType =
+                  typeof transition.notificationType === 'string' &&
+                  transition.notificationType.length > 0;
+                if (transition.shouldNotify === true && hasType) {
+                  const shouldEnqueue = await cosmosService.shouldEnqueue(
+                    userIdStr,
+                    transition.incidentId,
+                  );
+                  if (shouldEnqueue !== true) {
+                    continue;
+                  }
+                  await cosmosService.enqueueNotification(
+                    userIdStr,
+                    transition.incidentId,
+                    transition.notificationType as string,
+                  );
+                }
+              } catch (err) {
+                const incId = String(transition.incidentId);
+                logger.error(
+                  { userId: userIdStr, incidentId: incId, error: err },
+                  'Error processing catch-up incident for user',
+                );
+                // Mirror to console for unit tests expecting console.error
+                console.error('Error processing catch-up incident for user', {
+                  userId: userIdStr,
+                  incidentId: incId,
+                  error: err,
+                });
+              }
             }
           }
         }
@@ -331,9 +349,13 @@ export class LocationProcessorService implements ILocationProcessorService {
       incidentsWithRadius.push({ incident, distanceMeters });
     }
 
-    // Check perimeter transitions
+    // Check perimeter transitions - guard invalid UUIDs
+    if (userUUID == null) {
+      logger.warn({ userId: userIdStr }, 'Skipping perimeter transition check: invalid userId');
+      return;
+    }
     const transitions = await perimeterStateService.checkPerimeterTransition(
-      userUUID ?? new UUID(userIdStr),
+      userUUID,
       incidentsWithRadius,
     );
 
@@ -347,20 +369,8 @@ export class LocationProcessorService implements ILocationProcessorService {
         t.notificationType.length > 0;
       if (!hasNotifyType) continue;
 
-      // Resolve user UUID safely
-      let resolvedUser: UUID | undefined = userUUID ?? undefined;
-      if (!resolvedUser) {
-        try {
-          resolvedUser = new UUID(userIdStr);
-        } catch {
-          resolvedUser = undefined;
-        }
-      }
-      if (!resolvedUser) {
-        skippedInvalidIds++;
-        logger.warn({ userId: userIdStr }, 'Skipping transition due to invalid userId');
-        continue;
-      }
+      // userUUID is guaranteed non-null above
+      const resolvedUser: UUID = userUUID;
 
       // Resolve incident UUID safely
       const incidentIdStr = extractEventDataValue(t.incidentId);
@@ -409,26 +419,25 @@ export class LocationProcessorService implements ILocationProcessorService {
           { userId: userIdStr },
           'Skipping RGI update: invalid user UUID (not a valid UUID string)',
         );
-        return;
-      }
+      } else {
+        const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userUUID);
 
-      const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userUUID);
-
-      if (activeIncidents.length > 0) {
-        logger.info(
-          { userId: userIdStr, count: activeIncidents.length },
-          'User has active incidents in their locations of interest',
-        );
-
-        // Update RGI for each LOI that might be affected
-        for (const { loiId } of activeIncidents) {
-          await rgiIndexService.computeIncidentsForLoi(
-            loiId,
-            userUUID,
-            lat,
-            lon,
-            proximityKm * 1000,
+        if (activeIncidents.length > 0) {
+          logger.info(
+            { userId: userIdStr, count: activeIncidents.length },
+            'User has active incidents in their locations of interest',
           );
+
+          // Update RGI for each LOI that might be affected
+          for (const { loiId } of activeIncidents) {
+            await rgiIndexService.computeIncidentsForLoi(
+              loiId,
+              userUUID,
+              lat,
+              lon,
+              proximityKm * 1000,
+            );
+          }
         }
       }
     } catch (error) {
