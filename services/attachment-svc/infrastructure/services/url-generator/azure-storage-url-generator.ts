@@ -1,40 +1,28 @@
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
-import type { IUseCase } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { Attachment } from '@src/domain/entities';
-import type { IStorageClient } from '@src/domain/interfaces';
+import type {
+  GenerateAttachmentDownloadUrlResponse,
+  IStorageClient,
+  IUrlGenerator,
+} from '@src/domain/interfaces';
 import type { IAttachmentRepository } from '@src/domain/repositories';
 import { SERVICE_NAME } from '@src/service-name';
 
-export interface GenerateDownloadUrlRequest {
-  id: UUID;
-  expiresInSeconds: number;
-  contentDisposition: 'inline' | 'attachment';
-  principal: Principal;
-  tenantId?: UUID;
-}
-
-export interface GenerateDownloadUrlResponse {
-  downloadUrl: string;
-  expiresAt: Date;
-  attachment: Attachment;
-}
-
-export type IGenerateDownloadUrlUseCase = IUseCase<
-  GenerateDownloadUrlRequest,
-  GenerateDownloadUrlResponse
->;
-
-export class GenerateDownloadUrlUseCase implements IGenerateDownloadUrlUseCase {
+export class AzureStorageUrlGenerator implements IUrlGenerator {
   constructor(
     private readonly attachmentRepository: IAttachmentRepository,
     private readonly storageClient: IStorageClient,
     private readonly authorizationService: IAuthorizationService,
   ) {}
 
-  async execute(request: GenerateDownloadUrlRequest): Promise<GenerateDownloadUrlResponse> {
-    const { id, expiresInSeconds, contentDisposition, principal, tenantId } = request;
+  async generateAttachmentDownloadUrl(
+    id: UUID,
+    expiresInSeconds: number,
+    contentDisposition: 'inline' | 'attachment',
+    principal: Principal,
+    tenantId?: UUID,
+  ): Promise<GenerateAttachmentDownloadUrlResponse> {
     const targetTenant = tenantId ?? principal.tenantId;
     await this.enforceAttachmentRead(principal, id, targetTenant);
 

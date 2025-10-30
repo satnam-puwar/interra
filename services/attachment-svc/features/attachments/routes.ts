@@ -1,3 +1,4 @@
+import type { IUrlGenerator } from '@domain/interfaces';
 import type { FastifyPluginCallback } from 'fastify';
 import { createAttachmentRoute } from './create-attachment/create-attachment.route';
 import { deleteAttachmentRoute } from './delete-attachment/delete-attachment.route';
@@ -8,6 +9,7 @@ import type { AttachmentUseCases } from './use-cases';
 
 export interface AttachmentRoutesOptions {
   useCases: AttachmentUseCases;
+  urlGenerator: IUrlGenerator;
 }
 
 export const buildAttachmentRoutes: FastifyPluginCallback<AttachmentRoutesOptions> = (
@@ -20,7 +22,7 @@ export const buildAttachmentRoutes: FastifyPluginCallback<AttachmentRoutesOption
   fastify.register(deleteAttachmentRoute, { deleteAttachment: useCases.deleteAttachment });
   fastify.register(getAttachmentRoute, { getAttachment: useCases.getAttachment });
   fastify.register(getAttachmentDownloadRoute, {
-    generateDownloadUrl: useCases.generateDownloadUrl,
+    urlGenerator: opts.urlGenerator,
   });
   fastify.register(searchAttachmentsRoute, { searchAttachments: useCases.searchAttachments });
   done();

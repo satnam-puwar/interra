@@ -10,10 +10,10 @@ import {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { Attachment } from '@src/domain/entities';
+import type { IUrlGenerator } from '@domain/interfaces/url-generator.interface';
 import { attachmentAttributes } from '@src/features/schemas/shared.schema';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import type { IGenerateDownloadUrlUseCase } from '../generate-download-url/generate-download-url.use-case';
 
 // Request schemas
 const attachmentDownloadQuerySchema = Type.Object({
@@ -80,13 +80,13 @@ function mapAttachmentToAttachmentDownloadResponseDTO(
 }
 
 export interface GetAttachmentDownloadRouteOptions {
-  generateDownloadUrl: IGenerateDownloadUrlUseCase;
+  urlGenerator: IUrlGenerator;
 }
 
 export const getAttachmentDownloadRoute: FastifyPluginCallback<
   GetAttachmentDownloadRouteOptions
 > = (fastify, opts, done) => {
-  const { generateDownloadUrl } = opts;
+  const { urlGenerator } = opts;
   fastify.route<{
     Params: typeof attachmentIdParamsSchema.static;
     Querystring: typeof attachmentDownloadQuerySchema.static;
@@ -126,13 +126,13 @@ export const getAttachmentDownloadRoute: FastifyPluginCallback<
       const { expiresIn, contentDisposition } = req.query;
       const { principal, resolvedTenantId } = req;
 
-      const result = await generateDownloadUrl.execute({
-        id: new UUID(attachmentId),
-        expiresInSeconds: expiresIn ?? 3600,
-        contentDisposition: contentDisposition ?? 'attachment',
+      const result = await urlGenerator.generateAttachmentDownloadUrl(
+        new UUID(attachmentId),
+        expiresIn ?? 3600,
+        contentDisposition ?? 'attachment',
         principal,
-        tenantId: resolvedTenantId,
-      });
+        resolvedTenantId,
+      );
 
       return {
         attachment: mapAttachmentToAttachmentDownloadResponseDTO(

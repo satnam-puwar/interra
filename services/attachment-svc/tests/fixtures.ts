@@ -4,12 +4,12 @@ import {
   type AttachmentAttributes,
   type AttachmentLinkAttributes,
 } from '@domain/entities';
+import type { IFileValidationService, IStorageClient, IUrlGenerator } from '@domain/interfaces';
+import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IFileValidationService, IStorageClient } from '@src/domain/interfaces';
-import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
 import { vi, type MockedObject } from 'vitest';
 
 export function createMockAttachment(
@@ -137,29 +137,8 @@ export function createMockUseCase<TUseCase>(): MockedObject<TUseCase> {
   } as unknown as MockedObject<TUseCase>;
 }
 
-// export function buildMockUseCases(
-//   overrides?: Partial<AttachmentServiceUseCases>,
-// ): AttachmentServiceUseCases {
-//   return {
-//     attachment: {
-//       createAttachment: createMockUseCase(),
-//       deleteAttachment: createMockUseCase(),
-//       generateDownloadUrl: createMockUseCase(),
-//       getAttachment: createMockUseCase(),
-//       searchAttachments: createMockUseCase(),
-//       ...overrides?.attachment,
-//     },
-//     attachmentLink: {
-//       createAttachmentLink: createMockUseCase(),
-//       getAttachmentLinks: createMockUseCase(),
-//       deleteAttachmentLink: createMockUseCase(),
-//       ...overrides?.attachmentLink,
-//     },
-//     entityUseCases: {
-//       getEntityAttachments: createMockUseCase(),
-//       ...overrides?.entityUseCases,
-//     },
-//   };
-// }
-
-// export const mockUseCases = buildMockUseCases();
+export function createMockUrlGenerator(): MockedObject<IUrlGenerator> {
+  return {
+    generateAttachmentDownloadUrl: vi.fn(),
+  } as unknown as MockedObject<IUrlGenerator>;
+}

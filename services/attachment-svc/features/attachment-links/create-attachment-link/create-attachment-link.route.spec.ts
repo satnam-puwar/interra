@@ -48,7 +48,9 @@ describe('create-attachment-link', () => {
     });
 
     // Register routes
-    fastify.register(createAttachmentLinkRoute, { createAttachmentLink: createAttachmentLinkUseCase });
+    fastify.register(createAttachmentLinkRoute, {
+      createAttachmentLink: createAttachmentLinkUseCase,
+    });
     await fastify.ready();
   });
 

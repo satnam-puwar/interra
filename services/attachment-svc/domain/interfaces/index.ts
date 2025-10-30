@@ -1,2 +1,3 @@
-export type * from './file-validation-service';
-export type * from './storage-client';
+export type * from './file-validation-service.interface';
+export type * from './storage-client.interface';
+export type * from './url-generator.interface';

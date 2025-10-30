@@ -10,10 +10,6 @@ import {
   type IDeleteAttachmentUseCase,
 } from './delete-attachment/delete-attachment.use-case';
 import {
-  GenerateDownloadUrlUseCase,
-  type IGenerateDownloadUrlUseCase,
-} from './generate-download-url/generate-download-url.use-case';
-import {
   GetAttachmentUseCase,
   type IGetAttachmentUseCase,
 } from './get-attachment/get-attachment.use-case';
@@ -25,7 +21,6 @@ import {
 export interface AttachmentUseCases {
   createAttachment: ICreateAttachmentUseCase;
   deleteAttachment: IDeleteAttachmentUseCase;
-  generateDownloadUrl: IGenerateDownloadUrlUseCase;
   getAttachment: IGetAttachmentUseCase;
   searchAttachments: ISearchAttachmentsUseCase;
 }
@@ -58,13 +53,6 @@ export function buildAttachmentUseCases(deps: {
     attachmentLinkRepository,
     authorizationService,
   );
-
-  const generateDownloadUrl = new GenerateDownloadUrlUseCase(
-    attachmentRepository,
-    storageClient,
-    authorizationService,
-  );
-
   const getAttachment = new GetAttachmentUseCase(attachmentRepository, authorizationService);
 
   const searchAttachments = new SearchAttachmentsUseCase(
@@ -75,7 +63,6 @@ export function buildAttachmentUseCases(deps: {
   return {
     createAttachment,
     deleteAttachment,
-    generateDownloadUrl,
     getAttachment,
     searchAttachments,
   };

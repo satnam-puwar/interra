@@ -4,14 +4,14 @@ import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
-import { createAttachmentServiceContainer } from '@src/di';
+import { createAttachmentServiceContainer } from '@src/infrastructure/di';
 import { buildAttachmentRoutes } from '@src/features/attachments';
 import { entityRoutes } from '@src/features/entities/routes';
 import { healthRoutes } from '@src/features/health/routes';
 import { getEnvironment } from '@src/infrastructure/config/environment';
-import { buildAttachmentServiceUseCases } from '@src/use-cases';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
+import { buildAttachmentServiceUseCases as buildAttachmentServiceUseCases } from '@src/features';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -130,13 +130,14 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Register attachment routes
   fastify.register(buildAttachmentRoutes, {
     useCases: useCases.attachment,
+    urlGenerator: diContainer.urlGenerator,
     prefix: '/attachments',
   });
 
   // Register entity routes
   fastify.register(entityRoutes, {
     getEntityAttachments: useCases.entityUseCases.getEntityAttachments,
-    generateDownloadUrl: useCases.attachment.generateDownloadUrl,
+    urlGenerator: diContainer.urlGenerator,
     prefix: '/entities',
   });
 

@@ -12,10 +12,10 @@ import {
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { GenerateDownloadUrlUseCase } from './generate-download-url.use-case';
+import { AzureStorageUrlGenerator } from './azure-storage-url-generator';
 
-describe('GenerateDownloadUrlUseCase', () => {
-  let useCase: GenerateDownloadUrlUseCase;
+describe('AzureStorageUrlGenerator', () => {
+  let urlGenerator: AzureStorageUrlGenerator;
   let attachmentRepository: MockedObject<IAttachmentRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
   let storageClient: MockedObject<IStorageClient>;
@@ -26,7 +26,7 @@ describe('GenerateDownloadUrlUseCase', () => {
     authorizationService = createMockAuthorizationService();
     storageClient = createMockStorageClient();
 
-    useCase = new GenerateDownloadUrlUseCase(
+    urlGenerator = new AzureStorageUrlGenerator(
       attachmentRepository,
       storageClient,
       authorizationService,
@@ -44,12 +44,12 @@ describe('GenerateDownloadUrlUseCase', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       storageClient.generateDownloadUrl.mockResolvedValue('https://download.url/test.pdf');
 
-      const result = await useCase.execute({
-        id: attachmentId,
+      const result = await urlGenerator.generateAttachmentDownloadUrl(
+        attachmentId,
         expiresInSeconds,
-        contentDisposition: 'attachment',
+        'attachment',
         principal,
-      });
+      );
 
       expect(result.downloadUrl).toBe('https://download.url/test.pdf');
       expect(result.attachment).toEqual(mockAttachment);
@@ -69,12 +69,7 @@ describe('GenerateDownloadUrlUseCase', () => {
       attachmentRepository.findById.mockResolvedValue(null);
 
       await expect(
-        useCase.execute({
-          id: attachmentId,
-          expiresInSeconds: 3600,
-          contentDisposition: 'attachment',
-          principal,
-        }),
+        urlGenerator.generateAttachmentDownloadUrl(attachmentId, 3600, 'attachment', principal),
       ).rejects.toThrow(NotFoundError);
     });
   });

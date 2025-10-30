@@ -1,33 +1,21 @@
-/* v8 ignore start */
+import type { AttachmentServiceDIContainer } from '@domain/di-container.interface';
+import type { IStorageClient } from '@domain/interfaces';
+import type { AttachmentDatabase } from '@infrastructure/database/database';
+import { AzureBlobStorageClient, MockStorageClient } from '@infrastructure/storage';
 import type { IAuthorizationService } from '@intterra/authz';
 import {
-  buildEnforcer,
-  buildCasbinAuthorizationService,
   buildAlwaysTrueAuthorizationService,
+  buildCasbinAuthorizationService,
+  buildEnforcer,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
+import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
+import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachment.repo.pg';
+import { FileValidationService } from '@src/infrastructure/services/validation/file-validator';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-
-import { getEnvironment } from './infrastructure/config/environment';
-import type { AttachmentDatabase } from '@infrastructure/database/database';
-import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
-
-import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachment.repo.pg';
-import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
-import { AzureBlobStorageClient, MockStorageClient } from '@infrastructure/storage';
-import { FileValidationService } from '@infrastructure/validation/file-validator';
-import type { IAttachmentLinkRepository, IAttachmentRepository } from './domain/repositories';
-
-// Define the DI container interface
-export interface AttachmentServiceDIContainer {
-  authorizationService: IAuthorizationService;
-  fileValidationService: IFileValidationService;
-  storageClient: IStorageClient;
-  db: Kysely<AttachmentDatabase>;
-  attachmentRepository: IAttachmentRepository;
-  attachmentLinkRepository: IAttachmentLinkRepository;
-}
+import { getEnvironment } from './config/environment';
+import { AzureStorageUrlGenerator } from './services/url-generator/azure-storage-url-generator';
 
 // Create and configure the DI container
 export async function createAttachmentServiceContainer(): Promise<AttachmentServiceDIContainer> {
@@ -82,6 +70,13 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
     const enforcer = await buildEnforcer('pg', enforcerSettings);
     authorizationService = await buildCasbinAuthorizationService(enforcer);
   }
+
+  const urlGenerator = new AzureStorageUrlGenerator(
+    attachmentRepository,
+    storageClient,
+    authorizationService,
+  );
+
   // Return configured container
   return {
     authorizationService,
@@ -90,5 +85,6 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
     db,
     attachmentRepository,
     attachmentLinkRepository,
+    urlGenerator,
   };
 }

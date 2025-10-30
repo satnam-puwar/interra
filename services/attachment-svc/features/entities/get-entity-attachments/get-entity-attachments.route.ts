@@ -1,4 +1,4 @@
-import type { IGenerateDownloadUrlUseCase } from '@features/attachments/generate-download-url/generate-download-url.use-case';
+import type { IUrlGenerator } from '@domain/interfaces/url-generator.interface';
 import {
   attachmentLinkResponseSchema,
   mapAttachmentLinkToAttachmentLinkResponseDTO,
@@ -100,7 +100,7 @@ function mapAttachmentToAttachmentDownloadResponseDTO(
 
 export interface GetEntityAttachmentsRouteOptions {
   getEntityAttachments: IGetEntityAttachmentUseCase;
-  generateDownloadUrl: IGenerateDownloadUrlUseCase;
+  urlGenerator: IUrlGenerator;
 }
 
 export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmentsRouteOptions> = (
@@ -145,7 +145,7 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
       const { principal, resolvedTenantId } = req;
       const { entityType, entityId } = req.params;
       const { generateLinks, contentDisposition, expiresIn } = req.query;
-      const { getEntityAttachments, generateDownloadUrl } = opts;
+      const { getEntityAttachments, urlGenerator } = opts;
 
       const results = await getEntityAttachments.execute({
         entityType,
@@ -158,13 +158,13 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
       if (generateLinks === true) {
         // Generate download URLs for the attachments
         for (const result of results) {
-          const link = await generateDownloadUrl.execute({
-            id: result.attachment.id,
-            expiresInSeconds: expiresIn ?? 3600,
-            contentDisposition: contentDisposition ?? 'attachment',
+          const link = await urlGenerator.generateAttachmentDownloadUrl(
+            result.attachment.id,
+            expiresIn ?? 3600,
+            contentDisposition ?? 'attachment',
             principal,
-            tenantId: resolvedTenantId,
-          });
+            resolvedTenantId,
+          );
 
           attachmentLinks.set(result.attachment.id.attributes.value, {
             downloadUrl: link.downloadUrl,

@@ -1,3 +1,4 @@
+import type { IUrlGenerator } from '@domain/interfaces';
 import multipart from '@fastify/multipart';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
@@ -6,28 +7,26 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachment,
   createMockPrincipal,
+  createMockUrlGenerator,
   createMockUserPayload,
   tenant1Id,
   user1Id,
 } from '@src/tests/fixtures';
+import { buildFastifyTestServer } from '@tests/server-factory';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildFastifyTestServer } from '../../../tests/server-factory';
-import type { IGenerateDownloadUrlUseCase } from '../generate-download-url/generate-download-url.use-case';
 import { getAttachmentDownloadRoute } from './get-attachment-download.route';
 
 describe('get-attachment-download route', () => {
   let fastify: FastifyInstance;
-  let generateDownloadUrl: MockedObject<IGenerateDownloadUrlUseCase>;
+  let urlGenerator: MockedObject<IUrlGenerator>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
     // Create mocked service
-    generateDownloadUrl = {
-      execute: vi.fn(),
-    } as unknown as MockedObject<IGenerateDownloadUrlUseCase>;
+    urlGenerator = createMockUrlGenerator();
 
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
@@ -49,7 +48,7 @@ describe('get-attachment-download route', () => {
     });
 
     // Register routes
-    fastify.register(getAttachmentDownloadRoute, { generateDownloadUrl });
+    fastify.register(getAttachmentDownloadRoute, { urlGenerator });
     await fastify.ready();
   });
 
@@ -64,7 +63,7 @@ describe('get-attachment-download route', () => {
       const mockAttachment = createMockAttachment();
       const expiresAt = new Date(Date.now() + 3600 * 1000);
 
-      generateDownloadUrl.execute.mockResolvedValueOnce({
+      urlGenerator.generateAttachmentDownloadUrl.mockResolvedValueOnce({
         downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
@@ -79,13 +78,13 @@ describe('get-attachment-download route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(generateDownloadUrl.execute).toHaveBeenCalledWith({
-        id: expect.any(UUID),
-        expiresInSeconds: 3600,
-        contentDisposition: 'attachment',
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
-      });
+      expect(urlGenerator.generateAttachmentDownloadUrl).toHaveBeenCalledWith(
+        expect.any(UUID),
+        3600,
+        'attachment',
+        mockPrincipal,
+        mockPrincipal.tenantId,
+      );
 
       const body = JSON.parse(res.body);
       expect(body).toMatchObject({
@@ -115,7 +114,7 @@ describe('get-attachment-download route', () => {
       const expiresAt = new Date(Date.now() + 7200 * 1000);
       const customExpiresIn = 7200;
 
-      generateDownloadUrl.execute.mockResolvedValueOnce({
+      urlGenerator.generateAttachmentDownloadUrl.mockResolvedValueOnce({
         downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
@@ -130,13 +129,13 @@ describe('get-attachment-download route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(generateDownloadUrl.execute).toHaveBeenCalledWith({
-        id: expect.any(UUID),
-        expiresInSeconds: customExpiresIn,
-        contentDisposition: 'attachment',
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
-      });
+      expect(urlGenerator.generateAttachmentDownloadUrl).toHaveBeenCalledWith(
+        expect.any(UUID),
+        customExpiresIn,
+        'attachment',
+        mockPrincipal,
+        mockPrincipal.tenantId,
+      );
     });
 
     it('validates expiresIn range (minimum)', async () => {
@@ -171,7 +170,7 @@ describe('get-attachment-download route', () => {
       const mockAttachment = createMockAttachment();
       const expiresAt = new Date(Date.now() + 3600 * 1000);
 
-      generateDownloadUrl.execute.mockResolvedValueOnce({
+      urlGenerator.generateAttachmentDownloadUrl.mockResolvedValueOnce({
         downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
@@ -186,20 +185,20 @@ describe('get-attachment-download route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(generateDownloadUrl.execute).toHaveBeenCalledWith({
-        id: expect.any(UUID),
-        expiresInSeconds: 3600,
-        contentDisposition: 'inline',
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
-      });
+      expect(urlGenerator.generateAttachmentDownloadUrl).toHaveBeenCalledWith(
+        expect.any(UUID),
+        3600,
+        'inline',
+        mockPrincipal,
+        mockPrincipal.tenantId,
+      );
     });
 
     it('generates download URL with attachment contentDisposition (explicit)', async () => {
       const mockAttachment = createMockAttachment();
       const expiresAt = new Date(Date.now() + 3600 * 1000);
 
-      generateDownloadUrl.execute.mockResolvedValueOnce({
+      urlGenerator.generateAttachmentDownloadUrl.mockResolvedValueOnce({
         downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
@@ -214,13 +213,13 @@ describe('get-attachment-download route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(generateDownloadUrl.execute).toHaveBeenCalledWith({
-        id: expect.any(UUID),
-        expiresInSeconds: 3600,
-        contentDisposition: 'attachment',
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
-      });
+      expect(urlGenerator.generateAttachmentDownloadUrl).toHaveBeenCalledWith(
+        expect.any(UUID),
+        3600,
+        'attachment',
+        mockPrincipal,
+        mockPrincipal.tenantId,
+      );
     });
 
     it('rejects invalid contentDisposition value', async () => {
