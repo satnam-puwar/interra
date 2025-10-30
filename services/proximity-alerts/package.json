@@ -7,7 +7,7 @@
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "COVERAGE_SKIP_ADAPTERS=1 vitest --config vitest.config.ts --coverage --run",
-    "test:integration": "vitest run --root ../../ services/proximity-alerts/__tests__/integration/location-processor.integration.spec.ts"
+    "test:coverage:full": "COVERAGE_SKIP_ADAPTERS=0 vitest --config vitest.config.ts --coverage --run"
   },
   "keywords": [],
   "author": "",

@@ -59,31 +59,14 @@
 			"group": "build"
 		},
 		{
-			"label": "proximity-alerts: test (vitest)",
+			"label": "proximity-alerts: coverage (full)",
 			"type": "shell",
-			"command": "pnpm -s test -w services/proximity-alerts",
+			"command": "pnpm --filter @intterra/proximity-alerts test:coverage:full",
 			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "proximity-alerts: coverage",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts test:coverage",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "proximity-alerts: coverage",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts test:coverage",
-			"isBackground": false,
-			"group": "build"
-		},
-		{
-			"label": "proximity-alerts: coverage",
-			"type": "shell",
-			"command": "pnpm --filter @intterra/proximity-alerts test:coverage",
-			"isBackground": false,
+			"problemMatcher": [
+				"$tsc",
+				"$eslint-stylish"
+			],
 			"group": "build"
 		}
 	]

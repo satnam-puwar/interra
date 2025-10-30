@@ -1,6 +1,23 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { startRedisContainer, stopRedisContainer } from '@infrastructure/redis/redis-testcontainer';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
+import type { ProximityAlertsDIContainer } from '@src/di';
+
+// Capture the real DI container created by the handler without altering behavior
+let capturedContainer: ProximityAlertsDIContainer | null = null;
+vi.mock('@src/di', async (): Promise<Record<string, unknown>> => {
+  const actual = (await vi.importActual('@src/di')) as any;
+  return {
+    ...actual,
+    createProximityAlertsContainer: async (): Promise<ProximityAlertsDIContainer> => {
+      const c = (await (
+        actual as any
+      ).createProximityAlertsContainer()) as ProximityAlertsDIContainer;
+      capturedContainer = c;
+      return c;
+    },
+  };
+});
 
 // Mock @azure/functions so the handler can import without the real package
 vi.mock('@azure/functions', () => {
@@ -10,7 +27,7 @@ vi.mock('@azure/functions', () => {
   };
 });
 
-// Do not mock DI; use real container with Testcontainers backing
+// We wrap DI only to capture the real container instance for cleanup; behavior remains real
 
 describe('af2 processLocationEventsHandler (integration)', () => {
   let redis: Awaited<ReturnType<typeof startRedisContainer>>;
@@ -34,6 +51,22 @@ describe('af2 processLocationEventsHandler (integration)', () => {
   }, 180_000);
 
   afterAll(async () => {
+    // Ensure any infra clients (DB, Redis, EventHub) are closed before stopping containers
+    if (capturedContainer) {
+      try {
+        await capturedContainer.eventHubService.close?.();
+      } catch {}
+      try {
+        await capturedContainer.redisService.close?.();
+      } catch {}
+      try {
+        await capturedContainer.databaseService.close?.();
+      } catch {}
+      try {
+        await capturedContainer.db.destroy?.();
+      } catch {}
+      capturedContainer = null;
+    }
     await stopRedisContainer(redis);
     await snapshot.pgContainer.stop();
   }, 120_000);
