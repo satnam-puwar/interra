@@ -1,5 +1,5 @@
 import type { IStorageClient } from '@domain/interfaces';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';

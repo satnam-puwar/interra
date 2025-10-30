@@ -14,9 +14,9 @@ import {
 } from './get-attachment-link/get-attachment-link.use-case';
 
 export interface AttachmentLinkUseCases {
-  createAttachmentLinkUseCase: ICreateAttachmentLinkUseCase;
-  getAttachmentLinksUseCase: IGetAttachmentLinksUseCase;
-  deleteAttachmentLinkUseCase: IDeleteAttachmentLinkUseCase;
+  createAttachmentLink: ICreateAttachmentLinkUseCase;
+  getAttachmentLinks: IGetAttachmentLinksUseCase;
+  deleteAttachmentLink: IDeleteAttachmentLinkUseCase;
 }
 
 export function buildAttachmentLinkUseCases(deps: {
@@ -26,26 +26,26 @@ export function buildAttachmentLinkUseCases(deps: {
 }): AttachmentLinkUseCases {
   const { attachmentRepository, attachmentLinkRepository, authorizationService } = deps;
 
-  const createAttachmentLinkUseCase = new CreateAttachmentLinkUseCase(
+  const createAttachmentLink = new CreateAttachmentLinkUseCase(
     attachmentRepository,
     attachmentLinkRepository,
     authorizationService,
   );
 
-  const getAttachmentLinksUseCase = new GetAttachmentLinksUseCase(
+  const getAttachmentLinks = new GetAttachmentLinksUseCase(
     attachmentRepository,
     attachmentLinkRepository,
     authorizationService,
   );
 
-  const deleteAttachmentLinkUseCase = new DeleteAttachmentLinkUseCase(
+  const deleteAttachmentLink = new DeleteAttachmentLinkUseCase(
     attachmentLinkRepository,
     authorizationService,
   );
 
   return {
-    createAttachmentLinkUseCase,
-    getAttachmentLinksUseCase,
-    deleteAttachmentLinkUseCase,
+    createAttachmentLink,
+    getAttachmentLinks,
+    deleteAttachmentLink,
   };
 }

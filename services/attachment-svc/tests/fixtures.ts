@@ -1,8 +1,9 @@
 import {
+  Attachment,
   AttachmentLink,
+  type AttachmentAttributes,
   type AttachmentLinkAttributes,
-} from '@domain/entities/attachment-link.entity';
-import { Attachment, type AttachmentAttributes } from '@domain/entities/attachment.entity';
+} from '@domain/entities';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
@@ -135,3 +136,30 @@ export function createMockUseCase<TUseCase>(): MockedObject<TUseCase> {
     execute: vi.fn(),
   } as unknown as MockedObject<TUseCase>;
 }
+
+// export function buildMockUseCases(
+//   overrides?: Partial<AttachmentServiceUseCases>,
+// ): AttachmentServiceUseCases {
+//   return {
+//     attachment: {
+//       createAttachment: createMockUseCase(),
+//       deleteAttachment: createMockUseCase(),
+//       generateDownloadUrl: createMockUseCase(),
+//       getAttachment: createMockUseCase(),
+//       searchAttachments: createMockUseCase(),
+//       ...overrides?.attachment,
+//     },
+//     attachmentLink: {
+//       createAttachmentLink: createMockUseCase(),
+//       getAttachmentLinks: createMockUseCase(),
+//       deleteAttachmentLink: createMockUseCase(),
+//       ...overrides?.attachmentLink,
+//     },
+//     entityUseCases: {
+//       getEntityAttachments: createMockUseCase(),
+//       ...overrides?.entityUseCases,
+//     },
+//   };
+// }
+
+// export const mockUseCases = buildMockUseCases();

@@ -1,11 +1,11 @@
-import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   Attachment,
-  CreateAttachmentRequest,
   AttachmentSearchCriteria,
-} from '@domain/entities/attachment.entity';
+  CreateAttachmentRequest,
+} from '@domain/entities';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
+import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface IAttachmentRepository {
   create(request: CreateAttachmentRequest): Promise<Attachment>;

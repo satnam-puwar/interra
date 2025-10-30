@@ -1,4 +1,4 @@
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import {
   createMockAttachment,

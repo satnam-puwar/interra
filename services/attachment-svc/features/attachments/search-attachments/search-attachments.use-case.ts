@@ -1,5 +1,5 @@
 import type { Attachment, AttachmentSearchCriteria, PaginatedResult } from '@domain/entities/';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { IUseCase } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';

@@ -1,4 +1,4 @@
-import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
+import type { IAttachmentLinkRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import type { IUseCase } from '@intterra/shared-domain/use-case';

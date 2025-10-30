@@ -1,6 +1,5 @@
 import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
-import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {

@@ -2,9 +2,9 @@ import {
   Attachment,
   type AttachmentSearchCriteria,
   type CreateAttachmentRequest,
-} from '@domain/entities/attachment.entity';
+} from '@domain/entities';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { AttachmentsTable } from '@infrastructure/database/schemas/attachments-table';
 import type { Principal } from '@intterra/authz';

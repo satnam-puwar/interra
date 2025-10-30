@@ -1,4 +1,4 @@
-import { Attachment, type CreateAttachmentRequest } from '@domain/entities/attachment.entity';
+import { Attachment, type CreateAttachmentRequest } from '@domain/entities';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import type { Principal } from '@intterra/authz';

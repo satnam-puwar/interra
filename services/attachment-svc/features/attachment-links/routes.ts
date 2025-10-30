@@ -6,9 +6,9 @@ import type { AttachmentLinkUseCases } from './use-cases';
 
 export function buildAttachmentLinkRoutes(useCases: AttachmentLinkUseCases): FastifyPluginCallback {
   return (fastify, _options, done) => {
-    buildCreateAttachmentLinkRoute(fastify, useCases.createAttachmentLinkUseCase);
-    getAttachmentLinkRoute(fastify, useCases.getAttachmentLinksUseCase);
-    buildDeleteAttachmentLinkRoute(fastify, useCases.deleteAttachmentLinkUseCase);
+    buildCreateAttachmentLinkRoute(fastify, useCases.createAttachmentLink);
+    getAttachmentLinkRoute(fastify, useCases.getAttachmentLinks);
+    buildDeleteAttachmentLinkRoute(fastify, useCases.deleteAttachmentLink);
     done();
   };
 }
