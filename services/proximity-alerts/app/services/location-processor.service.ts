@@ -399,6 +399,12 @@ export class LocationProcessorService implements ILocationProcessorService {
         continue;
       }
 
+      // Deduplicate like catch-up path
+      const shouldEnqueue = await cosmosService.shouldEnqueue(userIdStr, t.incidentId);
+      if (shouldEnqueue !== true) {
+        continue;
+      }
+
       queueItems.push({
         userId: resolvedUser,
         incidentId: resolvedIncident,
