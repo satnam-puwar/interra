@@ -30,13 +30,15 @@ export class GetAttachmentLinksUseCase implements IGetAttachmentLinksUseCase {
       context: { principal, tenantId },
     } = request;
 
-    // Verify attachment exists and is accessible
+    // Check read permissions
+    await this.enforceAttachmentLinksRead(principal, attachmentId, tenantId);
+
+    // Verify attachment exists
     const attachment = await this.attachmentRepository.findById(attachmentId, tenantId);
+
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
     }
-
-    await this.enforceAttachmentLinksRead(principal, attachmentId, tenantId);
 
     return await this.attachmentLinkRepository.findByAttachment(attachmentId, tenantId);
   }

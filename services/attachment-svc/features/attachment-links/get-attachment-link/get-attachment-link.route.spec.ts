@@ -1,4 +1,5 @@
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
+import { NotFoundError } from '@intterra/errors';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
@@ -102,7 +103,7 @@ describe('get-attachment-link routes', () => {
     it('should return 404 when attachment not found', async () => {
       const attachmentId = new UUID();
       getAttachmentLinks.execute.mockRejectedValue(
-        new Error(`Attachment with id ${attachmentId.attributes.value} not found`),
+        new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`),
       );
 
       const response = await fastify.inject({
@@ -110,7 +111,7 @@ describe('get-attachment-link routes', () => {
         url: `/${attachmentId.attributes.value}/links`,
       });
 
-      expect(response.statusCode).toBe(500);
+      expect(response.statusCode).toBe(404);
     });
 
     it('should return 400 for invalid attachment ID format', async () => {
