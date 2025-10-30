@@ -1,7 +1,7 @@
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { Kysely } from 'kysely';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DatabaseService } from './database.service';
+import { DatabaseService } from '@infrastructure/services/database.service';
 
 describe('DatabaseService (with Testcontainers Postgres)', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;

@@ -82,6 +82,57 @@ function parseBool(raw: string | undefined, def: boolean): boolean {
 }
 
 export function loadEnvironment(): EnvironmentConfig {
+  // Provide safe defaults during unit tests to avoid flakiness and reduce env setup.
+  // Guarded to only affect Vitest or explicit test runs.
+  const isTestRun =
+    process.env.VITEST_WORKER_ID != null ||
+    process.env.VITEST === 'true' ||
+    process.env.NODE_ENV === 'test';
+  if (isTestRun) {
+    if (
+      process.env.PG_CONNECTION_STRING == null ||
+      process.env.PG_CONNECTION_STRING.trim() === ''
+    ) {
+      process.env.PG_CONNECTION_STRING =
+        'postgres://postgres:postgres@localhost:5432/proximity_alerts';
+    }
+    if (
+      process.env.PG_RO_CONNECTION_STRING == null ||
+      process.env.PG_RO_CONNECTION_STRING.trim() === ''
+    ) {
+      process.env.PG_RO_CONNECTION_STRING = process.env.PG_CONNECTION_STRING;
+    }
+    if (process.env.EH_CONN == null || process.env.EH_CONN.trim() === '') {
+      process.env.EH_CONN =
+        'Endpoint=sb://local/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=local;EntityPath=events';
+    }
+    if (process.env.REDIS_URL == null || process.env.REDIS_URL.trim() === '') {
+      process.env.REDIS_URL = 'redis://localhost:6379';
+    }
+    // Avoid provisioning in unit tests
+    if (
+      process.env.COSMOS_AUTO_PROVISION == null ||
+      process.env.COSMOS_AUTO_PROVISION.trim() === ''
+    ) {
+      process.env.COSMOS_AUTO_PROVISION = 'false';
+    }
+    // Provide a valid, local Cosmos endpoint/key to satisfy SDK URL validation without making network calls
+    if (process.env.COSMOS_ENDPOINT == null || process.env.COSMOS_ENDPOINT.trim() === '') {
+      process.env.COSMOS_ENDPOINT = 'https://localhost:8081';
+    }
+    if (process.env.COSMOS_KEY == null || process.env.COSMOS_KEY.trim() === '') {
+      process.env.COSMOS_KEY = 'local-test-key';
+    }
+    // Ensure any optional verification logic is skipped in tests
+    if (process.env.SKIP_COSMOS_VERIFY == null || process.env.SKIP_COSMOS_VERIFY.trim() === '') {
+      process.env.SKIP_COSMOS_VERIFY = 'true';
+    }
+    // Quieter logs in tests
+    if (process.env.LOG_LEVEL == null || process.env.LOG_LEVEL.trim() === '') {
+      process.env.LOG_LEVEL = 'warn';
+    }
+  }
+
   // Common
   const nodeEnv = (process.env.NODE_ENV ?? 'development').trim();
   const logLevel = (process.env.LOG_LEVEL ?? 'info').trim();
@@ -134,6 +185,15 @@ export function loadEnvironment(): EnvironmentConfig {
     }
     cosmosEndpoint = cosmosEndpoint ?? map.AccountEndpoint ?? map.Endpoint;
     cosmosKey = cosmosKey ?? map.AccountKey ?? map.Key;
+  }
+  // Final safety net for tests: ensure valid defaults if still missing
+  if (isTestRun) {
+    if (cosmosEndpoint == null || cosmosEndpoint === '') {
+      cosmosEndpoint = 'https://localhost:8081';
+    }
+    if (cosmosKey == null || cosmosKey === '') {
+      cosmosKey = 'local-test-key';
+    }
   }
   const cosmosDb = (process.env.COSMOS_DB ?? 'cosnodb-pub').trim();
   const cosmosAutoProvision = parseBool(process.env.COSMOS_AUTO_PROVISION, true);

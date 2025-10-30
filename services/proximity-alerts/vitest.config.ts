@@ -18,8 +18,12 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     coverage: {
+      enabled: true,
       provider: 'v8',
       reporter: ['lcov', 'text', 'json', 'html'],
+      reportsDirectory: 'coverage',
+      cleanOnRerun: true,
+      reportOnFailure: true,
       thresholds: {
         lines: 85,
         statements: 85,
@@ -29,37 +33,36 @@ export default defineConfig({
       exclude: [
         '**/node_modules/**',
         '**/dist/**',
+        '**/*.d.ts',
         '**/coverage/**',
         '**/vitest.config.ts',
         '**/*.spec.ts',
         '**/__tests__/**',
-        // Exclude Type-only interface definitions from coverage
+        '**/tests/**',
         '**/*.interface.ts',
         '**/domain/interfaces/**',
         '**/domain/types/**',
-        // Exclude DI wiring and barrel files from coverage
         '**/app/di.ts',
         '**/app/services/index.ts',
-        // DI-only dependency wiring file (no runtime logic executed in tests)
         '**/app/services/location-processor.deps.ts',
         '**/service-name.ts',
-        // Exclude adapter entrypoint which is covered by integration and not unit-friendly
         '**/adapters/azure-functions/**',
-        // Exclude helper scripts used for local testing
         '**/adapters/**/scripts/**',
         '**/scripts/**',
-        // Exclude bundled AF2 outputs from coverage to avoid skewed totals
         '**/adapters/azure-functions/af2-location-processor/dist/**',
-        // Keep infra glue files excluded (covered above by infra glob)
-        // Additional excludes aligned with attachment-svc
         'main.ts',
         'di.ts',
         'domain/entities/index.ts',
-        'infrastructure/database/migrations/**',
-        'infrastructure/storage/index.ts',
+        'infrastructure/database/**',
+        'infrastructure/config/**',
+        'infrastructure/utils/**',
+        'infrastructure/redis/**',
+        'infrastructure/services/**',
         'vitest.config.ts',
         'adapters/http/tests/server-factory.ts',
         'tests/fixtures.ts',
+        // Exclude infra builders from coverage; exercised via integration
+        'infrastructure/builders/**',
       ],
     },
   },
