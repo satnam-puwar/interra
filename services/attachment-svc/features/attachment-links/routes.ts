@@ -1,14 +1,21 @@
 import type { FastifyPluginCallback } from 'fastify';
-import { buildCreateAttachmentLinkRoute } from './create-attachment-link/create-attachment-link.route';
-import { buildDeleteAttachmentLinkRoute } from './delete-attachment-link/delete-attachment-link.route';
+import { createAttachmentLinkRoute } from './create-attachment-link/create-attachment-link.route';
+import { deleteAttachmentLinkRoute } from './delete-attachment-link/delete-attachment-link.route';
 import { getAttachmentLinkRoute } from './get-attachment-link/get-attachment-link.route';
 import type { AttachmentLinkUseCases } from './use-cases';
 
-export function buildAttachmentLinkRoutes(useCases: AttachmentLinkUseCases): FastifyPluginCallback {
-  return (fastify, _options, done) => {
-    buildCreateAttachmentLinkRoute(fastify, useCases.createAttachmentLink);
-    getAttachmentLinkRoute(fastify, useCases.getAttachmentLinks);
-    buildDeleteAttachmentLinkRoute(fastify, useCases.deleteAttachmentLink);
-    done();
-  };
+export interface AttachmentLinkRouteOptions {
+  useCases: AttachmentLinkUseCases;
 }
+
+export const attachmentLinkRoutes: FastifyPluginCallback<AttachmentLinkRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { useCases } = opts;
+  fastify.register(createAttachmentLinkRoute, useCases);
+  fastify.register(getAttachmentLinkRoute, useCases);
+  fastify.register(deleteAttachmentLinkRoute, useCases);
+  done();
+};

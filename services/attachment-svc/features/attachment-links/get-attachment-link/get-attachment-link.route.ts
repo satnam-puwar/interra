@@ -13,17 +13,22 @@ import {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import type { IGetAttachmentLinksUseCase } from './get-attachment-link.use-case';
 
-export function getAttachmentLinkRoute(
-  fastify: FastifyInstance,
-  getAttachmentLinksUseCase: IGetAttachmentLinksUseCase,
-): void {
-  // GET /attachments/:attachmentId/links - Get all links for an attachment
+export interface GetAttachmentLinkRouteOptions {
+  getAttachmentLinks: IGetAttachmentLinksUseCase;
+}
+
+export const getAttachmentLinkRoute: FastifyPluginCallback<GetAttachmentLinkRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { getAttachmentLinks } = opts;
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
-    url: '/attachments/:attachmentId/links',
+    url: '/:attachmentId/links',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachment Links'],
@@ -55,7 +60,7 @@ export function getAttachmentLinkRoute(
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      const links = await getAttachmentLinksUseCase.execute({
+      const links = await getAttachmentLinks.execute({
         attachmentId: new UUID(attachmentId),
         principal,
         tenantId: resolvedTenantId,
@@ -66,4 +71,6 @@ export function getAttachmentLinkRoute(
       };
     },
   });
-}
+
+  done();
+};

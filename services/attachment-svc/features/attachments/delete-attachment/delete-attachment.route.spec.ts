@@ -14,7 +14,7 @@ import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
-import { buildDeleteAttachmentRoute } from './delete-attachment.route';
+import { deleteAttachmentRoute } from './delete-attachment.route';
 import type { IDeleteAttachmentUseCase } from './delete-attachment.use-case';
 
 describe('delete-attachment route', () => {
@@ -46,7 +46,7 @@ describe('delete-attachment route', () => {
     });
 
     // Register routes
-    buildDeleteAttachmentRoute(fastify, deleteAttachment);
+    fastify.register(deleteAttachmentRoute, { deleteAttachment });
     await fastify.ready();
   });
 
@@ -56,14 +56,14 @@ describe('delete-attachment route', () => {
     vi.clearAllMocks();
   });
 
-  describe('DELETE /attachments/:id', () => {
+  describe('DELETE /:id', () => {
     it('deletes an attachment successfully', async () => {
       deleteAttachment.execute.mockResolvedValueOnce();
 
       const attachmentId = new UUID();
       const res = await fastify.inject({
         method: 'DELETE',
-        url: `/attachments/${attachmentId.attributes.value}`,
+        url: `/${attachmentId.attributes.value}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -83,7 +83,7 @@ describe('delete-attachment route', () => {
       const attachmentId = new UUID();
       const res = await fastify.inject({
         method: 'DELETE',
-        url: `/attachments/${attachmentId.attributes.value}`,
+        url: `/${attachmentId.attributes.value}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -95,7 +95,7 @@ describe('delete-attachment route', () => {
     it('returns 400 for invalid UUID format', async () => {
       const res = await fastify.inject({
         method: 'DELETE',
-        url: '/attachments/invalid-uuid',
+        url: '/invalid-uuid',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },

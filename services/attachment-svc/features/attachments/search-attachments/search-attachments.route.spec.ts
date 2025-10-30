@@ -15,7 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
-import { buildSearchAttachmentsRoute } from './search-attachments.route';
+import { searchAttachmentsRoute } from './search-attachments.route';
 
 describe('search-attachments route', () => {
   let fastify: FastifyInstance;
@@ -46,7 +46,7 @@ describe('search-attachments route', () => {
     });
 
     // Register routes
-    buildSearchAttachmentsRoute(fastify, searchAttachments);
+    fastify.register(searchAttachmentsRoute, { searchAttachments });
     await fastify.ready();
   });
 
@@ -56,7 +56,7 @@ describe('search-attachments route', () => {
     vi.clearAllMocks();
   });
 
-  describe('GET /attachments', () => {
+  describe('GET /', () => {
     it('searches attachments with default parameters', async () => {
       const mockAttachments = [createMockAttachment(), createMockAttachment()];
       searchAttachments.execute.mockResolvedValueOnce({
@@ -69,7 +69,7 @@ describe('search-attachments route', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: '/attachments',
+        url: '/',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -108,7 +108,7 @@ describe('search-attachments route', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: '/attachments?contentType=application/pdf&limit=50&sortOrder=asc&includeDeleted=true',
+        url: '/?contentType=application/pdf&limit=50&sortOrder=asc&includeDeleted=true',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -150,9 +150,7 @@ describe('search-attachments route', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(
-          toDate,
-        )}`,
+        url: `/?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -181,7 +179,7 @@ describe('search-attachments route', () => {
       const cursor = 'cursor-abc123';
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments?cursor=${cursor}&limit=20`,
+        url: `/?cursor=${cursor}&limit=20`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -201,7 +199,7 @@ describe('search-attachments route', () => {
     it('validates limit bounds (minimum)', async () => {
       const res = await fastify.inject({
         method: 'GET',
-        url: '/attachments?limit=0',
+        url: '/?limit=0',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -213,7 +211,7 @@ describe('search-attachments route', () => {
     it('validates limit bounds (maximum)', async () => {
       const res = await fastify.inject({
         method: 'GET',
-        url: '/attachments?limit=1001',
+        url: '/?limit=1001',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -233,7 +231,7 @@ describe('search-attachments route', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: '/attachments',
+        url: '/',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -252,7 +250,7 @@ describe('search-attachments route', () => {
         pagination: { limit: 100, hasMore: false },
       });
 
-      const endpoints = [{ method: 'GET', url: '/attachments' }];
+      const endpoints = [{ method: 'GET', url: '/' }];
 
       for (const endpoint of endpoints) {
         const res = await fastify.inject({

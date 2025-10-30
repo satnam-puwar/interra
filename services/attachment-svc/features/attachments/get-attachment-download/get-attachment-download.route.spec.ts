@@ -15,7 +15,7 @@ import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import type { IGenerateDownloadUrlUseCase } from '../generate-download-url/generate-download-url.use-case';
-import { buildGetAttachmentDownloadRoute } from './get-attachment-download.route';
+import { getAttachmentDownloadRoute } from './get-attachment-download.route';
 
 describe('get-attachment-download route', () => {
   let fastify: FastifyInstance;
@@ -49,7 +49,7 @@ describe('get-attachment-download route', () => {
     });
 
     // Register routes
-    buildGetAttachmentDownloadRoute(fastify, generateDownloadUrl);
+    fastify.register(getAttachmentDownloadRoute, { generateDownloadUrl });
     await fastify.ready();
   });
 
@@ -59,20 +59,20 @@ describe('get-attachment-download route', () => {
     vi.clearAllMocks();
   });
 
-  describe('GET /attachments/:id/download', () => {
+  describe('GET /:id/download', () => {
     it('generates a download URL with default expiry', async () => {
       const mockAttachment = createMockAttachment();
       const expiresAt = new Date(Date.now() + 3600 * 1000);
 
       generateDownloadUrl.execute.mockResolvedValueOnce({
-        downloadUrl: 'https://storage.blob.core.windows.net/attachments/test.pdf?sas=token',
+        downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
       });
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}/download`,
+        url: `/${mockAttachment.id.attributes.value}/download`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -103,7 +103,7 @@ describe('get-attachment-download route', () => {
             fileSize: mockAttachment.attributes.fileSize,
             tenantId: mockAttachment.attributes.tenantId.attributes.value,
             version: mockAttachment.attributes.version,
-            downloadUrl: 'https://storage.blob.core.windows.net/attachments/test.pdf?sas=token',
+            downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
             expiresAt: expiresAt.toISOString(),
           },
         }),
@@ -116,14 +116,14 @@ describe('get-attachment-download route', () => {
       const customExpiresIn = 7200;
 
       generateDownloadUrl.execute.mockResolvedValueOnce({
-        downloadUrl: 'https://storage.blob.core.windows.net/attachments/test.pdf?sas=token',
+        downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
       });
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}/download?expiresIn=${customExpiresIn}`,
+        url: `/${mockAttachment.id.attributes.value}/download?expiresIn=${customExpiresIn}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -144,7 +144,7 @@ describe('get-attachment-download route', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}/download?expiresIn=30`,
+        url: `/${mockAttachment.id.attributes.value}/download?expiresIn=30`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -158,7 +158,7 @@ describe('get-attachment-download route', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}/download?expiresIn=90000`,
+        url: `/${mockAttachment.id.attributes.value}/download?expiresIn=90000`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -172,14 +172,14 @@ describe('get-attachment-download route', () => {
       const expiresAt = new Date(Date.now() + 3600 * 1000);
 
       generateDownloadUrl.execute.mockResolvedValueOnce({
-        downloadUrl: 'https://storage.blob.core.windows.net/attachments/test.pdf?sas=token',
+        downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
       });
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}/download?contentDisposition=inline`,
+        url: `/${mockAttachment.id.attributes.value}/download?contentDisposition=inline`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -200,14 +200,14 @@ describe('get-attachment-download route', () => {
       const expiresAt = new Date(Date.now() + 3600 * 1000);
 
       generateDownloadUrl.execute.mockResolvedValueOnce({
-        downloadUrl: 'https://storage.blob.core.windows.net/attachments/test.pdf?sas=token',
+        downloadUrl: 'https://storage.blob.core.windows.net/test.pdf?sas=token',
         expiresAt,
         attachment: mockAttachment,
       });
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}/download?contentDisposition=attachment`,
+        url: `/${mockAttachment.id.attributes.value}/download?contentDisposition=attachment`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -228,7 +228,7 @@ describe('get-attachment-download route', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}/download?contentDisposition=invalid`,
+        url: `/${mockAttachment.id.attributes.value}/download?contentDisposition=invalid`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },

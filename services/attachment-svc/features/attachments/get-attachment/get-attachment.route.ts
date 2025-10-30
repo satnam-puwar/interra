@@ -13,17 +13,23 @@ import {
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import type { IGetAttachmentUseCase } from './get-attachment.use-case';
 
-export function buildGetAttachmentRoute(
-  fastify: FastifyInstance,
-  getAttachment: IGetAttachmentUseCase,
-): void {
-  // GET /attachments/:attachmentId - Get attachment metadata
+export interface GetAttachmentRouteOptions {
+  getAttachment: IGetAttachmentUseCase;
+}
+
+export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { getAttachment } = opts;
+
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
-    url: '/attachments/:attachmentId',
+    url: '/:attachmentId',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -68,4 +74,6 @@ export function buildGetAttachmentRoute(
       return mapAttachmentToDTO(attachment);
     },
   });
-}
+
+  done();
+};

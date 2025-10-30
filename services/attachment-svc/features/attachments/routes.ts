@@ -1,19 +1,27 @@
 import type { FastifyPluginCallback } from 'fastify';
-import { buildCreateAttachmentRoute } from './create-attachment/create-attachment.route';
-import { buildDeleteAttachmentRoute } from './delete-attachment/delete-attachment.route';
-import { buildGetAttachmentDownloadRoute } from './get-attachment-download/get-attachment-download.route';
-import { buildGetAttachmentRoute } from './get-attachment/get-attachment.route';
-import { buildSearchAttachmentsRoute } from './search-attachments/search-attachments.route';
+import { createAttachmentRoute } from './create-attachment/create-attachment.route';
+import { deleteAttachmentRoute } from './delete-attachment/delete-attachment.route';
+import { getAttachmentDownloadRoute } from './get-attachment-download/get-attachment-download.route';
+import { getAttachmentRoute } from './get-attachment/get-attachment.route';
+import { searchAttachmentsRoute } from './search-attachments/search-attachments.route';
 import type { AttachmentUseCases } from './use-cases';
 
-export function buildAttachmentRoutes(useCases: AttachmentUseCases): FastifyPluginCallback {
-  return (fastify, _options, done) => {
-    // Register routes
-    buildCreateAttachmentRoute(fastify, useCases.createAttachment);
-    buildDeleteAttachmentRoute(fastify, useCases.deleteAttachment);
-    buildGetAttachmentRoute(fastify, useCases.getAttachment);
-    buildGetAttachmentDownloadRoute(fastify, useCases.generateDownloadUrl);
-    buildSearchAttachmentsRoute(fastify, useCases.searchAttachments);
-    done();
-  };
+export interface AttachmentRoutesOptions {
+  useCases: AttachmentUseCases;
 }
+
+export const buildAttachmentRoutes: FastifyPluginCallback<AttachmentRoutesOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { useCases } = opts;
+  fastify.register(createAttachmentRoute, { createAttachment: useCases.createAttachment });
+  fastify.register(deleteAttachmentRoute, { deleteAttachment: useCases.deleteAttachment });
+  fastify.register(getAttachmentRoute, { getAttachment: useCases.getAttachment });
+  fastify.register(getAttachmentDownloadRoute, {
+    generateDownloadUrl: useCases.generateDownloadUrl,
+  });
+  fastify.register(searchAttachmentsRoute, { searchAttachments: useCases.searchAttachments });
+  done();
+};

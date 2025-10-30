@@ -48,7 +48,7 @@ describe('get-attachment-link routes', () => {
     });
 
     // Register routes
-    getAttachmentLinkRoute(fastify, getAttachmentLinks);
+    fastify.register(getAttachmentLinkRoute, { getAttachmentLinks });
     await fastify.ready();
   });
 
@@ -58,7 +58,7 @@ describe('get-attachment-link routes', () => {
     vi.clearAllMocks();
   });
 
-  describe('GET /attachments/:attachmentId/links', () => {
+  describe('GET /:attachmentId/links', () => {
     it('should return all links for an attachment', async () => {
       const attachmentId = new UUID();
       const link1 = createMockAttachmentLink({ attachmentId });
@@ -68,7 +68,7 @@ describe('get-attachment-link routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -91,7 +91,7 @@ describe('get-attachment-link routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -108,7 +108,7 @@ describe('get-attachment-link routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
       });
 
       expect(response.statusCode).toBe(500);
@@ -117,7 +117,7 @@ describe('get-attachment-link routes', () => {
     it('should return 400 for invalid attachment ID format', async () => {
       const response = await fastify.inject({
         method: 'GET',
-        url: '/attachments/invalid-uuid/links',
+        url: '/invalid-uuid/links',
       });
 
       expect(response.statusCode).toBe(400);
@@ -134,7 +134,7 @@ describe('get-attachment-link routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -156,7 +156,7 @@ describe('get-attachment-link routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -166,7 +166,7 @@ describe('get-attachment-link routes', () => {
   });
 
   describe('Schema validation', () => {
-    it('should validate response schema for GET /attachments/:attachmentId/links', async () => {
+    it('should validate response schema for GET /:attachmentId/links', async () => {
       const attachmentId = new UUID();
       const link = createMockAttachmentLink({ attachmentId });
 
@@ -174,7 +174,7 @@ describe('get-attachment-link routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -201,7 +201,7 @@ describe('get-attachment-link routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
       });
 
       expect(response.statusCode).toBe(500);

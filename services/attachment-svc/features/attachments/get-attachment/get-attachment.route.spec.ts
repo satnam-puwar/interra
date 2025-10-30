@@ -15,7 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
-import { buildGetAttachmentRoute } from './get-attachment.route';
+import { getAttachmentRoute } from './get-attachment.route';
 import type { IGetAttachmentUseCase } from './get-attachment.use-case';
 
 describe('get-attachment route', () => {
@@ -47,7 +47,7 @@ describe('get-attachment route', () => {
     });
 
     // Register routes
-    buildGetAttachmentRoute(fastify, getAttachment);
+    fastify.register(getAttachmentRoute, { getAttachment });
     await fastify.ready();
   });
 
@@ -57,14 +57,14 @@ describe('get-attachment route', () => {
     vi.clearAllMocks();
   });
 
-  describe('GET /attachments/:id', () => {
+  describe('GET /:id', () => {
     it('returns attachment metadata by id', async () => {
       const mockAttachment = createMockAttachment();
       getAttachment.execute.mockResolvedValueOnce(mockAttachment);
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${mockAttachment.id.attributes.value}`,
+        url: `/${mockAttachment.id.attributes.value}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -98,7 +98,7 @@ describe('get-attachment route', () => {
       const attachmentId = new UUID();
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}`,
+        url: `/${attachmentId.attributes.value}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -114,7 +114,7 @@ describe('get-attachment route', () => {
     it('returns 400 for invalid UUID format', async () => {
       const res = await fastify.inject({
         method: 'GET',
-        url: '/attachments/invalid-uuid',
+        url: '/invalid-uuid',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -129,9 +129,7 @@ describe('get-attachment route', () => {
       const mockAttachment = createMockAttachment();
       getAttachment.execute.mockResolvedValueOnce(mockAttachment);
 
-      const endpoints = [
-        { method: 'GET', url: `/attachments/${mockAttachment.id.attributes.value}` },
-      ];
+      const endpoints = [{ method: 'GET', url: `/${mockAttachment.id.attributes.value}` }];
 
       for (const endpoint of endpoints) {
         const res = await fastify.inject({
@@ -154,7 +152,7 @@ describe('get-attachment route', () => {
       const attachmentId = new UUID();
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments/${attachmentId.attributes.value}`,
+        url: `/${attachmentId.attributes.value}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },

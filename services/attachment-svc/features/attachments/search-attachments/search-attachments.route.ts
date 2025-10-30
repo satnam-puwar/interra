@@ -8,7 +8,7 @@ import {
 } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import type { ISearchAttachmentsUseCase } from './search-attachments.use-case';
 
 // Request schemas
@@ -25,7 +25,6 @@ const searchQuerySchema = Type.Object({
 });
 
 // Response schemas
-
 const attachmentSearchResponseSchema = Type.Object({
   data: Type.Array(attachmentResponseSchema),
   pagination: Type.Object({
@@ -35,14 +34,19 @@ const attachmentSearchResponseSchema = Type.Object({
   }),
 });
 
-export function buildSearchAttachmentsRoute(
-  fastify: FastifyInstance,
-  searchAttachments: ISearchAttachmentsUseCase,
-): void {
-  // GET /attachments - Search attachments
+export interface SearchAttachmentsRouteOptions {
+  searchAttachments: ISearchAttachmentsUseCase;
+}
+
+export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { searchAttachments } = opts;
   fastify.route<{ Querystring: typeof searchQuerySchema.static }>({
     method: 'GET',
-    url: '/attachments',
+    url: '/',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -97,4 +101,6 @@ export function buildSearchAttachmentsRoute(
       };
     },
   });
-}
+
+  done();
+};

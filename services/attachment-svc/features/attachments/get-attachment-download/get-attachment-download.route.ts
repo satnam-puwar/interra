@@ -12,7 +12,7 @@ import { Type } from '@sinclair/typebox';
 import type { Attachment } from '@src/domain/entities';
 import { attachmentAttributes } from '@src/features/schemas/shared.schema';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import type { IGenerateDownloadUrlUseCase } from '../generate-download-url/generate-download-url.use-case';
 
 // Request schemas
@@ -79,17 +79,20 @@ function mapAttachmentToAttachmentDownloadResponseDTO(
   };
 }
 
-export function buildGetAttachmentDownloadRoute(
-  fastify: FastifyInstance,
-  generateDownloadUrl: IGenerateDownloadUrlUseCase,
-): void {
-  // GET /attachments/:attachmentId/download - Get download URL
+export interface GetAttachmentDownloadRouteOptions {
+  generateDownloadUrl: IGenerateDownloadUrlUseCase;
+}
+
+export const getAttachmentDownloadRoute: FastifyPluginCallback<
+  GetAttachmentDownloadRouteOptions
+> = (fastify, opts, done) => {
+  const { generateDownloadUrl } = opts;
   fastify.route<{
     Params: typeof attachmentIdParamsSchema.static;
     Querystring: typeof attachmentDownloadQuerySchema.static;
   }>({
     method: 'GET',
-    url: '/attachments/:attachmentId/download',
+    url: '/:attachmentId/download',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -140,4 +143,6 @@ export function buildGetAttachmentDownloadRoute(
       };
     },
   });
-}
+
+  done();
+};

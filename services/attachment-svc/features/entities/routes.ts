@@ -1,15 +1,17 @@
-import type { FastifyPluginCallback } from 'fastify';
-import { buildGetEntityAttachmentsRoute } from './get-entity-attachments/get-entity-attachments.route';
-import type { IGetEntityAttachmentUseCase } from './get-entity-attachments/get-entity-attachments.use-case';
 import type { IGenerateDownloadUrlUseCase } from '@features/attachments/generate-download-url/generate-download-url.use-case';
+import { type FastifyPluginCallback } from 'fastify';
+import { getEntityAttachmentsRoute } from './get-entity-attachments/get-entity-attachments.route';
+import type { IGetEntityAttachmentUseCase } from './get-entity-attachments/get-entity-attachments.use-case';
 
-export function buildEntityRoutes(useCases: {
+export interface EntityRoutesOptions {
   getEntityAttachments: IGetEntityAttachmentUseCase;
   generateDownloadUrl: IGenerateDownloadUrlUseCase;
-}): FastifyPluginCallback {
-  return (fastify, _options, done) => {
-    // Register routes
-    buildGetEntityAttachmentsRoute(fastify, useCases);
-    done();
-  };
 }
+
+export const entityRoutes: FastifyPluginCallback<EntityRoutesOptions> = (fastify, opts, done) => {
+  fastify.register(getEntityAttachmentsRoute, {
+    getEntityAttachments: opts.getEntityAttachments,
+    generateDownloadUrl: opts.generateDownloadUrl,
+  });
+  done();
+};

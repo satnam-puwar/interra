@@ -11,7 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
-import { buildCreateAttachmentLinkRoute } from './create-attachment-link.route';
+import { createAttachmentLinkRoute } from './create-attachment-link.route';
 import type { ICreateAttachmentLinkUseCase } from './create-attachment-link.use-case';
 
 vi.mock('@intterra/http', async () => {
@@ -48,7 +48,7 @@ describe('create-attachment-link', () => {
     });
 
     // Register routes
-    buildCreateAttachmentLinkRoute(fastify, createAttachmentLinkUseCase);
+    fastify.register(createAttachmentLinkRoute, { createAttachmentLink: createAttachmentLinkUseCase });
     await fastify.ready();
   });
 
@@ -58,7 +58,7 @@ describe('create-attachment-link', () => {
     vi.clearAllMocks();
   });
 
-  describe('POST /attachments/:attachmentId/links', () => {
+  describe('POST /:attachmentId/links', () => {
     it('should create a new attachment link', async () => {
       const attachmentId = new UUID();
       const entityId = new UUID();
@@ -72,7 +72,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: 'IncidentReport',
           entityId: entityId.attributes.value,
@@ -110,7 +110,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: 'IncidentReport',
           entityId: entityId.attributes.value,
@@ -137,7 +137,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityId: entityId.attributes.value,
         },
@@ -151,7 +151,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: 'IncidentReport',
         },
@@ -165,7 +165,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: 'IncidentReport',
           entityId: 'invalid-uuid',
@@ -181,7 +181,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: '',
           entityId: entityId.attributes.value,
@@ -198,7 +198,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: longEntityType,
           entityId: entityId.attributes.value,
@@ -218,7 +218,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: 'IncidentReport',
           entityId: entityId.attributes.value,
@@ -230,7 +230,7 @@ describe('create-attachment-link', () => {
   });
 
   describe('Schema validation', () => {
-    it('should validate response schema for POST /attachments/:attachmentId/links', async () => {
+    it('should validate response schema for POST /:attachmentId/links', async () => {
       const attachmentId = new UUID();
       const entityId = new UUID();
       const link = createMockAttachmentLink({ attachmentId, entityId });
@@ -239,7 +239,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           entityType: 'IncidentReport',
           entityId: entityId.attributes.value,
@@ -267,7 +267,7 @@ describe('create-attachment-link', () => {
 
       const response = await fastify.inject({
         method: 'POST',
-        url: `/attachments/${attachmentId.attributes.value}/links`,
+        url: `/${attachmentId.attributes.value}/links`,
         payload: {
           // Missing required fields
         },

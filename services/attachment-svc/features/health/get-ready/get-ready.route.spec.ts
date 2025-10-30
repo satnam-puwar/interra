@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyWithAuth } from '../../../tests/server-factory';
-import { buildReadyRoute } from './get-ready.route';
+import { readyRoute } from './get-ready.route';
 
 describe('health routes', () => {
   let fastify: FastifyInstance;
@@ -30,7 +30,7 @@ describe('health routes', () => {
       generateDownloadUrl: vi.fn(),
     } as IStorageClient;
 
-    buildReadyRoute(fastify, db, storageClient);
+    fastify.register(readyRoute, { db, storageClient });
 
     await fastify.ready();
   });
@@ -40,9 +40,9 @@ describe('health routes', () => {
     vi.unstubAllEnvs();
   });
 
-  describe('GET /health/ready', () => {
+  describe('GET /ready', () => {
     it('returns readiness status when all checks pass', async () => {
-      const res = await fastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await fastify.inject({ method: 'GET', url: '/ready' });
 
       expect(res.statusCode).toBe(200);
 
@@ -79,10 +79,14 @@ describe('health routes', () => {
         generateDownloadUrl: vi.fn(),
       } as IStorageClient;
 
-      buildReadyRoute(unhealthyFastify, healthyDb, unhealthyStorageClient);
+      unhealthyFastify.register(readyRoute, {
+        db: healthyDb,
+        storageClient: unhealthyStorageClient,
+      });
+
       await unhealthyFastify.ready();
 
-      const res = await unhealthyFastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await unhealthyFastify.inject({ method: 'GET', url: '/ready' });
 
       expect(res.statusCode).toBe(503);
 
@@ -117,10 +121,10 @@ describe('health routes', () => {
         generateDownloadUrl: vi.fn(),
       } as IStorageClient;
 
-      buildReadyRoute(unhealthyFastify, healthyDb, errorStorageClient);
+      unhealthyFastify.register(readyRoute, { db: healthyDb, storageClient: errorStorageClient });
       await unhealthyFastify.ready();
 
-      const res = await unhealthyFastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await unhealthyFastify.inject({ method: 'GET', url: '/ready' });
 
       expect(res.statusCode).toBe(503);
 
@@ -155,10 +159,14 @@ describe('health routes', () => {
         generateDownloadUrl: vi.fn(),
       } as IStorageClient;
 
-      buildReadyRoute(unhealthyFastify, unhealthyDb, healthyStorageClient);
+      unhealthyFastify.register(readyRoute, {
+        db: unhealthyDb,
+        storageClient: healthyStorageClient,
+      });
+
       await unhealthyFastify.ready();
 
-      const res = await unhealthyFastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await unhealthyFastify.inject({ method: 'GET', url: '/ready' });
 
       expect(res.statusCode).toBe(503);
 
@@ -193,10 +201,13 @@ describe('health routes', () => {
         generateDownloadUrl: vi.fn(),
       } as IStorageClient;
 
-      buildReadyRoute(unhealthyFastify, unhealthyDb, unhealthyStorageClient);
+      unhealthyFastify.register(readyRoute, {
+        db: unhealthyDb,
+        storageClient: unhealthyStorageClient,
+      });
       await unhealthyFastify.ready();
 
-      const res = await unhealthyFastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await unhealthyFastify.inject({ method: 'GET', url: '/ready' });
 
       expect(res.statusCode).toBe(503);
 
@@ -213,7 +224,7 @@ describe('health routes', () => {
     });
 
     it('has correct response structure', async () => {
-      const res = await fastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await fastify.inject({ method: 'GET', url: '/ready' });
 
       const body = JSON.parse(res.body);
       expect(Object.keys(body).sort()).toEqual(['checks', 'status', 'timestamp']);
@@ -222,7 +233,7 @@ describe('health routes', () => {
 
     it('timestamp is recent', async () => {
       const beforeRequest = new Date();
-      const res = await fastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await fastify.inject({ method: 'GET', url: '/ready' });
       const afterRequest = new Date();
 
       const body = JSON.parse(res.body);
@@ -235,7 +246,7 @@ describe('health routes', () => {
     it('skips authentication', async () => {
       const res = await fastify.inject({
         method: 'GET',
-        url: '/health/ready',
+        url: '/ready',
         headers: {}, // No auth headers
       });
 
@@ -245,7 +256,7 @@ describe('health routes', () => {
 
   describe('content type and headers', () => {
     it('returns JSON content type for all endpoints', async () => {
-      const endpoints = ['/health/ready'];
+      const endpoints = ['/ready'];
 
       for (const endpoint of endpoints) {
         const res = await fastify.inject({ method: 'GET', url: endpoint });
@@ -257,7 +268,7 @@ describe('health routes', () => {
   describe('error handling', () => {
     it('only accepts GET method for all endpoints', async () => {
       const methods = ['POST', 'PUT', 'DELETE', 'PATCH'] as const;
-      const endpoints = ['/health/ready'];
+      const endpoints = ['/ready'];
 
       for (const endpoint of endpoints) {
         for (const method of methods) {
@@ -270,7 +281,7 @@ describe('health routes', () => {
 
   describe('response schema validation', () => {
     it('ready endpoint response matches schema', async () => {
-      const res = await fastify.inject({ method: 'GET', url: '/health/ready' });
+      const res = await fastify.inject({ method: 'GET', url: '/ready' });
       const body = JSON.parse(res.body);
 
       expect(body).toMatchObject({

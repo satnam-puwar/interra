@@ -9,17 +9,22 @@ import {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { type FastifyPluginCallback, type FastifyRequest } from 'fastify';
 import type { IDeleteAttachmentUseCase } from './delete-attachment.use-case';
 
-export function buildDeleteAttachmentRoute(
-  fastify: FastifyInstance,
-  deleteAttachment: IDeleteAttachmentUseCase,
-): void {
-  // DELETE /attachments/:attachmentId - Delete attachment
+export interface DeleteAttachmentRouteOptions {
+  deleteAttachment: IDeleteAttachmentUseCase;
+}
+
+export const deleteAttachmentRoute: FastifyPluginCallback<DeleteAttachmentRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { deleteAttachment } = opts;
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'DELETE',
-    url: '/attachments/:attachmentId',
+    url: '/:attachmentId',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -60,4 +65,6 @@ export function buildDeleteAttachmentRoute(
       return reply.code(204).send();
     },
   });
-}
+
+  done();
+};

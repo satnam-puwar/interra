@@ -1,7 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import type { IStorageClient } from '@src/domain/interfaces';
 import type { AttachmentDatabase } from '@src/infrastructure/database/database';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyPluginCallback } from 'fastify';
 import type { Kysely } from 'kysely';
 
 // Define the readiness check response schema
@@ -24,14 +24,16 @@ const notReadySchema = Type.Object({
   timestamp: Type.String({ format: 'date-time' }),
 });
 
-export function buildReadyRoute(
-  fastify: FastifyInstance,
-  db: Kysely<AttachmentDatabase>,
-  storageClient: IStorageClient,
-): void {
-  // Readiness probe - checks database and blob storage connectivity
+export interface ReadyRouteOptions {
+  db: Kysely<AttachmentDatabase>;
+  storageClient: IStorageClient;
+}
+
+export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, opts, done) => {
+  const { db, storageClient } = opts;
+
   fastify.get(
-    '/health/ready',
+    '/ready',
     {
       schema: {
         summary: 'Readiness probe endpoint',
@@ -55,7 +57,6 @@ export function buildReadyRoute(
         blob_storage: 'healthy',
       };
 
-      // database connectivity check
       try {
         await db.selectFrom('attachment.attachments').selectAll().limit(1).execute();
       } catch {
@@ -88,4 +89,6 @@ export function buildReadyRoute(
       };
     },
   );
-}
+
+  done();
+};

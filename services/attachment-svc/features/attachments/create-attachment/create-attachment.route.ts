@@ -15,7 +15,7 @@ import {
   attachmentResponseSchema,
 } from '@src/features/schemas/shared.schema';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import type { ICreateAttachmentUseCase } from './create-attachment.use-case';
 
 // Request schemas
@@ -78,14 +78,20 @@ function mapAttachmentLinkToDTO(link: AttachmentLink): AttachmentLinkDTO {
   };
 }
 
-export function buildCreateAttachmentRoute(
-  fastify: FastifyInstance,
-  createAttachment: ICreateAttachmentUseCase,
-): void {
-  // POST /attachments - Upload a new file
+export interface CreateAttachmentRouteOptions {
+  createAttachment: ICreateAttachmentUseCase;
+}
+
+export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { createAttachment } = opts;
+
   fastify.route({
     method: 'POST',
-    url: '/attachments',
+    url: '/',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Attachments'],
@@ -178,4 +184,6 @@ export function buildCreateAttachmentRoute(
       });
     },
   });
-}
+
+  done();
+};

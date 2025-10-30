@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
-import { buildCreateAttachmentRoute } from './create-attachment.route';
+import { createAttachmentRoute } from './create-attachment.route';
 import type { ICreateAttachmentUseCase } from './create-attachment.use-case';
 
 describe('create-attachment route', () => {
@@ -48,7 +48,7 @@ describe('create-attachment route', () => {
     });
 
     // Register routes
-    buildCreateAttachmentRoute(fastify, createAttachment);
+    fastify.register(createAttachmentRoute, { createAttachment });
     await fastify.ready();
   });
 
@@ -58,7 +58,7 @@ describe('create-attachment route', () => {
     vi.clearAllMocks();
   });
 
-  describe('POST /attachments', () => {
+  describe('POST /', () => {
     it('uploads a file and creates an attachment without link', async () => {
       const mockAttachment = createMockAttachment();
       createAttachment.execute.mockResolvedValueOnce({
@@ -73,7 +73,7 @@ describe('create-attachment route', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/attachments',
+        url: '/',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -118,7 +118,7 @@ describe('create-attachment route', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/attachments',
+        url: '/',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -148,7 +148,7 @@ describe('create-attachment route', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/attachments',
+        url: '/',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },
@@ -168,7 +168,7 @@ describe('create-attachment route', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/attachments',
+        url: '/',
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },

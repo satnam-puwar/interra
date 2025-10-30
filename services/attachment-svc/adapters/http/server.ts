@@ -1,13 +1,13 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { buildAttachmentLinkRoutes } from '@features/attachment-links';
+import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { createAttachmentServiceContainer } from '@src/di';
 import { buildAttachmentRoutes } from '@src/features/attachments';
-import { buildEntityRoutes } from '@src/features/entities/routes';
-import { buildHealthRoutes } from '@src/features/health/routes';
+import { entityRoutes } from '@src/features/entities/routes';
+import { healthRoutes } from '@src/features/health/routes';
 import { getEnvironment } from '@src/infrastructure/config/environment';
 import { buildAttachmentServiceUseCases } from '@src/use-cases';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -115,18 +115,29 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   // Register health routes
-  buildHealthRoutes(diContainer.db, diContainer.storageClient);
+  fastify.register(healthRoutes, {
+    db: diContainer.db,
+    storageClient: diContainer.storageClient,
+    prefix: '/health',
+  });
 
   // Register attachment link routes
-  buildAttachmentLinkRoutes(useCases.attachmentLink);
+  fastify.register(attachmentLinkRoutes, {
+    useCases: useCases.attachmentLink,
+    prefix: '/attachments/{attachmentId}/links',
+  });
 
   // Register attachment routes
-  buildAttachmentRoutes(useCases.attachment);
+  fastify.register(buildAttachmentRoutes, {
+    useCases: useCases.attachment,
+    prefix: '/attachments',
+  });
 
   // Register entity routes
-  buildEntityRoutes({
+  fastify.register(entityRoutes, {
     getEntityAttachments: useCases.entityUseCases.getEntityAttachments,
     generateDownloadUrl: useCases.attachment.generateDownloadUrl,
+    prefix: '/entities',
   });
 
   // Ensure the server is fully ready before returning

@@ -14,7 +14,7 @@ import {
 import { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
-import { buildGetEntityAttachmentsRoute } from './get-entity-attachments.route';
+import { getEntityAttachmentsRoute } from './get-entity-attachments.route';
 import type { IGetEntityAttachmentUseCase } from './get-entity-attachments.use-case';
 
 vi.mock('@intterra/http', async () => {
@@ -54,7 +54,7 @@ describe('entity routes', () => {
     });
 
     // Register routes
-    buildGetEntityAttachmentsRoute(fastify, {
+    fastify.register(getEntityAttachmentsRoute, {
       getEntityAttachments,
       generateDownloadUrl,
     });
@@ -67,7 +67,7 @@ describe('entity routes', () => {
     vi.clearAllMocks();
   });
 
-  describe('GET /entities/:entityType/:entityId/attachments', () => {
+  describe('GET /:entityType/:entityId/attachments', () => {
     it('should include downloadUrl and expiresAt when download options are specified', async () => {
       const entityId = new UUID();
       const attachment = createMockAttachment();
@@ -82,7 +82,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments?generateLinks=true&expiresIn=1800&contentDisposition=inline`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments?generateLinks=true&expiresIn=1800&contentDisposition=inline`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -114,7 +114,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments?generateLinks=true`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments?generateLinks=true`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -141,7 +141,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -165,7 +165,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -190,7 +190,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -202,7 +202,7 @@ describe('entity routes', () => {
     it('should return 400 for invalid entityId format', async () => {
       const response = await fastify.inject({
         method: 'GET',
-        url: '/entities/IncidentReport/invalid-uuid/attachments',
+        url: '/IncidentReport/invalid-uuid/attachments',
       });
 
       expect(response.statusCode).toBe(400);
@@ -214,7 +214,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/MediaReport/${entityId.attributes.value}/attachments`,
+        url: `/MediaReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -240,7 +240,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -263,7 +263,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -284,7 +284,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -302,7 +302,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/User-Profile/${entityId.attributes.value}/attachments`,
+        url: `/User-Profile/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -332,7 +332,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -356,7 +356,7 @@ describe('entity routes', () => {
       ]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
@@ -379,7 +379,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
@@ -390,7 +390,7 @@ describe('entity routes', () => {
     it('should return 400 for invalid entityId format', async () => {
       const response = await fastify.inject({
         method: 'GET',
-        url: '/entities/IncidentReport/invalid-uuid/attachments',
+        url: '/IncidentReport/invalid-uuid/attachments',
       });
       expect(response.statusCode).toBe(400);
     });
@@ -400,7 +400,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/MediaReport/${entityId.attributes.value}/attachments`,
+        url: `/MediaReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
@@ -423,7 +423,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
@@ -444,7 +444,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
@@ -458,7 +458,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
@@ -476,7 +476,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
@@ -492,7 +492,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/User-Profile/${entityId.attributes.value}/attachments`,
+        url: `/User-Profile/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
@@ -519,7 +519,7 @@ describe('entity routes', () => {
       getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link1, link2] }]);
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
@@ -532,7 +532,7 @@ describe('entity routes', () => {
   });
 
   describe('Schema validation', () => {
-    it('should validate response schema for GET /entities/:entityType/:entityId/attachments', async () => {
+    it('should validate response schema for GET /:entityType/:entityId/attachments', async () => {
       const entityId = new UUID();
       const attachment = createMockAttachment();
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
@@ -541,7 +541,7 @@ describe('entity routes', () => {
 
       const response = await fastify.inject({
         method: 'GET',
-        url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,
+        url: `/IncidentReport/${entityId.attributes.value}/attachments`,
       });
 
       expect(response.statusCode).toBe(200);

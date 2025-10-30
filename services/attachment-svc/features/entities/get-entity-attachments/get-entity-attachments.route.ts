@@ -1,3 +1,4 @@
+import type { IGenerateDownloadUrlUseCase } from '@features/attachments/generate-download-url/generate-download-url.use-case';
 import {
   attachmentLinkResponseSchema,
   mapAttachmentLinkToAttachmentLinkResponseDTO,
@@ -14,9 +15,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { Attachment } from '@src/domain/entities';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import type { IGetEntityAttachmentUseCase } from './get-entity-attachments.use-case';
-import type { IGenerateDownloadUrlUseCase } from '@features/attachments/generate-download-url/generate-download-url.use-case';
 
 const entityParamsSchema = Type.Object({
   entityType: Type.String({ minLength: 1 }),
@@ -98,22 +98,22 @@ function mapAttachmentToAttachmentDownloadResponseDTO(
   };
 }
 
-export function buildGetEntityAttachmentsRoute(
-  fastify: FastifyInstance,
-  useCases: {
-    getEntityAttachments: IGetEntityAttachmentUseCase;
-    generateDownloadUrl: IGenerateDownloadUrlUseCase;
-  },
-): void {
-  /**
-   * Register entity attachment routes (GET /entities/:entityType/:entityId/attachments)
-   */
+export interface GetEntityAttachmentsRouteOptions {
+  getEntityAttachments: IGetEntityAttachmentUseCase;
+  generateDownloadUrl: IGenerateDownloadUrlUseCase;
+}
+
+export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmentsRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   fastify.route<{
     Params: typeof entityParamsSchema.static;
     Querystring: typeof entityQuerySchema.static;
   }>({
     method: 'GET',
-    url: '/entities/:entityType/:entityId/attachments',
+    url: '/:entityType/:entityId/attachments',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Entities'],
@@ -145,7 +145,7 @@ export function buildGetEntityAttachmentsRoute(
       const { principal, resolvedTenantId } = req;
       const { entityType, entityId } = req.params;
       const { generateLinks, contentDisposition, expiresIn } = req.query;
-      const { getEntityAttachments, generateDownloadUrl } = useCases;
+      const { getEntityAttachments, generateDownloadUrl } = opts;
 
       const results = await getEntityAttachments.execute({
         entityType,
@@ -185,4 +185,6 @@ export function buildGetEntityAttachmentsRoute(
       };
     },
   });
-}
+
+  done();
+};
