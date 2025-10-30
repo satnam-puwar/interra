@@ -172,8 +172,15 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
               ? new UUID(entityId)
               : undefined,
           linkMetadata:
-            linkMetadata !== undefined && linkMetadata != null && linkMetadata !== ''
-              ? JSON.parse(linkMetadata)
+            linkMetadata !== undefined && linkMetadata !== null && linkMetadata !== ''
+              ? ((): Record<string, unknown> | undefined => {
+                  try {
+                    return JSON.parse(linkMetadata);
+                  } catch (error) {
+                    req.log.warn({ error, linkMetadata }, 'Invalid JSON in linkMetadata field');
+                    throw new BadValueError('linkMetadata must be valid JSON');
+                  }
+                })()
               : undefined,
         },
         context: {
