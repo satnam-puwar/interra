@@ -117,4 +117,55 @@ describe('Incident entity', () => {
     expect(updated.createdAt).toEqual(created.createdAt);
     expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(beforeUpdatedAt.getTime());
   });
+
+  it('throws when location format is invalid on create', () => {
+    const payload = {
+      tenantId,
+      name: 'Test',
+      location: 'INVALID',
+      radiusMeters: 10,
+      status: 'active' as const,
+    };
+    expect(() => Incident.create(payload)).toThrow();
+  });
+
+  it('update throws when location is explicitly set to null', () => {
+    const created = Incident.create({
+      tenantId,
+      name: 'Name',
+      location: 'POINT(1 1)',
+      radiusMeters: 10,
+      status: 'active',
+    });
+    expect(() => created.update({ location: null })).toThrow();
+  });
+
+  it('update accepts new valid location and radius', () => {
+    const created = Incident.create({
+      tenantId,
+      name: 'Name',
+      location: 'POINT(1 1)',
+      radiusMeters: 10,
+      status: 'active',
+    });
+    const updated = created.update({ location: 'POINT(2 2)', radiusMeters: 25 });
+    expect(updated.location).toBe('POINT(2 2)');
+    expect(updated.radiusMeters).toBe(25);
+  });
+
+  it('toPlainObject returns serializable values', () => {
+    const inc = Incident.create({
+      tenantId,
+      name: 'Serialize',
+      location: 'POINT(0 0)',
+      radiusMeters: 5,
+      status: 'inactive',
+    });
+    const plain = inc.toPlainObject();
+    expect(plain.tenantId).toEqual(tenantId);
+    expect(plain.name).toBe('Serialize');
+    expect(plain.location).toBe('POINT(0 0)');
+    expect(plain.radiusMeters).toBe(5);
+    expect(plain.status).toBe('inactive');
+  });
 });

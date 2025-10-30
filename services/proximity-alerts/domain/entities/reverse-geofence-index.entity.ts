@@ -11,7 +11,7 @@ export class ReverseGeofenceIndex {
   public readonly loiId: UUID;
   public readonly userId: UUID;
   public readonly distanceMeters: number;
-  public readonly incidentCreationTimestamp: Date;
+  public readonly incidentCreationTimestamp: Date | null;
   public readonly createdAt: Date;
   public readonly updatedAt: Date;
 
@@ -22,7 +22,7 @@ export class ReverseGeofenceIndex {
     distanceMeters: number,
     createdAt: Date,
     updatedAt: Date,
-    incidentCreationTimestamp: Date,
+    incidentCreationTimestamp?: Date | null,
   ) {
     this.incidentId = incidentId;
     this.loiId = loiId;
@@ -31,7 +31,7 @@ export class ReverseGeofenceIndex {
       throw new BadValueError('distanceMeters cannot be negative');
     }
     this.distanceMeters = distanceMeters;
-    this.incidentCreationTimestamp = incidentCreationTimestamp;
+    this.incidentCreationTimestamp = incidentCreationTimestamp ?? null;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -44,7 +44,7 @@ export class ReverseGeofenceIndex {
     loiId: UUID;
     userId: UUID;
     distanceMeters: number;
-    incidentCreationTimestamp: Date;
+    incidentCreationTimestamp?: Date | null;
     createdAt: Date;
     updatedAt: Date;
   }): ReverseGeofenceIndex {
@@ -55,7 +55,7 @@ export class ReverseGeofenceIndex {
       data.distanceMeters,
       data.createdAt,
       data.updatedAt,
-      data.incidentCreationTimestamp,
+      data.incidentCreationTimestamp ?? null,
     );
   }
 
@@ -67,7 +67,7 @@ export class ReverseGeofenceIndex {
     loiId: string;
     userId: string;
     distanceMeters: number;
-    incidentCreationTimestamp: Date;
+    incidentCreationTimestamp: Date | null;
     createdAt: Date;
     updatedAt: Date;
   } {
