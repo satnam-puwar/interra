@@ -154,8 +154,8 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
 
       const attachmentLinks = new Map<string, { downloadUrl: string; expiresAt: Date }>();
       if (generateLinks === true) {
-        // Generate download URLs for the attachments
-        for (const result of results) {
+        // Generate download URLs for the attachments in parallel
+        const generatePromises = results.map(async result => {
           const link = await urlGenerator.generateAttachmentDownloadUrl(
             result.attachment.id,
             expiresIn ?? 3600,
@@ -164,7 +164,13 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
             resolvedTenantId,
           );
 
-          attachmentLinks.set(result.attachment.id.attributes.value, {
+          return { id: result.attachment.id.attributes.value, link };
+        });
+
+        // Await all promises and populate the map with downloadUrl and expiresAt
+        const generated = await Promise.all(generatePromises);
+        for (const { id, link } of generated) {
+          attachmentLinks.set(id, {
             downloadUrl: link.downloadUrl,
             expiresAt: link.expiresAt,
           });
