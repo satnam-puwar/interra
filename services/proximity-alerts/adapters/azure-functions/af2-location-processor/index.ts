@@ -24,6 +24,7 @@ const logger = pino({
 });
 
 let container: ProximityAlertsDIContainer | null = null;
+let containerInitPromise: Promise<ProximityAlertsDIContainer> | null = null;
 
 export const processLocationEventsHandler = async (
   events: unknown[],
@@ -44,11 +45,21 @@ export const processLocationEventsHandler = async (
       return;
     }
 
-    // Lazy-initialize DI container once per instance
+    // Lazy-initialize DI container once per instance, serialized across concurrent invocations
     if (container == null) {
       try {
-        // Direct call to DI container creation function - no compiled bundle needed
-        container = await createProximityAlertsContainer();
+        containerInitPromise ??= createProximityAlertsContainer()
+          .then(c => {
+            container = c;
+            containerInitPromise = null;
+            return c;
+          })
+          .catch((err: unknown) => {
+            // Clear the promise so subsequent attempts can retry
+            containerInitPromise = null;
+            throw err;
+          });
+        await containerInitPromise;
         logger.info('Proximity alerts container initialized');
       } catch (error: unknown) {
         const isErr = error instanceof Error;
@@ -80,9 +91,12 @@ export const processLocationEventsHandler = async (
       let parsed: unknown = raw;
       try {
         parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      } catch (e) {
+      } catch (error: unknown) {
         invalidCount += 1;
-        logger.warn({ error: e instanceof Error ? e.message : String(e) }, 'Invalid JSON event');
+        logger.warn(
+          { error: error instanceof Error ? error.message : String(error) },
+          'Invalid JSON event',
+        );
         continue;
       }
 
@@ -110,9 +124,9 @@ export const processLocationEventsHandler = async (
       { count: validEvents.length, invalidCount, partitionId, success: true },
       'Successfully processed location events',
     );
-  } catch (err) {
-    logger.error({ err }, 'AF2 handler error');
-    throw err;
+  } catch (error: unknown) {
+    logger.error({ error }, 'AF2 handler error');
+    throw error;
   }
 };
 
@@ -140,7 +154,7 @@ process.on('SIGTERM', async () => {
   if (container) {
     try {
       await disposeContainer(container);
-    } catch (error) {
+    } catch (error: unknown) {
       logger.error({ error }, 'Error during cleanup');
     }
   }
@@ -152,7 +166,7 @@ process.on('SIGINT', async () => {
   if (container) {
     try {
       await disposeContainer(container);
-    } catch (error) {
+    } catch (error: unknown) {
       logger.error({ error }, 'Error during cleanup');
     }
   }

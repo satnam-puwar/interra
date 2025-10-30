@@ -214,9 +214,14 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
                 typeof transition.notificationType === 'string' &&
                 transition.notificationType.length > 0;
               if (transition.shouldNotify === true && hasType) {
+                // Ensure dedupe key uses the incident UUID string, not an object
+                const resolvedIncidentForDedupe = createUUIDFromEventData(transition.incidentId);
+                const incidentIdStrForDedupe =
+                  resolvedIncidentForDedupe?.attributes.value ??
+                  extractEventDataValue(transition.incidentId);
                 const shouldEnqueue = await cosmosService.shouldEnqueue(
                   userIdStr,
-                  transition.incidentId,
+                  incidentIdStrForDedupe,
                 );
                 if (shouldEnqueue !== true) {
                   continue;
@@ -314,7 +319,9 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
         continue;
       }
 
-      const shouldEnqueue = await cosmosService.shouldEnqueue(userIdStr, t.incidentId);
+      // Ensure dedupe key uses the incident UUID string, not an object
+      const incidentIdStrForDedupe = resolvedIncident.attributes.value ?? incidentIdStr;
+      const shouldEnqueue = await cosmosService.shouldEnqueue(userIdStr, incidentIdStrForDedupe);
       if (shouldEnqueue !== true) {
         continue;
       }
