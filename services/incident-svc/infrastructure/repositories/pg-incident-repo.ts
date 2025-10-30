@@ -1,5 +1,9 @@
 import { type Kysely, sql } from 'kysely';
-import type { IIncidentRepository } from '@domain/interfaces';
+import type {
+  IIncidentRepository,
+  IncidentListRepoQuery,
+  IncidentListRepoResponse,
+} from '@domain/interfaces';
 import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -152,5 +156,142 @@ export class PgIncidentRepo implements IIncidentRepository {
       createdBy: new UUID(incidentRow.createdBy),
       updatedBy: new UUID(incidentRow.updatedBy),
     });
+  }
+
+  async getIncidentList(query: IncidentListRepoQuery): Promise<IncidentListRepoResponse> {
+    const { tenantId, filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
+    const offset = (pagination.page - 1) * pagination.limit;
+
+    // Build base query with tenant isolation
+    let baseQuery = this._client
+      .selectFrom('core.incidents')
+      .where('core.incidents.tenantId', '=', tenantId.attributes.value);
+
+    // Apply incident status filter (multi-select)
+    if (filters.incidentStatus && filters.incidentStatus.length > 0) {
+      baseQuery = baseQuery.where('core.incidents.incidentStatus', 'in', filters.incidentStatus);
+    }
+
+    // Apply incident type filter (multi-select)
+    if (filters.incidentTypeId && filters.incidentTypeId.length > 0) {
+      baseQuery = baseQuery.where('core.incidents.incidentTypeId', 'in', filters.incidentTypeId);
+    }
+
+    // Apply agency filter (multi-select using EXISTS subquery)
+    if (filters.agencyIds && filters.agencyIds.length > 0) {
+      baseQuery = baseQuery.where(eb =>
+        eb.exists(
+          eb
+            .selectFrom('core.incident_agencies')
+            .select('core.incident_agencies.incidentId')
+            .whereRef('core.incident_agencies.incidentId', '=', 'core.incidents.id')
+            .where('core.incident_agencies.agencyId', 'in', filters.agencyIds!),
+        ),
+      );
+    }
+
+    // Apply isPublic filter
+    if (filters.isPublic !== undefined) {
+      baseQuery = baseQuery.where('core.incidents.isPublic', '=', filters.isPublic);
+    }
+
+    // Apply start date filter (incidents starting on or after this date)
+    if (filters.startDate) {
+      baseQuery = baseQuery.where('core.incidents.startedAt', '>=', filters.startDate);
+    }
+
+    // Apply search filter (search in name, description, locationDescription)
+    const searchText = filters.search?.trim();
+    if (searchText !== undefined && searchText !== null && searchText.length > 0) {
+      const searchTerm = `%${searchText}%`;
+      baseQuery = baseQuery.where(eb =>
+        eb.or([
+          eb('core.incidents.name', 'ilike', searchTerm),
+          eb('core.incidents.description', 'ilike', searchTerm),
+          eb('core.incidents.locationDescription', 'ilike', searchTerm),
+        ]),
+      );
+    }
+
+    // Get total count before pagination
+    const totalResult = await baseQuery
+      .select(({ fn }) => [fn.countAll().as('total')])
+      .executeTakeFirst();
+
+    const total = Number(totalResult?.total ?? 0);
+
+    // Apply sorting
+    if (sort) {
+      const sortColumn = PgIncidentRepo.mapSortField(sort.field);
+      // Required for Kysely's type-safe orderBy with dynamic columns
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      baseQuery = baseQuery.orderBy(sql.ref(sortColumn) as any, sort.direction);
+    } else {
+      // Default sort by startedAt descending (most recent first)
+      baseQuery = baseQuery.orderBy('core.incidents.startedAt', 'desc');
+    }
+
+    // Apply pagination and select fields (no joins - status/type/agencies will be fetched in service layer)
+    const incidents = await baseQuery
+      .select([
+        'core.incidents.id',
+        'core.incidents.name',
+        'core.incidents.description',
+        'core.incidents.incidentStatus',
+        'core.incidents.incidentTypeId',
+        'core.incidents.state',
+        'core.incidents.startedAt',
+        'core.incidents.endedAt',
+        'core.incidents.isPublic',
+        'core.incidents.locationDescription',
+        sql<Point | null>`ST_AsGeoJSON("core"."incidents"."geom")::json`.as('geom'),
+        'core.incidents.createdAt',
+        'core.incidents.updatedAt',
+        'core.incidents.createdBy',
+        'core.incidents.updatedBy',
+      ])
+      .limit(pagination.limit)
+      .offset(offset)
+      .execute();
+
+    // Map to repository items (status, type, and agencies will be fetched in service layer)
+    const incidentListItems = incidents.map(incident => ({
+      id: new UUID(incident.id),
+      createdAt: incident.createdAt,
+      updatedAt: incident.updatedAt,
+      createdBy: new UUID(incident.createdBy),
+      updatedBy: new UUID(incident.updatedBy),
+      name: incident.name,
+      description: incident.description ?? null,
+      incidentStatusId: new UUID(incident.incidentStatus),
+      incidentTypeId: new UUID(incident.incidentTypeId),
+      state: incident.state,
+      startedAt: incident.startedAt,
+      endedAt: incident.endedAt ?? null,
+      isPublic: incident.isPublic,
+      locationDescription: incident.locationDescription ?? null,
+      geom: incident.geom ?? null,
+    }));
+
+    return {
+      incidents: incidentListItems,
+      pagination: {
+        total,
+        page: pagination.page,
+        limit: pagination.limit,
+      },
+    };
+  }
+
+  private static mapSortField(field: string): string {
+    const fieldMap: Record<string, string> = {
+      name: 'core.incidents.name',
+      startedAt: 'core.incidents.startedAt',
+      endedAt: 'core.incidents.endedAt',
+      createdAt: 'core.incidents.createdAt',
+      updatedAt: 'core.incidents.updatedAt',
+      incidentStatus: 'core.incidents.incidentStatus',
+    };
+    return fieldMap[field] ?? 'core.incidents.startedAt';
   }
 }

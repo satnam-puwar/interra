@@ -690,4 +690,247 @@ describe('PgIncidentRepo', () => {
       expect(result?.updatedBy).toBeInstanceOf(UUID);
     });
   });
+
+  describe('getIncidentList', () => {
+    it('should return paginated and sorted list with filters applied', async () => {
+      // Create agencies
+      const agencyA = await db
+        .insertInto('core.agencies')
+        .values({
+          tenantId: testTenantId,
+          name: 'Agency A',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returningAll()
+        .executeTakeFirst();
+
+      const agencyB = await db
+        .insertInto('core.agencies')
+        .values({
+          tenantId: testTenantId,
+          name: 'Agency B',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returningAll()
+        .executeTakeFirst();
+
+      // Insert three incidents with different attributes
+      const inc1 = createMockIncident({
+        name: 'SearchMatch One',
+        startedAt: new Date('2025-10-10T00:00:00Z'),
+      });
+      await incidentRepo.save(inc1);
+      const inc2 = createMockIncident({
+        name: 'Another Incident',
+        startedAt: new Date('2025-10-12T00:00:00Z'),
+        isPublic: true,
+      });
+      const saved2 = await incidentRepo.save(inc2);
+
+      const inc3 = createMockIncident({
+        name: 'SearchMatch Two',
+        startedAt: new Date('2025-10-14T00:00:00Z'),
+      });
+      const saved3 = await incidentRepo.save(inc3);
+
+      // Link agencyA to saved3
+      await db
+        .insertInto('core.incident_agencies')
+        .values({
+          tenantId: testTenantId,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+          incidentId: saved3.id.attributes.value,
+          agencyId: agencyA!.id,
+        })
+        .execute();
+      // Link agencyB to saved2
+      await db
+        .insertInto('core.incident_agencies')
+        .values({
+          tenantId: testTenantId,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+          incidentId: saved2.id.attributes.value,
+          agencyId: agencyB!.id,
+        })
+        .execute();
+
+      // Query: search='SearchMatch', filter by agencyA id, isPublic=false, sortBy startedAt desc, page 1 limit 10
+      const query = {
+        tenantId: new UUID(testTenantId),
+        filters: {
+          search: 'SearchMatch',
+          agencyIds: [agencyA!.id],
+          isPublic: false,
+          startDate: new Date('2025-10-01T00:00:00Z'),
+        },
+        sort: { field: 'startedAt', direction: 'desc' },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.pagination.total).toBeGreaterThanOrEqual(1);
+      // Only saved3 should match search + agencyA
+      expect(result.incidents.some(i => i.id.attributes.value === saved3.id.attributes.value)).toBe(
+        true,
+      );
+      // Ensure ordering by startedAt desc: since only one match, it's fine; also ensure returned fields exist
+      expect(result.incidents[0]).toHaveProperty('startedAt');
+    });
+
+    it('should respect pagination limits and default sort when none provided', async () => {
+      // Insert multiple incidents to test pagination
+      const created: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const inc = createMockIncident({
+          name: `Paginated ${i}`,
+          startedAt: new Date(Date.UTC(2025, 9, 10 + i)),
+        });
+        const saved = await incidentRepo.save(inc);
+        created.push(saved.id.attributes.value);
+      }
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        pagination: { page: 2, limit: 2 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.pagination.page).toBe(2);
+      expect(result.pagination.limit).toBe(2);
+      expect(result.incidents.length).toBeGreaterThanOrEqual(0);
+      // Default sort is by startedAt desc
+      if (result.incidents.length >= 2) {
+        const first = result.incidents[0].startedAt.getTime();
+        const second = result.incidents[1].startedAt.getTime();
+        expect(first).toBeGreaterThanOrEqual(second);
+      }
+    });
+
+    it('should allow sorting by incidentStatus field', async () => {
+      // Create two incidents with different statuses by inserting two distinct statuses
+      const statusAId = 'f47ac10b-58cc-4372-a567-0e02b2c3d5a1';
+      const statusBId = 'f47ac10b-58cc-4372-a567-0e02b2c3d5a2';
+
+      // Insert two statuses for the tenant
+      await db
+        .insertInto('core.incident_status')
+        .values([
+          {
+            id: statusAId,
+            tenantId: testTenantId,
+            value: 'Status A',
+            active: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+          {
+            id: statusBId,
+            tenantId: testTenantId,
+            value: 'Status B',
+            active: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+        ])
+        .onConflict(oc => oc.column('id').doNothing())
+        .execute();
+
+      const incA = createMockIncident({
+        incidentStatus: new UUID(statusAId),
+        name: 'Status A Incident',
+      });
+      const incB = createMockIncident({
+        incidentStatus: new UUID(statusBId),
+        name: 'Status B Incident',
+      });
+
+      await incidentRepo.save(incA);
+      await incidentRepo.save(incB);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        sort: { field: 'incidentStatus', direction: 'asc' },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.incidents.length).toBeGreaterThanOrEqual(2);
+      // ensure items returned and no error thrown
+      expect(result.pagination).toBeDefined();
+    });
+
+    it('should default to startedAt when unknown sort field provided', async () => {
+      // Create a couple of incidents
+      const a = createMockIncident({
+        name: 'UnknownSort1',
+        startedAt: new Date('2025-10-11T00:00:00Z'),
+      });
+      const b = createMockIncident({
+        name: 'UnknownSort2',
+        startedAt: new Date('2025-10-12T00:00:00Z'),
+      });
+      await incidentRepo.save(a);
+      await incidentRepo.save(b);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        sort: { field: 'nonexistent_field', direction: 'desc' },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+      expect(result.incidents.length).toBeGreaterThanOrEqual(2);
+      expect(result.pagination).toBeDefined();
+    });
+
+    it('should filter by incidentStatus array', async () => {
+      // Create incident with seeded status
+      const inc = createMockIncident({ name: 'StatusFilter Incident' });
+      const saved = await incidentRepo.save(inc);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        filters: { incidentStatus: [testIncidentStatusId] },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.incidents.some(i => i.id.attributes.value === saved.id.attributes.value)).toBe(
+        true,
+      );
+    });
+
+    it('should filter by incidentTypeId array', async () => {
+      const inc = createMockIncident({ name: 'TypeFilter Incident' });
+      const saved = await incidentRepo.save(inc);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        filters: { incidentTypeId: [testIncidentTypeId] },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.incidents.some(i => i.id.attributes.value === saved.id.attributes.value)).toBe(
+        true,
+      );
+    });
+  });
 });

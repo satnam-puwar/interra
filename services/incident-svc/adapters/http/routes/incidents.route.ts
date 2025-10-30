@@ -11,11 +11,20 @@ import {
   incidentSchema,
   createIncidentRequestSchema,
   incidentDetailsSchema,
+  incidentListResponseSchema,
+  incidentListQuerySchema,
 } from '../schemas/incidents.schema';
-import { transformIncidentToDTO, transformIncidentDetailsToDTO } from '@app/dtos';
+import {
+  transformIncidentToDTO,
+  transformIncidentDetailsToDTO,
+  transformIncidentListToDTO,
+} from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Point } from 'geojson';
 import { Type } from '@sinclair/typebox';
+import type { Static } from '@sinclair/typebox';
+
+type IncidentListSortField = 'name' | 'startedAt' | 'endedAt' | 'createdAt' | 'updatedAt';
 
 // HTTP Request DTO - lives in the route layer
 interface CreateIncidentRequestDTO {
@@ -93,6 +102,104 @@ function transformCreateIncidentDTOToPayload(
 
 const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { incidentService } = fastify.diContainer;
+
+  // === Get Incident List ===
+  fastify.get<{
+    Querystring: Static<typeof incidentListQuerySchema>;
+  }>(
+    '/',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Get list of incidents',
+        description: 'Retrieves a paginated list of incidents with filtering and search.',
+        tags: ['Incident'],
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        querystring: incidentListQuerySchema,
+        response: {
+          200: incidentListResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'incident:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'incident', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const queryParams = request.query;
+
+      // Build query object
+      const query: {
+        tenantId: UUID;
+        pagination: { page: number; limit: number };
+        filters?: Record<string, unknown>;
+        sort?: { field: IncidentListSortField; direction: 'asc' | 'desc' };
+      } = {
+        tenantId: resolvedTenantId,
+        pagination: {
+          page: queryParams.page ?? 1,
+          limit: queryParams.limit ?? 20,
+        },
+      };
+
+      // Build filters object
+      const filters: Record<string, unknown> = {};
+
+      if (queryParams.incidentStatus !== undefined) {
+        filters.incidentStatus = queryParams.incidentStatus;
+      }
+
+      if (queryParams.incidentTypeId !== undefined) {
+        filters.incidentTypeId = queryParams.incidentTypeId;
+      }
+
+      if (queryParams.agencyIds !== undefined) {
+        filters.agencyIds = queryParams.agencyIds;
+      }
+
+      if (queryParams.isPublic !== undefined) {
+        filters.isPublic = queryParams.isPublic;
+      }
+
+      if (queryParams.startDate !== undefined) {
+        filters.startDate = queryParams.startDate;
+      }
+
+      if (queryParams.search !== undefined) {
+        filters.search = queryParams.search;
+      }
+
+      // Add filters to query if any exist
+      if (Object.keys(filters).length > 0) {
+        query.filters = filters;
+      }
+
+      // Build sort object
+      if (queryParams.sortBy !== undefined) {
+        query.sort = {
+          field: queryParams.sortBy as IncidentListSortField,
+          direction: queryParams.sortDir ?? 'desc',
+        };
+      }
+
+      const result = await incidentService.getIncidentList(query, principal);
+      const transformedResult = transformIncidentListToDTO(result);
+
+      return reply.status(200).send(transformedResult);
+    },
+  );
 
   // === Create Incident ===
   fastify.post<{

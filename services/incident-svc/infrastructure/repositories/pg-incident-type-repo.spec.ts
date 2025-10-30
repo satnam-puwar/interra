@@ -534,6 +534,15 @@ describe('PgIncidentTypeRepo', () => {
     });
   });
 
+  describe('getById', () => {
+    it('should return null for non-existent id', async () => {
+      const notFound = await incidentTypeRepo.getById(
+        new UUID('00000000-0000-0000-0000-000000000000'),
+      );
+      expect(notFound).toBeNull();
+    });
+  });
+
   describe('reconstruction functions', () => {
     it('should properly reconstruct IncidentType entities from database data', async () => {
       const incidentType = createMockIncidentType({

@@ -1,11 +1,16 @@
 import type { Incident } from '@domain/entities';
-import type { IncidentDetailsServiceData } from '@domain/interfaces/incident-service.interface';
+import type {
+  IncidentDetailsServiceData,
+  IncidentListServiceData,
+} from '@domain/interfaces/incident-service.interface';
 import type { WildfireMetadataDTO } from './wildfire-metadata.dto';
 import type { PerimeterDTO } from './perimeter.dto';
 import type { Point } from 'geojson';
 import { transformCountyToDTO, type CountyDTO } from './county.dto';
 import { transformAgencyToDTO, type AgencyDTO } from './agency.dto';
 import { transformCommandTeamToDTO, type CommandTeamDTO } from './command-team.dto';
+import { transformIncidentStatusToDTO, type IncidentStatusDTO } from './incident-status.dto';
+import { transformIncidentTypeToDTO, type IncidentTypeDTO } from './incident-type.dto';
 
 export interface IncidentDTO {
   id: string;
@@ -33,6 +38,36 @@ export interface IncidentDTO {
     hasAttachments: boolean;
     parentIncidentId?: string | undefined;
     hyperlinks?: unknown[] | undefined;
+  };
+}
+
+export interface IncidentListItemDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    name: string;
+    description?: string | undefined;
+    incidentStatus: IncidentStatusDTO;
+    incidentType: IncidentTypeDTO;
+    state: string;
+    startedAt: string;
+    endedAt?: string | undefined;
+    isPublic: boolean;
+    locationDescription?: string | undefined;
+    geom?: Point | undefined;
+    agencies: AgencyDTO[];
+  };
+}
+
+export interface IncidentListResponseDTO {
+  incidents: IncidentListItemDTO[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
   };
 }
 
@@ -98,6 +133,32 @@ export function transformIncidentToDTO(incident: Incident): IncidentDTO {
       parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
       hyperlinks: incident.attributes.hyperlinks,
     },
+  };
+}
+
+export function transformIncidentListToDTO(data: IncidentListServiceData): IncidentListResponseDTO {
+  return {
+    incidents: data.incidents.map(incident => ({
+      id: incident.id.attributes.value,
+      createdAt: incident.createdAt.toISOString(),
+      updatedAt: incident.updatedAt.toISOString(),
+      createdBy: incident.createdBy.attributes.value,
+      updatedBy: incident.updatedBy.attributes.value,
+      attributes: {
+        name: incident.name,
+        description: incident.description ?? undefined,
+        incidentStatus: transformIncidentStatusToDTO(incident.incidentStatus),
+        incidentType: transformIncidentTypeToDTO(incident.incidentType),
+        state: incident.state,
+        startedAt: incident.startedAt.toISOString(),
+        endedAt: incident.endedAt?.toISOString(),
+        isPublic: incident.isPublic,
+        locationDescription: incident.locationDescription ?? undefined,
+        geom: incident.geom as Point | undefined,
+        agencies: incident.agencies.map(transformAgencyToDTO),
+      },
+    })),
+    pagination: data.pagination,
   };
 }
 

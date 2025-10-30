@@ -5,6 +5,8 @@ import type {
   CommandTeam,
   County,
   Incident,
+  IncidentStatus,
+  IncidentType,
   Perimeter,
   WildfireMetadata,
 } from '@domain/entities';
@@ -59,6 +61,54 @@ export interface IncidentDetailsServiceData {
   perimeters: Perimeter[];
 }
 
+export interface IncidentListQuery {
+  tenantId: UUID;
+  filters?: {
+    search?: string;
+    incidentStatus?: string[];
+    incidentTypeId?: string[];
+    agencyIds?: string[];
+    isPublic?: boolean;
+    startDate?: string;
+  };
+  sort?: {
+    field: string;
+    direction: 'asc' | 'desc';
+  };
+  pagination?: {
+    page: number;
+    limit: number;
+  };
+}
+
+export interface IncidentListServiceItem {
+  id: UUID;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: UUID;
+  updatedBy: UUID;
+  name: string;
+  description: string | null;
+  incidentStatus: IncidentStatus;
+  incidentType: IncidentType;
+  state: string;
+  startedAt: Date;
+  endedAt: Date | null;
+  isPublic: boolean;
+  locationDescription: string | null;
+  geom: unknown | null;
+  agencies: Agency[];
+}
+
+export interface IncidentListServiceData {
+  incidents: IncidentListServiceItem[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export interface IIncidentService {
   createIncident(
     payload: CreateIncidentPayload,
@@ -70,4 +120,5 @@ export interface IIncidentService {
     tenantId: UUID,
     principal: Principal,
   ): Promise<IncidentDetailsServiceData>;
+  getIncidentList(query: IncidentListQuery, principal: Principal): Promise<IncidentListServiceData>;
 }
