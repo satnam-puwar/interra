@@ -5,6 +5,7 @@ import {
   tenantResolutionMiddleware,
   tenantHeaderSchema,
 } from '@intterra/http';
+import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import {
@@ -23,8 +24,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Point } from 'geojson';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-
-type IncidentListSortField = 'name' | 'startedAt' | 'endedAt' | 'createdAt' | 'updatedAt';
+import type { IncidentListQuery, IncidentListSortField } from '@domain/interfaces';
 
 // HTTP Request DTO - lives in the route layer
 interface CreateIncidentRequestDTO {
@@ -140,57 +140,35 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { principal, resolvedTenantId } = request;
       const queryParams = request.query;
 
-      // Build query object
-      const query: {
-        tenantId: UUID;
-        pagination: { page: number; limit: number };
-        filters?: Record<string, unknown>;
-        sort?: { field: IncidentListSortField; direction: 'asc' | 'desc' };
-      } = {
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: ['name', 'startedAt', 'endedAt', 'createdAt', 'updatedAt'],
+        allowedFilterFields: [
+          'incidentStatus',
+          'incidentTypeId',
+          'agencyIds',
+          'isPublic',
+          'startDate',
+          'search',
+        ],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
+
+      const processedQuery = queryBuilder
+        .addRequiredField('tenantId', resolvedTenantId.attributes.value)
+        .build(queryParams);
+
+      const query: IncidentListQuery = {
         tenantId: resolvedTenantId,
-        pagination: {
-          page: queryParams.page ?? 1,
-          limit: queryParams.limit ?? 20,
-        },
+        pagination: processedQuery.pagination,
+        filters: processedQuery.filters,
       };
 
-      // Build filters object
-      const filters: Record<string, unknown> = {};
-
-      if (queryParams.incidentStatus !== undefined) {
-        filters.incidentStatus = queryParams.incidentStatus;
-      }
-
-      if (queryParams.incidentTypeId !== undefined) {
-        filters.incidentTypeId = queryParams.incidentTypeId;
-      }
-
-      if (queryParams.agencyIds !== undefined) {
-        filters.agencyIds = queryParams.agencyIds;
-      }
-
-      if (queryParams.isPublic !== undefined) {
-        filters.isPublic = queryParams.isPublic;
-      }
-
-      if (queryParams.startDate !== undefined) {
-        filters.startDate = queryParams.startDate;
-      }
-
-      if (queryParams.search !== undefined) {
-        filters.search = queryParams.search;
-      }
-
-      // Add filters to query if any exist
-      if (Object.keys(filters).length > 0) {
-        query.filters = filters;
-      }
-
-      // Build sort object
-      if (queryParams.sortBy !== undefined) {
+      if (processedQuery.sort) {
         query.sort = {
-          field: queryParams.sortBy as IncidentListSortField,
-          direction: queryParams.sortDir ?? 'desc',
+          field: processedQuery.sort.field as IncidentListSortField,
+          direction: processedQuery.sort.direction,
         };
       }
 

@@ -61,6 +61,8 @@ export interface IncidentDetailsServiceData {
   perimeters: Perimeter[];
 }
 
+export type IncidentListSortField = 'name' | 'startedAt' | 'endedAt' | 'createdAt' | 'updatedAt';
+
 export interface IncidentListQuery {
   tenantId: UUID;
   filters?: {
@@ -72,7 +74,7 @@ export interface IncidentListQuery {
     startDate?: string;
   };
   sort?: {
-    field: string;
+    field: IncidentListSortField;
     direction: 'asc' | 'desc';
   };
   pagination?: {
