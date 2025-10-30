@@ -38,6 +38,7 @@ export class LocationProcessorService implements ILocationProcessorService {
   private readonly consumerClient: EventHubConsumerClient;
   private isProcessing = false;
   private subscription: Subscription | undefined;
+  private loiUpdateProcessorService?: ILoiUpdateProcessorService;
 
   constructor(
     private readonly config: LocationProcessorConfig,
@@ -51,8 +52,8 @@ export class LocationProcessorService implements ILocationProcessorService {
   }
 
   public setLoiUpdateProcessorService(svc: ILoiUpdateProcessorService): void {
-    // Attach late-bound dependency safely
-    (this.container as LocationProcessorDeps).loiUpdateProcessorService = svc;
+    // Attach late-bound dependency without mutating container
+    this.loiUpdateProcessorService = svc;
   }
 
   async start(): Promise<void> {
@@ -165,7 +166,18 @@ export class LocationProcessorService implements ILocationProcessorService {
 
     // Process each valid LOI update (optional path)
     if (this.config.enableLoiEventsInLocationStream === true && validLoiEvents.length > 0) {
-      const { loiUpdateProcessorService } = this.container;
+      const loiUpdateProcessorService = this.loiUpdateProcessorService;
+      if (loiUpdateProcessorService == null) {
+        logger.warn(
+          {
+            enableLoiEventsInLocationStream: this.config.enableLoiEventsInLocationStream,
+            loiEventCount: validLoiEvents.length,
+          },
+          'LOI events present but loiUpdateProcessorService is not configured; skipping LOI processing',
+        );
+        // Skip LOI processing path when service is missing
+        return;
+      }
       for (const loiEvent of validLoiEvents) {
         try {
           await loiUpdateProcessorService?.processLoiUpdate(loiEvent);
@@ -260,7 +272,7 @@ export class LocationProcessorService implements ILocationProcessorService {
               const incident = await incidentRepository.getById(incidentId);
               if (incident == null) {
                 const incId = extractEventDataValue(incidentId);
-                console.error('Incident lookup returned null', { incidentId: incId });
+                logger.error({ incidentId: incId }, 'Incident lookup returned null');
                 continue;
               }
               incidentsWithRadius.push({ incident, distanceMeters });
@@ -271,38 +283,40 @@ export class LocationProcessorService implements ILocationProcessorService {
               incidentsWithRadius,
             );
 
+            const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> = [];
             for (const transition of transitions) {
-              try {
-                const hasType =
-                  typeof transition.notificationType === 'string' &&
-                  transition.notificationType.length > 0;
-                if (transition.shouldNotify === true && hasType) {
-                  const shouldEnqueue = await cosmosService.shouldEnqueue(
-                    userIdStr,
-                    transition.incidentId,
-                  );
-                  if (shouldEnqueue !== true) {
-                    continue;
-                  }
-                  await cosmosService.enqueueNotification(
-                    userIdStr,
-                    transition.incidentId,
-                    transition.notificationType as string,
-                  );
-                }
-              } catch (err) {
-                const incId = String(transition.incidentId);
-                logger.error(
-                  { userId: userIdStr, incidentId: incId, error: err },
-                  'Error processing catch-up incident for user',
+              const hasType =
+                typeof transition.notificationType === 'string' &&
+                transition.notificationType.length > 0;
+              if (transition.shouldNotify === true && hasType) {
+                const shouldEnqueue = await cosmosService.shouldEnqueue(
+                  userIdStr,
+                  transition.incidentId,
                 );
-                // Mirror to console for unit tests expecting console.error
-                console.error('Error processing catch-up incident for user', {
-                  userId: userIdStr,
-                  incidentId: incId,
-                  error: err,
+                if (shouldEnqueue !== true) {
+                  continue;
+                }
+
+                const resolvedIncident = createUUIDFromEventData(transition.incidentId);
+                if (!resolvedIncident) {
+                  const incId = extractEventDataValue(transition.incidentId);
+                  logger.warn({ incidentId: incId }, 'Skipping catch-up transition due to invalid incidentId');
+                  continue;
+                }
+
+                // userUUID is non-null here by guard above
+                const resolvedUser: UUID = userUUID;
+
+                queueItems.push({
+                  userId: resolvedUser,
+                  incidentId: resolvedIncident,
+                  notificationType: transition.notificationType as string,
                 });
               }
+            }
+
+            if (queueItems.length > 0) {
+              await notificationQueueService.enqueueTransitions(queueItems);
             }
           }
         }
@@ -343,7 +357,7 @@ export class LocationProcessorService implements ILocationProcessorService {
       const incident = await incidentRepository.getById(incidentId);
       if (incident == null) {
         const incId = extractEventDataValue(incidentId);
-        console.error('Incident lookup returned null', { incidentId: incId });
+        logger.error({ incidentId: incId }, 'Incident lookup returned null');
         continue;
       }
       incidentsWithRadius.push({ incident, distanceMeters });
