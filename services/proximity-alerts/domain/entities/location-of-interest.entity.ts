@@ -138,6 +138,20 @@ export class LocationOfInterest {
   update(payload: UpdateLocationOfInterestPayload): LocationOfInterest {
     const now = new Date();
 
+    // Validate provided fields similar to create()
+    if (payload.name !== undefined) {
+      const trimmed = payload.name.trim();
+      if (trimmed.length === 0) {
+        throw new BadValueError('Location of interest name cannot be empty');
+      }
+    }
+
+    if (payload.radiusMeters !== undefined) {
+      if (typeof payload.radiusMeters !== 'number' || payload.radiusMeters <= 0) {
+        throw new BadValueError('Radius must be greater than 0');
+      }
+    }
+
     // Three-state semantics: undefined = keep existing, null = clear, value = set
     const description =
       payload.description === undefined ? this.description : (payload.description ?? undefined);
@@ -149,7 +163,7 @@ export class LocationOfInterest {
     return new LocationOfInterest(
       this.loiId,
       payload.userId ?? this.userId,
-      payload.name ?? this.name,
+      payload.name !== undefined ? payload.name.trim() : this.name,
       payload.location ?? this.location,
       payload.radiusMeters ?? this.radiusMeters,
       payload.enabled ?? this.enabled,
