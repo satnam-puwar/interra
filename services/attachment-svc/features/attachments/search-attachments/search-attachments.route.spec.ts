@@ -77,14 +77,17 @@ describe('search-attachments route', () => {
 
       expect(res.statusCode).toBe(200);
       expect(searchAttachments.execute).toHaveBeenCalledWith({
-        criteria: expect.objectContaining({
+        data: {
+          criteria: expect.objectContaining({
+            limit: 100,
+            sortOrder: 'desc',
+            includeDeleted: false,
+          }),
+        },
+        context: {
+          principal: mockPrincipal,
           tenantId: mockPrincipal.tenantId,
-          limit: 100,
-          sortOrder: 'desc',
-          includeDeleted: false,
-        }),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        },
       });
 
       const body = JSON.parse(res.body);
@@ -116,15 +119,18 @@ describe('search-attachments route', () => {
 
       expect(res.statusCode).toBe(200);
       expect(searchAttachments.execute).toHaveBeenCalledWith({
-        criteria: expect.objectContaining({
+        data: {
+          criteria: expect.objectContaining({
+            contentType: 'application/pdf',
+            limit: 50,
+            sortOrder: 'asc',
+            includeDeleted: true,
+          }),
+        },
+        context: {
+          principal: mockPrincipal,
           tenantId: mockPrincipal.tenantId,
-          contentType: 'application/pdf',
-          limit: 50,
-          sortOrder: 'asc',
-          includeDeleted: true,
-        }),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        },
       });
 
       const body = JSON.parse(res.body);
@@ -158,12 +164,16 @@ describe('search-attachments route', () => {
 
       expect(res.statusCode).toBe(200);
       expect(searchAttachments.execute).toHaveBeenCalledWith({
-        criteria: expect.objectContaining({
-          fromDate: new Date(fromDate),
-          toDate: new Date(toDate),
-        }),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: {
+          criteria: expect.objectContaining({
+            fromDate: new Date(fromDate),
+            toDate: new Date(toDate),
+          }),
+        },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 
@@ -187,12 +197,16 @@ describe('search-attachments route', () => {
 
       expect(res.statusCode).toBe(200);
       expect(searchAttachments.execute).toHaveBeenCalledWith({
-        criteria: expect.objectContaining({
-          cursor,
-          limit: 20,
-        }),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: {
+          criteria: expect.objectContaining({
+            cursor,
+            limit: 20,
+          }),
+        },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 

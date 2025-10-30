@@ -2,10 +2,12 @@ import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { Attachment, AttachmentLink } from '@src/domain/entities';
 
+// Attachment Attributes Schema
 export const attachmentIdParamsSchema = Type.Object({
   attachmentId: Type.String({ format: 'uuid' }),
 });
 
+// Attachment Response Schema and DTO Mapper
 export const attachmentAttributes = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
   fileName: Type.String(),
@@ -54,17 +56,18 @@ export function mapAttachmentToDTO(attachment: Attachment): AttachmentResponseSc
   };
 }
 
-export const attachmentLinkAttributes = Type.Object({
-  tenantId: Type.String({ format: 'uuid' }),
-  attachmentId: Type.String({ format: 'uuid' }),
-  entityType: Type.String(),
-  entityId: Type.String({ format: 'uuid' }),
-  metadata: Type.Optional(Type.Any()),
-});
+// Attachment Links Response Schema and DTO Mapper
+export const attachmentLinkResponseSchema = createEntitySchema(
+  Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    attachmentId: Type.String({ format: 'uuid' }),
+    entityType: Type.String(),
+    entityId: Type.String({ format: 'uuid' }),
+    metadata: Type.Optional(Type.Any()),
+  }),
+);
 
-export const attachmentLinkResponseSchema = createEntitySchema(attachmentLinkAttributes);
-
-export interface AttachmenLinkResponseDTO {
+export interface AttachmentLinkResponseDTO {
   id: string;
   createdAt: string;
   createdBy: string;
@@ -81,7 +84,7 @@ export interface AttachmenLinkResponseDTO {
 
 export function mapAttachmentLinkToAttachmentLinkResponseDTO(
   link: AttachmentLink,
-): AttachmenLinkResponseDTO {
+): AttachmentLinkResponseDTO {
   return {
     id: link.id.attributes.value,
     createdBy: link.createdBy.attributes.value,

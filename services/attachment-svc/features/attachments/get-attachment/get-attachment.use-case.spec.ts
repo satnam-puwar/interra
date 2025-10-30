@@ -33,7 +33,10 @@ describe('GetAttachmentUseCase', () => {
 
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
 
-      const result = await useCase.execute({ id: attachmentId, principal });
+      const result = await useCase.execute({
+        data: { id: attachmentId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(result).toEqual(mockAttachment);
       expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
@@ -44,7 +47,10 @@ describe('GetAttachmentUseCase', () => {
 
       attachmentRepository.findById.mockResolvedValue(null);
 
-      const result = await useCase.execute({ id: attachmentId, principal });
+      const result = await useCase.execute({
+        data: { id: attachmentId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(result).toBeNull();
     });

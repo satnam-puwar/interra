@@ -14,6 +14,6 @@ export interface IUrlGenerator {
     expiresInSeconds: number,
     contentDisposition: 'inline' | 'attachment',
     principal: Principal,
-    tenantId?: UUID,
+    tenantId: UUID,
   ): Promise<GenerateAttachmentDownloadUrlResponse>;
 }

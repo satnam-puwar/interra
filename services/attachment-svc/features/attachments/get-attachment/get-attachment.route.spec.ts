@@ -72,9 +72,11 @@ describe('get-attachment route', () => {
 
       expect(res.statusCode).toBe(200);
       expect(getAttachment.execute).toHaveBeenCalledWith({
-        id: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { id: expect.any(UUID) },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
 
       const body = JSON.parse(res.body);

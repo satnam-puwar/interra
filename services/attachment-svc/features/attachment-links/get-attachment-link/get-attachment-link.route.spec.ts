@@ -79,9 +79,8 @@ describe('get-attachment-link routes', () => {
       expect(body.links[0].attributes.entityType).toBe('IncidentReport');
       expect(body.links[1].attributes.entityType).toBe('MediaReport');
       expect(getAttachmentLinks.execute).toHaveBeenCalledWith({
-        attachmentId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { attachmentId: expect.any(UUID) },
+        context: { principal: mockPrincipal, tenantId: mockPrincipal.tenantId },
       });
     });
 

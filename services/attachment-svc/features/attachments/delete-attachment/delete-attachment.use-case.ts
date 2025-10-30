@@ -1,15 +1,13 @@
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories/';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
-import type { IUseCase } from '@intterra/shared-domain/use-case';
+import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export interface DeleteAttachmentRequest {
+export type DeleteAttachmentRequest = UseCaseRequest<{
   id: UUID;
-  principal: Principal;
-  tenantId?: UUID;
-}
+}>;
 
 export type IDeleteAttachmentUseCase = IUseCase<DeleteAttachmentRequest>;
 
@@ -21,23 +19,25 @@ export class DeleteAttachmentUseCase implements IDeleteAttachmentUseCase {
   ) {}
 
   async execute(request: DeleteAttachmentRequest): Promise<void> {
-    const { id, principal, tenantId } = request;
-    const targetTenant = tenantId ?? principal.tenantId;
-    await this.enforceAttachmentDelete(principal, id, targetTenant);
+    const {
+      data: { id },
+      context: { principal, tenantId },
+    } = request;
+    await this.enforceAttachmentDelete(principal, id, tenantId);
 
-    const attachment = await this.attachmentRepository.findById(id, targetTenant);
+    const attachment = await this.attachmentRepository.findById(id, tenantId);
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
 
     // Check for active links
-    const activeLinks = await this.attachmentLinkRepository.findByAttachment(id, targetTenant);
+    const activeLinks = await this.attachmentLinkRepository.findByAttachment(id, tenantId);
     if (activeLinks.length > 0) {
       throw new BadValueError('Cannot delete attachment with active entity links');
     }
 
     // Soft delete attachment
-    await this.attachmentRepository.delete(id, principal, targetTenant);
+    await this.attachmentRepository.delete(id, principal, tenantId);
 
     // Note: Physical file deletion should be done via background job for safety
   }

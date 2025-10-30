@@ -43,7 +43,10 @@ describe('DeleteAttachmentUseCase', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.findByAttachment.mockResolvedValue([]);
 
-      await useCase.execute({ id: attachmentId, principal });
+      await useCase.execute({
+        data: { id: attachmentId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(attachmentRepository.delete).toHaveBeenCalledWith(
         attachmentId,
@@ -60,7 +63,12 @@ describe('DeleteAttachmentUseCase', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.findByAttachment.mockResolvedValue([mockLink]);
 
-      await expect(useCase.execute({ id: attachmentId, principal })).rejects.toThrow(BadValueError);
+      await expect(
+        useCase.execute({
+          data: { id: attachmentId },
+          context: { principal, tenantId: principal.tenantId },
+        }),
+      ).rejects.toThrow(BadValueError);
       expect(attachmentRepository.delete).not.toHaveBeenCalled();
     });
 
@@ -69,7 +77,12 @@ describe('DeleteAttachmentUseCase', () => {
 
       attachmentRepository.findById.mockResolvedValue(null);
 
-      await expect(useCase.execute({ id: attachmentId, principal })).rejects.toThrow(NotFoundError);
+      await expect(
+        useCase.execute({
+          data: { id: attachmentId },
+          context: { principal, tenantId: principal.tenantId },
+        }),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 });

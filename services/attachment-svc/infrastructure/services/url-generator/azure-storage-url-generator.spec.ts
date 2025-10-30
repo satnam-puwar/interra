@@ -49,6 +49,7 @@ describe('AzureStorageUrlGenerator', () => {
         expiresInSeconds,
         'attachment',
         principal,
+        principal.tenantId,
       );
 
       expect(result.downloadUrl).toBe('https://download.url/test.pdf');
@@ -69,7 +70,13 @@ describe('AzureStorageUrlGenerator', () => {
       attachmentRepository.findById.mockResolvedValue(null);
 
       await expect(
-        urlGenerator.generateAttachmentDownloadUrl(attachmentId, 3600, 'attachment', principal),
+        urlGenerator.generateAttachmentDownloadUrl(
+          attachmentId,
+          3600,
+          'attachment',
+          principal,
+          principal.tenantId,
+        ),
       ).rejects.toThrow(NotFoundError);
     });
   });

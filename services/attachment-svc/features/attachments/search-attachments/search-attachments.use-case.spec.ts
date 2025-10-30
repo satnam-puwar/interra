@@ -39,13 +39,18 @@ describe('SearchAttachmentsUseCase', () => {
       attachmentRepository.findMany.mockResolvedValue(mockResult);
 
       const result = await useCase.execute({
-        criteria: {
-          tenantId: principal.tenantId,
-          contentType: 'application/pdf',
-          limit: 10,
-          sortOrder: 'desc',
+        data: {
+          criteria: {
+            tenantId: principal.tenantId,
+            contentType: 'application/pdf',
+            limit: 10,
+            sortOrder: 'desc',
+          },
         },
-        principal,
+        context: {
+          principal,
+          tenantId: principal.tenantId,
+        },
       });
 
       expect(result).toEqual(mockResult);

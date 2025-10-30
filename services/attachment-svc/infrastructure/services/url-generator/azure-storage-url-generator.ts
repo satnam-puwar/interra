@@ -21,12 +21,11 @@ export class AzureStorageUrlGenerator implements IUrlGenerator {
     expiresInSeconds: number,
     contentDisposition: 'inline' | 'attachment',
     principal: Principal,
-    tenantId?: UUID,
+    tenantId: UUID,
   ): Promise<GenerateAttachmentDownloadUrlResponse> {
-    const targetTenant = tenantId ?? principal.tenantId;
-    await this.enforceAttachmentRead(principal, id, targetTenant);
+    await this.enforceAttachmentRead(principal, id, tenantId);
 
-    const attachment = await this.attachmentRepository.findById(id, targetTenant);
+    const attachment = await this.attachmentRepository.findById(id, tenantId);
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }

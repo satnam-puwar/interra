@@ -28,11 +28,11 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       .values({
         id: id.attributes.value,
         tenantId: request.tenantId.attributes.value,
-        storageUri: (request as CreateAttachmentRequest & { storageUri: string }).storageUri,
+        storageUri: request.storageUri,
         fileName: request.fileName,
         fileDescription: request.fileDescription ?? null,
         fileSize: request.fileBuffer.length,
-        fileHash: (request as CreateAttachmentRequest & { fileHash: string }).fileHash,
+        fileHash: request.fileHash,
         contentType: request.contentType,
         createdBy: request.createdBy.attributes.value,
         updatedBy: request.createdBy.attributes.value,

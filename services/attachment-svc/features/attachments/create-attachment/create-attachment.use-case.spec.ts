@@ -49,13 +49,17 @@ describe('CreateAttachmentUseCase', () => {
   describe('createAttachment', () => {
     it('should create a new attachment when file does not exist', async () => {
       const request: CreateAttachmentRequest = {
-        fileName: 'test.pdf',
-        contentType: 'application/pdf',
-        fileBuffer: Buffer.from('test content'),
-        fileDescription: 'Test file',
-        tenantId: principal.tenantId,
-        createdBy: principal.userId,
-        principal,
+        data: {
+          fileName: 'test.pdf',
+          contentType: 'application/pdf',
+          fileBuffer: Buffer.from('test content'),
+          fileDescription: 'Test file',
+          createdBy: principal.userId,
+        },
+        context: {
+          principal,
+          tenantId: principal.tenantId,
+        },
       };
 
       const mockAttachment = createMockAttachment();
@@ -82,13 +86,17 @@ describe('CreateAttachmentUseCase', () => {
 
     it('should reuse existing attachment when file hash matches', async () => {
       const request: CreateAttachmentRequest = {
-        fileName: 'test.pdf',
-        contentType: 'application/pdf',
-        fileBuffer: Buffer.from('test content'),
-        fileDescription: 'Test file',
-        tenantId: principal.tenantId,
-        createdBy: principal.userId,
-        principal,
+        data: {
+          fileName: 'test.pdf',
+          contentType: 'application/pdf',
+          fileBuffer: Buffer.from('test content'),
+          fileDescription: 'Test file',
+          createdBy: principal.userId,
+        },
+        context: {
+          principal,
+          tenantId: principal.tenantId,
+        },
       };
 
       const existingAttachment = createMockAttachment();
@@ -107,16 +115,20 @@ describe('CreateAttachmentUseCase', () => {
     it('should create entity link when entityType and entityId are provided', async () => {
       const entityId = new UUID();
       const request: CreateAttachmentRequest = {
-        fileName: 'test.pdf',
-        contentType: 'application/pdf',
-        fileBuffer: Buffer.from('test content'),
-        fileDescription: 'Test file',
-        tenantId: principal.tenantId,
-        createdBy: principal.userId,
-        entityType: 'IncidentReport',
-        entityId: entityId,
-        linkMetadata: { field: 'value' },
-        principal,
+        data: {
+          fileName: 'test.pdf',
+          contentType: 'application/pdf',
+          fileBuffer: Buffer.from('test content'),
+          fileDescription: 'Test file',
+          createdBy: principal.userId,
+          entityType: 'IncidentReport',
+          entityId: entityId,
+          linkMetadata: { field: 'value' },
+        },
+        context: {
+          principal,
+          tenantId: principal.tenantId,
+        },
       };
 
       const mockAttachment = createMockAttachment();
@@ -142,13 +154,17 @@ describe('CreateAttachmentUseCase', () => {
 
     it('should enforce authorization for attachment create', async () => {
       const request: CreateAttachmentRequest = {
-        fileName: 'test.pdf',
-        contentType: 'application/pdf',
-        fileBuffer: Buffer.from('test content'),
-        fileDescription: 'Test file',
-        tenantId: principal.tenantId,
-        createdBy: principal.userId,
-        principal,
+        data: {
+          fileName: 'test.pdf',
+          contentType: 'application/pdf',
+          fileBuffer: Buffer.from('test content'),
+          fileDescription: 'Test file',
+          createdBy: principal.userId,
+        },
+        context: {
+          principal,
+          tenantId: principal.tenantId,
+        },
       };
 
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));

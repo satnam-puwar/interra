@@ -178,10 +178,11 @@ describe('entity routes', () => {
       expect(body.attachments[0].links[0].id).toBe(link1.id.attributes.value);
       expect(body.attachments[1].attachment.id).toBe(attachment2.id.attributes.value);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        entityType: 'IncidentReport',
-        entityId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { entityType: 'IncidentReport', entityId: expect.any(UUID) },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 
@@ -220,10 +221,11 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        entityType: 'MediaReport',
-        entityId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { entityType: 'MediaReport', entityId: expect.any(UUID) },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 
@@ -308,10 +310,11 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        entityType: 'User-Profile',
-        entityId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { entityType: 'User-Profile', entityId: expect.any(UUID) },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 
@@ -368,10 +371,11 @@ describe('entity routes', () => {
       expect(body.attachments[0].links[0].id).toBe(link1.id.attributes.value);
       expect(body.attachments[1].attachment.id).toBe(attachment2.id.attributes.value);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        entityType: 'IncidentReport',
-        entityId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { entityType: 'IncidentReport', entityId: expect.any(UUID) },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 
@@ -405,10 +409,11 @@ describe('entity routes', () => {
       });
       expect(response.statusCode).toBe(200);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        entityType: 'MediaReport',
-        entityId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { entityType: 'MediaReport', entityId: expect.any(UUID) },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 
@@ -497,10 +502,11 @@ describe('entity routes', () => {
       });
       expect(response.statusCode).toBe(200);
       expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        entityType: 'User-Profile',
-        entityId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { entityType: 'User-Profile', entityId: expect.any(UUID) },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 

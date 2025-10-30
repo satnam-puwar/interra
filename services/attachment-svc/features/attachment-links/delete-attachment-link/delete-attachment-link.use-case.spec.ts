@@ -34,7 +34,10 @@ describe('DeleteAttachmentLinkUseCase', () => {
 
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
 
-      await useCase.execute({ attachmentId, linkId, principal });
+      await useCase.execute({
+        data: { attachmentId, linkId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(
         linkId,
@@ -49,9 +52,12 @@ describe('DeleteAttachmentLinkUseCase', () => {
 
       attachmentLinkRepository.findById.mockResolvedValue(null);
 
-      await expect(useCase.execute({ attachmentId, linkId, principal })).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        useCase.execute({
+          data: { attachmentId, linkId },
+          context: { principal, tenantId: principal.tenantId },
+        }),
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('should throw NotFoundError when link belongs to different attachment', async () => {
@@ -69,9 +75,12 @@ describe('DeleteAttachmentLinkUseCase', () => {
 
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
 
-      await expect(useCase.execute({ attachmentId, linkId, principal })).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        useCase.execute({
+          data: { attachmentId, linkId },
+          context: { principal, tenantId: principal.tenantId },
+        }),
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('should enforce authorization for link delete', async () => {
@@ -82,9 +91,12 @@ describe('DeleteAttachmentLinkUseCase', () => {
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(useCase.execute({ attachmentId, linkId, principal })).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(
+        useCase.execute({
+          data: { attachmentId, linkId },
+          context: { principal, tenantId: principal.tenantId },
+        }),
+      ).rejects.toThrow('Unauthorized');
     });
   });
 });

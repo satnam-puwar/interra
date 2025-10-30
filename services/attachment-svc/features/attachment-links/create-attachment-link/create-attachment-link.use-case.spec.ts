@@ -53,11 +53,16 @@ describe('CreateAttachmentLinkUseCase', () => {
       attachmentLinkRepository.create.mockResolvedValue(mockLink);
 
       const result = await useCase.execute({
-        attachmentId,
-        entityType,
-        entityId,
-        metadata,
-        principal,
+        data: {
+          attachmentId,
+          entityType,
+          entityId,
+          metadata,
+        },
+        context: {
+          principal,
+          tenantId: principal.tenantId,
+        },
       });
 
       expect(result).toEqual(mockLink);
@@ -81,11 +86,16 @@ describe('CreateAttachmentLinkUseCase', () => {
 
       await expect(
         useCase.execute({
-          attachmentId,
-          entityType: 'IncidentReport',
-          entityId,
-          metadata: undefined,
-          principal,
+          data: {
+            attachmentId,
+            entityType: 'IncidentReport',
+            entityId,
+            metadata: undefined,
+          },
+          context: {
+            principal,
+            tenantId: principal.tenantId,
+          },
         }),
       ).rejects.toThrow(NotFoundError);
     });
@@ -98,11 +108,16 @@ describe('CreateAttachmentLinkUseCase', () => {
 
       await expect(
         useCase.execute({
-          attachmentId,
-          entityType: 'IncidentReport',
-          entityId,
-          metadata: undefined,
-          principal,
+          data: {
+            attachmentId,
+            entityType: 'IncidentReport',
+            entityId,
+            metadata: undefined,
+          },
+          context: {
+            principal,
+            tenantId: principal.tenantId,
+          },
         }),
       ).rejects.toThrow('Unauthorized');
     });

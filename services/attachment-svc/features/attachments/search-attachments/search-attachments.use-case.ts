@@ -1,15 +1,23 @@
-import type { Attachment, AttachmentSearchCriteria, PaginatedResult } from '@domain/entities/';
+import type { Attachment, PaginatedResult } from '@domain/entities/';
 import type { IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { IUseCase } from '@intterra/shared-domain/use-case';
+import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export interface ISearchAttachmentsRequest {
-  criteria: AttachmentSearchCriteria;
-  principal: Principal;
-  tenantId?: UUID;
-}
+export type ISearchAttachmentsRequest = UseCaseRequest<{
+  criteria: {
+    entityType?: string | undefined;
+    entityId?: UUID | undefined;
+    contentType?: string | undefined;
+    fromDate?: Date | undefined;
+    toDate?: Date | undefined;
+    includeDeleted?: boolean | undefined;
+    limit: number;
+    cursor?: string | undefined;
+    sortOrder: 'asc' | 'desc';
+  };
+}>;
 
 export type ISearchAttachmentsResponse = PaginatedResult<Attachment>;
 
@@ -25,13 +33,15 @@ export class SearchAttachmentsUseCase implements ISearchAttachmentsUseCase {
   ) {}
 
   async execute(request: ISearchAttachmentsRequest): Promise<ISearchAttachmentsResponse> {
-    const { criteria, principal, tenantId } = request;
-    const targetTenant = tenantId ?? principal.tenantId;
-    await this.enforceAttachmentRead(principal, undefined, targetTenant);
+    const {
+      data: { criteria },
+      context: { principal, tenantId },
+    } = request;
+    await this.enforceAttachmentRead(principal, undefined, tenantId);
 
     const tenantScopedCriteria = {
       ...criteria,
-      tenantId: targetTenant,
+      tenantId,
     };
 
     return await this.attachmentRepository.findMany(tenantScopedCriteria);

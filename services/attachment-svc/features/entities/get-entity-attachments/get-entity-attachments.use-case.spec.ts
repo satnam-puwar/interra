@@ -55,7 +55,10 @@ describe('GetEntityAttachmentsUseCase', () => {
         .mockResolvedValueOnce(attachment1)
         .mockResolvedValueOnce(attachment2);
 
-      const result = await useCase.execute({ entityType, entityId, principal });
+      const result = await useCase.execute({
+        data: { entityType, entityId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual({ attachment: attachment1, links: [link1] });
@@ -84,7 +87,10 @@ describe('GetEntityAttachmentsUseCase', () => {
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
       attachmentRepository.findById.mockResolvedValue(attachment);
 
-      const result = await useCase.execute({ entityType, entityId, principal });
+      const result = await useCase.execute({
+        data: { entityType, entityId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(result).toHaveLength(1);
       expect(result[0].attachment).toEqual(attachment);
@@ -108,7 +114,10 @@ describe('GetEntityAttachmentsUseCase', () => {
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
       attachmentRepository.findById.mockResolvedValueOnce(attachment1).mockResolvedValueOnce(null);
 
-      const result = await useCase.execute({ entityType, entityId, principal });
+      const result = await useCase.execute({
+        data: { entityType, entityId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({ attachment: attachment1, links: [link1] });
@@ -120,7 +129,10 @@ describe('GetEntityAttachmentsUseCase', () => {
 
       attachmentLinkRepository.findByEntity.mockResolvedValue([]);
 
-      const result = await useCase.execute({ entityType, entityId, principal });
+      const result = await useCase.execute({
+        data: { entityType, entityId },
+        context: { principal, tenantId: principal.tenantId },
+      });
 
       expect(result).toEqual([]);
     });

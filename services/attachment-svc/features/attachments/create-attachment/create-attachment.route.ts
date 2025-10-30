@@ -160,22 +160,26 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
       }
 
       const result = await createAttachment.execute({
-        tenantId: resolvedTenantId,
-        fileName,
-        fileDescription: fileDescription ?? undefined,
-        fileBuffer,
-        contentType: data.mimetype,
-        createdBy: principal.userId,
-        entityType: entityType ?? undefined,
-        entityId:
-          entityId !== undefined && entityId != null && entityId !== ''
-            ? new UUID(entityId)
-            : undefined,
-        linkMetadata:
-          linkMetadata !== undefined && linkMetadata != null && linkMetadata !== ''
-            ? JSON.parse(linkMetadata)
-            : undefined,
-        principal,
+        data: {
+          fileName,
+          fileDescription: fileDescription ?? undefined,
+          fileBuffer,
+          contentType: data.mimetype,
+          createdBy: principal.userId,
+          entityType: entityType ?? undefined,
+          entityId:
+            entityId !== undefined && entityId != null && entityId !== ''
+              ? new UUID(entityId)
+              : undefined,
+          linkMetadata:
+            linkMetadata !== undefined && linkMetadata != null && linkMetadata !== ''
+              ? JSON.parse(linkMetadata)
+              : undefined,
+        },
+        context: {
+          principal,
+          tenantId: resolvedTenantId,
+        },
       });
 
       return reply.code(201).send({

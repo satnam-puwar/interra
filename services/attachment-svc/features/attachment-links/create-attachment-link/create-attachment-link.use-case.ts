@@ -2,18 +2,16 @@ import type { AttachmentLink } from '@domain/entities';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz/';
 import { NotFoundError } from '@intterra/errors';
-import type { IUseCase } from '@intterra/shared-domain/use-case';
+import type { UseCaseRequest, IUseCase } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export interface CreateAttachmentLinkRequest {
+export type CreateAttachmentLinkRequest = UseCaseRequest<{
   attachmentId: UUID;
   entityType: string;
   entityId: UUID;
   metadata: Record<string, unknown> | undefined;
-  principal: Principal;
-  tenantId?: UUID;
-}
+}>;
 
 export type ICreateAttachmentLinkUseCase = IUseCase<CreateAttachmentLinkRequest, AttachmentLink>;
 
@@ -25,20 +23,22 @@ export class CreateAttachmentLinkUseCase implements ICreateAttachmentLinkUseCase
   ) {}
 
   async execute(request: CreateAttachmentLinkRequest): Promise<AttachmentLink> {
-    const { attachmentId, entityType, entityId, metadata, principal, tenantId } = request;
-    const targetTenant = tenantId ?? principal.tenantId;
+    const {
+      context: { principal, tenantId },
+      data: { attachmentId, entityType, entityId, metadata },
+    } = request;
 
-    await this.enforceAttachmentLinkCreate(principal, entityType, entityId, targetTenant);
+    await this.enforceAttachmentLinkCreate(principal, entityType, entityId, tenantId);
 
     // Verify attachment exists and is accessible
-    const attachment = await this.attachmentRepository.findById(attachmentId, targetTenant);
+    const attachment = await this.attachmentRepository.findById(attachmentId, tenantId);
 
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
     }
 
     return await this.attachmentLinkRepository.create({
-      tenantId: targetTenant,
+      tenantId,
       attachmentId,
       entityType,
       entityId,

@@ -58,9 +58,8 @@ export const deleteAttachmentRoute: FastifyPluginCallback<DeleteAttachmentRouteO
       const { attachmentId } = req.params;
 
       await deleteAttachment.execute({
-        id: new UUID(attachmentId),
-        principal,
-        tenantId: resolvedTenantId,
+        data: { id: new UUID(attachmentId) },
+        context: { principal, tenantId: resolvedTenantId },
       });
       return reply.code(204).send();
     },

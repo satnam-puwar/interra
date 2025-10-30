@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { deleteAttachmentRoute } from './delete-attachment.route';
 import type { IDeleteAttachmentUseCase } from './delete-attachment.use-case';
+import { NotFoundError } from '@intterra/errors';
 
 describe('delete-attachment route', () => {
   let fastify: FastifyInstance;
@@ -71,14 +72,13 @@ describe('delete-attachment route', () => {
 
       expect(res.statusCode).toBe(204);
       expect(deleteAttachment.execute).toHaveBeenCalledWith({
-        id: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: { id: expect.any(UUID) },
+        context: { principal: mockPrincipal, tenantId: mockPrincipal.tenantId },
       });
     });
 
     it('returns 404 when attachment not found', async () => {
-      deleteAttachment.execute.mockRejectedValueOnce(new Error('Attachment not found'));
+      deleteAttachment.execute.mockRejectedValueOnce(new NotFoundError('Attachment not found'));
 
       const attachmentId = new UUID();
       const res = await fastify.inject({
@@ -89,7 +89,7 @@ describe('delete-attachment route', () => {
         },
       });
 
-      expect(res.statusCode).toBe(500);
+      expect(res.statusCode).toBe(404);
     });
 
     it('returns 400 for invalid UUID format', async () => {

@@ -64,10 +64,14 @@ export const deleteAttachmentLinkRoute: FastifyPluginCallback<DeleteAttachmentLi
 
       // The repository/service layer is responsible for soft deleting the attachment if this was the last link.
       await deleteAttachmentLink.execute({
-        attachmentId: new UUID(attachmentId),
-        linkId: new UUID(linkId),
-        principal,
-        tenantId: resolvedTenantId,
+        data: {
+          attachmentId: new UUID(attachmentId),
+          linkId: new UUID(linkId),
+        },
+        context: {
+          principal,
+          tenantId: resolvedTenantId,
+        },
       });
 
       return reply.code(204).send();

@@ -43,7 +43,10 @@ describe('GetAttachmentLinksUseCase', () => {
     attachmentLinkRepository.findByAttachment.mockResolvedValue(mockLinks);
     authorizationService.enforceOrThrow.mockResolvedValue(undefined);
 
-    const result = await useCase.execute({ attachmentId, principal });
+    const result = await useCase.execute({
+      data: { attachmentId },
+      context: { principal, tenantId },
+    });
 
     expect(attachmentRepository.findById).toHaveBeenCalledWith(attachmentId, tenantId);
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
@@ -55,9 +58,12 @@ describe('GetAttachmentLinksUseCase', () => {
     const attachmentId = new UUID();
     attachmentRepository.findById.mockResolvedValue(null);
 
-    await expect(useCase.execute({ attachmentId, principal })).rejects.toThrowError(
-      /Attachment with id/,
-    );
+    await expect(
+      useCase.execute({
+        data: { attachmentId },
+        context: { principal, tenantId: principal.tenantId },
+      }),
+    ).rejects.toThrowError(/Attachment with id/);
 
     expect(attachmentRepository.findById).toHaveBeenCalled();
     expect(authorizationService.enforceOrThrow).not.toHaveBeenCalled();
@@ -74,7 +80,10 @@ describe('GetAttachmentLinksUseCase', () => {
     attachmentLinkRepository.findByAttachment.mockResolvedValue(mockLinks);
     authorizationService.enforceOrThrow.mockResolvedValue(undefined);
 
-    const result = await useCase.execute({ attachmentId, principal, tenantId: customTenantId });
+    const result = await useCase.execute({
+      data: { attachmentId },
+      context: { principal, tenantId: customTenantId },
+    });
 
     expect(attachmentRepository.findById).toHaveBeenCalledWith(attachmentId, customTenantId);
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
@@ -93,7 +102,12 @@ describe('GetAttachmentLinksUseCase', () => {
     attachmentRepository.findById.mockResolvedValue(mockAttachment);
     authorizationService.enforceOrThrow.mockRejectedValue(new Error('Forbidden'));
 
-    await expect(useCase.execute({ attachmentId, principal })).rejects.toThrowError('Forbidden');
+    await expect(
+      useCase.execute({
+        data: { attachmentId },
+        context: { principal, tenantId: principal.tenantId },
+      }),
+    ).rejects.toThrowError('Forbidden');
 
     expect(attachmentRepository.findById).toHaveBeenCalled();
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();

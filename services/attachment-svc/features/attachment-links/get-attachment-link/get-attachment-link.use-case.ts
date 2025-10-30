@@ -1,16 +1,14 @@
 import type { AttachmentLink } from '@domain/entities';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz/';
-import type { IUseCase } from '@intterra/shared-domain/use-case';
+import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 import { NotFoundError } from '../../../../../lib/errors/not-found';
 
-export interface GetAttachmentLinksRequest {
+export type GetAttachmentLinksRequest = UseCaseRequest<{
   attachmentId: UUID;
-  principal: Principal;
-  tenantId?: UUID;
-}
+}>;
 
 export type GetAttachmentLinksResponse = AttachmentLink[];
 
@@ -27,18 +25,20 @@ export class GetAttachmentLinksUseCase implements IGetAttachmentLinksUseCase {
   ) {}
 
   async execute(request: GetAttachmentLinksRequest): Promise<GetAttachmentLinksResponse> {
-    const { attachmentId, principal, tenantId } = request;
-    const targetTenant = tenantId ?? principal.tenantId;
+    const {
+      data: { attachmentId },
+      context: { principal, tenantId },
+    } = request;
 
     // Verify attachment exists and is accessible
-    const attachment = await this.attachmentRepository.findById(attachmentId, targetTenant);
+    const attachment = await this.attachmentRepository.findById(attachmentId, tenantId);
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
     }
 
-    await this.enforceAttachmentLinksRead(principal, attachmentId, targetTenant);
+    await this.enforceAttachmentLinksRead(principal, attachmentId, tenantId);
 
-    return await this.attachmentLinkRepository.findByAttachment(attachmentId, targetTenant);
+    return await this.attachmentLinkRepository.findByAttachment(attachmentId, tenantId);
   }
 
   private async enforceAttachmentLinksRead(

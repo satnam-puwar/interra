@@ -62,9 +62,11 @@ export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions
       const { attachmentId } = req.params;
 
       const attachment = await getAttachment.execute({
-        id: new UUID(attachmentId),
-        principal,
-        tenantId: resolvedTenantId,
+        data: { id: new UUID(attachmentId) },
+        context: {
+          principal,
+          tenantId: resolvedTenantId,
+        },
       });
 
       if (!attachment) {

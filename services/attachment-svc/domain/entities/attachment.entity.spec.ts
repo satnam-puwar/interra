@@ -154,6 +154,13 @@ describe('Attachment Entity', () => {
         fileBuffer,
         contentType: 'application/pdf',
         createdBy: userId,
+        entityType: 'Document',
+        entityId: new UUID(),
+        linkMetadata: null,
+        fileHash: 'b'.repeat(64),
+        storageUri: `https://storage.example.com/${tenantId.attributes.value}/${
+          new UUID().attributes.value
+        }/upload.pdf`,
       };
 
       expect(request.fileName).toBe('upload.pdf');

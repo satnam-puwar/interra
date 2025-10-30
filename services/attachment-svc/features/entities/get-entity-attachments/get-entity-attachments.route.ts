@@ -148,10 +148,8 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
       const { getEntityAttachments, urlGenerator } = opts;
 
       const results = await getEntityAttachments.execute({
-        entityType,
-        entityId: new UUID(entityId),
-        principal,
-        tenantId: resolvedTenantId,
+        data: { entityType, entityId: new UUID(entityId) },
+        context: { principal, tenantId: resolvedTenantId },
       });
 
       const attachmentLinks = new Map<string, { downloadUrl: string; expiresAt: Date }>();

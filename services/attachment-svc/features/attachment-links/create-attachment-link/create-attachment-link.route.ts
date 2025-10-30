@@ -76,12 +76,16 @@ export const createAttachmentLinkRoute: FastifyPluginCallback<CreateAttachmentLi
       const { entityType, entityId, metadata } = req.body;
       const { createAttachmentLink } = opts;
       const link = await createAttachmentLink.execute({
-        attachmentId: new UUID(attachmentId),
-        entityType,
-        entityId: new UUID(entityId),
-        metadata,
-        principal,
-        tenantId: resolvedTenantId,
+        data: {
+          attachmentId: new UUID(attachmentId),
+          entityType,
+          entityId: new UUID(entityId),
+          metadata,
+        },
+        context: {
+          principal,
+          tenantId: resolvedTenantId,
+        },
       });
 
       return reply.code(201).send(mapAttachmentLinkToAttachmentLinkResponseDTO(link));

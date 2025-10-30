@@ -5,14 +5,21 @@ import type {
 } from '@domain/entities';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories/';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { IUseCase } from '@intterra/shared-domain/use-case';
+import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IFileValidationService, IStorageClient } from '@src/domain/interfaces';
 import { SERVICE_NAME } from '@src/service-name';
 
-export interface CreateAttachmentRequest extends CreateAttachmentEntityRequest {
-  principal: Principal;
-}
+export type CreateAttachmentRequest = UseCaseRequest<{
+  fileName: string;
+  fileDescription?: string | null | undefined;
+  fileBuffer: Buffer;
+  contentType: string;
+  createdBy: UUID;
+  entityType?: string | null | undefined;
+  entityId?: UUID | null | undefined;
+  linkMetadata?: Record<string, unknown> | null | undefined;
+}>;
 
 export interface CreateAttachmentResponse {
   attachment: Attachment;
@@ -31,26 +38,28 @@ export class CreateAttachmentUseCase implements ICreateAttachmentUseCase {
   ) {}
 
   async execute(request: CreateAttachmentRequest): Promise<CreateAttachmentResponse> {
-    const { principal, tenantId } = request;
-    const targetTenant = tenantId ?? principal.tenantId;
+    const {
+      context: { principal, tenantId },
+      data: { fileBuffer, fileName, contentType, entityType, entityId, linkMetadata },
+    } = request;
 
     // Enforce authorization
-    await this.enforceAttachmentCreate(principal, targetTenant);
+    await this.enforceAttachmentCreate(principal, tenantId);
 
     // Validate file
     await this.fileValidationService.validateFile({
-      buffer: request.fileBuffer,
-      filename: request.fileName,
-      mimetype: request.contentType,
-      size: request.fileBuffer.length,
-      tenantId: targetTenant,
+      buffer: fileBuffer,
+      filename: fileName,
+      mimetype: contentType,
+      size: fileBuffer.length,
+      tenantId,
     });
 
     // Calculate file hash
-    const fileHash = await this.storageClient.calculateSHA256(request.fileBuffer);
+    const fileHash = await this.storageClient.calculateSHA256(fileBuffer);
 
     // Check for existing file by hash
-    let attachment = await this.attachmentRepository.findByHash(fileHash, targetTenant);
+    let attachment = await this.attachmentRepository.findByHash(fileHash, tenantId);
 
     if (!attachment) {
       // Generate attachment ID
@@ -58,41 +67,35 @@ export class CreateAttachmentUseCase implements ICreateAttachmentUseCase {
 
       // Upload to storage
       const uploadResult = await this.storageClient.uploadFile(
-        targetTenant,
+        tenantId,
         attachmentId,
-        request.fileName,
-        request.fileBuffer,
-        request.contentType,
+        fileName,
+        fileBuffer,
+        contentType,
       );
 
       // Create attachment record with storage URI and hash
-      const attachmentRequest: CreateAttachmentRequest & { storageUri: string; fileHash: string } =
-        {
-          ...request,
-          tenantId: targetTenant,
-          storageUri: uploadResult.storageUri,
-          fileHash,
-        };
+      const attachmentRequest: CreateAttachmentEntityRequest = {
+        ...request.data,
+        tenantId,
+        storageUri: uploadResult.storageUri,
+        fileHash,
+      };
 
       attachment = await this.attachmentRepository.create(attachmentRequest);
     }
 
     // Create entity link if requested
     let link: AttachmentLink | undefined;
-    if (request.entityType != null && request.entityId != null) {
-      await this.enforceAttachmentLinkCreate(
-        principal,
-        request.entityType,
-        request.entityId,
-        targetTenant,
-      );
+    if (entityType != null && entityId != null) {
+      await this.enforceAttachmentLinkCreate(principal, entityType, entityId, tenantId);
 
       link = await this.attachmentLinkRepository.create({
-        tenantId: targetTenant,
+        tenantId,
         attachmentId: attachment.id,
-        entityType: request.entityType,
-        entityId: request.entityId,
-        metadata: request.linkMetadata,
+        entityType,
+        entityId,
+        metadata: linkMetadata,
         createdBy: principal.userId,
       });
     }

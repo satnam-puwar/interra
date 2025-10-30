@@ -77,18 +77,21 @@ export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRout
       const { contentType, fromDate, toDate, includeDeleted, limit, cursor, sortOrder } = req.query;
       const { principal, resolvedTenantId } = req;
       const result = await searchAttachments.execute({
-        criteria: {
-          tenantId: resolvedTenantId,
-          contentType: contentType,
-          fromDate: fromDate != null ? new Date(fromDate) : undefined,
-          toDate: toDate != null ? new Date(toDate) : undefined,
-          includeDeleted: includeDeleted ?? false,
-          limit: limit ?? 100,
-          cursor: cursor,
-          sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
+        data: {
+          criteria: {
+            contentType: contentType,
+            fromDate: fromDate != null ? new Date(fromDate) : undefined,
+            toDate: toDate != null ? new Date(toDate) : undefined,
+            includeDeleted: includeDeleted ?? false,
+            limit: limit ?? 100,
+            cursor: cursor,
+            sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
+          },
         },
-        principal,
-        tenantId: resolvedTenantId,
+        context: {
+          principal,
+          tenantId: resolvedTenantId,
+        },
       });
 
       return {

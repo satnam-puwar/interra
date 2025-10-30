@@ -55,6 +55,8 @@ export interface CreateAttachmentRequest {
   entityType?: string | null | undefined;
   entityId?: UUID | null | undefined;
   linkMetadata?: Record<string, unknown> | null | undefined;
+  storageUri: string;
+  fileHash: string;
 }
 
 export interface AttachmentSearchCriteria {

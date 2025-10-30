@@ -1,16 +1,14 @@
 import type { IAttachmentLinkRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
-import type { IUseCase } from '@intterra/shared-domain/use-case';
+import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export interface DeleteAttachmentLinkRequest {
+export type DeleteAttachmentLinkRequest = UseCaseRequest<{
   attachmentId: UUID;
   linkId: UUID;
-  principal: Principal;
-  tenantId?: UUID;
-}
+}>;
 
 export type IDeleteAttachmentLinkUseCase = IUseCase<DeleteAttachmentLinkRequest>;
 
@@ -21,11 +19,12 @@ export class DeleteAttachmentLinkUseCase implements IDeleteAttachmentLinkUseCase
   ) {}
 
   async execute(request: DeleteAttachmentLinkRequest): Promise<void> {
-    const { attachmentId, linkId, principal, tenantId } = request;
+    const {
+      data: { attachmentId, linkId },
+      context: { principal, tenantId },
+    } = request;
 
-    const targetTenant = tenantId ?? principal.tenantId;
-
-    const link = await this.attachmentLinkRepository.findById(linkId, targetTenant);
+    const link = await this.attachmentLinkRepository.findById(linkId, tenantId);
     if (!link || link.attributes.attachmentId.attributes.value !== attachmentId.attributes.value) {
       throw new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`);
     }
@@ -34,10 +33,10 @@ export class DeleteAttachmentLinkUseCase implements IDeleteAttachmentLinkUseCase
       principal,
       link.attributes.entityType,
       link.attributes.entityId,
-      targetTenant,
+      tenantId,
     );
 
-    await this.attachmentLinkRepository.delete(linkId, principal, targetTenant);
+    await this.attachmentLinkRepository.delete(linkId, principal, tenantId);
   }
 
   private async enforceAttachmentLinkDelete(

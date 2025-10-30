@@ -69,10 +69,14 @@ describe('delete-attachment-link', () => {
       expect(response.statusCode).toBe(204);
       expect(response.body).toBe('');
       expect(deleteAttachmentLink.execute).toHaveBeenCalledWith({
-        attachmentId: expect.any(UUID),
-        linkId: expect.any(UUID),
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: {
+          attachmentId: expect.any(UUID),
+          linkId: expect.any(UUID),
+        },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 

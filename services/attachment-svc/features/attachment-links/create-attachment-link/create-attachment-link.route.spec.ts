@@ -88,12 +88,16 @@ describe('create-attachment-link', () => {
       expect(body.attributes.entityType).toBe('IncidentReport');
       expect(body.attributes.entityId).toBe(entityId.attributes.value);
       expect(createAttachmentLinkUseCase.execute).toHaveBeenCalledWith({
-        attachmentId: expect.any(UUID),
-        entityType: 'IncidentReport',
-        entityId: expect.any(UUID),
-        metadata: undefined,
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: {
+          attachmentId: expect.any(UUID),
+          entityType: 'IncidentReport',
+          entityId: expect.any(UUID),
+          metadata: undefined,
+        },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 
@@ -124,12 +128,16 @@ describe('create-attachment-link', () => {
       const body = JSON.parse(response.body);
       expect(body.attributes.metadata).toEqual(metadata);
       expect(createAttachmentLinkUseCase.execute).toHaveBeenCalledWith({
-        attachmentId: expect.any(UUID),
-        entityType: 'IncidentReport',
-        entityId: expect.any(UUID),
-        metadata,
-        principal: mockPrincipal,
-        tenantId: mockPrincipal.tenantId,
+        data: {
+          attachmentId: expect.any(UUID),
+          entityType: 'IncidentReport',
+          entityId: expect.any(UUID),
+          metadata,
+        },
+        context: {
+          principal: mockPrincipal,
+          tenantId: mockPrincipal.tenantId,
+        },
       });
     });
 

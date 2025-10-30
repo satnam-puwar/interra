@@ -50,8 +50,8 @@ describe('PgAttachmentRepository ', () => {
   }
 
   function createMockAttachmentRequest(
-    overrides?: Partial<CreateAttachmentRequest & { storageUri: string; fileHash: string }>,
-  ): CreateAttachmentRequest & { storageUri: string; fileHash: string } {
+    overrides?: Partial<CreateAttachmentRequest>,
+  ): CreateAttachmentRequest {
     const buffer = Buffer.from('test file content');
     return {
       tenantId: new UUID(testTenantId),
