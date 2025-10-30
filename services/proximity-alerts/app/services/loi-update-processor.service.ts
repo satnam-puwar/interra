@@ -1,7 +1,13 @@
-import type { ProximityAlertsDIContainer } from '@app/di';
 import { validateLoiUpdateEvent } from '@domain/events/validators';
-import type { ILoiUpdateProcessorService } from '@domain/interfaces/';
+import type {
+  IIncidentRepository,
+  ILoiUpdateProcessorService,
+  INotificationQueueService,
+  IPerimeterStateService,
+  IReverseGeofenceService,
+} from '@domain/interfaces/';
 import type { LoiUpdateEvent } from '@domain/types/events';
+import type { ProximityAlertsDIContainer } from '@src/di';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
@@ -14,7 +20,34 @@ const logger = pino({
 });
 
 export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
-  constructor(private readonly container: ProximityAlertsDIContainer) {}
+  private readonly reverseGeofenceService: IReverseGeofenceService;
+  private readonly incidentRepository: IIncidentRepository;
+  private readonly perimeterStateService: IPerimeterStateService;
+  private readonly notificationQueueService: INotificationQueueService;
+
+  // Backward-compatible constructor: accepts either individual deps or the DI container
+  constructor(
+    reverseGeofenceOrContainer: IReverseGeofenceService | ProximityAlertsDIContainer,
+    incidentRepository?: IIncidentRepository,
+    perimeterStateService?: IPerimeterStateService,
+    notificationQueueService?: INotificationQueueService,
+  ) {
+    if (
+      typeof (reverseGeofenceOrContainer as IReverseGeofenceService).findIncidentsForLoi ===
+      'function'
+    ) {
+      this.reverseGeofenceService = reverseGeofenceOrContainer as IReverseGeofenceService;
+      this.incidentRepository = incidentRepository as IIncidentRepository;
+      this.perimeterStateService = perimeterStateService as IPerimeterStateService;
+      this.notificationQueueService = notificationQueueService as INotificationQueueService;
+    } else {
+      const c = reverseGeofenceOrContainer as ProximityAlertsDIContainer;
+      this.reverseGeofenceService = c.reverseGeofenceService;
+      this.incidentRepository = c.incidentRepository;
+      this.perimeterStateService = c.perimeterStateService;
+      this.notificationQueueService = c.notificationQueueService;
+    }
+  }
 
   async processLoiUpdate(event: unknown): Promise<void> {
     const validation = validateLoiUpdateEvent(event);
@@ -27,13 +60,6 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
     if (loiEvent.enabled === false) {
       return;
     }
-
-    const {
-      reverseGeofenceService,
-      incidentRepository,
-      perimeterStateService,
-      notificationQueueService,
-    } = this.container;
 
     // Normalize IDs to UUID domain objects
     const loiUUID = createUUIDFromEventData(loiEvent.loiId);
@@ -50,7 +76,7 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       return;
     }
 
-    const rgiIncidents = await reverseGeofenceService.findIncidentsForLoi(loiUUID, userUUID);
+    const rgiIncidents = await this.reverseGeofenceService.findIncidentsForLoi(loiUUID, userUUID);
 
     if (rgiIncidents.length === 0) {
       return;
@@ -58,7 +84,7 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
 
     const incidentsWithRadius = await Promise.all(
       rgiIncidents.map(async ({ incidentId, distanceMeters }) => {
-        const incident = await incidentRepository.getById(incidentId);
+        const incident = await this.incidentRepository.getById(incidentId);
         if (incident === null) {
           const incId = extractEventDataValue(incidentId);
           throw new NotFoundError(`Incident not found: ${incId}`);
@@ -67,7 +93,7 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       }),
     );
 
-    const transitions = await perimeterStateService.checkPerimeterTransition(
+    const transitions = await this.perimeterStateService.checkPerimeterTransition(
       userUUID,
       incidentsWithRadius,
     );
@@ -86,7 +112,7 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       }));
     try {
       if (queueItems.length > 0) {
-        await notificationQueueService.enqueueTransitions(queueItems);
+        await this.notificationQueueService.enqueueTransitions(queueItems);
       }
     } catch (error) {
       logger.error(

@@ -7,7 +7,11 @@ import { app, trigger, type InvocationContext } from '@azure/functions';
 import pino from 'pino';
 
 // Direct import of DI container creation function
-import { createProximityAlertsContainer, type ProximityAlertsDIContainer } from '@src/di';
+import {
+  createProximityAlertsContainer,
+  disposeContainer,
+  type ProximityAlertsDIContainer,
+} from '@src/di';
 import { ConfigurationError } from '@intterra/errors';
 import type { LocationEvent } from '@src/domain/interfaces';
 import { mapAzureContextToDomain } from '../context-mapper';
@@ -128,4 +132,29 @@ app.generic('locationProcessor', {
   trigger: ehTrigger,
   handler: async (events: unknown[], context: InvocationContext) =>
     processLocationEventsHandler(events, context),
+});
+
+// Cleanup on process termination (Azure Functions may not always invoke this)
+process.on('SIGTERM', async () => {
+  logger.info('SIGTERM received, disposing container...');
+  if (container) {
+    try {
+      await disposeContainer(container);
+    } catch (error) {
+      logger.error({ error }, 'Error during cleanup');
+    }
+  }
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  logger.info('SIGINT received, disposing container...');
+  if (container) {
+    try {
+      await disposeContainer(container);
+    } catch (error) {
+      logger.error({ error }, 'Error during cleanup');
+    }
+  }
+  process.exit(0);
 });

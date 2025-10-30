@@ -4,7 +4,7 @@ import type {
   IRGIIndexService,
   IIncidentRGIReindexService,
   IPerimeterStateService,
-  ILocationProcessorService,
+  ILocationProcessorCoreService,
   ILoiUpdateProcessorService,
   INotificationQueueService,
   IIncidentRepository,
@@ -22,14 +22,11 @@ import {
   RGIIndexService,
   IncidentRGIReindexService,
   PerimeterStateService,
-  LocationProcessorService,
+  LocationProcessorCoreService,
   LoiUpdateProcessorService,
   NotificationQueueService,
 } from '@app/services';
 import type { EnvironmentConfig } from '@infrastructure/config/environment';
-import type { ProximityAlertsDIContainer } from '@src/di';
-import type { Kysely } from 'kysely';
-import type { ProximityDatabase } from '@infrastructure/database/database';
 
 export interface ApplicationServices {
   incidentPerimeterService: IIncidentPerimeterService;
@@ -37,7 +34,7 @@ export interface ApplicationServices {
   rgiIndexService: IRGIIndexService;
   incidentRGIReindexService: IIncidentRGIReindexService;
   perimeterStateService: IPerimeterStateService;
-  locationProcessorService: ILocationProcessorService;
+  locationProcessorService: ILocationProcessorCoreService;
   loiUpdateProcessorService: ILoiUpdateProcessorService;
   notificationQueueService: INotificationQueueService;
 }
@@ -84,13 +81,18 @@ export function buildApplicationServices(
     userPerimeterStateRepository,
   );
 
-  const locationProcessorService = new LocationProcessorService(
+  // Create LoiUpdateProcessorService with direct dependencies
+  const loiUpdateProcessorService = new LoiUpdateProcessorService(
+    reverseGeofenceService,
+    incidentRepository,
+    perimeterStateService,
+    notificationQueueService,
+  );
+
+  // Use LocationProcessorCoreService for Azure Functions context (no EventHub consumer)
+  // For standalone service with polling, use LocationProcessorService wrapper
+  const locationProcessorService = new LocationProcessorCoreService(
     {
-      connectionString: env.eventHubConnectionString,
-      eventHubName: env.locationsEventHubName,
-      consumerGroup: env.eventHubConsumerGroup,
-      maxBatchSize: env.eventHubMaxBatchSize,
-      maxWaitTimeInSeconds: env.eventHubMaxWaitTimeSec,
       catchupMinDistanceMeters: env.catchupMinDistanceMeters,
       catchupMinIntervalMs: env.catchupMinIntervalMs,
       userLocationsGeohashPrecision: env.userLocationsGeohashPrecision,
@@ -105,34 +107,11 @@ export function buildApplicationServices(
       perimeterStateService,
       incidentRepository,
       notificationQueueService,
-      // loiUpdateProcessorService will be attached after it is created
+      loiUpdateProcessorService,
     },
   );
 
-  const containerForLoi: ProximityAlertsDIContainer = {
-    db: undefined as unknown as Kysely<ProximityDatabase>,
-    databaseService: infra.databaseService,
-    redisService,
-    cosmosService,
-    eventHubService: infra.eventHubService,
-    incidentRepository,
-    locationOfInterestRepository,
-    reverseGeofenceIndexRepository,
-    userPerimeterStateRepository,
-    incidentPerimeterService,
-    reverseGeofenceService,
-    rgiIndexService,
-    incidentRGIReindexService,
-    perimeterStateService,
-    locationProcessorService,
-    notificationQueueService,
-    loiUpdateProcessorService: undefined as unknown as ILoiUpdateProcessorService,
-  };
-
-  const loiUpdateProcessorService = new LoiUpdateProcessorService(containerForLoi);
-  // Back-reference now that instance exists
-  containerForLoi.loiUpdateProcessorService = loiUpdateProcessorService;
-
+  // Attach LOI processor to location processor for mixed event streams
   locationProcessorService.setLoiUpdateProcessorService(loiUpdateProcessorService);
 
   return {

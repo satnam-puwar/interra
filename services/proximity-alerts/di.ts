@@ -8,7 +8,7 @@ import type {
   IIncidentRepository,
   IIncidentRGIReindexService,
   ILocationOfInterestRepository,
-  ILocationProcessorService,
+  ILocationProcessorCoreService,
   ILoiUpdateProcessorService,
   INotificationQueueService,
   IPerimeterStateService,
@@ -19,13 +19,18 @@ import type {
   IUserPerimeterStateRepository,
 } from '@domain/interfaces';
 import { getEnvironment } from '@infrastructure/config/environment';
-import { buildDb } from '@infrastructure/builders/build-db';
 import { buildRedis } from '@infrastructure/builders/build-redis';
 import { buildCosmos } from '@infrastructure/builders/build-cosmos';
 import { buildEventHub } from '@infrastructure/builders/build-eventhub';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
 import { buildApplicationServices } from '@app/builders/build-application-services';
 import { DatabaseService } from '@infrastructure/services/database.service';
+import pino from 'pino';
+
+const logger = pino({
+  level: getEnvironment().logLevel ?? 'info',
+  base: { service: 'proximity-alerts-di' },
+});
 
 export interface ProximityAlertsDIContainer {
   // Database
@@ -49,7 +54,7 @@ export interface ProximityAlertsDIContainer {
   rgiIndexService: IRGIIndexService;
   incidentRGIReindexService: IIncidentRGIReindexService;
   perimeterStateService: IPerimeterStateService;
-  locationProcessorService: ILocationProcessorService;
+  locationProcessorService: ILocationProcessorCoreService;
   loiUpdateProcessorService: ILoiUpdateProcessorService;
   notificationQueueService: INotificationQueueService;
 }
@@ -57,10 +62,7 @@ export interface ProximityAlertsDIContainer {
 export async function createProximityAlertsContainer(): Promise<ProximityAlertsDIContainer> {
   const env = getEnvironment();
 
-  // Database
-  const db = buildDb(env);
-
-  // Infra
+  // Infra - Database Service (single source of truth for DB connections)
   const databaseService = new DatabaseService(
     env.pgConnectionString,
     env.pgRoConnectionString,
@@ -69,6 +71,18 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     env.pgIdleTimeoutMs,
     env.pgConnectionTimeoutMs,
   );
+
+  // Verify database connection
+  const isHealthy = await databaseService.healthCheck();
+  if (isHealthy) {
+    logger.info('✅ Database connection successful');
+  } else {
+    logger.error('❌ Database connection failed');
+    throw new Error('Database health check failed during container initialization');
+  }
+
+  const db = databaseService.db as Kysely<ProximityDatabase>;
+
   const redisService = buildRedis(env);
   await redisService.connect();
   const cosmosService = buildCosmos(env);
@@ -82,7 +96,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   const eventHubService = buildEventHub(env);
 
   // Repositories
-  const repos = buildRepositories(db);
+  const repos = buildRepositories(databaseService);
 
   // App services
   const services = buildApplicationServices(env, repos, {
@@ -91,10 +105,6 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     eventHubService,
     databaseService,
   });
-
-  // Patch db into LOI update processor service context if needed
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (services.loiUpdateProcessorService as any).db = db;
 
   return {
     db,
@@ -105,4 +115,19 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     ...repos,
     ...services,
   };
+}
+
+/**
+ * Dispose of the DI container and close all connections
+ */
+export async function disposeContainer(container: ProximityAlertsDIContainer): Promise<void> {
+  logger.info('Disposing proximity alerts container...');
+  try {
+    await container.databaseService.close();
+    await container.redisService.close();
+    logger.info('✅ Container disposed successfully');
+  } catch (error) {
+    logger.error({ error }, '❌ Error disposing container');
+    throw error;
+  }
 }

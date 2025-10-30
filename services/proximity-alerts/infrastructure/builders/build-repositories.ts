@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { ProximityDatabase } from '@infrastructure/database/database';
 import type {
+  IDatabaseService,
   IIncidentRepository,
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
@@ -20,7 +21,8 @@ export interface Repositories {
   userPerimeterStateRepository: IUserPerimeterStateRepository;
 }
 
-export function buildRepositories(db: Kysely<ProximityDatabase>): Repositories {
+export function buildRepositories(databaseService: IDatabaseService): Repositories {
+  const db = databaseService.db as Kysely<ProximityDatabase>;
   const incidentRepository = new PgIncidentRepository(db);
   const locationOfInterestRepository = new PgLocationOfInterestRepository(db);
   const reverseGeofenceIndexRepository = new PgReverseGeofenceIndexRepository(db);

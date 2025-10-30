@@ -1,6 +1,6 @@
 import type { IDatabaseService } from '@domain/interfaces';
 import type { ProximityDatabase } from '@infrastructure/database';
-import { Kysely, PostgresDialect } from 'kysely';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
@@ -38,10 +38,12 @@ export class DatabaseService implements IDatabaseService {
 
     this._db = new Kysely<ProximityDatabase>({
       dialect: new PostgresDialect({ pool: writePool }),
+      plugins: [new CamelCasePlugin()],
     });
 
     this._readDb = new Kysely<ProximityDatabase>({
       dialect: new PostgresDialect({ pool: readPool }),
+      plugins: [new CamelCasePlugin()],
     });
   }
 

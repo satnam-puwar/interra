@@ -2,17 +2,16 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import { startRedisContainer, stopRedisContainer } from '@infrastructure/redis/redis-testcontainer';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import type { ProximityAlertsDIContainer } from '@src/di';
+import type * as DiModule from '@src/di';
 
 // Capture the real DI container created by the handler without altering behavior
 let capturedContainer: ProximityAlertsDIContainer | null = null;
-vi.mock('@src/di', async (): Promise<Record<string, unknown>> => {
-  const actual = (await vi.importActual('@src/di')) as any;
+vi.mock('@src/di', async () => {
+  const actual = await vi.importActual<typeof DiModule>('@src/di');
   return {
     ...actual,
     createProximityAlertsContainer: async (): Promise<ProximityAlertsDIContainer> => {
-      const c = (await (
-        actual as any
-      ).createProximityAlertsContainer()) as ProximityAlertsDIContainer;
+      const c = await actual.createProximityAlertsContainer();
       capturedContainer = c;
       return c;
     },
