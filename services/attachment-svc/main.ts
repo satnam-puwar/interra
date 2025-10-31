@@ -32,7 +32,6 @@ async function startServer(): Promise<void> {
       },
     );
 
-    // In main.ts startServer(), add signal handlers:
     process.on('SIGTERM', async () => {
       await fastify.close();
     });
