@@ -1,6 +1,7 @@
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
+import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachment,
@@ -12,10 +13,11 @@ import {
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CreateAttachmentLinkUseCase } from './create-attachment-link.use-case';
+import type { CreateAttachmentLink } from './create-attachment-link.use-case';
+import { makeCreateAttachmentLink } from './create-attachment-link.use-case';
 
-describe('CreateAttachmentLinkUseCase', () => {
-  let useCase: CreateAttachmentLinkUseCase;
+describe('CreateAttachmentLink', () => {
+  let useCase: CreateAttachmentLink;
   let attachmentRepository: MockedObject<IAttachmentRepository>;
   let attachmentLinkRepository: MockedObject<IAttachmentLinkRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
@@ -27,11 +29,11 @@ describe('CreateAttachmentLinkUseCase', () => {
     authorizationService = createMockAuthorizationService();
     principal = createMockPrincipal();
 
-    useCase = new CreateAttachmentLinkUseCase(
+    useCase = makeCreateAttachmentLink({
       attachmentRepository,
       attachmentLinkRepository,
       authorizationService,
-    );
+    });
   });
 
   describe('createAttachmentLink', () => {
@@ -52,18 +54,16 @@ describe('CreateAttachmentLinkUseCase', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.create.mockResolvedValue(mockLink);
 
-      const result = await useCase.execute({
-        data: {
+      const result = await useCase.handle(
+        { principal, logger: createPinoLoggingContext().logger },
+        {
+          tenantId: principal.tenantId,
           attachmentId,
           entityType,
           entityId,
           metadata,
         },
-        context: {
-          principal,
-          tenantId: principal.tenantId,
-        },
-      });
+      );
 
       expect(result).toEqual(mockLink);
       expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
@@ -85,18 +85,16 @@ describe('CreateAttachmentLinkUseCase', () => {
       attachmentRepository.findById.mockResolvedValue(null);
 
       await expect(
-        useCase.execute({
-          data: {
+        useCase.handle(
+          { principal, logger: createPinoLoggingContext().logger },
+          {
+            tenantId: principal.tenantId,
             attachmentId,
             entityType: 'IncidentReport',
             entityId,
             metadata: undefined,
           },
-          context: {
-            principal,
-            tenantId: principal.tenantId,
-          },
-        }),
+        ),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -107,18 +105,16 @@ describe('CreateAttachmentLinkUseCase', () => {
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(
-        useCase.execute({
-          data: {
+        useCase.handle(
+          { principal, logger: createPinoLoggingContext().logger },
+          {
+            tenantId: principal.tenantId,
             attachmentId,
             entityType: 'IncidentReport',
             entityId,
             metadata: undefined,
           },
-          context: {
-            principal,
-            tenantId: principal.tenantId,
-          },
-        }),
+        ),
       ).rejects.toThrow('Unauthorized');
     });
   });

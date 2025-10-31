@@ -2,42 +2,49 @@ import type { AttachmentLink } from '@domain/entities';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz/';
 import { NotFoundError } from '@intterra/errors';
-import type { UseCaseRequest, IUseCase } from '@intterra/shared-domain/use-case';
+import type { Ctx as RequestCtx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export type CreateAttachmentLinkRequest = UseCaseRequest<{
+export const key = 'attachment-link.create' as const;
+
+export type Ctx = RequestCtx;
+
+export type Request = {
+  tenantId: UUID;
   attachmentId: UUID;
   entityType: string;
   entityId: UUID;
   metadata: Record<string, unknown> | undefined;
-}>;
+};
 
-export type ICreateAttachmentLinkUseCase = IUseCase<CreateAttachmentLinkRequest, AttachmentLink>;
+export type Response = AttachmentLink;
 
-export class CreateAttachmentLinkUseCase implements ICreateAttachmentLinkUseCase {
-  constructor(
-    private readonly attachmentRepository: IAttachmentRepository,
-    private readonly attachmentLinkRepository: IAttachmentLinkRepository,
-    private readonly authorizationService: IAuthorizationService,
-  ) {}
+export type Deps = {
+  attachmentRepository: IAttachmentRepository;
+  attachmentLinkRepository: IAttachmentLinkRepository;
+  authorizationService: IAuthorizationService;
+};
 
-  async execute(request: CreateAttachmentLinkRequest): Promise<AttachmentLink> {
-    const {
-      context: { principal, tenantId },
-      data: { attachmentId, entityType, entityId, metadata },
-    } = request;
+export class CreateAttachmentLink implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+  constructor(private readonly deps: Deps) {}
+
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal } = ctx;
+    const { tenantId, attachmentId, entityType, entityId, metadata } = request;
+    const { attachmentRepository, attachmentLinkRepository } = this.deps;
 
     await this.enforceAttachmentLinkCreate(principal, entityType, entityId, tenantId);
 
     // Verify attachment exists and is accessible
-    const attachment = await this.attachmentRepository.findById(attachmentId, tenantId);
+    const attachment = await attachmentRepository.findById(attachmentId, tenantId);
 
     if (!attachment) {
       throw new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`);
     }
 
-    return await this.attachmentLinkRepository.create({
+    return await attachmentLinkRepository.create({
       tenantId,
       attachmentId,
       entityType,
@@ -45,7 +52,7 @@ export class CreateAttachmentLinkUseCase implements ICreateAttachmentLinkUseCase
       metadata,
       createdBy: principal.userId,
     });
-  }
+  };
 
   private async enforceAttachmentLinkCreate(
     principal: Principal,
@@ -59,6 +66,10 @@ export class CreateAttachmentLinkUseCase implements ICreateAttachmentLinkUseCase
       tenant: tenantId,
       service: SERVICE_NAME,
     };
-    await this.authorizationService.enforceOrThrow(principal, 'attachment-link:create', resource);
+    const { authorizationService } = this.deps;
+    await authorizationService.enforceOrThrow(principal, 'attachment-link:create', resource);
   }
 }
+
+export const makeCreateAttachmentLink = (deps: Deps): CreateAttachmentLink =>
+  new CreateAttachmentLink(deps);

@@ -1,10 +1,6 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '../../authz';
 
-export interface IUseCase<TRequest, TResponse = void> {
-  execute(request: TRequest): Promise<TResponse>;
-}
-
 export interface IdentityContext {
   principal: Principal;
 }

@@ -240,7 +240,7 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
 
       return reply.code(201).send({
         attachment: mapAttachmentToDTO(result.attachment),
-        link: result.link ? mapAttachmentLinkToDTO(result.link) : undefined,
+        link: result.link !== undefined ? mapAttachmentLinkToDTO(result.link) : undefined,
       });
     },
   });

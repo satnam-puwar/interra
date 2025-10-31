@@ -69,7 +69,7 @@ export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions
         },
       });
 
-      if (!attachment) {
+      if (attachment === null || attachment === undefined) {
         throw new NotFoundError(`Attachment not found for attachmentId: ${attachmentId}`);
       }
 
