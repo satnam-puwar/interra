@@ -22,8 +22,6 @@ export class CosmosService implements ICosmosService {
   private readonly _database: ReturnType<CosmosClient['database']>;
   private readonly _ready: Promise<void>;
 
-
-
   constructor(
     endpoint: string,
     key: string,
@@ -108,7 +106,7 @@ export class CosmosService implements ICosmosService {
     await this._database.read();
   }
 
-    // (no-op: shard logic moved to repositories)
+  // (no-op: shard logic moved to repositories)
 
   getDatabase(): CosmosDatabaseOperations {
     // Lightweight adapter implementing domain CosmosDatabaseOperations
