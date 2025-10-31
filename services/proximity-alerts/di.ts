@@ -83,14 +83,9 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       env.pgConnectionTimeoutMs,
     );
 
-    // Verify database connection
-    const isHealthy = await databaseService.healthCheck();
-    if (isHealthy) {
-      logger.info('✅ Database connection successful');
-    } else {
-      logger.error('❌ Database connection failed');
-      throw new Error('Database health check failed during container initialization');
-    }
+    // Initialize and verify database readiness
+    await databaseService.initialize();
+    logger.info('✅ Database connection successful');
 
     db = databaseService.db as Kysely<ProximityDatabase>;
 

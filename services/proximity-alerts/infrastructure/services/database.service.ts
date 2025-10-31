@@ -11,8 +11,8 @@ const logger = pino({
 });
 
 export class DatabaseService implements IDatabaseService {
-  private readonly _db: Kysely<ProximityDatabase>;
-  private readonly _readDb: Kysely<ProximityDatabase>;
+  private readonly _db!: Kysely<ProximityDatabase>;
+  private readonly _readDb!: Kysely<ProximityDatabase>;
 
   constructor(
     connectionString: string,
@@ -22,6 +22,26 @@ export class DatabaseService implements IDatabaseService {
     idleTimeoutMs: number = 30000,
     connectionTimeoutMs: number = 10000,
   ) {
+    const { db, readDb } = DatabaseService.buildClients(
+      connectionString,
+      readConnectionString,
+      maxConnectionsWrite,
+      maxConnectionsRead,
+      idleTimeoutMs,
+      connectionTimeoutMs,
+    );
+    this._db = db;
+    this._readDb = readDb;
+  }
+
+  private static buildClients(
+    connectionString: string,
+    readConnectionString: string | undefined,
+    maxConnectionsWrite: number,
+    maxConnectionsRead: number,
+    idleTimeoutMs: number,
+    connectionTimeoutMs: number,
+  ): { db: Kysely<ProximityDatabase>; readDb: Kysely<ProximityDatabase> } {
     const writePool = new Pool({
       connectionString,
       max: maxConnectionsWrite,
@@ -36,15 +56,16 @@ export class DatabaseService implements IDatabaseService {
       connectionTimeoutMillis: connectionTimeoutMs,
     });
 
-    this._db = new Kysely<ProximityDatabase>({
+    const db = new Kysely<ProximityDatabase>({
       dialect: new PostgresDialect({ pool: writePool }),
       plugins: [new CamelCasePlugin()],
     });
 
-    this._readDb = new Kysely<ProximityDatabase>({
+    const readDb = new Kysely<ProximityDatabase>({
       dialect: new PostgresDialect({ pool: readPool }),
       plugins: [new CamelCasePlugin()],
     });
+    return { db, readDb };
   }
 
   // Keep getters for internal infra usage; not part of domain port
@@ -54,6 +75,13 @@ export class DatabaseService implements IDatabaseService {
 
   get readDb(): Kysely<ProximityDatabase> {
     return this._readDb;
+  }
+
+  async initialize(): Promise<void> {
+    const ok = await this.healthCheck();
+    if (!ok) {
+      throw new Error('Database initialization failed');
+    }
   }
 
   async healthCheck(): Promise<boolean> {
