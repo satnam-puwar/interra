@@ -342,17 +342,16 @@ jobs:
                 await removeTeamRequestIfPresent(IL_SLUG);
               }
 
-              // If internal requested changes, we explicitly reassign to Partner and dismiss PTL approvals.
               const currentAssignees = await getCurrentAssignees();
 
               // Candidate pool for Partner assignees
               const partnerPool = Array.from(ptlMembers);
-              const target = selectAssignees(partnerPool, currentAssignees);
+              const validPartnerAssignees = selectAssignees(partnerPool, []);
 
               if (triggerReassignToPartner) {
-                // Replace: remove all assignees then add Partner targets
-                const toRemove = currentAssignees.filter(Boolean);
-                const toAdd = target;
+                // Remove only Internal team members, keep Partner members
+                const toRemove = currentAssignees.filter(a => !validPartnerAssignees.includes(a));
+                const toAdd = validPartnerAssignees.filter(a => !currentAssignees.includes(a));
                 if (!freezeForSync) {
                   await removeAssignees(toRemove);
                   await addAssignees(toAdd);
@@ -364,7 +363,7 @@ jobs:
               // - If Partner left CHANGES_REQUESTED, freeze assignment changes.
               // - Otherwise, be add-only (no removals) to avoid churn.
               if (!freezeForSync && !freezeForPTLChanges) {
-                const toAdd = target.filter(a => !currentAssignees.includes(a));
+                const toAdd = validPartnerAssignees.filter(a => !currentAssignees.includes(a));
                 if (toAdd.length) {
                   await addAssignees(toAdd);
                 } else {
@@ -400,17 +399,17 @@ jobs:
               // We detect a transition if the partner label was present prior to this run.
               const wasPartner = labelNames.has(PHASE_LABELS.partner);
               const internalPool = Array.from(ilMembers);
-              const target = selectAssignees(internalPool, []);
+              const validInternalAssignees = selectAssignees(internalPool, []);
 
               if (wasPartner) {
-                // Replace everyone with Internal targets
-                const toRemove = currentAssignees.filter(Boolean);
-                const toAdd = target.filter(a => !currentAssignees.includes(a));
+                // Remove only Partner members, keep Internal members if any
+                const toRemove = currentAssignees.filter(a => !validInternalAssignees.includes(a));
+                const toAdd = validInternalAssignees.filter(a => !currentAssignees.includes(a));
                 await removeAssignees(toRemove);
                 await addAssignees(toAdd);
               } else {
                 // Already in Internal phase: add-only to avoid churn
-                const toAdd = target.filter(a => !currentAssignees.includes(a));
+                const toAdd = validInternalAssignees.filter(a => !currentAssignees.includes(a));
                 if (toAdd.length) {
                   await addAssignees(toAdd);
                 } else {
