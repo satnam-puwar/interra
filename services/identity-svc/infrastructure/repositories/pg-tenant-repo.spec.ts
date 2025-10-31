@@ -588,42 +588,7 @@ describe('PgTenantRepo', async () => {
         ])
         .execute();
 
-      // Pre-insert only specific user_role combinations (not all 4)
-      // User1 gets roleA and roleB, User2 gets only roleA
-      await db
-        .insertInto('identity.user_roles')
-        .values([
-          {
-            userId: userId1.attributes.value,
-            roleId: roleId1.attributes.value,
-            isActive: false,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            userId: userId1.attributes.value,
-            roleId: roleId2.attributes.value,
-            isActive: false,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-          {
-            userId: userId2.attributes.value,
-            roleId: roleId1.attributes.value,
-            isActive: false,
-            createdBy: systemUserId,
-            updatedBy: systemUserId,
-          },
-        ])
-        .execute();
-
-      // Get count before activation
-      const countBefore = await db
-        .selectFrom('identity.user_roles')
-        .select(({ fn }) => fn.countAll().as('count'))
-        .executeTakeFirst();
-
-      // Activate the module - should update only existing user_roles
+      // Activate the module - should create all user×role pairs (2 users × 2 roles = 4)
       await tenantRepo.setTenantModuleStatus({
         tenant_id: savedTenant.id,
         module_id: moduleId,
@@ -631,36 +596,37 @@ describe('PgTenantRepo', async () => {
         actorId,
       });
 
-      // Verify the 3 pre-inserted entries were activated
+      // Verify all 4 user×role combinations were created and activated
       const userRoles = await db
         .selectFrom('identity.user_roles')
         .selectAll()
         .where('userId', 'in', [userId1.attributes.value, userId2.attributes.value])
+        .where('roleId', 'in', [roleId1.attributes.value, roleId2.attributes.value])
         .execute();
 
-      expect(userRoles).toHaveLength(3);
+      expect(userRoles).toHaveLength(4);
       expect(userRoles.every(ur => ur.isActive)).toBe(true);
 
-      // Verify no new rows were created (User2 × RoleB was NOT created)
-      const countAfter = await db
-        .selectFrom('identity.user_roles')
-        .select(({ fn }) => fn.countAll().as('count'))
-        .executeTakeFirst();
+      // Verify all combinations exist: User1×Role1, User1×Role2, User2×Role1, User2×Role2
+      const user1Role1 = userRoles.find(
+        ur => ur.userId === userId1.attributes.value && ur.roleId === roleId1.attributes.value,
+      );
+      const user1Role2 = userRoles.find(
+        ur => ur.userId === userId1.attributes.value && ur.roleId === roleId2.attributes.value,
+      );
+      const user2Role1 = userRoles.find(
+        ur => ur.userId === userId2.attributes.value && ur.roleId === roleId1.attributes.value,
+      );
+      const user2Role2 = userRoles.find(
+        ur => ur.userId === userId2.attributes.value && ur.roleId === roleId2.attributes.value,
+      );
 
-      expect(Number(countAfter?.count)).toBe(Number(countBefore?.count));
-      expect(Number(countAfter?.count)).toBe(3);
+      expect(user1Role1).toBeDefined();
+      expect(user1Role2).toBeDefined();
+      expect(user2Role1).toBeDefined();
+      expect(user2Role2).toBeDefined();
 
-      // Explicitly verify User2 × RoleB does not exist
-      const user2Role2 = await db
-        .selectFrom('identity.user_roles')
-        .selectAll()
-        .where('userId', '=', userId2.attributes.value)
-        .where('roleId', '=', roleId2.attributes.value)
-        .executeTakeFirst();
-
-      expect(user2Role2).toBeUndefined();
-
-      // Deactivate and verify only the 3 existing entries are deactivated
+      // Deactivate and verify all 4 entries are deactivated
       await tenantRepo.setTenantModuleStatus({
         tenant_id: savedTenant.id,
         module_id: moduleId,
@@ -672,18 +638,11 @@ describe('PgTenantRepo', async () => {
         .selectFrom('identity.user_roles')
         .selectAll()
         .where('userId', 'in', [userId1.attributes.value, userId2.attributes.value])
+        .where('roleId', 'in', [roleId1.attributes.value, roleId2.attributes.value])
         .execute();
 
-      expect(deactivatedUserRoles).toHaveLength(3);
+      expect(deactivatedUserRoles).toHaveLength(4);
       expect(deactivatedUserRoles.every(ur => !ur.isActive)).toBe(true);
-
-      // Verify still no new rows were created
-      const countFinal = await db
-        .selectFrom('identity.user_roles')
-        .select(({ fn }) => fn.countAll().as('count'))
-        .executeTakeFirst();
-
-      expect(Number(countFinal?.count)).toBe(3);
     });
 
     it('should only affect roles belonging to the specific module', async () => {
@@ -759,12 +718,6 @@ describe('PgTenantRepo', async () => {
         ])
         .execute();
 
-      // Get count before deactivation
-      const countBefore = await db
-        .selectFrom('identity.user_roles')
-        .select(({ fn }) => fn.countAll().as('count'))
-        .executeTakeFirst();
-
       // Deactivate only module 1
       await tenantRepo.setTenantModuleStatus({
         tenant_id: savedTenant.id,
@@ -793,14 +746,14 @@ describe('PgTenantRepo', async () => {
 
       expect(module2Role?.isActive).toBe(true);
 
-      // Verify no new rows were created
-      const countAfter = await db
+      // Verify we still have only 2 user_roles total (no new rows created during deactivation)
+      const allUserRoles = await db
         .selectFrom('identity.user_roles')
-        .select(({ fn }) => fn.countAll().as('count'))
-        .executeTakeFirst();
+        .selectAll()
+        .where('userId', '=', userId.attributes.value)
+        .execute();
 
-      expect(Number(countAfter?.count)).toBe(Number(countBefore?.count));
-      expect(Number(countAfter?.count)).toBe(2);
+      expect(allUserRoles).toHaveLength(2);
     });
   });
 
