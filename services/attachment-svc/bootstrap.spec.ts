@@ -29,7 +29,11 @@ describe('Attachment Service Mediator', () => {
       entityId: new UUID(),
       metadata: {},
     });
-    attachmentLinkRepository.create.mockResolvedValue(mockAttachmentLink);
+
+    attachmentLinkRepository.create.mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      return mockAttachmentLink;
+    });
 
     const authorizationService = createMockAuthorizationService();
     authorizationService.enforceOrThrow.mockResolvedValue();
