@@ -1,4 +1,3 @@
-/* v8 ignore start */
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { buildServer } from '@adapters/http/server';

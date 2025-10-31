@@ -25,7 +25,7 @@ describe('PgAttachmentLinkRepository ', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    await pgContainer?.stop();
   });
 
   afterEach(async () => {
@@ -258,9 +258,7 @@ describe('PgAttachmentLinkRepository ', () => {
 
       expect(links.length).toBe(3);
       expect(links.every(l => l.attributes.entityType === 'incident')).toBe(true);
-      expect(
-        links.every(l => l.attributes.entityId.attributes.value === entityId.attributes.value),
-      ).toBe(true);
+      expect(links.every(l => l.attributes.entityId.equals(entityId))).toBe(true);
     });
 
     it('should return empty array when no links exist', async () => {
@@ -374,11 +372,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links.length).toBe(3);
-      expect(
-        links.every(
-          l => l.attributes.attachmentId.attributes.value === attachment.id.attributes.value,
-        ),
-      ).toBe(true);
+      expect(links.every(l => l.attributes.attachmentId.equals(attachment.id))).toBe(true);
     });
 
     it('should return empty array when no links exist', async () => {

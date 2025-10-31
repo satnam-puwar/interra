@@ -1,17 +1,16 @@
-/* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
-import { createAttachmentServiceContainer } from '@src/infrastructure/di';
+import { buildAttachmentServiceUseCases } from '@src/features';
 import { buildAttachmentRoutes } from '@src/features/attachments';
 import { entityRoutes } from '@src/features/entities/routes';
 import { healthRoutes } from '@src/features/health/routes';
 import { getEnvironment } from '@src/infrastructure/config/environment';
+import { createAttachmentServiceContainer } from '@src/infrastructure/di';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { buildAttachmentServiceUseCases as buildAttachmentServiceUseCases } from '@src/features';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {

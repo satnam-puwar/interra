@@ -29,7 +29,7 @@ export class DeleteAttachmentLinkUseCase implements IDeleteAttachmentLinkUseCase
       throw new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`);
     }
 
-    if (link.attributes.attachmentId.attributes.value !== attachmentId.attributes.value) {
+    if (!link.attributes.attachmentId.equals(attachmentId)) {
       throw new BadValueError(
         `AttachmentLink ${linkId.attributes.value} does not belong to attachment ${attachmentId.attributes.value}`,
       );
