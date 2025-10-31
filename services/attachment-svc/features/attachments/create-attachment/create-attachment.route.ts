@@ -154,9 +154,51 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
       const linkMetadata = getFieldValue('linkMetadata');
 
       // Validate required fields
-      if (fileName === undefined || fileName === null || fileName === '') {
+      if (fileName == null || fileName === '') {
         req.log.warn('fileName is required but missing in the request');
         throw new BadValueError('fileName is required');
+      }
+
+      // fileName length constraints (min 1, max 255)
+      if (fileName.length < 1 || fileName.length > 255) {
+        req.log.warn({ fileName }, 'fileName length out of bounds');
+        throw new BadValueError('fileName must be between 1 and 255 characters');
+      }
+
+      // fileDescription max length (1000)
+      if (fileDescription != null && fileDescription !== '') {
+        if (fileDescription.length > 1000) {
+          req.log.warn({ fileDescription }, 'fileDescription too long');
+          throw new BadValueError('fileDescription must be at most 1000 characters');
+        }
+      }
+
+      // Validate entityType length if provided (min 1, max 100)
+      if (entityType != null && entityType !== '') {
+        if (entityType.length < 1 || entityType.length > 100) {
+          req.log.warn({ entityType }, 'entityType must be between 1 and 100 characters');
+          throw new BadValueError('entityType must be between 1 and 100 characters');
+        }
+      }
+
+      // entityId must be a valid UUID if present
+      if (entityId != null && entityId !== '') {
+        try {
+          new UUID(entityId);
+        } catch (error) {
+          req.log.warn({ error, entityId }, 'Invalid UUID format for entityId');
+          throw new BadValueError('entityId must be a valid UUID');
+        }
+      }
+
+      // Validate linkMetadata is valid JSON if provided
+      if (linkMetadata != null && linkMetadata !== '') {
+        try {
+          JSON.parse(linkMetadata);
+        } catch (error) {
+          req.log.warn({ error, linkMetadata }, 'Invalid JSON in linkMetadata field');
+          throw new BadValueError('linkMetadata must be valid JSON');
+        }
       }
 
       const result = await createAttachment.execute({

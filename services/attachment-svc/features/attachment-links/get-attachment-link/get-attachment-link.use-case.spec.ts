@@ -65,8 +65,8 @@ describe('GetAttachmentLinksUseCase', () => {
       }),
     ).rejects.toThrowError(/Attachment with id/);
 
+    expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
     expect(attachmentRepository.findById).toHaveBeenCalled();
-    expect(authorizationService.enforceOrThrow).not.toHaveBeenCalled();
     expect(attachmentLinkRepository.findByAttachment).not.toHaveBeenCalled();
   });
 
@@ -109,7 +109,7 @@ describe('GetAttachmentLinksUseCase', () => {
       }),
     ).rejects.toThrowError('Forbidden');
 
-    expect(attachmentRepository.findById).toHaveBeenCalled();
+    expect(attachmentRepository.findById).not.toHaveBeenCalled();
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
     expect(attachmentLinkRepository.findByAttachment).not.toHaveBeenCalled();
   });
