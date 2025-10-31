@@ -13,6 +13,7 @@ name: Build and Deploy Services
 # - NODE_ENV_IDENTITY: Node environment for identity service (e.g., production, development).
 # - NODE_ENV_INCIDENT: Node environment for incident service (e.g., production, development).
 # - NODE_ENV_PUBLIC_USERS: Node environment for public users service (e.g., production, development).
+# - NODE_ENV_ATTACHMENT: Node environment for attachment service (e.g., production, development).
 # - AZURE_CLOUD_TYPE: Type of Azure cloud environment (e.g., AzureCloud, AzureUSGovernment).
 # - AZURE_CLIENT_ID: Client ID for Azure authentication.
 # - AZURE_TENANT_ID: Tenant ID for Azure authentication.
@@ -20,6 +21,10 @@ name: Build and Deploy Services
 #
 # Required Secrets:
 # - APP_PRIVATE_KEY: GitHub App private key for authentication.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -35,7 +40,6 @@ on:
       - "lib/**"
   pull_request:
     branches:
-      - dev
       - main
     paths:
       - ".github/workflows/build-and-deploy-services.yml"
@@ -46,7 +50,7 @@ on:
   workflow_dispatch:
     inputs:
       services:
-        description: "Comma-separated list of services to build. (e.g. identity-svc, incident-svc, public-users). Leave empty to build all changed services."
+        description: "Comma-separated list of services to build. (e.g. identity-svc, incident-svc, public-users, attachment-svc). Leave empty to build all changed services."
         required: false
         type: string
       force_build_all:
@@ -101,7 +105,12 @@ jobs:
             ["identity-svc"]='{"name":"identity-service","dockerfile":"Dockerfile.identity","migrations_dockerfile":"Dockerfile.identity-migrations","node_env_var":"NODE_ENV_IDENTITY"}'
             ["incident-svc"]='{"name":"incident-service","dockerfile":"Dockerfile.incident","migrations_dockerfile":"Dockerfile.incident-migrations","node_env_var":"NODE_ENV_INCIDENT"}'
             ["public-users"]='{"name":"public-users-service","dockerfile":"Dockerfile.public-users","migrations_dockerfile":"Dockerfile.public-users-migrations","node_env_var":"NODE_ENV_PUBLIC_USERS"}'
+            ["attachment-svc"]='{"name":"attachment-service","dockerfile":"Dockerfile","migrations_dockerfile":"Dockerfile.migrations","node_env_var":"NODE_ENV_ATTACHMENT"}'
           )
+          
+          # Derive list of all services from CONFIG keys (single source of truth)
+          ALL_SERVICES=("${!CONFIG[@]}")
+          
           # Initialize outputs
           SERVICES="[]"
           HAS_CHANGES=false
@@ -109,7 +118,7 @@ jobs:
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             if [[ "$FORCE_BUILD_ALL" == "true" ]]; then
               echo "Force building all services"
-              CHANGED=("identity-svc" "incident-svc" "public-users")
+              CHANGED=("${ALL_SERVICES[@]}")
               HAS_CHANGES=true
             elif [[ -n "$SERVICES_INPUT" ]]; then
               echo "Building specified services: $SERVICES_INPUT"
@@ -128,7 +137,7 @@ jobs:
               done
             else
               echo "No services specified - building all services"
-              CHANGED=("identity-svc" "incident-svc" "public-users")
+              CHANGED=("${ALL_SERVICES[@]}")
               HAS_CHANGES=true
             fi
           else
@@ -155,7 +164,7 @@ jobs:
             if [[ -z "$BASE_SHA" || "$BASE_SHA" == "null" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then  
               echo "No valid BASE_SHA (branch creation, first push, or missing base) - building all services"
               echo "BASE_SHA value: '$BASE_SHA'"
-              CHANGED=("identity-svc" "incident-svc" "public-users")
+              CHANGED=("${ALL_SERVICES[@]}")
               HAS_CHANGES=true
             else
               echo "Using SHA range: $BASE_SHA..$HEAD_SHA"
@@ -189,7 +198,7 @@ jobs:
 
               if [[ "$GLOBAL_CHANGED" == "true" ]] || git diff --name-only $DIFF_RANGE | grep -q "^lib/"; then
                 echo "Global changes detected - building all services"
-                CHANGED=("identity-svc" "incident-svc" "public-users")
+                CHANGED=("${ALL_SERVICES[@]}")
                 HAS_CHANGES=true
               else
                 # Check for service-specific changes

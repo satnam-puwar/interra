@@ -53,7 +53,7 @@ lib/
 
 **adapters/** - Presentation Layer
 
-- HTTP controllers and route handlers
+- HTTP controllers, routes, and schema definitions
 - Request/response transformation
 - Input validation (TypeBox schemas)
 - Own transport-specific schemas/DTOs for inbound adapters
@@ -75,6 +75,7 @@ When creating or searching for files:
 | What You Need                        | Where to Look                                                                    |
 | ------------------------------------ | -------------------------------------------------------------------------------- |
 | HTTP endpoints                       | `services/{service}/adapters/http/`                                              |
+| HTTP Schemas                         | `services/{service}/adapters/http/schemas/`                                      |
 | Business rules                       | `services/{service}/domain/`                                                     |
 | Use cases                            | `services/{service}/app/`                                                        |
 | Application DTOs (service use cases) | `services/{service}/app/dtos/` (keep adapter-specific schemas with the adapters) |
@@ -130,6 +131,7 @@ docker compose down --volumes                     # Stop and clean up
 - **Repository Implementations**: `{entity}.repo.pg.ts` (e.g., `user.repo.pg.ts`)
 - **DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`)
 - **Test files**: `{filename}.spec.ts` (e.g., `user.route.spec.ts`, `user.service.spec.ts`)
+- **Schema Definitions**: `{entity}.schema.ts` (e.g., `user.schema.ts`)
 - **Never use**: camelCase or snake_case for files
 
 ### Exports
@@ -251,33 +253,64 @@ export class UserRepository implements IUserRepository {
 
 ### Route Definition with TypeBox
 
-```typescript
-import { Type } from '@sinclair/typebox';
-import { FastifyInstance } from 'fastify';
+```typescript adapters/schemas/user.schema.ts
+const UserRequestSchema = Type.Object({ id: Type.String() });
 
-const UserResponseSchema = Type.Object({
+const UserSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   email: Type.String({ format: 'email' }),
   name: Type.String(),
 });
+```
 
-export const registerUserRoutes = (fastify: FastifyInstance) => {
-  fastify.get(
+```typescript
+import { Type } from '@sinclair/typebox';
+import { FastifyInstance } from 'fastify';
+import { SERVICE_NAME } from '@src/service-name';
+import {
+  describeResource,
+  errorResponseSchemas,
+  tenantHeaderSchema,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
+import { UserRequestSchema, UserSchema } from '@../schemas/user.schema';
+
+export const registerRoutes = (fastify: FastifyInstance) => {
+  fastify.get<{ Params: typeof UserRequestSchema.static }>(
     '/users/:id',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
-        params: Type.Object({
-          id: Type.String({ format: 'uuid' }),
-        }),
+        tags: ['Users'],
+        summary: 'Get user by ID',
+        description: 'Retrieves a user by their unique identifier.',
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        params: UserRequestSchema,
         response: {
-          200: UserResponseSchema,
+          200: UserSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
         },
       },
     },
     async (request, reply) => {
+      // Handler logic
       const { id } = request.params;
-      const user = await fastify.userService.getById(id);
-      return reply.send(user);
+      const { principal, resolvedTenantId } = request;
     },
   );
 };
@@ -510,3 +543,49 @@ describe('ProductRepository', () => {
 - **Quality**: Type-safe, tested, well-structured code
 
 When in doubt, look for existing similar implementations in the codebase and follow those patterns.
+
+# Entity<T> Pattern for Domain Entities
+
+## Domain Entities
+
+- Always extend `Entity<T>` from `@intterra/shared-domain/entities` for all domain entities.
+- Entity classes should encapsulate business logic, validation, and metadata.
+- Example:
+
+```typescript
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
+export interface AttachmentAttributes {
+  tenantId: UUID;
+  storageUri: string;
+  fileName: string;
+  fileDescription?: string | null;
+  fileSize: number;
+  fileHash: string;
+  contentType: string;
+  version: number;
+}
+
+export class Attachment extends Entity<AttachmentAttributes> {
+  static create(attributes: AttachmentAttributes, entityMetadata: EntityMetadata): Attachment {
+    // ...business logic...
+    return new Attachment(attributes, entityMetadata);
+  }
+}
+```
+
+- Use static `create` methods for construction and validation.
+- Never put framework or infrastructure code in domain entities.
+
+# TypeBox Schemas in Adapters
+
+- All HTTP request/response schemas must be defined in `adapters/http/schemas/` using TypeBox.
+- Schemas must be adapter-local and not shared with domain/app.
+- Use TypeBox for OpenAPI docs and runtime validation.
+
+# DTO Mappers
+
+- Always use custom mappers (e.g., `transformGroupToDTO`) to convert domain entities to DTOs for API responses.
+- Place mappers in the DTO file in `app/dtos/`.
+- Never expose domain entities directly in API responses.
