@@ -1,3 +1,4 @@
+import { BadValueError } from '@intterra/errors';
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -27,7 +28,7 @@ export class Attachment extends Entity<AttachmentAttributes> {
     entityMetadata: EntityMetadata,
   ): Attachment {
     if (attributes.storageUri.trim().length === 0) {
-      throw new Error('storageUri cannot be empty');
+      throw new BadValueError('storageUri cannot be empty');
     }
 
     return new Attachment(

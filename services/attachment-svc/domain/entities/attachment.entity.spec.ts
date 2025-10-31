@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Attachment, type CreateAttachmentRequest } from './attachment.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 
 describe('Attachment Entity', () => {
   const tenantId = new UUID();
@@ -71,6 +72,31 @@ describe('Attachment Entity', () => {
       );
 
       expect(attachment.attributes.fileDescription).toBeNull();
+    });
+
+    it('should throw BadValueError for empty storageUri', () => {
+      expect(() =>
+        Attachment.create(
+          {
+            tenantId,
+            storageUri: '',
+            fileName: 'test-file.pdf',
+            fileDescription: null,
+            fileSize: 1024,
+            fileHash: 'hash123',
+            contentType: 'application/pdf',
+            version: 1,
+          },
+          {
+            id: attachmentId,
+            createdAt: new Date(),
+            createdBy: userId,
+            updatedAt: new Date(),
+            updatedBy: userId,
+            isDeleted: false,
+          },
+        ),
+      ).toThrowError(new BadValueError('storageUri cannot be empty'));
     });
 
     it('should support soft delete', () => {

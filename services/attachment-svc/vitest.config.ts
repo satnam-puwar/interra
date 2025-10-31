@@ -15,6 +15,7 @@ export default defineConfig({
         '**/*.spec.ts',
         '**/*.d.ts',
         'main.ts',
+        'adapters/http/server.ts',
         'domain/entities/index.ts',
         'infrastructure/database/migrations/**',
         'infrastructure/storage/index.ts',

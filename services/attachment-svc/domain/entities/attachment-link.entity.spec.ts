@@ -1,7 +1,8 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { createMockAttachmentLink } from '@src/tests/fixtures';
 import { describe, expect, it } from 'vitest';
-import type { CreateAttachmentLinkRequest } from './attachment-link.entity';
+import { AttachmentLink, type CreateAttachmentLinkRequest } from './attachment-link.entity';
+import { BadValueError } from '@intterra/errors';
 
 describe('AttachmentLink Entity', () => {
   const tenantId = new UUID();
@@ -67,6 +68,29 @@ describe('AttachmentLink Entity', () => {
       );
 
       expect(link.attributes.metadata).toBeNull();
+    });
+
+    it('should throw BadValueError for empty entityType', () => {
+      expect(() =>
+        AttachmentLink.create(
+          {
+            tenantId,
+            attachmentId,
+            entityType: '',
+            entityId,
+            metadata: null,
+            version: 1,
+          },
+          {
+            id: linkId,
+            createdAt: new Date('2024-01-01T00:00:00.000Z'),
+            createdBy: userId,
+            updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+            updatedBy: userId,
+            isDeleted: false,
+          },
+        ),
+      ).toThrowError(new BadValueError('Entity type cannot be empty'));
     });
 
     it('should support various entity types', () => {
