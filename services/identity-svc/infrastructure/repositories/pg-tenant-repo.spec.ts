@@ -351,6 +351,341 @@ describe('PgTenantRepo', async () => {
       expect(added).toBeDefined();
       expect(added?.isActive).toBe(true);
     });
+
+    it('should update user_roles when activating a module for tenant', async () => {
+      const tenant = createMockTenant();
+      const savedTenant = await tenantRepo.save(tenant);
+      const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995');
+      const actorId = new UUID(systemUserId);
+
+      // Create a role associated with this module
+      const roleId = new UUID();
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: roleId.attributes.value,
+          name: 'Test Role',
+          description: 'Test role for module',
+          moduleId: moduleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // Create a user under this tenant
+      const userId = new UUID();
+      await db
+        .insertInto('identity.users')
+        .values({
+          id: userId.attributes.value,
+          authId: userId.attributes.value,
+          tenantId: savedTenant.id.attributes.value,
+          firstName: 'Test',
+          lastName: 'User',
+          email: 'testuser@example.com',
+          username: 'testuser',
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // Activate the module - should create user_roles entries
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: true,
+        actorId,
+      });
+
+      // Verify user_roles entry was created
+      const userRoles = await db
+        .selectFrom('identity.user_roles')
+        .selectAll()
+        .where('userId', '=', userId.attributes.value)
+        .where('roleId', '=', roleId.attributes.value)
+        .execute();
+
+      expect(userRoles).toHaveLength(1);
+      expect(userRoles[0].isActive).toBe(true);
+    });
+
+    it('should update user_roles when deactivating a module for tenant', async () => {
+      const tenant = createMockTenant();
+      const savedTenant = await tenantRepo.save(tenant);
+      const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995');
+      const actorId = new UUID(systemUserId);
+
+      // Create a role associated with this module
+      const roleId = new UUID();
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: roleId.attributes.value,
+          name: 'Test Role 2',
+          description: 'Test role for module',
+          moduleId: moduleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // Create a user under this tenant
+      const userId = new UUID();
+      await db
+        .insertInto('identity.users')
+        .values({
+          id: userId.attributes.value,
+          authId: userId.attributes.value,
+          tenantId: savedTenant.id.attributes.value,
+          firstName: 'Test',
+          lastName: 'User',
+          email: 'testuser2@example.com',
+          username: 'testuser2',
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // First activate the module
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: true,
+        actorId,
+      });
+
+      // Verify user_roles entry was created and is active
+      let userRoles = await db
+        .selectFrom('identity.user_roles')
+        .selectAll()
+        .where('userId', '=', userId.attributes.value)
+        .where('roleId', '=', roleId.attributes.value)
+        .execute();
+
+      expect(userRoles).toHaveLength(1);
+      expect(userRoles[0].isActive).toBe(true);
+
+      // Now deactivate the module
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: false,
+        actorId,
+      });
+
+      // Verify user_roles entry was deactivated
+      userRoles = await db
+        .selectFrom('identity.user_roles')
+        .selectAll()
+        .where('userId', '=', userId.attributes.value)
+        .where('roleId', '=', roleId.attributes.value)
+        .execute();
+
+      expect(userRoles).toHaveLength(1);
+      expect(userRoles[0].isActive).toBe(false);
+    });
+
+    it('should handle multiple users and roles in same tenant', async () => {
+      const tenant = createMockTenant();
+      const savedTenant = await tenantRepo.save(tenant);
+      const moduleId = new UUID('fc43964a-c783-4d14-b0d8-511f14880995');
+      const actorId = new UUID(systemUserId);
+
+      // Create multiple roles for the module
+      const roleId1 = new UUID();
+      const roleId2 = new UUID();
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: roleId1.attributes.value,
+            name: 'Test Role A',
+            description: 'Test role A',
+            moduleId: moduleId.attributes.value,
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+          {
+            id: roleId2.attributes.value,
+            name: 'Test Role B',
+            description: 'Test role B',
+            moduleId: moduleId.attributes.value,
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+        ])
+        .execute();
+
+      // Create multiple users under this tenant
+      const userId1 = new UUID();
+      const userId2 = new UUID();
+      await db
+        .insertInto('identity.users')
+        .values([
+          {
+            id: userId1.attributes.value,
+            authId: userId1.attributes.value,
+            tenantId: savedTenant.id.attributes.value,
+            firstName: 'User',
+            lastName: 'One',
+            email: 'user1@example.com',
+            username: 'user1',
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+          {
+            id: userId2.attributes.value,
+            authId: userId2.attributes.value,
+            tenantId: savedTenant.id.attributes.value,
+            firstName: 'User',
+            lastName: 'Two',
+            email: 'user2@example.com',
+            username: 'user2',
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+        ])
+        .execute();
+
+      // Activate the module - should create user_roles for all users × roles
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: true,
+        actorId,
+      });
+
+      // Verify all user_roles entries were created (2 users × 2 roles = 4 entries)
+      const userRoles = await db
+        .selectFrom('identity.user_roles')
+        .selectAll()
+        .where('userId', 'in', [userId1.attributes.value, userId2.attributes.value])
+        .execute();
+
+      expect(userRoles).toHaveLength(4);
+      expect(userRoles.every(ur => ur.isActive)).toBe(true);
+
+      // Deactivate and verify all are deactivated
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId,
+        status: false,
+        actorId,
+      });
+
+      const deactivatedUserRoles = await db
+        .selectFrom('identity.user_roles')
+        .selectAll()
+        .where('userId', 'in', [userId1.attributes.value, userId2.attributes.value])
+        .execute();
+
+      expect(deactivatedUserRoles).toHaveLength(4);
+      expect(deactivatedUserRoles.every(ur => !ur.isActive)).toBe(true);
+    });
+
+    it('should only affect roles belonging to the specific module', async () => {
+      const tenant = createMockTenant();
+      const savedTenant = await tenantRepo.save(tenant);
+      const moduleId1 = new UUID('fc43964a-c783-4d14-b0d8-511f14880995');
+      const moduleId2 = new UUID('2a8e5f3b-6d4c-4e9f-8b7a-1d2c3e4f5a6b');
+      const actorId = new UUID(systemUserId);
+
+      // Create roles for both modules
+      const roleId1 = new UUID();
+      const roleId2 = new UUID();
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: roleId1.attributes.value,
+            name: 'Module 1 Role',
+            description: 'Role for module 1',
+            moduleId: moduleId1.attributes.value,
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+          {
+            id: roleId2.attributes.value,
+            name: 'Module 2 Role',
+            description: 'Role for module 2',
+            moduleId: moduleId2.attributes.value,
+            isActive: true,
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+        ])
+        .execute();
+
+      // Create a user
+      const userId = new UUID();
+      await db
+        .insertInto('identity.users')
+        .values({
+          id: userId.attributes.value,
+          authId: userId.attributes.value,
+          tenantId: savedTenant.id.attributes.value,
+          firstName: 'Test',
+          lastName: 'User',
+          email: 'testuser3@example.com',
+          username: 'testuser3',
+          isActive: true,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // Activate both modules
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId1,
+        status: true,
+        actorId,
+      });
+
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId2,
+        status: true,
+        actorId,
+      });
+
+      // Deactivate only module 1
+      await tenantRepo.setTenantModuleStatus({
+        tenant_id: savedTenant.id,
+        module_id: moduleId1,
+        status: false,
+        actorId,
+      });
+
+      // Verify module 1 role is deactivated
+      const module1Role = await db
+        .selectFrom('identity.user_roles')
+        .selectAll()
+        .where('userId', '=', userId.attributes.value)
+        .where('roleId', '=', roleId1.attributes.value)
+        .executeTakeFirst();
+
+      expect(module1Role?.isActive).toBe(false);
+
+      // Verify module 2 role is still active
+      const module2Role = await db
+        .selectFrom('identity.user_roles')
+        .selectAll()
+        .where('userId', '=', userId.attributes.value)
+        .where('roleId', '=', roleId2.attributes.value)
+        .executeTakeFirst();
+
+      expect(module2Role?.isActive).toBe(true);
+    });
   });
 
   describe('searchTenantsWithModules', () => {
