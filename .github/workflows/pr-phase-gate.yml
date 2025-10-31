@@ -40,6 +40,14 @@ jobs:
             const pr = context.payload.pull_request || (context.payload.review && context.payload.pull_request);
             if (!pr) { core.info("No PR in context; nothing to do."); return; }
 
+            // Guard: skip if review is from coderabbitai
+            if (context.payload.review && context.payload.review.user) {
+              const reviewerLogin = (context.payload.review.user.login || "").toLowerCase();
+              if (reviewerLogin === "coderabbitai" || reviewerLogin.includes("coderabbitai")) {
+                return;
+              }
+            }
+
             // Guard: only run for base 'dev' (we also limited pull_request to dev)
             if ((pr.base && pr.base.ref) !== 'dev') { core.info(`Skipping: base is ${pr.base && pr.base.ref}`); return; }
 
