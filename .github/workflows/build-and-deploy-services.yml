@@ -22,6 +22,10 @@ name: Build and Deploy Services
 # Required Secrets:
 # - APP_PRIVATE_KEY: GitHub App private key for authentication.
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
