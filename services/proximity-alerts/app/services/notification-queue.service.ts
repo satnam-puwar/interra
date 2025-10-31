@@ -15,9 +15,9 @@ const logger = pino({
 });
 
 export class NotificationQueueService implements INotificationQueueService {
-  private readonly jobRepo: INotificationJobRepository;
-  private readonly historyRepo: INotificationHistoryRepository;
-  private readonly legacyCosmos: {
+  private jobRepo!: INotificationJobRepository;
+  private historyRepo!: INotificationHistoryRepository;
+  private legacyCosmos: {
     shouldEnqueue: (userId: string, incidentId: string) => Promise<boolean>;
     enqueueNotification: (
       userId: string,
@@ -32,86 +32,11 @@ export class NotificationQueueService implements INotificationQueueService {
     historyRepoMaybe?: INotificationHistoryRepository,
   ) {
     if (historyRepoMaybe != null && NotificationQueueService.isJobRepo(jobRepoOrCosmos)) {
-      this.jobRepo = jobRepoOrCosmos;
-      this.historyRepo = historyRepoMaybe;
-    } else {
-      // Legacy path: use duck-typed cosmos service with shouldEnqueue/enqueueNotification
-      const cosmos = jobRepoOrCosmos as unknown as {
-        shouldEnqueue?: (userId: string, incidentId: string) => Promise<boolean>;
-        enqueueNotification?: (
-          userId: string,
-          incidentId: string,
-          notificationType: string,
-        ) => Promise<void>;
-      };
-      if (
-        typeof cosmos.shouldEnqueue === 'function' &&
-        typeof cosmos.enqueueNotification === 'function'
-      ) {
-        this.legacyCosmos = {
-          shouldEnqueue: cosmos.shouldEnqueue.bind(cosmos),
-          enqueueNotification: cosmos.enqueueNotification.bind(cosmos),
-        };
-      } else {
-        // Fallback: create no-op adapters that will cause exists() to be false and enqueue to be skipped
-        this.legacyCosmos = null;
-      }
-      // Provide dummy repos to satisfy types; they won't be used when legacyCosmos is set
-      this.jobRepo = {
-        // istanbul ignore next
-        async create(_job: NotificationJob): Promise<void> {
-          await Promise.resolve();
-        },
-        // istanbul ignore next
-        async createIdempotent(_job: NotificationJob): Promise<NotificationJob | null> {
-          await Promise.resolve();
-          return null;
-        },
-        // istanbul ignore next
-        async getById(_id: string): Promise<NotificationJob | null> {
-          await Promise.resolve();
-          return null;
-        },
-        // istanbul ignore next
-        async getByShard(
-          _shardId: number,
-          _status: NotificationJob['status'],
-          _limit: number,
-        ): Promise<NotificationJob[]> {
-          await Promise.resolve();
-          return [];
-        },
-        // istanbul ignore next
-        async updateStatus(
-          _jobId: string,
-          _status: NotificationJob['status'],
-          _errorMessage?: string,
-        ): Promise<void> {
-          await Promise.resolve();
-        },
-        // istanbul ignore next
-        async exists(_userId: string, _incidentId: string): Promise<boolean> {
-          await Promise.resolve();
-          return false;
-        },
-      };
-      this.historyRepo = {
-        // istanbul ignore next
-        async create(_history: NotificationHistory): Promise<void> {
-          await Promise.resolve();
-        },
-        // istanbul ignore next
-        async get(_userId: string, _incidentId: string): Promise<NotificationHistory | null> {
-          await Promise.resolve();
-          return null;
-        },
-        // istanbul ignore next
-        async exists(_userId: string, _incidentId: string): Promise<boolean> {
-          await Promise.resolve();
-          return false;
-        },
-      };
+      this.initializeWithRepositories(jobRepoOrCosmos, historyRepoMaybe);
+      return;
     }
+
+    this.initializeWithLegacyCosmos(jobRepoOrCosmos as ICosmosService);
   }
 
   private static isJobRepo(x: unknown): x is INotificationJobRepository {
@@ -120,6 +45,98 @@ export class NotificationQueueService implements INotificationQueueService {
       typeof (x as INotificationJobRepository).exists === 'function' &&
       typeof (x as INotificationJobRepository).createIdempotent === 'function'
     );
+  }
+
+  private initializeWithRepositories(
+    jobRepo: INotificationJobRepository,
+    historyRepo: INotificationHistoryRepository,
+  ): void {
+    this.jobRepo = jobRepo;
+    this.historyRepo = historyRepo;
+    // No legacy behavior when explicit repositories are provided
+
+    this.legacyCosmos = null;
+  }
+
+  private initializeWithLegacyCosmos(cosmosLike: ICosmosService): void {
+    // Duck-typed legacy support
+    const cosmos = cosmosLike as unknown as {
+      shouldEnqueue?: (userId: string, incidentId: string) => Promise<boolean>;
+      enqueueNotification?: (
+        userId: string,
+        incidentId: string,
+        notificationType: string,
+      ) => Promise<void>;
+    };
+
+    if (
+      typeof cosmos.shouldEnqueue === 'function' &&
+      typeof cosmos.enqueueNotification === 'function'
+    ) {
+      this.legacyCosmos = {
+        shouldEnqueue: cosmos.shouldEnqueue.bind(cosmos),
+        enqueueNotification: cosmos.enqueueNotification.bind(cosmos),
+      };
+    } else {
+      // Fallback: create no-op adapters that will cause exists() to be false and enqueue to be skipped
+      this.legacyCosmos = null;
+    }
+
+    // Provide dummy repos to satisfy types; they won't be used when legacyCosmos is set
+    this.jobRepo = {
+      // istanbul ignore next
+      async create(_job: NotificationJob): Promise<void> {
+        await Promise.resolve();
+      },
+      // istanbul ignore next
+      async createIdempotent(_job: NotificationJob): Promise<NotificationJob | null> {
+        await Promise.resolve();
+        return null;
+      },
+      // istanbul ignore next
+      async getById(_id: string): Promise<NotificationJob | null> {
+        await Promise.resolve();
+        return null;
+      },
+      // istanbul ignore next
+      async getByShard(
+        _shardId: number,
+        _status: NotificationJob['status'],
+        _limit: number,
+      ): Promise<NotificationJob[]> {
+        await Promise.resolve();
+        return [];
+      },
+      // istanbul ignore next
+      async updateStatus(
+        _jobId: string,
+        _status: NotificationJob['status'],
+        _errorMessage?: string,
+      ): Promise<void> {
+        await Promise.resolve();
+      },
+      // istanbul ignore next
+      async exists(_userId: string, _incidentId: string): Promise<boolean> {
+        await Promise.resolve();
+        return false;
+      },
+    };
+    this.historyRepo = {
+      // istanbul ignore next
+      async create(_history: NotificationHistory): Promise<void> {
+        await Promise.resolve();
+      },
+      // istanbul ignore next
+      async get(_userId: string, _incidentId: string): Promise<NotificationHistory | null> {
+        await Promise.resolve();
+        return null;
+      },
+      // istanbul ignore next
+      async exists(_userId: string, _incidentId: string): Promise<boolean> {
+        await Promise.resolve();
+        return false;
+      },
+    };
   }
 
   async enqueueTransitions(

@@ -32,21 +32,47 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
     perimeterStateService?: IPerimeterStateService,
     notificationQueueService?: INotificationQueueService,
   ) {
+    const deps = LoiUpdateProcessorService.resolveDependencies(
+      reverseGeofenceOrContainer,
+      incidentRepository,
+      perimeterStateService,
+      notificationQueueService,
+    );
+    this.reverseGeofenceService = deps.reverseGeofenceService;
+    this.incidentRepository = deps.incidentRepository;
+    this.perimeterStateService = deps.perimeterStateService;
+    this.notificationQueueService = deps.notificationQueueService;
+  }
+
+  private static resolveDependencies(
+    reverseGeofenceOrContainer: IReverseGeofenceService | ProximityAlertsDIContainer,
+    incidentRepository?: IIncidentRepository,
+    perimeterStateService?: IPerimeterStateService,
+    notificationQueueService?: INotificationQueueService,
+  ): {
+    reverseGeofenceService: IReverseGeofenceService;
+    incidentRepository: IIncidentRepository;
+    perimeterStateService: IPerimeterStateService;
+    notificationQueueService: INotificationQueueService;
+  } {
     if (
       typeof (reverseGeofenceOrContainer as IReverseGeofenceService).findIncidentsForLoi ===
       'function'
     ) {
-      this.reverseGeofenceService = reverseGeofenceOrContainer as IReverseGeofenceService;
-      this.incidentRepository = incidentRepository as IIncidentRepository;
-      this.perimeterStateService = perimeterStateService as IPerimeterStateService;
-      this.notificationQueueService = notificationQueueService as INotificationQueueService;
-    } else {
-      const c = reverseGeofenceOrContainer as ProximityAlertsDIContainer;
-      this.reverseGeofenceService = c.reverseGeofenceService;
-      this.incidentRepository = c.incidentRepository;
-      this.perimeterStateService = c.perimeterStateService;
-      this.notificationQueueService = c.notificationQueueService;
+      return {
+        reverseGeofenceService: reverseGeofenceOrContainer as IReverseGeofenceService,
+        incidentRepository: incidentRepository as IIncidentRepository,
+        perimeterStateService: perimeterStateService as IPerimeterStateService,
+        notificationQueueService: notificationQueueService as INotificationQueueService,
+      };
     }
+    const c = reverseGeofenceOrContainer as ProximityAlertsDIContainer;
+    return {
+      reverseGeofenceService: c.reverseGeofenceService,
+      incidentRepository: c.incidentRepository,
+      perimeterStateService: c.perimeterStateService,
+      notificationQueueService: c.notificationQueueService,
+    };
   }
 
   async processLoiUpdate(event: unknown): Promise<void> {

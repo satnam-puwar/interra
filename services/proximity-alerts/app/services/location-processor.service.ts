@@ -44,7 +44,23 @@ export class LocationProcessorService implements ILocationProcessorService {
     private readonly config: LocationProcessorConfig,
     container: LocationProcessorDeps,
   ) {
-    // Core service handles all business logic without EventHub consumer
+    const coreConfig = LocationProcessorService.buildCoreConfig(config);
+    this.core = new LocationProcessorCoreService(coreConfig, container);
+
+    // Eagerly create consumer so tests can stub methods on it
+    this.consumerClient = this.createConsumer();
+  }
+
+  public setLoiUpdateProcessorService(svc: ILoiUpdateProcessorService): void {
+    this.core.setLoiUpdateProcessorService(svc);
+  }
+
+  private getOrCreateConsumer(): EventHubConsumerClient {
+    this.consumerClient ??= this.createConsumer();
+    return this.consumerClient;
+  }
+
+  private static buildCoreConfig(config: LocationProcessorConfig): LocationProcessorCoreConfig {
     const coreConfig: LocationProcessorCoreConfig = {
       catchupMinDistanceMeters: config.catchupMinDistanceMeters,
       catchupMinIntervalMs: config.catchupMinIntervalMs,
@@ -53,27 +69,15 @@ export class LocationProcessorService implements ILocationProcessorService {
     if (config.enableLoiEventsInLocationStream !== undefined) {
       coreConfig.enableLoiEventsInLocationStream = config.enableLoiEventsInLocationStream;
     }
-    this.core = new LocationProcessorCoreService(coreConfig, container);
+    return coreConfig;
+  }
 
-    // Eagerly create consumer so tests can stub methods on it
-    this.consumerClient = new EventHubConsumerClient(
+  private createConsumer(): EventHubConsumerClient {
+    return new EventHubConsumerClient(
       this.config.consumerGroup,
       this.config.connectionString,
       this.config.eventHubName,
     );
-  }
-
-  public setLoiUpdateProcessorService(svc: ILoiUpdateProcessorService): void {
-    this.core.setLoiUpdateProcessorService(svc);
-  }
-
-  private getOrCreateConsumer(): EventHubConsumerClient {
-    this.consumerClient ??= new EventHubConsumerClient(
-      this.config.consumerGroup,
-      this.config.connectionString,
-      this.config.eventHubName,
-    );
-    return this.consumerClient;
   }
 
   async start(): Promise<void> {
