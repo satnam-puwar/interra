@@ -147,14 +147,5 @@ export async function buildServer(): Promise<FastifyInstance> {
     await diContainer.db.destroy();
   });
 
-  // In main.ts startServer(), add signal handlers:
-  process.on('SIGTERM', async () => {
-    await fastify.close();
-  });
-
-  process.on('SIGINT', async () => {
-    await fastify.close();
-  });
-
   return fastify; // Return the configured Fastify instance
 }

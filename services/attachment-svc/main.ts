@@ -31,6 +31,15 @@ async function startServer(): Promise<void> {
         fastify.log.info(`Attachment Service is now listening on ${address}`);
       },
     );
+
+    // In main.ts startServer(), add signal handlers:
+    process.on('SIGTERM', async () => {
+      await fastify.close();
+    });
+
+    process.on('SIGINT', async () => {
+      await fastify.close();
+    });
   } catch (error) {
     // Handle unexpected errors during server initialization.
     console.error('Error starting server:', error); // Log the error to the console.
