@@ -22,55 +22,7 @@ export class CosmosService implements ICosmosService {
   private readonly _database: ReturnType<CosmosClient['database']>;
   private readonly _ready: Promise<void>;
 
-  // (no-op: shard logic moved to repositories)
 
-  getDatabase(): CosmosDatabaseOperations {
-    // Lightweight adapter implementing domain CosmosDatabaseOperations
-    const database = this._database;
-    const adapter = {
-      container: <T>(name: string) => {
-        const c = database.container(name);
-        return {
-          create: async (item: T): Promise<CosmosOperationResult<T>> => {
-            const res = await c.items.create(item as unknown as object);
-            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
-          },
-          read: async (id: string, partitionKey?: string): Promise<CosmosOperationResult<T>> => {
-            const res = await c.item(id, partitionKey).read();
-            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
-          },
-          replace: async (
-            id: string,
-            item: T,
-            partitionKey?: string,
-          ): Promise<CosmosOperationResult<T>> => {
-            const res = await c.item(id, partitionKey).replace(item as unknown as object);
-            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
-          },
-          delete: async (id: string, partitionKey?: string): Promise<void> => {
-            await c.item(id, partitionKey).delete();
-          },
-          query: async (q: CosmosQueryOptions): Promise<CosmosQueryResult<T>> => {
-            const spec = {
-              query: q.query,
-              parameters: q.parameters ?? [],
-            } as unknown as SqlQuerySpec;
-            const iter = c.items.query(
-              spec,
-              q.maxItemCount !== undefined ? { maxItemCount: q.maxItemCount } : undefined,
-            );
-            const res = await iter.fetchNext();
-            return { resources: res.resources as unknown as T[] } as CosmosQueryResult<T>;
-          },
-        } as unknown as CosmosDatabaseOperations['container'];
-      },
-      read: async (): Promise<CosmosOperationResult> => {
-        const res = await database.read();
-        return { resource: res.resource as unknown as object } as CosmosOperationResult;
-      },
-    } as const;
-    return adapter as unknown as CosmosDatabaseOperations;
-  }
 
   constructor(
     endpoint: string,
@@ -154,6 +106,56 @@ export class CosmosService implements ICosmosService {
   async healthCheck(): Promise<void> {
     await this._ready;
     await this._database.read();
+  }
+
+    // (no-op: shard logic moved to repositories)
+
+  getDatabase(): CosmosDatabaseOperations {
+    // Lightweight adapter implementing domain CosmosDatabaseOperations
+    const database = this._database;
+    const adapter = {
+      container: <T>(name: string) => {
+        const c = database.container(name);
+        return {
+          create: async (item: T): Promise<CosmosOperationResult<T>> => {
+            const res = await c.items.create(item as unknown as object);
+            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
+          },
+          read: async (id: string, partitionKey?: string): Promise<CosmosOperationResult<T>> => {
+            const res = await c.item(id, partitionKey).read();
+            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
+          },
+          replace: async (
+            id: string,
+            item: T,
+            partitionKey?: string,
+          ): Promise<CosmosOperationResult<T>> => {
+            const res = await c.item(id, partitionKey).replace(item as unknown as object);
+            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
+          },
+          delete: async (id: string, partitionKey?: string): Promise<void> => {
+            await c.item(id, partitionKey).delete();
+          },
+          query: async (q: CosmosQueryOptions): Promise<CosmosQueryResult<T>> => {
+            const spec = {
+              query: q.query,
+              parameters: q.parameters ?? [],
+            } as unknown as SqlQuerySpec;
+            const iter = c.items.query(
+              spec,
+              q.maxItemCount !== undefined ? { maxItemCount: q.maxItemCount } : undefined,
+            );
+            const res = await iter.fetchNext();
+            return { resources: res.resources as unknown as T[] } as CosmosQueryResult<T>;
+          },
+        } as unknown as CosmosDatabaseOperations['container'];
+      },
+      read: async (): Promise<CosmosOperationResult> => {
+        const res = await database.read();
+        return { resource: res.resource as unknown as object } as CosmosOperationResult;
+      },
+    } as const;
+    return adapter as unknown as CosmosDatabaseOperations;
   }
 
   async verifyInfrastructure(): Promise<void> {
