@@ -40,7 +40,6 @@ on:
       - "lib/**"
   pull_request:
     branches:
-      - dev
       - main
     paths:
       - ".github/workflows/build-and-deploy-services.yml"
