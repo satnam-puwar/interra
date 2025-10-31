@@ -80,6 +80,74 @@ export class PgIncidentRepo implements IIncidentRepository {
     });
   }
 
+  async update(incident: Incident): Promise<Incident> {
+    const updatedIncident = await this._client
+      .updateTable('core.incidents')
+      .set({
+        name: incident.attributes.name,
+        description: incident.attributes.description,
+        incidentTypeId: incident.attributes.incidentTypeId.attributes.value,
+        incidentSubTypeId: incident.attributes.incidentSubTypeId?.attributes.value,
+        incidentStatus: incident.attributes.incidentStatus.attributes.value,
+        state: incident.attributes.state,
+        counties: incident.attributes.counties,
+        startedAt: incident.attributes.startedAt,
+        endedAt: incident.attributes.endedAt,
+        workspaceId: incident.attributes.workspaceId?.attributes.value,
+        incidentCommandTeam: incident.attributes.incidentCommandTeam?.attributes.value,
+        adminUnits: incident.attributes.adminUnits,
+        locationDescription: incident.attributes.locationDescription,
+        geom: incident.attributes.geom,
+        isPublic: incident.attributes.isPublic,
+        hasAttachments: incident.attributes.hasAttachments,
+        parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
+        hyperlinks: incident.attributes.hyperlinks,
+        updatedBy: incident.updatedBy.attributes.value,
+      })
+      .where('id', '=', incident.id.attributes.value)
+      .where('tenantId', '=', incident.attributes.tenantId.attributes.value)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    // Build incident attributes with required fields first
+    const attributes: IncidentAttributes = {
+      tenantId: new UUID(updatedIncident.tenantId),
+      name: updatedIncident.name,
+      incidentTypeId: new UUID(updatedIncident.incidentTypeId),
+      incidentStatus: new UUID(updatedIncident.incidentStatus),
+      state: updatedIncident.state,
+      startedAt: updatedIncident.startedAt,
+      isPublic: updatedIncident.isPublic,
+      hasAttachments: updatedIncident.hasAttachments,
+    };
+
+    // Add optional fields only if defined
+    if (updatedIncident.description != null) attributes.description = updatedIncident.description;
+    if (updatedIncident.incidentSubTypeId != null)
+      attributes.incidentSubTypeId = new UUID(updatedIncident.incidentSubTypeId);
+    if (updatedIncident.counties != null) attributes.counties = updatedIncident.counties;
+    if (updatedIncident.endedAt != null) attributes.endedAt = updatedIncident.endedAt;
+    if (updatedIncident.workspaceId != null)
+      attributes.workspaceId = new UUID(updatedIncident.workspaceId);
+    if (updatedIncident.incidentCommandTeam != null)
+      attributes.incidentCommandTeam = new UUID(updatedIncident.incidentCommandTeam);
+    if (updatedIncident.adminUnits != null) attributes.adminUnits = updatedIncident.adminUnits;
+    if (updatedIncident.locationDescription != null)
+      attributes.locationDescription = updatedIncident.locationDescription;
+    if (updatedIncident.geom != null) attributes.geom = updatedIncident.geom;
+    if (updatedIncident.parentIncidentId != null)
+      attributes.parentIncidentId = new UUID(updatedIncident.parentIncidentId);
+    if (updatedIncident.hyperlinks != null) attributes.hyperlinks = updatedIncident.hyperlinks;
+
+    return new Incident(attributes, {
+      id: new UUID(updatedIncident.id),
+      createdAt: updatedIncident.createdAt,
+      updatedAt: updatedIncident.updatedAt,
+      createdBy: new UUID(updatedIncident.createdBy),
+      updatedBy: new UUID(updatedIncident.updatedBy),
+    });
+  }
+
   async getById(incidentId: UUID, tenantId: UUID): Promise<Incident | null> {
     const incidentRow = await this._client
       .selectFrom('core.incidents')

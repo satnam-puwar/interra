@@ -37,8 +37,56 @@ export class PgCountyRepo implements ICountyRepository {
       .selectAll('c')
       .where('ic.incidentId', '=', incidentId.attributes.value)
       .where('ic.tenantId', '=', tenantId.attributes.value)
+      .where('ic.deletedAt', 'is', null)
       .execute();
 
     return countyDetails.map(reconstructCounty);
+  }
+
+  async addCountiesToIncident(
+    incidentId: UUID,
+    countyIds: UUID[],
+    tenantId: UUID,
+    createdBy: UUID,
+  ): Promise<void> {
+    if (countyIds.length === 0) return;
+
+    await this._client
+      .insertInto('core.incident_counties')
+      .values(
+        countyIds.map((countyId) => ({
+          tenantId: tenantId.attributes.value,
+          incidentId: incidentId.attributes.value,
+          countyId: countyId.attributes.value,
+          createdBy: createdBy.attributes.value,
+          updatedBy: createdBy.attributes.value,
+        })),
+      )
+      .execute();
+  }
+
+  async removeAllCountiesFromIncident(incidentId: UUID, tenantId: UUID): Promise<void> {
+    await this._client
+      .updateTable('core.incident_counties')
+      .set({ deletedAt: new Date() })
+      .where('incidentId', '=', incidentId.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('deletedAt', 'is', null)
+      .execute();
+  }
+
+  async replaceIncidentCounties(
+    incidentId: UUID,
+    countyIds: UUID[],
+    tenantId: UUID,
+    userId: UUID,
+  ): Promise<void> {
+    // Remove existing counties
+    await this.removeAllCountiesFromIncident(incidentId, tenantId);
+
+    // Add new counties
+    if (countyIds.length > 0) {
+      await this.addCountiesToIncident(incidentId, countyIds, tenantId, userId);
+    }
   }
 }

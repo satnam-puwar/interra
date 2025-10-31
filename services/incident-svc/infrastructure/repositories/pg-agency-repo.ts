@@ -47,8 +47,56 @@ export class PgAgencyRepo implements IAgencyRepository {
       .selectAll('a')
       .where('ia.incidentId', '=', incidentId.attributes.value)
       .where('ia.tenantId', '=', tenantId.attributes.value)
+      .where('ia.deletedAt', 'is', null)
       .execute();
 
     return agencyDetails.map(reconstructAgency);
+  }
+
+  async addAgenciesToIncident(
+    incidentId: UUID,
+    agencyIds: UUID[],
+    tenantId: UUID,
+    createdBy: UUID,
+  ): Promise<void> {
+    if (agencyIds.length === 0) return;
+
+    await this._client
+      .insertInto('core.incident_agencies')
+      .values(
+        agencyIds.map((agencyId) => ({
+          tenantId: tenantId.attributes.value,
+          incidentId: incidentId.attributes.value,
+          agencyId: agencyId.attributes.value,
+          createdBy: createdBy.attributes.value,
+          updatedBy: createdBy.attributes.value,
+        })),
+      )
+      .execute();
+  }
+
+  async removeAllAgenciesFromIncident(incidentId: UUID, tenantId: UUID): Promise<void> {
+    await this._client
+      .updateTable('core.incident_agencies')
+      .set({ deletedAt: new Date() })
+      .where('incidentId', '=', incidentId.attributes.value)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('deletedAt', 'is', null)
+      .execute();
+  }
+
+  async replaceIncidentAgencies(
+    incidentId: UUID,
+    agencyIds: UUID[],
+    tenantId: UUID,
+    userId: UUID,
+  ): Promise<void> {
+    // Remove existing agencies
+    await this.removeAllAgenciesFromIncident(incidentId, tenantId);
+
+    // Add new agencies
+    if (agencyIds.length > 0) {
+      await this.addAgenciesToIncident(incidentId, agencyIds, tenantId, userId);
+    }
   }
 }

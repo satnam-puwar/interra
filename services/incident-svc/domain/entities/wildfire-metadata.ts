@@ -12,6 +12,17 @@ export interface WildfireMetadataAttributes {
 }
 
 export class WildfireMetadata extends Entity<WildfireMetadataAttributes> {
+  static create(
+    attributes: WildfireMetadataAttributes,
+    createdBy: UUID,
+    updatedBy: UUID,
+  ): WildfireMetadata {
+    return new WildfireMetadata(attributes, {
+      createdBy,
+      updatedBy,
+    });
+  }
+
   get tenantId(): UUID {
     return this.attributes.tenantId;
   }

@@ -31,5 +31,6 @@ export interface IncidentDetailsData {
 
 export interface IIncidentRepository {
   save(incident: Incident): Promise<Incident>;
+  update(incident: Incident): Promise<Incident>;
   getById(incidentId: UUID, tenantId: UUID): Promise<Incident | null>;
 }

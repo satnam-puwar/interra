@@ -6,6 +6,7 @@ import type { Point } from 'geojson';
 import { transformCountyToDTO, type CountyDTO } from './county.dto';
 import { transformAgencyToDTO, type AgencyDTO } from './agency.dto';
 import { transformCommandTeamToDTO, type CommandTeamDTO } from './command-team.dto';
+import { transformResourceUrlToDTO, type ResourceUrlDTO } from './resource-url.dto';
 
 export interface IncidentDTO {
   id: string;
@@ -67,6 +68,7 @@ export interface IncidentDetailsDTO {
     commandTeamDetails?: CommandTeamDTO | undefined;
     wildfireMetadata?: WildfireMetadataDTO | undefined;
     perimeters: PerimeterDTO[];
+    resourceUrls: ResourceUrlDTO[];
   };
 }
 
@@ -165,8 +167,11 @@ export function transformIncidentDetailsToDTO(
           affectedArea: perimeter.affectedArea,
           affectedAreaUnitOfMeasure: perimeter.affectedAreaUnitOfMeasure,
           geom: perimeter.geom,
+          name: perimeter.name,
+          description: perimeter.description,
         },
       })),
+      resourceUrls: data.resourceUrls.map(transformResourceUrlToDTO),
     },
   };
 }

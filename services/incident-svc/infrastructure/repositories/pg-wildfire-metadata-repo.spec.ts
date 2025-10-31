@@ -119,6 +119,288 @@ describe('PgWildfireMetadataRepo', () => {
     }
   });
 
+  describe('save', () => {
+    it('should insert new wildfire metadata with all fields', async () => {
+      const metadataId = new UUID();
+      const expectedContainmentDate = new Date('2024-12-31');
+
+      const metadata = new (await import('@domain/entities')).WildfireMetadata(
+        {
+          tenantId: new UUID(testTenantId),
+          incidentId: new UUID(testIncidentId),
+          cause: new UUID(testCauseId),
+          acresBurned: 5000,
+          fuelType: 'Mixed',
+          containmentPercentage: 75.5,
+          expectedFullContainmentDate: expectedContainmentDate,
+        },
+        {
+          id: metadataId,
+          createdBy: new UUID(systemUserId),
+          updatedBy: new UUID(systemUserId),
+        },
+      );
+
+      const savedMetadata = await wildfireMetadataRepo.save(metadata);
+
+      expect(savedMetadata.id.attributes.value).toBe(metadataId.attributes.value);
+      expect(savedMetadata.cause?.attributes.value).toBe(testCauseId);
+      expect(savedMetadata.acresBurned).toBe(5000);
+      expect(savedMetadata.fuelType).toBe('Mixed');
+      expect(savedMetadata.containmentPercentage).toBe(75.5);
+      expect(savedMetadata.expectedFullContainmentDate).toEqual(expectedContainmentDate);
+
+      // Verify in database
+      const dbMetadata = await db
+        .selectFrom('core.incident_metadata_wildfire')
+        .where('id', '=', metadataId.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      expect(dbMetadata).not.toBeNull();
+      expect(dbMetadata?.acresBurned).toBe(5000);
+      expect(dbMetadata?.fuelType).toBe('Mixed');
+    });
+
+    it('should insert wildfire metadata with only required fields', async () => {
+      const metadataId = new UUID();
+
+      const metadata = new (await import('@domain/entities')).WildfireMetadata(
+        {
+          tenantId: new UUID(testTenantId),
+          incidentId: new UUID(testIncidentId),
+          containmentPercentage: 0,
+        },
+        {
+          id: metadataId,
+          createdBy: new UUID(systemUserId),
+          updatedBy: new UUID(systemUserId),
+        },
+      );
+
+      const savedMetadata = await wildfireMetadataRepo.save(metadata);
+
+      expect(savedMetadata.id.attributes.value).toBe(metadataId.attributes.value);
+      expect(savedMetadata.cause).toBeUndefined();
+      expect(savedMetadata.acresBurned).toBeUndefined();
+      expect(savedMetadata.fuelType).toBeUndefined();
+      expect(savedMetadata.containmentPercentage).toBe(0);
+      expect(savedMetadata.expectedFullContainmentDate).toBeUndefined();
+    });
+
+    it('should update existing wildfire metadata (upsert on conflict)', async () => {
+      const metadataId = new UUID();
+
+      // Insert initial metadata
+      await db
+        .insertInto('core.incident_metadata_wildfire')
+        .values({
+          id: metadataId.attributes.value,
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          cause: null,
+          acresBurned: 1000,
+          fuelType: 'Grass',
+          containmentPercentage: 25,
+          expectedFullContainmentDate: null,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // Update via save (upsert)
+      const updateMetadata = new (await import('@domain/entities')).WildfireMetadata(
+        {
+          tenantId: new UUID(testTenantId),
+          incidentId: new UUID(testIncidentId),
+          cause: new UUID(testCauseId),
+          acresBurned: 5000,
+          fuelType: 'Timber',
+          containmentPercentage: 75,
+          expectedFullContainmentDate: new Date('2025-01-15'),
+        },
+        {
+          id: metadataId,
+          createdBy: new UUID(systemUserId),
+          updatedBy: new UUID(systemUserId),
+        },
+      );
+
+      const savedMetadata = await wildfireMetadataRepo.save(updateMetadata);
+
+      expect(savedMetadata.id.attributes.value).toBe(metadataId.attributes.value);
+      expect(savedMetadata.cause?.attributes.value).toBe(testCauseId);
+      expect(savedMetadata.acresBurned).toBe(5000);
+      expect(savedMetadata.fuelType).toBe('Timber');
+      expect(savedMetadata.containmentPercentage).toBe(75);
+
+      // Verify in database
+      const dbMetadata = await db
+        .selectFrom('core.incident_metadata_wildfire')
+        .where('id', '=', metadataId.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      expect(dbMetadata?.acresBurned).toBe(5000);
+      expect(dbMetadata?.fuelType).toBe('Timber');
+      expect(dbMetadata?.containmentPercentage).toBe(75);
+    });
+
+    it('should update updatedAt timestamp on conflict', async () => {
+      const metadataId = new UUID();
+
+      // Insert initial metadata
+      const initialInsert = await db
+        .insertInto('core.incident_metadata_wildfire')
+        .values({
+          id: metadataId.attributes.value,
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          cause: null,
+          acresBurned: 1000,
+          fuelType: 'Grass',
+          containmentPercentage: 25,
+          expectedFullContainmentDate: null,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returningAll()
+        .executeTakeFirst();
+
+      const originalUpdatedAt = initialInsert?.updatedAt;
+
+      // Wait to ensure timestamp difference
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      // Update via save
+      const updateMetadata = new (await import('@domain/entities')).WildfireMetadata(
+        {
+          tenantId: new UUID(testTenantId),
+          incidentId: new UUID(testIncidentId),
+          acresBurned: 2000,
+          containmentPercentage: 50,
+        },
+        {
+          id: metadataId,
+          createdBy: new UUID(systemUserId),
+          updatedBy: new UUID(systemUserId),
+        },
+      );
+
+      const savedMetadata = await wildfireMetadataRepo.save(updateMetadata);
+
+      expect(savedMetadata.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt!.getTime());
+    });
+
+    it('should handle updating from 0 to 100% containment', async () => {
+      const metadataId = new UUID();
+
+      // Insert with 0% containment
+      await db
+        .insertInto('core.incident_metadata_wildfire')
+        .values({
+          id: metadataId.attributes.value,
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          cause: null,
+          acresBurned: 5000,
+          fuelType: 'Mixed',
+          containmentPercentage: 0,
+          expectedFullContainmentDate: null,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .execute();
+
+      // Update to 100% containment
+      const updateMetadata = new (await import('@domain/entities')).WildfireMetadata(
+        {
+          tenantId: new UUID(testTenantId),
+          incidentId: new UUID(testIncidentId),
+          acresBurned: 5000,
+          fuelType: 'Mixed',
+          containmentPercentage: 100,
+        },
+        {
+          id: metadataId,
+          createdBy: new UUID(systemUserId),
+          updatedBy: new UUID(systemUserId),
+        },
+      );
+
+      const savedMetadata = await wildfireMetadataRepo.save(updateMetadata);
+
+      expect(savedMetadata.containmentPercentage).toBe(100);
+    });
+
+    it('should update updatedBy field on upsert', async () => {
+      const metadataId = new UUID();
+      const user1 = new UUID(systemUserId);
+      const user2 = new UUID();
+
+      // Insert with user1
+      await db
+        .insertInto('core.incident_metadata_wildfire')
+        .values({
+          id: metadataId.attributes.value,
+          tenantId: testTenantId,
+          incidentId: testIncidentId,
+          cause: null,
+          acresBurned: 1000,
+          fuelType: 'Grass',
+          containmentPercentage: 25,
+          expectedFullContainmentDate: null,
+          createdBy: user1.attributes.value,
+          updatedBy: user1.attributes.value,
+        })
+        .execute();
+
+      // Update with user2
+      const updateMetadata = new (await import('@domain/entities')).WildfireMetadata(
+        {
+          tenantId: new UUID(testTenantId),
+          incidentId: new UUID(testIncidentId),
+          acresBurned: 2000,
+          containmentPercentage: 50,
+        },
+        {
+          id: metadataId,
+          createdBy: user1,
+          updatedBy: user2,
+        },
+      );
+
+      const savedMetadata = await wildfireMetadataRepo.save(updateMetadata);
+
+      expect(savedMetadata.updatedBy.attributes.value).toBe(user2.attributes.value);
+      expect(savedMetadata.createdBy.attributes.value).toBe(user1.attributes.value);
+    });
+
+    it('should handle different fuel types', async () => {
+      const testFuelTypes = ['Grass', 'Timber', 'Brush', 'Mixed'];
+
+      for (const fuelType of testFuelTypes) {
+        const metadataId = new UUID();
+        const metadata = new (await import('@domain/entities')).WildfireMetadata(
+          {
+            tenantId: new UUID(testTenantId),
+            incidentId: new UUID(testIncidentId),
+            fuelType,
+            containmentPercentage: 50,
+          },
+          {
+            id: metadataId,
+            createdBy: new UUID(systemUserId),
+            updatedBy: new UUID(systemUserId),
+          },
+        );
+
+        const savedMetadata = await wildfireMetadataRepo.save(metadata);
+        expect(savedMetadata.fuelType).toBe(fuelType);
+      }
+    });
+  });
+
   describe('getByIncidentId', () => {
     it('should return wildfire metadata for an incident', async () => {
       const metadataId = new UUID().attributes.value;

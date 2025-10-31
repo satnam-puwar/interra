@@ -7,8 +7,9 @@ import type {
   Incident,
   Perimeter,
   WildfireMetadata,
+  ResourceUrl,
 } from '@domain/entities';
-import type { Point } from 'geojson';
+import type { Point, Polygon } from 'geojson';
 
 export interface CreateIncidentPayload {
   name: string;
@@ -57,11 +58,70 @@ export interface IncidentDetailsServiceData {
   commandTeamDetails?: CommandTeam | undefined;
   wildfireMetadata?: WildfireMetadata | undefined;
   perimeters: Perimeter[];
+  resourceUrls: ResourceUrl[];
+}
+
+export interface UpdateIncidentPayload {
+  // Core incident fields
+  name?: string;
+  description?: string;
+  incidentTypeId?: UUID;
+  incidentSubTypeId?: UUID;
+  incidentStatus?: UUID;
+  state?: string;
+  startedAt?: Date;
+  endedAt?: Date;
+  workspaceId?: UUID;
+  incidentCommandTeam?: UUID;
+  locationDescription?: string;
+  geom?: Point;
+  isPublic?: boolean;
+  hasAttachments?: boolean;
+  parentIncidentId?: UUID;
+  hyperlinks?: unknown[];
+
+  // Related entities - these will replace existing ones
+  countyIds?: UUID[];
+  agencyIds?: UUID[];
+
+  // Wildfire metadata (if incident is wildfire type)
+  wildfireMetadata?: {
+    cause?: UUID;
+    acresBurned?: number;
+    fuelType?: string;
+    containmentPercentage?: number;
+    expectedFullContainmentDate?: Date;
+  };
+
+  // Perimeter data
+  perimeter?: {
+    name?: string;
+    description?: string;
+    active?: boolean;
+    affectedArea?: number;
+    affectedAreaUnitOfMeasure?: string;
+    geom?: Polygon;
+  };
+
+  // Resource URLs to add
+  resourceUrls?: Array<{
+    name: string;
+    link: string;
+  }>;
+
+  // Image URLs (stored in hyperlinks)
+  imageUrls?: string[];
 }
 
 export interface IIncidentService {
   createIncident(
     payload: CreateIncidentPayload,
+    tenantId: UUID,
+    principal: Principal,
+  ): Promise<Incident>;
+  updateIncident(
+    incidentId: UUID,
+    payload: UpdateIncidentPayload,
     tenantId: UUID,
     principal: Principal,
   ): Promise<Incident>;

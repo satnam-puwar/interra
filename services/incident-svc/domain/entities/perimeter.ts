@@ -9,9 +9,21 @@ export interface PerimeterAttributes {
   affectedArea?: number | undefined;
   affectedAreaUnitOfMeasure?: string | undefined;
   geom?: Polygon | undefined;
+  name?: string | undefined;
+  description?: string | undefined;
 }
 
 export class Perimeter extends Entity<PerimeterAttributes> {
+  static create(
+    attributes: PerimeterAttributes,
+    createdBy: UUID,
+    updatedBy: UUID,
+  ): Perimeter {
+    return new Perimeter(attributes, {
+      createdBy,
+      updatedBy,
+    });
+  }
   get tenantId(): UUID {
     return this.attributes.tenantId;
   }
@@ -34,5 +46,13 @@ export class Perimeter extends Entity<PerimeterAttributes> {
 
   get geom(): Polygon | undefined {
     return this.attributes.geom;
+  }
+
+  get name(): string | undefined {
+    return this.attributes.name;
+  }
+
+  get description(): string | undefined {
+    return this.attributes.description;
   }
 }

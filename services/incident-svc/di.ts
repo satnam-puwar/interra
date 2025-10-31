@@ -12,6 +12,7 @@ import {
   PgIncidentRepo,
   PgPerimeterRepo,
   PgWildfireMetadataRepo,
+  PgResourceUrlRepo,
 } from '@infrastructure/repositories';
 import {
   CommandTeamService,
@@ -39,6 +40,7 @@ import type {
   IIncidentService,
   IPerimeterRepository,
   IWildfireMetadataRepository,
+  IResourceUrlRepository,
 } from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -75,6 +77,7 @@ export interface IncidentServiceDIContainer {
   incidentService: IIncidentService;
   perimeterRepository: IPerimeterRepository;
   wildfireMetadataRepository: IWildfireMetadataRepository;
+  resourceUrlRepository: IResourceUrlRepository;
 }
 
 // Create and configure the DI container
@@ -125,6 +128,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   const incidentRepository = new PgIncidentRepo(db);
   const perimeterRepository = new PgPerimeterRepo(db);
   const wildfireMetadataRepository = new PgWildfireMetadataRepo(db);
+  const resourceUrlRepository = new PgResourceUrlRepo(db);
 
   // Create services
 
@@ -172,6 +176,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     commandTeamRepository,
     perimeterRepository,
     wildfireMetadataRepository,
+    resourceUrlRepository,
   );
 
   return {
@@ -193,5 +198,6 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     incidentService,
     perimeterRepository,
     wildfireMetadataRepository,
+    resourceUrlRepository,
   };
 }
