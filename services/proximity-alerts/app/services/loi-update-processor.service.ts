@@ -19,60 +19,33 @@ const logger = pino({
   base: { service: 'loi-update-processor' },
 });
 
+export interface LoiUpdateProcessorDeps {
+  reverseGeofenceService: IReverseGeofenceService;
+  incidentRepository: IIncidentRepository;
+  perimeterStateService: IPerimeterStateService;
+  notificationQueueService: INotificationQueueService;
+}
+
 export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
   private readonly reverseGeofenceService: IReverseGeofenceService;
   private readonly incidentRepository: IIncidentRepository;
   private readonly perimeterStateService: IPerimeterStateService;
   private readonly notificationQueueService: INotificationQueueService;
 
-  // Backward-compatible constructor: accepts either individual deps or the DI container
-  constructor(
-    reverseGeofenceOrContainer: IReverseGeofenceService | ProximityAlertsDIContainer,
-    incidentRepository?: IIncidentRepository,
-    perimeterStateService?: IPerimeterStateService,
-    notificationQueueService?: INotificationQueueService,
-  ) {
-    const deps = LoiUpdateProcessorService.resolveDependencies(
-      reverseGeofenceOrContainer,
-      incidentRepository,
-      perimeterStateService,
-      notificationQueueService,
-    );
+  constructor(deps: LoiUpdateProcessorDeps) {
     this.reverseGeofenceService = deps.reverseGeofenceService;
     this.incidentRepository = deps.incidentRepository;
     this.perimeterStateService = deps.perimeterStateService;
     this.notificationQueueService = deps.notificationQueueService;
   }
 
-  private static resolveDependencies(
-    reverseGeofenceOrContainer: IReverseGeofenceService | ProximityAlertsDIContainer,
-    incidentRepository?: IIncidentRepository,
-    perimeterStateService?: IPerimeterStateService,
-    notificationQueueService?: INotificationQueueService,
-  ): {
-    reverseGeofenceService: IReverseGeofenceService;
-    incidentRepository: IIncidentRepository;
-    perimeterStateService: IPerimeterStateService;
-    notificationQueueService: INotificationQueueService;
-  } {
-    if (
-      typeof (reverseGeofenceOrContainer as IReverseGeofenceService).findIncidentsForLoi ===
-      'function'
-    ) {
-      return {
-        reverseGeofenceService: reverseGeofenceOrContainer as IReverseGeofenceService,
-        incidentRepository: incidentRepository as IIncidentRepository,
-        perimeterStateService: perimeterStateService as IPerimeterStateService,
-        notificationQueueService: notificationQueueService as INotificationQueueService,
-      };
-    }
-    const c = reverseGeofenceOrContainer as ProximityAlertsDIContainer;
-    return {
-      reverseGeofenceService: c.reverseGeofenceService,
-      incidentRepository: c.incidentRepository,
-      perimeterStateService: c.perimeterStateService,
-      notificationQueueService: c.notificationQueueService,
-    };
+  static fromContainer(container: ProximityAlertsDIContainer): LoiUpdateProcessorService {
+    return new LoiUpdateProcessorService({
+      reverseGeofenceService: container.reverseGeofenceService,
+      incidentRepository: container.incidentRepository,
+      perimeterStateService: container.perimeterStateService,
+      notificationQueueService: container.notificationQueueService,
+    });
   }
 
   async processLoiUpdate(event: unknown): Promise<void> {

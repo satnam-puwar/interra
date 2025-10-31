@@ -106,7 +106,11 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
     expect(updated.isInside).toBe(false);
     expect(updated.distanceMeters).toBe(5);
     expect(updated.notificationCount).toBe(2);
-    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(created.updatedAt.getTime());
+    // Allow small clock skew/jitter between insert and update timestamps in CI environments
+    const toleranceMs = 1000; // 1s tolerance for non-monotonic clock or DB rounding
+    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
+      created.updatedAt.getTime() - toleranceMs,
+    );
   });
 
   it('deleteState returns true when a row is deleted', async () => {

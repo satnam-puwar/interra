@@ -91,12 +91,12 @@ export function buildApplicationServices(
   );
 
   // Create LoiUpdateProcessorService with direct dependencies
-  const loiUpdateProcessorService = new LoiUpdateProcessorService(
+  const loiUpdateProcessorService = new LoiUpdateProcessorService({
     reverseGeofenceService,
     incidentRepository,
     perimeterStateService,
     notificationQueueService,
-  );
+  });
 
   // Use LocationProcessorCoreService for Azure Functions context (no EventHub consumer)
   // For standalone service with polling, use LocationProcessorService wrapper

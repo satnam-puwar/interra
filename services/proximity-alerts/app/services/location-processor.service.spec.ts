@@ -5,46 +5,74 @@ import * as validators from '@domain/events/validators';
 
 // Type definitions for Location Processor mock interfaces
 interface MockRedisService {
-  hGetAll(): Promise<Record<string, string>>;
-  geoAdd(): Promise<number>;
-  hSet(): Promise<number>;
-  client: {
-    expire(): Promise<number>;
+  hGetAll?: ReturnType<typeof vi.fn>;
+  geoAdd?: ReturnType<typeof vi.fn>;
+  hSet?: ReturnType<typeof vi.fn>;
+  hGet?: ReturnType<typeof vi.fn>;
+  hDel?: ReturnType<typeof vi.fn>;
+  geoSearch?: ReturnType<typeof vi.fn>;
+  geoSearchWithDistance?: ReturnType<typeof vi.fn>;
+  incrementWithTtl?: ReturnType<typeof vi.fn>;
+  connect?: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
+  healthCheck?: ReturnType<typeof vi.fn>;
+  client?: {
+    expire?: ReturnType<typeof vi.fn>;
   };
 }
 
 interface MockCosmosService {
-  shouldEnqueue(): Promise<boolean>;
-  enqueueNotification(): Promise<void>;
+  shouldEnqueue?: ReturnType<typeof vi.fn>;
+  enqueueNotification: ReturnType<typeof vi.fn>;
+  verifyInfrastructure?: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
 }
 
 interface MockPerimeterStateService {
-  checkPerimeterTransition(): Promise<unknown[]>;
+  checkPerimeterTransition?: ReturnType<typeof vi.fn>;
+  upsertState?: ReturnType<typeof vi.fn>;
+  getState?: ReturnType<typeof vi.fn>;
+  deleteState?: ReturnType<typeof vi.fn>;
+  getActiveStatesForUser?: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
 }
 
 interface MockIncidentPerimeterService {
-  findIncidentsWithinPerimeter(): Promise<Array<{ incidentId: UUID; distanceMeters: number }>>;
-  findRecentIncidentsWithinPerimeter(): Promise<unknown[]>;
+  findIncidentsWithinPerimeter?: ReturnType<typeof vi.fn>;
+  findRecentIncidentsWithinPerimeter?: ReturnType<typeof vi.fn>;
+  findActiveWithinPerimeter?: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
 }
 
 interface MockReverseGeofenceService {
-  findActiveIncidentsForUser(): Promise<Array<{ loiId: UUID }>>;
+  findActiveIncidentsForUser: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
 }
 
 interface MockRgiIndexService {
-  computeIncidentsForLoi(): Promise<void>;
+  computeIncidentsForLoi: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
 }
 
 interface MockIncidentRepository {
-  getById(): Promise<{ radiusMeters: number; incidentId: UUID } | undefined>;
+  getById: ReturnType<typeof vi.fn>;
+  create?: ReturnType<typeof vi.fn>;
+  getByTenantId?: ReturnType<typeof vi.fn>;
+  getActiveByTenantId?: ReturnType<typeof vi.fn>;
+  update?: ReturnType<typeof vi.fn>;
+  delete?: ReturnType<typeof vi.fn>;
+  findActiveWithinPerimeter?: ReturnType<typeof vi.fn>;
+  findRecentActiveWithinPerimeter?: ReturnType<typeof vi.fn>;
 }
 
 interface MockNotificationQueueService {
-  enqueueTransitions(): Promise<{ attempted: number; enqueued: number }>;
+  enqueueTransitions: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
 }
 
 interface MockLoiUpdateProcessorService {
-  processLoiUpdate(): Promise<void>;
+  processLoiUpdate: ReturnType<typeof vi.fn>;
+  close?: ReturnType<typeof vi.fn>;
 }
 
 interface MockLocationProcessorContainer {
@@ -187,7 +215,7 @@ describe('LocationProcessorService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    svc = new LocationProcessorService(config, container);
+    svc = new LocationProcessorService(config, container as unknown as any);
   });
 
   it('start and stop subscribe/close', async () => {
@@ -257,10 +285,12 @@ describe('LocationProcessorService', () => {
   });
 
   it('does not compute RGI when reverse geofence returns empty', async () => {
-    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(async () => {
-      await Promise.resolve();
-      return [] as unknown[];
-    });
+    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(
+      async (): Promise<Array<{ loiId: UUID }>> => {
+        await Promise.resolve();
+        return [] as Array<{ loiId: UUID }>;
+      },
+    );
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [
@@ -333,10 +363,12 @@ describe('LocationProcessorService', () => {
   });
 
   it('does not compute RGI when reverse geofence returns empty', async () => {
-    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(async () => {
-      await Promise.resolve();
-      return [] as unknown[];
-    });
+    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(
+      async (): Promise<Array<{ loiId: UUID }>> => {
+        await Promise.resolve();
+        return [] as Array<{ loiId: UUID }>;
+      },
+    );
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }],
@@ -466,7 +498,7 @@ describe('LocationProcessorService', () => {
       'lat',
       '1',
     );
-    expect(container.redisService.client.expire).toHaveBeenCalled();
+    expect(container.redisService.client!.expire).toHaveBeenCalled();
   });
 
   it('handles error during catch-up transition processing without failing batch', async () => {
@@ -512,14 +544,16 @@ describe('LocationProcessorService', () => {
   });
 
   it('returns early and skips downstream work when no incidents within proximity', async () => {
-    container.incidentPerimeterService.findIncidentsWithinPerimeter = vi.fn(async () => {
-      await Promise.resolve();
-      return [] as unknown[];
-    });
+    container.incidentPerimeterService.findIncidentsWithinPerimeter = vi.fn(
+      async (): Promise<Array<{ incidentId: UUID; distanceMeters: number }>> => {
+        await Promise.resolve();
+        return [] as Array<{ incidentId: UUID; distanceMeters: number }>;
+      },
+    );
     // Reset calls
-    container.redisService.geoAdd.mockClear();
+    container.redisService.geoAdd!.mockClear();
     container.rgiIndexService.computeIncidentsForLoi.mockClear();
-    container.redisService.hSet.mockClear();
+    container.redisService.hSet!.mockClear();
 
     // Access private method for test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
@@ -527,10 +561,10 @@ describe('LocationProcessorService', () => {
       { sourcePartitionId: '0' },
     );
 
-    expect(container.redisService.geoAdd).not.toHaveBeenCalled();
+    expect(container.redisService.geoAdd!).not.toHaveBeenCalled();
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
     // Catch-up updates may have written to hSet, but location storage should not
-    const hsetCalls: unknown[][] = container.redisService.hSet.mock.calls;
+    const hsetCalls: unknown[][] = container.redisService.hSet!.mock.calls;
     expect(
       hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:')),
     ).toBe(false);
@@ -540,7 +574,7 @@ describe('LocationProcessorService', () => {
     // Create a new service instance with LOI enabled
     const svc2 = new LocationProcessorService(
       { ...config, enableLoiEventsInLocationStream: true },
-      container,
+      container as unknown as any,
     );
     // Late-bind LOI processor in new design
     svc2.setLoiUpdateProcessorService(container.loiUpdateProcessorService as unknown as any);
@@ -558,7 +592,7 @@ describe('LocationProcessorService', () => {
     };
     const loiSpy = vi
       .spyOn(validators, 'validateLoiUpdateEvent')
-      .mockReturnValue({ isValid: true, data: loiPayload });
+      .mockReturnValue({ isValid: true, data: loiPayload, errors: [] });
 
     // Access private method for test
     await (svc2 as unknown as LocationProcessorServicePrivate).processLocationEvents([loiPayload], {
@@ -628,10 +662,10 @@ describe('LocationProcessorService', () => {
       },
     };
 
-    const svc = new LocationProcessorService(container, {
-      enableLoiEventsInLocationStream: false,
-      shouldEnqueueNotifications: false,
-    });
+    const svc = new LocationProcessorService(
+      { ...config, enableLoiEventsInLocationStream: false },
+      container as unknown as any,
+    );
 
     // Mock the consumer client to throw an error
     (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
@@ -702,10 +736,10 @@ describe('LocationProcessorService', () => {
       },
     };
 
-    const svc = new LocationProcessorService(container, {
-      enableLoiEventsInLocationStream: false,
-      shouldEnqueueNotifications: false,
-    });
+    const svc = new LocationProcessorService(
+      { ...config, enableLoiEventsInLocationStream: false },
+      container as unknown as any,
+    );
 
     // Mock the consumer client to throw a non-Error object
     (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
