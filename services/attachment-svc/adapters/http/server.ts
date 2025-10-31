@@ -144,5 +144,18 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Ensure the server is fully ready before returning
   await fastify.ready();
 
+  fastify.addHook('onClose', async () => {
+    await diContainer.db.destroy();
+  });
+
+  // In main.ts startServer(), add signal handlers:
+  process.on('SIGTERM', async () => {
+    await fastify.close();
+  });
+
+  process.on('SIGINT', async () => {
+    await fastify.close();
+  });
+
   return fastify; // Return the configured Fastify instance
 }

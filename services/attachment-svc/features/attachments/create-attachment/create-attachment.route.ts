@@ -169,7 +169,14 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
           entityType: entityType ?? undefined,
           entityId:
             entityId !== undefined && entityId != null && entityId !== ''
-              ? new UUID(entityId)
+              ? ((): UUID => {
+                  try {
+                    return new UUID(entityId);
+                  } catch (error) {
+                    req.log.warn({ error, entityId }, 'Invalid UUID format for entityId');
+                    throw new BadValueError('entityId must be a valid UUID');
+                  }
+                })()
               : undefined,
           linkMetadata:
             linkMetadata !== undefined && linkMetadata !== null && linkMetadata !== ''
