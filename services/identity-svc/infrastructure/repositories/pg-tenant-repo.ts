@@ -199,11 +199,7 @@ export class PgTenantRepo implements ITenantRepository {
         .expression(eb =>
           eb
             .selectFrom('identity.users')
-            .innerJoin(
-              'identity.roles',
-              'identity.roles.moduleId',
-              'identity.roles.moduleId', // Placeholder for join, filtered in where
-            )
+            .crossJoin('identity.roles')
             .select([
               'identity.users.id as userId',
               'identity.roles.id as roleId',
