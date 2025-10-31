@@ -46,7 +46,7 @@ jobs:
             const prNumber = pr.number;
             const org = process.env.ORG || owner;
             const PTL_SLUG = (process.env.PARTNER_TEAM || "").trim();
-            const IL_SLUG  = (process.env.INTERNAL_TEAM || "").trim();
+            const IL_SLUG = (process.env.INTERNAL_TEAM || "").trim();
             if (!PTL_SLUG || !IL_SLUG) {
               core.setFailed("Missing PARTNER_TEAM or INTERNAL_TEAM slugs.");
               return;
@@ -68,7 +68,7 @@ jobs:
                 owner, repo, pull_number: prNumber, per_page: 100
               });
               // Sort by submitted_at ascending to allow "latest per user" overwrite
-              reviews.sort((a,b) => new Date(a.submitted_at) - new Date(b.submitted_at));
+              reviews.sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at));
               return reviews;
             }
 
@@ -209,27 +209,45 @@ jobs:
               }
             }
 
+            function latestReviewTime(reviews, predicate) {
+              let latest = 0;
+              for (const r of reviews) {
+                if (predicate(r)) latest = Math.max(latest, new Date(r.submitted_at).getTime());
+              }
+              return latest || null;
+            }
+
             // ------ Reviews state & phase logic ------
             const reviews = await listAllReviews();
             const latestByUser = latestStateByUser(reviews);
 
             const ptlMembers = new Set(await getTeamMembers(PTL_SLUG));
-            const ilMembers  = new Set(await getTeamMembers(IL_SLUG));
+            const ilMembers = new Set(await getTeamMembers(IL_SLUG));
 
             const isPTL = (u) => ptlMembers.has(normalize(u));
-            const isIL  = (u) => ilMembers.has(normalize(u));
+            const isIL = (u) => ilMembers.has(normalize(u));
 
             let ptlApproved = false, ilApproved = false, ptlChanges = false, ilChanges = false;
             for (const [login, state] of latestByUser.entries()) {
               if (state === "DISMISSED") continue; // treat as no review (rollback)
               if (state === "APPROVED") {
                 if (isPTL(login)) ptlApproved = true;
-                if (isIL(login))  ilApproved  = true;
+                if (isIL(login)) ilApproved = true;
               } else if (state === "CHANGES_REQUESTED") {
                 if (isPTL(login)) ptlChanges = true;
-                if (isIL(login))  ilChanges  = true;
+                if (isIL(login)) ilChanges = true;
               }
             }
+
+            const lastPTLApprovalAt = latestReviewTime(
+              reviews,
+              r => r.state === "APPROVED" && r.user && isPTL(r.user.login)
+            );
+
+            const lastILChangesAt = latestReviewTime(
+              reviews,
+              r => r.state === "CHANGES_REQUESTED" && r.user && isIL(r.user.login)
+            );
 
             // Figure current phase label (if any)
             const { data: labelsNow } = await github.rest.issues.listLabelsOnIssue({ owner, repo, issue_number: prNumber, per_page: 100 });
@@ -241,8 +259,8 @@ jobs:
 
             // Phase auto-init: when PR is NOT in draft, default to Partner unless we’re already in Internal or passed.
             let phase = labelNames.has(PHASE_LABELS.internal) ? "internal" :
-                        labelNames.has(PHASE_LABELS.partner)  ? "partner"  :
-                        "partner";
+              labelNames.has(PHASE_LABELS.partner) ? "partner" :
+                "partner";
 
             // Freeze rules:
             // - On synchronize: do not touch assignees or reviewer requests (just update status & labels).
@@ -250,45 +268,53 @@ jobs:
             const freezeForSync = (eventName === "pull_request" && actionName === "synchronize");
             const freezeForPTLChanges = (phase === "partner" && ptlChanges);
 
-            // Transitions based on reviews:
-            // Priority rule: any Internal approval short-circuits the gate.
+            const ptlApprovedAfterIL = Boolean(
+              lastPTLApprovalAt &&
+              (!lastILChangesAt || lastPTLApprovalAt > lastILChangesAt)
+            );
+
+            // Handle phase transtion
             if (ilApproved) {
-              // Gate passed. Clear assignees, remove Partner team request.
-              phase = "internal"; // mark as internal (completed), gate: passed
-            } else if (ilChanges) {
-              // Internal requested changes → move back to Partner phase
+              phase = "internal";
+            } else if (ilChanges || ptlApproved) {
+              phase = ptlApprovedAfterIL ? "internal" : "partner";
+            } else {
               phase = "partner";
-              
-              // If PTL approved after IL requested changes, dismiss the IL review
-              if (ptlApproved && !freezeForSync) {
-                for (const [login, state] of latestByUser.entries()) {
-                  if (state === "CHANGES_REQUESTED" && isIL(login)) {
-                    const review = reviews.find(r => normalize(r.user.login) === login && r.state === "CHANGES_REQUESTED");
-                    if (review) {
-                      try {
-                        await github.rest.pulls.dismissReview({
-                          owner, repo, pull_number: prNumber, review_id: review.id,
-                          message: "Dismissed: Partner team has approved changes. Please re-review when ready."
-                        });
-                        core.info(`Dismissed IL changes request from: ${login}`);
-                        ilChanges = false; // Update state to reflect dismissal
-                      } catch (e) {
-                        core.warning(`Could not dismiss IL review by ${login}: ${e.message}`);
-                      }
-                    }
+            }
+
+            // Handle review dismissal transtion
+            if (!freezeForSync && (ilChanges || ptlApproved)) {
+              for (const [login, state] of latestByUser.entries()) {
+                if (state === "CHANGES_REQUESTED" && ptlApprovedAfterIL && isIL(login)) {
+                  // PTL has re-approved AFTER the IL change request:
+                  // dismiss IL changes and move to internal.
+                  const review = reviews.find(r => normalize(r.user.login) === login && r.state === "CHANGES_REQUESTED");
+                  if (!review) continue;
+
+                  try {
+                    await github.rest.pulls.dismissReview({
+                      owner, repo, pull_number: prNumber, review_id: review.id,
+                      message: "Dismissed: Partner team has re-approved after requested changes."
+                    });
+                    core.info(`Dismissed IL changes request from: ${login}`);
+                  } catch (e) {
+                    core.warning(`Could not dismiss IL review by ${login}: ${e.message}`);
+                  }
+                } else if (state === "APPROVED" && !ptlApprovedAfterIL && isPTL(login)) {
+                  // Also dismiss PTL approvals if IL changes are latest
+                  const review = reviews.find(r => normalize(r.user.login) === login && r.state === "APPROVED");
+                  if (!review) continue;
+                  try {
+                    await github.rest.pulls.dismissReview({
+                      owner, repo, pull_number: prNumber, review_id: review.id,
+                      message: "Dismissed: Internal team has requested changes after your approval."
+                    });
+                    core.info(`Dismissed PTL approval from: ${login}`);
+                  } catch (e) {
+                    core.warning(`Could not dismiss review by ${login}: ${e.message}`);
                   }
                 }
-                // If we dismissed IL changes, move to internal phase
-                if (!ilChanges) {
-                  phase = "internal";
-                }
               }
-            } else if (ptlApproved) {
-              // Move to Internal phase (if not yet approved internally)
-              phase = "internal";
-            } else {
-              // No Internal approval yet → stay/enter Partner phase
-              phase = "partner";
             }
 
             // Build desired labels for this moment
@@ -298,7 +324,7 @@ jobs:
             ]);
 
             // Internal CHANGES_REQUESTED → reassign Partner (explicit rule).
-            const triggerReassignToPartner = ilChanges && !ilApproved;
+            const triggerReassignToPartner = !ptlApprovedAfterIL && ilChanges && !ilApproved;
 
             // -------- Reviewer requests & assignees orchestration ----------
             async function managePhasePartner() {
@@ -316,29 +342,9 @@ jobs:
               const target = selectAssignees(partnerPool, currentAssignees);
 
               if (triggerReassignToPartner) {
-                // Dismiss all PTL approvals when IL requests changes
-                if (!freezeForSync) {
-                  for (const [login, state] of latestByUser.entries()) {
-                    if (state === "APPROVED" && isPTL(login)) {
-                      const review = reviews.find(r => normalize(r.user.login) === login && r.state === "APPROVED");
-                      if (review) {
-                        try {
-                          await github.rest.pulls.dismissReview({
-                            owner, repo, pull_number: prNumber, review_id: review.id,
-                            message: "Dismissed due to Internal team requesting changes. Please re-review."
-                          });
-                          core.info(`Dismissed PTL approval from: ${login}`);
-                        } catch (e) {
-                          core.warning(`Could not dismiss review by ${login}: ${e.message}`);
-                        }
-                      }
-                    }
-                  }
-                }
-
                 // Replace: remove all assignees then add Partner targets
                 const toRemove = currentAssignees.filter(Boolean);
-                const toAdd    = target;
+                const toAdd = target;
                 if (!freezeForSync) {
                   await removeAssignees(toRemove);
                   await addAssignees(toAdd);
@@ -391,7 +397,7 @@ jobs:
               if (wasPartner) {
                 // Replace everyone with Internal targets
                 const toRemove = currentAssignees.filter(Boolean);
-                const toAdd    = target.filter(a => !currentAssignees.includes(a));
+                const toAdd = target.filter(a => !currentAssignees.includes(a));
                 await removeAssignees(toRemove);
                 await addAssignees(toAdd);
               } else {
@@ -427,10 +433,14 @@ jobs:
             let description = "";
             if (ilApproved) {
               description = "Internal approval present — gate satisfied.";
-            } else if (ptlApproved) {
-              description = "Partner approved — waiting for Internal approval.";
-            } else if (ptlChanges || ilChanges) {
-              description = (ilChanges ? "Internal " : "Partner ") + "requested changes — awaiting updates/re-review.";
+            } else if (ilChanges || ptlApproved) {
+              if (ptlApprovedAfterIL) {
+                description = "Partner approved — waiting for Internal approval.";
+              } else {
+                description = "Internal requested changes — awaiting updates/re-review.";
+              }
+            } else if (ptlChanges) {
+              description = "Partner requested changes — awaiting updates/re-review.";
             } else {
               description = "Waiting for Partner (phase) and/or Internal approval.";
             }
