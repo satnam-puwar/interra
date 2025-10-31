@@ -54,32 +54,38 @@ Tests are co‑located next to source files using the pattern `*.spec.ts`.
 - **Centralized Notification Queue**: Reliable deduplication and delivery
 - **Multi-Layer Architecture**: PostgreSQL + Redis + Cosmos DB for optimal performance
 
-## Essential Environment Variables
+## Environment variables
 
-### Core Service Variables
-```bash
-# Event Hub Configuration
-EH_CONN="Endpoint=sb://namespace.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=..."
-EH_LOCATIONS="locations-eh"
-EH_CONSUMER_GROUP="af2-cg"
+The service reads configuration from env vars. Tests auto-fill safe defaults (see `infrastructure/config/environment.ts`).
 
-# Storage Configuration
-PG_CONNECTION_STRING="postgresql://user:pass@host:port/db"
-REDIS_URL="redis://host:port"
-COSMOS_ENDPOINT="https://account.documents.azure.com:443/"
-COSMOS_KEY="your-cosmos-key"
-COSMOS_DB="proximity-db"
-```
+- Core
+  - NODE_ENV: default `development` (tests use `test`)
+  - LOG_LEVEL: default `info` (tests force `warn`)
+- Postgres
+  - PG_CONNECTION_STRING: required (tests default to `postgres://postgres:postgres@localhost:5432/proximity_alerts`)
+  - PG_RO_CONNECTION_STRING: optional; falls back to PG_CONNECTION_STRING
+  - PG_MAX_CONNECTIONS_WRITE, PG_MAX_CONNECTIONS_READ, PG_IDLE_TIMEOUT_MS, PG_CONNECTION_TIMEOUT_MS
+- Redis
+  - REDIS_URL: default `redis://localhost:6379`
+  - REDIS_RECONNECT_MULTIPLIER, REDIS_RECONNECT_MAX_DELAY_MS
+- Cosmos
+  - COSMOS_ENDPOINT and COSMOS_KEY, or COSMOS_CONNECTION_STRING (auto-parsed)
+  - COSMOS_DB: default `cosnodb-pub`
+  - COSMOS_AUTO_PROVISION: default `true` (tests force `false`)
+  - COSMOS_JOB_SHARDS: default `10`
+  - COSMOS_REQUEST_TIMEOUT_MS, COSMOS_MAX_WAIT_TIME_SEC
+  - SKIP_COSMOS_VERIFY: default `false` (tests force `true`)
+- Event Hubs
+  - EH_CONN: connection string (required)
+  - EH_LOCATIONS: hub name for locations (default `locations-eh`)
+  - EH_CONSUMER_GROUP: default `af2-cg`
+- Processor tuning
+  - CATCHUP_MIN_DISTANCE_METERS: default `200`
+  - CATCHUP_MIN_INTERVAL_MS: default `300000`
+  - USER_LOCATIONS_GEOHASH_PRECISION: default `5`
+  - PERIMETER_REMINDER_INTERVAL_MS: optional
 
-### Perimeter Check Configuration
-```bash
-PERIMETER_REMINDER_INTERVAL_MS="1800000"  # 30 minutes
-CATCHUP_MIN_DISTANCE_METERS="200"
-CATCHUP_MIN_INTERVAL_MS="300000"  # 5 minutes
-USER_LOCATIONS_GEOHASH_PRECISION="5"
-```
-
-For complete configuration details, see the [AF2 Features](docs/AF2-FEATURES.md) documentation.
+Tip: For local tests you typically only need `PG_CONNECTION_STRING` and `EH_CONN`; the rest default to test-friendly values.
 
 ## Testing Options
 
@@ -107,9 +113,6 @@ docker compose --profile migrations up --build proximity-alerts-migrate
 
 ### Build and Deploy
 ```bash
-# Build DI bundle
-pnpm build:af2-di
-
 # Build Docker image
 docker build -f services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2 -t proximity-alerts-af2 .
 
@@ -185,7 +188,7 @@ Active build steps:
 3. Set `AzureWebJobsScriptRoot` to the function directory.
 4. Start Azure Functions host.
 
-The AF2 handler (`index.ts`) imports the DI container directly from `@src/di` (resolved to `services/proximity-alerts/di.ts`). No separate DI bundle is required.
+The AF2 handler (`index.ts`) imports the DI container directly from `@src/di` (resolved to `services/proximity-alerts/di.ts`). No separate DI bundle step is required.
 
 ## Migrations (Flyway)
 
@@ -219,7 +222,7 @@ For comprehensive local testing instructions, see the **[Local Testing Guide](do
 
 ## CI/CD Deployment (Example)
 
-1. Build and push the AF2 image (using `services/proximity-alerts/Dockerfile.af2`)
+1. Build and push the AF2 image (using `services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2`)
 2. Run Flyway migrations using `Dockerfile.proximity-alerts-migrations`
 3. Deploy the AF2 image to your Azure Functions container app
 
@@ -348,6 +351,129 @@ pnpm -w type-check --filter @intterra/proximity-alerts
 7. **Notification Enqueue**: Queues notification job in Cosmos DB if needed
 
 8. **Centralized Dedup + Queueing**: Transitions with `shouldNotify` are batched and passed through a final dedup check against `notification_history` and in-flight `notification_jobs` before enqueueing.
+
+## Function-to-Function Data Flow
+
+### High-Level Flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Client
+  participant NotificationQueueService as QueueSvc
+  participant HistoryRepo
+  participant JobRepo
+
+  Client->>QueueSvc: enqueueTransitions(items)
+  loop items
+    QueueSvc->>HistoryRepo: exists(userId, incidentId)
+    alt delivered
+      QueueSvc-->>Client: skip
+    else not delivered
+      QueueSvc->>JobRepo: exists(userId, incidentId)
+      alt already queued
+        QueueSvc-->>Client: skip
+      else not queued
+        QueueSvc->>JobRepo: createIdempotent(job)
+        QueueSvc-->>Client: enqueued
+      end
+    end
+  end
+```
+
+### Detailed Call Graph
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant QueueSvc
+  participant JobRepo
+  participant HistoryRepo
+
+  QueueSvc->>HistoryRepo: exists(userId, incidentId)
+  alt delivered
+    QueueSvc-->>QueueSvc: skip enqueue
+  else not delivered
+    QueueSvc->>JobRepo: exists(userId, incidentId)
+    alt already queued
+      QueueSvc-->>QueueSvc: skip enqueue
+    else not queued
+      QueueSvc->>JobRepo: createIdempotent(job)
+      note over QueueSvc,JobRepo: createIdempotent handles 409 by fetching existing
+    end
+  end
+
+  QueueSvc->>JobRepo: updateStatus(id, status, message)
+  JobRepo-->>QueueSvc: ok
+```
+
+### Notes
+
+- **Idempotency**: `createIdempotent` inserts the job with a deterministic `id` and will return the existing job on a 409 conflict by fetching it (no duplicates).
+- **Shard Assignment**: Jobs are assigned a non-negative `shardId` for partitioning. Shard is derived on create to support scalable consumers; subsequent updates use the same shard.
+- **Deduplication Rules**: Skip enqueue if a delivery record exists in `notification_history` or if a matching pending/in-flight job exists in `notification_jobs`.
+- **Error Handling & Summary Logging**: Failures during per-item evaluation or enqueue log an error; if any failures occur in a batch, a single summary warning is emitted with counts of attempted/enqueued/failed.
+
+## Client data flow (end-to-end)
+
+This section is for clients producing events (e.g., mobile apps or upstream services). It shows the payloads and how data travels through the pipeline.
+
+### 1) Send a LocationEvent
+
+Schema (validated via TypeBox):
+
+```json
+{
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "lat": 40.7589,
+  "lon": -73.9851,
+  "proximityKm": 2,
+  "timestamp": 1730352000000,
+  "metadata": { "device": "ios" }
+}
+```
+
+Constraints:
+- userId must be a UUID string
+- lat ∈ [-90, 90], lon ∈ [-180, 180]
+- proximityKm optional, > 0 and ≤ 10,000
+- timestamp optional (ms since epoch)
+
+Publish this JSON to the `EH_LOCATIONS` Event Hub (the AF2 function triggers on this hub).
+
+### 2) Optional: Send a LoiUpdateEvent
+
+When `ENABLE_LOI_EVENTS_IN_LOCATION_STREAM=true`, the same stream may carry LOI updates. Valid LOI updates are routed to the LOI update processor.
+
+```json
+{
+  "loiId": "11111111-1111-4111-8111-111111111111",
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "lat": 40.7589,
+  "lon": -73.9851,
+  "radiusMeters": 1000,
+  "enabled": true,
+  "eventType": "upsert"
+}
+```
+
+### 3) What happens inside the service
+
+1. AF2 handler receives a batch and validates each item.
+2. Invalid entries are skipped with warnings; valid events proceed.
+3. Location processor:
+   - Finds nearby active incidents
+   - Computes perimeter transitions (enter/exit/stay)
+   - Applies reminder rules (inside → inside with interval)
+4. Eligible transitions go to Notification Queue.
+5. Final dedupe:
+   - Legacy Cosmos path: `shouldEnqueue` + `enqueueNotification`
+   - Repository path: check `notification_history` + `notification_jobs`, then idempotent create
+6. Enqueued items become notification jobs for downstream delivery.
+
+High‑level flow:
+
+client → Event Hub (locations) → AF2 validation → location processor → transitions → dedupe → notification_jobs/notification_history → delivery
 
 ### Optional: Mixed Event Routing
 
