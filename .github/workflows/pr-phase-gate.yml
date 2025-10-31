@@ -18,8 +18,13 @@ permissions:
 
 env:
   ORG: intterra-io
-  # Team slugs (NOT full "org/slug"—just the slug):
-  PARTNER_TEAM: capital-numbers-tl-backend
+  # Partner teams mapped to their team lead teams (JSON format)
+  # Format: { "partner-team-slug": "tl-team-slug" }
+  PARTNER_TEAMS_CONFIG: |
+    {
+      "capital-numbers": "capital-numbers-tech-leads-backend",
+      "ivelum": "ivelum-tech-leads"
+    }
   INTERNAL_TEAM: intterra-tech-leads
 
 jobs:
@@ -53,10 +58,12 @@ jobs:
 
             const prNumber = pr.number;
             const org = process.env.ORG || owner;
-            const PTL_SLUG = (process.env.PARTNER_TEAM || "").trim();
+            
+            // Parse partner teams configuration
+            const partnerTeamsConfig = JSON.parse(process.env.PARTNER_TEAMS_CONFIG || "{}");
             const IL_SLUG = (process.env.INTERNAL_TEAM || "").trim();
-            if (!PTL_SLUG || !IL_SLUG) {
-              core.setFailed("Missing PARTNER_TEAM or INTERNAL_TEAM slugs.");
+            if (Object.keys(partnerTeamsConfig).length === 0 || !IL_SLUG) {
+              core.setFailed("Missing PARTNER_TEAMS_CONFIG or INTERNAL_TEAM.");
               return;
             }
 
@@ -225,11 +232,45 @@ jobs:
               return latest || null;
             }
 
+            // Determine which partner team the PR author belongs to
+            async function detectAuthorPartnerTeam(authorLogin) {
+              for (const [partnerTeam, tlTeam] of Object.entries(partnerTeamsConfig)) {
+                try {
+                  const members = await getTeamMembers(partnerTeam);
+                  if (members.includes(normalize(authorLogin))) {
+                    core.info(`PR author ${authorLogin} belongs to partner team: ${partnerTeam}`);
+                    return { partnerTeam, tlTeam };
+                  }
+                } catch (e) {
+                  core.warning(`Could not check membership for ${partnerTeam}: ${e.message}`);
+                }
+              }
+              return null;
+            }
+
+            // Detect author's team - if not in partner teams, treat as internal
+            const authorTeamInfo = await detectAuthorPartnerTeam(pr.user.login);
+            
+            // If author doesn't belong to any partner team, treat as internal team member
+            const isInternal = !authorTeamInfo;
+            
+            if (isInternal) {
+              core.info(`PR author ${pr.user.login} not in partner teams - treating as Internal team member.`);
+            }
+
+            const PTL_SLUG = authorTeamInfo?.tlTeam || null;
+            
+            if (PTL_SLUG) {
+              core.info(`Using team lead team: ${PTL_SLUG} for partner team: ${authorTeamInfo.partnerTeam}`);
+            } else {
+              core.info(`PR treated as Internal - no partner team lead assignment needed.`);
+            }
+
             // ------ Reviews state & phase logic ------
             const reviews = await listAllReviews();
             const latestByUser = latestStateByUser(reviews);
 
-            const ptlMembers = new Set(await getTeamMembers(PTL_SLUG));
+            const ptlMembers = PTL_SLUG ? new Set(await getTeamMembers(PTL_SLUG)) : new Set();
             const ilMembers = new Set(await getTeamMembers(IL_SLUG));
 
             const isPTL = (u) => ptlMembers.has(normalize(u));
@@ -247,10 +288,10 @@ jobs:
               }
             }
 
-            const lastPTLApprovalAt = latestReviewTime(
+            const lastPTLApprovalAt = PTL_SLUG ? latestReviewTime(
               reviews,
               r => r.state === "APPROVED" && r.user && isPTL(r.user.login)
-            );
+            ) : null;
 
             const lastILChangesAt = latestReviewTime(
               reviews,
@@ -265,10 +306,12 @@ jobs:
             const eventName = context.eventName;
             const actionName = context.payload.action || "";
 
-            // Phase auto-init: when PR is NOT in draft, default to Partner unless we’re already in Internal or passed.
-            let phase = labelNames.has(PHASE_LABELS.internal) ? "internal" :
-              labelNames.has(PHASE_LABELS.partner) ? "partner" :
-                "partner";
+            // Phase auto-init: when PR is NOT in draft, default to Partner unless we're already in Internal or passed.
+            // For Internal team PRs, skip partner phase entirely
+            let phase = isInternal ? "internal" :
+              labelNames.has(PHASE_LABELS.internal) ? "internal" :
+                labelNames.has(PHASE_LABELS.partner) ? "partner" :
+                  "partner";
 
             // Freeze rules:
             // - On synchronize: do not touch assignees or reviewer requests (just update status & labels).
@@ -282,7 +325,10 @@ jobs:
             );
 
             // Handle phase transtion
-            if (ilApproved) {
+            if (isInternal) {
+              // Internal team PRs always stay in internal phase
+              phase = "internal";
+            } else if (ilApproved) {
               phase = "internal";
             } else if (ilChanges || ptlApproved) {
               phase = ptlApprovedAfterIL ? "internal" : "partner";
@@ -291,7 +337,7 @@ jobs:
             }
 
             // Handle review dismissal transtion
-            if (!freezeForSync && (ilChanges || ptlApproved)) {
+            if (!freezeForSync && (ilChanges || ptlApproved) && PTL_SLUG) {
               for (const [login, state] of latestByUser.entries()) {
                 if (state === "CHANGES_REQUESTED" && ptlApprovedAfterIL && isIL(login)) {
                   // PTL has re-approved AFTER the IL change request:
@@ -336,7 +382,13 @@ jobs:
 
             // -------- Reviewer requests & assignees orchestration ----------
             async function managePhasePartner() {
-              // Request Partner team (idempotent). Remove Internal team request.
+              // Skip if no PTL_SLUG (Internal team PR)
+              if (!PTL_SLUG) {
+                core.info("No partner team lead for this PR - skipping partner phase management.");
+                return;
+              }
+
+              // Request Partner team lead (idempotent). Remove Internal team request.
               if (!freezeForSync) {
                 await requestTeamIfMissing(PTL_SLUG);
                 await removeTeamRequestIfPresent(IL_SLUG);
@@ -376,10 +428,12 @@ jobs:
 
             async function managePhaseInternal() {
               // When entering Internal phase:
-              // - Remove Partner team request
+              // - Remove Partner team request (if applicable)
               // - Request Internal team
               if (!freezeForSync) {
-                await removeTeamRequestIfPresent(PTL_SLUG);
+                if (PTL_SLUG) {
+                  await removeTeamRequestIfPresent(PTL_SLUG);
+                }
                 await requestTeamIfMissing(IL_SLUG);
               }
 
