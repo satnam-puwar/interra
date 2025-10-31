@@ -1,4 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { NotificationJob, NotificationHistory } from '../types/jobs';
 import type { CreateIncidentPayload, UpdateIncidentPayload } from './incident-service';
 import type {
   CreateLocationOfInterestPayload,
@@ -99,3 +100,27 @@ export type * from './location-processing-service.interface';
 export type * from './incident-service';
 export type * from './location-of-interest-service';
 export type * from './reverse-geofence-service';
+
+// Cosmos repositories
+export interface INotificationJobRepository {
+  create(job: NotificationJob): Promise<void>;
+  createIdempotent(job: NotificationJob): Promise<NotificationJob | null>;
+  getById(id: string): Promise<NotificationJob | null>;
+  getByShard(
+    shardId: number,
+    status: NotificationJob['status'],
+    limit: number,
+  ): Promise<NotificationJob[]>;
+  updateStatus(
+    jobId: string,
+    status: NotificationJob['status'],
+    errorMessage?: string,
+  ): Promise<void>;
+  exists(userId: string, incidentId: string): Promise<boolean>;
+}
+
+export interface INotificationHistoryRepository {
+  create(history: NotificationHistory): Promise<void>;
+  get(userId: string, incidentId: string): Promise<NotificationHistory | null>;
+  exists(userId: string, incidentId: string): Promise<boolean>;
+}

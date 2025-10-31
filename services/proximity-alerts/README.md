@@ -18,39 +18,33 @@ The service uses a multi-layered architecture with PostgreSQL for data persisten
 
 ```
 services/proximity-alerts/
-├── adapters/              # External interface adapters
-│   └── azure-functions/   # Azure Functions AF2 implementation
+├── adapters/                            # External interface adapters
+│   └── azure-functions/
 │       └── af2-location-processor/
-│           ├── dist/      # Compiled DI bundle (di.js)
-│           ├── scripts/   # Helper scripts (publish events, query Cosmos, local runner)
-│           ├── index.ts   # Event Hub trigger handler (code-first)
-│           ├── host.json  # Functions runtime configuration
-│           └── Dockerfile.af2 # Container image for AF2
-├── app/                   # Application services and DI container
-│   ├── di.ts             # Dependency injection container setup
-│   ├── services/         # Core business logic services
+│           ├── index.ts                 # Azure Functions v4 (code‑first) Event Hub trigger
+│           ├── host.json                # Functions host configuration
+│           └── Dockerfile.af2           # AF2 container image
+├── app/                                 # Application services and utilities
+│   ├── services/                        # Core business logic services
 │   │   ├── location-processor.service.ts
 │   │   ├── perimeter-state.service.ts
 │   │   ├── notification-queue.service.ts
 │   │   └── cosmos.service.ts
-│   └── utils/            # Utility functions (geohash)
-├── domain/                # Domain models and interfaces
-│   ├── events/           # Event validators
-│   ├── interfaces/       # Domain interfaces (perimeter state, RGI, etc.)
-│   └── types/            # Type definitions (events, jobs)
-├── infrastructure/        # Data persistence layer
-│   ├── database/         # PostgreSQL schema and queries
-│   │   ├── migrations/   # Flyway SQL migrations
-│   │   └── seed/         # Sample test data
-│   └── repositories/     # Data access repositories
-├── docs/                  # Detailed documentation
-│   ├── AF2-FEATURES.md
-│   ├── DATA-FLOW.md
-│   ├── LOCAL-TESTING.md  # Comprehensive local testing guide
-│   └── DEPLOYMENT-AZURE.md
-├── __tests__/            # Unit and integration tests
-└── README.md             # Main entry point (overview + links)
+│   └── utils/
+├── domain/                              # Domain models and interfaces
+│   ├── events/
+│   ├── interfaces/
+│   └── types/
+├── infrastructure/                      # Repositories, DB, and external clients
+│   ├── database/
+│   │   └── migrations/
+│   └── repositories/
+├── docs/                                # Service documentation
+├── di.ts                                # Dependency injection composition root
+└── README.md                            # This file
 ```
+
+Tests are co‑located next to source files using the pattern `*.spec.ts`.
 
 ## Key Features
 
@@ -185,15 +179,13 @@ There is one active Dockerfile for AF2 plus the migrations Dockerfile:
 - AF2 (compose service `proximity-alerts-af2`): `services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2`
 - Migrations: `services/proximity-alerts/Dockerfile.proximity-alerts-migrations`
 
-The previously noted generic/legacy service runtime Dockerfile (`services/proximity-alerts/Dockerfile.proximity-alerts`) has been removed as unused.
-
 Active build steps:
 1. Install monorepo dependencies via pnpm.
-2. Run workspace builds and `build:af2-di` (produces `services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js`).
+2. Transpile the AF2 handler TypeScript to CommonJS for the Functions host via the repo build tooling.
 3. Set `AzureWebJobsScriptRoot` to the function directory.
 4. Start Azure Functions host.
 
-The AF2 handler loads the DI bundle from `../dist/di.js` relative to the function directory. This README reflects that current strategy.
+The AF2 handler (`index.ts`) imports the DI container directly from `@src/di` (resolved to `services/proximity-alerts/di.ts`). No separate DI bundle is required.
 
 ## Migrations (Flyway)
 
@@ -218,6 +210,10 @@ Note: Actual running container name for Postgres is `horizon-platform-dev-pg-1`.
 # Build and run only AF2 (uses Azure Functions host on port 80 in container)
 docker compose --profile proximity-alerts up --build proximity-alerts-af2
 ```
+
+VS Code tasks are also available:
+- "func: host start" to run the AF2 Function locally (requires Azure Functions Core Tools)
+- "pnpm install (functions)" and "pnpm prune (functions)" for AF2 adapter dependencies
 
 For comprehensive local testing instructions, see the **[Local Testing Guide](docs/LOCAL-TESTING.md)** which covers all testing approaches including direct testing, Docker container testing, and Event Hub integration testing.
 
@@ -247,8 +243,14 @@ docker push $IMAGE
 
 ## Handler Details
 
-- Code-first: `index.js` registers the Event Hub trigger (env: `EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`). No `function.json` is used.
-- `index.js` uses pino for structured logging, imports the DI bundle from `./dist/di.js`, and registers the Event Hub trigger. If you change the bundling location, update the require path accordingly.
+- Code-first: `adapters/azure-functions/af2-location-processor/index.ts` registers the Event Hub trigger (env: `EH_CONN`, `EH_LOCATIONS`, `EH_CONSUMER_GROUP`). No `function.json` is used.
+- Uses pino for structured logging and imports the service DI container from `@src/di`.
+
+### DI bootstrap robustness
+
+- Serialized bootstrap: a module‑scoped shared promise ensures only one DI container is created even when the Function receives concurrent batches.
+- Partial init cleanup: if a later initialization step fails, already‑opened resources (Event Hub, Redis, Database) are closed before rethrowing.
+- Disposal: on shutdown, `disposeContainer` closes Database, Redis, and Event Hub services.
 
 ## Reusing Modules
 
@@ -288,6 +290,43 @@ Environment gates used in test:
 - Cosmos methods (`shouldEnqueue`, `enqueueNotification`) are stubbed to avoid auth/network
 
 Add more scenarios by copying `__tests__/integration/location-processor.integration.spec.ts` and seeding additional incidents / events.
+
+### Quick commands (tests and coverage)
+
+From repo root:
+
+```bash
+# Run all tests for this package
+pnpm --filter @intterra/proximity-alerts test
+
+# Coverage (skip adapters for speed)
+pnpm --filter @intterra/proximity-alerts test:coverage
+
+# Full coverage including adapters
+pnpm --filter @intterra/proximity-alerts test:coverage:full
+```
+
+#### Coverage details
+
+- Test runner: Vitest (v8 coverage provider)
+- Global thresholds: 85% for lines, statements, functions, and branches
+- Reporters: lcov, html, json, text (outputs under `services/proximity-alerts/coverage`)
+- Infra note: a small setup file (`vitest.setup-coverage.ts`) ensures `coverage/.tmp` exists to avoid ENOENT errors during parallel coverage writes
+
+VS Code tasks you can use directly:
+- proximity-alerts: test (vitest)
+- proximity-alerts: coverage (fast, skips adapters)
+- proximity-alerts: coverage (full)
+
+### Lint and type-check
+
+```bash
+# Lint (workspace root)
+pnpm -w lint --filter @intterra/proximity-alerts
+
+# Type-check
+pnpm -w type-check --filter @intterra/proximity-alerts
+```
 
 ## How It Works
 
@@ -332,7 +371,10 @@ Add more scenarios by copying `__tests__/integration/location-processor.integrat
 ### Centralized Dedup + Queueing
 
 - Entry point used by processors: `NotificationQueueService.enqueueTransitions([...])`
-- Performs final deduplication via `CosmosService.shouldEnqueue` and writes to `notification_jobs`
+- Dual path supported based on DI at construction time:
+  - Legacy Cosmos path: uses `CosmosService.shouldEnqueue` + `enqueueNotification`
+  - Repository path (current default): checks `notification_history` and `notification_jobs` via repositories and performs an idempotent create
+- Dedup rules: skip enqueue when already delivered (history) or already queued (pending/processing job); otherwise enqueue
 
 ### State Management
 

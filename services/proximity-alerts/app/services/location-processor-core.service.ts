@@ -129,7 +129,6 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
   private async processLocationEvent(locationEvent: LocationEvent): Promise<void> {
     const {
       redisService,
-      cosmosService,
       incidentPerimeterService,
       reverseGeofenceService,
       rgiIndexService,
@@ -215,17 +214,8 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
                 transition.notificationType.length > 0;
               if (transition.shouldNotify === true && hasType) {
                 // Ensure dedupe key uses the incident UUID string, not an object
-                const resolvedIncidentForDedupe = createUUIDFromEventData(transition.incidentId);
-                const incidentIdStrForDedupe =
-                  resolvedIncidentForDedupe?.attributes.value ??
-                  extractEventDataValue(transition.incidentId);
-                const shouldEnqueue = await cosmosService.shouldEnqueue(
-                  userIdStr,
-                  incidentIdStrForDedupe,
-                );
-                if (shouldEnqueue !== true) {
-                  continue;
-                }
+                createUUIDFromEventData(transition.incidentId);
+                // Deduplication is handled inside NotificationQueueService via repositories
 
                 const resolvedIncident = createUUIDFromEventData(transition.incidentId);
                 if (!resolvedIncident) {
@@ -320,11 +310,7 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
       }
 
       // Ensure dedupe key uses the incident UUID string, not an object
-      const incidentIdStrForDedupe = resolvedIncident.attributes.value ?? incidentIdStr;
-      const shouldEnqueue = await cosmosService.shouldEnqueue(userIdStr, incidentIdStrForDedupe);
-      if (shouldEnqueue !== true) {
-        continue;
-      }
+      // Deduplication is handled inside NotificationQueueService via repositories
 
       queueItems.push({
         userId: resolvedUser,

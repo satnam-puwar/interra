@@ -192,73 +192,7 @@ describe('CosmosService', () => {
     process.env = OLD_ENV;
   });
 
-  it('enqueue + shouldEnqueue gating (history and pending jobs)', async () => {
-    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
-
-    // enqueue first job
-    await svc.enqueueNotification('u1', 'i1', 'ENTER');
-    const jobs1 = await svc.getJobsByShard(0, 'PENDING', 10);
-    // we can’t enforce shard in our fake, but at least ensure we can getById by reading from query
-    expect(Array.isArray(jobs1)).toBe(true);
-
-    // mark history exists and ensure shouldEnqueue returns false
-    await svc.createHistory({
-      id: 'h1',
-      userId: 'u1',
-      incidentId: 'i1',
-      deliveredAt: new Date().toISOString(),
-      provider: 'test',
-      status: 'SUCCESS',
-      metadata: { notificationType: 'ENTER' },
-    });
-    const should1 = await svc.shouldEnqueue('u1', 'i1');
-    expect(should1).toBe(false);
-
-    // when history absent and no job exists yet, shouldEnqueue should be true
-    const should2 = await svc.shouldEnqueue('u2', 'i2');
-    expect(should2).toBe(true);
-    // after enqueuing a pending job, shouldEnqueue should be false
-    await svc.enqueueNotification('u2', 'i2', 'ENTER');
-    const should3 = await svc.shouldEnqueue('u2', 'i2');
-    expect(should3).toBe(false);
-  });
-
-  it('updateJobStatus updates existing job and preserves shard partition replace', async () => {
-    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
-    await svc.createJob({
-      id: 'job1',
-      userId: 'u',
-      incidentId: 'i',
-      status: 'PENDING',
-      shardId: 1,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      metadata: { notificationType: 'ENTER' },
-    });
-
-    await svc.updateJobStatus('job1', 'DONE');
-    const job = await svc.getJobById('job1');
-    // Job status should reflect queue processing state; 'DONE' is the terminal success state for jobs.
-    expect(job?.status).toBe('DONE');
-  });
-
-  it('updateJobStatus sets errorMessage when provided', async () => {
-    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
-    await svc.createJob({
-      id: 'job2',
-      userId: 'u',
-      incidentId: 'i',
-      status: 'PENDING',
-      shardId: 2,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      metadata: { notificationType: 'EXIT' },
-    });
-    await svc.updateJobStatus('job2', 'FAILED', 'boom');
-    const job = await svc.getJobById('job2');
-    expect(job?.status).toBe('FAILED');
-    expect(job?.errorMessage).toBe('boom');
-  });
+  // Query-related behaviors moved to repositories; CosmosService now only provisions + verifies
 
   it('verifyInfrastructure logs success for db and containers', async () => {
     const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');

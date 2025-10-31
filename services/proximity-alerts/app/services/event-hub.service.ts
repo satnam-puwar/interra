@@ -11,9 +11,18 @@ export class EventHubService implements IEventHubService {
     incidentsEventHubName: string = 'incidents-eh',
     locationsEventHubName: string = 'locations-eh',
   ) {
-    this._incidentsProducer = new EventHubProducerClient(connectionString, incidentsEventHubName);
+    this._incidentsProducer = EventHubService.createProducer(
+      connectionString,
+      incidentsEventHubName,
+    );
+    this._locationsProducer = EventHubService.createProducer(
+      connectionString,
+      locationsEventHubName,
+    );
+  }
 
-    this._locationsProducer = new EventHubProducerClient(connectionString, locationsEventHubName);
+  private static createProducer(connectionString: string, hubName: string): EventHubProducerClient {
+    return new EventHubProducerClient(connectionString, hubName);
   }
 
   async publishIncident(incident: IncidentEvent): Promise<void> {

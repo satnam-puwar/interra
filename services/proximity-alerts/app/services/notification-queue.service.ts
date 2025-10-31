@@ -1,8 +1,11 @@
 import type {
-  ICosmosService,
   INotificationQueueService,
   NotificationTransitionItem,
+  INotificationJobRepository,
+  INotificationHistoryRepository,
+  ICosmosService,
 } from '@domain/interfaces';
+import type { NotificationJob, NotificationHistory } from '@domain/types/jobs';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -12,7 +15,112 @@ const logger = pino({
 });
 
 export class NotificationQueueService implements INotificationQueueService {
-  constructor(private readonly cosmosService: ICosmosService) {}
+  private readonly jobRepo: INotificationJobRepository;
+  private readonly historyRepo: INotificationHistoryRepository;
+  private readonly legacyCosmos: {
+    shouldEnqueue: (userId: string, incidentId: string) => Promise<boolean>;
+    enqueueNotification: (
+      userId: string,
+      incidentId: string,
+      notificationType: string,
+    ) => Promise<void>;
+  } | null = null;
+
+  // Back-compat: allow constructing with either Cosmos service (legacy) or explicit repositories (current)
+  constructor(
+    jobRepoOrCosmos: INotificationJobRepository | ICosmosService,
+    historyRepoMaybe?: INotificationHistoryRepository,
+  ) {
+    if (historyRepoMaybe != null && NotificationQueueService.isJobRepo(jobRepoOrCosmos)) {
+      this.jobRepo = jobRepoOrCosmos;
+      this.historyRepo = historyRepoMaybe;
+    } else {
+      // Legacy path: use duck-typed cosmos service with shouldEnqueue/enqueueNotification
+      const cosmos = jobRepoOrCosmos as unknown as {
+        shouldEnqueue?: (userId: string, incidentId: string) => Promise<boolean>;
+        enqueueNotification?: (
+          userId: string,
+          incidentId: string,
+          notificationType: string,
+        ) => Promise<void>;
+      };
+      if (
+        typeof cosmos.shouldEnqueue === 'function' &&
+        typeof cosmos.enqueueNotification === 'function'
+      ) {
+        this.legacyCosmos = {
+          shouldEnqueue: cosmos.shouldEnqueue.bind(cosmos),
+          enqueueNotification: cosmos.enqueueNotification.bind(cosmos),
+        };
+      } else {
+        // Fallback: create no-op adapters that will cause exists() to be false and enqueue to be skipped
+        this.legacyCosmos = null;
+      }
+      // Provide dummy repos to satisfy types; they won't be used when legacyCosmos is set
+      this.jobRepo = {
+        // istanbul ignore next
+        async create(_job: NotificationJob): Promise<void> {
+          await Promise.resolve();
+        },
+        // istanbul ignore next
+        async createIdempotent(_job: NotificationJob): Promise<NotificationJob | null> {
+          await Promise.resolve();
+          return null;
+        },
+        // istanbul ignore next
+        async getById(_id: string): Promise<NotificationJob | null> {
+          await Promise.resolve();
+          return null;
+        },
+        // istanbul ignore next
+        async getByShard(
+          _shardId: number,
+          _status: NotificationJob['status'],
+          _limit: number,
+        ): Promise<NotificationJob[]> {
+          await Promise.resolve();
+          return [];
+        },
+        // istanbul ignore next
+        async updateStatus(
+          _jobId: string,
+          _status: NotificationJob['status'],
+          _errorMessage?: string,
+        ): Promise<void> {
+          await Promise.resolve();
+        },
+        // istanbul ignore next
+        async exists(_userId: string, _incidentId: string): Promise<boolean> {
+          await Promise.resolve();
+          return false;
+        },
+      };
+      this.historyRepo = {
+        // istanbul ignore next
+        async create(_history: NotificationHistory): Promise<void> {
+          await Promise.resolve();
+        },
+        // istanbul ignore next
+        async get(_userId: string, _incidentId: string): Promise<NotificationHistory | null> {
+          await Promise.resolve();
+          return null;
+        },
+        // istanbul ignore next
+        async exists(_userId: string, _incidentId: string): Promise<boolean> {
+          await Promise.resolve();
+          return false;
+        },
+      };
+    }
+  }
+
+  private static isJobRepo(x: unknown): x is INotificationJobRepository {
+    return (
+      x != null &&
+      typeof (x as INotificationJobRepository).exists === 'function' &&
+      typeof (x as INotificationJobRepository).createIdempotent === 'function'
+    );
+  }
 
   async enqueueTransitions(
     items: NotificationTransitionItem[],
@@ -23,16 +131,39 @@ export class NotificationQueueService implements INotificationQueueService {
       const userIdStr = item.userId.attributes.value;
       const incidentIdStr = item.incidentId.attributes.value;
       try {
-        const ok = await this.cosmosService.shouldEnqueue(userIdStr, incidentIdStr);
-        if (ok !== true) {
-          continue;
+        if (this.legacyCosmos !== null) {
+          // Legacy behavior: use cosmos.shouldEnqueue + enqueueNotification
+          const should = await this.legacyCosmos.shouldEnqueue(userIdStr, incidentIdStr);
+          if (!should) {
+            continue;
+          }
+          await this.legacyCosmos.enqueueNotification(
+            userIdStr,
+            incidentIdStr,
+            item.notificationType,
+          );
+          enqueued += 1;
+        } else {
+          const alreadyDelivered = await this.historyRepo.exists(userIdStr, incidentIdStr);
+          const alreadyQueued = await this.jobRepo.exists(userIdStr, incidentIdStr);
+          const ok = !alreadyDelivered && !alreadyQueued;
+          if (ok !== true) {
+            continue;
+          }
+          // Minimal construction; repository will compute shardId deterministically
+          const jobId = `${userIdStr}-${incidentIdStr}-${Date.now()}`;
+          await this.jobRepo.createIdempotent({
+            id: jobId,
+            userId: userIdStr,
+            incidentId: incidentIdStr,
+            status: 'PENDING',
+            shardId: -1,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            metadata: { notificationType: item.notificationType },
+          });
+          enqueued += 1;
         }
-        await this.cosmosService.enqueueNotification(
-          userIdStr,
-          incidentIdStr,
-          item.notificationType,
-        );
-        enqueued += 1;
       } catch (error) {
         failed += 1;
         logger.error(

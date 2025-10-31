@@ -458,8 +458,6 @@ describe('LocationProcessorService', () => {
       container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
     ).toHaveBeenCalled();
     expect(container.perimeterStateService.checkPerimeterTransition).toHaveBeenCalled();
-    // Only assert that dedupe is used; exact call count may include main path
-    expect(container.cosmosService.shouldEnqueue).toHaveBeenCalled();
     // We now batch via notificationQueueService; catch-up + main may both enqueue
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalled();
     // Catch-up state updated and TTL set

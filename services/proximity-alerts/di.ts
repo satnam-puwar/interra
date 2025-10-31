@@ -17,6 +17,8 @@ import type {
   IReverseGeofenceService,
   IRGIIndexService,
   IUserPerimeterStateRepository,
+  INotificationJobRepository,
+  INotificationHistoryRepository,
 } from '@domain/interfaces';
 import { getEnvironment } from '@infrastructure/config/environment';
 import { buildRedis } from '@infrastructure/builders/build-redis';
@@ -47,6 +49,8 @@ export interface ProximityAlertsDIContainer {
   locationOfInterestRepository: ILocationOfInterestRepository;
   reverseGeofenceIndexRepository: IReverseGeofenceIndexRepository;
   userPerimeterStateRepository: IUserPerimeterStateRepository;
+  notificationJobRepository: INotificationJobRepository;
+  notificationHistoryRepository: INotificationHistoryRepository;
 
   // Business Logic Services
   incidentPerimeterService: IIncidentPerimeterService;
@@ -108,7 +112,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     eventHubService = buildEventHub(env);
 
     // Repositories
-    const repos = buildRepositories(databaseService);
+    const repos = buildRepositories(databaseService, cosmosService);
 
     // App services
     const services = buildApplicationServices(env, repos, {

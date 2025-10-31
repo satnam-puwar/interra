@@ -16,17 +16,27 @@ export class RedisService implements IRedisService {
     reconnectMultiplier: number = 50,
     reconnectMaxDelayMs: number = 500,
   ) {
-    this._client = createClient({
+    this._client = RedisService.createRedisClient(url, reconnectMultiplier, reconnectMaxDelayMs);
+    this.attachEventHandlers();
+  }
+
+  private static createRedisClient(
+    url: string,
+    reconnectMultiplier: number,
+    reconnectMaxDelayMs: number,
+  ): RedisClientType {
+    return createClient({
       url,
       socket: {
         reconnectStrategy: retries => Math.min(retries * reconnectMultiplier, reconnectMaxDelayMs),
       },
     });
+  }
 
+  private attachEventHandlers(): void {
     this._client.on('error', err => {
       logger.error({ error: err }, 'Redis Client Error');
     });
-
     this._client.on('connect', () => {
       logger.info('Redis Client Connected');
     });

@@ -7,6 +7,8 @@ import type {
   ILocationProcessorCoreService,
   ILoiUpdateProcessorService,
   INotificationQueueService,
+  INotificationJobRepository,
+  INotificationHistoryRepository,
   IIncidentRepository,
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
@@ -46,6 +48,8 @@ export function buildApplicationServices(
     locationOfInterestRepository: ILocationOfInterestRepository;
     reverseGeofenceIndexRepository: IReverseGeofenceIndexRepository;
     userPerimeterStateRepository: IUserPerimeterStateRepository;
+    notificationJobRepository: INotificationJobRepository;
+    notificationHistoryRepository: INotificationHistoryRepository;
   },
   infra: {
     redisService: IRedisService;
@@ -59,10 +63,15 @@ export function buildApplicationServices(
     locationOfInterestRepository,
     reverseGeofenceIndexRepository,
     userPerimeterStateRepository,
+    notificationJobRepository,
+    notificationHistoryRepository,
   } = repos;
   const { redisService, cosmosService } = infra;
 
-  const notificationQueueService = new NotificationQueueService(cosmosService);
+  const notificationQueueService = new NotificationQueueService(
+    notificationJobRepository,
+    notificationHistoryRepository,
+  );
   const incidentPerimeterService = new IncidentPerimeterService(incidentRepository);
   const reverseGeofenceService: IReverseGeofenceService = new ReverseGeofenceService(
     reverseGeofenceIndexRepository,
