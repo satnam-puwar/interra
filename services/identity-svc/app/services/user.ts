@@ -349,11 +349,7 @@ export class UserService implements IUserService {
     const userAccounts = await this.userRepo.getUsersByIds(userIds, principal.tenantId);
     // Validate the user accounts
     if (userAccounts.length !== userIds.length) {
-      const foundUserIds = userAccounts.map(user => user.id.attributes.value);
-      const notFoundIds = userIds
-        .map(id => id.attributes.value)
-        .filter(id => !foundUserIds.includes(id));
-      throw new NotFoundError(`Users not found with IDs: ${notFoundIds.join(', ')}`);
+      throw new NotFoundError(`One or more users not found.`);
     }
 
     if (newExpiry <= new Date()) {
