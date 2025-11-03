@@ -12,12 +12,12 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import type { IGetAttachmentUseCase } from './get-attachment.use-case';
 
 export interface GetAttachmentRouteOptions {
-  getAttachment: IGetAttachmentUseCase;
+  mediator: AttachmentServiceMediator;
 }
 
 export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions> = (
@@ -25,7 +25,7 @@ export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions
   opts,
   done,
 ) => {
-  const { getAttachment } = opts;
+  const { mediator } = opts;
 
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
@@ -61,13 +61,13 @@ export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      const attachment = await getAttachment.execute({
-        data: { id: new UUID(attachmentId) },
-        context: {
-          principal,
-          tenantId: resolvedTenantId,
+      const attachment = await mediator.execute(
+        'attachment.get',
+        { principal, resolvedTenantId, logger: req.log },
+        {
+          id: new UUID(attachmentId),
         },
-      });
+      );
 
       if (attachment === null || attachment === undefined) {
         throw new NotFoundError(`Attachment not found for attachmentId: ${attachmentId}`);

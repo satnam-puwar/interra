@@ -6,11 +6,12 @@ import type { KeyedUseCase } from './use-case';
 import { UUID } from '../value-objects';
 
 describe('Logging Middleware', () => {
+  const tenantId = new UUID();
   const createMockCtx = (): Ctx => ({
     principal: {
       authenticated: true,
       userId: new UUID(), // Generate valid UUID
-      tenantId: new UUID(), // Generate valid UUID
+      tenantId: tenantId,
     },
     logger: {
       info: vi.fn(),
@@ -18,7 +19,7 @@ describe('Logging Middleware', () => {
       error: vi.fn(),
       trace: vi.fn(),
     },
-    settings: {},
+    resolvedTenantId: tenantId,
   });
 
   const testUseCaseKey = 'test.execute' as const;

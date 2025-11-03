@@ -6,14 +6,15 @@ import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import type { ICreateAttachmentLinkUseCase } from './create-attachment-link.use-case';
 
 // schemas
 const attachmentIdParamsSchema = Type.Object({
@@ -27,7 +28,7 @@ export const createLinkSchema = Type.Object({
 });
 
 export interface CreateAttachmentLinkOptions {
-  createAttachmentLink: ICreateAttachmentLinkUseCase;
+  mediator: AttachmentServiceMediator;
 }
 
 export const createAttachmentLinkRoute: FastifyPluginCallback<CreateAttachmentLinkOptions> = (
@@ -71,21 +72,16 @@ export const createAttachmentLinkRoute: FastifyPluginCallback<CreateAttachmentLi
       },
     },
     handler: async (req, reply) => {
-      const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
       const { entityType, entityId, metadata } = req.body;
-      const { createAttachmentLink } = opts;
-      const link = await createAttachmentLink.execute({
-        data: {
-          attachmentId: new UUID(attachmentId),
-          entityType,
-          entityId: new UUID(entityId),
-          metadata,
-        },
-        context: {
-          principal,
-          tenantId: resolvedTenantId,
-        },
+      const { mediator } = opts;
+      const ctx = extractCtxFromRequest(req);
+
+      const link = await mediator.execute('attachment-link.create', ctx, {
+        attachmentId: new UUID(attachmentId),
+        entityType,
+        entityId: new UUID(entityId),
+        metadata,
       });
 
       return reply.code(201).send(mapAttachmentLinkToAttachmentLinkResponseDTO(link));

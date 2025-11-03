@@ -1,11 +1,13 @@
-import type { ISearchAttachmentsUseCase } from './search-attachments.use-case';
 import multipart from '@fastify/multipart';
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { fastifyAuthz } from '@intterra/http';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
+import type { AllUseCases, UseCaseKey } from '@src/features/use-cases';
 import {
+  buildMockMediator,
+  buildMockedRuntimeUseCases,
   createMockAttachment,
-  createMockUseCase,
   createMockPrincipal,
   createMockUserPayload,
   tenant1Id,
@@ -19,15 +21,19 @@ import { searchAttachmentsRoute } from './search-attachments.route';
 
 describe('search-attachments route', () => {
   let fastify: FastifyInstance;
-  let searchAttachments: MockedObject<ISearchAttachmentsUseCase>;
+  let useCases: Record<UseCaseKey, MockedObject<AllUseCases>>;
+  let mediator: AttachmentServiceMediator;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
-    // Create mocked service
-    searchAttachments = createMockUseCase<ISearchAttachmentsUseCase>();
+    // Create mocked use cases
+    useCases = buildMockedRuntimeUseCases();
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
+
+    // Create the mediator with mocked use cases
+    mediator = buildMockMediator(useCases);
 
     // Build Fastify instance
     fastify = buildFastifyTestServer();
@@ -46,7 +52,7 @@ describe('search-attachments route', () => {
     });
 
     // Register routes
-    fastify.register(searchAttachmentsRoute, { searchAttachments });
+    fastify.register(searchAttachmentsRoute, { mediator });
     await fastify.ready();
   });
 
@@ -59,7 +65,7 @@ describe('search-attachments route', () => {
   describe('GET /', () => {
     it('searches attachments with default parameters', async () => {
       const mockAttachments = [createMockAttachment(), createMockAttachment()];
-      searchAttachments.execute.mockResolvedValueOnce({
+      useCases['attachment.search'].handle.mockResolvedValue({
         data: mockAttachments,
         pagination: {
           limit: 100,
@@ -76,19 +82,19 @@ describe('search-attachments route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(searchAttachments.execute).toHaveBeenCalledWith({
-        data: {
+      expect(useCases['attachment.search'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          principal: mockPrincipal,
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        {
           criteria: expect.objectContaining({
             limit: 100,
             sortOrder: 'desc',
             includeDeleted: false,
           }),
         },
-        context: {
-          principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+      );
 
       const body = JSON.parse(res.body);
       expect(body.data).toHaveLength(2);
@@ -100,7 +106,7 @@ describe('search-attachments route', () => {
 
     it('searches attachments with custom filters', async () => {
       const mockAttachments = [createMockAttachment()];
-      searchAttachments.execute.mockResolvedValueOnce({
+      useCases['attachment.search'].handle.mockResolvedValue({
         data: mockAttachments,
         pagination: {
           limit: 50,
@@ -118,8 +124,12 @@ describe('search-attachments route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(searchAttachments.execute).toHaveBeenCalledWith({
-        data: {
+      expect(useCases['attachment.search'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          principal: mockPrincipal,
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        {
           criteria: expect.objectContaining({
             contentType: 'application/pdf',
             limit: 50,
@@ -127,11 +137,7 @@ describe('search-attachments route', () => {
             includeDeleted: true,
           }),
         },
-        context: {
-          principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+      );
 
       const body = JSON.parse(res.body);
       expect(body.data).toHaveLength(1);
@@ -146,7 +152,7 @@ describe('search-attachments route', () => {
       const fromDate = '2024-01-01T00:00:00.000Z';
       const toDate = '2024-12-31T23:59:59.999Z';
 
-      searchAttachments.execute.mockResolvedValueOnce({
+      useCases['attachment.search'].handle.mockResolvedValue({
         data: [],
         pagination: {
           limit: 100,
@@ -163,22 +169,22 @@ describe('search-attachments route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(searchAttachments.execute).toHaveBeenCalledWith({
-        data: {
+      expect(useCases['attachment.search'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          principal: mockPrincipal,
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        {
           criteria: expect.objectContaining({
             fromDate: new Date(fromDate),
             toDate: new Date(toDate),
           }),
         },
-        context: {
-          principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+      );
     });
 
     it('searches attachments with cursor-based pagination', async () => {
-      searchAttachments.execute.mockResolvedValueOnce({
+      useCases['attachment.search'].handle.mockResolvedValue({
         data: [createMockAttachment()],
         pagination: {
           limit: 20,
@@ -196,18 +202,18 @@ describe('search-attachments route', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(searchAttachments.execute).toHaveBeenCalledWith({
-        data: {
+      expect(useCases['attachment.search'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          principal: mockPrincipal,
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        {
           criteria: expect.objectContaining({
             cursor,
             limit: 20,
           }),
         },
-        context: {
-          principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+      );
     });
 
     it('validates limit bounds (minimum)', async () => {
@@ -235,7 +241,7 @@ describe('search-attachments route', () => {
     });
 
     it('handles empty results', async () => {
-      searchAttachments.execute.mockResolvedValueOnce({
+      useCases['attachment.search'].handle.mockResolvedValue({
         data: [],
         pagination: {
           limit: 100,
@@ -259,7 +265,7 @@ describe('search-attachments route', () => {
 
   describe('content type validation', () => {
     it('returns JSON content type for all endpoints', async () => {
-      searchAttachments.execute.mockResolvedValueOnce({
+      useCases['attachment.search'].handle.mockResolvedValue({
         data: [],
         pagination: { limit: 100, hasMore: false },
       });

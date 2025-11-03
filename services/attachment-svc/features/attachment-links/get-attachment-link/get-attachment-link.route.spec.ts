@@ -2,10 +2,13 @@ import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/a
 import { NotFoundError } from '@intterra/errors';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
+import type { AllUseCases, UseCaseKey } from '@src/features/use-cases';
 import {
+  buildMockMediator,
+  buildMockedRuntimeUseCases,
   createMockAttachmentLink,
   createMockPrincipal,
-  createMockUseCase,
   createMockUserPayload,
 } from '@src/tests/fixtures';
 import type { FastifyInstance } from 'fastify';
@@ -13,7 +16,6 @@ import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { getAttachmentLinkRoute } from './get-attachment-link.route';
-import type { IGetAttachmentLinksUseCase } from './get-attachment-link.use-case';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -25,15 +27,19 @@ vi.mock('@intterra/http', async () => {
 
 describe('get-attachment-link routes', () => {
   let fastify: FastifyInstance;
-  let getAttachmentLinks: MockedObject<IGetAttachmentLinksUseCase>;
+  let useCases: Record<UseCaseKey, MockedObject<AllUseCases>>;
+  let mediator: AttachmentServiceMediator;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
-    // Create mocked service
-    getAttachmentLinks = createMockUseCase();
+    // Create mocked use cases
+    useCases = buildMockedRuntimeUseCases();
     mockPrincipal = createMockPrincipal();
     mockUserPayload = createMockUserPayload();
+
+    // Create the mediator with mocked use cases
+    mediator = buildMockMediator(useCases);
 
     // Build Fastify instance
     fastify = buildFastifyTestServer();
@@ -49,7 +55,7 @@ describe('get-attachment-link routes', () => {
     });
 
     // Register routes
-    fastify.register(getAttachmentLinkRoute, { getAttachmentLinks });
+    fastify.register(getAttachmentLinkRoute, { mediator });
     await fastify.ready();
   });
 
@@ -65,7 +71,7 @@ describe('get-attachment-link routes', () => {
       const link1 = createMockAttachmentLink({ attachmentId });
       const link2 = createMockAttachmentLink({ attachmentId, entityType: 'MediaReport' });
 
-      getAttachmentLinks.execute.mockResolvedValue([link1, link2]);
+      useCases['attachment-link.get'].handle.mockResolvedValue([link1, link2]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -79,15 +85,18 @@ describe('get-attachment-link routes', () => {
       expect(body.links[0].attributes.attachmentId).toBe(attachmentId.attributes.value);
       expect(body.links[0].attributes.entityType).toBe('IncidentReport');
       expect(body.links[1].attributes.entityType).toBe('MediaReport');
-      expect(getAttachmentLinks.execute).toHaveBeenCalledWith({
-        data: { attachmentId: expect.any(UUID) },
-        context: { principal: mockPrincipal, tenantId: mockPrincipal.tenantId },
-      });
+      expect(useCases['attachment-link.get'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          principal: mockPrincipal,
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        { attachmentId: expect.any(UUID) },
+      );
     });
 
     it('should return empty array when attachment has no links', async () => {
       const attachmentId = new UUID();
-      getAttachmentLinks.execute.mockResolvedValue([]);
+      useCases['attachment-link.get'].handle.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -102,7 +111,7 @@ describe('get-attachment-link routes', () => {
 
     it('should return 404 when attachment not found', async () => {
       const attachmentId = new UUID();
-      getAttachmentLinks.execute.mockRejectedValue(
+      useCases['attachment-link.get'].handle.mockRejectedValue(
         new NotFoundError(`Attachment with id ${attachmentId.attributes.value} not found`),
       );
 
@@ -130,7 +139,7 @@ describe('get-attachment-link routes', () => {
         metadata: { category: 'evidence', priority: 'critical' },
       });
 
-      getAttachmentLinks.execute.mockResolvedValue([link]);
+      useCases['attachment-link.get'].handle.mockResolvedValue([link]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -152,7 +161,7 @@ describe('get-attachment-link routes', () => {
         metadata: null,
       });
 
-      getAttachmentLinks.execute.mockResolvedValue([link]);
+      useCases['attachment-link.get'].handle.mockResolvedValue([link]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -170,7 +179,7 @@ describe('get-attachment-link routes', () => {
       const attachmentId = new UUID();
       const link = createMockAttachmentLink({ attachmentId });
 
-      getAttachmentLinks.execute.mockResolvedValue([link]);
+      useCases['attachment-link.get'].handle.mockResolvedValue([link]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -197,7 +206,9 @@ describe('get-attachment-link routes', () => {
   describe('Error handling', () => {
     it('should handle service errors gracefully', async () => {
       const attachmentId = new UUID();
-      getAttachmentLinks.execute.mockRejectedValue(new Error('Database connection failed'));
+      useCases['attachment-link.get'].handle.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
 
       const response = await fastify.inject({
         method: 'GET',

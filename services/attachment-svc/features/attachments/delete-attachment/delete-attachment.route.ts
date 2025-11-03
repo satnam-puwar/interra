@@ -8,12 +8,12 @@ import {
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
 import { type FastifyPluginCallback, type FastifyRequest } from 'fastify';
-import type { IDeleteAttachmentUseCase } from './delete-attachment.use-case';
 
 export interface DeleteAttachmentRouteOptions {
-  deleteAttachment: IDeleteAttachmentUseCase;
+  mediator: AttachmentServiceMediator;
 }
 
 export const deleteAttachmentRoute: FastifyPluginCallback<DeleteAttachmentRouteOptions> = (
@@ -21,7 +21,7 @@ export const deleteAttachmentRoute: FastifyPluginCallback<DeleteAttachmentRouteO
   opts,
   done,
 ) => {
-  const { deleteAttachment } = opts;
+  const { mediator } = opts;
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'DELETE',
     url: '/:attachmentId',
@@ -57,10 +57,13 @@ export const deleteAttachmentRoute: FastifyPluginCallback<DeleteAttachmentRouteO
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      await deleteAttachment.execute({
-        data: { id: new UUID(attachmentId) },
-        context: { principal, tenantId: resolvedTenantId },
-      });
+      await mediator.execute(
+        'attachment.delete',
+        { principal, resolvedTenantId, logger: req.log },
+        {
+          id: new UUID(attachmentId),
+        },
+      );
       return reply.code(204).send();
     },
   });

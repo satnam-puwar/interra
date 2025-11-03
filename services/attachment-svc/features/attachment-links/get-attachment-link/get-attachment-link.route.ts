@@ -7,17 +7,18 @@ import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import type { IGetAttachmentLinksUseCase } from './get-attachment-link.use-case';
 
 export interface GetAttachmentLinkRouteOptions {
-  getAttachmentLinks: IGetAttachmentLinksUseCase;
+  mediator: AttachmentServiceMediator;
 }
 
 export const getAttachmentLinkRoute: FastifyPluginCallback<GetAttachmentLinkRouteOptions> = (
@@ -25,7 +26,6 @@ export const getAttachmentLinkRoute: FastifyPluginCallback<GetAttachmentLinkRout
   opts,
   done,
 ) => {
-  const { getAttachmentLinks } = opts;
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
     url: '/:attachmentId/links',
@@ -56,18 +56,18 @@ export const getAttachmentLinkRoute: FastifyPluginCallback<GetAttachmentLinkRout
         ],
       },
     },
-    handler: async req => {
-      const { principal, resolvedTenantId } = req;
+    handler: async (req, reply) => {
+      const { mediator } = opts;
+      const ctx = extractCtxFromRequest(req);
       const { attachmentId } = req.params;
 
-      const links = await getAttachmentLinks.execute({
-        data: { attachmentId: new UUID(attachmentId) },
-        context: { principal, tenantId: resolvedTenantId },
+      const links = await mediator.execute('attachment-link.get', ctx, {
+        attachmentId: new UUID(attachmentId),
       });
 
-      return {
+      return reply.send({
         links: links.map(link => mapAttachmentLinkToAttachmentLinkResponseDTO(link)),
-      };
+      });
     },
   });
 

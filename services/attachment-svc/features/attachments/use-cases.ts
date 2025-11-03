@@ -1,69 +1,58 @@
-import type { IAuthorizationService } from '@intterra/authz';
-import type { IFileValidationService, IStorageClient } from '@src/domain/interfaces';
-import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
+// ---- Import your use case factories (each returns a KeyedUseCase when given deps)
+import type { Ctx as CommonContext } from '@intterra/shared-domain/mediator';
 import {
-  CreateAttachmentUseCase,
-  type ICreateAttachmentUseCase,
+  makeCreateAttachment,
+  type Deps as CreateAttachmentDeps,
 } from './create-attachment/create-attachment.use-case';
 import {
-  DeleteAttachmentUseCase,
-  type IDeleteAttachmentUseCase,
+  makeDeleteAttachment,
+  type Deps as DeleteAttachmentDeps,
 } from './delete-attachment/delete-attachment.use-case';
 import {
-  GetAttachmentUseCase,
-  type IGetAttachmentUseCase,
+  makeGetAttachment,
+  type Deps as GetAttachmentDeps,
 } from './get-attachment/get-attachment.use-case';
 import {
-  SearchAttachmentsUseCase,
-  type ISearchAttachmentsUseCase,
+  makeSearchAttachments,
+  type Deps as SearchAttachmentsDeps,
 } from './search-attachments/search-attachments.use-case';
 
-export interface AttachmentUseCases {
-  createAttachment: ICreateAttachmentUseCase;
-  deleteAttachment: IDeleteAttachmentUseCase;
-  getAttachment: IGetAttachmentUseCase;
-  searchAttachments: ISearchAttachmentsUseCase;
+// ---- Service-level Context & Deps -------------------------------------------
+export type Ctx = CommonContext;
+export type Deps = CreateAttachmentDeps &
+  DeleteAttachmentDeps &
+  GetAttachmentDeps &
+  SearchAttachmentsDeps;
+
+// ---- Tuple builder so literal keys are preserved -----------------------------
+type BuiltUseCases = readonly [
+  ReturnType<typeof makeCreateAttachment>,
+  ReturnType<typeof makeDeleteAttachment>,
+  ReturnType<typeof makeGetAttachment>,
+  ReturnType<typeof makeSearchAttachments>,
+];
+
+function buildUseCases(deps: Deps): BuiltUseCases {
+  return [
+    makeCreateAttachment(deps),
+    makeDeleteAttachment(deps),
+    makeGetAttachment(deps),
+    makeSearchAttachments(deps),
+  ] as const;
 }
 
-export function buildAttachmentUseCases(deps: {
-  attachmentRepository: IAttachmentRepository;
-  attachmentLinkRepository: IAttachmentLinkRepository;
-  authorizationService: IAuthorizationService;
-  storageClient: IStorageClient;
-  fileValidationService: IFileValidationService;
-}): AttachmentUseCases {
-  const {
-    attachmentRepository,
-    attachmentLinkRepository,
-    authorizationService,
-    storageClient,
-    fileValidationService,
-  } = deps;
+// ---- Types for mediator generics --------------------------------------------
+export type AllUseCases = BuiltUseCases[number];
+export type UseCaseKey = AllUseCases['key'];
 
-  const createAttachment = new CreateAttachmentUseCase(
-    attachmentRepository,
-    attachmentLinkRepository,
-    authorizationService,
-    storageClient,
-    fileValidationService,
-  );
+/**
+ * Map each use case key to its corresponding use case.
+ */
+export type UseCaseMap = {
+  [P in UseCaseKey]: Extract<AllUseCases, { key: P }>;
+};
 
-  const deleteAttachment = new DeleteAttachmentUseCase(
-    attachmentRepository,
-    attachmentLinkRepository,
-    authorizationService,
-  );
-  const getAttachment = new GetAttachmentUseCase(attachmentRepository, authorizationService);
-
-  const searchAttachments = new SearchAttachmentsUseCase(
-    attachmentRepository,
-    authorizationService,
-  );
-
-  return {
-    createAttachment,
-    deleteAttachment,
-    getAttachment,
-    searchAttachments,
-  };
+// ---- Runtime array to inject into the Mediator ------------------------------
+export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
+  return buildUseCases(deps);
 }

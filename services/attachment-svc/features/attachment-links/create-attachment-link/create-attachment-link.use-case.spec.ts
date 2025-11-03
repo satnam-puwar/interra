@@ -55,9 +55,12 @@ describe('CreateAttachmentLink', () => {
       attachmentLinkRepository.create.mockResolvedValue(mockLink);
 
       const result = await useCase.handle(
-        { principal, logger: createPinoLoggingContext().logger },
         {
-          tenantId: principal.tenantId,
+          principal,
+          logger: createPinoLoggingContext().logger,
+          resolvedTenantId: principal.tenantId,
+        },
+        {
           attachmentId,
           entityType,
           entityId,
@@ -86,9 +89,12 @@ describe('CreateAttachmentLink', () => {
 
       await expect(
         useCase.handle(
-          { principal, logger: createPinoLoggingContext().logger },
           {
-            tenantId: principal.tenantId,
+            principal,
+            logger: createPinoLoggingContext().logger,
+            resolvedTenantId: principal.tenantId,
+          },
+          {
             attachmentId,
             entityType: 'IncidentReport',
             entityId,
@@ -106,9 +112,12 @@ describe('CreateAttachmentLink', () => {
 
       await expect(
         useCase.handle(
-          { principal, logger: createPinoLoggingContext().logger },
           {
-            tenantId: principal.tenantId,
+            principal,
+            logger: createPinoLoggingContext().logger,
+            resolvedTenantId: principal.tenantId,
+          },
+          {
             attachmentId,
             entityType: 'IncidentReport',
             entityId,

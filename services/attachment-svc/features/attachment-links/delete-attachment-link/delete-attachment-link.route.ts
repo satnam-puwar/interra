@@ -2,14 +2,15 @@ import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
 import { type FastifyPluginCallback, type FastifyRequest } from 'fastify';
-import type { IDeleteAttachmentLinkUseCase } from './delete-attachment-link.use-case';
 
 // Request schemas
 export const attachmentLinkParamsSchema = Type.Object({
@@ -17,16 +18,15 @@ export const attachmentLinkParamsSchema = Type.Object({
   linkId: Type.String({ format: 'uuid' }),
 });
 
-export interface DeleteAttachmentLinkRouteOptions {
-  deleteAttachmentLink: IDeleteAttachmentLinkUseCase;
+export interface DeleteLinkRouteOptions {
+  mediator: AttachmentServiceMediator;
 }
 
-export const deleteAttachmentLinkRoute: FastifyPluginCallback<DeleteAttachmentLinkRouteOptions> = (
+export const deleteAttachmentLinkRoute: FastifyPluginCallback<DeleteLinkRouteOptions> = (
   fastify,
   opts,
   done,
 ) => {
-  const { deleteAttachmentLink } = opts;
   fastify.route<{ Params: typeof attachmentLinkParamsSchema.static }>({
     method: 'DELETE',
     url: '/:attachmentId/links/:linkId',
@@ -59,21 +59,13 @@ export const deleteAttachmentLinkRoute: FastifyPluginCallback<DeleteAttachmentLi
       },
     },
     handler: async (req, reply) => {
-      const { principal, resolvedTenantId } = req;
+      const { mediator } = opts;
+      const ctx = extractCtxFromRequest(req);
       const { attachmentId, linkId } = req.params;
-
-      // The repository/service layer is responsible for soft deleting the attachment if this was the last link.
-      await deleteAttachmentLink.execute({
-        data: {
-          attachmentId: new UUID(attachmentId),
-          linkId: new UUID(linkId),
-        },
-        context: {
-          principal,
-          tenantId: resolvedTenantId,
-        },
+      await mediator.execute('attachment-link.delete', ctx, {
+        attachmentId: new UUID(attachmentId),
+        linkId: new UUID(linkId),
       });
-
       return reply.code(204).send();
     },
   });

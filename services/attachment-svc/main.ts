@@ -2,6 +2,7 @@ import * as dotenv from 'dotenv';
 import path from 'path';
 import { buildServer } from '@adapters/http/server';
 import { getEnvironment } from '@infrastructure/config/environment';
+import { createAttachmentServiceContainer } from '@infrastructure/di';
 
 // Load environment variables from the .env file located in the current directory.
 dotenv.config({ path: path.resolve(__dirname, './.env') });
@@ -11,9 +12,13 @@ async function startServer(): Promise<void> {
   try {
     // Load and validate environment configuration
     const env = getEnvironment();
+    const diContainer = await createAttachmentServiceContainer({ env });
 
     // Build the Fastify server instance using the buildServer function.
-    const fastify = await buildServer();
+    const fastify = await buildServer({
+      config: env,
+      diContainer,
+    });
 
     // Start the server and listen on the specified port and host.
     fastify.listen(

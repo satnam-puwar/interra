@@ -7,9 +7,9 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import type { ISearchAttachmentsUseCase } from './search-attachments.use-case';
 
 // Request schemas
 const searchQuerySchema = Type.Object({
@@ -35,7 +35,7 @@ const attachmentSearchResponseSchema = Type.Object({
 });
 
 export interface SearchAttachmentsRouteOptions {
-  searchAttachments: ISearchAttachmentsUseCase;
+  mediator: AttachmentServiceMediator;
 }
 
 export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRouteOptions> = (
@@ -43,7 +43,7 @@ export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRout
   opts,
   done,
 ) => {
-  const { searchAttachments } = opts;
+  const { mediator } = opts;
   fastify.route<{ Querystring: typeof searchQuerySchema.static }>({
     method: 'GET',
     url: '/',
@@ -76,8 +76,10 @@ export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRout
     handler: async req => {
       const { contentType, fromDate, toDate, includeDeleted, limit, cursor, sortOrder } = req.query;
       const { principal, resolvedTenantId } = req;
-      const result = await searchAttachments.execute({
-        data: {
+      const result = await mediator.execute(
+        'attachment.search',
+        { principal, resolvedTenantId, logger: req.log },
+        {
           criteria: {
             contentType: contentType,
             fromDate: fromDate != null ? new Date(fromDate) : undefined,
@@ -88,11 +90,7 @@ export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRout
             sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
           },
         },
-        context: {
-          principal,
-          tenantId: resolvedTenantId,
-        },
-      });
+      );
 
       return {
         data: result.data.map(attachment => mapAttachmentToDTO(attachment)),

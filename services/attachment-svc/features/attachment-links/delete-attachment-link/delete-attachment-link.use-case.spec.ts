@@ -1,6 +1,7 @@
 import type { IAttachmentLinkRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
+import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachmentLink,
@@ -10,10 +11,11 @@ import {
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DeleteAttachmentLinkUseCase } from './delete-attachment-link.use-case';
+import type { DeleteAttachmentLink } from './delete-attachment-link.use-case';
+import { makeDeleteAttachmentLink } from './delete-attachment-link.use-case';
 
-describe('DeleteAttachmentLinkUseCase', () => {
-  let useCase: DeleteAttachmentLinkUseCase;
+describe('DeleteAttachmentLink', () => {
+  let useCase: DeleteAttachmentLink;
   let attachmentLinkRepository: MockedObject<IAttachmentLinkRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
   let principal: Principal;
@@ -23,10 +25,13 @@ describe('DeleteAttachmentLinkUseCase', () => {
     authorizationService = createMockAuthorizationService();
     principal = createMockPrincipal();
 
-    useCase = new DeleteAttachmentLinkUseCase(attachmentLinkRepository, authorizationService);
+    useCase = makeDeleteAttachmentLink({
+      attachmentLinkRepository,
+      authorizationService,
+    });
   });
 
-  describe('removeAttachmentLink', () => {
+  describe('deleteAttachmentLink', () => {
     it('should remove attachment link when valid', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
@@ -34,10 +39,17 @@ describe('DeleteAttachmentLinkUseCase', () => {
 
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
 
-      await useCase.execute({
-        data: { attachmentId, linkId },
-        context: { principal, tenantId: principal.tenantId },
-      });
+      await useCase.handle(
+        {
+          principal,
+          logger: createPinoLoggingContext().logger,
+          resolvedTenantId: principal.tenantId,
+        },
+        {
+          attachmentId,
+          linkId,
+        },
+      );
 
       expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(
         linkId,
@@ -53,10 +65,17 @@ describe('DeleteAttachmentLinkUseCase', () => {
       attachmentLinkRepository.findById.mockResolvedValue(null);
 
       await expect(
-        useCase.execute({
-          data: { attachmentId, linkId },
-          context: { principal, tenantId: principal.tenantId },
-        }),
+        useCase.handle(
+          {
+            principal,
+            logger: createPinoLoggingContext().logger,
+            resolvedTenantId: principal.tenantId,
+          },
+          {
+            attachmentId,
+            linkId,
+          },
+        ),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -76,10 +95,17 @@ describe('DeleteAttachmentLinkUseCase', () => {
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
 
       await expect(
-        useCase.execute({
-          data: { attachmentId, linkId },
-          context: { principal, tenantId: principal.tenantId },
-        }),
+        useCase.handle(
+          {
+            principal,
+            logger: createPinoLoggingContext().logger,
+            resolvedTenantId: principal.tenantId,
+          },
+          {
+            attachmentId,
+            linkId,
+          },
+        ),
       ).rejects.toThrow(BadValueError);
     });
 
@@ -92,10 +118,17 @@ describe('DeleteAttachmentLinkUseCase', () => {
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(
-        useCase.execute({
-          data: { attachmentId, linkId },
-          context: { principal, tenantId: principal.tenantId },
-        }),
+        useCase.handle(
+          {
+            principal,
+            logger: createPinoLoggingContext().logger,
+            resolvedTenantId: principal.tenantId,
+          },
+          {
+            attachmentId,
+            linkId,
+          },
+        ),
       ).rejects.toThrow('Unauthorized');
     });
   });

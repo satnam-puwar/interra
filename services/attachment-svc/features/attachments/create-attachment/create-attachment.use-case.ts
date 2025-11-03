@@ -5,12 +5,14 @@ import type {
 } from '@domain/entities';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories/';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
+import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IFileValidationService, IStorageClient } from '@src/domain/interfaces';
 import { SERVICE_NAME } from '@src/service-name';
 
-export type CreateAttachmentRequest = UseCaseRequest<{
+export const key = 'attachment.create' as const;
+
+export type Request = {
   fileName: string;
   fileDescription?: string | null | undefined;
   fileBuffer: Buffer;
@@ -19,55 +21,65 @@ export type CreateAttachmentRequest = UseCaseRequest<{
   entityType?: string | null | undefined;
   entityId?: UUID | null | undefined;
   linkMetadata?: Record<string, unknown> | null | undefined;
-}>;
+};
 
-export interface CreateAttachmentResponse {
+export type Response = {
   attachment: Attachment;
   link?: AttachmentLink;
-}
+};
 
-export type ICreateAttachmentUseCase = IUseCase<CreateAttachmentRequest, CreateAttachmentResponse>;
+export type Deps = {
+  attachmentRepository: IAttachmentRepository;
+  attachmentLinkRepository: IAttachmentLinkRepository;
+  authorizationService: IAuthorizationService;
+  storageClient: IStorageClient;
+  fileValidationService: IFileValidationService;
+};
 
-export class CreateAttachmentUseCase implements ICreateAttachmentUseCase {
-  constructor(
-    private readonly attachmentRepository: IAttachmentRepository,
-    private readonly attachmentLinkRepository: IAttachmentLinkRepository,
-    private readonly authorizationService: IAuthorizationService,
-    private readonly storageClient: IStorageClient,
-    private readonly fileValidationService: IFileValidationService,
-  ) {}
+export class CreateAttachment implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+  constructor(private readonly deps: Deps) {}
 
-  async execute(request: CreateAttachmentRequest): Promise<CreateAttachmentResponse> {
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId } = ctx;
+    const { fileBuffer, fileName, contentType, entityType, entityId, linkMetadata } = request;
     const {
-      context: { principal, tenantId },
-      data: { fileBuffer, fileName, contentType, entityType, entityId, linkMetadata },
-    } = request;
+      attachmentRepository,
+      attachmentLinkRepository,
+      authorizationService,
+      storageClient,
+      fileValidationService,
+    } = this.deps;
 
     // Enforce authorization
-    await this.enforceAttachmentCreate(principal, tenantId);
+    await CreateAttachment.enforceAttachmentCreate(
+      principal,
+      resolvedTenantId,
+      authorizationService,
+    );
 
     // Validate file
-    await this.fileValidationService.validateFile({
+    await fileValidationService.validateFile({
       buffer: fileBuffer,
       filename: fileName,
       mimetype: contentType,
       size: fileBuffer.length,
-      tenantId,
+      tenantId: resolvedTenantId,
     });
 
     // Calculate file hash
-    const fileHash = await this.storageClient.calculateSHA256(fileBuffer);
+    const fileHash = await storageClient.calculateSHA256(fileBuffer);
 
     // Check for existing file by hash
-    let attachment = await this.attachmentRepository.findByHash(fileHash, tenantId);
+    let attachment = await attachmentRepository.findByHash(fileHash, resolvedTenantId);
 
-    if (!attachment) {
+    if (attachment === null) {
       // Generate attachment ID
       const attachmentId = new UUID();
 
       // Upload to storage
-      const uploadResult = await this.storageClient.uploadFile(
-        tenantId,
+      const uploadResult = await storageClient.uploadFile(
+        resolvedTenantId,
         attachmentId,
         fileName,
         fileBuffer,
@@ -76,22 +88,28 @@ export class CreateAttachmentUseCase implements ICreateAttachmentUseCase {
 
       // Create attachment record with storage URI and hash
       const attachmentRequest: CreateAttachmentEntityRequest = {
-        ...request.data,
-        tenantId,
+        ...request,
+        tenantId: resolvedTenantId,
         storageUri: uploadResult.storageUri,
         fileHash,
       };
 
-      attachment = await this.attachmentRepository.create(attachmentRequest);
+      attachment = await attachmentRepository.create(attachmentRequest);
     }
 
     // Create entity link if requested
     let link: AttachmentLink | undefined;
     if (entityType != null && entityId != null) {
-      await this.enforceAttachmentLinkCreate(principal, entityType, entityId, tenantId);
+      await CreateAttachment.enforceAttachmentLinkCreate(
+        principal,
+        entityType,
+        entityId,
+        resolvedTenantId,
+        authorizationService,
+      );
 
-      link = await this.attachmentLinkRepository.create({
-        tenantId,
+      link = await attachmentLinkRepository.create({
+        tenantId: resolvedTenantId,
         attachmentId: attachment.id,
         entityType,
         entityId,
@@ -104,23 +122,28 @@ export class CreateAttachmentUseCase implements ICreateAttachmentUseCase {
       return { attachment, link };
     }
     return { attachment };
-  }
+  };
 
-  private async enforceAttachmentCreate(principal: Principal, tenantId: UUID): Promise<void> {
+  private static async enforceAttachmentCreate(
+    principal: Principal,
+    tenantId: UUID,
+    authorizationService: IAuthorizationService,
+  ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
       tenant: tenantId,
       service: SERVICE_NAME,
       uri: `/tenant/${tenantId.attributes.value}/attachments/`,
     };
-    await this.authorizationService.enforceOrThrow(principal, 'attachment:create', resource);
+    await authorizationService.enforceOrThrow(principal, 'attachment:create', resource);
   }
 
-  private async enforceAttachmentLinkCreate(
+  private static async enforceAttachmentLinkCreate(
     principal: Principal,
     entityType: string,
     entityId: UUID,
     tenantId: UUID,
+    authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
@@ -129,6 +152,9 @@ export class CreateAttachmentUseCase implements ICreateAttachmentUseCase {
       service: SERVICE_NAME,
       uri: `/tenant/${tenantId.attributes.value}/attachment-links`,
     };
-    await this.authorizationService.enforceOrThrow(principal, 'attachment-link:create', resource);
+
+    await authorizationService.enforceOrThrow(principal, 'attachment-link:create', resource);
   }
 }
+
+export const makeCreateAttachment = (deps: Deps): CreateAttachment => new CreateAttachment(deps);

@@ -1,7 +1,12 @@
 import type { Principal } from '../../authz';
 import pino from 'pino';
+import type { UUID } from '../value-objects';
 export interface IdentityContext {
   principal: Principal;
+}
+
+export interface ResolvedTenantContext {
+  resolvedTenantId: UUID;
 }
 
 export interface LoggingContext {
@@ -13,17 +18,9 @@ export interface LoggingContext {
   };
 }
 
-export type SettingsContext = {
-  settings?: Record<string, unknown>;
-};
+export type Ctx = LoggingContext & IdentityContext & ResolvedTenantContext;
 
-export type OptelContext = {
-  traceId: string;
-};
-
-export type Ctx = LoggingContext & IdentityContext & SettingsContext;
-
-export function createLoggingContext(): LoggingContext {
+export function createConsoleLoggingContext(): LoggingContext {
   return {
     logger: {
       warn: (message: string, ...args: unknown[]) => console.warn(message, ...args),

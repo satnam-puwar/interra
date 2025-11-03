@@ -1,26 +1,33 @@
+// ---- Import your use case factories (each returns a KeyedUseCase when given deps)
+import type { Ctx as CommonContext } from '@intterra/shared-domain/mediator';
 import {
-  GetEntityAttachmentsUseCase,
-  type IGetEntityAttachmentUseCase,
+  makeGetEntityAttachments,
+  type Deps as GetEntityAttachmentsDeps,
 } from './get-entity-attachments/get-entity-attachments.use-case';
-import type { IAuthorizationService } from '@intterra/authz';
-import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
 
-export interface EntityUseCases {
-  getEntityAttachments: IGetEntityAttachmentUseCase;
+// ---- Service-level Context & Deps -------------------------------------------
+export type Ctx = CommonContext;
+export type Deps = GetEntityAttachmentsDeps;
+
+// ---- Tuple builder so literal keys are preserved -----------------------------
+type BuiltUseCases = readonly [ReturnType<typeof makeGetEntityAttachments>];
+
+function buildUseCases(deps: Deps): BuiltUseCases {
+  return [makeGetEntityAttachments(deps)] as const;
 }
 
-export function buildEntityUseCases(deps: {
-  attachmentRepository: IAttachmentRepository;
-  attachmentLinkRepository: IAttachmentLinkRepository;
-  authorizationService: IAuthorizationService;
-}): EntityUseCases {
-  const { attachmentRepository, attachmentLinkRepository, authorizationService } = deps;
+// ---- Types for mediator generics --------------------------------------------
+export type AllUseCases = BuiltUseCases[number];
+export type UseCaseKey = AllUseCases['key'];
 
-  return {
-    getEntityAttachments: new GetEntityAttachmentsUseCase(
-      attachmentRepository,
-      attachmentLinkRepository,
-      authorizationService,
-    ),
-  };
+/**
+ * Map each use case key to its corresponding use case.
+ */
+export type UseCaseMap = {
+  [P in UseCaseKey]: Extract<AllUseCases, { key: P }>;
+};
+
+// ---- Runtime array to inject into the Mediator ------------------------------
+export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
+  return buildUseCases(deps);
 }

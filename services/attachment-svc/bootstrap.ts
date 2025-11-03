@@ -12,10 +12,10 @@ import {
 } from './features/use-cases';
 
 /** Concrete mediator type for this service. */
-export type ServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
+export type AttachmentServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
 /** Build and return the mediator instance for this service. */
-export function buildMediator(deps: Deps): ServiceMediator {
+export function buildMediator(deps: Deps): AttachmentServiceMediator {
   const useCases = runtimeUseCases(deps);
   return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
     useCases,
@@ -24,4 +24,4 @@ export function buildMediator(deps: Deps): ServiceMediator {
 }
 
 // (Optional) convenience re-exports
-export type Execute = ServiceMediator['execute'];
+export type Execute = AttachmentServiceMediator['execute'];

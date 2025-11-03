@@ -1,30 +1,34 @@
 import type { IAttachmentLinkRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { NotFoundError, BadValueError } from '@intterra/errors';
-import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
+import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export type DeleteAttachmentLinkRequest = UseCaseRequest<{
+export const key = 'attachment-link.delete' as const;
+
+export type Request = {
   attachmentId: UUID;
   linkId: UUID;
-}>;
+};
 
-export type IDeleteAttachmentLinkUseCase = IUseCase<DeleteAttachmentLinkRequest>;
+export type Response = void;
 
-export class DeleteAttachmentLinkUseCase implements IDeleteAttachmentLinkUseCase {
-  constructor(
-    private readonly attachmentLinkRepository: IAttachmentLinkRepository,
-    private readonly authorizationService: IAuthorizationService,
-  ) {}
+export type Deps = {
+  attachmentLinkRepository: IAttachmentLinkRepository;
+  authorizationService: IAuthorizationService;
+};
 
-  async execute(request: DeleteAttachmentLinkRequest): Promise<void> {
-    const {
-      data: { attachmentId, linkId },
-      context: { principal, tenantId },
-    } = request;
+export class DeleteAttachmentLink implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+  constructor(private readonly deps: Deps) {}
 
-    const link = await this.attachmentLinkRepository.findById(linkId, tenantId);
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId } = ctx;
+    const { attachmentId, linkId } = request;
+    const { attachmentLinkRepository } = this.deps;
+
+    const link = await attachmentLinkRepository.findById(linkId, resolvedTenantId);
     if (!link) {
       throw new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`);
     }
@@ -39,11 +43,11 @@ export class DeleteAttachmentLinkUseCase implements IDeleteAttachmentLinkUseCase
       principal,
       link.attributes.entityType,
       link.attributes.entityId,
-      tenantId,
+      resolvedTenantId,
     );
 
-    await this.attachmentLinkRepository.delete(linkId, principal, tenantId);
-  }
+    await attachmentLinkRepository.delete(linkId, principal, resolvedTenantId);
+  };
 
   private async enforceAttachmentLinkDelete(
     principal: Principal,
@@ -57,6 +61,10 @@ export class DeleteAttachmentLinkUseCase implements IDeleteAttachmentLinkUseCase
       tenant: tenantId,
       service: SERVICE_NAME,
     };
-    await this.authorizationService.enforceOrThrow(principal, 'attachment-link:delete', resource);
+    const { authorizationService } = this.deps;
+    await authorizationService.enforceOrThrow(principal, 'attachment-link:delete', resource);
   }
 }
+
+export const makeDeleteAttachmentLink = (deps: Deps): DeleteAttachmentLink =>
+  new DeleteAttachmentLink(deps);

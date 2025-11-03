@@ -1,6 +1,7 @@
 import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAttachment,
@@ -14,13 +15,11 @@ import {
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  CreateAttachmentUseCase,
-  type CreateAttachmentRequest,
-} from './create-attachment.use-case';
+import type { CreateAttachment } from './create-attachment.use-case';
+import { makeCreateAttachment } from './create-attachment.use-case';
 
-describe('CreateAttachmentUseCase', () => {
-  let useCase: CreateAttachmentUseCase;
+describe('CreateAttachment', () => {
+  let useCase: CreateAttachment;
   let attachmentRepository: MockedObject<IAttachmentRepository>;
   let attachmentLinkRepository: MockedObject<IAttachmentLinkRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
@@ -35,31 +34,25 @@ describe('CreateAttachmentUseCase', () => {
     storageClient = createMockStorageClient();
     fileValidationService = createMockFileValidationService();
 
-    useCase = new CreateAttachmentUseCase(
+    useCase = makeCreateAttachment({
       attachmentRepository,
       attachmentLinkRepository,
       authorizationService,
       storageClient,
       fileValidationService,
-    );
+    });
 
     principal = createMockPrincipal();
   });
 
   describe('createAttachment', () => {
     it('should create a new attachment when file does not exist', async () => {
-      const request: CreateAttachmentRequest = {
-        data: {
-          fileName: 'test.pdf',
-          contentType: 'application/pdf',
-          fileBuffer: Buffer.from('test content'),
-          fileDescription: 'Test file',
-          createdBy: principal.userId,
-        },
-        context: {
-          principal,
-          tenantId: principal.tenantId,
-        },
+      const request = {
+        fileName: 'test.pdf',
+        contentType: 'application/pdf',
+        fileBuffer: Buffer.from('test content'),
+        fileDescription: 'Test file',
+        createdBy: principal.userId,
       };
 
       const mockAttachment = createMockAttachment();
@@ -74,7 +67,14 @@ describe('CreateAttachmentUseCase', () => {
       });
       attachmentRepository.create.mockResolvedValue(mockAttachment);
 
-      const result = await useCase.execute(request);
+      const result = await useCase.handle(
+        {
+          principal,
+          logger: createPinoLoggingContext().logger,
+          resolvedTenantId: principal.tenantId,
+        },
+        request,
+      );
 
       expect(result.attachment).toEqual(mockAttachment);
       expect(result.link).toBeUndefined();
@@ -85,18 +85,12 @@ describe('CreateAttachmentUseCase', () => {
     });
 
     it('should reuse existing attachment when file hash matches', async () => {
-      const request: CreateAttachmentRequest = {
-        data: {
-          fileName: 'test.pdf',
-          contentType: 'application/pdf',
-          fileBuffer: Buffer.from('test content'),
-          fileDescription: 'Test file',
-          createdBy: principal.userId,
-        },
-        context: {
-          principal,
-          tenantId: principal.tenantId,
-        },
+      const request = {
+        fileName: 'test.pdf',
+        contentType: 'application/pdf',
+        fileBuffer: Buffer.from('test content'),
+        fileDescription: 'Test file',
+        createdBy: principal.userId,
       };
 
       const existingAttachment = createMockAttachment();
@@ -105,7 +99,14 @@ describe('CreateAttachmentUseCase', () => {
       storageClient.calculateSHA256.mockResolvedValue('hash123');
       attachmentRepository.findByHash.mockResolvedValue(existingAttachment);
 
-      const result = await useCase.execute(request);
+      const result = await useCase.handle(
+        {
+          principal,
+          logger: createPinoLoggingContext().logger,
+          resolvedTenantId: principal.tenantId,
+        },
+        request,
+      );
 
       expect(result.attachment).toEqual(existingAttachment);
       expect(storageClient.uploadFile).not.toHaveBeenCalled();
@@ -114,21 +115,15 @@ describe('CreateAttachmentUseCase', () => {
 
     it('should create entity link when entityType and entityId are provided', async () => {
       const entityId = new UUID();
-      const request: CreateAttachmentRequest = {
-        data: {
-          fileName: 'test.pdf',
-          contentType: 'application/pdf',
-          fileBuffer: Buffer.from('test content'),
-          fileDescription: 'Test file',
-          createdBy: principal.userId,
-          entityType: 'IncidentReport',
-          entityId: entityId,
-          linkMetadata: { field: 'value' },
-        },
-        context: {
-          principal,
-          tenantId: principal.tenantId,
-        },
+      const request = {
+        fileName: 'test.pdf',
+        contentType: 'application/pdf',
+        fileBuffer: Buffer.from('test content'),
+        fileDescription: 'Test file',
+        createdBy: principal.userId,
+        entityType: 'IncidentReport',
+        entityId: entityId,
+        linkMetadata: { field: 'value' },
       };
 
       const mockAttachment = createMockAttachment();
@@ -145,7 +140,14 @@ describe('CreateAttachmentUseCase', () => {
       attachmentRepository.create.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.create.mockResolvedValue(mockLink);
 
-      const result = await useCase.execute(request);
+      const result = await useCase.handle(
+        {
+          principal,
+          logger: createPinoLoggingContext().logger,
+          resolvedTenantId: principal.tenantId,
+        },
+        request,
+      );
 
       expect(result.attachment).toEqual(mockAttachment);
       expect(result.link).toEqual(mockLink);
@@ -153,23 +155,26 @@ describe('CreateAttachmentUseCase', () => {
     });
 
     it('should enforce authorization for attachment create', async () => {
-      const request: CreateAttachmentRequest = {
-        data: {
-          fileName: 'test.pdf',
-          contentType: 'application/pdf',
-          fileBuffer: Buffer.from('test content'),
-          fileDescription: 'Test file',
-          createdBy: principal.userId,
-        },
-        context: {
-          principal,
-          tenantId: principal.tenantId,
-        },
+      const request = {
+        fileName: 'test.pdf',
+        contentType: 'application/pdf',
+        fileBuffer: Buffer.from('test content'),
+        fileDescription: 'Test file',
+        createdBy: principal.userId,
       };
 
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(useCase.execute(request)).rejects.toThrow('Unauthorized');
+      await expect(
+        useCase.handle(
+          {
+            principal,
+            logger: createPinoLoggingContext().logger,
+            resolvedTenantId: principal.tenantId,
+          },
+          request,
+        ),
+      ).rejects.toThrow('Unauthorized');
     });
   });
 });

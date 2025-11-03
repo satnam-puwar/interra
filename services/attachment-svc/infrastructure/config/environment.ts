@@ -1,46 +1,5 @@
 import { ConfigurationError } from '@intterra/errors';
-
-/**
- * Environment configuration module for Attachment Service.
- * Consolidates all environment variable access into a single testable module.
- */
-
-interface EnvironmentConfig {
-  // Server Configuration
-  port: number;
-  nodeEnv: string;
-
-  // Database Configuration
-  pgConnectionString: string;
-
-  // JWT Configuration
-  jwtSecret: string;
-
-  // Azure Blob Storage Configuration
-  azureStorageAccountName?: string;
-  azureStorageContainerName: string;
-  azureStorageConnectionString?: string | undefined;
-  azureStorageUseMock: boolean;
-
-  // Authorization Configuration
-  casbinIgnoreAuthorization: boolean;
-  casbinRedis?: string | undefined;
-
-  // File Upload Configuration
-  maxFileSize: number;
-  allowedFileTypes: string[];
-  allowedFileExtensions: string[];
-
-  // Download URL Configuration
-  defaultDownloadUrlExpiry: number;
-  maxDownloadUrlExpiry: number;
-
-  // CORS Configuration
-  allowedOrigins: string[];
-
-  // Logging
-  logLevel: string;
-}
+import type { EnvironmentConfig } from '@domain/config/environment-config';
 
 /**
  * Loads and validates environment variables.

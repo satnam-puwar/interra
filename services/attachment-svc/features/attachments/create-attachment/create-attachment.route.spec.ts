@@ -3,11 +3,14 @@ import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/a
 import type { AppTokenPayload } from '@intterra/http';
 import { fastifyAuthz } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
+import type { AllUseCases, UseCaseKey } from '@src/features/use-cases';
 import {
+  buildMockMediator,
+  buildMockedRuntimeUseCases,
   createMockAttachment,
   createMockAttachmentLink,
   createMockPrincipal,
-  createMockUseCase,
   createMockUserPayload,
   tenant1Id,
   user1Id,
@@ -17,19 +20,22 @@ import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { createAttachmentRoute } from './create-attachment.route';
-import type { ICreateAttachmentUseCase } from './create-attachment.use-case';
 
 describe('create-attachment route', () => {
   let fastify: FastifyInstance;
-  let createAttachment: MockedObject<ICreateAttachmentUseCase>;
+  let useCases: Record<UseCaseKey, MockedObject<AllUseCases>>;
+  let mediator: AttachmentServiceMediator;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
-    // Create mocked service
-    createAttachment = createMockUseCase<ICreateAttachmentUseCase>();
+    // Create mocked use cases
+    useCases = buildMockedRuntimeUseCases();
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
+
+    // Create the mediator with mocked use cases
+    mediator = buildMockMediator(useCases);
 
     // Build Fastify instance
     fastify = buildFastifyTestServer();
@@ -48,7 +54,7 @@ describe('create-attachment route', () => {
     });
 
     // Register routes
-    fastify.register(createAttachmentRoute, { createAttachment });
+    fastify.register(createAttachmentRoute, { mediator });
     await fastify.ready();
   });
 
@@ -61,7 +67,7 @@ describe('create-attachment route', () => {
   describe('POST /', () => {
     it('uploads a file and creates an attachment without link', async () => {
       const mockAttachment = createMockAttachment();
-      createAttachment.execute.mockResolvedValueOnce({
+      useCases['attachment.create'].handle.mockResolvedValue({
         attachment: mockAttachment,
       });
 
@@ -81,7 +87,7 @@ describe('create-attachment route', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(createAttachment.execute).toHaveBeenCalledTimes(1);
+      expect(useCases['attachment.create'].handle).toHaveBeenCalledTimes(1);
 
       const body = JSON.parse(res.body);
       expect(body.attachment).toMatchObject({
@@ -103,7 +109,7 @@ describe('create-attachment route', () => {
       const mockAttachment = createMockAttachment();
       const mockLink = createMockAttachmentLink();
 
-      createAttachment.execute.mockResolvedValueOnce({
+      useCases['attachment.create'].handle.mockResolvedValue({
         attachment: mockAttachment,
         link: mockLink,
       });
@@ -126,7 +132,7 @@ describe('create-attachment route', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(createAttachment.execute).toHaveBeenCalledTimes(1);
+      expect(useCases['attachment.create'].handle).toHaveBeenCalledTimes(1);
 
       const body = JSON.parse(res.body);
       expect(body.attachment).toBeDefined();

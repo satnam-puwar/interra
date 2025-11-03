@@ -1,16 +1,16 @@
 import type { IUrlGenerator } from '@domain/interfaces/url-generator.interface';
 import { type FastifyPluginCallback } from 'fastify';
 import { getEntityAttachmentsRoute } from './get-entity-attachments/get-entity-attachments.route';
-import type { IGetEntityAttachmentUseCase } from './get-entity-attachments/get-entity-attachments.use-case';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 
 export interface EntityRoutesOptions {
-  getEntityAttachments: IGetEntityAttachmentUseCase;
+  mediator: AttachmentServiceMediator;
   urlGenerator: IUrlGenerator;
 }
 
 export const entityRoutes: FastifyPluginCallback<EntityRoutesOptions> = (fastify, opts, done) => {
   fastify.register(getEntityAttachmentsRoute, {
-    getEntityAttachments: opts.getEntityAttachments,
+    mediator: opts.mediator,
     urlGenerator: opts.urlGenerator,
   });
   done();

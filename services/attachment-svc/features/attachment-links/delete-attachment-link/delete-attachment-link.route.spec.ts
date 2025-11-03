@@ -1,14 +1,20 @@
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { createMockPrincipal, createMockUseCase, createMockUserPayload } from '@src/tests/fixtures';
+import {
+  buildMockMediator,
+  buildMockedRuntimeUseCases,
+  createMockPrincipal,
+  createMockUserPayload,
+} from '@src/tests/fixtures';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { deleteAttachmentLinkRoute } from './delete-attachment-link.route';
-import type { IDeleteAttachmentLinkUseCase } from './delete-attachment-link.use-case';
-import { NotFoundError } from '@intterra/errors';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
+import type { AllUseCases, UseCaseKey } from '@src/features/use-cases';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -20,15 +26,19 @@ vi.mock('@intterra/http', async () => {
 
 describe('delete-attachment-link', () => {
   let fastify: FastifyInstance;
-  let deleteAttachmentLink: MockedObject<IDeleteAttachmentLinkUseCase>;
+  let useCases: Record<UseCaseKey, MockedObject<AllUseCases>>;
+  let mediator: AttachmentServiceMediator;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
-    // Create mocked service
-    deleteAttachmentLink = createMockUseCase();
+    // Create mocked use cases
+    useCases = buildMockedRuntimeUseCases();
     mockPrincipal = createMockPrincipal();
     mockUserPayload = createMockUserPayload();
+
+    // Create the mediator with mocked use cases
+    mediator = buildMockMediator(useCases);
 
     // Build Fastify instance
     fastify = buildFastifyTestServer();
@@ -44,7 +54,9 @@ describe('delete-attachment-link', () => {
     });
 
     // Register routes
-    fastify.register(deleteAttachmentLinkRoute, { deleteAttachmentLink });
+    fastify.register(deleteAttachmentLinkRoute, {
+      mediator,
+    });
     await fastify.ready();
   });
 
@@ -55,11 +67,12 @@ describe('delete-attachment-link', () => {
   });
 
   describe('DELETE /:attachmentId/links/:linkId', () => {
-    it('should delete an attachment link', async () => {
+    it('should delete an attachment link successfully', async () => {
       const attachmentId = new UUID();
       const linkId = new UUID();
 
-      deleteAttachmentLink.execute.mockResolvedValue();
+      // Mock the delete use case to succeed
+      useCases['attachment-link.delete'].handle.mockResolvedValue(undefined);
 
       const response = await fastify.inject({
         method: 'DELETE',
@@ -68,16 +81,53 @@ describe('delete-attachment-link', () => {
 
       expect(response.statusCode).toBe(204);
       expect(response.body).toBe('');
-      expect(deleteAttachmentLink.execute).toHaveBeenCalledWith({
-        data: {
+
+      // Verify the use case was called with correct context and request
+      expect(useCases['attachment-link.delete'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          principal: mockPrincipal,
+          resolvedTenantId: mockPrincipal.tenantId,
+          logger: expect.any(Object),
+        }),
+        {
           attachmentId: expect.any(UUID),
           linkId: expect.any(UUID),
         },
-        context: {
-          principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
+      );
+    });
+
+    it('should return 404 when link not found', async () => {
+      const attachmentId = new UUID();
+      const linkId = new UUID();
+
+      useCases['attachment-link.delete'].handle.mockRejectedValue(
+        new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`),
+      );
+
+      const response = await fastify.inject({
+        method: 'DELETE',
+        url: `/${attachmentId.attributes.value}/links/${linkId.attributes.value}`,
       });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it('should return 400 when link does not belong to attachment', async () => {
+      const attachmentId = new UUID();
+      const linkId = new UUID();
+
+      useCases['attachment-link.delete'].handle.mockRejectedValue(
+        new BadValueError(
+          `AttachmentLink ${linkId.attributes.value} does not belong to attachment ${attachmentId.attributes.value}`,
+        ),
+      );
+
+      const response = await fastify.inject({
+        method: 'DELETE',
+        url: `/${attachmentId.attributes.value}/links/${linkId.attributes.value}`,
+      });
+
+      expect(response.statusCode).toBe(400);
     });
 
     it('should return 400 for invalid attachmentId', async () => {
@@ -100,22 +150,6 @@ describe('delete-attachment-link', () => {
       });
 
       expect(response.statusCode).toBe(400);
-    });
-
-    it('should return 404 when link not found', async () => {
-      const attachmentId = new UUID();
-      const linkId = new UUID();
-
-      deleteAttachmentLink.execute.mockRejectedValue(
-        new NotFoundError(`AttachmentLink with id ${linkId.attributes.value} not found`),
-      );
-
-      const response = await fastify.inject({
-        method: 'DELETE',
-        url: `/${attachmentId.attributes.value}/links/${linkId.attributes.value}`,
-      });
-
-      expect(response.statusCode).toBe(404);
     });
   });
 });

@@ -1,5 +1,5 @@
-import type { AttachmentServiceDIContainer } from '@domain/di-container.interface';
-import type { IStorageClient } from '@domain/interfaces';
+import type { IFileValidationService, IStorageClient, IUrlGenerator } from '@domain/interfaces';
+import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import { AzureBlobStorageClient, MockStorageClient } from '@infrastructure/storage';
 import type { IAuthorizationService } from '@intterra/authz';
@@ -14,13 +14,25 @@ import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachm
 import { FileValidationService } from '@src/infrastructure/services/validation/file-validator';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { getEnvironment } from './config/environment';
+import type { EnvironmentConfig } from '@domain/config/environment-config';
 import { AzureStorageUrlGenerator } from './services/url-generator/azure-storage-url-generator';
 
-// Create and configure the DI container
-export async function createAttachmentServiceContainer(): Promise<AttachmentServiceDIContainer> {
-  const env = getEnvironment();
+export interface AttachmentServiceDIContainer {
+  authorizationService: IAuthorizationService;
+  fileValidationService: IFileValidationService;
+  urlGenerator: IUrlGenerator;
+  storageClient: IStorageClient;
+  db: Kysely<AttachmentDatabase>;
+  attachmentRepository: IAttachmentRepository;
+  attachmentLinkRepository: IAttachmentLinkRepository;
+}
 
+// Create and configure the DI container
+export async function createAttachmentServiceContainer({
+  env,
+}: {
+  env: EnvironmentConfig;
+}): Promise<AttachmentServiceDIContainer> {
   // Create database connection with PostgreSQL
   const db = new Kysely<AttachmentDatabase>({
     dialect: new PostgresDialect({

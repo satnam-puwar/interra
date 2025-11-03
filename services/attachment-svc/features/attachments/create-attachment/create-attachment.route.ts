@@ -1,10 +1,12 @@
 import type { AttachmentLink } from '@domain/entities';
 import { mapAttachmentToDTO } from '@features/schemas/';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
 import { BadValueError } from '@intterra/errors';
 import {
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
@@ -16,7 +18,6 @@ import {
 } from '@src/features/schemas/shared.schema';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import type { ICreateAttachmentUseCase } from './create-attachment.use-case';
 
 // Request schemas
 const attachmentUploadFormSchema = Type.Object({
@@ -79,7 +80,7 @@ function mapAttachmentLinkToDTO(link: AttachmentLink): AttachmentLinkDTO {
 }
 
 export interface CreateAttachmentRouteOptions {
-  createAttachment: ICreateAttachmentUseCase;
+  mediator: AttachmentServiceMediator;
 }
 
 export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteOptions> = (
@@ -87,7 +88,7 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
   opts,
   done,
 ) => {
-  const { createAttachment } = opts;
+  const { mediator } = opts;
 
   fastify.route({
     method: 'POST',
@@ -127,7 +128,7 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
       },
     },
     handler: async (req, reply) => {
-      const { principal, resolvedTenantId } = req;
+      const ctx = extractCtxFromRequest(req);
 
       // Handle multipart file upload
       const data = await req.file();
@@ -201,41 +202,35 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
         }
       }
 
-      const result = await createAttachment.execute({
-        data: {
-          fileName,
-          fileDescription: fileDescription ?? undefined,
-          fileBuffer,
-          contentType: data.mimetype,
-          createdBy: principal.userId,
-          entityType: entityType ?? undefined,
-          entityId:
-            entityId !== undefined && entityId != null && entityId !== ''
-              ? ((): UUID => {
-                  try {
-                    return new UUID(entityId);
-                  } catch (error) {
-                    req.log.warn({ error, entityId }, 'Invalid UUID format for entityId');
-                    throw new BadValueError('entityId must be a valid UUID');
-                  }
-                })()
-              : undefined,
-          linkMetadata:
-            linkMetadata !== undefined && linkMetadata !== null && linkMetadata !== ''
-              ? ((): Record<string, unknown> | undefined => {
-                  try {
-                    return JSON.parse(linkMetadata);
-                  } catch (error) {
-                    req.log.warn({ error, linkMetadata }, 'Invalid JSON in linkMetadata field');
-                    throw new BadValueError('linkMetadata must be valid JSON');
-                  }
-                })()
-              : undefined,
-        },
-        context: {
-          principal,
-          tenantId: resolvedTenantId,
-        },
+      const result = await mediator.execute('attachment.create', ctx, {
+        fileName,
+        fileDescription: fileDescription ?? undefined,
+        fileBuffer,
+        contentType: data.mimetype,
+        createdBy: ctx.principal.userId,
+        entityType: entityType ?? undefined,
+        entityId:
+          entityId !== undefined && entityId != null && entityId !== ''
+            ? ((): UUID => {
+                try {
+                  return new UUID(entityId);
+                } catch (error) {
+                  req.log.warn({ error, entityId }, 'Invalid UUID format for entityId');
+                  throw new BadValueError('entityId must be a valid UUID');
+                }
+              })()
+            : undefined,
+        linkMetadata:
+          linkMetadata !== undefined && linkMetadata !== null && linkMetadata !== ''
+            ? ((): Record<string, unknown> | undefined => {
+                try {
+                  return JSON.parse(linkMetadata);
+                } catch (error) {
+                  req.log.warn({ error, linkMetadata }, 'Invalid JSON in linkMetadata field');
+                  throw new BadValueError('linkMetadata must be valid JSON');
+                }
+              })()
+            : undefined,
       });
 
       return reply.code(201).send({

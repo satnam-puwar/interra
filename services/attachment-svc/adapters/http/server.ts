@@ -3,18 +3,21 @@ import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
-import { buildAttachmentServiceUseCases } from '@src/features';
+import { buildMediator } from '@src/bootstrap';
 import { buildAttachmentRoutes } from '@src/features/attachments';
 import { entityRoutes } from '@src/features/entities/routes';
 import { healthRoutes } from '@src/features/health/routes';
-import { getEnvironment } from '@src/infrastructure/config/environment';
-import { createAttachmentServiceContainer } from '@src/infrastructure/di';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
+import type { EnvironmentConfig } from '@domain/config/environment-config';
+import type { AttachmentServiceDIContainer } from '@src/infrastructure/di';
 
 // Function to build and configure the Fastify server
-export async function buildServer(): Promise<FastifyInstance> {
-  const env = getEnvironment();
+export async function buildServer(opts: {
+  config: EnvironmentConfig;
+  diContainer: AttachmentServiceDIContainer;
+}): Promise<FastifyInstance> {
+  const { config: env } = opts;
 
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
@@ -96,9 +99,8 @@ export async function buildServer(): Promise<FastifyInstance> {
     });
   }
 
-  // Create dependency injection container
-  const diContainer = await createAttachmentServiceContainer();
-  const useCases = buildAttachmentServiceUseCases(diContainer);
+  const { diContainer } = opts;
+  const mediator = buildMediator(diContainer);
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {
@@ -122,20 +124,20 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register attachment link routes
   fastify.register(attachmentLinkRoutes, {
-    useCases: useCases.attachmentLink,
+    mediator,
     prefix: '/attachments/:attachmentId/links',
   });
 
   // Register attachment routes
   fastify.register(buildAttachmentRoutes, {
-    useCases: useCases.attachment,
+    mediator,
     urlGenerator: diContainer.urlGenerator,
     prefix: '/attachments',
   });
 
   // Register entity routes
   fastify.register(entityRoutes, {
-    getEntityAttachments: useCases.entityUseCases.getEntityAttachments,
+    mediator,
     urlGenerator: diContainer.urlGenerator,
     prefix: '/entities',
   });

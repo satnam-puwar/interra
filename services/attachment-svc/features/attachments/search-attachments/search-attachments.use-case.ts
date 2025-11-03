@@ -1,11 +1,13 @@
 import type { Attachment, PaginatedResult } from '@domain/entities/';
 import type { IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
+import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export type ISearchAttachmentsRequest = UseCaseRequest<{
+export const key = 'attachment.search' as const;
+
+export type Request = {
   criteria: {
     entityType?: string | undefined;
     entityId?: UUID | undefined;
@@ -17,40 +19,44 @@ export type ISearchAttachmentsRequest = UseCaseRequest<{
     cursor?: string | undefined;
     sortOrder: 'asc' | 'desc';
   };
-}>;
+};
 
-export type ISearchAttachmentsResponse = PaginatedResult<Attachment>;
+export type Response = PaginatedResult<Attachment>;
 
-export type ISearchAttachmentsUseCase = IUseCase<
-  ISearchAttachmentsRequest,
-  ISearchAttachmentsResponse
->;
+export type Deps = {
+  attachmentRepository: IAttachmentRepository;
+  authorizationService: IAuthorizationService;
+};
 
-export class SearchAttachmentsUseCase implements ISearchAttachmentsUseCase {
-  constructor(
-    private readonly attachmentRepository: IAttachmentRepository,
-    private readonly authorizationService: IAuthorizationService,
-  ) {}
+export class SearchAttachments implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+  constructor(private readonly deps: Deps) {}
 
-  async execute(request: ISearchAttachmentsRequest): Promise<ISearchAttachmentsResponse> {
-    const {
-      data: { criteria },
-      context: { principal, tenantId },
-    } = request;
-    await this.enforceAttachmentRead(principal, undefined, tenantId);
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId } = ctx;
+    const { criteria } = request;
+    const { attachmentRepository, authorizationService } = this.deps;
+
+    await SearchAttachments.enforceAttachmentRead(
+      principal,
+      undefined,
+      resolvedTenantId,
+      authorizationService,
+    );
 
     const tenantScopedCriteria = {
       ...criteria,
-      tenantId,
+      tenantId: resolvedTenantId,
     };
 
-    return await this.attachmentRepository.findMany(tenantScopedCriteria);
-  }
+    return await attachmentRepository.findMany(tenantScopedCriteria);
+  };
 
-  private async enforceAttachmentRead(
+  static async enforceAttachmentRead(
     principal: Principal,
     attachmentId: UUID | undefined,
     tenantId: UUID,
+    authorizationService: IAuthorizationService,
   ): Promise<void> {
     const baseUri = `/tenant/${tenantId.attributes.value}/attachments`;
     const uri = attachmentId ? `${baseUri}/${attachmentId.attributes.value}` : baseUri;
@@ -62,6 +68,8 @@ export class SearchAttachmentsUseCase implements ISearchAttachmentsUseCase {
       service: SERVICE_NAME,
       uri,
     };
-    await this.authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
+    await authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
   }
 }
+
+export const makeSearchAttachments = (deps: Deps): SearchAttachments => new SearchAttachments(deps);

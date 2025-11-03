@@ -1,40 +1,50 @@
 import type { Attachment, AttachmentLink } from '@domain/entities';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
+import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
 import { SERVICE_NAME } from '@src/service-name';
 
-export type GetEntityAttachmentsRequest = UseCaseRequest<{
+export const key = 'entity.attachments.get' as const;
+
+export type Request = {
   entityType: string;
   entityId: UUID;
-}>;
+};
 
-export interface GetEntityAttachmentsResponse {
+export type Response = Array<{
   attachment: Attachment;
   links: AttachmentLink[];
-}
+}>;
 
-export type IGetEntityAttachmentUseCase = IUseCase<
-  GetEntityAttachmentsRequest,
-  GetEntityAttachmentsResponse[]
->;
+export type Deps = {
+  attachmentRepository: IAttachmentRepository;
+  attachmentLinkRepository: IAttachmentLinkRepository;
+  authorizationService: IAuthorizationService;
+};
 
-export class GetEntityAttachmentsUseCase implements IGetEntityAttachmentUseCase {
-  constructor(
-    private readonly attachmentRepository: IAttachmentRepository,
-    private readonly attachmentLinkRepository: IAttachmentLinkRepository,
-    private readonly authorizationService: IAuthorizationService,
-  ) {}
+export class GetEntityAttachments implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+  constructor(private readonly deps: Deps) {}
 
-  async execute(request: GetEntityAttachmentsRequest): Promise<GetEntityAttachmentsResponse[]> {
-    const {
-      data: { entityType, entityId },
-      context: { principal, tenantId },
-    } = request;
-    await this.enforceEntityAttachmentsRead(principal, entityType, entityId, tenantId);
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId } = ctx;
+    const { entityType, entityId } = request;
+    const { attachmentRepository, attachmentLinkRepository, authorizationService } = this.deps;
 
-    const links = await this.attachmentLinkRepository.findByEntity(entityType, entityId, tenantId);
+    await GetEntityAttachments.enforceEntityAttachmentsRead(
+      principal,
+      entityType,
+      entityId,
+      resolvedTenantId,
+      authorizationService,
+    );
+
+    const links = await attachmentLinkRepository.findByEntity(
+      entityType,
+      entityId,
+      resolvedTenantId,
+    );
 
     // Group links by attachment ID
     const attachmentMap = new Map<string, { attachment: Attachment; links: AttachmentLink[] }>();
@@ -43,9 +53,9 @@ export class GetEntityAttachmentsUseCase implements IGetEntityAttachmentUseCase 
       const attachmentIdStr = link.attributes.attachmentId.attributes.value;
 
       if (!attachmentMap.has(attachmentIdStr)) {
-        const attachment = await this.attachmentRepository.findById(
+        const attachment = await attachmentRepository.findById(
           link.attributes.attachmentId,
-          tenantId,
+          resolvedTenantId,
         );
         if (attachment) {
           attachmentMap.set(attachmentIdStr, {
@@ -62,13 +72,14 @@ export class GetEntityAttachmentsUseCase implements IGetEntityAttachmentUseCase 
     }
 
     return Array.from(attachmentMap.values());
-  }
+  };
 
-  private async enforceEntityAttachmentsRead(
+  private static async enforceEntityAttachmentsRead(
     principal: Principal,
     entityType: string,
     entityId: UUID,
     tenantId: UUID,
+    authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
@@ -76,6 +87,9 @@ export class GetEntityAttachmentsUseCase implements IGetEntityAttachmentUseCase 
       tenant: tenantId,
       service: SERVICE_NAME,
     };
-    await this.authorizationService.enforceOrThrow(principal, 'attachment-link:read', resource);
+    await authorizationService.enforceOrThrow(principal, 'attachment-link:read', resource);
   }
 }
+
+export const makeGetEntityAttachments = (deps: Deps): GetEntityAttachments =>
+  new GetEntityAttachments(deps);

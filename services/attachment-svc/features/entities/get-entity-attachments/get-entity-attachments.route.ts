@@ -13,10 +13,10 @@ import {
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import type { Attachment } from '@src/domain/entities';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import type { IGetEntityAttachmentUseCase } from './get-entity-attachments.use-case';
 
 const entityParamsSchema = Type.Object({
   entityType: Type.String({ minLength: 1 }),
@@ -99,7 +99,7 @@ function mapAttachmentToAttachmentDownloadResponseDTO(
 }
 
 export interface GetEntityAttachmentsRouteOptions {
-  getEntityAttachments: IGetEntityAttachmentUseCase;
+  mediator: AttachmentServiceMediator;
   urlGenerator: IUrlGenerator;
 }
 
@@ -145,12 +145,16 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
       const { principal, resolvedTenantId } = req;
       const { entityType, entityId } = req.params;
       const { generateLinks, contentDisposition, expiresIn } = req.query;
-      const { getEntityAttachments, urlGenerator } = opts;
+      const { mediator, urlGenerator } = opts;
 
-      const results = await getEntityAttachments.execute({
-        data: { entityType, entityId: new UUID(entityId) },
-        context: { principal, tenantId: resolvedTenantId },
-      });
+      const results = await mediator.execute(
+        'entity.attachments.get',
+        { principal, resolvedTenantId, logger: req.log },
+        {
+          entityType,
+          entityId: new UUID(entityId),
+        },
+      );
 
       const attachmentLinks = new Map<string, { downloadUrl: string; expiresAt: Date }>();
       if (generateLinks === true) {

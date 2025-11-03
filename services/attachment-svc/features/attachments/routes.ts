@@ -5,10 +5,10 @@ import { deleteAttachmentRoute } from './delete-attachment/delete-attachment.rou
 import { getAttachmentDownloadRoute } from './get-attachment-download/get-attachment-download.route';
 import { getAttachmentRoute } from './get-attachment/get-attachment.route';
 import { searchAttachmentsRoute } from './search-attachments/search-attachments.route';
-import type { AttachmentUseCases } from './use-cases';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 
 export interface AttachmentRoutesOptions {
-  useCases: AttachmentUseCases;
+  mediator: AttachmentServiceMediator;
   urlGenerator: IUrlGenerator;
 }
 
@@ -17,13 +17,13 @@ export const buildAttachmentRoutes: FastifyPluginCallback<AttachmentRoutesOption
   opts,
   done,
 ) => {
-  const { useCases } = opts;
-  fastify.register(createAttachmentRoute, { createAttachment: useCases.createAttachment });
-  fastify.register(deleteAttachmentRoute, { deleteAttachment: useCases.deleteAttachment });
-  fastify.register(getAttachmentRoute, { getAttachment: useCases.getAttachment });
+  const { mediator, urlGenerator } = opts;
+  fastify.register(createAttachmentRoute, { mediator });
+  fastify.register(deleteAttachmentRoute, { mediator });
+  fastify.register(getAttachmentRoute, { mediator });
   fastify.register(getAttachmentDownloadRoute, {
-    urlGenerator: opts.urlGenerator,
+    urlGenerator,
   });
-  fastify.register(searchAttachmentsRoute, { searchAttachments: useCases.searchAttachments });
+  fastify.register(searchAttachmentsRoute, { mediator });
   done();
 };

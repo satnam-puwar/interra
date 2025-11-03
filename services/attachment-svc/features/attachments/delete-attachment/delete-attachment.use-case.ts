@@ -1,51 +1,62 @@
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories/';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
-import type { IUseCase, UseCaseRequest } from '@intterra/shared-domain/use-case';
+import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
-export type DeleteAttachmentRequest = UseCaseRequest<{
+export const key = 'attachment.delete' as const;
+
+export type Request = {
   id: UUID;
-}>;
+};
 
-export type IDeleteAttachmentUseCase = IUseCase<DeleteAttachmentRequest>;
+export type Response = void;
 
-export class DeleteAttachmentUseCase implements IDeleteAttachmentUseCase {
-  constructor(
-    private readonly attachmentRepository: IAttachmentRepository,
-    private readonly attachmentLinkRepository: IAttachmentLinkRepository,
-    private readonly authorizationService: IAuthorizationService,
-  ) {}
+export type Deps = {
+  attachmentRepository: IAttachmentRepository;
+  attachmentLinkRepository: IAttachmentLinkRepository;
+  authorizationService: IAuthorizationService;
+};
 
-  async execute(request: DeleteAttachmentRequest): Promise<void> {
-    const {
-      data: { id },
-      context: { principal, tenantId },
-    } = request;
-    await this.enforceAttachmentDelete(principal, id, tenantId);
+export class DeleteAttachment implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+  constructor(private readonly deps: Deps) {}
 
-    const attachment = await this.attachmentRepository.findById(id, tenantId);
-    if (!attachment) {
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId } = ctx;
+    const { id } = request;
+    const { attachmentRepository, attachmentLinkRepository, authorizationService } = this.deps;
+
+    await DeleteAttachment.enforceAttachmentDelete(
+      principal,
+      id,
+      resolvedTenantId,
+      authorizationService,
+    );
+
+    const attachment = await attachmentRepository.findById(id, resolvedTenantId);
+    if (attachment === null) {
       throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
 
     // Check for active links
-    const activeLinks = await this.attachmentLinkRepository.findByAttachment(id, tenantId);
+    const activeLinks = await attachmentLinkRepository.findByAttachment(id, resolvedTenantId);
     if (activeLinks.length > 0) {
       throw new BadValueError('Cannot delete attachment with active entity links');
     }
 
     // Soft delete attachment
-    await this.attachmentRepository.delete(id, principal, tenantId);
+    await attachmentRepository.delete(id, principal, resolvedTenantId);
 
     // Note: Physical file deletion should be done via background job for safety
-  }
+  };
 
-  private async enforceAttachmentDelete(
+  private static async enforceAttachmentDelete(
     principal: Principal,
     attachmentId: UUID,
     tenantId: UUID,
+    authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
@@ -54,6 +65,8 @@ export class DeleteAttachmentUseCase implements IDeleteAttachmentUseCase {
       service: SERVICE_NAME,
       uri: `/tenant/${tenantId.attributes.value}/attachments/${attachmentId.attributes.value}`,
     };
-    await this.authorizationService.enforceOrThrow(principal, 'attachment:delete', resource);
+    await authorizationService.enforceOrThrow(principal, 'attachment:delete', resource);
   }
 }
+
+export const makeDeleteAttachment = (deps: Deps): DeleteAttachment => new DeleteAttachment(deps);

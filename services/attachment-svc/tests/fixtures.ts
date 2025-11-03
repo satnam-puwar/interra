@@ -9,7 +9,15 @@ import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/r
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
+import { Mediator, type Ctx } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
+import {
+  runtimeUseCases,
+  type AllUseCases,
+  type UseCaseKey,
+  type UseCaseMap,
+} from '@src/features/use-cases';
 import { vi, type MockedObject } from 'vitest';
 
 export function createMockAttachment(
@@ -133,7 +141,7 @@ export function createMockFileValidationService(): MockedObject<IFileValidationS
 
 export function createMockUseCase<TUseCase>(): MockedObject<TUseCase> {
   return {
-    execute: vi.fn(),
+    handle: vi.fn(),
   } as unknown as MockedObject<TUseCase>;
 }
 
@@ -141,4 +149,58 @@ export function createMockUrlGenerator(): MockedObject<IUrlGenerator> {
   return {
     generateAttachmentDownloadUrl: vi.fn(),
   } as unknown as MockedObject<IUrlGenerator>;
+}
+
+/**
+ * Builds mocked use case objects with the handle method as a vi.fn() mock.
+ * This allows you to mock the behavior of individual use cases in tests.
+ *
+ * @example
+ * ```typescript
+ * const mockedUseCases = buildMockedRuntimeUseCases();
+ * mockedUseCases['attachment-link.create'].handle.mockResolvedValue(mockResponse);
+ *
+ * // Or with overrides
+ * const mockedUseCases = buildMockedRuntimeUseCases({
+ *   'attachment-link.delete': {
+ *     handle: vi.fn().mockRejectedValue(new NotFoundError('Link not found'))
+ *   }
+ * });
+ * ```
+ */
+export function buildMockedRuntimeUseCases(
+  overrides: Partial<
+    Record<UseCaseKey, Partial<{ handle: MockedObject<AllUseCases>['handle'] }>>
+  > = {},
+): Record<UseCaseKey, MockedObject<AllUseCases>> {
+  const useCases = runtimeUseCases({
+    attachmentRepository: createMockAttachmentRepository(),
+    attachmentLinkRepository: createMockAttachmentLinkRepository(),
+    authorizationService: createMockAuthorizationService(),
+    fileValidationService: createMockFileValidationService(),
+    storageClient: createMockStorageClient(),
+  });
+
+  const mockedUseCases = {} as Record<UseCaseKey, MockedObject<AllUseCases>>;
+
+  for (const useCase of useCases) {
+    const { key } = useCase as AllUseCases;
+    const override = overrides[key];
+
+    mockedUseCases[key] = {
+      key,
+      handle: override?.handle ?? vi.fn(),
+    } as MockedObject<AllUseCases>;
+  }
+
+  return mockedUseCases;
+}
+
+export function buildMockMediator(
+  useCases: Record<UseCaseKey, MockedObject<AllUseCases>>,
+): AttachmentServiceMediator {
+  return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
+    useCases: Object.values(useCases),
+    middleware: [],
+  });
 }
