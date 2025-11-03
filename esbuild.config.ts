@@ -33,6 +33,11 @@ const serviceConfig = {
     outfile: 'dist/incident-svc.cjs',
     tsconfig: 'services/incident-svc/tsconfig.json',
   },
+  'attachment-svc': {
+    entryPoint: 'services/attachment-svc/main.ts',
+    outfile: 'dist/attachment-svc.cjs',
+    tsconfig: 'services/attachment-svc/tsconfig.json',
+  },
 } as const;
 
 type ServiceName = keyof typeof serviceConfig;

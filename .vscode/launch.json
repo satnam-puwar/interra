@@ -67,6 +67,19 @@
       "skipFiles": [
         "<node_internals>/**"
       ]
+    },
+    {
+      "type": "node",
+      "request": "attach",
+      "name": "Attach: attachment-svc-api",
+      "address": "localhost",
+      "port": 9227,
+      "restart": true,
+      "localRoot": "${workspaceFolder}",
+      "remoteRoot": "/app",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     }
   ]
 }

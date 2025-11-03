@@ -14,9 +14,11 @@ export default defineConfig({
         statements: 85,
         branches: 85,
         functions: 85,
-        lines: 85
-      }
+        lines: 85,
+      },
     },
+    // Define projects using glob patterns to match service and lib configs
+    projects: ['services/*/vitest.config.ts', 'lib/*/vitest.config.ts'],
   },
   plugins: [tsconfigPaths()],
-})
+});

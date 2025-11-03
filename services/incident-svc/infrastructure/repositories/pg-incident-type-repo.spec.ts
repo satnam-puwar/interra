@@ -50,7 +50,6 @@ describe('PgIncidentTypeRepo', () => {
       {
         tenantId: tenantId,
         value: 'Test Incident Type',
-        description: 'Test incident type description',
         active: true,
         ...overrides,
       },
@@ -228,7 +227,6 @@ describe('PgIncidentTypeRepo', () => {
 
       const typeWithoutDescription = createMockIncidentType({
         value: 'Type Without Description',
-        description: null,
       });
 
       await db
@@ -267,7 +265,7 @@ describe('PgIncidentTypeRepo', () => {
       const withoutDesc = result.find(it => it.attributes.value === 'Type Without Description');
 
       expect(withDesc?.attributes.description).toBe('This has a description');
-      expect(withoutDesc?.attributes.description).toBeNull();
+      expect(withoutDesc?.attributes.description).toBeUndefined();
     });
 
     it('should not return incident types from other tenants', async () => {
