@@ -154,7 +154,7 @@ describe('health routes', () => {
 
       const body = JSON.parse(res.body);
       expect(Object.keys(body).sort()).toEqual(['checks', 'status', 'timestamp']);
-      expect(Object.keys(body.checks).sort()).toEqual(['storage', 'database']);
+      expect(Object.keys(body.checks).sort()).toEqual(['database', 'storage']);
     });
 
     it('timestamp is recent', async () => {
