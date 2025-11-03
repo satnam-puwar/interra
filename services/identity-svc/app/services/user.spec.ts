@@ -178,6 +178,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 }
 
