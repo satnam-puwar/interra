@@ -7,6 +7,7 @@ import type {
   TenantPayload,
   TenantResult,
   UpdateTenantPayload,
+  UserTenantListResponse,
 } from '@domain/interfaces/tenant-service';
 import type { TenantModuleStatusPayload } from '@domain/interfaces/tenant-repo';
 import type { ITenantRepository, TenantListQueryData } from '@domain/interfaces/tenant-repo';
@@ -334,16 +335,14 @@ export class TenantService implements ITenantService {
     userId: UUID,
     query: TenantListQuery,
     principal: Principal,
-  ): Promise<TenantListResponse> {
-    validatePagination(query.pagination);
-
+  ): Promise<UserTenantListResponse> {
     await this.authz.enforceOrThrow(principal, 'tenants-by-userId:read', {
       kind: 'tenants-by-userId',
       id: principal.userId.attributes.value,
       service: SERVICE_NAME,
       uri: `user/${principal.userId.attributes.value}/user-tenants/`,
     });
-
+    validatePagination(query.pagination);
     const repoQuery: TenantListQueryData = {
       ...(query.filters && {
         filters: {

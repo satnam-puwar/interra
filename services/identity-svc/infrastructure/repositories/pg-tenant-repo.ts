@@ -5,6 +5,7 @@ import type {
   TenantListResponseData,
   TenantModuleStatusPayload,
   TenantSortFieldData,
+  UserTenantListResponseData,
 } from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
 import type { IdentityDatabase } from '../database/database';
@@ -292,7 +293,7 @@ export class PgTenantRepo implements ITenantRepository {
   async getTenantsByUserId(
     userId: UUID,
     query: TenantListQueryData,
-  ): Promise<TenantListResponseData> {
+  ): Promise<UserTenantListResponseData> {
     const { filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
     const offset = (pagination.page - 1) * pagination.limit;
 
@@ -366,28 +367,22 @@ export class PgTenantRepo implements ITenantRepository {
       .offset(offset)
       .execute();
 
-    // Fetch modules for each tenant
-    const tenantListItems = await Promise.all(
-      tenants.map(async tenant => {
-        const modules = await this.getTenantModulesData(tenant.id);
-
-        return {
-          id: tenant.id,
-          name: tenant.name,
-          description: null, // Not in current schema, but expected by interface
-          contactEmail: tenant.contactEmail,
-          ...(tenant.contactNumber != null &&
-            tenant.contactNumber.trim() !== '' && { contactNumber: tenant.contactNumber }),
-          ...(tenant.address != null &&
-            tenant.address.trim() !== '' && { address: tenant.address }),
-          isActive: tenant.isActive,
-          isPublic: tenant.isPublic,
-          createdAt: tenant.createdAt,
-          updatedAt: tenant.updatedAt,
-          modules,
-        };
-      }),
-    );
+    // Map tenants without fetching modules (modules filtered out in DTO layer)
+    const tenantListItems = tenants.map(tenant => {
+      return {
+        id: tenant.id,
+        name: tenant.name,
+        description: null, // Not in current schema, but expected by interface
+        contactEmail: tenant.contactEmail,
+        ...(tenant.contactNumber != null &&
+          tenant.contactNumber.trim() !== '' && { contactNumber: tenant.contactNumber }),
+        ...(tenant.address != null && tenant.address.trim() !== '' && { address: tenant.address }),
+        isActive: tenant.isActive,
+        isPublic: tenant.isPublic,
+        createdAt: tenant.createdAt,
+        updatedAt: tenant.updatedAt,
+      };
+    });
 
     return {
       tenants: tenantListItems,

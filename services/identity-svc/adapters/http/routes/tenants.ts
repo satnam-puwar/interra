@@ -1,5 +1,8 @@
-import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
-import { transformTenantListResponseToDTO, transformTenantToDTO } from '@app/dtos/tenant';
+import {
+  type CreateTenantRequestDTO,
+  transformTenantToDTO,
+  transformUserTenantListResponseToDTO,
+} from '@app/dtos/tenant';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
 import type { Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
@@ -96,6 +99,30 @@ const tenantsByUserQuerySchema = Type.Object({
 
 const tenantListResponseSchema = Type.Object({
   tenants: Type.Array(tenantListItemSchema),
+  pagination: Type.Object({
+    total: Type.Integer({ minimum: 0 }),
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+  }),
+});
+
+// User tenant list item schema (without modules)
+const userTenantListItemSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  attributes: Type.Object({
+    name: Type.String(),
+    contactEmail: Type.String({ format: 'email' }),
+    contactNumber: Type.Union([Type.String(), Type.Null()]),
+    address: Type.Union([Type.String(), Type.Null()]),
+    isActive: Type.Boolean(),
+    isPublic: Type.Boolean(),
+  }),
+});
+
+const userTenantListResponseSchema = Type.Object({
+  tenants: Type.Array(userTenantListItemSchema),
   pagination: Type.Object({
     total: Type.Integer({ minimum: 0 }),
     page: Type.Integer({ minimum: 1 }),
@@ -461,7 +488,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tags: ['Tenant'],
         querystring: tenantsByUserQuerySchema,
         response: {
-          200: tenantListResponseSchema,
+          200: userTenantListResponseSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -517,7 +544,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         principal,
       );
 
-      return transformTenantListResponseToDTO(response);
+      return transformUserTenantListResponseToDTO(response);
     },
   );
 };

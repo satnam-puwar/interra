@@ -1,4 +1,4 @@
-import { transformTenantListResponseToDTO, transformTenantToDTO } from '@app/dtos';
+import { transformTenantToDTO, transformUserTenantListResponseToDTO } from '@app/dtos';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import type {
@@ -940,7 +940,7 @@ describe('tenant routes', () => {
       );
 
       // Verify the response is transformed using the DTO
-      const expectedResponse = transformTenantListResponseToDTO(mockResponse);
+      const expectedResponse = transformUserTenantListResponseToDTO(mockResponse);
       expect(JSON.parse(res.body)).toEqual(expectedResponse);
     });
 
@@ -991,7 +991,7 @@ describe('tenant routes', () => {
       );
 
       // Verify the response is transformed using the DTO
-      const expectedResponse = transformTenantListResponseToDTO(mockResponse);
+      const expectedResponse = transformUserTenantListResponseToDTO(mockResponse);
       expect(JSON.parse(res.body)).toEqual(expectedResponse);
     });
 
@@ -1122,7 +1122,7 @@ describe('tenant routes', () => {
       );
 
       // Verify the response is transformed using the DTO
-      const expectedResponse = transformTenantListResponseToDTO(mockResponse);
+      const expectedResponse = transformUserTenantListResponseToDTO(mockResponse);
       expect(JSON.parse(res.body)).toEqual(expectedResponse);
     });
 
