@@ -2,11 +2,12 @@ import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/a
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
+  buildMockedRuntimeUseCases,
+  buildMockMediator,
   createMockAttachment,
   createMockAttachmentLink,
   createMockPrincipal,
   createMockUrlGenerator,
-  createMockUseCase,
   createMockUserPayload,
   tenant1Id,
   user1Id,
@@ -15,7 +16,6 @@ import { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
 import { buildFastifyTestServer } from '../../../tests/server-factory';
 import { getEntityAttachmentsRoute } from './get-entity-attachments.route';
-import type { IGetEntityAttachmentUseCase } from './get-entity-attachments.use-case';
 import type { IUrlGenerator } from '@src/domain/interfaces';
 
 vi.mock('@intterra/http', async () => {
@@ -28,35 +28,32 @@ vi.mock('@intterra/http', async () => {
 
 describe('entity routes', () => {
   let fastify: FastifyInstance;
-  let getEntityAttachments: MockedObject<IGetEntityAttachmentUseCase>;
+  let useCases: ReturnType<typeof buildMockedRuntimeUseCases>;
+  let mediator: ReturnType<typeof buildMockMediator>;
   let urlGenerator: MockedObject<IUrlGenerator>;
   let mockUserPayload: AppTokenPayload;
   let mockPrincipal: Principal;
 
   beforeEach(async () => {
-    // Create mocked service
-    getEntityAttachments = createMockUseCase<IGetEntityAttachmentUseCase>();
+    useCases = buildMockedRuntimeUseCases();
+    mediator = buildMockMediator(useCases);
     urlGenerator = createMockUrlGenerator();
 
     mockPrincipal = createMockPrincipal({ userId: user1Id, tenantId: tenant1Id });
     mockUserPayload = createMockUserPayload();
 
-    // Build Fastify instance
     fastify = buildFastifyTestServer();
 
-    // simulate an authenticated user
     fastify.addHook('preHandler', async (request, _) => {
       request.userPayload = mockUserPayload;
     });
 
-    // Apply authorization middleware
     fastify.register(fastifyAuthz, {
       authorizationService: buildAlwaysTrueAuthorizationService(),
     });
 
-    // Register routes
     fastify.register(getEntityAttachmentsRoute, {
-      getEntityAttachments,
+      mediator,
       urlGenerator,
     });
     await fastify.ready();
@@ -74,7 +71,7 @@ describe('entity routes', () => {
       const attachment = createMockAttachment();
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
       urlGenerator.generateAttachmentDownloadUrl.mockResolvedValue({
         downloadUrl: 'https://storage/attachment.pdf?sig=abc',
         expiresAt: new Date('2025-10-27T11:30:00Z'),
@@ -106,7 +103,7 @@ describe('entity routes', () => {
       const attachment = createMockAttachment();
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
       urlGenerator.generateAttachmentDownloadUrl.mockResolvedValue({
         downloadUrl: 'https://storage/attachment.pdf?sig=abc',
         expiresAt: new Date('2025-10-27T11:30:00Z'),
@@ -138,7 +135,7 @@ describe('entity routes', () => {
       const attachment = createMockAttachment();
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -159,7 +156,7 @@ describe('entity routes', () => {
       const link1 = createMockAttachmentLink({ entityId, attachmentId: attachment1.id });
       const link2 = createMockAttachmentLink({ entityId, attachmentId: attachment2.id });
 
-      getEntityAttachments.execute.mockResolvedValue([
+      useCases['entity.attachments.get'].handle.mockResolvedValue([
         { attachment: attachment1, links: [link1] },
         { attachment: attachment2, links: [link2] },
       ]);
@@ -177,18 +174,18 @@ describe('entity routes', () => {
       expect(body.attachments[0].links).toHaveLength(1);
       expect(body.attachments[0].links[0].id).toBe(link1.id.attributes.value);
       expect(body.attachments[1].attachment.id).toBe(attachment2.id.attributes.value);
-      expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        data: { entityType: 'IncidentReport', entityId: expect.any(UUID) },
-        context: {
+      expect(useCases['entity.attachments.get'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
           principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        { entityType: 'IncidentReport', entityId: expect.any(UUID) },
+      );
     });
 
     it('should return empty array when entity has no attachments', async () => {
       const entityId = new UUID();
-      getEntityAttachments.execute.mockResolvedValue([]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -212,7 +209,7 @@ describe('entity routes', () => {
 
     it('should handle different entity types', async () => {
       const entityId = new UUID();
-      getEntityAttachments.execute.mockResolvedValue([]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -220,13 +217,13 @@ describe('entity routes', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        data: { entityType: 'MediaReport', entityId: expect.any(UUID) },
-        context: {
+      expect(useCases['entity.attachments.get'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
           principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        { entityType: 'MediaReport', entityId: expect.any(UUID) },
+      );
     });
 
     it('should include all attachment metadata fields', async () => {
@@ -239,7 +236,7 @@ describe('entity routes', () => {
       });
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -262,7 +259,7 @@ describe('entity routes', () => {
       const attachment = createMockAttachment({ fileDescription: null });
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -283,7 +280,7 @@ describe('entity routes', () => {
         metadata: { category: 'photo', importance: 'high' },
       });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -301,7 +298,7 @@ describe('entity routes', () => {
 
     it('should handle entity type with special characters', async () => {
       const entityId = new UUID();
-      getEntityAttachments.execute.mockResolvedValue([]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -309,13 +306,13 @@ describe('entity routes', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        data: { entityType: 'User-Profile', entityId: expect.any(UUID) },
-        context: {
+      expect(useCases['entity.attachments.get'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
           principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        { entityType: 'User-Profile', entityId: expect.any(UUID) },
+      );
     });
 
     it('should group multiple links for the same attachment', async () => {
@@ -332,7 +329,9 @@ describe('entity routes', () => {
         metadata: { category: 'report' },
       });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link1, link2] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([
+        { attachment, links: [link1, link2] },
+      ]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -354,7 +353,7 @@ describe('entity routes', () => {
       const attachment2 = createMockAttachment();
       const link1 = createMockAttachmentLink({ entityId, attachmentId: attachment1.id });
       const link2 = createMockAttachmentLink({ entityId, attachmentId: attachment2.id });
-      getEntityAttachments.execute.mockResolvedValue([
+      useCases['entity.attachments.get'].handle.mockResolvedValue([
         { attachment: attachment1, links: [link1] },
         { attachment: attachment2, links: [link2] },
       ]);
@@ -370,18 +369,18 @@ describe('entity routes', () => {
       expect(body.attachments[0].links).toHaveLength(1);
       expect(body.attachments[0].links[0].id).toBe(link1.id.attributes.value);
       expect(body.attachments[1].attachment.id).toBe(attachment2.id.attributes.value);
-      expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        data: { entityType: 'IncidentReport', entityId: expect.any(UUID) },
-        context: {
+      expect(useCases['entity.attachments.get'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
           principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        { entityType: 'IncidentReport', entityId: expect.any(UUID) },
+      );
     });
 
     it('should return empty array when entity has no attachments', async () => {
       const entityId = new UUID();
-      getEntityAttachments.execute.mockResolvedValue([]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/IncidentReport/${entityId.attributes.value}/attachments`,
@@ -402,19 +401,19 @@ describe('entity routes', () => {
 
     it('should handle different entity types', async () => {
       const entityId = new UUID();
-      getEntityAttachments.execute.mockResolvedValue([]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/MediaReport/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
-      expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        data: { entityType: 'MediaReport', entityId: expect.any(UUID) },
-        context: {
+      expect(useCases['entity.attachments.get'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
           principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        { entityType: 'MediaReport', entityId: expect.any(UUID) },
+      );
     });
 
     it('should include all attachment metadata fields', async () => {
@@ -426,7 +425,7 @@ describe('entity routes', () => {
         contentType: 'application/pdf',
       });
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/IncidentReport/${entityId.attributes.value}/attachments`,
@@ -447,7 +446,7 @@ describe('entity routes', () => {
       const attachment = createMockAttachment({ fileDescription: 'to be deleted' });
       delete attachment.attributes.fileDescription;
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/IncidentReport/${entityId.attributes.value}/attachments`,
@@ -461,7 +460,7 @@ describe('entity routes', () => {
       const entityId = new UUID();
       const attachment = createMockAttachment({ fileDescription: null });
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/IncidentReport/${entityId.attributes.value}/attachments`,
@@ -479,7 +478,7 @@ describe('entity routes', () => {
         attachmentId: attachment.id,
         metadata: { category: 'photo', importance: 'high' },
       });
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/IncidentReport/${entityId.attributes.value}/attachments`,
@@ -495,19 +494,19 @@ describe('entity routes', () => {
 
     it('should handle entity type with special characters', async () => {
       const entityId = new UUID();
-      getEntityAttachments.execute.mockResolvedValue([]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/User-Profile/${entityId.attributes.value}/attachments`,
       });
       expect(response.statusCode).toBe(200);
-      expect(getEntityAttachments.execute).toHaveBeenCalledWith({
-        data: { entityType: 'User-Profile', entityId: expect.any(UUID) },
-        context: {
+      expect(useCases['entity.attachments.get'].handle).toHaveBeenCalledWith(
+        expect.objectContaining({
           principal: mockPrincipal,
-          tenantId: mockPrincipal.tenantId,
-        },
-      });
+          resolvedTenantId: mockPrincipal.tenantId,
+        }),
+        { entityType: 'User-Profile', entityId: expect.any(UUID) },
+      );
     });
 
     it('should group multiple links for the same attachment', async () => {
@@ -523,7 +522,9 @@ describe('entity routes', () => {
         attachmentId: attachment.id,
         metadata: { category: 'report' },
       });
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link1, link2] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([
+        { attachment, links: [link1, link2] },
+      ]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/IncidentReport/${entityId.attributes.value}/attachments`,
@@ -544,7 +545,7 @@ describe('entity routes', () => {
       const attachment = createMockAttachment();
       const link = createMockAttachmentLink({ entityId, attachmentId: attachment.id });
 
-      getEntityAttachments.execute.mockResolvedValue([{ attachment, links: [link] }]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link] }]);
 
       const response = await fastify.inject({
         method: 'GET',

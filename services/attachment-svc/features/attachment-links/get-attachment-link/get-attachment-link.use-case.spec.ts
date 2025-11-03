@@ -1,9 +1,9 @@
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
-import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
+  buildMockedContext,
   createMockAttachment,
   createMockAttachmentLink,
   createMockAttachmentLinkRepository,
@@ -15,6 +15,7 @@ import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GetAttachmentLinks } from './get-attachment-link.use-case';
 import { makeGetAttachmentLinks } from './get-attachment-link.use-case';
+import type { Ctx } from '../use-cases';
 
 describe('GetAttachmentLinks', () => {
   let useCase: GetAttachmentLinks;
@@ -22,12 +23,14 @@ describe('GetAttachmentLinks', () => {
   let attachmentLinkRepository: MockedObject<IAttachmentLinkRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
   let principal: Principal;
+  let ctx: Ctx;
 
   beforeEach(() => {
     attachmentRepository = createMockAttachmentRepository();
     attachmentLinkRepository = createMockAttachmentLinkRepository();
     authorizationService = createMockAuthorizationService();
     principal = createMockPrincipal();
+    ctx = buildMockedContext({ principal });
 
     useCase = makeGetAttachmentLinks({
       attachmentRepository,
@@ -46,14 +49,7 @@ describe('GetAttachmentLinks', () => {
     attachmentLinkRepository.findByAttachment.mockResolvedValue(mockLinks);
     authorizationService.enforceOrThrow.mockResolvedValue(undefined);
 
-    const result = await useCase.handle(
-      {
-        principal,
-        logger: createPinoLoggingContext().logger,
-        resolvedTenantId: tenantId,
-      },
-      { attachmentId },
-    );
+    const result = await useCase.handle(ctx, { attachmentId });
 
     expect(attachmentRepository.findById).toHaveBeenCalledWith(attachmentId, tenantId);
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
@@ -65,16 +61,7 @@ describe('GetAttachmentLinks', () => {
     const attachmentId = new UUID();
     attachmentRepository.findById.mockResolvedValue(null);
 
-    await expect(
-      useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        { attachmentId },
-      ),
-    ).rejects.toThrow(NotFoundError);
+    await expect(useCase.handle(ctx, { attachmentId })).rejects.toThrow(NotFoundError);
 
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
     expect(attachmentRepository.findById).toHaveBeenCalled();
@@ -91,14 +78,10 @@ describe('GetAttachmentLinks', () => {
     attachmentLinkRepository.findByAttachment.mockResolvedValue(mockLinks);
     authorizationService.enforceOrThrow.mockResolvedValue(undefined);
 
-    const result = await useCase.handle(
-      {
-        principal,
-        logger: createPinoLoggingContext().logger,
-        resolvedTenantId: customTenantId,
-      },
-      { attachmentId },
-    );
+    // update the resolvedTenantId in context
+    ctx.resolvedTenantId = customTenantId;
+
+    const result = await useCase.handle(ctx, { attachmentId });
 
     expect(attachmentRepository.findById).toHaveBeenCalledWith(attachmentId, customTenantId);
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
@@ -117,16 +100,7 @@ describe('GetAttachmentLinks', () => {
     attachmentRepository.findById.mockResolvedValue(mockAttachment);
     authorizationService.enforceOrThrow.mockRejectedValue(new Error('Forbidden'));
 
-    await expect(
-      useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: tenantId,
-        },
-        { attachmentId },
-      ),
-    ).rejects.toThrowError('Forbidden');
+    await expect(useCase.handle(ctx, { attachmentId })).rejects.toThrowError('Forbidden');
 
     expect(attachmentRepository.findById).not.toHaveBeenCalled();
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();

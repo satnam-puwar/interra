@@ -1,9 +1,9 @@
 import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
+  buildMockedContext,
   createMockAttachment,
   createMockAttachmentLink,
   createMockAttachmentLinkRepository,
@@ -17,6 +17,7 @@ import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CreateAttachment } from './create-attachment.use-case';
 import { makeCreateAttachment } from './create-attachment.use-case';
+import type { Ctx } from '../use-cases';
 
 describe('CreateAttachment', () => {
   let useCase: CreateAttachment;
@@ -26,6 +27,7 @@ describe('CreateAttachment', () => {
   let storageClient: MockedObject<IStorageClient>;
   let fileValidationService: MockedObject<IFileValidationService>;
   let principal: Principal;
+  let ctx: Ctx;
 
   beforeEach(() => {
     attachmentRepository = createMockAttachmentRepository();
@@ -43,6 +45,7 @@ describe('CreateAttachment', () => {
     });
 
     principal = createMockPrincipal();
+    ctx = buildMockedContext({ principal });
   });
 
   describe('createAttachment', () => {
@@ -67,14 +70,7 @@ describe('CreateAttachment', () => {
       });
       attachmentRepository.create.mockResolvedValue(mockAttachment);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        request,
-      );
+      const result = await useCase.handle(ctx, request);
 
       expect(result.attachment).toEqual(mockAttachment);
       expect(result.link).toBeUndefined();
@@ -99,14 +95,7 @@ describe('CreateAttachment', () => {
       storageClient.calculateSHA256.mockResolvedValue('hash123');
       attachmentRepository.findByHash.mockResolvedValue(existingAttachment);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        request,
-      );
+      const result = await useCase.handle(ctx, request);
 
       expect(result.attachment).toEqual(existingAttachment);
       expect(storageClient.uploadFile).not.toHaveBeenCalled();
@@ -140,14 +129,7 @@ describe('CreateAttachment', () => {
       attachmentRepository.create.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.create.mockResolvedValue(mockLink);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        request,
-      );
+      const result = await useCase.handle(ctx, request);
 
       expect(result.attachment).toEqual(mockAttachment);
       expect(result.link).toEqual(mockLink);
@@ -165,16 +147,7 @@ describe('CreateAttachment', () => {
 
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(
-        useCase.handle(
-          {
-            principal,
-            logger: createPinoLoggingContext().logger,
-            resolvedTenantId: principal.tenantId,
-          },
-          request,
-        ),
-      ).rejects.toThrow('Unauthorized');
+      await expect(useCase.handle(ctx, request)).rejects.toThrow('Unauthorized');
     });
   });
 });

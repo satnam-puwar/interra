@@ -1,9 +1,9 @@
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
-import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
 import {
+  buildMockedContext,
   createMockAttachment,
   createMockAttachmentLink,
   createMockAttachmentLinkRepository,
@@ -13,6 +13,7 @@ import {
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Ctx } from '../use-cases';
 import type { DeleteAttachment } from './delete-attachment.use-case';
 import { makeDeleteAttachment } from './delete-attachment.use-case';
 
@@ -22,6 +23,7 @@ describe('DeleteAttachment', () => {
   let attachmentLinkRepository: MockedObject<IAttachmentLinkRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
   let principal: Principal;
+  let ctx: Ctx;
 
   beforeEach(() => {
     attachmentRepository = createMockAttachmentRepository();
@@ -35,6 +37,7 @@ describe('DeleteAttachment', () => {
     });
 
     principal = createMockPrincipal();
+    ctx = buildMockedContext({ principal });
   });
 
   describe('deleteAttachment', () => {
@@ -45,14 +48,7 @@ describe('DeleteAttachment', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.findByAttachment.mockResolvedValue([]);
 
-      await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        { id: attachmentId },
-      );
+      await useCase.handle(ctx, { id: attachmentId });
 
       expect(attachmentRepository.delete).toHaveBeenCalledWith(
         attachmentId,
@@ -69,16 +65,7 @@ describe('DeleteAttachment', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.findByAttachment.mockResolvedValue([mockLink]);
 
-      await expect(
-        useCase.handle(
-          {
-            principal,
-            logger: createPinoLoggingContext().logger,
-            resolvedTenantId: principal.tenantId,
-          },
-          { id: attachmentId },
-        ),
-      ).rejects.toThrow(BadValueError);
+      await expect(useCase.handle(ctx, { id: attachmentId })).rejects.toThrow(BadValueError);
       expect(attachmentRepository.delete).not.toHaveBeenCalled();
     });
 
@@ -87,16 +74,7 @@ describe('DeleteAttachment', () => {
 
       attachmentRepository.findById.mockResolvedValue(null);
 
-      await expect(
-        useCase.handle(
-          {
-            principal,
-            logger: createPinoLoggingContext().logger,
-            resolvedTenantId: principal.tenantId,
-          },
-          { id: attachmentId },
-        ),
-      ).rejects.toThrow(NotFoundError);
+      await expect(useCase.handle(ctx, { id: attachmentId })).rejects.toThrow(NotFoundError);
     });
   });
 });

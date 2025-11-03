@@ -9,7 +9,7 @@ import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/r
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
-import { Mediator, type Ctx } from '@intterra/shared-domain/mediator';
+import { createPinoLoggingContext, Mediator, type Ctx } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
 import {
@@ -139,12 +139,6 @@ export function createMockFileValidationService(): MockedObject<IFileValidationS
   } as unknown as MockedObject<IFileValidationService>;
 }
 
-export function createMockUseCase<TUseCase>(): MockedObject<TUseCase> {
-  return {
-    handle: vi.fn(),
-  } as unknown as MockedObject<TUseCase>;
-}
-
 export function createMockUrlGenerator(): MockedObject<IUrlGenerator> {
   return {
     generateAttachmentDownloadUrl: vi.fn(),
@@ -203,4 +197,20 @@ export function buildMockMediator(
     useCases: Object.values(useCases),
     middleware: [],
   });
+}
+
+export function buildMockedContext(
+  overrides: {
+    principal?: Principal;
+    resolvedTenantId?: UUID;
+  } = {},
+): Ctx {
+  const principal = overrides.principal ?? createMockPrincipal();
+  const resolvedTenantId = overrides.resolvedTenantId ?? principal.tenantId;
+  const logger = createPinoLoggingContext();
+  return {
+    principal,
+    resolvedTenantId,
+    ...logger,
+  };
 }

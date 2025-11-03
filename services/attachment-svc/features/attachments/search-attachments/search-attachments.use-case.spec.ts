@@ -1,7 +1,7 @@
 import type { IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import {
+  buildMockedContext,
   createMockAttachment,
   createMockAttachmentRepository,
   createMockAuthorizationService,
@@ -9,6 +9,7 @@ import {
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Ctx } from '../use-cases';
 import type { SearchAttachments } from './search-attachments.use-case';
 import { makeSearchAttachments } from './search-attachments.use-case';
 
@@ -17,11 +18,14 @@ describe('SearchAttachments', () => {
   let attachmentRepository: MockedObject<IAttachmentRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
   let principal: Principal;
+  let ctx: Ctx;
 
   beforeEach(() => {
     attachmentRepository = createMockAttachmentRepository();
     authorizationService = createMockAuthorizationService();
     principal = createMockPrincipal();
+    ctx = buildMockedContext({ principal });
+
     useCase = makeSearchAttachments({
       attachmentRepository,
       authorizationService,
@@ -43,20 +47,13 @@ describe('SearchAttachments', () => {
 
       attachmentRepository.findMany.mockResolvedValue(mockResult);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
+      const result = await useCase.handle(ctx, {
+        criteria: {
+          contentType: 'application/pdf',
+          limit: 10,
+          sortOrder: 'desc',
         },
-        {
-          criteria: {
-            contentType: 'application/pdf',
-            limit: 10,
-            sortOrder: 'desc',
-          },
-        },
-      );
+      });
 
       expect(result).toEqual(mockResult);
       expect(attachmentRepository.findMany).toHaveBeenCalledWith(

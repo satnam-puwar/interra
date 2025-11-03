@@ -1,8 +1,8 @@
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { createPinoLoggingContext } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
+  buildMockedContext,
   createMockAttachment,
   createMockAttachmentLink,
   createMockAttachmentLinkRepository,
@@ -14,6 +14,7 @@ import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GetEntityAttachments } from './get-entity-attachments.use-case';
 import { makeGetEntityAttachments } from './get-entity-attachments.use-case';
+import type { Ctx } from '../use-cases';
 
 describe('GetEntityAttachments', () => {
   let useCase: GetEntityAttachments;
@@ -21,12 +22,14 @@ describe('GetEntityAttachments', () => {
   let attachmentLinkRepository: MockedObject<IAttachmentLinkRepository>;
   let authorizationService: MockedObject<IAuthorizationService>;
   let principal: Principal;
+  let ctx: Ctx;
 
   beforeEach(() => {
     attachmentRepository = createMockAttachmentRepository();
     attachmentLinkRepository = createMockAttachmentLinkRepository();
     authorizationService = createMockAuthorizationService();
     principal = createMockPrincipal();
+    ctx = buildMockedContext({ principal });
 
     useCase = makeGetEntityAttachments({
       attachmentLinkRepository,
@@ -57,14 +60,7 @@ describe('GetEntityAttachments', () => {
         .mockResolvedValueOnce(attachment1)
         .mockResolvedValueOnce(attachment2);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        { entityType, entityId },
-      );
+      const result = await useCase.handle(ctx, { entityType, entityId });
 
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual({ attachment: attachment1, links: [link1] });
@@ -93,14 +89,7 @@ describe('GetEntityAttachments', () => {
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
       attachmentRepository.findById.mockResolvedValue(attachment);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        { entityType, entityId },
-      );
+      const result = await useCase.handle(ctx, { entityType, entityId });
 
       expect(result).toHaveLength(1);
       expect(result[0].attachment).toEqual(attachment);
@@ -124,14 +113,7 @@ describe('GetEntityAttachments', () => {
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
       attachmentRepository.findById.mockResolvedValueOnce(attachment1).mockResolvedValueOnce(null);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        { entityType, entityId },
-      );
+      const result = await useCase.handle(ctx, { entityType, entityId });
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({ attachment: attachment1, links: [link1] });
@@ -143,14 +125,7 @@ describe('GetEntityAttachments', () => {
 
       attachmentLinkRepository.findByEntity.mockResolvedValue([]);
 
-      const result = await useCase.handle(
-        {
-          principal,
-          logger: createPinoLoggingContext().logger,
-          resolvedTenantId: principal.tenantId,
-        },
-        { entityType, entityId },
-      );
+      const result = await useCase.handle(ctx, { entityType, entityId });
 
       expect(result).toEqual([]);
     });
