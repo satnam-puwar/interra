@@ -15,6 +15,6 @@ export interface IAgencyRepository {
     incidentId: UUID,
     agencyIds: UUID[],
     tenantId: UUID,
-    userId: UUID,
+    createdBy: UUID,
   ): Promise<void>;
 }

@@ -87,14 +87,31 @@ export class PgAgencyRepo implements IAgencyRepository {
     incidentId: UUID,
     agencyIds: UUID[],
     tenantId: UUID,
-    userId: UUID,
+    createdBy: UUID,
   ): Promise<void> {
     // Remove existing agencies
-    await this.removeAllAgenciesFromIncident(incidentId, tenantId);
+    await this._client.transaction().execute(async trx => {
+      await trx
+        .deleteFrom('core.incident_agencies')
+        .where('incidentId', '=', incidentId.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .execute();
 
-    // Add new agencies
-    if (agencyIds.length > 0) {
-      await this.addAgenciesToIncident(incidentId, agencyIds, tenantId, userId);
-    }
+      // Add new agencies
+      if (agencyIds.length > 0) {
+        await trx
+          .insertInto('core.incident_agencies')
+          .values(
+            agencyIds.map(agencyId => ({
+              tenantId: tenantId.attributes.value,
+              incidentId: incidentId.attributes.value,
+              agencyId: agencyId.attributes.value,
+              createdBy: createdBy.attributes.value,
+              updatedBy: createdBy.attributes.value,
+            })),
+          )
+          .execute();
+      }
+    });
   }
 }

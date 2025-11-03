@@ -305,9 +305,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { id } = request.params;
 
       const incidentId = new UUID(id);
-      console.log('Updating incident with body:', request.body);
       const payload = transformUpdateIncidentDTOToPayload(request.body);
-      console.log('Updating incident with payload:', payload);
       const result = await incidentService.updateIncident(
         incidentId,
         payload,

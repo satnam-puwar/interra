@@ -123,7 +123,6 @@ export class IncidentService implements IIncidentService {
       uri: `tenant/${tenantId.attributes.value}/incident/${incidentId.attributes.value}`,
     });
 
-    console.log('Update incident payload:===========', payload);
     // Get existing incident
     const incident = await this.incidentRepo.getById(incidentId, tenantId);
     if (!incident) {

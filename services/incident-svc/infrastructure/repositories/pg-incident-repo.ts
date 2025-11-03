@@ -83,7 +83,6 @@ export class PgIncidentRepo implements IIncidentRepository {
   }
 
   async update(incident: Incident): Promise<Incident> {
-    console.log('Updating incident in repo:', incident);
     const updatedIncident = await this._client
       .updateTable('core.incidents')
       .set({
